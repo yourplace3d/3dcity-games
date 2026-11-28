@@ -310,13 +310,18 @@ second, the slowest frame, the size the picture is drawn at, and how much is dra
 `?fps=off`. When frames drop below 48 a second the game draws a coarser picture, a step at a time, and goes
 back to the full one when there is room (`Game.tune`).
 
-**Publishing.** `.github/workflows/pages.yml` builds the game and publishes `dist/` to GitHub Pages, but only
-when run by hand from the Actions tab, so that nothing goes live before it has been looked at. One-time setup: **Settings → Pages → Build
-and deployment → Source: GitHub Actions**.
+**Publishing.** `.github/workflows/pages.yml` ("Deploy the game") builds the game and uploads `dist/` to
+https://mindmacher.com/3da/ (Hostinger, by FTP), only when run by hand from the Actions tab, so that nothing
+goes live before it has been looked at. It then puts a forwarder at the old address,
+https://yourplace3d.github.io/3dcity-games/, that sends visitors on with the place, any challenge and the
+browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` only where the new address
+has no game yet). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
+the repository secrets `FTP_SERVER`, `FTP_USERNAME` and `FTP_PASSWORD` (an FTP account in hPanel limited to
+`public_html/3da`).
 
 **Previews.** Each open pull request from a branch of this repository is built (`preview.yml`) and put up
 beside the live game at `…/3dcity-games/preview/pr-<n>/` (`publish-preview.yml`), with the link posted on the
-pull request; closing it takes the preview down. The published site lives on the `site` branch: the live game
+pull request; closing it takes the preview down. The GitHub Pages site lives on the `site` branch: the forwarder
 at the root (replaced only by `pages.yml`) and the previews in `preview/`. A preview build (`VITE_PREVIEW`)
 keeps its own store in the browser, starting from a copy of the live game's progress
 (`tools/preview-storage.js`), does not count plays, and never writes to the online save. Previews are not

@@ -135,7 +135,8 @@ export function visitSource(query: URLSearchParams, referrer: string, here: stri
   } catch {
     /* not an address */
   }
-  if (!host || host === here) return 'direct';
+  // the game's old address forwards here (tools/site/forwarder.html): a bookmark or an old link, not a new site
+  if (!host || host === here || host === 'yourplace3d.github.io') return 'direct';
   if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) return 'youtube';
   if (/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|ecosia\.org|search\.yahoo\.com|startpage\.com|qwant\.com|search\.brave\.com)$/.test(host)) return 'search';
   return 'link';

@@ -113,6 +113,7 @@ export const de: Texts = {
   ringsText: '<span class="dot plain"></span> Paket abholen · <span class="dot fuel"></span> <span class="dot fire"></span> <span class="dot police"></span> Auftrag von Tankstelle, Feuerwache oder Polizei · <span class="dot party"></span> Essen für eine Party bei dir zu Hause · <span class="dot home"></span> blinkt: ein Auftrag für dein Zuhause · <span class="dot drop"></span> abliefern, bevor die Zeit abläuft',
   transitTitle: 'Nahverkehr',
   transitText: '<span class="dot sub"></span> U-Bahn-Eingang (noch keine Fahrten) · Busse halten an <span class="dot bus"></span>, Straßenbahnen an <span class="dot tram"></span>',
+  cityLinks: 'Fahr durch eine Stadt:',
   credits: 'Kartendaten © OpenStreetMap-Mitwirkende, Kacheln von OpenFreeMap; Gelände: Mapzen auf AWS. Haltestellen und Bahnhöfe aus OpenStreetMap. Suche mit Photon (komoot) und Nominatim. Gebaut auf der Your-Place-3D-Engine.',
   language: 'Sprache',
   menu: 'Menü',

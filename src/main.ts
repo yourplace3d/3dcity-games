@@ -1999,7 +1999,8 @@ markPreview();
 homesButtons();
 
 // a place in the link starts there straight away: coordinates, or a name to look up
-const linked = BAKED ? '' : placeFromHash(location.hash);
+// a city page (…/3da/hamburg/) starts in its city unless the link names another place
+const linked = BAKED ? '' : placeFromHash(location.hash) || (document.documentElement.dataset.city ?? '');
 const fromLink = parseLatLon(linked);
 const code = BAKED ? null : new URLSearchParams(location.search).get('c');
 const sentRun = code ? readChallenge(code) : null;

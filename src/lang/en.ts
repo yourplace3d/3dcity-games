@@ -103,6 +103,7 @@ export const en = {
   ringsText: '<span class="dot plain"></span> pick up a package · <span class="dot fuel"></span> <span class="dot fire"></span> <span class="dot police"></span> a job from the fuel, fire or police station · <span class="dot party"></span> food for a party at your home · <span class="dot home"></span> flashing: a job for your home · <span class="dot drop"></span> deliver it before the time runs out',
   transitTitle: 'Transit',
   transitText: '<span class="dot sub"></span> subway entrance (no rides for now) · buses stop at <span class="dot bus"></span>, trams at <span class="dot tram"></span>',
+  cityLinks: 'Drive a city:',
   credits: 'Map data © OpenStreetMap contributors, tiles by OpenFreeMap; terrain: Mapzen on AWS. Stops and stations from OpenStreetMap. Search by Photon (komoot) and Nominatim. Built on the Your Place 3D engine.',
   language: 'Language',
   menu: 'Menu',

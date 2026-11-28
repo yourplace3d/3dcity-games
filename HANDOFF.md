@@ -580,7 +580,8 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   once the YouTube channel has commenting viewers.
 - **Move to https://mindmacher.com/3da/: built, not yet live (owner chose it on 28 November 2026).**
   `pages.yml` uploads the build to Hostinger by FTP (secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`; the
-  owner creates the FTP account on an iPad, limited to `public_html/3da`), then replaces the github.io root with
+  owner sets them on an iPad: an account limited to `public_html/3da`, or the site's main login, in which case
+  the workflow finds `public_html/3da` and writes only there, and stops if it can't tell), then replaces the github.io root with
   `tools/site/forwarder.html`, which carries the browser's `3da-*` keys and `drive-it-3d` in the link's `#`
   (`!carry:` + base64url JSON). `tools/carry-in.js` (put into every non-preview build by `vite.config.ts`) writes
   them only when the new address has no `drive-it-3d` or `3da-save-code` yet. Previews stay on github.io and get

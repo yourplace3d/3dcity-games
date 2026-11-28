@@ -20,7 +20,7 @@ jobs:
         run: |
           for h in ftp.mindmacher.com mindmacher.com 82.25.102.244; do
             echo "== $h: $(getent ahostsv4 "$h" | awk '{print $1}' | sort -u | tr '\n' ' ')"
-            timeout 15 bash -c "exec 3<>/dev/tcp/$h/21 && head -c 200 <&3" && echo || echo "   no answer on port 21"
+            timeout 15 bash -c "exec 3<>/dev/tcp/$h/21 && head -n 1 <&3" || echo "   no answer on port 21"
           done
       # Works with either login: one made for the game's folder only (it starts in public_html/3da), or
       # the site's main login (it starts above public_html). It finds which, and uploads only into the

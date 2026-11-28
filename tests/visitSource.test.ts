@@ -16,6 +16,7 @@ describe('where a visit came from', () => {
     expect(visitSource(q(''), 'https://m.youtube.com/watch', 'x.io')).toBe('youtube');
     expect(visitSource(q(''), 'https://www.reddit.com/r/x', 'x.io')).toBe('link');
     expect(visitSource(q(''), 'not an address', 'x.io')).toBe('direct');
+    expect(visitSource(q(''), 'https://yourplace3d.github.io/3dcity-games/', 'mindmacher.com')).toBe('direct');
   });
 });
 

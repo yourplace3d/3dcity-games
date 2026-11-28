@@ -26,7 +26,7 @@ export type Case = 'nom' | 'acc' | 'dat' | 'gen';
 
 export const en = {
   // ---------------------------------------------------------------- the page (index.html)
-  pageTitle: '3DA: drive any city',
+  pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
   mapNote: '1.5 km across · north is up · the game waits',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',

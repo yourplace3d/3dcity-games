@@ -578,6 +578,16 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   an invite button to the menu (a plain link, nothing counted), once a handful of players come back daily
   (`back` in `play_counts`), or to ask players about an idea (such as building on top of a building), or
   once the YouTube channel has commenting viewers.
+- **Move to https://mindmacher.com/3da/: built, not yet live (owner chose it on 28 November 2026).**
+  `pages.yml` uploads the build to Hostinger by FTP (secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`; the
+  owner creates the FTP account on an iPad, limited to `public_html/3da`), then replaces the github.io root with
+  `tools/site/forwarder.html`, which carries the browser's `3da-*` keys and `drive-it-3d` in the link's `#`
+  (`!carry:` + base64url JSON). `tools/carry-in.js` (put into every non-preview build by `vite.config.ts`) writes
+  them only when the new address has no `drive-it-3d` or `3da-save-code` yet. Previews stay on github.io and get
+  `noindex`. Canonical, og:url, og:image, JSON-LD (VideoGame) and `sitemap.xml` name the new address; robots.txt
+  would have to sit at mindmacher.com's root, which the FTP account can't reach, and isn't needed. The YouTube
+  link becomes `https://mindmacher.com/3da/?ref=youtube`: the plain /3da/ is the game now, so old video links
+  count by referrer only. Still to do: a page per city, a German address, Search Console (owner).
 - **Planned: move the game's home to https://mindmacher.com/3da/ (owner, 16 November 2026), then SEO.**
   Today that address is only a forwarder to github.io, tagged `?ref=youtube`, with `noindex`
   (`docs/mindmacher/3da/index.html`; the site is Hostinger shared hosting). Checked: the build uses a

@@ -1,13 +1,17 @@
-name: Deploy to GitHub Pages
+name: Deploy the game
 
-# Builds and publishes the game. Run it by hand from the Actions tab: the game is not public
-# yet, so nothing is published on a push.
-# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# To publish on every push to main later, add `push: { branches: [main] }` under `on`.
+# Builds the game and publishes it at https://mindmacher.com/3da/ (Hostinger, by FTP). Run it by hand
+# from the Actions tab: nothing is published on a push.
 #
-# The published site is kept on the `site` branch: this game at the root, and the preview of each
-# open pull request under preview/pr-<n>/ (see preview.yml and publish-preview.yml). A deploy
-# replaces the game at the root and leaves the previews as they are.
+# The old address, https://yourplace3d.github.io/3dcity-games/, becomes a forwarder to the new one that
+# brings each browser's progress along (tools/site/forwarder.html, tools/carry-in.js). The previews of
+# pull requests stay on GitHub Pages: the `site` branch holds the forwarder at the root and each open
+# pull request's preview under preview/pr-<n>/ (see preview.yml and publish-preview.yml).
+#
+# One-time setup:
+# - Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# - Settings → Secrets and variables → Actions: FTP_SERVER, FTP_USERNAME and FTP_PASSWORD, an FTP
+#   account in Hostinger's hPanel whose folder is public_html/3da (it can touch nothing else).
 
 on:
   workflow_dispatch:
@@ -37,10 +41,38 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
-      - name: Put the game on the site branch
+      - name: Check the FTP login is set
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::Add FTP_SERVER, FTP_USERNAME and FTP_PASSWORD under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      # Uploads only what changed since the last upload (it keeps a list on the server,
+      # .ftp-deploy-sync-state.json) and removes the old built files it put there itself.
+      - name: Upload the game to mindmacher.com/3da/
+        uses: SamKirkland/FTP-Deploy-Action@3a9c65ae0fc12ac924ccef8afc26941cc43aad0b # v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: ./dist/
+          server-dir: ./
+
+      # only once the game is up at the new address, so nobody is forwarded to an empty page
+      - name: Put the forwarder on the site branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: tools/site/update.sh live dist
+        run: |
+          mkdir -p forwarder
+          cp tools/site/forwarder.html forwarder/index.html
+          cp tools/site/forwarder.html forwarder/404.html
+          tools/site/update.sh live forwarder
 
   deploy:
     name: Deploy

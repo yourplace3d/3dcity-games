@@ -90,20 +90,28 @@ jobs:
             exit 1
           fi
 
-      # To the address checked above. This uploader can't check the certificate against Hostinger's name, so it
-      # runs with its default `security: loose` (encrypted, name not checked); the step above has just made
-      # sure that address holds Hostinger's real certificate.
-      # Uploads only what changed since the last upload (it keeps a list on the server,
-      # .ftp-deploy-sync-state.json) and removes only the old built files it put there itself.
+      # Uploads with curl, the same way the step above signed in (the FTP upload action broke off on
+      # Hostinger's server on 28 November: "read ECONNRESET (data socket)"). Each file goes up on its own,
+      # checked against Hostinger's certificate; the page itself last, so it never names a file that is not
+      # there yet. Files no longer in the build are left on the server: old assets/ files are harmless.
       - name: Upload the game to mindmacher.com/3da/
-        uses: SamKirkland/FTP-Deploy-Action@3a9c65ae0fc12ac924ccef8afc26941cc43aad0b # v4.4.0
-        with:
-          server: ${{ steps.ftp.outputs.host }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: ./dist/
-          server-dir: ${{ steps.ftp.outputs.dir }}
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          IP: ${{ steps.ftp.outputs.host }}
+          DIR: ${{ steps.ftp.outputs.dir }}
+        run: |
+          set -o pipefail
+          dir=${DIR#./}
+          cd dist
+          files=$( (find . -type f ! -name index.html | sort; echo ./index.html) | sed 's#^\./##')
+          for f in $files; do
+            echo "up: $f"
+            curl -sS --ssl-reqd --connect-timeout 20 --max-time 300 --retry 3 --retry-all-errors \
+              --connect-to "hstgr.io:21:$IP:21" --ftp-create-dirs --user "$FTP_USERNAME:$FTP_PASSWORD" \
+              -T "$f" "ftp://hstgr.io/$dir$f"
+          done
+          echo "uploaded $(echo "$files" | wc -l) files"
 
       # only once the game is up at the new address, so nobody is forwarded to an empty page
       - name: Put the forwarder on the site branch

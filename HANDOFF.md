@@ -578,7 +578,8 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   an invite button to the menu (a plain link, nothing counted), once a handful of players come back daily
   (`back` in `play_counts`), or to ask players about an idea (such as building on top of a building), or
   once the YouTube channel has commenting viewers.
-- **Move to https://mindmacher.com/3da/: built, not yet live (owner chose it on 28 November 2026).**
+- **The game lives at https://mindmacher.com/3da/ since 28 November 2026, about 19:22 UTC** (Deploy run 99;
+  the owner chose it and said go). The FTP action broke off on Hostinger (run 98), so `pages.yml` uploads with curl.
   `pages.yml` uploads the build to Hostinger by FTP (secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`; the
   owner sets them on an iPad: an account limited to `public_html/3da`, or the site's main login, in which case
   the workflow finds `public_html/3da` and writes only there, and stops if it can't tell), then replaces the github.io root with
@@ -588,7 +589,12 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   `noindex`. Canonical, og:url, og:image, JSON-LD (VideoGame) and `sitemap.xml` name the new address; robots.txt
   would have to sit at mindmacher.com's root, which the FTP account can't reach, and isn't needed. The YouTube
   link becomes `https://mindmacher.com/3da/?ref=youtube`: the plain /3da/ is the game now, so old video links
-  count by referrer only. Still to do: a page per city, a German address, Search Console (owner).
+  count by referrer only.
+- **A page per city** (`/3da/hamburg/` …, one per name in `CITY_LIST`): made at build time by `cityPages()` in
+  `vite.config.ts` from the built `index.html`, with `<base href="../">`, its own title, description, canonical
+  and a short line of text; `<html data-city>` starts the game there (main.ts) and keeps the title (i18n.ts).
+  The same plugin writes `sitemap.xml` and the city links on the start screen. Still to do: German texts on
+  the pages of German-speaking visitors (a German address), Search Console verification (owner).
 - **Planned: move the game's home to https://mindmacher.com/3da/ (owner, 16 November 2026), then SEO.**
   Today that address is only a forwarder to github.io, tagged `?ref=youtube`, with `noindex`
   (`docs/mindmacher/3da/index.html`; the site is Hostinger shared hosting). Checked: the build uses a

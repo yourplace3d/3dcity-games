@@ -74,7 +74,8 @@ function look(key: string): string | null {
 export function applyPage(root: ParentNode = document): void {
   if (root === document) {
     document.documentElement.lang = lang;
-    document.title = T.pageTitle;
+    // a city page (dist/<city>/, see vite.config.ts) keeps the title it was built with, for search engines
+    if (!document.documentElement.dataset.city) document.title = T.pageTitle;
   }
   for (const el of root.querySelectorAll<HTMLElement>('[data-t]')) {
     const s = look(el.dataset.t!);

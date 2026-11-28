@@ -603,3 +603,6 @@ body.touch #btn-camera { display: none; }
 .skill-card .meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin: 7px 0 5px; }
 .skill-card .meter i { display: block; height: 100%; background: #ffb347; border-radius: 4px; }
 .skill-card p { margin: 4px 0 0; }
+#city-links { margin-top: 10px; line-height: 1.7; }
+#city-links a { color: inherit; }
+#city-intro { margin-top: 0; }

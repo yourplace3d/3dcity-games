@@ -59,9 +59,14 @@ jobs:
           fi
           # the hostname as hPanel shows it may start with ftp:// and end with /
           host=${FTP_SERVER#ftp://}; host=${host#ftps://}; host=${host%%/*}; host=${host%%:*}
-          echo "host=$host" >> "$GITHUB_OUTPUT"
-          list() { curl -sS --ssl-reqd --connect-timeout 20 --max-time 90 --list-only --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$host/$1"; }
-          top=$(list "" | tr -d '\r') || { echo "::error::Could not sign in to the FTP server over TLS. Check the three secrets; if the error above is about the certificate, try FTP_SERVER as ftp.mindmacher.com instead of the IP."; exit 1; }
+          # Hostinger's FTP server shows a certificate for its own name (*.hstgr.io), not for mindmacher.com,
+          # so the connection is checked against that name, at the address the given host points to: only a
+          # server holding Hostinger's real certificate passes.
+          ip=$(getent ahostsv4 "$host" | awk '{print $1; exit}')
+          [ -n "$ip" ] || { echo "::error::$host does not resolve."; exit 1; }
+          echo "host=$ip" >> "$GITHUB_OUTPUT"
+          list() { curl -sS --ssl-reqd --connect-timeout 20 --max-time 90 --connect-to "hstgr.io:21:$ip:21" --list-only --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://hstgr.io/$1"; }
+          top=$(list "" | tr -d '\r') || { echo "::error::Could not sign in to the FTP server over TLS. Check the three secrets."; exit 1; }
           if printf '%s\n' "$top" | grep -qx 'public_html'; then
             inner=$(list "public_html/" | tr -d '\r')
             if ! printf '%s\n' "$inner" | grep -qx '3da'; then
@@ -72,7 +77,7 @@ jobs:
             echo "main login: uploading into public_html/3da/"
           elif printf '%s\n' "$top" | grep -qxE 'index\.html|\.ftp-deploy-sync-state\.json'; then
             # a login of its own: make sure its folder really is the game's (the old forwarder or an earlier upload)
-            page=$(curl -sS --ssl-reqd --connect-timeout 20 --max-time 90 --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$host/index.html" || true)
+            page=$(curl -sS --ssl-reqd --connect-timeout 20 --max-time 90 --connect-to "hstgr.io:21:$ip:21" --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://hstgr.io/index.html" || true)
             if printf '%s\n' "$top" | grep -qx '.ftp-deploy-sync-state.json' || printf '%s' "$page" | grep -q '3DA'; then
               echo "dir=./" >> "$GITHUB_OUTPUT"
               echo "login of its own: uploading into its folder"
@@ -85,6 +90,9 @@ jobs:
             exit 1
           fi
 
+      # To the address checked above. This uploader can't check the certificate against Hostinger's name, so it
+      # runs with its default `security: loose` (encrypted, name not checked); the step above has just made
+      # sure that address holds Hostinger's real certificate.
       # Uploads only what changed since the last upload (it keeps a list on the server,
       # .ftp-deploy-sync-state.json) and removes only the old built files it put there itself.
       - name: Upload the game to mindmacher.com/3da/

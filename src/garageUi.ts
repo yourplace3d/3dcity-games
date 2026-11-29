@@ -29,6 +29,7 @@
  * the panel from then on. A customer's car that was not handed over stays on the street, and cannot be kept.
  */
 
+import { Color } from 'three';
 import { SPECS, type Car } from './game/cars';
 import type { Game } from './game/game';
 import { buy, buyGarage, canKeep, carsOf, delivered, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
@@ -68,6 +69,11 @@ export interface GarageHost {
   spend?: (amount: number) => boolean;
   /** the pump's car to find has been brought back once: garages are for sale from then on */
   met?: () => boolean;
+  /**
+   * how near (m) the player has stopped to a home of theirs, null where to none: where that is nearer than
+   * the garage, the panel is the home's, so a home beside a garage can still be opened
+   */
+  home?: () => number | null;
   /**
    * the car to find, begun at a garage (the owner, 29 November: "the job would also start from there not only
    * from a pump"): `open`, whether it can be begun now; `start`, begin it, the car to come back to the garage
@@ -314,7 +320,11 @@ export class GarageUi {
     const { game } = this.host;
     if (!this.world || this.host.quiet?.() || game.held || game.speed() >= 1.2 || game.job || game.party || game.find) return null;
     const [px, py] = game.pos();
-    return this.spots.find((b) => Math.hypot(b.rx - px, b.ry - py) < ROAD_M || Math.hypot(b.x - px, b.y - py) < NEAR_M) ?? null;
+    const spot = this.spots.find((b) => Math.hypot(b.rx - px, b.ry - py) < ROAD_M || Math.hypot(b.x - px, b.y - py) < NEAR_M) ?? null;
+    if (!spot) return null;
+    // a home of the player's that is nearer than the garage keeps the panel
+    const home = this.host.home?.() ?? null;
+    return home !== null && home < Math.min(Math.hypot(spot.rx - px, spot.ry - py), Math.hypot(spot.x - px, spot.y - py)) ? null : spot;
   }
 
   /** The kept car the player sits in, if it is one taken out on this page. */
@@ -355,8 +365,10 @@ export class GarageUi {
     // the player's own: the day's fee, and the car driven up made whole
     this.settle(own);
     this.mend();
-    const cars = carsOf(this.garage, own);
-    const due = feeDue(this.garage, own, Date.now());
+    // as it is now: a fee just paid has put a new day on it
+    const mine = ownAt(this.garage, spot.lat, spot.lon) ?? own;
+    const cars = carsOf(this.garage, mine);
+    const due = feeDue(this.garage, mine, Date.now());
     const car = game.car;
     // what the panel says depends on: the car driven up, the cars kept, the day's fee, a press on "Sell", and whether a bus's paint can be paid
     const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${!!this.host.job?.open()} ${game.run.over} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
@@ -598,6 +610,8 @@ export class GarageUi {
     const r = buy(this.garage, id, spot.lat, spot.lon, Date.now());
     if (!r) return;
     game.cash -= price;
+    // the cash is kept with the car: the garage is written at once, and the two must not part
+    game.onSave();
     this.keep(r.garage);
     this.host.toast(T.saleBought(id), 'good', 7000);
   }
@@ -605,12 +619,15 @@ export class GarageUi {
   /** What makes a car in the world the car it is, as the garage keeps it. */
   private makeOf(car: Car): Make | null {
     if (!canKeep(car.kind) || this.customers.has(car)) return null;
+    // its paint as #rrggbb, which is how a kept car is read back: an add-on's car may have been given
+    // another way of writing it ('#f00', 'red'), and would be dropped on the next visit
+    const colour = /^#[0-9a-f]{6}$/i.test(car.colour) ? car.colour : `#${new Color(car.colour).getHexString()}`;
     // a special car is kept as the car it is: its looks and numbers are that car's
-    if (isSpecial(car.look)) return { kind: special(car.look).kind, colour: car.colour, special: car.look };
+    if (isSpecial(car.look)) return { kind: special(car.look).kind, colour, special: car.look };
     const usual = SPECS[car.kind];
     return {
       kind: car.kind,
-      colour: car.colour,
+      colour,
       ...(car.spec.top !== usual.top ? { top: car.spec.top } : {}),
       ...(car.spec.acc !== usual.acc ? { acc: car.spec.acc } : {}),
       ...(car.dent !== 1 ? { dent: car.dent } : {}),
@@ -699,6 +716,7 @@ export class GarageUi {
     if (!r) return;
     this.fetch(id);
     this.host.game.cash += r.price;
+    this.host.game.onSave();
     this.keep(r.garage);
     this.host.toast(T.garageSold(money(r.price)), 'good', 5000);
   }
@@ -711,6 +729,7 @@ export class GarageUi {
     if (!r) return;
     this.fetch(id);
     game.cash -= PAINT_COST;
+    game.onSave();
     this.keep(r.garage);
     this.host.toast(T.garagePainted, 'good', 5000);
   }

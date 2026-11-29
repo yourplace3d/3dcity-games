@@ -399,7 +399,8 @@ export class StoryUi {
    * customer's car is looked for; the tenants' latest while their dispute is open. Null when none is.
    */
   private activeMessage(inbox: Message[], playing: boolean): Message | null {
-    if (this.host.game.find && playing) return inbox.find((m) => m.who === 'pump') ?? null;
+    // a car looked for: her ask is what is on now, where she asked; a garage's has no message
+    if (this.host.game.find && playing) return this.findBy === 'garage' ? null : (inbox.find((m) => m.who === 'pump') ?? null);
     if (this.host.homes()?.dispute()) return inbox.find((m) => m.who === 'tenants') ?? null;
     return null;
   }
@@ -830,7 +831,7 @@ export class StoryUi {
     if (this.host.game.find && playing) {
       // a car being looked for: what to do, and a way to stop
       const head = document.createElement('small');
-      head.textContent = this.story.names ? sender('pump', this.story.names) : T.thePump;
+      head.textContent = this.findBy === 'garage' ? T.garage : this.story.names ? sender('pump', this.story.names) : T.thePump;
       const title = document.createElement('b');
       title.textContent = T.findTitle;
       const text = document.createElement('p');

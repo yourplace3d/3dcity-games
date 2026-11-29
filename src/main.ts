@@ -420,7 +420,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       garage = new GarageUi({
         game,
         toast,
-        quiet: () => !!secret || step >= 0,
+        // nor during a run a friend sent: one of the garage's jobs would throw their challenge away
+        quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
         blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden,
@@ -434,6 +435,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
         // garages are for sale once the pump's car has been brought back
         met: () => !!story?.played(),
+        home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
       });

@@ -63,7 +63,7 @@ export function careWay(level: number): [number, number] {
   return [450 + l * 80, 800 + l * 100];
 }
 
-/** What a delivery pays, in tens: a little more at each level, and never more than a job pays. */
+/** What a delivery pays: $15 more at each level ($215, $230, …), and never more than a job pays. */
 export const carePay = (level: number): number => Math.min(JOB_MAX, 200 + careLevel(level) * 15);
 
 /** The car to deliver at a level: one of those that have come in by then. */

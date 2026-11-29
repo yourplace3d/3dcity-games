@@ -4,6 +4,53 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The garage goes live (29 November 2026, afternoon)
+
+- **Pull request #48 (`claude/garage`), going live on the owner's word of 29 November** ("Ok let s go live
+  with this one too", after playing the preview on an iPad): the garage that is bought, its two jobs, the
+  three special cars, and 30 trophies. **The deploy's run and its time are in the Actions tab ("Deploy the
+  game", `pages.yml`): the first run after #48 was merged.** A session that reads this and finds no such run
+  should ask the owner before anything else: the merge alone publishes nothing.
+- **What players of the live game will notice, unasked:**
+  - A grey sign with a car under a roof on the roofs and both maps: the garage. Stopped beside one, a panel
+    says what it costs ($5,000, then $100 a day for each car kept) and offers "Find a customer's car".
+  - **Anyone who brought the pump's car back before this is asked again** on their next visit to the home
+    town, as the job now comes round every five days and ends at a garage.
+  - On tablets the little map sits 36 px lower, so the run's line is no longer behind it.
+  - 30 trophies where there were 18; a player who is further on earns what fits at once, in one line.
+- **What it is, in full:** the entry "29 November, later: the garage is bought" below, and
+  `docs/brainstorm-story.md`, sections 19 to 23, with the owner's words.
+- **The code review that was owed** (a reader who had not seen it, on the whole of #48 against `main`; the
+  owner had been told it came before going live) found seven things; all but one are mended:
+  1. *Mended:* buying a special car, selling a kept car and painting a bus changed the cash without
+     saving it, while the garage was written at once: a tab closed in between left a car without its price
+     paid, or a sale without its money (`game.onSave()` after each now).
+  2. *Mended:* a home of the player's beside a garage could no longer be opened, as the garage took the
+     panel wherever it was in reach. Where the home is nearer than the garage, the panel is the home's
+     (`HomesUi.homeBeside`, `GarageHost.home`). A building that is only for sale still gives way to the
+     garage, so that a garage is found by whoever stops at it.
+  3. *Mended:* the Story tab named the pump's person over a search begun at a garage.
+  4. *Mended:* the garage was open during a run a friend sent, and one of its jobs would have thrown the
+     challenge away. It stays shut until that run is over (`quiet` in `src/main.ts`).
+  5. *Mended:* a kept car whose paint an add-on had written another way than `#rrggbb` would have been
+     dropped on the next visit; it is kept as `#rrggbb` now.
+  6. *Mended:* for one step after the day's fee was paid, the panel still said it was due.
+  7. *Left, for the owner:* the car delivery pays $215, $245 and $275 at some levels, where every other
+     pay in the game is in tens. Its comment said "in tens" and no longer does.
+- **Tested with the review's fixes in:** `tsc` clean, 480 unit tests, `npm run build`. Played by hand in a
+  test browser as the owner did, before those fixes: on a run of three in Hamburg, in German.
+- **Asked of the owner, not answered:**
+  - Whether a garage's job should end a run of three when one or two of its deliveries are done (it does),
+    or wait until the run is over.
+  - Whether a customer's car handed over without a dent should earn the "perfect delivery" driving skill.
+  - Whether the level of the garage's job and the special cars for sale should be local to a city.
+  - The German of the garage's texts, which is this session's.
+- **Special cars are being drafted with the owner in a session of their own** ("Special cars: draft with
+  the owner", session_01SDAhzG1VVibD73J7vT3cCP, branch `claude/special-cars`, section 24 of the plan). It
+  builds nothing before the owner's word.
+- The entries on the garage below were written before going live; where they say "not live", this entry is
+  the later word.
+
 ## Right now (29 November 2026, late morning)
 
 - **Live: the route keeps to one-way streets (#57), trams keep to the track of their side (#58), and the

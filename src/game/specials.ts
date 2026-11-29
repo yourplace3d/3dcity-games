@@ -18,7 +18,7 @@ import type { CarLook } from './cars';
 import { JOB_MAX } from './services';
 
 /** a hidden gem: a car that driving skill opens and its own mission wins (below) */
-export type GemId = 'round' | 'truck';
+export type GemId = 'round' | 'truck' | 'roadster';
 export type SpecialId = 'convertible' | 'coupe' | 'limo' | GemId;
 
 export interface Special {
@@ -65,7 +65,8 @@ export interface Gem extends Special {
   level: number;
   /**
    * its mission, the work the car is made for, never with a dent (the numbers are estimates):
-   * `near`, so many near misses on the way to the ring; `stops`, a round of so many rings, stopped at each
+   * `near`, so many near misses on the way to the ring; `stops`, a round of so many rings, stopped at each;
+   * `clock`, to the ring against a clock, `n` being the pace the way by road has to be driven at (m/s)
    */
   task: GemTask;
   /** how far the ring is, or the first of a round, as the crow flies (m, from, to) */
@@ -73,9 +74,12 @@ export interface Gem extends Special {
 }
 
 export interface GemTask {
-  what: 'near' | 'stops';
+  what: 'near' | 'stops' | 'clock';
   n: number;
 }
+
+/** The clock of a gem's mission over `metres` of road at a pace of `pace` m/s: a few seconds to get going, then the way. */
+export const gemClock = (metres: number, pace: number): number => Math.round(8 + metres / pace);
 
 /** how far it is from one stop of a round to the next, as the crow flies (m, from, to) */
 export const STOP_WAY: [number, number] = [150, 350];
@@ -85,6 +89,10 @@ export const GEMS: Gem[] = [
   { id: 'round', kind: 'sedan', look: 'round', colour: '#9cc3d5', top: 21, acc: 6, dent: 1, len: 3.7, from: Infinity, price: 0, level: 3, task: { what: 'near', n: 5 }, way: [700, 1100] },
   // heavy and slow, and long for a street: its mission is its round, a bin at each stop, nothing touched
   { id: 'truck', kind: 'van', look: 'truck', colour: '#d9782d', top: 16, acc: 4, dent: 1, len: 6.9, from: Infinity, price: 0, level: 6, task: { what: 'stops', n: 5 }, way: [200, 400] },
+  // the teaser (the owner, 29 November: "as a teaser bring in a fast car which is destroyed easily as number 3
+  // already"): light and quick, a taste of speed among the humble ones, and a knock does it two and a half
+  // times the harm it does a car
+  { id: 'roadster', kind: 'sport', look: 'roadster', colour: '#e8c21a', top: 40, acc: 12, dent: 2.5, from: Infinity, price: 0, level: 9, task: { what: 'clock', n: 12 }, way: [900, 1400] },
 ];
 
 const ALL: Special[] = [...SPECIALS, ...GEMS];

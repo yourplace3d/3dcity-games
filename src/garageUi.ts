@@ -644,7 +644,7 @@ export class GarageUi {
   }
 
   /** A car delivery is over: done well, it is one level up and that car is for sale; else nothing is lost. */
-  private careOver(e: 'done' | 'dented' | 'lost', car: Car, cash: number): void {
+  private careOver(e: 'done' | 'dented' | 'lost' | 'late', car: Car, cash: number): void {
     const id = this.caring;
     this.caring = null;
     if (isGem(id)) {
@@ -653,7 +653,7 @@ export class GarageUi {
         this.customers.delete(car);
         this.keep(wonGem(this.garage, id));
         this.host.toast(T.gemWon(id), 'good', 12000);
-      } else this.host.toast(e === 'dented' ? T.gemDented : T.gemLost, 'bad', 7000);
+      } else this.host.toast(e === 'dented' ? T.gemDented : e === 'late' ? T.gemLate : T.gemLost, 'bad', 7000);
       return;
     }
     if (e === 'done' && id) {

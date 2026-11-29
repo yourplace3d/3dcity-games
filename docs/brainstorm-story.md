@@ -1694,3 +1694,29 @@ can be begun at a garage, and the garage is open during a run of three, where on
 `main` is merged into `claude/special-cars`; from here on this branch stands on `main`. A gem's mission ends a
 run of three like the garage's other jobs. 498 unit tests, `tsc`, the build and `tools/gem-test.mjs` pass on
 the merged state; the other browser tests were not run again here.
+
+### Round 7: "Yes and yes": the teaser built, and a pull request to try the gems in
+
+Two things were put to the owner: build the teaser next, and a pull request so the first gems can be tried
+in a preview. The owner: "Yes and yes".
+
+- **Pull request #62** (`claude/special-cars` into `main`), opened as a draft. Not to go live before the
+  owner says so.
+- **Built: the teaser, a light yellow roadster** (`roadster` in `GEMS`): open, with a low windscreen, a roll
+  bar and a black nose. Top 40 m/s, between a sports car (38) and the coupé (42), which stays the fastest
+  car there is. A knock does it two and a half times the harm it does a car, more than any other special
+  car. Opens at driving skill level 9.
+- **Its mission is against a clock** (`GemTask`, `what: 'clock'`): to a ring 900 to 1,400 m off, in 8
+  seconds and the way by road at 12 m/s, about 43 km/h on average (`gemClock`). The line on the screen:
+  "Against the clock, no dent · 1:32 · 1.1 km", red in the last ten seconds. At nought: "Too late. The car
+  goes back under its cover: try again at your garage." A dent ends it too, and this car dents easily.
+- **In German** it is "ein leichter gelber Roadster". "Roadster" is a word for a kind of car, like
+  "Cabrio", not a make.
+- **Tested:** `tests/specials.test.ts` (499 unit tests in all); `node tools/gem-test.mjs` plays all three
+  missions in a browser on Nuremberg's tiles. The test now stands the car at a ring until the game has
+  taken it, as traffic knocks it aside.
+- **Not checked by play:** the pace of 12 m/s is a guess. It may be too easy or too hard in a real town.
+
+**Open:** the ice-cream van (a party delivery, decided), then the rally car, the getaway car and the racer;
+the delivery's pay of $215, $245 and $275 where every other pay is a round ten (raised by the garage's
+session, put to the owner, not answered).

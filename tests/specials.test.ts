@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Car, SPECS } from '../src/game/cars';
 import { buy, buyGarage, delivered, freeSpots, giveUp, makeOf, none, park, priceOf, readGarage, sell, sellable, wonGem } from '../src/game/garage';
 import { JOB_MAX } from '../src/game/services';
-import { CARE_TOP, careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, resale, special, SPECIALS, STOP_WAY } from '../src/game/specials';
+import { CARE_TOP, careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, resale, special, SPECIALS, STOP_WAY, gemClock } from '../src/game/specials';
 import { en } from '../src/lang/en';
 import { de } from '../src/lang/de';
 
@@ -153,7 +153,7 @@ describe('the garage’s part of it', () => {
 
 describe('hidden gems: opened by driving skill, won by a mission of their own', () => {
   it('the first is a small round old car, slower and shorter than a car, and never one a delivery brings', () => {
-    expect(GEMS.map((g) => g.id)).toEqual(['round', 'truck']);
+    expect(GEMS.map((g) => g.id)).toEqual(['round', 'truck', 'roadster']);
     const g = gem('round');
     expect(isGem('round')).toBe(true);
     expect(isSpecial('round')).toBe(true);
@@ -178,7 +178,7 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(gemOpen('round', 30)).toBe(true);
     expect(gem('round').task).toEqual({ what: 'near', n: 5 });
     // the gems open one after the other
-    expect(GEMS.map((g) => g.level)).toEqual([3, 6]);
+    expect(GEMS.map((g) => g.level)).toEqual([3, 6, 9]);
     expect(gemOpen('truck', 5)).toBe(false);
     expect(gemOpen('truck', 6)).toBe(true);
   });
@@ -201,6 +201,32 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(r.car).toMatchObject({ kind: 'van', special: 'truck' });
     expect(sellable(r.car)).toBe('no');
     expect(readGarage(JSON.stringify(r.garage))).toEqual(r.garage);
+  });
+
+  it('the third is the teaser: a light, fast roadster that breaks easily, against a clock', () => {
+    const g = gem('roadster');
+    expect(g.task).toEqual({ what: 'clock', n: 12 });
+    expect(gemOpen('roadster', 8)).toBe(false);
+    expect(gemOpen('roadster', 9)).toBe(true);
+    // fast, but the coupé stays the fastest car there is
+    expect(g.top).toBeGreaterThan(SPECS.sport.top);
+    expect(g.top).toBeLessThan(special('coupe').top);
+    // a knock does it more harm than any other special car
+    expect(g.dent).toBeGreaterThan(Math.max(...SPECIALS.map((s) => s.dent)));
+    const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
+    expect(c.look).toBe('roadster');
+    expect(c.mesh.children.length).not.toBe(new Car('sport', g.colour).mesh.children.length);
+    // the clock: a few seconds to get going, then the way at the pace asked, which the car can do with room to spare
+    expect(gemClock(1200, g.task.n)).toBe(108);
+    expect(gemClock(2400, g.task.n)).toBeGreaterThan(gemClock(1200, g.task.n));
+    expect(g.task.n).toBeLessThan(g.top / 2);
+    expect(en.gemText('roadster', 'clock', 12)).toBe('A light yellow roadster. Its mission: across town to the ring before the clock runs out, and not a dent. Then it is yours.');
+    expect(de.gemText('roadster', 'clock', 12)).toBe('Ein leichter gelber Roadster. Der Auftrag: quer durch die Stadt zum Ring, bevor die Uhr abläuft, und keine Delle. Dann gehört der Wagen dir.');
+    expect(en.gemLine('clock', 0, 0)).toBe('Against the clock, no dent');
+    expect(de.gemLine('clock', 0, 0)).toBe('Gegen die Uhr, ohne Delle');
+    expect(en.gemLate).toMatch(/^Too late\./);
+    expect(de.gemLate).toMatch(/^Zu spät\./);
+    expect(de.garageCar('roadster')).toBe('Roadster');
   });
 
   it('is won once, parked like any car, never sold, and given up for nothing', () => {

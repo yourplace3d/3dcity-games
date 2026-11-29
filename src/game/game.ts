@@ -42,6 +42,8 @@ import { money, T } from '../i18n';
 import { loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
+/** cars down in a tunnel, seen through the ground above it */
+const SHADOW_MAT = new MeshBasicMaterial({ color: '#2b2f36', transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
 /** A place opens seen from this high (m): about a kilometre of it, to show where you are. */
 const ARRIVE_M = 1100;
 /** It holds there a moment, then comes down to you in this many seconds. */
@@ -332,6 +334,8 @@ export class Game {
   /** the car you last drove, ringed while you're on foot so you can find it again */
   private mine: Car | null = null;
   /** you, drawn over a roof you are beneath (a passage through a building): the camera looks straight down */
+  /** other cars in a tunnel, drawn over the ground (`tunnelShadows`) */
+  private readonly shadows: Mesh[] = [];
   private readonly ghost = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }));
   private readonly mineRing = new Mesh(new RingGeometry(3.3, 3.8, 40), new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide, transparent: true, opacity: 0.85, depthWrite: false }));
   autoSpeed = 16;
@@ -831,9 +835,10 @@ export class Game {
    * The place on the network nearest to a point, facing the way `th` points, one-way or not (a car put
    * on a one-way street the wrong way leaves at the next street: `drive`).
    */
-  private attach(x: number, y: number, th: number, want: 'drive' | 'walk' | 'tram' | 'train'): PathState | null {
-    // a tram or train: its own track, the way it faces, and none too short to run on
-    const n = want === 'tram' || want === 'train' ? this.world.roads.nearestAlong(x, y, 60, want, Math.cos(th), Math.sin(th)) : this.world.roads.nearest(x, y, 60, want);
+  private attach(x: number, y: number, th: number, want: 'drive' | 'walk' | 'tram' | 'train', under = false): PathState | null {
+    // a tram or train: its own track, the way it faces, and none too short to run on. A car down in a
+    // tunnel: the tunnel, not the street over it.
+    const n = want === 'tram' || want === 'train' ? this.world.roads.nearestAlong(x, y, 60, want, Math.cos(th), Math.sin(th)) : (under && this.world.roads.nearest(x, y, 30, want, false, true)) || this.world.roads.nearest(x, y, 60, want);
     if (!n) return null;
     const p: PathState = { line: n.line, s: n.s, dir: 1 };
     const [hx, hy] = this.world.roads.heading(p);
@@ -1027,17 +1032,17 @@ export class Game {
     const vf = c.forward;
     const want = railsOf(c.kind) ?? 'drive';
     const transit = want !== 'drive' || c.kind === 'bus';
-    if (chase && toMe < 110 && !w.solids.blocked(c.x, c.y, px, py)) {
+    if (chase && toMe < 110 && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py)) {
       // in sight: straight at where you'll be
       const [vx, vy] = this.vel();
       const lead = Math.min(1, toMe / 30);
       tx = px + vx * lead;
       ty = py + vy * lead;
       limit = follow ? (toMe > 40 ? 33 : clamp(this.speed() + (toMe - FOLLOW_M) * 0.5, 0, 33)) : toMe < 14 ? 12 + this.speed() : 33;
-      c.path = this.attach(c.x, c.y, c.th, 'drive') ?? c.path;
+      c.path = this.attach(c.x, c.y, c.th, 'drive', c.under) ?? c.path;
     } else {
       if (!c.path) {
-        c.path = this.attach(c.x, c.y, c.th, want);
+        c.path = this.attach(c.x, c.y, c.th, want, c.under);
         c.ahead = c.path ? [c.path.line] : [];
       }
       if (!c.path) {
@@ -1508,7 +1513,8 @@ export class Game {
   /** Cars against people and against you on foot. */
   private bumps(): void {
     for (const c of this.cars) {
-      if (c.gone) continue;
+      // no one walks in a tunnel
+      if (c.gone || c.under) continue;
       const fx = Math.cos(c.th);
       const fy = Math.sin(c.th);
       const reach = c.a + c.r + 0.5;
@@ -1558,6 +1564,11 @@ export class Game {
 
   // ------------------------------------------------------------------ you
 
+  /** Whether you are down in a tunnel, in your car (on foot you never are). */
+  get under(): boolean {
+    return !!this.car?.under;
+  }
+
   pos(): [number, number] {
     return this.car ? [this.car.x, this.car.y] : [this.me.x, this.me.y];
   }
@@ -1577,7 +1588,7 @@ export class Game {
     let bd = Infinity;
     for (const c of this.cars) {
       // trams and trains stay on their rails: you can't take one
-      if (c.gone || railsOf(c.kind)) continue;
+      if (c.gone || railsOf(c.kind) || c.under) continue;
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
       if (d < 2.2 && d < bd && c.speed < 9) {
         bd = d;
@@ -1598,6 +1609,11 @@ export class Game {
       const c = this.car;
       if (c.speed > 4) {
         this.onToast(T.slowDown, 'info');
+        return;
+      }
+      // down in a tunnel there is nowhere to stand: the game has no inside to it
+      if (c.under) {
+        this.onToast(T.noRoom, 'info');
         return;
       }
       const fx = Math.cos(c.th);
@@ -1818,7 +1834,7 @@ export class Game {
     const c = this.car;
     if (!c || this.heat > 0 || !this.againstOneWay()) return;
     const w = this.world;
-    if (!cops.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 75 && !w.solids.blocked(o.x, o.y, c.x, c.y))) return;
+    if (!cops.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 75 && o.under === c.under && !w.solids.blocked(o.x, o.y, c.x, c.y))) return;
     this.offence(1, T.wrongWay);
     // only if it counted (one offence a moment): from no heat, this is all there is
     if (this.heat > 0) this.soft = true;
@@ -1843,7 +1859,8 @@ export class Game {
       // a police car that can't get to you gives way to one that can
       c.stale = d > 90 && c.speed < 2 ? c.stale + dt : 0;
       if (c.stale > 4) this.dropCar(c);
-      const clear = d < 75 && !w.solids.blocked(c.x, c.y, px, py);
+      // down in a tunnel you are out of sight of the police up on the ground, and the other way round
+      const clear = d < 75 && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py);
       if (clear) seen = true;
       // one that only follows keeps its distance: stopping in its sight is stopping for it
       if (this.soft ? clear && d < FOLLOW_STOP_M : d < 8.5) close = true;
@@ -2360,7 +2377,7 @@ export class Game {
   private drawRoute(to: Marker | null, colour: string): void {
     const f = to && this.fieldOf(to);
     const [px, py] = this.pos();
-    const r = f ? this.world.roads.route(f, px, py, 600) : null;
+    const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
@@ -2628,7 +2645,7 @@ export class Game {
     }
     // looking: seen once near enough with a clear view; after a while the circle closes in on it
     const d = Math.hypot(c.x - px, c.y - py);
-    if (seen(d, d < 45 && !w.solids.blocked(px, py, c.x, c.y))) {
+    if (seen(d, d < 45 && !c.under && !w.solids.blocked(px, py, c.x, c.y))) {
       this.findStage = 'seen';
       this.onSound('pickup');
       this.onFind('spotted', 0);
@@ -2816,6 +2833,8 @@ export class Game {
         for (let j = i + 1; j < this.cars.length; j++) {
           const q = this.cars[j];
           if (q.gone || (p.asleep && q.asleep)) continue;
+          // one down in a tunnel, the other up on the ground
+          if (p.under !== q.under) continue;
           if ((railsOf(p.kind) || railsOf(q.kind)) && Math.abs(p.x - q.x) < 80 && Math.abs(p.y - q.y) < 80 && this.apart(p, q)) continue;
           // whose fault a crash is: yours if you were driving into the other car
           const mine = p === this.car ? p : q === this.car ? q : null;
@@ -2845,7 +2864,7 @@ export class Game {
     for (const c of this.cars) {
       if (c.gone) continue;
       const far = Math.hypot(c.x - px, c.y - py);
-      if (w.inWater(c.x, c.y)) {
+      if (!c.under && w.inWater(c.x, c.y)) {
         // your own car goes down slowly, with you in it, and you come up on the shore
         if (c === this.car) {
           if (!this.sinking) {
@@ -2858,7 +2877,7 @@ export class Game {
         this.dropCar(c);
       } else if (c === this.car) {
         this.dry = [c.x, c.y];
-        if (c.speed > 1 && w.inStream(c.x, c.y)) this.ford(c, dt);
+        if (c.speed > 1 && !c.under && w.inStream(c.x, c.y)) this.ford(c, dt);
       } else if (c.driver === 'ai' || c.driver === 'cop') {
         const limit = this.chasing(c) ? 420 : this.viewR + 190;
         if (far > limit || Math.abs(c.x) > w.half - 8 || Math.abs(c.y) > w.half - 8 || (c.hp <= 0 && far > this.viewR + 20)) this.dropCar(c);
@@ -3016,7 +3035,8 @@ export class Game {
       this.cam.h = Math.exp(Math.log(from) + (Math.log(h) - Math.log(from)) * eased);
     } else this.cam.h += (h - this.cam.h) * (1 - Math.exp(-1.8 * dt));
     // under a roof, you are drawn over it
-    this.ghost.visible = !this.rising && w.roofs.over(px, py);
+    this.ghost.visible = !this.rising && (this.under || w.roofs.over(px, py));
+    this.tunnelShadows(w);
     if (this.ghost.visible) {
       const c = this.car;
       this.ghost.scale.set(c ? c.spec.len : 0.9, 1, c ? c.spec.wid : 0.9);
@@ -3051,6 +3071,33 @@ export class Game {
       sc.updateProjectionMatrix();
     }
     if (this.render) this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Other cars down in a tunnel, as shadows over the ground: the one ahead of you in there is seen, so
+   * it isn't run into blind. Only those near enough to be in the picture.
+   */
+  private tunnelShadows(w: World): void {
+    let k = 0;
+    if (w.tunnels.any && !this.rising) {
+      const [px, py] = this.pos();
+      for (const c of this.cars) {
+        if (c.gone || !c.under || c === this.car || Math.hypot(c.x - px, c.y - py) > this.viewR + 20) continue;
+        let m = this.shadows[k];
+        if (!m) {
+          m = new Mesh(this.ghost.geometry, SHADOW_MAT);
+          m.renderOrder = 19;
+          this.scene.add(m);
+          this.shadows.push(m);
+        }
+        m.visible = true;
+        m.scale.set(c.spec.len, 1, c.spec.wid);
+        m.position.set(c.x, w.groundY(c.x, c.y) + 0.25, -c.y);
+        m.rotation.y = c.th;
+        if (++k >= 12) break;
+      }
+    }
+    for (let i = k; i < this.shadows.length; i++) this.shadows[i].visible = false;
   }
 
   /** One puff of smoke or spray that rises and fades; false when all of them are in the air. */

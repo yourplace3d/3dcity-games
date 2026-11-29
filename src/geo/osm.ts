@@ -87,6 +87,12 @@ export interface LineFeature {
    * (tunnel=building_passage), kept only where it does run under buildings (`passages.ts`).
    */
   passage?: boolean;
+  /**
+   * A tunnel for cars, below the ground: under a hill, a river or a square. Kept apart from the other
+   * lines as soon as the tiles are read (`World.load`), so that nothing drawn on the ground sees it; only
+   * the road network has it, to drive through (`tunnels.ts`).
+   */
+  tunnel?: boolean;
   /** a one-way street: traffic goes only with the points (1) or only against them (-1) */
   oneway?: 1 | -1;
 }

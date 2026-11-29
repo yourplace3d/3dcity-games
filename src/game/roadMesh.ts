@@ -8,6 +8,7 @@ import type { Pt } from '../geo/polygon';
 import { PALETTE } from '../scene/overlay';
 import type { RoadLine, RoadNet } from './roads';
 import { deckWidth, overWaterRuns } from './river';
+import { PORTAL_M } from './tunnels';
 
 /**
  * Seen from straight above a hill looks flat. The light is made to treat every slope as this many
@@ -278,6 +279,10 @@ export async function buildRoadMeshes(
   const stairs = new Strip();
   const treads = new Strip();
   const arrows = new Strip();
+  // a tunnel: dashed edges over the ground it runs under, a dark mouth and a concrete lip at each portal
+  const tunnelEdge = new Strip();
+  const mouth = new Strip();
+  const lip = new Strip();
   // jetties and floating docks: boards, with a seam between them every metre
   const boards = new Strip();
   const seams = new Strip();
@@ -285,6 +290,25 @@ export async function buildRoadMeshes(
   const trackM = net.lines.reduce((a, l) => a + (l.train ? l.len : 0), 0);
   const gap = trackM > 20000 ? 1.9 : 0.8;
   for (const l of net.lines) {
+    if (l.tunnel) {
+      const edge = Math.max(l.w / 2, 3) + 0.6;
+      for (const d of dashes(l, 3, 2.5)) for (const side of [-1, 1]) tunnelEdge.add(beside(d, edge * side), 0.5, 0.1, groundY);
+      for (const e of [0, 1] as const) {
+        if (!l.portal[e]) continue;
+        const reach = Math.min(PORTAL_M * 0.75, l.len);
+        const pts: Pt[] = [];
+        for (let k = 0; k <= 6; k++) pts.push(at(l, e ? l.len - (reach * k) / 6 : (reach * k) / 6));
+        mouth.add(pts, edge * 2, 0.13, groundY);
+        // across the portal, a little wider than the mouth
+        const [ax, ay] = pts[0];
+        const [bx, by] = pts[1];
+        const d = Math.hypot(bx - ax, by - ay) || 1;
+        const [nx, ny] = [-(by - ay) / d, (bx - ax) / d];
+        const half = edge + 1;
+        lip.add([[ax + nx * half, ay + ny * half], [ax - nx * half, ay - ny * half]], 1.4, 0.16, groundY);
+      }
+      continue;
+    }
     // a bridge over the water: a deck under the street, as wide as its parapets (`bridgeMesh`)
     if (l.bridge && !l.tram && !l.train) for (const run of overWaterRuns(l.pts, river)) deck.add(run, deckWidth(l), 0.03, groundY);
     if (l.tram || l.train) {
@@ -347,7 +371,7 @@ export async function buildRoadMeshes(
   await pause();
   const g = new Group();
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
-  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8));
+  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), tunnelEdge.mesh('#4a4f57', 3), mouth.mesh('#1f2126', 6), lip.mesh('#cfc9bd', 7));
   return g;
 }
 

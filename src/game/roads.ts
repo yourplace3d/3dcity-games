@@ -61,6 +61,13 @@ export interface RoadLine {
   steps: boolean;
   /** a way through a building (`passages.ts`) */
   passage: boolean;
+  /**
+   * A tunnel, below the ground (`tunnels.ts`): reached only at its ends, never from a street that
+   * crosses over it, and left out of everything that looks for a place on the roads.
+   */
+  tunnel: boolean;
+  /** for a tunnel, whether each end is a portal: where it comes out into the open (not a joint with more tunnel) */
+  portal: [boolean, boolean];
   /** lines met at the start and at the end */
   ends: [Conn[], Conn[]];
   /** other lines that begin or end somewhere along this one */
@@ -127,7 +134,7 @@ export class RoadNet {
       const len = cum[pts.length - 1];
       if (len < 2) continue;
       const id = this.lines.length;
-      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, steps: !!f.steps, passage: !!f.passage, ends: [[], []], joins: [] });
+      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], ends: [[], []], joins: [] });
       for (let i = 0; i < pts.length - 1; i++) {
         const seg = this.segLine.length;
         this.segLine.push(id);
@@ -150,6 +157,12 @@ export class RoadNet {
     this.connect();
     this.markShort();
     this.lines.forEach((l, i) => {
+      if (l.tunnel) {
+        // no one walks in a tunnel; traffic is never put down in one, and gets in by its ends
+        l.walk = false;
+        l.portal = [0, 1].map((e) => l.ends[e].length === 0 || l.ends[e].some((c) => !this.lines[c.line].tunnel)) as [boolean, boolean];
+        return;
+      }
       if (l.traffic) this.trafficLines.push(i);
       if (l.walk) this.walkLines.push(i);
       if (l.drive) this.driveLines.push(i);
@@ -286,8 +299,9 @@ export class RoadNet {
   }
 
   /** The way by road from a point to a field's goal, and its length; null when there is none. */
-  route(f: RouteField, x: number, y: number, maxM = Infinity): { pts: Pt[]; metres: number } | null {
-    const n = this.nearest(x, y, 120, 'drive');
+  route(f: RouteField, x: number, y: number, maxM = Infinity, under = false): { pts: Pt[]; metres: number } | null {
+    // from a tunnel, along it: not from the street on the hill above
+    const n = (under && this.nearest(x, y, 30, 'drive', false, true)) || this.nearest(x, y, 120, 'drive');
     if (!n) return null;
     const [p, q] = this.around(n.line, n.s);
     const first = f.dist[p[0]] + p[1] <= f.dist[q[0]] + q[1] ? p : q;
@@ -374,6 +388,9 @@ export class RoadNet {
         });
         for (const n of best.values()) {
           const other = this.lines[n.line];
+          // a tunnel meets the open road only end to end, at its portal: a street on the hill above that
+          // ends right over it is not a way down into it
+          if (l.tunnel !== other.tunnel && n.s > 3 && n.s < other.len - 3) continue;
           l.ends[end].push({ line: n.line, s: n.s });
           if (n.s > 3 && n.s < other.len - 3) other.joins.push({ s: n.s, line: id, s2: end === 0 ? 0 : l.len });
         }
@@ -399,7 +416,7 @@ export class RoadNet {
           if (la === lb) continue;
           const A = this.lines[la];
           const B = this.lines[lb];
-          if (A.bridge !== B.bridge) continue;
+          if (A.bridge !== B.bridge || A.tunnel !== B.tunnel) continue;
           const ia = this.segIdx[list[a]];
           const ib = this.segIdx[list[b]];
           const [x1, y1] = A.pts[ia];
@@ -458,7 +475,7 @@ export class RoadNet {
     let bestScore = Infinity;
     this.each(x, y, maxD, (line, i) => {
       const l = this.lines[line];
-      if (!l[want] || l.short) return;
+      if (!l[want] || l.short || l.tunnel) return;
       const n = this.project(line, i, x, y);
       if (n.d > maxD) return;
       const [ax, ay] = l.pts[i];
@@ -473,11 +490,15 @@ export class RoadNet {
     return best;
   }
 
-  /** The nearest point on a line of the wanted sort within `maxD`, or null. */
-  nearest(x: number, y: number, maxD: number, want: 'drive' | 'walk' | 'traffic' | 'tram' | 'train' | 'any' = 'any', runs = false): Near | null {
+  /**
+   * The nearest point on a line of the wanted sort within `maxD`, or null. `under`: in the tunnels
+   * alone, for a car down in one; otherwise tunnels are never the nearest road.
+   */
+  nearest(x: number, y: number, maxD: number, want: 'drive' | 'walk' | 'traffic' | 'tram' | 'train' | 'any' = 'any', runs = false, under = false): Near | null {
     let best: Near | null = null;
     this.each(x, y, maxD, (line, i) => {
       const l = this.lines[line];
+      if (l.tunnel !== under) return;
       if (want !== 'any' && !l[want]) return;
       // `runs`: past track too short for a train or tram to run on
       if (runs && l.short) return;
@@ -524,7 +545,7 @@ export class RoadNet {
     // as far as a car on the outer lane of the widest street is from its middle
     this.each(x, y, 20, (line, i) => {
       const l = this.lines[line];
-      if (!l[on] && !l.tram && !l.train) return;
+      if ((!l[on] && !l.tram && !l.train) || l.tunnel) return;
       const n = this.project(line, i, x, y);
       const had = near.get(line);
       if (had && had.d <= n.d) return;
@@ -554,6 +575,8 @@ export class RoadNet {
     this.each(x, y, 12, (line, i) => {
       if (hit) return;
       const l = this.lines[line];
+      // a tunnel under a river carries no one over it
+      if (l.tunnel) return;
       if (this.project(line, i, x, y).d <= l.w / 2 + 2.5) hit = true;
     });
     return hit;

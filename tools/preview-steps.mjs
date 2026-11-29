@@ -3,81 +3,123 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: more driving skill. Sit in the nearest car, pass a car close by, hold the handbrake round for a 180,
-// then the bonuses (police shaken off, a perfect delivery), and look at the menu's card. The game is stepped by hand
-// (`game.update`), so it doesn't depend on how fast the test browser draws.
+// Now: tunnels you can drive through. In each place, the tunnels the square has; then a car put on the road
+// just short of a portal, driven in and on along the tunnel, and out at the far end if it is in the square.
+// Pictures at the mouth, inside (the car shown over the ground as a shadow), and after. The game is stepped
+// by hand (`game.update`), so it doesn't depend on how fast the test browser draws.
+
+const PLACES = {
+  // the loaded city first (Hamburg), then Monaco's tunnels, then the Gotthard road tunnel's north portal
+  ipad: [null, ['monaco', '43.7390,7.4265'], ['goeschenen', '46.6610,8.5885']],
+  phone: [['monaco', '43.7390,7.4265']],
+};
+
+async function go(page, hash) {
+  const url = new URL(page.url());
+  url.hash = hash;
+  await page.goto('about:blank');
+  await page.goto(url.toString());
+  await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.getElementById('thin')?.hidden, null, { timeout: 120000 });
+  // a village is "thin": play there anyway
+  await page.evaluate(() => { if (!document.getElementById('thin')?.hidden) document.getElementById('btn-anyway')?.click(); });
+  await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 120000 });
+  await page.waitForTimeout(6000);
+}
 
 export default async function steps(page, { size, out, note }) {
-  const shot = (name) => page.screenshot({ path: `${out}/${size}-skill-${name}.png`, timeout: 90000 });
-  await page.evaluate(() => {
+  for (const p of PLACES[size] ?? []) {
+    const name = p ? p[0] : 'hamburg';
+    try {
+      if (p) await go(page, p[1]);
+      await visit(page, name, size, out, note);
+    } catch (e) {
+      note(`${name}: failed: ${String(e.message).slice(0, 200)}`);
+    }
+  }
+}
+
+async function visit(page, name, size, out, note) {
+  const shot = (what) => page.screenshot({ path: `${out}/${size}-tunnel-${name}-${what}.png`, timeout: 90000 });
+  const found = await page.evaluate(() => {
     for (const id of ['coach-skip']) document.getElementById(id)?.click();
     const g = window.game;
-    window.__ev = [];
-    const said = g.onSkill;
-    g.onSkill = (e, at) => { window.__ev.push(`${e.kind}:${e.move ?? ''}:${e.points ?? ''}`); said(e, at); };
-    const c = g.cars.filter((c) => c.driver === 'none' || c.driver === 'ai').filter((c) => ['sedan', 'sport', 'van', 'police'].includes(c.kind))
-      .sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
-    g.seat(c);
-    // just short of level 2, so the chain below brings a level-up
-    g.skill.save.total = 30;
+    const net = g.world.roads;
+    const half = g.world.half - 60;
+    const all = net.lines.map((l, i) => ({ l, i })).filter((o) => o.l.tunnel && o.l.drive);
+    const portals = [];
+    for (const { l, i } of all)
+      for (const e of [0, 1]) {
+        if (!l.portal[e]) continue;
+        const [x, y] = net.point(i, e ? l.len : 0);
+        if (Math.abs(x) < half && Math.abs(y) < half) portals.push({ i, e, len: l.len });
+      }
+    // the longest tunnel with a portal well inside the square
+    portals.sort((a, b) => b.len - a.len);
+    window.__portal = portals[0] ?? null;
+    return { tunnels: all.length, metres: Math.round(all.reduce((a, o) => a + o.l.len, 0)), portals: portals.length, longest: Math.round(portals[0]?.len ?? 0) };
   });
-  const drive = (keys, frames) => page.evaluate(([keys, frames]) => {
+  note(`${name}: ${found.tunnels} tunnel pieces, ${found.metres} m in all, ${found.portals} portals in the square; driving the longest (${found.longest} m)`);
+  if (!found.portals) {
+    await shot('none');
+    return;
+  }
+  // a car on the road 30 m short of the portal, pointing in, at 10 m/s
+  await page.evaluate(() => {
     const g = window.game;
-    // the picture is drawn once at the end: a real city in software graphics is slow to draw
+    const net = g.world.roads;
+    const { i, e } = window.__portal;
+    const l = net.lines[i];
+    const [hx, hy] = net.heading({ line: i, s: e ? l.len : 0, dir: e ? -1 : 1 });
+    const [px, py] = net.point(i, e ? l.len : 0);
+    if (!g.car) {
+      const c = g.cars.filter((c) => (c.driver === 'none' || c.driver === 'ai') && ['sedan', 'sport', 'van'].includes(c.kind))
+        .sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
+      g.seat(c);
+    }
+    Object.assign(g.car, { x: px - hx * 30, y: py - hy * 30, th: Math.atan2(hy, hx), vx: hx * 10, vy: hy * 10, hp: 100, under: false });
+    window.__log = { frames: 0, under: 0, firstUnder: -1, out: -1, knock: 0, others: 0 };
+  });
+  // drive: steer at a point 10 m on along the road (the tunnel's, once in it), keep to about 14 m/s
+  const drive = (frames) => page.evaluate((frames) => {
+    const g = window.game;
+    const net = g.world.roads;
+    const log = window.__log;
     g.render = false;
-    for (let i = 0; i < frames; i++) {
-      const o = window.__o;
-      if (o) Object.assign(o, { th: g.car.th + Math.PI, vx: -Math.cos(g.car.th) * 8, vy: -Math.sin(g.car.th) * 8 });
-      if (o) window.__gap = Math.min(window.__gap ?? 99, Math.hypot(o.x - g.car.x, o.y - g.car.y));
-      g.update(0.02, { moveX: 0, moveY: 0, stick: false, throttle: keys.up ? 1 : 0, steer: keys.left ? 1 : 0, brake: false, handbrake: !!keys.hb });
+    for (let k = 0; k < frames; k++) {
+      const c = g.car;
+      const n = net.nearest(c.x, c.y, 40, 'drive', false, c.under) ?? net.nearest(c.x, c.y, 40, 'drive');
+      let steer = 0;
+      if (n) {
+        const p = { line: n.line, s: n.s, dir: 1 };
+        const [hx, hy] = net.heading(p);
+        if (hx * Math.cos(c.th) + hy * Math.sin(c.th) < 0) p.dir = -1;
+        const l = net.lines[n.line];
+        const [tx, ty] = net.point(n.line, Math.max(0, Math.min(l.len, n.s + p.dir * 10)));
+        const err = Math.atan2(Math.sin(Math.atan2(ty - c.y, tx - c.x) - c.th), Math.cos(Math.atan2(ty - c.y, tx - c.x) - c.th));
+        steer = Math.max(-1, Math.min(1, err * 2.5));
+      }
+      const fast = Math.hypot(c.vx, c.vy) > 14;
+      g.update(0.02, { moveX: 0, moveY: 0, stick: false, throttle: fast ? 0 : 1, steer, brake: false, handbrake: false });
+      log.frames++;
+      if (c.under) {
+        log.under++;
+        if (log.firstUnder < 0) log.firstUnder = log.frames;
+      } else if (log.firstUnder >= 0 && log.out < 0) log.out = log.frames;
+      log.knock = Math.max(log.knock, c.knock);
+      log.others = Math.max(log.others, g.cars.filter((o) => o !== c && !o.gone && o.under).length);
     }
     g.render = true;
     g.watch(0);
-    return window.__ev.slice();
-  }, [keys, frames]);
-  // stand the car on the nearest street, pointing along it, at a speed (m/s)
-  const onStreet = (v) => page.evaluate((v) => {
-    const g = window.game;
-    const c = g.car;
-    const n = g.world.roads.nearest(c.x, c.y, 300, 'traffic') ?? g.world.roads.nearest(c.x, c.y, 300, 'drive');
-    const [hx, hy] = g.world.roads.heading({ line: n.line, s: n.s, dir: 1 });
-    Object.assign(c, { x: n.x, y: n.y, th: Math.atan2(hy, hx), vx: hx * v, vy: hy * v });
-  }, v);
-  const stop = () => page.evaluate(() => { const c = window.game.car; c.vx = 0; c.vy = 0; });
-  // a car coming the other way, a lane over, to scrape past
-  await onStreet(16);
-  await page.evaluate(() => {
-    const g = window.game;
-    const me = g.car;
-    const o = g.cars.find((c) => c.driver === 'ai' && c !== me && c.kind === 'sedan') ?? g.cars.find((c) => c.driver === 'ai' && c !== me);
-    const fx = Math.cos(me.th);
-    const fy = Math.sin(me.th);
-    o.x = me.x + fx * 18 - fy * 2.5;
-    o.y = me.y + fy * 18 + fx * 2.5;
-    window.__o = o;
-  });
-  await drive({ up: 1 }, 40);
-  // past it: stop before running into anything, while it goes on its way and the pass is judged
-  await stop();
-  note(`after the near miss: ${(await drive({}, 60)).join(', ')} (closest ${(await page.evaluate(() => window.__gap))?.toFixed(1)} m between middles)`);
-  await shot('1-near');
-  await page.evaluate(() => { window.__o = null; });
-  // a 180: the handbrake held at full lock until the car has come round; judged as it goes
-  await onStreet(18);
-  await drive({ up: 1, left: 1, hb: 1 }, 90);
-  await shot('2-spin');
-  await stop();
-  await drive({}, 16);
-  note(`after the 180: ${(await drive({}, 10)).join(', ')}`);
-  note(`after the pause: ${(await drive({}, 180)).join(', ')}`);
-  // the bonuses: shaking off two stars of police, and a perfect rush delivery, each straight to the total
-  await page.evaluate(() => { window.game.skillBonus('escape', 2); window.game.skillBonus('perfect', 1.5); });
-  await page.waitForTimeout(350);
-  await shot('3-bonus');
-  note(`after the bonuses: ${(await page.evaluate(() => window.__ev.slice(-2))).join(', ')}; level shown: ${await page.evaluate(() => document.getElementById('skill-lv')?.textContent)}`);
-  await page.evaluate(() => document.getElementById('btn-menu')?.click());
-  await page.waitForTimeout(300);
-  await page.evaluate(() => document.getElementById('tab-trophies')?.click());
-  await page.waitForTimeout(400);
-  await shot('4-menu');
+    return { ...log, under: c0(g), hp: Math.round(g.car.hp) };
+    function c0(g) { return g.car.under; }
+  }, frames);
+  let r = await drive(110);
+  await shot('1-mouth');
+  r = await drive(90);
+  await shot('2-inside');
+  note(`${name}: after 4 s, in the tunnel: ${r.under} (in at frame ${r.firstUnder})`);
+  // on until out, or 30 s more
+  for (let k = 0; k < 6 && (r.out < 0 || r.frames - r.out < 60); k++) r = await drive(250);
+  await shot('3-after');
+  note(`${name}: ${r.firstUnder < 0 ? 'never went in' : r.out < 0 ? `still in after ${(r.frames * 0.02).toFixed(0)} s` : `through in ${((r.out - r.firstUnder) * 0.02).toFixed(1)} s`}; hardest knock on the walls ${r.knock.toFixed(1)} m/s, car ${r.hp}%; other cars seen down in tunnels at once: ${r.others}`);
 }

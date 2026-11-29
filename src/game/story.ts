@@ -559,6 +559,16 @@ export function findDue(story: Story, today: string): boolean {
   return !(story.open <= BUILT && story.opened === today);
 }
 
+/**
+ * Whether the car to find can be started at a garage today (the owner, 29 November: "the job would also start
+ * from there not only from a pump"): until it has been played once, and again `FIND_EVERY_DAYS` after each
+ * time. No chapter is waited for and no town: a garage asks whoever stops there.
+ */
+export function findOpen(story: Story, today: string): boolean {
+  const last = story.played[FIND_SCENE];
+  return !said(story, FIND_SCENE) || !last || daysFrom(last, today) >= FIND_EVERY_DAYS;
+}
+
 /** A scene that comes round again was played today. */
 export const playedOn = (story: Story, key: string, today: string): Story => ({ ...say(story, key), played: { ...story.played, [key]: today } });
 

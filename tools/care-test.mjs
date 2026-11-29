@@ -94,6 +94,8 @@ try {
   assert.deepEqual(p.heads, ['Garage', 'Car delivery', 'Hidden gems']);
   assert.equal(p.job, 'Deliver a car  $200');
   assert.ok(p.lines.includes('A customer’s car goes to its owner. A new dent on the way, and the job is gone.'));
+  // the car to find can be begun here too, under the car delivery (this player has not played it yet)
+  assert.equal(await page.locator('#forsale > button.care + button.find').textContent(), 'Find a customer’s car');
   await shot('01-offer', page.locator('#forsale'));
 
   console.log('Taken: a car like no other, the player in it, and its owner’s ring across town');
@@ -132,7 +134,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('#forsale > p')].some((e) => e.textContent === 'This car is a customer’s: it cannot be kept.'));
   p = await panel();
   assert.deepEqual(p.rows, []);
-  assert.equal(await page.locator('#forsale > button:not(.care)').count(), 0, 'no button to park it');
+  assert.equal(await page.locator('#forsale > button:not(.care):not(.find)').count(), 0, 'no button to park it');
   assert.equal(p.job, 'Deliver a car  $200', 'the level stays');
 
   console.log('Again, and handed over stopped at the ring: paid, a trophy, a level up, and the car for sale');

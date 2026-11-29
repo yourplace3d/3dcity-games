@@ -195,6 +195,8 @@ export class Car {
   gone = false;
   /** how far the car has gone down into water (m) */
   sink = 0;
+  /** down in a tunnel (`tunnels.ts`): out of sight, and out of reach of anything up on the ground */
+  under = false;
 
   constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number; len?: number }, readonly look: CarLook = '') {
     // a car of its own make: the looks of its kind, with its own top speed, pull and length
@@ -258,7 +260,8 @@ export class Car {
     }
     // hills, for the car you drive: uphill holds it back, downhill carries it, never so much that a
     // hill can't be climbed. Standing still with your foot off, it stays where it is.
-    if (this.driver === 'player' && (Math.abs(vf) > 0.6 || c.throttle !== 0)) {
+    // (a tunnel runs level, whatever the hill above it does)
+    if (this.driver === 'player' && !this.under && (Math.abs(vf) > 0.6 || c.throttle !== 0)) {
       const slope = (world.groundY(this.x + fx * 2.5, this.y + fy * 2.5) - world.groundY(this.x - fx * 2.5, this.y - fy * 2.5)) / 5;
       if (Math.abs(slope) > 0.025) {
         let pull = Math.min((21 + 9 * load) * Math.abs(slope), this.spec.acc * (0.62 - 0.02 * load));
@@ -294,7 +297,10 @@ export class Car {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     // the water's edge is railed for traffic: other drivers bounce off it. The player's car goes in, and sinks.
-    if (this.driver !== 'player' && world.inWater(this.x, this.y)) {
+    // in or out of a tunnel, and kept between its walls; in one, no water and no houses
+    const railed = this.driver === 'ai' && (this.kind === 'train' || this.kind === 'tram');
+    if (!railed) world.tunnels?.step(this);
+    if (this.driver !== 'player' && !this.under && world.inWater(this.x, this.y)) {
       if (!world.inWater(x0, y0)) {
         this.x = x0;
         this.y = y0;
@@ -308,9 +314,8 @@ export class Car {
     const front = { x: this.x + fx * this.a, y: this.y + fy * this.a };
     const rear = { x: this.x - fx * this.a, y: this.y - fy * this.a };
     // a train or tram on its rails goes where they go: into the station hall, under the depot roof
-    const railed = this.driver === 'ai' && (this.kind === 'train' || this.kind === 'tram');
-    const hf = railed ? null : world.solids.push(front, this.r);
-    const hr = railed ? null : world.solids.push(rear, this.r);
+    const hf = railed || this.under ? null : world.solids.push(front, this.r);
+    const hr = railed || this.under ? null : world.solids.push(rear, this.r);
     if (hf || hr) {
       this.x = (front.x + rear.x) / 2;
       this.y = (front.y + rear.y) / 2;
@@ -346,6 +351,8 @@ export class Car {
   }
 
   place(world: World): void {
+    // in a tunnel it is out of sight (the game draws its shadow over the ground instead)
+    this.mesh.visible = !this.under;
     this.mesh.position.set(this.x, world.groundY(this.x, this.y) - this.sink, -this.y);
     this.mesh.rotation.y = this.th;
     // going down nose first

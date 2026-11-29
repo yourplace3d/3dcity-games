@@ -663,7 +663,8 @@ export const en = {
   findCloser: 'Someone saw it nearby: the circle is smaller now.',
   findIn: (garage: boolean) => `Now ${garage ? 'to the garage' : 'back to the pump'}: the yellow ring. Stop at it to hand it over.`,
   findOut: (garage: boolean) => `Get back in to take it to the ${garage ? 'garage' : 'pump'}.`,
-  findDropped: 'The search is off. She’ll ask again another day.',
+  /** `garage`: begun at a garage, where it can be begun again */
+  findDropped: (garage: boolean) => (garage ? 'The search is off. Start it again at a garage.' : 'The search is off. She’ll ask again another day.'),
   findSoFar: (who: string) => `${who}'s customer got her car back.`,
   findSoFarWrecked: "You found the customer's car, and the tow truck took it back.",
   findPaid: (done: boolean, pay: string) => `${done ? 'Handed over' : 'Found, but wrecked'}  +${pay}`,
@@ -773,10 +774,18 @@ export const en = {
   garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots, ${fee} a day for each car.`,
   /** a garage that is not the player's: what it is, what it costs, and the day's fee for each car */
   garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}, then ${fee} a day for each car kept.`,
-  garageNotYet: 'Not for sale yet. Someone at the pump will ask you to find a car: bring it here first.',
+  garageNotYet: 'Not for sale yet. Bring a customer’s car back here first.',
+  /** the car to find, begun at a garage: its button, and what the garage says as it begins */
+  findAtGarage: 'Find a customer’s car',
+  findGarageGo: (car: string) => `Someone drove off in a customer’s car: ${car}. It will be parked somewhere near. Look in the orange circle on the little map, get in, and bring it back here.`,
+  findNoStreetGarage: 'No good street for it here just now. Try again in a moment.',
+  findSoFarGarage: 'A garage’s customer got her car back.',
   garageBuy: (price: string) => `Buy this garage  ${price}`,
   garageShort: (have: string, more: string) => `You have ${have}: ${more} to go.`,
   garageNoJobs: 'Without a garage of your own you cannot take its jobs.',
+  /** on a run of three, above the garage's jobs; and said as one is taken */
+  garageEndsRun: 'A job from here ends your run of three.',
+  garageRunOff: 'Your run of three is off: the garage’s job comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>

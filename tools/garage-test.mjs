@@ -1,5 +1,6 @@
-// The garage in a browser, on real map tiles (Nuremberg, then Munich): its symbol on the maps; for sale, and
-// not before the pump's car has been brought back; "Not now" and its warning; bought, and the one garage of
+// The garage in a browser, on real map tiles (Nuremberg, then Munich): its symbol on the maps; not for sale
+// before a customer's car has been brought back to it, a job begun in its panel; the garage offered as that
+// car is handed over; "Not now" and its warning; bought from its panel, and the one garage of
 // its city; a car driven up is parked and kept; three spots, and the fourth car finds none; a kept car taken
 // out, left somewhere and taken out again; one sold, which frees its spot; all of it still there after the
 // page is loaded again; the day's fee, taken, and the cars kept in while it is not paid; and another city
@@ -111,19 +112,76 @@ try {
   await page.waitForFunction(() => !document.querySelector('#forsale').hidden && document.querySelector('#forsale > b')?.textContent === 'For sale', null, { timeout: 60000 });
   await page.evaluate(() => (window.start = game.pos()));
 
-  console.log('A garage that is not yours: for sale, once the pump’s car has been brought back');
+  console.log('A garage that is not yours: not for sale before a customer’s car has been brought back, a job begun here');
   assert.deepEqual(await kept(), []);
   assert.deepEqual(await owned(), []);
-  const first = await driveUp();
+  await driveUp();
   let p = await panel(0);
   const FOR_SALE = 'A repair and paint shop with room for three cars of yours. $5,000, then $100 a day for each car kept.';
-  assert.deepEqual(p.lines, [FOR_SALE, 'Not for sale yet. Someone at the pump will ask you to find a car: bring it here first.']);
-  assert.deepEqual(p.buttons, [], 'nothing to buy yet, and nothing to park');
-  assert.equal(p.job, false, 'its jobs are for its owner');
+  assert.deepEqual(p.lines, [FOR_SALE, 'Not for sale yet. Bring a customer’s car back here first.']);
+  assert.deepEqual(p.buttons, ['Find a customer’s car'], 'nothing to buy yet and nothing to park: the job that leads to it');
+  assert.equal(p.job, false, 'its own job is for its owner');
   await shot('02a-not-yet', page.locator('#forsale'));
-  // the pump's car has been found and brought back
-  await page.evaluate(() => story.set({ ...story.story, said: [...story.story.said, 'find-car'] }));
-  await page.waitForFunction(() => !!document.querySelector('#forsale > button.buy-garage'));
+  // on a run of three too, which is what a visit begins with unless "Do jobs" was chosen: with no package on
+  // board the panel is up, and says what taking a job from here does
+  await page.evaluate(() => game.newRun());
+  await driveUp();
+  await page.waitForFunction(() => !document.querySelector('#forsale').hidden && [...document.querySelectorAll('#forsale > p')].some((e) => e.textContent === 'A job from here ends your run of three.'), null, { timeout: 60000 });
+  assert.equal(await page.evaluate(() => !game.run.over && !document.querySelector('#run').hidden), true, 'a run of three is on');
+  p = await panel(0);
+  assert.deepEqual(p.lines, [FOR_SALE, 'Not for sale yet. Bring a customer’s car back here first.', 'A job from here ends your run of three.']);
+  assert.deepEqual(p.buttons, ['Find a customer’s car']);
+  // begun at the garage, with no card and no pump: the car is to come back to this garage, and the run is off
+  await page.locator('#forsale > button.find').click();
+  await page.waitForFunction(() => !!game.find && !!game.findCar && !game.findCar.gone, null, { timeout: 60000 });
+  await said('Your run of three is off: the garage’s job comes first.');
+  assert.equal(await page.evaluate(() => game.run.over), true, 'the run ended with the job taken');
+  await page.waitForFunction(() => [...document.querySelectorAll('#toasts > *')].some((e) => e.textContent.includes('Someone drove off in a customer’s car: a ')), null, { timeout: 60000 });
+  const sought = await page.evaluate(() => {
+    const spot = garage.spots[window.at];
+    const [x, y] = game.world.proj.toLocal(game.find.to.lon, game.find.to.lat);
+    return { garage: game.find.garage === true, off: Math.hypot(spot.rx - x, spot.ry - y), far: Math.hypot(game.findCar.x - spot.rx, game.findCar.y - spot.ry) };
+  });
+  assert.equal(sought.garage, true);
+  assert.ok(sought.off < 1, `its ring will lie at this garage: ${sought.off.toFixed(1)} m off`);
+  assert.ok(sought.far > 120, `the car is parked away from it: ${Math.round(sought.far)} m`);
+  await page.waitForFunction(() => document.querySelector('#forsale').hidden || document.querySelector('#forsale > b')?.textContent !== 'Garage', null, { timeout: 60000 });
+  // out of the car driven up, into the one looked for, and with it to the ring at the garage
+  const first = await page.evaluate(() => {
+    if (game.car) {
+      game.car.vx = 0;
+      game.car.vy = 0;
+      game.action();
+    }
+    const c = game.findCar;
+    game.me.x = c.x + Math.cos(c.th + Math.PI / 2) * 2.2;
+    game.me.y = c.y + Math.sin(c.th + Math.PI / 2) * 2.2;
+    game.action();
+    return { kind: c.kind, colour: c.colour, inIt: game.car === c };
+  });
+  assert.equal(first.inIt, true, 'in the car that was looked for');
+  await page.waitForFunction(() => game.car === game.findCar && game.findStage === 'back' && !!game.findDrop);
+  await page.evaluate(() => {
+    const [x, y] = game.local(game.findDrop);
+    Object.assign(game.findCar, { x, y, vx: 0, vy: 0 });
+  });
+  await page.waitForFunction(() => game.find === null);
+  await page.waitForFunction(() => [...document.querySelectorAll('#toasts > *')].some((e) => e.textContent.includes('Handed over')), null, { timeout: 60000 });
+  assert.ok((await page.evaluate(() => game.cash)) >= 6150, 'it paid');
+
+  console.log('Handed over at the garage: the garage is offered; "Not now" warns, and it is offered again the same way');
+  const OFFER = 'A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. $5,000, then $100 a day for each car kept.';
+  await page.waitForFunction(() => !document.querySelector('#mission').hidden && document.querySelector('#mission-title').textContent === 'This garage is for sale', null, { timeout: 120000 });
+  assert.equal(await page.locator('#mission-text').textContent(), OFFER);
+  assert.equal(await page.locator('#btn-mission-yes').textContent(), 'Buy  $5,000');
+  assert.equal(await page.locator('#btn-mission-no').textContent(), 'Not now');
+  await shot('02c-offer');
+  await page.locator('#btn-mission-no').click();
+  await said('Not now. Without a garage of your own you cannot take its jobs. It will be offered again.');
+  assert.deepEqual(await owned(), []);
+  // for sale from now on, in its panel; the job has been done for these five days
+  await page.evaluate(() => Object.assign(game.car, { x: garage.spots[window.at].rx, y: garage.spots[window.at].ry, vx: 0, vy: 0 }));
+  await page.waitForFunction(() => !!document.querySelector('#forsale > button.buy-garage'), null, { timeout: 60000 });
   p = await panel(0);
   assert.deepEqual(p.lines, [FOR_SALE, 'Without a garage of your own you cannot take its jobs.']);
   assert.deepEqual(p.buttons, ['Buy this garage  $5,000']);
@@ -138,23 +196,12 @@ try {
   await page.evaluate(() => (game.cash = 6000));
   await page.waitForFunction(() => document.querySelector('#forsale > button.buy-garage')?.disabled === false);
 
-  console.log('The offer: "Not now" warns, and it is offered again the same way');
+  console.log('From its panel: the same card again, and bought');
   await page.locator('#forsale > button.buy-garage').click();
   await page.waitForFunction(() => !document.querySelector('#mission').hidden);
   assert.equal(await page.locator('#mission-title').textContent(), 'This garage is for sale');
-  assert.equal(await page.locator('#mission-text').textContent(), 'A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. $5,000, then $100 a day for each car kept.');
-  assert.equal(await page.locator('#btn-mission-yes').textContent(), 'Buy  $5,000');
+  assert.equal(await page.locator('#mission-text').textContent(), OFFER);
   assert.equal(await page.locator('#btn-mission-no').textContent(), 'Not now');
-  await shot('02c-offer');
-  await page.locator('#btn-mission-no').click();
-  await said('Not now. Without a garage of your own you cannot take its jobs. It will be offered again.');
-  assert.deepEqual(await owned(), []);
-  assert.equal(await page.evaluate(() => game.cash), 6000);
-  // again, the same card: bought
-  await page.waitForFunction(() => !!document.querySelector('#forsale > button.buy-garage'));
-  await page.locator('#forsale > button.buy-garage').click();
-  await page.waitForFunction(() => !document.querySelector('#mission').hidden);
-  assert.equal(await page.locator('#mission-title').textContent(), 'This garage is for sale');
   await page.locator('#btn-mission-yes').click();
   await said('The garage is yours.');
   assert.equal(await page.evaluate(() => game.cash), 1000);

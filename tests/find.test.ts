@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closeIn, describeCar, findPay, LOOKS, NEAR_M, SEE_M, seen, zoneAround, ZONE_MIN, ZONE_R } from '../src/game/find';
-import { daysFrom, FIND_EVERY_DAYS, FIND_SCENE, findDue, none, offer, playedOn, readStory, REGULARS, say, type Story } from '../src/game/story';
+import { daysFrom, FIND_EVERY_DAYS, FIND_SCENE, findDue, findOpen, none, offer, playedOn, readStory, REGULARS, say, type Story } from '../src/game/story';
 import { en } from '../src/lang/en';
 import { de } from '../src/lang/de';
 
@@ -100,6 +100,22 @@ describe('the pump\'s scene', () => {
 
   it('a story that played it before it came round again holds no day for it: it is due at once', () => {
     expect(findDue(say(after5(), FIND_SCENE), D2)).toBe(true);
+  });
+
+  it('can be begun at a garage too, by anyone: until it is played, and again five days after each time', () => {
+    // no chapter is waited for, and the pump's card having been put off today does not close it
+    expect(findOpen(none(), D2)).toBe(true);
+    expect(findOpen(offer(after5(), FIND_SCENE, D2), D2)).toBe(true);
+    const s = playedOn(none(), FIND_SCENE, D2);
+    for (const day of [D2, '2026-11-28', '2026-12-01']) expect(findOpen(s, day)).toBe(false);
+    expect(findOpen(s, '2026-12-02')).toBe(true);
+    // played before it came round again: open
+    expect(findOpen(say(none(), FIND_SCENE), D2)).toBe(true);
+    expect(en.findAtGarage).toBe('Find a customer’s car');
+    expect(en.findGarageGo('a pink van')).toMatch(/^Someone drove off in a customer’s car: a pink van\. .* bring it back here\.$/);
+    expect(de.findGarageGo('ein pinker Lieferwagen')).toMatch(/hierher zurück\.$/);
+    expect(en.findDropped(true)).toBe('The search is off. Start it again at a garage.');
+    expect(en.findDropped(false)).toBe('The search is off. She’ll ask again another day.');
   });
 
   it('counts whole days, over a month and a year', () => {

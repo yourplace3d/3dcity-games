@@ -1397,6 +1397,50 @@ but per day like 100". And, to this session's first sketch (the job open to ever
 - **Cars kept before this** (the preview of 28 November): the garage they stand in is the player's, for
   nothing, so no car is lost. Their fee is due like anyone's.
 
+### The owner, after playing it: the job begins at the garage too
+
+**The owner, 29 November, having played the preview:** "I played it and drove by the symbol for the garage. So
+that would be the only change i'd ask for the job would also start from there not only from a pump".
+
+- **"Find a customer's car" is a button in the garage's panel** (`GarageUi.findButton`, `StoryUi.findFrom`,
+  `findOpen`): at a garage that is not for sale yet, where it is the way to it ("Not for sale yet. Bring a
+  customer's car back here first."); at one that is for sale; and at one's own, under its car delivery.
+- **For anyone, in any town, with no chapter to wait for:** a player who has just met the garage can begin
+  at once. The pump's person still asks on her card, in the home town, once chapter 5 is done.
+- **The same five days for both:** begun at a garage or asked for by her, it is open until it has been
+  played once, and again five days after each time. So the button is gone for five days once a car has been
+  brought back, and she does not ask in those days either.
+- **The car comes back to the garage where it was begun.** The garage says, as it begins: "Someone drove
+  off in a customer's car: a pink van. It will be parked somewhere near. Look in the orange circle on the
+  little map, get in, and bring it back here." Her thanks come only where she asked; "The story so far"
+  keeps "A garage's customer got her car back."
+- **Stopped** ("Stop looking"), one begun at a garage can be begun there again at once.
+
+### The owner, at a garage on a run of three: nothing opened
+
+**The owner, 29 November, with a picture from an iPad, stopped in a car by a garage's sign in Hamburg:**
+"Should a mission open there? What d y want me to check?"
+
+- **Why nothing opened:** a run of three was on, and the garage had been built (28 November) to stay shut
+  during one, like the first flat's offer. Played here the same way, on a run in Hamburg, no panel came at
+  any distance from the sign. A run is what a visit begins with unless "Do jobs" was chosen on the start
+  screen, so most players would never have seen a garage open. It also explains the owner's earlier "I
+  played it and drove by the symbol for the garage".
+- **Why it could not be seen that a run was on:** on a tablet the little map sits under the cash box at a
+  fixed place, and with the bank's line and the car's bar shown the box reaches below it. The run's line
+  ("Runde 1/3"), the box's last, was behind the map. The map now sits 36 px lower on touch screens
+  (`src/styles.css`, 214 px from the top), below the box at its tallest. This is older than the garage and
+  is live; it is fixed on this branch.
+- **Changed:** the garage's panel comes up during a run of three too, as long as no package is on board
+  (`GarageUi.spotHere`), and the day's fee is taken on a run as off one. One of the garage's jobs taken
+  then ends the run, as "Do jobs" in the menu does: the panel says so above the job ("A job from here ends
+  your run of three."), and a line says it as the job begins ("Your run of three is off: the garage's job
+  comes first."). `Game.startCare` and `StoryUi.findFrom` no longer refuse during a run.
+- **Unchanged:** the pump's person does not ask during a run, and the first flat still waits for the run to
+  end.
+- **Set by this session, for the owner to say otherwise:** that taking a job ends the run even when one or
+  two of its three deliveries are done. The other way would be to hold the job back until the run is over.
+
 ### Set by this session, for the owner to change
 
 - **The fee is taken by itself** where the money is there, also from the bank in the home town. The other
@@ -1642,3 +1686,11 @@ Three things were put to the owner. Their answers: "1. Ok 2. Yes 3. Yes".
 
 **Open:** the third gem (the light, fast car that breaks easily), then the ice-cream van; and whether
 anything of this should go to the owner as a pull request.
+
+### `main` merged in (29 November, evening)
+
+The garage went live (pull request #48, `main` at `751708b`), with two things decided since: the car to find
+can be begun at a garage, and the garage is open during a run of three, where one of its jobs ends the run.
+`main` is merged into `claude/special-cars`; from here on this branch stands on `main`. A gem's mission ends a
+run of three like the garage's other jobs. 498 unit tests, `tsc`, the build and `tools/gem-test.mjs` pass on
+the merged state; the other browser tests were not run again here.

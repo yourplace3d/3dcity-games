@@ -4,6 +4,90 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The garage goes live (29 November 2026, afternoon)
+
+- **Pull request #48 (`claude/garage`), going live on the owner's word of 29 November** ("Ok let s go live
+  with this one too", after playing the preview on an iPad): the garage that is bought, its two jobs, the
+  three special cars, and 30 trophies. **The deploy's run and its time are in the Actions tab ("Deploy the
+  game", `pages.yml`): the first run after #48 was merged.** A session that reads this and finds no such run
+  should ask the owner before anything else: the merge alone publishes nothing.
+- **What players of the live game will notice, unasked:**
+  - A grey sign with a car under a roof on the roofs and both maps: the garage. Stopped beside one, a panel
+    says what it costs ($5,000, then $100 a day for each car kept) and offers "Find a customer's car".
+  - **Anyone who brought the pump's car back before this is asked again** on their next visit to the home
+    town, as the job now comes round every five days and ends at a garage.
+  - On tablets the little map sits 36 px lower, so the run's line is no longer behind it.
+  - 30 trophies where there were 18; a player who is further on earns what fits at once, in one line.
+- **What it is, in full:** the entry "29 November, later: the garage is bought" below, and
+  `docs/brainstorm-story.md`, sections 19 to 23, with the owner's words.
+- **The code review that was owed** (a reader who had not seen it, on the whole of #48 against `main`; the
+  owner had been told it came before going live) found seven things; all but one are mended:
+  1. *Mended:* buying a special car, selling a kept car and painting a bus changed the cash without
+     saving it, while the garage was written at once: a tab closed in between left a car without its price
+     paid, or a sale without its money (`game.onSave()` after each now).
+  2. *Mended:* a home of the player's beside a garage could no longer be opened, as the garage took the
+     panel wherever it was in reach. Where the home is nearer than the garage, the panel is the home's
+     (`HomesUi.homeBeside`, `GarageHost.home`). A building that is only for sale still gives way to the
+     garage, so that a garage is found by whoever stops at it.
+  3. *Mended:* the Story tab named the pump's person over a search begun at a garage.
+  4. *Mended:* the garage was open during a run a friend sent, and one of its jobs would have thrown the
+     challenge away. It stays shut until that run is over (`quiet` in `src/main.ts`).
+  5. *Mended:* a kept car whose paint an add-on had written another way than `#rrggbb` would have been
+     dropped on the next visit; it is kept as `#rrggbb` now.
+  6. *Mended:* for one step after the day's fee was paid, the panel still said it was due.
+  7. *Left, for the owner:* the car delivery pays $215, $245 and $275 at some levels, where every other
+     pay in the game is in tens. Its comment said "in tens" and no longer does.
+- **Tested with the review's fixes in, and `main` merged in as of `8bb67d1` (the tunnels, #56), at
+  `fc54cbd`:** `tsc` clean, 491 unit tests, `npm run build`; all seven browser tests on real tiles, one at a
+  time (`care`, `garage`, `trophies`, `pay`, `ui`, `story`, `find`), all passed. Tunnels and garages were
+  read against each other: a tunnel is never a garage's nearest road, and no car or drop-off is put in one
+  (`RoadNet.nearest`, `randomPlace`). Played by hand in a test browser as the owner did, before those fixes: on a run of three in
+  Hamburg, in German. Not tried in a browser: a home of the player's beside a garage (fix 2), and a friend's
+  run at a garage (fix 4); both are read from the code.
+- **Asked of the owner, not answered:**
+  - Whether a garage's job should end a run of three when one or two of its deliveries are done (it does),
+    or wait until the run is over.
+  - Whether a customer's car handed over without a dent should earn the "perfect delivery" driving skill.
+  - Whether the level of the garage's job and the special cars for sale should be local to a city.
+  - The German of the garage's texts, which is this session's.
+- **Special cars are being drafted with the owner in a session of their own** ("Special cars: draft with
+  the owner", session_01SDAhzG1VVibD73J7vT3cCP, branch `claude/special-cars`, section 24 of the plan). It
+  builds nothing before the owner's word.
+- The entries on the garage below were written before going live; where they say "not live", this entry is
+  the later word.
+
+## Tunnels you can drive through (29 November 2026)
+
+- **Pull request #56, put live on the owner's word of 29 November** ("for now we ll push that live"; they
+  want to **keep an eye on Monaco-style junctions**, where several tunnels start side by side).
+- Road tunnels are kept (`LineFeature.tunnel`); `RoadNet.markTunnels` groups them, marks portals and drops
+  ones that lead nowhere (car-park ramps). `src/game/tunnels.ts` takes the car in at a portal (straight on,
+  not sideways: `IN_COS`), keeps it between walls, and out again; while `under`, houses, water, people,
+  police sight and other ground cars don't touch it. No traffic or jobs are ever placed in a tunnel.
+- **Drawn:** the car as its yellow shadow, other cars underground as grey shadows, dashed edges only along
+  the tunnel you are in (`RoadNet.tunnelRun`, `boreEdges`). Each portal (`portalParts` in `roadMesh.ts`):
+  a concrete face with pillars and lintel, a green bank sloping up over it, walls from the mouth to the face,
+  the road darkening into it; nothing of the tunnel's road past the face. Tubes side by side share one face
+  (`shareFaces`); a portal on another's bank is left out. Five rounds of the owner's feedback got it here.
+- The preview check drives tunnels in Hamburg, Monaco and Göschenen (`tools/preview-steps.mjs`). Its
+  "busiest portal" picture in Monaco shows only water so far: the streets there aren't loaded in time.
+- The findmetunnel dataset (ODbL, endpoints only) could add tunnel names later; credit is needed if used.
+
+## Right now (29 November 2026, late morning)
+
+- **Live: the route keeps to one-way streets (#57), trams keep to the track of their side (#58), and the
+  tour's first step, tap Get in (#59)**, on the owner's word ("put it up", then all three picked): `main` at
+  `39e550d`, **deploy run 100 ("Deploy the game", `pages.yml`), 29 November, 10:12 to 10:13 UTC**. The live
+  site (https://mindmacher.com/3da/) was read after it: its script holds the new first card's text, `left1`
+  and the trams' `railWay`. The migration `play_counts_tour_steps` was on the server first (10:05 UTC).
+- **For the owner to do:** answer the players in the r/dresden threads (the route: dr0ps; the trams: the
+  players in Augsburg and Dresden), and compare a week of the tour's counts before and after 29 November,
+  10:13 UTC (queries in `docs/supabase/play_counts.sql`).
+- **Open with the owner:** if many new players still land and leave at the first card (`left1`, `skip1`),
+  start a first visit in the driver's seat (the entry below). Pull request #48 (the garage) still waits.
+- The three entries below were written before going live; where they say "not live" or "going live", this
+  entry is the later word.
+
 ## The first minute: getting into the car (29 November 2026)
 
 - **Pull request #59 (`claude/first-minute-get-in`), going live on the owner's word of 29 November** ("put it up"; with the route, #57, and the trams, #58, all three by one Pages run). The tour's counts of 28–29
@@ -179,6 +263,18 @@ Should we maybe make it a mission to buy one?" What they then decided, in their 
   - **A player who played the find job before this is asked again at once** on their next visit to the
     home town: that is how a player of today meets the garage. Worth saying to the owner before it goes
     live, as it is the one thing here that players of the live game will notice unasked.
+  - **The find job can be begun at a garage too** (the owner, having played the preview: "the job would
+    also start from there not only from a pump"): "Find a customer's car" in the garage's panel, for
+    anyone, in any town, until it has been played once and again five days after each time; the car comes
+    back to that garage (`findOpen`, `StoryUi.findFrom`, `GarageUi.findButton`). **The owner called this
+    "the only change i'd ask for".**
+  - **The garage is open during a run of three**, with no package on board (the owner stopped at one on a
+    run, on an iPad, and nothing opened: "Should a mission open there?"). It had been shut during a run
+    since 28 November, and a run is what a visit begins with unless "Do jobs" was chosen. One of its jobs
+    taken on a run ends the run, said in the panel first. **If a player says a garage does nothing, ask
+    first what is on:** a package on board and a car being looked for still shut it.
+  - **On tablets the little map sits lower** (214 px from the top, was 178): the cash box with the bank's
+    line and the car's bar reached under it and hid the run's line. Older than the garage, and live.
 - **Code:** `src/game/garage.ts` (`Own`, `ownAt`, `buyGarage`, `feeDue`, `payFee`; `cityOf` is gone),
   `src/garageUi.ts` (`place`, `drawSale`, `offerBuy`, `settle`, `arrive`, `mend`, `handOver`),
   `src/game/story.ts` (`findDue`, `playedOn`, `Story.played`), `Game.planFind` (a third argument, the
@@ -186,6 +282,23 @@ Should we maybe make it a mission to buy one?" What they then decided, in their 
   `garageRepaired`; the find job's six texts take whether the car goes to a garage).
 - **Stored:** `3da-garage` is `v: 2` with `owned`. A `v: 1` garage with cars is read with the garage those
   cars stand in as the player's, for nothing. `3da-story` has `played`.
+- **Tested at `9c36f64`, 29 November:** `tsc` clean, 480 unit tests, `npm run build` on GitHub. Browser
+  tests here on real tiles, one at a time: `find` (twice) and `garage` on that code; `care`, `pay`, `ui`,
+  `story`, `trophies` at `5b0a98d`, one commit before, which differs only in how the garage's offer is
+  kept and timed. GitHub's preview check at `5b0a98d`, tablet and phone, no errors: the garage not for
+  sale yet with "Find a customer's car", for sale, its offer card, the purchase, "$300 for 3 cars today"
+  taken, and the owner's panel, which does not scroll on a 390 px phone (pictures `-garage-not-yet`,
+  `-garage-for-sale`, `-garage-offer`, `-garage`). Played by hand in a test browser as the owner did, on a
+  run of three in Hamburg, in German: the panel comes up, and the job begun there ends the run.
+  - `find` timed out once at `5b0a98d` waiting for the garage's offer card after the hand-over, having
+    passed before. Two weaknesses were found and mended in `9c36f64` (the offer was dropped when the next
+    part of town loaded in between; its wait was counted in the game's steps); which one it was is not
+    known. It has passed twice since. The test says where things stand if the card does not come.
+  - The garage's test found one fault on its first run: the panel stayed up, out of date, where a fee was
+    paid in the step the player left the garage (`GarageUi.up` now).
+  - The tour's first step from `main` (`tools/preview-steps.mjs`) times out on the tablet in about every
+    other run of the preview check, and passes on the phone: the camera's way down takes longer than its
+    60 seconds on the bigger screen in the slow test browser. Not the garage's.
 - **Set by this session, said to the owner, to be changed if wanted:** the fee is taken by itself (not by
   a button); only the city being played is charged; no arrow to one's garage; the German texts are this
   session's and want the owner's eye.

@@ -711,6 +711,27 @@ export class HomesUi {
     }
   }
 
+  /**
+   * How near (m) the player has stopped to a home of theirs, as the panel counts it; null where to none. For
+   * the garage (`garageUi.ts`), which leaves the panel to a home that is nearer than itself.
+   */
+  homeBeside(): number | null {
+    const { game } = this.host;
+    if (!this.world || game.speed() >= 1.2 || game.held) return null;
+    const [px, py] = game.pos();
+    let best = BESIDE_M;
+    let found = false;
+    for (const lot of this.owned.keys()) {
+      if (Math.abs(lot.x - px) > 120 || Math.abs(lot.y - py) > 120) continue;
+      const d = distanceTo(lot, px, py);
+      if (d < best) {
+        best = d;
+        found = true;
+      }
+    }
+    return found ? best : null;
+  }
+
   /** What the player can spend here: the cash carried, and in the home plate the savings too. */
   budget(): number {
     return this.host.game.cash + (this.atPlate ? this.saved : 0);
@@ -1702,7 +1723,8 @@ export class HomesUi {
         }
       }
     }
-    // beside a garage the panel is the garage's (`garageUi.ts`): nothing of a building, and it is left alone
+    // beside a garage the panel is the garage's (`garageUi.ts`): nothing of a building, and it is left alone.
+    // Not over a home of the player's that is nearer: the garage then says it is not here (`GarageHost.home`)
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();

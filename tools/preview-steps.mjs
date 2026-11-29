@@ -11,7 +11,8 @@
 export default async function steps(page, { size, out, note }) {
   const shot = (name) => page.screenshot({ path: `${out}/${size}-first-${name}.png`, timeout: 90000 });
   const card = () => page.evaluate(() => `${document.getElementById('coach').hidden ? '(no card) ' : ''}${document.getElementById('coach-n').textContent}: ${document.getElementById('coach-text').textContent}`);
-  await page.waitForFunction(() => window.game.landed && !document.getElementById('coach').hidden, null, { timeout: 60000 });
+  // (the ring is drawn the frame after the card comes up)
+  await page.waitForFunction(() => window.game.landed && !document.getElementById('coach').hidden && window.game.startMesh.visible, null, { timeout: 60000 });
   note(`landed: ${await card()}; ring ${await page.evaluate(() => window.game.startMesh.visible)}, Get in button ${await page.evaluate(() => { const b = document.getElementById('btn-action'); return `${b.classList.contains('off') ? 'hidden' : 'shown'}${b.classList.contains('pulse') ? ', pulsing' : ''}`; })}`);
   await shot('1-get-in');
   const home = await page.evaluate(() => { const g = window.game; const at = [g.me.x, g.me.y]; const c = g.startCar; const d = Math.hypot(g.me.x - c.x, g.me.y - c.y) || 1; g.me.x += ((g.me.x - c.x) / d) * 9; g.me.y += ((g.me.y - c.y) / d) * 9; return at; });

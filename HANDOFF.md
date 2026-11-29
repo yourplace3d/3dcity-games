@@ -6,7 +6,7 @@ lives.
 
 ## The first minute: getting into the car (29 November 2026)
 
-- **Built on `claude/first-minute-get-in` (from `main` at `2ddc30f`), not live.** The tour's counts of 28–29
+- **Pull request #59 (`claude/first-minute-get-in`), going live on the owner's word of 29 November** ("put it up"; with the route, #57, and the trams, #58, all three by one Pages run). The tour's counts of 28–29
   November lose half the new players between a city loaded and in a car (the numbers are the owner's, in the
   handoff for this change: internal, not for anything public). The handoff offered two fixes; the owner:
   "The player should still tap the get in button at the beginning and not start in the driver's seat". So
@@ -24,10 +24,14 @@ lives.
 - **The counts:** `'1'` as before, at the first frame of play. `'2'` only once in a car **and** landed.
   `skip1`/`skip2`/`skip3` in place of `skip`; `left1` when the page is left while the first card is up (not
   during the descent). Of `'1'`, then: `'2'` got in, `skip1` skipped, `left1` left looking at the card, the
-  rest left during the descent or sat there. **The server drops `skip1`–`skip3` and `left1` until the
-  migration is applied** (`docs/supabase/play_counts.sql`, "play_counts_tour_steps": `count_play` and the
-  table's comment; the SQL to run is `docs/supabase/play_counts_tour_steps.sql`). Apply it before the game code goes live; `skip`
-  stays allowed for pages loaded before.
+  rest left during the descent or sat there. **The migration `play_counts_tour_steps` is on the server**
+  (the owner's choice, "You apply it"; applied 29 November, 10:05 UTC, version 20261129100554:
+  `docs/supabase/play_counts_tour_steps.sql`, `count_play` and the table's comment only). Tried first inside
+  a transaction that was rolled back, as `anon`: `skip1`–`skip3`, `left1`, `skip` and `2` counted, `left2`
+  and `skip4` dropped, `chapter` still counted. `skip` stays allowed for pages loaded before.
+- **Whether more players get in is not known yet:** the known faults are fixed; the counts from the deploy
+  on will say. The owner asked whether to start in the driver's seat instead (the handoff's first fix); if
+  many still land and leave (`left1`, `skip1`), that is the next step, and the counting carries over.
 - **Tests:** `node tools/first-minute-test.mjs` (real tiles, Berlin, the page served as `3da.test` so that it
   counts, every call to the live service answered 503 and written down): 390×844, 360×740, 844×390 by touch
   and 1280×800 with keys, each in English and German, to the first delivery; at every step the card is on
@@ -38,6 +42,73 @@ lives.
 - **When it is live:** tell the owner the deploy run and the time, to compare a week of counts before and after.
 
 
+## Trams keep to the track of their side (29 November 2026)
+
+- **Pull request #58 (`claude/tram-right-track`), going live on the owner's word of 29 November** (it waited
+  for the owner's word; the route fix on `claude/route-one-way` is the other one, each its own pull request).
+  Two players (r/dresden): in Augsburg "Why is there left-hand traffic at the trams?", in Dresden "The tram
+  sometimes drives on the wrong side."
+- **What it was:** the map draws double track as two lines and says of neither which way it is run; a tram's
+  way was drawn by chance (`randomPlace`). Measured on `main`, 14 trams put on the tracks and run two
+  game-minutes: on the wrong track for 83 of 172 tram-seconds in Augsburg (Königsplatz), 143 of 190 in
+  Dresden (Postplatz), 147 of 371 in Melbourne (Swanston Street).
+- **What it is now:** every 8 m along a tram track, `RoadNet.railSides` looks for another tram track 2.2 to
+  7.5 m beside it, running within 20° of it; the track's way there is the one that has the other track on
+  the left (on the right where traffic keeps left, `keepsLeft`). Kept in `RoadLine.railWay`, apart from
+  `oneway`: nothing changes for cars or the police. A track beside it for under 48 m is a branch at points
+  and tells nothing; three tracks side by side tell nothing; single track stays both ways. 82 % of
+  Augsburg's tram track gets a way, 95 % of Dresden's and Melbourne's. The same measure now: **no
+  tram-second on the wrong track** in the three places.
+- **How trams use it** (`src/game/game.ts`): one sets off the way its track is run (`spawnTraffic`); at
+  points and line ends it takes only a track it may run along, and one on the wrong track leaves it at the
+  first points (the look ahead's `pick`); at the end of double track it does not come back along its own
+  track: out of sight it goes (another sets off elsewhere), in sight it changes to the other track beside
+  it, a jump of 3 m sideways while it stands (`otherTrack`); meeting head on, the one on the wrong track
+  turns back, the other stays. Trains are as they were.
+- **From the map's own tag:** `railway:preferred_direction` is read in `src/geo/osm.ts` (`railDir`) and wins
+  where given. The vector tiles the game plays on do not carry it, so in play it is the double track that
+  tells.
+- **Tests:** `tests/tramTrack.test.ts` (13); `node tools/tram-test.mjs` in a browser on real tiles (passes).
+  `tools/preview-steps.mjs` shows Dresden and Melbourne (it loads them itself). A still picture does not
+  show which way a tram runs: the notes count them, and it wants playing.
+- **Not done:** `light_rail` (the tiles give it no sub-kind of its own here; whatever comes as a wide track
+  is a train). dr0ps on the railway's many parallel tracks: nothing until he answers the owner.
+- **When it is live:** tell the owner the deploy run, so they can answer the players in their threads.
+## The route keeps to one-way streets (29 November 2026)
+
+- **Pull request #57 (`claude/route-one-way`), merged 29 November, going live on the owner's word** (it waited for
+  the owner's word). From a player in Dresden (dr0ps, r/dresden, after the one-way fix of 24 November): "the
+  route calculation still suggests one-way streets in the wrong direction". Since 26 November the police
+  follow a player they see going the wrong way, so the arrow led players into that.
+- **What it was:** the route's graph in `src/game/roads.ts` had every stretch both ways, and `field()` and
+  `route()` never looked at `oneway`. Measured in Dresden's centre (Wilsdruffer Straße, 24 places, 552
+  routes between them): **348 of 552 ran against a one-way street** somewhere.
+- **What it is now:** each edge along a line knows which way it is driven; against a one-way street it counts
+  as ten times its length and 5 km more (`wrongWay`), so a route keeps to the one-way streets wherever the map
+  has a way that does, and still exists where it has none. The same 552 routes: **none against a one-way
+  street**, nor any of 552 around the Hauptbahnhof; on average 897 m, before 695 m. `route().metres` is the
+  real length of the way shown, so a job's distance and clock follow the legal way. The player may still
+  drive any way.
+- **Within a junction it counts the same either way** (`IN_JUNCTION_M`, 12 m, at a route's start and end):
+  without it a car a metre past the corner it was to turn at, on a one-way street, was sent on to the next
+  one, and the game driving itself (`game.auto`) delivered nothing in eight minutes. With it, three runs of
+  eight game-minutes in Nuremberg: two deliveries each, and no "wrong way" warning (on `main`: two
+  deliveries, two warnings and the police after it).
+- **A choice, for the owner to know:** the proposal had 300 m in place of the 5 km. With it 6 of the 552
+  routes still ran against a one-way street (a way round more than about 350 m longer lost), which is what
+  the player would see as "still wrong". The price of 5 km: a place more than 12 m behind the car on a
+  one-way street is shown round the block (on Wilsdruffer Straße, 60 m behind the car: 1240 m by road, there
+  being few places to turn across the tram tracks). On foot the same route is shown.
+- **Tests:** `tests/roads.test.ts`, "routes and one-way streets" (round the block; the goal behind the car
+  on the same stretch; no legal way; two carriageways); `node tools/route-test.mjs` in a browser on Dresden's
+  real tiles (passes). `tools/preview-steps.mjs` shows it on Wilsdruffer Straße (it loads Dresden itself, the
+  place search answered by the test).
+- **Next, from the same players:** trams keep to the right-hand track on double track (Augsburg, Dresden): a
+  tram's direction is drawn by chance in `randomPlace`. Not started. And dr0ps on the railway's many parallel
+  tracks: nothing to do until he answers the owner's question.
+- **When it is live:** tell the owner the deploy run, so they can answer the player in the thread.
+
+## Right now (28 November 2026, afternoon)
 
 - **Live: the first minute for new players** ("Keep part 3 and put it live", 28 November; pull request #47,
   `main` at `ad99dc2`, Pages run 88, 14:47 UTC; the `site` branch's files byte-identical to a local build of

@@ -12,8 +12,8 @@
 -- step shown ('1' to '4', once a page for each) or the tour skipped ('skip'), written 28 November 2026
 -- ("play_counts_tour", applied 14:31 UTC on the owner's yes, before the game code that sends it went live).
 -- The tour's skips with their step ('skip1' to 'skip3') and the page left at the first step ('left1'),
--- written 29 November 2026 ("play_counts_tour_steps": to be applied by the owner before the game code
--- that sends them goes live; until then the function drops them).
+-- written 29 November 2026 ("play_counts_tour_steps", applied 10:05 UTC on the owner's word, before the game
+-- code that sends them went live).
 --
 -- How far players get in the story:
 --   select day, detail, n from play_counts where kind = 'chapter' order by day desc, detail;

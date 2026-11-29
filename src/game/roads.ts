@@ -103,8 +103,27 @@ export interface Near {
   y: number;
 }
 
+/**
+ * What the way against a one-way street counts as, for a route (m): ten times its length and 5 km more
+ * for each stretch between junctions, which is further than any way round on the map of one square. So a
+ * route keeps to the one-way streets wherever the map has a way that does, and takes one against its
+ * arrow, as few stretches as it can, only where the map leaves no other way. With 300 m in place of the
+ * 5 km, six routes in 552 across Dresden's centre still ran against one (29 November).
+ */
+const wrongWay = (m: number): number => m * 10 + 5000;
+
+/**
+ * A car this near a junction is still in it (m): the first metres of a route, and its last ones, count the
+ * same either way. Without it a car a metre past the corner it was to turn at, on a one-way street, was sent
+ * on to the next one.
+ */
+const IN_JUNCTION_M = 12;
+
 export interface RouteField {
+  /** what the way from each node to the goal counts as: its metres, and more for each stretch against a one-way street */
   dist: Float64Array;
+  /** the metres of that way */
+  metres: Float64Array;
   line: number;
   s: number;
   x: number;
@@ -128,7 +147,9 @@ export class RoadNet {
   private readonly nodeAt: Int32Array[] = [];
   private readonly nodeLine: number[] = [];
   private readonly nodeS: number[] = [];
-  private readonly adj: Array<Array<[number, number]>> = [];
+  // each edge: the node it leads to, its metres, and the way along the line it is driven (1 with the
+  // points, -1 against them; 0 between two lines at a junction)
+  private readonly adj: Array<Array<[number, number, 0 | 1 | -1]>> = [];
 
   /** `leftHand`: whether traffic keeps left here, for the track a tram keeps to. */
   constructor(features: LineFeature[], readonly half: number, readonly leftHand = false) {
@@ -199,8 +220,8 @@ export class RoadNet {
         this.nodeLine.push(i);
         this.nodeS.push(sv);
         if (k > 0) {
-          this.adj[ids[k]].push([ids[k - 1], sv - at[k - 1]]);
-          this.adj[ids[k - 1]].push([ids[k], sv - at[k - 1]]);
+          this.adj[ids[k]].push([ids[k - 1], sv - at[k - 1], -1]);
+          this.adj[ids[k - 1]].push([ids[k], sv - at[k - 1], 1]);
         }
       });
       this.bps.push(Float32Array.from(at));
@@ -212,16 +233,16 @@ export class RoadNet {
         if (!this.lines[j.line].drive) continue;
         const a = this.nodeNear(i, j.s);
         const b = this.nodeNear(j.line, j.s2);
-        this.adj[a].push([b, 1]);
-        this.adj[b].push([a, 1]);
+        this.adj[a].push([b, 1, 0]);
+        this.adj[b].push([a, 1, 0]);
       }
       for (const end of [0, 1] as const) {
         const a = this.nodeAt[i][end === 0 ? 0 : this.nodeAt[i].length - 1];
         for (const c of l.ends[end]) {
           if (!this.lines[c.line].drive) continue;
           const b = this.nodeNear(c.line, c.s);
-          this.adj[a].push([b, 1]);
-          this.adj[b].push([a, 1]);
+          this.adj[a].push([b, 1, 0]);
+          this.adj[b].push([a, 1, 0]);
         }
       }
     });
@@ -234,12 +255,22 @@ export class RoadNet {
     return this.nodeAt[line][best];
   }
 
-  /** The two nodes either side of a place on a line, with the metres to each. */
+  /** The two nodes either side of a place on a line (the one before it first), with the metres to each. */
   private around(line: number, sv: number): Array<[number, number]> {
     const at = this.bps[line];
     let k = 0;
     while (k < at.length - 2 && at[k + 1] < sv) k++;
     return [[this.nodeAt[line][k], Math.abs(sv - at[k])], [this.nodeAt[line][k + 1], Math.abs(at[k + 1] - sv)]];
+  }
+
+  /** What `m` metres along a line count as for a route, driven `dir` (0: between two lines at a junction). */
+  private toll(line: number, dir: 0 | 1 | -1, m: number): number {
+    return dir === 0 || mayGo(this.lines[line], dir) ? m : wrongWay(m);
+  }
+
+  /** The same for the bit of a line at a route's start or end: free either way within a junction (`IN_JUNCTION_M`). */
+  private tollNear(line: number, dir: 1 | -1, m: number): number {
+    return m <= IN_JUNCTION_M ? m : this.toll(line, dir, m);
   }
 
   /** The points of a line from one arc length to another, either way round. */
@@ -255,11 +286,15 @@ export class RoadNet {
     return out;
   }
 
-  /** Driving distances from everywhere to the road nearest a point: what a route there follows. */
+  /**
+   * The way by road from everywhere to the road nearest a point: what a route there follows. It keeps to
+   * one-way streets where the map has a way round (`wrongWay`).
+   */
   field(x: number, y: number): RouteField | null {
     const n = this.nearest(x, y, 200, 'drive');
     if (!n) return null;
     const dist = new Float64Array(this.adj.length).fill(Infinity);
+    const metres = new Float64Array(this.adj.length).fill(Infinity);
     // a binary heap of [distance, node]
     const heap: Array<[number, number]> = [];
     const push = (d: number, v: number) => {
@@ -291,23 +326,29 @@ export class RoadNet {
       }
       return top;
     };
-    for (const [v, d] of this.around(n.line, n.s)) {
+    // from the node before the goal the last bit is driven with the line's points, from the one after against them
+    this.around(n.line, n.s).forEach(([v, m], k) => {
+      const d = this.tollNear(n.line, k === 0 ? 1 : -1, m);
       if (d < dist[v]) {
         dist[v] = d;
+        metres[v] = m;
         push(d, v);
       }
-    }
+    });
     while (heap.length) {
       const [d, u] = pop();
       if (d > dist[u]) continue;
-      for (const [v, c] of this.adj[u]) {
+      for (const [v, m, way] of this.adj[u]) {
+        // the field runs out from the goal, a car drives towards it: from v to u, the edge the other way round
+        const c = this.toll(this.nodeLine[u], -way as 0 | 1 | -1, m);
         if (d + c < dist[v]) {
           dist[v] = d + c;
+          metres[v] = metres[u] + m;
           push(d + c, v);
         }
       }
     }
-    return { dist, line: n.line, s: n.s, x: n.x, y: n.y };
+    return { dist, metres, line: n.line, s: n.s, x: n.x, y: n.y };
   }
 
   /** The way by road from a point to a field's goal, and its length; null when there is none. */
@@ -315,26 +356,38 @@ export class RoadNet {
     const n = this.nearest(x, y, 120, 'drive');
     if (!n) return null;
     const [p, q] = this.around(n.line, n.s);
-    const first = f.dist[p[0]] + p[1] <= f.dist[q[0]] + q[1] ? p : q;
-    const metres = f.dist[first[0]] + first[1];
-    // Even two points on one stretch may have a shorter way around its ends.
-    const direct = n.line === f.line ? Math.abs(n.s - f.s) : Infinity;
-    if (Number.isFinite(direct) && direct <= metres) return { pts: this.slice(n.line, n.s, f.s), metres: direct };
-    if (!Number.isFinite(metres)) return null;
+    // to the node before this place the car drives against the line's points, to the one after with them
+    const viaP = f.dist[p[0]] + this.tollNear(n.line, -1, p[1]);
+    const viaQ = f.dist[q[0]] + this.tollNear(n.line, 1, q[1]);
+    const first = viaP <= viaQ ? p : q;
+    const count = Math.min(viaP, viaQ);
+    // On the goal's own stretch: straight along it, unless the way around its ends counts for less
+    // (a long curved stretch, or the goal behind the car on a one-way street).
+    const goal = this.around(f.line, f.s);
+    if (n.line === f.line && goal[0][0] === p[0] && goal[1][0] === q[0]) {
+      const direct = Math.abs(n.s - f.s);
+      if (this.tollNear(n.line, f.s >= n.s ? 1 : -1, direct) <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct };
+    }
+    if (!Number.isFinite(count)) return null;
+    const metres = f.metres[first[0]] + first[1];
     const pts = this.slice(n.line, n.s, this.nodeS[first[0]]);
     let u = first[0];
     let run = first[1];
     for (let guard = 0; guard < 5000 && run < maxM; guard++) {
-      // The goal lies between graph nodes. Once its direct approach is the shortest way,
-      // finish there rather than following a lower-distance node beyond it and doubling back.
-      if (this.nodeLine[u] === f.line && Math.abs(this.nodeS[u] - f.s) <= f.dist[u] + 1e-6) break;
+      // The goal lies between graph nodes. Once its direct approach is the field's way from here,
+      // finish there rather than following a lower node beyond it and doubling back.
+      const end = goal[0][0] === u ? 1 : goal[1][0] === u ? -1 : 0;
+      if (end && this.tollNear(f.line, end, Math.abs(this.nodeS[u] - f.s)) <= f.dist[u] + 1e-6) break;
       let next = -1;
+      let best = Infinity;
       let cost = 0;
-      for (const [v, c] of this.adj[u]) {
-        // downhill in distance; among those, the neighbour the shortest way runs through
-        if (f.dist[v] < f.dist[u] - 1e-6 && (next < 0 || f.dist[v] + c < f.dist[next] + cost)) {
+      for (const [v, m, way] of this.adj[u]) {
+        // downhill in the field; among those, the neighbour its way runs through
+        const c = f.dist[v] + this.toll(this.nodeLine[u], way, m);
+        if (f.dist[v] < f.dist[u] - 1e-6 && c < best) {
           next = v;
-          cost = c;
+          best = c;
+          cost = m;
         }
       }
       if (next < 0) break;

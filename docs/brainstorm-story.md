@@ -1388,3 +1388,44 @@ Pro (16): rally car, getaway car, racer. All numbers are estimates.
 **Open, for the owner:** whether that is the shape; which gems and how many; whether a count (50 drifts) is
 wanted as a second key; whether a gem won is the player's in every city or local like a kept car; and
 points 2, 4 and 6 of round 1.
+
+### Round 3: the owner's answers to the brainstorm
+
+Four things were asked: (1) is the shape right, a rank opens a mission and the mission wins the car; (2)
+which gems and how many; (3) a count such as 50 drifts as a second key; (4) a gem won, the player's in every
+city or local. The owner answered in three numbered lines:
+
+1. "Yes maybe if it s more we d need additional missions". **Decided:** driving skill opens a special
+   mission, driven in the gem, and passing it wins the car. More gems means more missions, one for each.
+2. "I d do more and there could be also some "gems" more unpopular with racing at the beginning like idk a
+   beetle, or a trash truck (should be reflected in the missions you do)". **Decided:** more than three
+   gems; the first ones humble, not racing cars; each mission is the work its car is made for. Read with the
+   rule of section 19 (no names of real cars): the "beetle" becomes a small round old car, in plain words.
+3. "Locally kept in the garage if not put in the garage it s also gone again (long run maybe we d hide it
+   somewhere in the game to be recaptured or for starting that very mission again but that s something for
+   later if there s demand)". Read as the answer to (4). **Decided:** a gem is local like any kept car. Won,
+   it must be driven to a garage and parked; one that is not parked is gone. Once parked it is a kept car,
+   and a kept car is never lost (section 20). **For later, if asked for:** a lost gem hidden somewhere in
+   the town, to be taken back or to start its mission again from there.
+
+**Not answered:** the count as a second key (3).
+
+**Put to the owner next,** a ladder of six, three humble and three fast, each opened by a level of driving
+skill and won by its own mission. Levels and numbers are estimates:
+
+| Opens at | The gem | Its mission | 
+|---|---|---|
+| level 3 | a small round old car: slow, narrow | through thick traffic to its owner: so many near misses, not a knock |
+| level 6, Regular | a rubbish truck: heavy, wide, slow | a round of stops along the streets, a bin at each, nothing touched |
+| level 9 | an ice-cream van: tall, tips in a fast bend | four places where people wait, gently: a hard bend or a knock spoils the ice |
+| level 11, Skilled | an old rally car: light, slides | so many seconds of drifting on the way across town |
+| level 16, Pro | a getaway car: quick, tough | shake off the police in it and bring it to a hiding place |
+| level 21, Ace | a racer: the fastest | across town against a clock |
+
+**Open, for the owner:** whether that is the ladder; whether a mission may simply be done again at the
+garage when its gem was lost before it was parked (this session's suggestion: yes, as failing loses
+nothing); whether a gem can be sold (suggestion: no, only given up like a police car, as gems are not about
+money); the count as a second key (suggestion: no, the level alone, to keep it plain); and that six gems
+and three bought cars meet three spots a city (suggestion: leave three, so one chooses). Still open from
+round 1: which car a delivery brings, whether the job's level is the same everywhere, skill points for a
+customer's car without a dent.

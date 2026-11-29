@@ -130,3 +130,26 @@ describe('tunnels for cars on the network', () => {
     expect(c.knocks).toBeGreaterThan(5);
   });
 });
+
+describe('portals side by side', () => {
+  it('share one face across all the tubes, and a lone portal keeps its own', async () => {
+    const { shareFaces } = await import('../src/game/roadMesh');
+    const tube = (x: number, y: number) => ({ x, y, hx: 0, hy: 1, half: 4, wall: 4.5 });
+    const out = shareFaces([tube(0, 0), tube(8.5, 1), tube(17, -0.5), { x: 100, y: 0, hx: 1, hy: 0, half: 4, wall: 3 }]);
+    expect(out).toHaveLength(2);
+    const shared = out.find((f) => f.half > 5)!;
+    expect(shared.half).toBeCloseTo(12.5);
+    expect(shared.x).toBeCloseTo(8.5);
+    expect(shared.y).toBeCloseTo(-0.5);
+    expect(out.find((f) => f.x === 100)!.wall).toBe(3);
+  });
+});
+
+describe('a portal on another one\'s bank', () => {
+  it('is left out', async () => {
+    const { shareFaces } = await import('../src/game/roadMesh');
+    const out = shareFaces([{ x: 0, y: 0, hx: 0, hy: 1, half: 6, wall: 4 }, { x: 2, y: 6, hx: 1, hy: 0, half: 4, wall: 4 }]);
+    expect(out).toHaveLength(1);
+    expect(out[0].half).toBe(6);
+  });
+});

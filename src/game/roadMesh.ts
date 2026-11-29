@@ -287,6 +287,7 @@ export async function buildRoadMeshes(
   const concrete: BufferGeometry[] = [];
   const earth: BufferGeometry[] = [];
   const dark: BufferGeometry[] = [];
+  const faces: Face[] = [];
   // jetties and floating docks: boards, with a seam between them every metre
   const boards = new Strip();
   const seams = new Strip();
@@ -326,10 +327,7 @@ export async function buildRoadMeshes(
         const [bx, by] = inTo(hood);
         const d = Math.hypot(bx - ax, by - ay) || 1;
         const [hx, hy] = [(bx - ax) / d, (by - ay) / d];
-        const part = portalParts(bx, by, hx, hy, edge, groundY);
-        concrete.push(...part.concrete);
-        earth.push(...part.earth);
-        dark.push(...part.dark);
+        faces.push({ x: bx, y: by, hx, hy, half: edge, wall: hood });
       }
       continue;
     }
@@ -392,6 +390,12 @@ export async function buildRoadMeshes(
       }
     }
   }
+  for (const f of shareFaces(faces)) {
+    const part = portalParts(f, groundY);
+    concrete.push(...part.concrete);
+    earth.push(...part.earth);
+    dark.push(...part.dark);
+  }
   await pause();
   const g = new Group();
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
@@ -412,6 +416,64 @@ const HOOD_AT = 4.5;
 /** The road's shade on the way in, lightest first. */
 const SHADES = ['#5a5f66', '#3c4047', '#25282d', '#141619'];
 
+/** A portal's face, its centre at (x, y), the tunnel going in along (hx, hy), `half` its half width; `wall` how far out its walls reach. */
+export interface Face {
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  half: number;
+  wall: number;
+}
+
+/**
+ * Portals side by side, going in the same way, share one face: in Monaco several tubes start at one
+ * junction, and a portal each piled up, banks over banks and walls across the next opening (the owner,
+ * 29 November: "again Monaco is special"). The shared face stands at the nearest of their faces, across
+ * all of them, and only its outer sides have walls.
+ */
+export function shareFaces(faces: Face[]): Face[] {
+  const up = faces.map((_, i) => i);
+  const find = (i: number): number => (up[i] === i ? i : (up[i] = find(up[i])));
+  for (let i = 0; i < faces.length; i++)
+    for (let j = i + 1; j < faces.length; j++) {
+      const [a, b] = [faces[i], faces[j]];
+      if (a.hx * b.hx + a.hy * b.hy < 0.6) continue;
+      if (Math.hypot(a.x - b.x, a.y - b.y) > a.half + b.half + 4) continue;
+      up[find(i)] = find(j);
+    }
+  const groups = new Map<number, Face[]>();
+  faces.forEach((f, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), f]));
+  const out: Face[] = [];
+  for (const g of groups.values()) {
+    if (g.length === 1) {
+      out.push(g[0]);
+      continue;
+    }
+    let [hx, hy] = g.reduce(([x, y], f) => [x + f.hx, y + f.hy], [0, 0]);
+    const n = Math.hypot(hx, hy) || 1;
+    [hx, hy] = [hx / n, hy / n];
+    const [nx, ny] = [-hy, hx];
+    const [ox, oy] = [g[0].x, g[0].y];
+    // along the way in from the first face, and across
+    const along = g.map((f) => (f.x - ox) * hx + (f.y - oy) * hy);
+    const across = g.map((f) => (f.x - ox) * nx + (f.y - oy) * ny);
+    const at = Math.min(...along);
+    const lo = Math.min(...g.map((f, k) => across[k] - f.half));
+    const hi = Math.max(...g.map((f, k) => across[k] + f.half));
+    const mid = (lo + hi) / 2;
+    out.push({ x: ox + hx * at + nx * mid, y: oy + hy * at + ny * mid, hx, hy, half: (hi - lo) / 2, wall: Math.min(...g.map((f) => f.wall)) });
+  }
+  // a face standing on another's bank, or in its opening, is left out: the bigger one covers it
+  const covers = (a: Face, b: Face): boolean => {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const along = dx * a.hx + dy * a.hy;
+    return along > -1 && along < 13 && Math.abs(dx * -a.hy + dy * a.hx) < a.half + 2;
+  };
+  out.sort((a, b) => b.half - a.half);
+  return out.filter((f, i) => !out.slice(0, i).some((o) => covers(o, f)));
+}
+
 /**
  * A tunnel's portal, its face at (x, y) with the tunnel going in along (hx, hy), `half` its half width:
  * a concrete face (two pillars and a lintel over the opening, dark behind it), a bank of earth sloping
@@ -419,7 +481,7 @@ const SHADES = ['#5a5f66', '#3c4047', '#25282d', '#141619'];
  * the road in front, rising from the street to the face. The owner, 29 November, on the earlier hood:
  * "better but something's off still": a flat slab with the tunnel's road drawn on past it.
  */
-function portalParts(x: number, y: number, hx: number, hy: number, half: number, groundY: (x: number, y: number) => number): { concrete: BufferGeometry[]; earth: BufferGeometry[]; dark: BufferGeometry[] } {
+function portalParts({ x, y, hx, hy, half, wall }: Face, groundY: (x: number, y: number) => number): { concrete: BufferGeometry[]; earth: BufferGeometry[]; dark: BufferGeometry[] } {
   const nx = -hy;
   const ny = hx;
   const road = groundY(x, y);
@@ -450,8 +512,8 @@ function portalParts(x: number, y: number, hx: number, hy: number, half: number,
     // the lintel over the opening, and a pillar either side
     block(face / 2, 0, face, span, top, undefined, clear),
     ...[-1, 1].map((s) => block(face / 2, s * (half + pillar / 2), face, pillar, top)),
-    // the retaining walls, falling away from the face to the street
-    ...[-1, 1].map((s) => block(-4.5, s * (half + 0.35), 9, 0.7, top - 0.4, { end: -1, top: road + 0.3 })),
+    // the retaining walls, falling away from the face to the mouth (no further, not out across a junction)
+    ...(wall > 1 ? [-1, 1].map((s) => block(-wall / 2, s * (half + 0.35), wall, 0.7, top - 0.4, { end: -1, top: road + 0.6 })) : []),
   ];
   // the dark of the tube in the opening, and the hill over the tunnel: a bank sloping down behind the
   // face to the ground

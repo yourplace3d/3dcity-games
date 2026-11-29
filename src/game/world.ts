@@ -481,7 +481,7 @@ export class World {
     (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;
     await breathe();
-    const roads = new RoadNet([...data.features.lines, ...tunnels], AREA_SIZE_M / 2);
+    const roads = new RoadNet([...data.features.lines, ...tunnels], AREA_SIZE_M / 2, keepsLeft(centre.lat, centre.lon));
     await breathe();
     const over = buildingsOverRoads(buildings, roads);
     // a basin stops a car as water does; a deck carries it

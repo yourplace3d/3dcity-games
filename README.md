@@ -59,7 +59,10 @@ the streets, buildings, water and hills come from the same map squares as
   points to beat, and does not say which city it is. All of it travels in the link, as with a run.
   The radio plays here too, with the stations' names held back until the pick.
 - The first time you play, a short tour walks you through it: get in, pick up, deliver, and what the
-  police are about. It moves on as you do each thing, and can be skipped.
+  police are about. It moves on as you do each thing, and can be skipped. Its first card comes once the
+  camera has come down to you, and says one thing: tap **Get in** (or press E). Until you do, the car
+  you start beside has a yellow ring round it and the button pulses; walk off out of its reach and the
+  card says how to walk back (`tour` and `firstStep` in `src/main.ts`).
 - You start on foot beside a parked car. Walk up to any car and get in: parked ones are free, taking one
   with a driver in it is an offence.
 - **Turquoise rings** are packages. Drive through one and a **yellow ring** appears somewhere a few hundred
@@ -165,7 +168,9 @@ the streets, buildings, water and hills come from the same map squares as
   the page is touched, as "new" (first time) or "back", with where it came from in one word (direct,
   youtube, search, challenge, link); a run begun, and a run of three finished; a home bought; rent
   collected on a return; a Where am I? round; how long a visit played, as one of four spans; each step
-  of the first-time tour shown (1 to 4, once a page for each) and the tour skipped; and which
+  of the first-time tour (1 a city loaded, 2 in a car once the camera has landed, 3 a package on board,
+  4 the first delivery; once a page for each), the tour skipped with the step it was at, and the page
+  left while its first card was up; and which
   city is played, once for each city in a visit: one of the well-known cities by name, or any other
   place as its square of one degree. What a visitor types is not sent, nor is "Where I am" or a
   Where am I? round (that is where they are, or a place they were not asked to pick).
@@ -367,10 +372,15 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
 
 Heights of tall buildings are squashed (above 18 m only 30 % counts) so the camera can stay close.
 Traffic keeps to one-way streets as the map has them (`oneway` in the map tiles; a car the map leaves at a dead end on one turns off at the
-first way out, or goes if you can't see it). You may drive any way you like, and the arrow's way does not mind one-way streets; only a police car that
+first way out, or goes if you can't see it). You may drive any way you like; only a police car that
 sees you going the wrong way follows you, without catching you for it (`wrongWay` and `soft` in `src/game/game.ts`).
+The arrow's way keeps to one-way streets too, and on a street the map has as two carriageways takes the one that goes its way: it leads
+against a one-way street only where the map has no other way (`wrongWay` in `src/game/roads.ts`). So a place just behind you on a one-way
+street is shown round the block, and a job's distance and clock are those of that way.
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
-the streets and tracks and mostly carry straight on. Where a street or
+the streets and tracks and mostly carry straight on. On double track a tram keeps to the track of its side of the road (the right-hand
+one, the left-hand one where traffic keeps left): the map says of neither track which way it is run, so that is told from the other track
+beside it (`railSides` in `src/game/roads.ts`); on single track trams run both ways. Where a street or
 path runs through a building (gateways, archways, passages into courtyards, gates in a town wall), a corridor is
 cut through it at ground level: walls either side, the floors above as a roof you pass under, and you are drawn
 over that roof while beneath it (`src/game/passages.ts`). A street bridge high over what the map has under it (North
@@ -385,7 +395,7 @@ bridge pass the cars on it.
   a chapter on each following day with the people's messages, a player who is further on, the story away from the
   home town, and a phone. `SHOTS=<folder>` keeps a screenshot of each step.
 - `tools/preview-steps.mjs`: steps the preview check (`tools/preview-check.mjs`) runs once the city is up, to
-  play the change being looked at and take its own pictures; each change replaces them (now: driving skill's 180 and bonuses).
+  play the change being looked at and take its own pictures; each change replaces them (now: the tour's first step, getting into the car).
 - `tools/stand-in-map.mjs`: a stand-in map (flat ground, a grid of streets and blocks) answered to a
   Playwright page in place of the map servers, for trying the game where those can't be reached (the cloud
   sessions). `tools/skill-test.mjs` uses it to play a drift and a near miss and check what is kept; it runs
@@ -393,6 +403,15 @@ bridge pass the cars on it.
 - `tools/pay-test.mjs`: what a job pays, in a browser on real map tiles: after 500 deliveries an open job of
   each kind pays $300 and no more, and a run of three counts what a delivery is worth while its cash stops
   at $300.
+- `tools/first-minute-test.mjs`: a first visit in a fresh browser on real map tiles, from "Play in Berlin" to
+  the first delivery: phones upright and on their side by touch, a desktop with keys, English and German. The
+  tour's card only after landing and over no button, the Get in button and the ring round the car, and what
+  is counted.
+- `tools/tram-test.mjs`: trams on double track, in a browser on real map tiles (Augsburg, Dresden, and Melbourne
+  where traffic keeps left): trams put on the tracks and run for two game-minutes, none on the wrong track.
+- `tools/route-test.mjs`: the route and one-way streets, in a browser on real map tiles (Dresden: Wilsdruffer
+  Straße and the Hauptbahnhof): routes between a few hundred pairs of places, none against a one-way street
+  where the map has a way that isn't, and each carriageway of a street mapped as two used the way it goes.
 - `tools/selfdrive-test.mjs`: the game drives itself for eight game-minutes per place and reports deliveries
   and mishaps. A quick check after changes to roads, traffic or collisions.
 - `tools/film.mjs`: films a scene frame by frame at 1080p for trailers.

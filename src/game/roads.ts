@@ -91,6 +91,13 @@ export interface Near {
  */
 const wrongWay = (m: number): number => m * 10 + 5000;
 
+/**
+ * A car this near a junction is still in it (m): the first metres of a route, and its last ones, count the
+ * same either way. Without it a car a metre past the corner it was to turn at, on a one-way street, was sent
+ * on to the next one.
+ */
+const IN_JUNCTION_M = 12;
+
 export interface RouteField {
   /** what the way from each node to the goal counts as: its metres, and more for each stretch against a one-way street */
   dist: Float64Array;
@@ -236,6 +243,11 @@ export class RoadNet {
     return dir === 0 || mayGo(this.lines[line], dir) ? m : wrongWay(m);
   }
 
+  /** The same for the bit of a line at a route's start or end: free either way within a junction (`IN_JUNCTION_M`). */
+  private tollNear(line: number, dir: 1 | -1, m: number): number {
+    return m <= IN_JUNCTION_M ? m : this.toll(line, dir, m);
+  }
+
   /** The points of a line from one arc length to another, either way round. */
   private slice(line: number, from: number, to: number): Pt[] {
     const l = this.lines[line];
@@ -291,7 +303,7 @@ export class RoadNet {
     };
     // from the node before the goal the last bit is driven with the line's points, from the one after against them
     this.around(n.line, n.s).forEach(([v, m], k) => {
-      const d = this.toll(n.line, k === 0 ? 1 : -1, m);
+      const d = this.tollNear(n.line, k === 0 ? 1 : -1, m);
       if (d < dist[v]) {
         dist[v] = d;
         metres[v] = m;
@@ -320,8 +332,8 @@ export class RoadNet {
     if (!n) return null;
     const [p, q] = this.around(n.line, n.s);
     // to the node before this place the car drives against the line's points, to the one after with them
-    const viaP = f.dist[p[0]] + this.toll(n.line, -1, p[1]);
-    const viaQ = f.dist[q[0]] + this.toll(n.line, 1, q[1]);
+    const viaP = f.dist[p[0]] + this.tollNear(n.line, -1, p[1]);
+    const viaQ = f.dist[q[0]] + this.tollNear(n.line, 1, q[1]);
     const first = viaP <= viaQ ? p : q;
     const count = Math.min(viaP, viaQ);
     // On the goal's own stretch: straight along it, unless the way around its ends counts for less
@@ -329,7 +341,7 @@ export class RoadNet {
     const goal = this.around(f.line, f.s);
     if (n.line === f.line && goal[0][0] === p[0] && goal[1][0] === q[0]) {
       const direct = Math.abs(n.s - f.s);
-      if (this.toll(n.line, f.s >= n.s ? 1 : -1, direct) <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct };
+      if (this.tollNear(n.line, f.s >= n.s ? 1 : -1, direct) <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct };
     }
     if (!Number.isFinite(count)) return null;
     const metres = f.metres[first[0]] + first[1];
@@ -340,7 +352,7 @@ export class RoadNet {
       // The goal lies between graph nodes. Once its direct approach is the field's way from here,
       // finish there rather than following a lower node beyond it and doubling back.
       const end = goal[0][0] === u ? 1 : goal[1][0] === u ? -1 : 0;
-      if (end && this.toll(f.line, end, Math.abs(this.nodeS[u] - f.s)) <= f.dist[u] + 1e-6) break;
+      if (end && this.tollNear(f.line, end, Math.abs(this.nodeS[u] - f.s)) <= f.dist[u] + 1e-6) break;
       let next = -1;
       let best = Infinity;
       let cost = 0;

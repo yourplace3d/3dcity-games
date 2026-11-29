@@ -15,15 +15,20 @@ lives.
   routes between them): **348 of 552 ran against a one-way street** somewhere.
 - **What it is now:** each edge along a line knows which way it is driven; against a one-way street it counts
   as ten times its length and 5 km more (`wrongWay`), so a route keeps to the one-way streets wherever the map
-  has a way that does, and still exists where it has none (a street the map cuts off: 23 of 552 routes at
-  the Hauptbahnhof, all without a legal way). The same 552 routes: **none against a one-way street**; on
-  average 920 m, before 695 m. `route().metres` is the real length of the way shown, so a job's distance and
-  clock follow the legal way. The player may still drive any way.
+  has a way that does, and still exists where it has none. The same 552 routes: **none against a one-way
+  street**, nor any of 552 around the Hauptbahnhof; on average 897 m, before 695 m. `route().metres` is the
+  real length of the way shown, so a job's distance and clock follow the legal way. The player may still
+  drive any way.
+- **Within a junction it counts the same either way** (`IN_JUNCTION_M`, 12 m, at a route's start and end):
+  without it a car a metre past the corner it was to turn at, on a one-way street, was sent on to the next
+  one, and the game driving itself (`game.auto`) delivered nothing in eight minutes. With it, three runs of
+  eight game-minutes in Nuremberg: two deliveries each, and no "wrong way" warning (on `main`: two
+  deliveries, two warnings and the police after it).
 - **A choice, for the owner to know:** the proposal had 300 m in place of the 5 km. With it 6 of the 552
   routes still ran against a one-way street (a way round more than about 350 m longer lost), which is what
-  the player would see as "still wrong". The price of 5 km: a place just behind the car on a one-way street
-  is shown round the block (on Wilsdruffer Straße, 60 m behind the car: 1240 m by road, there being few
-  places to turn across the tram tracks). On foot the same route is shown.
+  the player would see as "still wrong". The price of 5 km: a place more than 12 m behind the car on a
+  one-way street is shown round the block (on Wilsdruffer Straße, 60 m behind the car: 1240 m by road, there
+  being few places to turn across the tram tracks). On foot the same route is shown.
 - **Tests:** `tests/roads.test.ts`, "routes and one-way streets" (round the block; the goal behind the car
   on the same stretch; no legal way; two carriageways); `node tools/route-test.mjs` in a browser on Dresden's
   real tiles (passes). `tools/preview-steps.mjs` shows it on Wilsdruffer Straße (it loads Dresden itself, the

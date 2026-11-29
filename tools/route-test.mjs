@@ -102,7 +102,8 @@ try {
           out.routes++;
           out.metres += r.metres;
           const m = against(r.pts);
-          if (m < 1) continue;
+          // up to 12 m at either end are free: a car that near a junction is still in it
+          if (m <= 24.5) continue;
           out.wrong++;
           const n = net.nearest(from.at[0], from.at[1], 120, 'drive');
           if (legal(n, goal)) out.bad.push({ from: from.at.map(Math.round), to: to.at.map(Math.round), against: Math.round(m), metres: Math.round(r.metres) });
@@ -151,8 +152,8 @@ try {
     if (spot.twin) {
       assert.equal(got.twin.length, 2, 'two carriageways running opposite ways');
       for (const t of got.twin) {
-        assert.ok(t.own && t.own.against === 0 && t.own.metres < 260, 'straight on along the carriageway that goes that way');
-        assert.ok(t.fromOther && t.fromOther.against === 0, 'from the other carriageway: round, not against it');
+        assert.ok(t.own && t.own.against <= 12 && t.own.metres < 260, 'straight on along the carriageway that goes that way');
+        assert.ok(t.fromOther && t.fromOther.against <= 24, 'from the other carriageway: round, not against it');
       }
     }
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/route-${spot.name}.png` });

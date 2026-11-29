@@ -51,6 +51,26 @@ describe('routes and one-way streets', () => {
     expect(out.metres).toBeCloseTo(231);
   });
 
+  it('still turn at the corner a car has just passed on a one-way street', () => {
+    const net = new RoadNet([
+      oneWay([[0, 0], [200, 0]], 1),
+      road([[100, -100], [100, 100]]),
+      road([[100, 100], [200, 100]]),
+      road([[200, 0], [200, 100]]),
+    ], 750);
+    const f = net.field(100, 60)!;
+    // three metres past the corner: still in the junction, back to it and up the side street
+    const turn = net.route(f, 103, 0)!;
+    expect(turn.pts).toEqual([[103, 0], [100, 0], [100, 0], [100, 60]]);
+    expect(turn.metres).toBeCloseTo(64);
+    // thirty metres past it: on, and round the block
+    const round = net.route(f, 130, 0)!;
+    expect(round.pts[1]).toEqual([200, 0]);
+    expect(length(round.pts)).toBeCloseTo(310);
+    // and a goal a few metres behind the car on a one-way street is simply there
+    expect(net.route(net.field(150, 0)!, 155, 0)!.pts).toEqual([[155, 0], [150, 0]]);
+  });
+
   it('take the carriageway that goes their way on a street mapped as two', () => {
     // the north one goes west, the south one east; three streets cross both
     const net = new RoadNet([

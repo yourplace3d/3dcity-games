@@ -26,7 +26,7 @@ lives.
   during the descent). Of `'1'`, then: `'2'` got in, `skip1` skipped, `left1` left looking at the card, the
   rest left during the descent or sat there. **The server drops `skip1`–`skip3` and `left1` until the
   migration is applied** (`docs/supabase/play_counts.sql`, "play_counts_tour_steps": `count_play` and the
-  table's comment; the SQL was given to the owner to run). Apply it before the game code goes live; `skip`
+  table's comment; the SQL to run is `docs/supabase/play_counts_tour_steps.sql`). Apply it before the game code goes live; `skip`
   stays allowed for pages loaded before.
 - **Tests:** `node tools/first-minute-test.mjs` (real tiles, Berlin, the page served as `3da.test` so that it
   counts, every call to the live service answered 503 and written down): 390×844, 360×740, 844×390 by touch

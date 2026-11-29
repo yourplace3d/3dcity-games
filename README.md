@@ -47,8 +47,11 @@ the streets, buildings, water and hills come from the same map squares as
   home town: a customer's car was taken while she paid. It is parked 250 to 520 m away, somewhere in an orange
   circle on the little and big maps (never in its middle; after a minute it closes in). The car is pink or lime
   green, a colour no other car has. Seen within 40 m with a clear view, it gets a ring; get in and stop at the
-  yellow ring by the pump. Pays like a supply run of the way back, and the customer lends you the car for the
-  day. While it is on there is nothing else; a run, a party or another place puts it off until the next day.
+  yellow ring **by the garage** (your own, if it stands in this part of town, else the nearest; by the pump
+  only where no garage stands on a street here). Pays like a supply run of the way back, and the customer
+  lends you the car for the day. While it is on there is nothing else; a run, a party or another place puts
+  it off until the next day. **It comes round again five days after it was played** (`FIND_EVERY_DAYS`),
+  offered once a day from then on. Handed over at a garage that is not yours, the garage is offered for sale.
   The first of the chases: a tail and a wild chase are to follow. Settling the first one ends the story and earns the trophy "The whole story".
 - **Where am I?**, the third choice on the start screen: you are put down in one of about sixty well-known cities without
   being told which. Drive around, then pick the city from four names (two of the wrong ones are cities
@@ -83,22 +86,37 @@ the streets, buildings, water and hills come from the same map squares as
   The drop-off is a sight or public place where one lies at a fitting distance, otherwise a street.
 - **Where a part of town has no such station on the map, one is made up**, at a spot worked out from its
   position on the earth: the same on every visit and for every player. Its symbol has a dashed ring.
-- **Garages keep your cars.** A garage has a car under a roof on its sign, on its roof and on both maps. It
-  comes from the map's car dealers and repair garages and carries no name; where a part of town has none, one
-  is made up, with a dashed ring. Stop beside one in any car you got hold of and park it: it is yours from
-  then on. A city's garages have three spots between them, the same three at whichever of them you drive to.
-  A kept car can be taken out at any garage of its city: it stands on the street there and you sit in it.
-  **Garages are local:** a car is at the garages of the city it was parked in and nowhere else, so a garage
-  in another city is empty until a car is parked there (a city is 25 km around the garage where its first
-  car was parked; between two of your cities, a garage shows the nearer one's cars).
-  Nothing has to be parked back: left anywhere, or wrecked, it is at the garage again. A kept car can be
-  sold, at the second press, which frees its spot; it pays little ($100 to $200), so that taking cars to
-  sell them never pays as well as a job. A police car is not sold: it can only be given up, for nothing. A
-  bus is sold once it has new paint, which the garage gives it for $50; it then shows that paint on the
-  street, and sells for $150. Trams and trains stay on their rails and cannot be parked.
-  Not while a package is on board, a run of three is on, or a city is being guessed. Kept as `3da-garage`
-  (`src/game/garage.ts` for the rules, `src/garageUi.ts` for the panel).
-- **A garage has its own job: a car to deliver.** "Deliver a car" in the garage's panel stands a car that
+- **A garage is bought, and keeps your cars** (the owner, 29 November). A garage has a car under a roof on
+  its sign, on its roof and on both maps. It comes from the map's car dealers and repair garages and carries
+  no name; where a part of town has none, one is made up, with a dashed ring.
+  - **For sale:** until you own one in a city, every garage there is shown. Stopping beside one says what
+    it is and what it costs: $5,000 (`GARAGE_PRICE`), then $100 a day for each car kept (`FEE`). It can be
+    bought once the pump's car has been brought back for the first time ("Find the car", above), from its
+    panel, and it is offered on a card when that car is handed over at it. "Not now", or too little money,
+    says that its jobs cannot be taken and that it will be offered again: the same card, the next time. It is
+    paid like a home: from the cash, and in the home town the rest from the bank.
+  - **One place for a city:** the garage you bought is your one garage there (a city is what lies within
+    25 km of it), and the city's other garages are no longer shown. **Garages are local:** a car is in the
+    garage it was parked in and nowhere else, so in another city you buy another, and it is empty until you
+    park a car there.
+  - **Keeping cars:** stop beside your garage in any car you got hold of and park it: it is yours from then
+    on. Three spots. A kept car can be taken out there: it stands on the street and you sit in it. Nothing
+    has to be parked back: left anywhere, or wrecked, it is at the garage again.
+  - **The day's fee:** $100 for each car kept, for each day you are in that city, as rent comes in for each
+    day you come back; nothing for days away, and nothing on the day a car is parked. It is taken as you
+    arrive, or when you stop at the garage. **Where the money does not reach, the cars stay yours and stay
+    in until that day's fee is paid**; selling one there is still possible.
+  - **Repair and paint shop:** the car you drive up to your garage is made whole, for nothing. A bus gets
+    new paint for $50.
+  - **Selling:** a kept car can be sold, at the second press, which frees its spot; it pays little ($100 to
+    $200). A police car is not sold: it can only be given up, for nothing. A bus is sold once it has new
+    paint; it then shows that paint on the street, and sells for $150. Trams and trains stay on their rails
+    and cannot be parked.
+  - Not while a package is on board, a run of three is on, or a city is being guessed. Kept as `3da-garage`
+    (`src/game/garage.ts` for the rules, `src/garageUi.ts` for the panel). Cars kept before garages were
+    bought (the preview of 28 November) stay: the garage they stand in is the player's, for nothing.
+- **A garage has its own job: a car to deliver. It is its owner's**: someone with no garage does not see it.
+  "Deliver a car" in the panel of your garage stands a car that
   looks like no other by the garage, with you in it, and a yellow ring at its owner's across town. **A new
   dent on the way and the job is gone**, as an offence ends a clean run; nothing is paid, nothing is lost,
   and it can be taken again at once. No clock runs. It is handed over by stopping at the ring in it; you
@@ -106,7 +124,7 @@ the streets, buildings, water and hills come from the same map squares as
   to the eighth: the way is a little longer and the pay a little better ($200 to $300, never more than a
   job pays). There are three special cars, in plain words and with no makes: an old cream convertible (slow,
   and it dents most easily), a long black limousine (from the second level) and a dark-green coupé (from
-  the fourth, the fastest car in the game). **A car delivered without a dent is for sale at the garages
+  the fourth, the fastest car in the game). **A car delivered without a dent is for sale at your garages
   from then on** ($2,000, $3,000, $4,000) and, bought, is kept like any car and sells again for two
   fifths. A customer's car that was not handed over stays on the street and cannot be kept. The rules:
   `src/game/specials.ts`; the job itself: `Game.startCare` in `src/game/game.ts`.

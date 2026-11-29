@@ -198,12 +198,18 @@ Should we maybe make it a mission to buy one?" What they then decided, in their 
   `garageRepaired`; the find job's six texts take whether the car goes to a garage).
 - **Stored:** `3da-garage` is `v: 2` with `owned`. A `v: 1` garage with cars is read with the garage those
   cars stand in as the player's, for nothing. `3da-story` has `played`.
-- **Tested at `3c7e237`, 29 November:** `tsc` clean, 480 unit tests, `npm run build` on GitHub. Browser
-  tests here on real tiles, one at a time: `garage`, `find`, `care`, `story`, `ui` on that code; `trophies`
-  and `pay` last at `d3c54c8`, before the job could be begun at a garage, which touches neither. GitHub's
-  preview check, tablet and phone, no errors: the garage not for sale yet with "Find a customer's car", for
-  sale, its offer card, the purchase, "$300 for 3 cars today" taken, and the owner's panel, which does not
-  scroll on a 390 px phone (pictures `-garage-not-yet`, `-garage-for-sale`, `-garage-offer`, `-garage`).
+- **Tested at `9c36f64`, 29 November:** `tsc` clean, 480 unit tests, `npm run build` on GitHub. Browser
+  tests here on real tiles, one at a time: `find` (twice) and `garage` on that code; `care`, `pay`, `ui`,
+  `story`, `trophies` at `5b0a98d`, one commit before, which differs only in how the garage's offer is
+  kept and timed. GitHub's preview check at `5b0a98d`, tablet and phone, no errors: the garage not for
+  sale yet with "Find a customer's car", for sale, its offer card, the purchase, "$300 for 3 cars today"
+  taken, and the owner's panel, which does not scroll on a 390 px phone (pictures `-garage-not-yet`,
+  `-garage-for-sale`, `-garage-offer`, `-garage`). Played by hand in a test browser as the owner did, on a
+  run of three in Hamburg, in German: the panel comes up, and the job begun there ends the run.
+  - `find` timed out once at `5b0a98d` waiting for the garage's offer card after the hand-over, having
+    passed before. Two weaknesses were found and mended in `9c36f64` (the offer was dropped when the next
+    part of town loaded in between; its wait was counted in the game's steps); which one it was is not
+    known. It has passed twice since. The test says where things stand if the card does not come.
   - The garage's test found one fault on its first run: the panel stayed up, out of date, where a fee was
     paid in the step the player left the garage (`GarageUi.up` now).
   - The tour's first step from `main` (`tools/preview-steps.mjs`) times out on the tablet in about every

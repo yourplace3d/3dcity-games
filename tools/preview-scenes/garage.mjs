@@ -1,13 +1,12 @@
 // The garage, its own job and the trophies, for the preview check (../preview-check.mjs): pictures of each
-// on a tablet and on a phone, with a player who is on the way (six homes in three towns, 312 deliveries,
-// three cars kept in Hamburg, one car delivery done). Played in English, in Hamburg, the player moved by
-// hand to the nearest garage. Never fails the check.
+// on a tablet and on a phone, with a player who is on the way (six homes in three towns, 312 deliveries, the
+// pump's car brought back, one car delivery done). Played in English, in Hamburg, the player moved by hand
+// to the nearest garage: for sale, offered on its card, bought; then with three cars kept in it since
+// yesterday, so the day's fee is taken. Never fails the check.
 export default async function garage({ browser, base, out, sizes }) {
   const day = new Date().toISOString().slice(0, 10);
   const now = Date.now();
   const flat = (id, lat, lon, place) => ({ id, lat, lon, kind: 'flat', paid: 583, street: '', place, at: now - 12 * 86400000 });
-  const HAM = [53.5503, 9.9937];
-  const kept = (id, more) => ({ id, lat: HAM[0], lon: HAM[1], at: now - id * 86400000, ...more });
   const seed = {
     '3da-lang': 'en',
     '3da-mode': 'jobs',
@@ -22,10 +21,10 @@ export default async function garage({ browser, base, out, sizes }) {
     '3da-rentnotes': '9',
     // nothing new at the homes today, and the story told: no card comes over the garage
     '3da-events': JSON.stringify({ v: 1, open: [], last: day, first: 'before', renovated: {}, disputed: {}, settled: 1, lower: {}, moved: {}, glad: [] }),
-    '3da-story': JSON.stringify({ v: 1, open: 9, opened: '', last: day, first: day, kinds: ['supply', 'rush', 'clean'], said: ['regulars', 'find-car'], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, done: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { day, silent: true }])) }),
+    '3da-story': JSON.stringify({ v: 1, open: 9, opened: '', last: day, first: day, kinds: ['supply', 'rush', 'clean'], said: ['regulars', 'find-car'], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: { 'find-car': day }, done: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { day, silent: true }])) }),
     '3da-trophies': JSON.stringify({ v: 1, got: Object.fromEntries(['car', 'delivery', 'run', 'home', 'bank', 'homes5', 'towns2', 'deliveries100', 'story'].map((id) => [id, 20780])), places: ['53.55,9.99', '54.32,10.12', '53.08,8.80'] }),
-    // a sports car, a bus still in the town's yellow, and a convertible bought after delivering one: the three spots taken
-    '3da-garage': JSON.stringify({ v: 1, next: 4, done: 1, shown: ['convertible'], cars: [kept(1, { kind: 'sport', colour: '#7a3f8f' }), kept(2, { kind: 'bus', colour: '#8a8f96' }), kept(3, { kind: 'sedan', colour: '#efe6c8', special: 'convertible' })] }),
+    // no garage yet; one car delivery done, as if for a garage owned elsewhere, so a special car is for sale
+    '3da-garage': JSON.stringify({ v: 2, next: 1, done: 1, shown: ['convertible'], owned: [], cars: [] }),
   };
   const runs = [];
   for (const size of sizes) {
@@ -54,9 +53,42 @@ export default async function garage({ browser, base, out, sizes }) {
           const spot = garage.spots.filter((s) => s.line >= 0).sort((a, b) => Math.hypot(a.rx - px, a.ry - py) - Math.hypot(b.rx - px, b.ry - py))[0];
           Object.assign(game.car ?? game.me, { x: spot.rx, y: spot.ry, vx: 0, vy: 0 });
         });
+      const panelText = () => page.evaluate(() => document.querySelector('#forsale').innerText.replace(/\n+/g, ' | '));
+      // not the player's yet: for sale, with what it costs and what a day costs for each car
       await toGarage();
-      await page.waitForFunction(() => !document.querySelector('#forsale').hidden && !!document.querySelector('#forsale button.care'), null, { timeout: 60000 });
-      await page.waitForTimeout(4000);
+      await page.waitForFunction(() => !document.querySelector('#forsale').hidden && !!document.querySelector('#forsale button.buy-garage'), null, { timeout: 60000 });
+      await page.waitForTimeout(3000);
+      run.forSale = await panelText();
+      await shot('garage-for-sale');
+      // the offer, on its card: as it comes when the pump's car is handed over here
+      await toGarage();
+      await page.evaluate(() => document.querySelector('#forsale button.buy-garage').click());
+      await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 30000 });
+      await page.waitForTimeout(1500);
+      run.offer = await page.evaluate(() => ({ title: document.querySelector('#mission-title').textContent, text: document.querySelector('#mission-text').textContent, yes: document.querySelector('#btn-mission-yes').textContent, no: document.querySelector('#btn-mission-no').textContent }));
+      await shot('garage-offer');
+      await page.evaluate(() => document.querySelector('#btn-mission-yes').click());
+      await page.waitForFunction(() => garage.owned().length === 1, null, { timeout: 30000 });
+      run.bought = await page.evaluate(() => ({ cash: game.cash, shown: garage.spots.length, lines: [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent) }));
+      // a sports car, a bus still in the town's yellow and a convertible, kept here since yesterday: the three
+      // spots taken, and today's fee to pay
+      await page.evaluate(() => {
+        const own = garage.owned()[0];
+        const kept = (id, more) => ({ id, lat: own.lat, lon: own.lon, at: Date.now() - id * 86400000, ...more });
+        garage.keep({
+          ...garage.garage,
+          next: 4,
+          owned: [{ ...own, paid: '' }],
+          cars: [kept(1, { kind: 'sport', colour: '#7a3f8f' }), kept(2, { kind: 'bus', colour: '#8a8f96' }), kept(3, { kind: 'sedan', colour: '#efe6c8', special: 'convertible' })],
+        });
+        game.cash = 5200;
+      });
+      await toGarage();
+      await page.waitForFunction(() => !document.querySelector('#forsale').hidden && !!document.querySelector('#forsale button.care') && document.querySelectorAll('#forsale .kept:not(.sale)').length === 3, null, { timeout: 60000 });
+      await page.waitForTimeout(2500);
+      run.fee = await page.evaluate(() => ({ cash: game.cash, lines: [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent) }));
+      await toGarage();
+      await page.waitForTimeout(1500);
       run.panel = await page.evaluate(() => {
         const box = document.querySelector('#forsale').getBoundingClientRect();
         return {

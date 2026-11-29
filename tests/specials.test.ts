@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Car, SPECS } from '../src/game/cars';
-import { buy, delivered, freeSpots, makeOf, none, park, priceOf, readGarage, sell, sellable } from '../src/game/garage';
+import { buy, buyGarage, delivered, freeSpots, makeOf, none, park, priceOf, readGarage, sell, sellable } from '../src/game/garage';
 import { JOB_MAX } from '../src/game/services';
 import { CARE_TOP, careCar, careLevel, carePay, careWay, isSpecial, resale, special, SPECIALS } from '../src/game/specials';
 import { en } from '../src/lang/en';
@@ -61,9 +61,9 @@ describe('special cars', () => {
     }
     expect(isSpecial('sedan')).toBe(false);
     expect(isSpecial(undefined)).toBe(false);
-    expect(en.careDone('$200', 'limo')).toBe('Handed over without a dent: +$200. The limousine is for sale at the garages now.');
+    expect(en.careDone('$200', 'limo')).toBe('Handed over without a dent: +$200. The limousine is for sale at your garage now.');
     expect(en.careDone('$200', null)).toBe('Handed over without a dent: +$200.');
-    expect(de.careDone('200 $', 'limo')).toBe('Ohne Delle übergeben: +200 $. Die Limousine steht jetzt bei den Garagen zum Verkauf.');
+    expect(de.careDone('200 $', 'limo')).toBe('Ohne Delle übergeben: +200 $. Die Limousine steht jetzt in deiner Garage zum Verkauf.');
   });
 
   it('look like no car in traffic, and drive as their numbers say', () => {
@@ -101,7 +101,9 @@ describe('the garage’s part of it', () => {
   });
 
   it('a car is bought only once it has been delivered, and takes a spot like any kept car', () => {
-    let g = none();
+    // in a garage of the player's own: none is bought without one
+    expect(buy(delivered(none(), 'convertible'), 'convertible', NUE[0], NUE[1], 1)).toBeNull();
+    let g = buyGarage(none(), NUE[0], NUE[1], 1)!.garage;
     expect(buy(g, 'convertible', NUE[0], NUE[1], 1)).toBeNull();
     g = delivered(g, 'convertible');
     const r = buy(g, 'convertible', NUE[0], NUE[1], 5)!;
@@ -123,8 +125,8 @@ describe('the garage’s part of it', () => {
   });
 
   it('is kept in the browser with the rest, and nonsense is left out', () => {
-    const g = buy(delivered(delivered(none(), 'coupe'), 'limo'), 'coupe', NUE[0], NUE[1], 9)!.garage;
-    expect(readGarage(JSON.stringify({ v: 1, ...g }))).toEqual(g);
+    const g = buy(delivered(delivered(buyGarage(none(), NUE[0], NUE[1], 1)!.garage, 'coupe'), 'limo'), 'coupe', NUE[0], NUE[1], 9)!.garage;
+    expect(readGarage(JSON.stringify({ v: 2, ...g }))).toEqual(g);
     const odd = readGarage(JSON.stringify({ v: 1, next: 2, done: -4, shown: ['coupe', 'tank', 'coupe', 7], cars: [{ id: 1, kind: 'sedan', colour: '#1f4d3a', special: 'coupe', lat: 1, lon: 1, at: 1 }] }));
     expect(odd.done).toBe(0);
     expect(odd.shown).toEqual(['coupe']);

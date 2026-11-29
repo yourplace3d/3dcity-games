@@ -1331,6 +1331,95 @@ things were put to the owner. Their answers, in their words, and what was done w
 - **How it fits "not too overwhelming"** (the owner, of the trophies): a first-time player meets the garage,
   three spots, a job with eight levels and three cars for sale in one panel.
 
+## 23. The garage is bought: one place a city, a fee a day (the owner, 29 November; built on `claude/garage`, not live)
+
+Asked whether the garage is "just there", the owner turned it into something to buy. Their words, in the
+order they came, and what was read from each.
+
+**The owner:** "Do we buy the garage first? Is it just there? Should we maybe make it a mission to buy one?"
+Then: "I would make the garage one place per city and i would aside of an initial fee also introduce a rent
+per car you park there. The more cars the more it costs for now being capped to three so not to expensive,
+but per day like 100". And, to this session's first sketch (the job open to everyone, $30 a car, $1,500):
+
+- "No someone who has no garage will not see the jobs from it. But the garage will be shown and can be
+  bought after the first get this car job. (Which should become a repetitive one / once per 5 days) the
+  delivery of the car is the spot of the garage. It will be offered to buy it. Saying not now gives the
+  warning that missions from there can't be taken then. But will be offered exactly like that next time
+  again."
+- On $100 a car being steep: "i wouldn't say it's too expensive as it is introduced later. And the thing is
+  that it's about saving unicorns or special cars so they are more expensive to the player".
+- On cars staying in the garage until that day's fee is paid: "exactly this".
+- "price of the garage can be more expensive it comes with an automatic repair and paint shop that makes it
+  so expensive that it needs missions to be done and maybe can't be brought immediately. I'd say 5000".
+
+### Read as, and built
+
+- **"The first get this car job" is the pump's car to find** (section 17: a customer's car, found in the
+  orange circle and driven back). It is the one job in which a car is fetched, and a player without a
+  garage can take it.
+  - **Its ring is at a garage now, not at the pump:** the player's own garage where it stands in this part
+    of town, else the garage nearest the home town's place or the player (`GarageUi.handOver`,
+    `Game.planFind`). Where no garage stands on a street well inside this part of town, it goes back to the
+    pump as before. Her ask, the card, the lines and the menu say "to the garage" (both languages).
+  - **It comes round again five days after it was played** (`FIND_EVERY_DAYS`, `findDue`), offered once a
+    day from then until it is played again. The day is kept in the story (`Story.played`). "The story so
+    far" keeps the first time alone; her ask and her thanks come each time. **A player who played it before
+    this was built is asked again at once**: that is how they come to the garage.
+- **The garage is shown to everyone, and its panel says what it is:** "A repair and paint shop with room
+  for three cars of yours. $5,000, then $100 a day for each car kept." Before the pump's car has been
+  brought back once: "Not for sale yet. Someone at the pump will ask you to find a car: bring it here
+  first." After: "Buy this garage $5,000", off where the money does not reach, with how much is missing;
+  and "Without a garage of your own you cannot take its jobs."
+- **It is offered on a card when the found car is handed over at it** (2.5 seconds after, so the pay is
+  read first): "This garage is for sale", with "Buy $5,000" and "Not now". "Not now" says: "Not now.
+  Without a garage of your own you cannot take its jobs. It will be offered again." With too little money
+  the card has one button, "OK", says what the player has, and then: "You are $3,800 short. Without a
+  garage of your own…". **The same card the next time**: at the next car brought there, and from the panel's
+  button at any time.
+- **Paid like a home:** from the cash, and in the home town the rest from the bank (`HomesUi.spend`), as
+  savings cannot be taken out as cash.
+- **One place a city:** the garage bought is the player's one garage there (`Own`, `ownAt`; a city is what
+  lies within 25 km of it), and the city's other garages are no longer shown (`GarageUi.place`). In another
+  city another is bought, and it is empty.
+- **Its jobs are its owner's:** "Deliver a car" and the special cars for sale are in the panel of a garage
+  of one's own only.
+- **The day's fee: $100 for each car kept** (`FEE`, `feeDue`), for a day the player is in that city, as
+  rent comes in for each day they come back: nothing piles up over days away. A car costs nothing on the day
+  it is parked, and a garage's first day is paid for. Taken as the player arrives in the city (once the
+  camera is down and nothing else is on) or stops at the garage, with a line: "Your garage: $300 for 3 cars
+  today."
+- **Short of cash:** "Your garage: today's fee is $300. Your cars stay in until it is paid." The cars are
+  all still the player's; "Take it" is off until the fee is paid, which happens by itself the next time they
+  are at the garage with the money. Selling a car there is still possible, and it is a car less to pay for.
+- **Repair shop:** the car driven up to one's own garage is made whole, for nothing ("Repaired: your garage
+  has made this car whole."). A kept car has always come out whole. **Paint shop:** as it was, a bus gets
+  new paint for $50; paint for other cars and choosing the colour are not built.
+- **Cars kept before this** (the preview of 28 November): the garage they stand in is the player's, for
+  nothing, so no car is lost. Their fee is due like anyone's.
+
+### Set by this session, for the owner to change
+
+- **The fee is taken by itself** where the money is there, also from the bank in the home town. The other
+  way would be a button at the garage, so that a day without the cars costs nothing.
+- **Only the city being played is charged.** A player with garages in three cities pays for the one they
+  are in that day.
+- **The level of the garage's job and which special cars are for sale** are still the player's everywhere
+  (asked before, not answered).
+- **No arrow to one's garage** yet: its sign is on the roof and on both maps.
+- **German:** written by this session ("Werkstatt mit Lackiererei", "Diese Garage steht zum Verkauf"), for
+  the owner to check as they did the tour's.
+
+### Tested
+
+`tests/garage.test.ts` (buying, one for a city, local, the nearer of two, the fee by the day, nothing piling
+up, never a car lost, cars kept before), `tests/find.test.ts` (round again after five days, a story from
+before, the day kept, the words for the garage), `tests/specials.test.ts` (a special car needs a garage of
+one's own). In a browser on real tiles: `tools/garage-test.mjs` (not for sale yet, for sale, too little
+money, "Not now", bought, the others gone from the map, parking, the fee due and paid, Munich's own),
+`tools/find-test.mjs` (the ring at the garage, the offer with too little money), `tools/care-test.mjs` (the
+job at a garage of one's own). The preview check's scene (`tools/preview-scenes/garage.mjs`) takes pictures
+of the garage for sale, its offer, and the panel with the fee paid.
+
 ## 24. Special cars: the session with the owner (29 November; branch `claude/special-cars`, a plan, nothing built)
 
 The session the note in section 22 asked for. (Numbered 24: section 23 is the garage's own, written on `claude/garage` the same day.) Each round is written down here: what was put to the owner,

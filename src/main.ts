@@ -417,7 +417,24 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       (window as unknown as { homes: HomesUi }).homes = homes;
       // garages: not while a city is being guessed (their symbols would be on the map all the same, as the
       // stations' are), nor in the tour's first steps, where a panel would only be in the way
-      garage = new GarageUi({ game, toast, quiet: () => !!secret || step >= 0, stored: () => changed() });
+      garage = new GarageUi({
+        game,
+        toast,
+        quiet: () => !!secret || step >= 0,
+        stored: () => changed(),
+        card: missionCard,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden,
+        budget: () => homes?.budget() ?? game!.cash,
+        spend: (amount) => {
+          if (homes) return homes.spend(amount);
+          if (game!.cash < amount) return false;
+          game!.cash -= amount;
+          save();
+          return true;
+        },
+        // garages are for sale once the pump's car has been brought back
+        met: () => !!story?.played(),
+      });
       (window as unknown as { garage: GarageUi }).garage = garage;
       story = new StoryUi({
         game,
@@ -432,6 +449,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         closeMenu: () => setPause(false),
         stored: () => changed(),
         card: missionCard,
+        garage: (back) => garage?.handOver(back) ?? null,
       });
       (window as unknown as { story: StoryUi }).story = story;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
@@ -1294,7 +1312,7 @@ function paint(h: Hud): void {
   if (!h.job && h.find) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'find';
-    put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres)));
+    put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres), !!game?.find?.garage));
   } else if (!h.job && storyTask) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'story';
@@ -1690,7 +1708,7 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
     return;
   }
   if (game?.find) {
-    $('pause-line').textContent = `${T.pauseFind} ${T.findMenu(story?.soughtCar('acc') ?? T.theCar('acc'))}`;
+    $('pause-line').textContent = `${T.pauseFind} ${T.findMenu(story?.soughtCar('acc') ?? T.theCar('acc'), !!game?.find?.garage)}`;
     $('btn-switch').textContent = T.stopLooking;
     return;
   }

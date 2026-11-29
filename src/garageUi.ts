@@ -1,7 +1,16 @@
 /**
- * The garage on screen (the owner, 28 November 2026; the rules are in `game/garage.ts`): its symbol on the
- * roofs and the maps, and the panel when the player stops beside one. There a car driven up can be parked,
- * which keeps it; a kept car can be taken out, or sold to free its spot.
+ * The garage on screen (the owner, 28 and 29 November 2026; the rules are in `game/garage.ts`): its symbol on
+ * the roofs and the maps, and the panel when the player stops beside one.
+ *
+ * A garage is bought (the owner, 29 November). Until the player owns one in a city, every garage there is
+ * shown and is for sale: its panel says what it is and what it costs, and nothing can be parked. It is
+ * offered on a card when the car found for the pump is handed over at it (`Game.planFind` puts the ring
+ * there), and "Not now" says that its jobs cannot be taken; the same card comes the next time. Once the
+ * player owns one, it is the one garage of that city for them: the others are no longer shown.
+ *
+ * In their own garage a car driven up can be parked, which keeps it; a kept car can be taken out, or sold
+ * to free its spot. Each car kept costs a fee for a day the player is in that city, taken when they arrive
+ * or stop there; while it is not paid, the cars stay in. The car driven up is repaired, for nothing.
  *
  * A kept car taken out stands in the world like any car. It is not watched: left anywhere, wrecked or gone
  * with a part of town, it can be taken out again at any garage of its city, and the one that stood about
@@ -17,7 +26,9 @@
 
 import { SPECS, type Car } from './game/cars';
 import type { Game } from './game/game';
-import { buy, canKeep, carsAt, delivered, giveUp, loadGarage, PAINT_COST, park, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make } from './game/garage';
+import { buy, buyGarage, canKeep, carsOf, delivered, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
+import type { LngLat } from './geo/projection';
+import { dayOf } from './game/homes';
 import { serviceIcon } from './game/services';
 import { careCar, careLevel, carePay, careWay, isSpecial, special, type SpecialId } from './game/specials';
 import type { World } from './game/world';
@@ -28,7 +39,12 @@ const ROAD_M = 9;
 const NEAR_M = 14;
 /** a car taken out is stood this far along the street at most (m) */
 const STAND_REACH_M = 48;
-
+/** the car found for the pump was handed over this near a garage's spot on the road (m): the garage is offered */
+const OFFER_M = 30;
+/** seconds after the hand-over before the offer's card, so the pay is read first */
+const OFFER_AFTER_S = 2.5;
+/** a garage of the player's and a garage of the map this near each other are the same place (m) */
+const SAME_M = 40;
 
 export interface GarageHost {
   game: Game;
@@ -37,6 +53,16 @@ export interface GarageHost {
   quiet?: () => boolean;
   /** what is kept changed: for saving online */
   stored?: () => void;
+  /** a card with two answers: the offer to buy a garage */
+  card?: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string) => void;
+  /** another card, a menu or a map is up: the offer waits */
+  blocked?: () => boolean;
+  /** what can be spent here: the cash carried, and in the home town the savings too */
+  budget?: () => number;
+  /** pay a bill from that; false where it does not reach, and then nothing is taken */
+  spend?: (amount: number) => boolean;
+  /** the pump's car to find has been brought back once: garages are for sale from then on */
+  met?: () => boolean;
 }
 
 interface Spot {
@@ -49,6 +75,8 @@ interface Spot {
   s: number;
   lat: number;
   lon: number;
+  /** its symbol on the roof and the maps */
+  mark: { remove: () => void };
 }
 
 export class GarageUi {
@@ -60,16 +88,29 @@ export class GarageUi {
   private readonly out = new Map<number, Car>();
   /** what the panel shows, so it is drawn again only when that changes */
   private shown = '';
+  /** the garage's panel is up: it goes when the player leaves, whatever `shown` says by then */
+  private up = false;
   /** the car whose "Sell" has been pressed once: the second press sells */
   private sure = 0;
   /** the special car of the delivery that is on */
   private caring: SpecialId | null = null;
   /** customers' cars that were not handed over: they stay on the street, and are not for keeping */
   private readonly customers = new WeakSet<Car>();
+  /** the garage to offer on a card, once the pay for the car found has been read (s) */
+  private offer: Spot | null = null;
+  private offerT = 0;
+  /** seconds until the day's fee is looked at again on the way through town */
+  private feeT = 3;
+  /** the day the player was told that the fee is not paid */
+  private short = '';
 
   constructor(private readonly host: GarageHost) {
-    host.game.ticks.push(() => this.tick());
+    host.game.ticks.push((dt) => this.tick(dt));
     host.game.onCare = (e, car, cash) => this.careOver(e, car, cash);
+    // the car found for the pump is handed over at a garage: one that is not the player's is offered there
+    host.game.events.push((e) => {
+      if (e.kind === 'found') this.foundHere();
+    });
   }
 
   /** Whether the player has stopped beside a garage, with the game free for it: its panel is up. */
@@ -82,9 +123,32 @@ export class GarageUi {
     return this.garage.cars;
   }
 
-  private tick(): void {
+  /** The garages bought, for tests and add-ons. */
+  owned(): readonly Own[] {
+    return this.garage.owned;
+  }
+
+  /**
+   * Where a car found for the pump is handed over: the player's own garage, if it stands in this part of
+   * town; where they have none in this city, the garage nearest `back` (the home town's place, where that
+   * lies in this part of town) or nearest them. Only one whose spot on the road lies well inside this part
+   * of town. Null where there is none: the car goes back to the pump then.
+   */
+  handOver(back: LngLat | null): LngLat | null {
+    const world = this.world;
+    if (!world || world !== this.host.game.world) return null;
+    const inside = (x: number, y: number) => Math.abs(x) < world.half - 30 && Math.abs(y) < world.half - 30;
+    const home = back ? world.proj.toLocal(back.lon, back.lat) : null;
+    const [bx, by] = home && inside(home[0], home[1]) ? home : this.host.game.pos();
+    const near = this.spots.filter((b) => b.line >= 0 && inside(b.rx, b.ry)).sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0];
+    return near ? world.proj.toLngLat(near.x, near.y) : null;
+  }
+
+  private tick(dt: number): void {
     const world = this.host.game.world;
     if (world && world !== this.world) this.enter(world);
+    this.arrive(dt);
+    this.offering(dt);
     this.look();
   }
 
@@ -92,13 +156,142 @@ export class GarageUi {
   private enter(world: World): void {
     this.world = world;
     this.shown = '';
-    this.spots = world.garages.map((g) => {
-      const n = world.roads.nearest(g.x, g.y, 150, 'traffic');
-      const [rx, ry] = n ? world.roads.point(n.line, n.s) : [g.x, g.y];
+    this.spots = [];
+    this.offer = null;
+    this.place();
+  }
+
+  /**
+   * Which garages stand in this part of town for this player, with their symbols: the player's own, and,
+   * where they own none in that city, every garage of the map, each for sale. One place for a city (the
+   * owner, 29 November): once a garage is theirs, the city's others are not shown.
+   */
+  private place(): void {
+    const world = this.world;
+    if (!world) return;
+    for (const b of this.spots) b.mark.remove();
+    const spot = (x: number, y: number, lat: number, lon: number, invented: boolean): Spot => {
+      const n = world.roads.nearest(x, y, 150, 'traffic');
+      const [rx, ry] = n ? world.roads.point(n.line, n.s) : [x, y];
+      return { x, y, rx, ry, line: n ? n.line : -1, s: n ? n.s : 0, lat, lon, mark: world.mark(serviceIcon('garage', invented), x, y) };
+    };
+    const spots: Spot[] = [];
+    for (const o of this.garage.owned) {
+      const [x, y] = world.proj.toLocal(o.lon, o.lat);
+      if (Math.abs(x) >= world.half || Math.abs(y) >= world.half) continue;
+      const same = world.garages.find((g) => Math.hypot(g.x - x, g.y - y) < SAME_M);
+      spots.push(spot(x, y, o.lat, o.lon, !!same?.invented));
+    }
+    for (const g of world.garages) {
       const at = world.proj.toLngLat(g.x, g.y);
-      world.mark(serviceIcon('garage', !!g.invented), g.x, g.y);
-      return { x: g.x, y: g.y, rx, ry, line: n ? n.line : -1, s: n ? n.s : 0, lat: at.lat, lon: at.lon };
-    });
+      if (!ownAt(this.garage, at.lat, at.lon)) spots.push(spot(g.x, g.y, at.lat, at.lon, !!g.invented));
+    }
+    this.spots = spots;
+    this.shown = '';
+  }
+
+  /** What the player can spend here, and a bill paid from it. */
+  private budget(): number {
+    return this.host.budget?.() ?? this.host.game.cash;
+  }
+
+  private spend(amount: number): boolean {
+    const { game } = this.host;
+    if (this.host.spend) return this.host.spend(amount);
+    if (game.cash < amount) return false;
+    game.cash -= amount;
+    game.onSave();
+    return true;
+  }
+
+  /**
+   * The day's fee at a garage of the player's: taken where they can pay it, and said. Where they cannot,
+   * said once a day: the cars stay in until it is paid.
+   */
+  private settle(own: Own): void {
+    const now = Date.now();
+    const due = feeDue(this.garage, own, now);
+    if (!due) return;
+    if (this.budget() >= due && this.spend(due)) {
+      this.keep(payFee(this.garage, own, now));
+      this.host.toast(T.garageFeePaid(money(due), Math.round(due / FEE)), 'info', 7000);
+    } else if (this.short !== dayOf(now)) {
+      this.short = dayOf(now);
+      this.host.toast(T.garageFeeShort(money(due)), 'bad', 8000);
+    }
+  }
+
+  /** On the way through a city with a garage of the player's: the day's fee, as rent comes in on a new day. */
+  private arrive(dt: number): void {
+    const { game } = this.host;
+    this.feeT -= dt;
+    if (this.feeT > 0) return;
+    this.feeT = 2;
+    if (!this.world || !this.garage.cars.length || this.host.quiet?.() || this.host.blocked?.() || game.held || !game.landed || game.job || game.party || game.find || !game.run.over) return;
+    const [px, py] = game.pos();
+    const at = this.world.proj.toLngLat(px, py);
+    const own = ownAt(this.garage, at.lat, at.lon);
+    if (own) this.settle(own);
+  }
+
+  /** The car found for the pump has been handed over: at a garage that is not the player's, the garage is offered. */
+  private foundHere(): void {
+    const [px, py] = this.host.game.pos();
+    const spot = this.spots.find((b) => Math.hypot(b.rx - px, b.ry - py) < OFFER_M) ?? null;
+    if (!spot || ownAt(this.garage, spot.lat, spot.lon)) return;
+    this.offer = spot;
+    this.offerT = OFFER_AFTER_S;
+  }
+
+  private offering(dt: number): void {
+    if (!this.offer || this.host.quiet?.() || this.host.blocked?.() || this.host.game.held) return;
+    this.offerT -= dt;
+    if (this.offerT > 0) return;
+    const spot = this.offer;
+    this.offer = null;
+    this.offerBuy(spot);
+  }
+
+  /**
+   * The offer to buy a garage, on a card: what it is, what it costs, and the fee. "Not now", or too little
+   * money, says that its jobs cannot be taken, and that it will be offered again: the same card, the next
+   * time a car is brought here, and from the panel beside it.
+   */
+  private offerBuy(spot: Spot): void {
+    const card = this.host.card;
+    if (!card || ownAt(this.garage, spot.lat, spot.lon)) return;
+    const have = this.budget();
+    const can = have >= GARAGE_PRICE;
+    card(
+      T.garageOfferTitle,
+      T.garageOfferText(money(GARAGE_PRICE), money(FEE), can ? null : money(have)),
+      can ? T.garageOfferYes(money(GARAGE_PRICE)) : T.garageOfferOk,
+      can ? T.notNow : '',
+      (yes) => {
+        if (yes && can && this.buyGarage(spot)) return;
+        this.host.toast(can ? T.garageNotNow : T.garageTooDear(money(GARAGE_PRICE - have)), 'info', 9000);
+      },
+      T.garage,
+    );
+  }
+
+  /** Buy the garage at this spot: the player's one garage of this city from now on. */
+  private buyGarage(spot: Spot): boolean {
+    const r = buyGarage(this.garage, spot.lat, spot.lon, Date.now());
+    if (!r || this.budget() < GARAGE_PRICE || !this.spend(GARAGE_PRICE)) return false;
+    this.keep(r.garage);
+    // the city's other garages are no longer shown
+    this.place();
+    this.host.toast(T.garageBought, 'good', 9000);
+    return true;
+  }
+
+  /** The repair shop: the car driven up to the player's own garage is made whole, for nothing. */
+  private mend(): void {
+    const car = this.host.game.car;
+    if (!car || car.hp >= 100 || !canKeep(car.kind) || this.customers.has(car)) return;
+    car.hp = 100;
+    this.host.toast(T.garageRepaired, 'good', 5000);
   }
 
   /** The garage the player has stopped beside, when nothing else is on: a job, a party, a search and a run come first. */
@@ -122,8 +315,10 @@ export class GarageUi {
     if (!spot) {
       // left: a "Sell" pressed once is forgotten, and the panel goes, unless the homes have drawn a building
       // into it already this step (they look before the garage does)
-      if (this.shown) {
+      // (`up`, not `shown` alone: a fee paid on the way through town empties `shown` while the panel is up)
+      if (this.shown || this.up) {
         this.shown = '';
+        this.up = false;
         this.sure = 0;
         if (this.panel.querySelector(':scope > b[data-garage]')) {
           this.panel.hidden = true;
@@ -132,33 +327,74 @@ export class GarageUi {
       }
       return;
     }
-    const cars = carsAt(this.garage, spot.lat, spot.lon);
+    const own = ownAt(this.garage, spot.lat, spot.lon);
+    if (!own) {
+      // not the player's: for sale, once the pump's car has been brought to a garage
+      const met = this.host.met?.() ?? true;
+      const shown = `sale ${this.spots.indexOf(spot)} ${met} ${Math.floor(this.budget())}`;
+      if (shown === this.shown) return;
+      this.shown = shown;
+      this.drawSale(spot, met);
+      return;
+    }
+    // the player's own: the day's fee, and the car driven up made whole
+    this.settle(own);
+    this.mend();
+    const cars = carsOf(this.garage, own);
+    const due = feeDue(this.garage, own, Date.now());
     const car = game.car;
-    // what the panel says depends on: the car driven up, the cars kept, a press on "Sell", and whether a bus's paint can be paid
-    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${this.sure} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
+    // what the panel says depends on: the car driven up, the cars kept, the day's fee, a press on "Sell", and whether a bus's paint can be paid
+    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
     if (shown === this.shown) return;
     this.shown = shown;
-    this.draw(spot, cars);
+    this.draw(spot, cars, due);
   }
 
-  private draw(spot: Spot, cars: KeptCar[]): void {
-    const { game } = this.host;
+  /** The panel's first lines: its title, which marks the panel as the garage's own for when the player leaves. */
+  private head(): (text: string, small?: boolean) => HTMLParagraphElement {
     const panel = this.panel;
+    this.up = true;
     panel.hidden = false;
     panel.replaceChildren();
-    const line = (text: string, small = false) => {
+    const title = document.createElement('b');
+    title.textContent = T.garage;
+    title.dataset.garage = '1';
+    panel.append(title);
+    return (text, small = false) => {
       const p = document.createElement('p');
       if (small) p.className = 'small';
       p.textContent = text;
       panel.append(p);
       return p;
     };
-    const title = document.createElement('b');
-    title.textContent = T.garage;
-    // marks the panel as the garage's own, for when the player leaves
-    title.dataset.garage = '1';
-    panel.append(title);
-    line(cars.length ? T.garageCars(cars.length, SPOTS) : T.garageEmpty(SPOTS));
+  }
+
+  /** A garage that is not the player's: what it is and what it costs, and the way to buy it once it is for sale. */
+  private drawSale(spot: Spot, met: boolean): void {
+    const line = this.head();
+    line(T.garageForSale(money(GARAGE_PRICE), money(FEE)));
+    if (!met) {
+      line(T.garageNotYet, true);
+      return;
+    }
+    const have = this.budget();
+    const b = document.createElement('button');
+    b.className = 'buy-garage';
+    b.textContent = T.garageBuy(money(GARAGE_PRICE));
+    b.disabled = have < GARAGE_PRICE;
+    b.addEventListener('click', () => this.offerBuy(spot));
+    this.panel.append(b);
+    if (have < GARAGE_PRICE) line(T.garageShort(money(have), money(GARAGE_PRICE - have)), true);
+    line(T.garageNoJobs, true);
+  }
+
+  private draw(spot: Spot, cars: KeptCar[], due: number): void {
+    const { game } = this.host;
+    const panel = this.panel;
+    const line = this.head();
+    line(cars.length ? T.garageCars(cars.length, SPOTS, money(FEE)) : T.garageEmpty(SPOTS, money(FEE)));
+    // the day's fee is not paid: the cars stay in
+    if (due) line(T.garageFeeDue(money(due), money(FEE)), true).classList.add('due');
 
     // the car driven up: park it, or, if it is a kept one, leave it here
     const car = game.car;
@@ -192,6 +428,7 @@ export class GarageUi {
       name.textContent = T.garageCar(this.nameOf(c));
       const take = document.createElement('button');
       take.textContent = T.garageTake;
+      take.disabled = due > 0;
       take.addEventListener('click', () => this.take(spot, c.id));
       // what else can be done with it: sold; a bus painted first; a police car only given up
       const can = sellable(c);
@@ -364,7 +601,9 @@ export class GarageUi {
   private take(spot: Spot, id: number): void {
     const { game } = this.host;
     const kept = this.garage.cars.find((c) => c.id === id);
-    if (!kept || this.spotHere() !== spot) return;
+    const own = ownAt(this.garage, spot.lat, spot.lon);
+    // the day's fee comes first: until it is paid, the cars stay in
+    if (!kept || !own || this.spotHere() !== spot || feeDue(this.garage, own, Date.now())) return;
     // wherever it was left, it is here again
     const was = this.mine();
     if (id !== was) this.fetch(id);

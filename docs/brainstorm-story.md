@@ -1330,3 +1330,61 @@ things were put to the owner. Their answers, in their words, and what was done w
   clock on the delivery at the higher levels (thought of in section 21, not built).
 - **How it fits "not too overwhelming"** (the owner, of the trophies): a first-time player meets the garage,
   three spots, a job with eight levels and three cars for sale in one panel.
+
+## 23. Special cars: the session with the owner (29 November; branch `claude/special-cars`, a plan, nothing built)
+
+The session the note in section 22 asked for. Each round is written down here: what was put to the owner,
+their words, what was read from them, what stays open. Nothing in `src/` changes before the owner says how.
+
+### Round 1: a first draft, and the owner's wish for a brainstorm
+
+**Put to the owner,** one proposal for each open point of the note:
+
+1. *How a special car is come by:* the garage's job as now, and one more car that only driving skill opens.
+2. *Which car a delivery brings:* the one not yet delivered first, chance after that.
+3. *How many, what they cost:* four (the three as built and one "hidden gem"); prices as they are; the gem
+   earned, not sold.
+4. *Local or everywhere:* the job's level and what is for sale stay the player's everywhere; kept cars local.
+5. *What a special car is for:* driving it, each with its own feel; nothing more for now.
+6. *"Perfect delivery" skill:* yes for a customer's car handed over without a dent; nothing for a car going
+   into the player's own garage.
+
+**The owner:** "Do a brainstorm on this how they should be connected to the driver skill levels and maybe
+tied to special missions". Read as: points 1 and 3 are the heart of it and want more thought before a yes or
+no; the other points are not answered yet.
+
+### Round 2: the brainstorm (ideas, nothing decided)
+
+What driving skill has to offer today (`src/game/skill.ts`): 30 levels in seven ranks (Rookie, Regular,
+Skilled, Pro, Ace, Master, Legend; a new rank at levels 6, 11, 16, 21, 26 and 30), and a count of each thing
+done: near misses, drifts, 180 spins, police escaped, perfect deliveries, challenges beaten. By the code's
+own guess, level 5 takes about an hour of play, 10 an evening or two, 20 weeks, 30 months.
+
+- **Two ways to a special car, side by side.** *Money:* the garage's job and its three cars, as built.
+  *Skill:* the hidden gems, which cannot be bought. A player sees at once which way a car came.
+- **A new rank opens a special mission.** On reaching a rank, a line appears in the garage's panel: "A
+  special job". Six ranks could carry six gems in the end; two or three to start with, the rest left empty.
+- **The mission is driven in the gem itself, and passing it wins the car.** The same thought as "driven
+  first, bought after", without the buying. Failing loses nothing; it can be tried again at any garage.
+- **Each mission asks for what its car is good at,** using only what the game already counts:
+  - *an old rally car* (light, slides easily): drift for so many seconds in all on the way across town;
+  - *a getaway car* (quick, tough): shake off the police in it and bring it to a hiding place;
+  - *a stunt car* (small, nimble): so many near misses on the way, and not a knock;
+  - *a racer* (the fastest): a way across town against a clock;
+  - later, for the top ranks: all of it in one run.
+- **Hidden, as "hidden gems" says.** The panel shows a covered car and one line of what opens it ("Driving
+  skill: Regular"), not a list. A gem might also ask for a count as a second key (say, 50 drifts for the
+  rally car), so it turns up because of how one drives.
+- **What a gem is for once won:** it makes its own move easier, so skill points come quicker in it (the
+  rally car drifts sooner, the stunt car is narrow for near misses). The cars then feed the skill that
+  opened them.
+- **Thought of and set aside:** cars found standing in the street (a kept car must not be free, section 21);
+  gems for money (there is "already too much money involved"); a mission for every level (too much at once).
+
+**This session's suggestion:** two ways (money and skill); a rank opens a special mission at the garage; the
+mission is driven in the gem and wins it; three gems to start with, at Regular (level 6), Skilled (11) and
+Pro (16): rally car, getaway car, racer. All numbers are estimates.
+
+**Open, for the owner:** whether that is the shape; which gems and how many; whether a count (50 drifts) is
+wanted as a second key; whether a gem won is the player's in every city or local like a kept car; and
+points 2, 4 and 6 of round 1.

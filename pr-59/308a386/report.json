@@ -1,0 +1,63 @@
+{
+ "base": "http://127.0.0.1:4173/",
+ "runs": [
+  {
+   "size": "ipad",
+   "place": "Hamburg",
+   "errors": [],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 14,
+   "steps": [
+    "landed: 1 of 4: Tap Get in to take the car beside you.; ring true, Get in button shown, pulsing",
+    "walked off: 1 of 4: Drag on the left half of the screen to walk. Go back to the car in the yellow ring and tap Get in.",
+    "in the car: 2 of 4: Drag to steer and drive, hold the red Brake pedal to stop. Follow the arrow to a turquoise ring and drive through it to pick up a package."
+   ]
+  },
+  {
+   "size": "phone",
+   "place": "Hamburg",
+   "errors": [],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 12,
+   "steps": [
+    "landed: 1 of 4: Tap Get in to take the car beside you.; ring true, Get in button shown, pulsing",
+    "walked off: 1 of 4: Drag on the left half of the screen to walk. Go back to the car in the yellow ring and tap Get in.",
+    "in the car: 2 of 4: Drag to steer and drive, hold the red Brake pedal to stop. Follow the arrow to a turquoise ring and drive through it to pick up a package."
+   ]
+  }
+ ],
+ "story": [
+  {
+   "size": "ipad",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  },
+  {
+   "size": "phone",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  }
+ ]
+}

@@ -101,6 +101,12 @@ describe('tunnels for cars on the network', () => {
     expect(inAt).toBeGreaterThan(m0 + 100 - 5);
   });
 
+  it('follow one tunnel through its pieces, not a branch off it underground', () => {
+    const net = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [200, 0]], true), road([[200, 0], [300, 0]], true), road([[300, 0], [400, 0]]), road([[200, 0], [240, 60]], true), road([[240, 60], [240, 200]])], 750);
+    expect(net.tunnelRun(1).sort()).toEqual([1, 2]);
+    expect(net.tunnelRun(2).sort()).toEqual([1, 2]);
+  });
+
   it('leave out a tunnel that leads nowhere, as a ramp down into a car park', () => {
     const net = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [130, 0], [130, 20]], true)], 750);
     expect(net.lines[1].drive).toBe(false);

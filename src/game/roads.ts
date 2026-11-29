@@ -465,6 +465,40 @@ export class RoadNet {
   }
 
   /**
+   * The tunnel a car in one piece of it drives along: that piece and those it goes on as, end to end and
+   * nearly straight on, both ways. Not the other tube of a twin tunnel, nor a branch off underground.
+   */
+  tunnelRun(line: number): number[] {
+    const run = [line];
+    for (const end of [0, 1] as const) {
+      let id = line;
+      let at: 0 | 1 = end;
+      for (let guard = 0; guard < 50; guard++) {
+        const l = this.lines[id];
+        const [ox, oy] = this.heading({ line: id, s: at ? l.len : 0, dir: at ? 1 : -1 });
+        let next = -1;
+        let nextAt: 0 | 1 = 0;
+        for (const c of l.ends[at]) {
+          const o = this.lines[c.line];
+          if (!o.tunnel || !o.drive || run.includes(c.line) || (c.s > 3 && c.s < o.len - 3)) continue;
+          const from: 0 | 1 = c.s < 3 ? 0 : 1;
+          const [hx, hy] = this.heading({ line: c.line, s: from ? o.len : 0, dir: from ? -1 : 1 });
+          if (ox * hx + oy * hy > 0.7) {
+            next = c.line;
+            nextAt = from ? 0 : 1;
+            break;
+          }
+        }
+        if (next < 0) break;
+        run.push(next);
+        id = next;
+        at = nextAt;
+      }
+    }
+    return run;
+  }
+
+  /**
    * How far in from one end of a tunnel its mouth is: the first metre clear of every street in the
    * open but the one the tunnel goes on as, out of its portal.
    */

@@ -335,7 +335,7 @@ export class Game {
   private mine: Car | null = null;
   /** you, drawn over a roof you are beneath (a passage through a building): the camera looks straight down */
   /** the dashed edges of the tunnel you are driving in, and which one it is (`showBore`) */
-  private bore: { world: World; bore: number; mesh: Mesh<BufferGeometry, MeshStandardMaterial> } | null = null;
+  private bore: { world: World; run: number[]; mesh: Mesh<BufferGeometry, MeshStandardMaterial> } | null = null;
   /** other cars in a tunnel, drawn over the ground (`tunnelShadows`) */
   private readonly shadows: Mesh[] = [];
   private readonly ghost = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }));
@@ -3132,22 +3132,24 @@ export class Game {
 
   /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */
   private showBore(w: World): void {
-    let bore = -1;
+    // the piece of tunnel you are in, and the tunnel it is part of, straight on both ways
+    let line = -1;
     if (this.under && !this.rising) {
       const [px, py] = this.pos();
       const n = w.roads.nearest(px, py, 25, 'drive', false, true);
-      if (n) bore = w.roads.lines[n.line].bore;
+      if (n) line = n.line;
     }
-    if (this.bore && (this.bore.world !== w || this.bore.bore !== bore)) {
+    if (this.bore && (this.bore.world !== w || !this.bore.run.includes(line))) {
       this.scene.remove(this.bore.mesh);
       this.bore.mesh.geometry.dispose();
       this.bore.mesh.material.dispose();
       this.bore = null;
     }
-    if (bore >= 0 && !this.bore) {
-      const mesh = boreEdges(w.roads, bore, (x, y) => w.groundY(x, y));
+    if (line >= 0 && !this.bore) {
+      const run = w.roads.tunnelRun(line);
+      const mesh = boreEdges(w.roads, run, (x, y) => w.groundY(x, y));
       this.scene.add(mesh);
-      this.bore = { world: w, bore, mesh };
+      this.bore = { world: w, run, mesh };
     }
   }
 

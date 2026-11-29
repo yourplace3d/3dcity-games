@@ -3,7 +3,8 @@
  * close as the game's camera its pixels show; the ribbons keep kerbs and lane dashes sharp.
  */
 
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Pt } from '../geo/polygon';
 import { PALETTE } from '../scene/overlay';
 import type { RoadLine, RoadNet } from './roads';
@@ -280,8 +281,9 @@ export async function buildRoadMeshes(
   const treads = new Strip();
   const arrows = new Strip();
   // a tunnel: a dark mouth and a concrete lip at each portal (its dashed edges only while you drive in it, `boreEdges`)
-  const mouth = new Strip();
-  const lip = new Strip();
+  // the road into a tunnel, darker the further in, under a concrete portal (`portalBoxes`)
+  const dusk = [new Strip(), new Strip(), new Strip()];
+  const portals: BufferGeometry[] = [];
   // jetties and floating docks: boards, with a seam between them every metre
   const boards = new Strip();
   const seams = new Strip();
@@ -311,14 +313,11 @@ export async function buildRoadMeshes(
         if (reach < 1) continue;
         const pts: Pt[] = [];
         for (let k = 0; k <= 6; k++) pts.push(at(l, e ? from - (reach * k) / 6 : from + (reach * k) / 6));
-        mouth.add(pts, edge * 2, 0.13, groundY);
-        // across the portal, a little wider than the mouth
+        dusk.forEach((strip, k) => strip.add(pts.slice(k * 2, k * 2 + 3), edge * 2 - 0.4, 0.13, groundY));
         const [ax, ay] = pts[0];
         const [bx, by] = pts[1];
         const d = Math.hypot(bx - ax, by - ay) || 1;
-        const [nx, ny] = [-(by - ay) / d, (bx - ax) / d];
-        const half = edge + 1;
-        lip.add([[ax + nx * half, ay + ny * half], [ax - nx * half, ay - ny * half]], 1.4, 0.16, groundY);
+        portals.push(...portalBoxes(ax, ay, (bx - ax) / d, (by - ay) / d, edge, groundY));
       }
       continue;
     }
@@ -384,8 +383,45 @@ export async function buildRoadMeshes(
   await pause();
   const g = new Group();
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
-  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), mouth.mesh('#1f2126', 6), lip.mesh('#cfc9bd', 7));
+  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), dusk[0].mesh('#33373e', 6), dusk[1].mesh('#212328', 6), dusk[2].mesh('#111215', 6));
+  if (portals.length) {
+    const mesh = new Mesh(mergeGeometries(portals), new MeshStandardMaterial({ color: '#d9d3c7', roughness: 0.9, metalness: 0 }));
+    for (const p of portals) p.dispose();
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  }
   return g;
+}
+
+/**
+ * A tunnel's portal in concrete, at (x, y) with the tunnel going in along (hx, hy), `half` its half
+ * width: a lintel across the mouth over the road, and a wing wall either side, splayed out along the
+ * road in front, holding back the hill. Seen from above, the road runs in under the lintel into the
+ * dark (the owner wanted the entrances "a little more beautiful" than a dark square, 29 November).
+ */
+function portalBoxes(x: number, y: number, hx: number, hy: number, half: number, groundY: (x: number, y: number) => number): BufferGeometry[] {
+  const nx = -hy;
+  const ny = hx;
+  // the lowest ground under the portal, so nothing floats; the boxes reach down into it
+  let base = Infinity;
+  for (const s of [-1, 0, 1]) for (const a of [-6, 0, 2]) base = Math.min(base, groundY(x + nx * half * s + hx * a, y + ny * half * s + hy * a));
+  const box = (cx: number, cy: number, len: number, wide: number, top: number, th: number): BufferGeometry => {
+    const g = new BoxGeometry(len, top + 2, wide);
+    g.rotateY(th);
+    g.translate(cx, base - 2 + (top + 2) / 2, -cy);
+    return g;
+  };
+  const th = Math.atan2(hy, hx);
+  const out: BufferGeometry[] = [box(x + hx * 0.9, y + hy * 0.9, 1.8, half * 2 + 2.4, 4.6, th)];
+  for (const side of [-1, 1]) {
+    // a wall 7 m long out in front, turned out by about 12°
+    const splay = th - side * 0.21;
+    const [ux, uy] = [Math.cos(splay), Math.sin(splay)];
+    const [sx, sy] = [x + nx * side * (half + 0.8), y + ny * side * (half + 0.8)];
+    out.push(box(sx - ux * 3.5, sy - uy * 3.5, 7, 0.8, 3, splay));
+  }
+  return out;
 }
 
 /**
@@ -393,10 +429,10 @@ export async function buildRoadMeshes(
  * you drive in it, so you see where it goes. Drawn for every tunnel at once, in Monaco they crossed and
  * overlapped all over the town (the owner, 29 November: "only for the tunnel you actually enter").
  */
-export function boreEdges(net: RoadNet, bore: number, groundY: (x: number, y: number) => number): Mesh<BufferGeometry, MeshStandardMaterial> {
+export function boreEdges(net: RoadNet, run: number[], groundY: (x: number, y: number) => number): Mesh<BufferGeometry, MeshStandardMaterial> {
   const edges = new Strip();
-  for (const l of net.lines) {
-    if (!l.tunnel || !l.drive || l.bore !== bore) continue;
+  for (const id of run) {
+    const l = net.lines[id];
     const edge = Math.max(l.w / 2, 3) + 0.6;
     const [m0, m1] = [l.portal[0] ? l.mouth[0] : 0, l.portal[1] ? l.mouth[1] : 0];
     for (let s0 = m0 + 1.25; s0 + 3 < l.len - m1; s0 += 5.5) for (const side of [-1, 1]) edges.add(beside([at(l, s0), at(l, s0 + 3)], edge * side), 0.5, 0.1, groundY);

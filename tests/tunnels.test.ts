@@ -67,10 +67,11 @@ describe('tunnels for cars on the network', () => {
     // in from just past the west portal, out just past the east one
     const inAt = 80 + 15 * 0.02 * (seen.indexOf(true) + 1);
     const outAt = 80 + 15 * 0.02 * (seen.lastIndexOf(true) + 2);
-    expect(inAt).toBeGreaterThan(99);
-    expect(inAt).toBeLessThan(102);
-    expect(outAt).toBeGreaterThan(299);
-    expect(outAt).toBeLessThan(302);
+    // a little short of the portal going in (a car's nose is in first), a little past it coming out
+    expect(inAt).toBeGreaterThan(95);
+    expect(inAt).toBeLessThan(100);
+    expect(outAt).toBeGreaterThan(304);
+    expect(outAt).toBeLessThan(307);
     expect(c.under).toBe(false);
   });
 
@@ -79,6 +80,16 @@ describe('tunnels for cars on the network', () => {
     expect(drive(t, car(200, -50, 0, 12), 8).some(Boolean)).toBe(false);
     expect(drive(t, car(150, 50, 0, -12), 4).some(Boolean)).toBe(false);
     expect(drive(t, car(104, 0, -5), 3).some(Boolean)).toBe(false);
+  });
+
+  it('leave out a tunnel that leads nowhere, as a ramp down into a car park', () => {
+    const net = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [130, 0], [130, 20]], true)], 750);
+    expect(net.lines[1].drive).toBe(false);
+    expect(new Tunnels(net).any).toBe(false);
+    // one that runs on out of the square is kept
+    const on = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [900, 0]], true)], 750);
+    expect(on.lines[1].drive).toBe(true);
+    expect(on.lines[1].portal).toEqual([true, false]);
   });
 
   it('keep a car in it between its walls, with a knock', () => {

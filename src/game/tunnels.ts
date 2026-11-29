@@ -17,8 +17,13 @@ import type { RoadNet } from './roads';
 
 /** How far into a tunnel from its portal a car may still drive in or out (m). */
 export const PORTAL_M = 12;
-/** How far past the end of a tunnel's line a car must be to have left it (m). */
-const OUT_M = 0.5;
+/**
+ * How far short of a portal a car going in is taken in (m): a car's nose is in before its middle, and
+ * in a town the map often has a house right over the portal, whose wall would stop the car at the mouth.
+ */
+const IN_M = 4;
+/** How far out past a portal a car is still in the tunnel's mouth (m): more than `IN_M`, so it doesn't flicker. */
+const OUT_M = 5;
 
 /** What a tunnel needs of a car. */
 export interface Underground {
@@ -33,12 +38,31 @@ export interface Underground {
   hit(dv: number): void;
 }
 
+/** A tunnel's portal: where it is, the way in, and how wide its mouth is (half, m). */
+interface Portal {
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  half: number;
+}
+
 export class Tunnels {
   /** whether the square has any tunnel for cars */
   readonly any: boolean;
+  private readonly portals: Portal[] = [];
 
   constructor(private readonly net: RoadNet) {
-    this.any = net.lines.some((l) => l.tunnel && l.drive);
+    net.lines.forEach((l, i) => {
+      if (!l.tunnel || !l.drive) return;
+      for (const e of [0, 1] as const) {
+        if (!l.portal[e]) continue;
+        const [x, y] = net.point(i, e ? l.len : 0);
+        const [hx, hy] = net.heading({ line: i, s: e ? l.len : 0, dir: e ? -1 : 1 });
+        this.portals.push({ x, y, hx, hy, half: wide(l.w) });
+      }
+    });
+    this.any = this.portals.length > 0;
   }
 
   /**
@@ -50,49 +74,65 @@ export class Tunnels {
       c.under = false;
       return;
     }
-    const net = this.net;
-    const n = net.nearest(c.x, c.y, 25, 'drive', false, true);
+    // the portal nearest the car, in its own terms: how far in past it (negative: still out in front),
+    // and how far to the side
+    let p: Portal | null = null;
+    let best = 14;
+    for (const q of this.portals) {
+      const d = Math.abs(q.x - c.x) + Math.abs(q.y - c.y);
+      if (d < best) {
+        best = d;
+        p = q;
+      }
+    }
+    if (p) {
+      const along = (c.x - p.x) * p.hx + (c.y - p.y) * p.hy;
+      const side = (c.x - p.x) * p.hy - (c.y - p.y) * p.hx;
+      const room = Math.max(0.6, p.half - c.r);
+      if (!c.under) {
+        // in at a portal: on the road, at its mouth, and going in
+        if (along > -IN_M && along < PORTAL_M && Math.abs(side) <= room + 0.5 && c.vx * p.hx + c.vy * p.hy > 0.3) c.under = true;
+        return;
+      }
+      if (along < 0) {
+        // out past the portal, or still in front of its mouth, where the walls go on straight
+        if (along < -OUT_M || Math.abs(side) > room + 1) {
+          c.under = false;
+          return;
+        }
+        if (Math.abs(side) > room) {
+          const ux = Math.sign(side) * p.hy;
+          const uy = -Math.sign(side) * p.hx;
+          push(c, ux, uy, Math.abs(side) - room);
+        }
+        return;
+      }
+    }
+    if (!c.under) return;
+    const n = this.net.nearest(c.x, c.y, 25, 'drive', false, true);
     if (!n) {
       c.under = false;
       return;
     }
-    const l = net.lines[n.line];
-    // half the tunnel's width, a little more than its road, less the car's own
-    const room = Math.max(0.6, Math.max(l.w / 2, 3) + 0.6 - c.r);
-    // the portal nearer the car, if it is near one
-    const end = l.portal[0] && n.s < PORTAL_M && (!l.portal[1] || n.s <= l.len - n.s) ? 0 : l.portal[1] && l.len - n.s < PORTAL_M ? 1 : -1;
-    let out = false;
-    let hx = 0;
-    let hy = 0;
-    if (end >= 0) {
-      // the way into the tunnel at that portal, and whether the car is past the portal's end
-      const [dx, dy] = net.heading({ line: n.line, s: end ? l.len : 0, dir: end ? -1 : 1 });
-      const [ex, ey] = net.point(n.line, end ? l.len : 0);
-      hx = dx;
-      hy = dy;
-      out = (c.x - ex) * hx + (c.y - ey) * hy < -OUT_M;
-    }
-    if (!c.under) {
-      // in at a portal: on the road, inside its mouth, and going in
-      if (end >= 0 && !out && n.d <= room + 0.5 && c.vx * hx + c.vy * hy > 0.3) c.under = true;
-      return;
-    }
-    if (end >= 0 && out) {
-      c.under = false;
-      return;
-    }
     // the walls: back between them, and the push out taken off as a knock
-    if (n.d > room) {
-      const ux = (c.x - n.x) / n.d;
-      const uy = (c.y - n.y) / n.d;
-      c.x = n.x + ux * room;
-      c.y = n.y + uy * room;
-      const vn = c.vx * ux + c.vy * uy;
-      if (vn > 0) {
-        c.vx -= 1.15 * vn * ux;
-        c.vy -= 1.15 * vn * uy;
-        c.hit(vn);
-      }
-    }
+    const room = Math.max(0.6, wide(this.net.lines[n.line].w) - c.r);
+    if (n.d > room) push(c, (c.x - n.x) / n.d, (c.y - n.y) / n.d, n.d - room);
+  }
+}
+
+/** Half a tunnel's width, for a road this wide: a little more than the road. */
+function wide(w: number): number {
+  return Math.max(w / 2, 3) + 0.6;
+}
+
+/** Push a car `over` metres back along (-ux, -uy), off a wall, taking its speed into the wall as a knock. */
+function push(c: Underground, ux: number, uy: number, over: number): void {
+  c.x -= ux * over;
+  c.y -= uy * over;
+  const vn = c.vx * ux + c.vy * uy;
+  if (vn > 0) {
+    c.vx -= 1.15 * vn * ux;
+    c.vy -= 1.15 * vn * uy;
+    c.hit(vn);
   }
 }

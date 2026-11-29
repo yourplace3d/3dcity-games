@@ -291,6 +291,8 @@ export async function buildRoadMeshes(
   const gap = trackM > 20000 ? 1.9 : 0.8;
   for (const l of net.lines) {
     if (l.tunnel) {
+      // one that leads nowhere the game can go (`RoadNet.markTunnels`) isn't drawn
+      if (!l.drive) continue;
       const edge = Math.max(l.w / 2, 3) + 0.6;
       for (const d of dashes(l, 3, 2.5)) for (const side of [-1, 1]) tunnelEdge.add(beside(d, edge * side), 0.5, 0.1, groundY);
       for (const e of [0, 1] as const) {

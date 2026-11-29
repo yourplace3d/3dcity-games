@@ -156,13 +156,10 @@ export class RoadNet {
     }
     this.connect();
     this.markShort();
+    this.markTunnels();
     this.lines.forEach((l, i) => {
-      if (l.tunnel) {
-        // no one walks in a tunnel; traffic is never put down in one, and gets in by its ends
-        l.walk = false;
-        l.portal = [0, 1].map((e) => l.ends[e].length === 0 || l.ends[e].some((c) => !this.lines[c.line].tunnel)) as [boolean, boolean];
-        return;
-      }
+      // no one walks in a tunnel; traffic is never put down in one, and gets in by its ends
+      if (l.tunnel) return;
       if (l.traffic) this.trafficLines.push(i);
       if (l.walk) this.walkLines.push(i);
       if (l.drive) this.driveLines.push(i);
@@ -334,6 +331,46 @@ export class RoadNet {
     }
     if (run < maxM && this.nodeLine[u] === f.line) pts.push(...this.slice(f.line, this.nodeS[u], f.s).slice(1));
     return { pts, metres };
+  }
+
+  /**
+   * A tunnel's portals: the ends where it meets a road in the open. A tunnel is driven only if it goes
+   * somewhere, all its pieces together: in at one portal and out at another, or on past the edge of
+   * the square. A ramp down into a car park, or a tunnel whose far end the map leaves loose, would be
+   * a way into the inside of a hill or a house; it stays out of the game, as every tunnel was before.
+   */
+  private markTunnels(): void {
+    const group = this.lines.map((_, i) => i);
+    const find = (i: number): number => {
+      while (group[i] !== i) i = group[i] = group[group[i]];
+      return i;
+    };
+    const edge = this.half - 10;
+    const ways = new Map<number, { portals: number; edges: number }>();
+    this.lines.forEach((l, i) => {
+      if (!l.tunnel) return;
+      l.walk = false;
+      for (const o of [...l.ends[0], ...l.ends[1], ...l.joins]) if (this.lines[o.line].tunnel) group[find(i)] = find(o.line);
+      l.portal = [0, 1].map((e) => l.ends[e].some((c) => !this.lines[c.line].tunnel && this.lines[c.line].drive)) as [boolean, boolean];
+    });
+    this.lines.forEach((l, i) => {
+      if (!l.tunnel) return;
+      const w = ways.get(find(i)) ?? { portals: 0, edges: 0 };
+      for (const e of [0, 1] as const) {
+        const [x, y] = l.pts[e ? l.pts.length - 1 : 0];
+        if (l.portal[e]) w.portals++;
+        else if (!l.ends[e].length && (Math.abs(x) > edge || Math.abs(y) > edge)) w.edges++;
+      }
+      ways.set(find(i), w);
+    });
+    this.lines.forEach((l, i) => {
+      if (!l.tunnel) return;
+      const w = ways.get(find(i))!;
+      if (w.portals >= 1 && w.portals + w.edges >= 2) return;
+      l.drive = false;
+      l.traffic = false;
+      l.portal = [false, false];
+    });
   }
 
   /** Mark railway and tram track whose whole connected stretch is too short to run on (`TRAIN_MIN_M`). */

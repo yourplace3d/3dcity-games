@@ -370,7 +370,9 @@ Traffic keeps to one-way streets as the map has them (`oneway` in the map tiles;
 first way out, or goes if you can't see it). You may drive any way you like, and the arrow's way does not mind one-way streets; only a police car that
 sees you going the wrong way follows you, without catching you for it (`wrongWay` and `soft` in `src/game/game.ts`).
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
-the streets and tracks and mostly carry straight on. Where a street or
+the streets and tracks and mostly carry straight on. On double track a tram keeps to the track of its side of the road (the right-hand
+one, the left-hand one where traffic keeps left): the map says of neither track which way it is run, so that is told from the other track
+beside it (`railSides` in `src/game/roads.ts`); on single track trams run both ways. Where a street or
 path runs through a building (gateways, archways, passages into courtyards, gates in a town wall), a corridor is
 cut through it at ground level: walls either side, the floors above as a roof you pass under, and you are drawn
 over that roof while beneath it (`src/game/passages.ts`). A street bridge high over what the map has under it (North
@@ -385,7 +387,7 @@ bridge pass the cars on it.
   a chapter on each following day with the people's messages, a player who is further on, the story away from the
   home town, and a phone. `SHOTS=<folder>` keeps a screenshot of each step.
 - `tools/preview-steps.mjs`: steps the preview check (`tools/preview-check.mjs`) runs once the city is up, to
-  play the change being looked at and take its own pictures; each change replaces them (now: driving skill's 180 and bonuses).
+  play the change being looked at and take its own pictures; each change replaces them (now: trams on the track of their side, in Dresden and Melbourne).
 - `tools/stand-in-map.mjs`: a stand-in map (flat ground, a grid of streets and blocks) answered to a
   Playwright page in place of the map servers, for trying the game where those can't be reached (the cloud
   sessions). `tools/skill-test.mjs` uses it to play a drift and a near miss and check what is kept; it runs
@@ -393,6 +395,8 @@ bridge pass the cars on it.
 - `tools/pay-test.mjs`: what a job pays, in a browser on real map tiles: after 500 deliveries an open job of
   each kind pays $300 and no more, and a run of three counts what a delivery is worth while its cash stops
   at $300.
+- `tools/tram-test.mjs`: trams on double track, in a browser on real map tiles (Augsburg, Dresden, and Melbourne
+  where traffic keeps left): trams put on the tracks and run for two game-minutes, none on the wrong track.
 - `tools/selfdrive-test.mjs`: the game drives itself for eight game-minutes per place and reports deliveries
   and mishaps. A quick check after changes to roads, traffic or collisions.
 - `tools/film.mjs`: films a scene frame by frame at 1080p for trailers.

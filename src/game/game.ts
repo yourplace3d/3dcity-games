@@ -988,6 +988,8 @@ export class Game {
     const line = w.roads.lines[p.line];
     // on a one-way street, the way it goes
     if (line.oneway) p.dir = line.oneway;
+    // a tram on double track: on the track of its side of the road, so the way that track is run
+    if (kind === 'tram') p.dir = w.roads.railWay(p.line, p.s) || p.dir;
     // buses keep to the bigger streets
     if (kind === 'bus' && (line.kind === 'minor' || line.kind === 'motorway')) return null;
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
@@ -1065,15 +1067,21 @@ export class Game {
           }
         : (options, from) => {
             if (want !== 'drive') {
-              // trams and trains mostly carry straight on
-              if (from && Math.random() > 0.08) return null;
+              // a tram keeps to the track of its side on double track (`RoadNet.railMay`); a train goes anywhere
+              const may = (o: PathState) => want !== 'tram' || net.railMay(o);
+              // trams and trains mostly carry straight on; a tram on the wrong track leaves it at the first points
+              if (from && may(from) && Math.random() > 0.08) return null;
               // by the look ahead's own direction there, which on a bend is not the body's
               const [lx, ly] = net.heading(p);
               const dot = (o: PathState) => net.heading(o)[0] * lx + net.heading(o)[1] * ly;
-              const best = options.reduce((a, b) => (dot(b) > dot(a) ? b : a));
               // points lead off at a slant; where two lines only cross, there is no turning (45° at most);
               // at the end of a line, on unless the only way on leads back
-              return dot(best) > (from ? 0.7 : RAIL_ON) ? best : null;
+              const can = options.filter((o) => dot(o) > (from ? 0.7 : RAIL_ON));
+              const right = can.filter(may);
+              // at points only onto a track it may run along; at the end of a line, onto the wrong one too
+              // where the map leaves no other
+              const pool = right.length || from ? right : can;
+              return pool.length ? pool.reduce((a, b) => (dot(b) > dot(a) ? b : a)) : null;
             }
             const ahead = options.filter((o) => {
               const [hx, hy] = net.heading(o);
@@ -1118,11 +1126,24 @@ export class Game {
       }
       // at the end of a track a tram or train stops, waits a moment and sets off the other way
       if (want !== 'drive' && (tx - c.x) * fx + (ty - c.y) * fy < -2) {
+        // on double track a tram does not come back along the track it went out on: out of sight it goes
+        // (another sets off elsewhere); in sight it changes to the other track, where that is beside it
+        const here = c.kind === 'tram' && this.onRightTrack(c) ? net.nearestAlong(c.x, c.y, 8, 'tram', fx, fy) : null;
+        const other = here && net.otherTrack(here.line, here.s);
+        if (here && toMe > this.viewR) {
+          this.dropCar(c);
+          return;
+        }
+        if (other) {
+          [c.x, c.y] = net.point(other.line, other.s);
+          c.path = other;
+          c.rail = null;
+        }
         c.th = wrap(c.th + Math.PI);
         c.vx = 0;
         c.vy = 0;
         c.dwell = 2.5;
-        c.ahead = [p.line];
+        c.ahead = [other ? other.line : p.line];
       }
       const base = SPEED_LIMIT[net.lines[p.line].kind] ?? 8;
       limit = chase ? Math.min(31, base * 2.3) : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
@@ -1144,6 +1165,18 @@ export class Game {
       }
     }
     this.pilot(c, tx, ty, limit, !chase || follow, chase && !follow, dt);
+  }
+
+  /** Whether a tram is on double track, on the track of its side of the road and going the way that is run. */
+  private onRightTrack(c: Car): boolean {
+    const net = this.world.roads;
+    const fx = Math.cos(c.th);
+    const fy = Math.sin(c.th);
+    const n = net.nearestAlong(c.x, c.y, 8, 'tram', fx, fy);
+    const way = n ? net.railWay(n.line, n.s) : 0;
+    if (!n || !way) return false;
+    const [hx, hy] = net.heading({ line: n.line, s: n.s, dir: way });
+    return hx * fx + hy * fy > 0;
   }
 
   /**
@@ -1373,7 +1406,8 @@ export class Game {
           return ahead > 0 && ahead < (c.spec.len + o.spec.len) * 0.7;
         });
       // from where it stands, not from the point ahead it was steering for; only where there is track to go back on
-      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && headOn()));
+      // (the tram on the track of its own side stays; the one that came the wrong way along it goes back)
+      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && !this.onRightTrack(c) && headOn()));
       const back = turn ? this.attach(c.x, c.y, wrap(c.th + Math.PI), railsOf(c.kind) ?? 'train') : null;
       // a train turns round even where no track is found behind it, as it always did; a tram only onto track
       if (back || (turn && c.kind === 'train')) {

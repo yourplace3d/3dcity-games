@@ -54,6 +54,35 @@ lives.
   check"): steps in the city the check has already loaded, `tools/preview-steps.mjs`, one file that each
   change replaces; or a scene with a stored player of its own, a file in `tools/preview-scenes/`.
 
+### 29 November: the garage read again with the owner (still pull request #48, still not live)
+
+The owner: "Let's look again about the garage implementation". It was read from start to finish, four things
+were put to the owner, and their answers are in `docs/brainstorm-story.md`, section 22, in their words.
+
+- **Checked and sound:** a car cannot be copied (a kept car taken out is the same car across a change of
+  square; the car the player sits in is not brought back by a reload; a customer's car not handed over cannot
+  be parked), and saving online carries `3da-garage` (`src/cloud.ts` takes every `3da-` entry).
+- **Selling stays as it is** (the owner: "That's fine"), though a car standing in the street can be parked
+  and sold at once for $100 to $200 with no limit. Not timed against a job.
+- **Garages are local** (the owner: "if you load another city and you own a garage there. There's no car in
+  it if you didn't put one actively"). That was the rule already; **one change:** between two of the
+  player's cities 25 to 50 km apart, a garage shows the nearer city's cars, not those of the city parked in
+  first (`cityOf`, `src/game/garage.ts`; a test in `tests/garage.test.ts`). 443 unit tests, `tsc` clean. No
+  browser test was run for it: nothing on the screen changed.
+- **Special cars get a session of their own** (the owner: "We need to draft an extra session with special
+  cars. Do none now just set up a note maybe a session"). The note, with what to draft with the owner:
+  section 22 of `docs/brainstorm-story.md`. **Build nothing of it before that session.**
+- **Asked, not answered:** whether a customer's car handed over without a dent should earn the "perfect
+  delivery" driving skill that `main` has since (it goes by time left on a clock, and the car delivery has
+  none). The owner's "If it goes in the own garage no" was read as: nothing for a car going into the
+  player's own garage. Also: whether the job's level and what is for sale should be local too.
+- **`main` has moved on by 15 commits** since `9428b84` (the move to mindmacher.com/3da, the upload by curl,
+  more driving skill). A trial merge on 29 November met only in `HANDOFF.md`. Not merged yet: that is step 1
+  of "On the owner's word to put it live" below.
+- **Left as it is, known:** taking a kept car out where there is no room first takes away the one left
+  elsewhere, then says "no room" (nothing is lost). When a city is left for another in the middle of a car
+  delivery, the job goes without a line said.
+
 ### Handed over on 28 November, evening: the garage, waiting for the owner in pull request #48
 
 Written by the session that built it, on the owner's "Handoff". **This note is on the branch

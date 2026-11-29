@@ -1267,3 +1267,66 @@ decided while building, each with its reason:
   writing as the people of the stations do; the job as a card of the cycle.
 - **Tested:** `tests/specials.test.ts` (levels, way, pay, the cars, buying and keeping one, both languages),
   the trophy in `tests/trophies.test.ts`; `node tools/care-test.mjs` plays it on Nuremberg's tiles.
+
+## 22. The garage read again (29 November): the owner's answers, and a note for a session on special cars
+
+The garage was read once more from start to finish on `claude/garage` (pull request #48, not live), and four
+things were put to the owner. Their answers, in their words, and what was done with each:
+
+1. **Selling may pay better than a job** (any car standing in the street can be parked and sold at once for
+   $100 to $200, with no clock and no limit; not timed against a $300 job). The owner: "That's fine". It
+   stays as it is.
+2. **Which special car comes for a delivery is pure chance** (`careCar`): when the limousine comes in at
+   level 2 it is still a coin toss against the convertible, and the coupé is one in three from level 4. The
+   owner: "We need to draft an extra session with special cars. Do none now just set up a note maybe a
+   session". Nothing changed; the note is below.
+3. **A car handed over earns no "perfect delivery" driving skill** (that bonus goes by time left on a clock,
+   and the car delivery has none). The owner: "If it goes in the own garage no". Read as: a car that goes
+   into the player's own garage earns no driving skill; none does. A customer's car handed over earns none
+   either, as before. **Asked again, not answered:** whether a customer's car handed over without a dent
+   should.
+4. **Two small oddities** (a kept car left elsewhere is taken away before the garage finds it has no room to
+   stand it; a garage within 25 km of two of the player's cities showed the cars of whichever was parked in
+   first). The owner: "ok but anyways keep the garages local. So if you load another city and you own a
+   garage there. There's no car in it if you didn't put one actively".
+   - **That is the rule, and was:** a car is at the garages of the city it was parked in and nowhere else; a
+     garage in a city where nothing was parked is empty (`tests/garage.test.ts`, "full in Nuremberg, free in
+     Munich"). A city is 25 km around the garage where its first car was parked, as wide as a home town. No
+     two cities of the start screen are that near each other.
+   - **Changed for it:** between two cities of the player's that lie 25 to 50 km apart, a garage now shows
+     the cars of the **nearer** city, not of the one parked in first (`cityOf` in `src/game/garage.ts`, with
+     a test). So the garage next to where a car was parked always shows that car.
+   - **Not local, and for the owner to say if it should be:** the level of the garage's job and which
+     special cars are for sale are the player's, the same at every garage in every city. A special car
+     bought is local like any kept car: it takes a spot of the city it was bought in.
+   - The first oddity is left: nothing is lost by it.
+
+### Note for a session of its own: special cars (nothing to build before the owner has said how)
+
+**What there is today** (section 21; `src/game/specials.ts`, the panel in `src/garageUi.ts`):
+
+- Three cars, each a look built from boxes, in plain words and with no makes: an old cream convertible
+  (slow, dents at 1.6 times an ordinary car's rate), a long black limousine (6.2 m, from level 2 of the
+  garage's job), a dark-green coupé (from level 4, the fastest car in the game).
+- A special car is come by in one way: driven first, for a customer and without a dent, then for sale at
+  the garages ($2,000, $3,000, $4,000; sold again for two fifths). Bought, it takes one of the city's three
+  spots.
+- Which one a delivery brings is chance among those that have come in by that level.
+
+**To draft with the owner in that session:**
+
+- **How a special car is come by.** Only through the garage's job, as now? Or also found, won or opened by
+  driving skill: the owner of driving skill, 28 November, "Driving skills which in future will open up
+  different vehicles hidden gems". Its 30 levels and the counts of each move are kept for exactly that
+  (`src/game/skill.ts`, on `main`); nothing hangs on them yet.
+- **Which car a delivery brings.** Chance, as now; the one not yet delivered first (this session's
+  suggestion, so a new car is seen when it comes in); a fixed order; or the player's pick in the panel.
+- **How many cars, and which.** Three now. Each needs a look from boxes, numbers of its own (speed, pull,
+  how easily it dents, its length) and a word with its gender in German (`SPECIAL` in `src/lang/de.ts`).
+- **What they cost and sell for,** next to rent and a job's $300 at most. All of it is an estimate.
+- **Where they are.** Kept cars are local to their city (the owner, 29 November). Should what is for sale,
+  and the job's level, be local too, or the player's everywhere as now?
+- **What a special car is for** once owned: only driving it, or a job of its own, a colour to choose, a
+  clock on the delivery at the higher levels (thought of in section 21, not built).
+- **How it fits "not too overwhelming"** (the owner, of the trophies): a first-time player meets the garage,
+  three spots, a job with eight levels and three cars for sale in one panel.

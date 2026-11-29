@@ -191,13 +191,17 @@ Should we maybe make it a mission to buy one?" What they then decided, in their 
   `garageRepaired`; the find job's six texts take whether the car goes to a garage).
 - **Stored:** `3da-garage` is `v: 2` with `owned`. A `v: 1` garage with cars is read with the garage those
   cars stand in as the player's, for nothing. `3da-story` has `played`.
-- **Tested at `d3c54c8`, 29 November:** `tsc` clean, 479 unit tests, `npm run build` on GitHub; all seven
-  browser tests here on real tiles, one at a time (`garage`, `care`, `find`, `trophies`, `pay`, `ui`,
-  `story`); GitHub's preview check, tablet and phone, no errors: the garage for sale, its offer card, the
-  purchase, "$300 for 3 cars today" taken, and the owner's panel, which does not scroll on a 390 px phone
-  (pictures `-garage-for-sale`, `-garage-offer`, `-garage`). The garage's test found one fault on its first
-  run: the panel stayed up, out of date, where a fee was paid in the step the player left the garage
-  (`GarageUi.up` now).
+- **Tested at `3c7e237`, 29 November:** `tsc` clean, 480 unit tests, `npm run build` on GitHub. Browser
+  tests here on real tiles, one at a time: `garage`, `find`, `care`, `story`, `ui` on that code; `trophies`
+  and `pay` last at `d3c54c8`, before the job could be begun at a garage, which touches neither. GitHub's
+  preview check, tablet and phone, no errors: the garage not for sale yet with "Find a customer's car", for
+  sale, its offer card, the purchase, "$300 for 3 cars today" taken, and the owner's panel, which does not
+  scroll on a 390 px phone (pictures `-garage-not-yet`, `-garage-for-sale`, `-garage-offer`, `-garage`).
+  - The garage's test found one fault on its first run: the panel stayed up, out of date, where a fee was
+    paid in the step the player left the garage (`GarageUi.up` now).
+  - The tour's first step from `main` (`tools/preview-steps.mjs`) times out on the tablet in about every
+    other run of the preview check, and passes on the phone: the camera's way down takes longer than its
+    60 seconds on the bigger screen in the slow test browser. Not the garage's.
 - **Set by this session, said to the owner, to be changed if wanted:** the fee is taken by itself (not by
   a button); only the city being played is charged; no arrow to one's garage; the German texts are this
   session's and want the owner's eye.

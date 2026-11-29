@@ -367,8 +367,11 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
 
 Heights of tall buildings are squashed (above 18 m only 30 % counts) so the camera can stay close.
 Traffic keeps to one-way streets as the map has them (`oneway` in the map tiles; a car the map leaves at a dead end on one turns off at the
-first way out, or goes if you can't see it). You may drive any way you like, and the arrow's way does not mind one-way streets; only a police car that
+first way out, or goes if you can't see it). You may drive any way you like; only a police car that
 sees you going the wrong way follows you, without catching you for it (`wrongWay` and `soft` in `src/game/game.ts`).
+The arrow's way keeps to one-way streets too, and on a street the map has as two carriageways takes the one that goes its way: it leads
+against a one-way street only where the map has no other way (`wrongWay` in `src/game/roads.ts`). So a place just behind you on a one-way
+street is shown round the block, and a job's distance and clock are those of that way.
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
 the streets and tracks and mostly carry straight on. Where a street or
 path runs through a building (gateways, archways, passages into courtyards, gates in a town wall), a corridor is
@@ -385,7 +388,7 @@ bridge pass the cars on it.
   a chapter on each following day with the people's messages, a player who is further on, the story away from the
   home town, and a phone. `SHOTS=<folder>` keeps a screenshot of each step.
 - `tools/preview-steps.mjs`: steps the preview check (`tools/preview-check.mjs`) runs once the city is up, to
-  play the change being looked at and take its own pictures; each change replaces them (now: driving skill's 180 and bonuses).
+  play the change being looked at and take its own pictures; each change replaces them (now: the route and one-way streets, on Wilsdruffer Straße in Dresden).
 - `tools/stand-in-map.mjs`: a stand-in map (flat ground, a grid of streets and blocks) answered to a
   Playwright page in place of the map servers, for trying the game where those can't be reached (the cloud
   sessions). `tools/skill-test.mjs` uses it to play a drift and a near miss and check what is kept; it runs
@@ -393,6 +396,9 @@ bridge pass the cars on it.
 - `tools/pay-test.mjs`: what a job pays, in a browser on real map tiles: after 500 deliveries an open job of
   each kind pays $300 and no more, and a run of three counts what a delivery is worth while its cash stops
   at $300.
+- `tools/route-test.mjs`: the route and one-way streets, in a browser on real map tiles (Dresden: Wilsdruffer
+  Straße and the Hauptbahnhof): routes between a few hundred pairs of places, none against a one-way street
+  where the map has a way that isn't, and each carriageway of a street mapped as two used the way it goes.
 - `tools/selfdrive-test.mjs`: the game drives itself for eight game-minutes per place and reports deliveries
   and mishaps. A quick check after changes to roads, traffic or collisions.
 - `tools/film.mjs`: films a scene frame by frame at 1080p for trailers.

@@ -174,7 +174,8 @@ export class StoryUi {
    */
   findFrom(garage: LngLat): boolean {
     const { game } = this.host;
-    if (!this.findOpen() || game.job || game.party || game.find || !game.run.over || !game.world || game.auto) return false;
+    // a run of three that is on ends with it (`Game.startFind`): the garage's panel says so beforehand
+    if (!this.findOpen() || game.job || game.party || game.find || !game.world || game.auto) return false;
     const lookAt = Math.floor(Math.random() * LOOKS.length);
     const kindAt = Math.floor(Math.random() * KINDS.length);
     const plan = game.planFind({ kind: KINDS[kindAt].kind, colour: LOOKS[lookAt].colour }, null, garage);

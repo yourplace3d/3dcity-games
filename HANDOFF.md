@@ -184,6 +184,13 @@ Should we maybe make it a mission to buy one?" What they then decided, in their 
     anyone, in any town, until it has been played once and again five days after each time; the car comes
     back to that garage (`findOpen`, `StoryUi.findFrom`, `GarageUi.findButton`). **The owner called this
     "the only change i'd ask for".**
+  - **The garage is open during a run of three**, with no package on board (the owner stopped at one on a
+    run, on an iPad, and nothing opened: "Should a mission open there?"). It had been shut during a run
+    since 28 November, and a run is what a visit begins with unless "Do jobs" was chosen. One of its jobs
+    taken on a run ends the run, said in the panel first. **If a player says a garage does nothing, ask
+    first what is on:** a package on board and a car being looked for still shut it.
+  - **On tablets the little map sits lower** (214 px from the top, was 178): the cash box with the bank's
+    line and the car's bar reached under it and hid the run's line. Older than the garage, and live.
 - **Code:** `src/game/garage.ts` (`Own`, `ownAt`, `buyGarage`, `feeDue`, `payFee`; `cityOf` is gone),
   `src/garageUi.ts` (`place`, `drawSale`, `offerBuy`, `settle`, `arrive`, `mend`, `handOver`),
   `src/game/story.ts` (`findDue`, `playedOn`, `Story.played`), `Game.planFind` (a third argument, the

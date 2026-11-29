@@ -116,7 +116,11 @@ the streets, buildings, water and hills come from the same map squares as
     $200). A police car is not sold: it can only be given up, for nothing. A bus is sold once it has new
     paint; it then shows that paint on the street, and sells for $150. Trams and trains stay on their rails
     and cannot be parked.
-  - Not while a package is on board, a run of three is on, or a city is being guessed. Kept as `3da-garage`
+  - **Open during a run of three too**, between its deliveries: a run is what a visit begins with unless
+    "Do jobs" was chosen, so a garage shut during it would be one most players never see open. One of the
+    garage's jobs taken then ends the run, and the panel says so first ("A job from here ends your run of
+    three.").
+  - Not while a package is on board, a car is looked for, or a city is being guessed. Kept as `3da-garage`
     (`src/game/garage.ts` for the rules, `src/garageUi.ts` for the panel). Cars kept before garages were
     bought (the preview of 28 November) stay: the garage they stand in is the player's, for nothing.
 - **A garage has its own job: a car to deliver. It is its owner's**: someone with no garage does not see it.

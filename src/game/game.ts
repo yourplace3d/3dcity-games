@@ -2762,6 +2762,7 @@ export class Game {
   /**
    * A car delivery from a garage: the car stands at `stand` and you sit in it; its owner waits `near` to
    * `far` metres away, where a way leads there. Null where something else is on, or no such place is found.
+   * A run of three that is on ends with it, as it does when a car is looked for (`startFind`).
    */
   startCare(
     make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
@@ -2770,7 +2771,7 @@ export class Game {
     far: number,
     pay: number,
   ): Car | null {
-    if (this.job || this.party || this.find || !this.run.over) return null;
+    if (this.job || this.party || this.find) return null;
     const w = this.world;
     let marker: Marker | null = null;
     let metres = 0;
@@ -2788,6 +2789,8 @@ export class Game {
       } else this.scene.remove(cand.mesh);
     }
     if (!marker) return null;
+    // a run of three that was on is over: the garage's job is taken in its place
+    if (!this.run.over) this.openPlay();
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;

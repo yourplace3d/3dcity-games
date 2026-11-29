@@ -122,9 +122,20 @@ try {
   assert.deepEqual(p.buttons, ['Find a customer’s car'], 'nothing to buy yet and nothing to park: the job that leads to it');
   assert.equal(p.job, false, 'its own job is for its owner');
   await shot('02a-not-yet', page.locator('#forsale'));
-  // begun at the garage, with no card and no pump: the car is to come back to this garage
+  // on a run of three too, which is what a visit begins with unless "Do jobs" was chosen: with no package on
+  // board the panel is up, and says what taking a job from here does
+  await page.evaluate(() => game.newRun());
+  await driveUp();
+  await page.waitForFunction(() => !document.querySelector('#forsale').hidden && [...document.querySelectorAll('#forsale > p')].some((e) => e.textContent === 'A job from here ends your run of three.'), null, { timeout: 60000 });
+  assert.equal(await page.evaluate(() => !game.run.over && !document.querySelector('#run').hidden), true, 'a run of three is on');
+  p = await panel(0);
+  assert.deepEqual(p.lines, [FOR_SALE, 'Not for sale yet. Bring a customer’s car back here first.', 'A job from here ends your run of three.']);
+  assert.deepEqual(p.buttons, ['Find a customer’s car']);
+  // begun at the garage, with no card and no pump: the car is to come back to this garage, and the run is off
   await page.locator('#forsale > button.find').click();
   await page.waitForFunction(() => !!game.find && !!game.findCar && !game.findCar.gone, null, { timeout: 60000 });
+  await said('Your run of three is off: the garage’s job comes first.');
+  assert.equal(await page.evaluate(() => game.run.over), true, 'the run ended with the job taken');
   await page.waitForFunction(() => [...document.querySelectorAll('#toasts > *')].some((e) => e.textContent.includes('Someone drove off in a customer’s car: a ')), null, { timeout: 60000 });
   const sought = await page.evaluate(() => {
     const spot = garage.spots[window.at];

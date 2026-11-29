@@ -783,6 +783,9 @@ export const en = {
   garageBuy: (price: string) => `Buy this garage  ${price}`,
   garageShort: (have: string, more: string) => `You have ${have}: ${more} to go.`,
   garageNoJobs: 'Without a garage of your own you cannot take its jobs.',
+  /** on a run of three, above the garage's jobs; and said as one is taken */
+  garageEndsRun: 'A job from here ends your run of three.',
+  garageRunOff: 'Your run of three is off: the garage’s job comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>

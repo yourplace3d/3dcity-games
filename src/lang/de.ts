@@ -797,6 +797,8 @@ export const de: Texts = {
   garageBuy: (price) => `Diese Garage kaufen  ${price}`,
   garageShort: (have, more) => `Du hast ${have}: Es fehlen ${more}.`,
   garageNoJobs: 'Ohne eigene Garage kannst du ihre Aufträge nicht annehmen.',
+  garageEndsRun: 'Ein Auftrag von hier beendet deine Runde aus drei Lieferungen.',
+  garageRunOff: 'Deine Runde ist beendet: Der Auftrag der Garage geht vor.',
   garageOfferTitle: 'Diese Garage steht zum Verkauf',
   garageOfferText: (price, fee, have) =>
     `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos: Stell ein Auto hier ab, und es gehört dir. Ihre Aufträge sind für den Besitzer. ${price}, dann ${fee} am Tag für jedes abgestellte Auto.${have ? ` Du hast ${have}.` : ''}`,

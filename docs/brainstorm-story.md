@@ -1416,6 +1416,31 @@ that would be the only change i'd ask for the job would also start from there no
   keeps "A garage's customer got her car back."
 - **Stopped** ("Stop looking"), one begun at a garage can be begun there again at once.
 
+### The owner, at a garage on a run of three: nothing opened
+
+**The owner, 29 November, with a picture from an iPad, stopped in a car by a garage's sign in Hamburg:**
+"Should a mission open there? What d y want me to check?"
+
+- **Why nothing opened:** a run of three was on, and the garage had been built (28 November) to stay shut
+  during one, like the first flat's offer. Played here the same way, on a run in Hamburg, no panel came at
+  any distance from the sign. A run is what a visit begins with unless "Do jobs" was chosen on the start
+  screen, so most players would never have seen a garage open. It also explains the owner's earlier "I
+  played it and drove by the symbol for the garage".
+- **Why it could not be seen that a run was on:** on a tablet the little map sits under the cash box at a
+  fixed place, and with the bank's line and the car's bar shown the box reaches below it. The run's line
+  ("Runde 1/3"), the box's last, was behind the map. The map now sits 36 px lower on touch screens
+  (`src/styles.css`, 214 px from the top), below the box at its tallest. This is older than the garage and
+  is live; it is fixed on this branch.
+- **Changed:** the garage's panel comes up during a run of three too, as long as no package is on board
+  (`GarageUi.spotHere`), and the day's fee is taken on a run as off one. One of the garage's jobs taken
+  then ends the run, as "Do jobs" in the menu does: the panel says so above the job ("A job from here ends
+  your run of three."), and a line says it as the job begins ("Your run of three is off: the garage's job
+  comes first."). `Game.startCare` and `StoryUi.findFrom` no longer refuse during a run.
+- **Unchanged:** the pump's person does not ask during a run, and the first flat still waits for the run to
+  end.
+- **Set by this session, for the owner to say otherwise:** that taking a job ends the run even when one or
+  two of its three deliveries are done. The other way would be to hold the job back until the run is over.
+
 ### Set by this session, for the owner to change
 
 - **The fee is taken by itself** where the money is there, also from the bank in the home town. The other

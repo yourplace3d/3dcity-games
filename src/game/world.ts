@@ -12,6 +12,7 @@ import { CityModel } from '../scene/cityModel';
 import { PALETTE } from '../scene/overlay';
 import { buildRoadMeshes, disposeRoadMeshes, showRelief } from './roadMesh';
 import { RoadNet } from './roads';
+import { Tunnels } from './tunnels';
 import { Solids, Streams, WaterMask } from './solids';
 import { basinMesh, takeBasins } from './basins';
 import { pitchMesh, takePitches } from './pitches';
@@ -113,7 +114,7 @@ function buildingsOverRoads(buildings: Array<{ poly: Polygon }>, roads: RoadNet)
   for (let li = 0; li < roads.lines.length; li++) {
     const l = roads.lines[li];
     // a passage the tiles call a tunnel was left out before; kept out here, the homes stay the same
-    if (!l.traffic || l.passage) continue;
+    if (!l.traffic || l.passage || l.tunnel) continue;
     for (let sv = 0.5; sv < l.len; sv += 1.5) {
       const p = roads.point(li, sv);
       for (const i of cells.get(key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL))) ?? []) {
@@ -343,6 +344,7 @@ export class World {
   ) {
     this.proj = makeProjector(centre);
     this.sights = sightsIn(this.proj, AREA_SIZE_M / 2);
+    this.tunnels = new Tunnels(roads);
   }
 
   /** fuel, fire and police stations, marked with a symbol and not named */
@@ -398,6 +400,9 @@ export class World {
   /** well-known sights in this square, to be named for the player */
   readonly sights: Sight[];
 
+  /** the tunnels for cars, and who is down in one */
+  readonly tunnels: Tunnels;
+
   static async load(centre: LngLat, texturePx: number): Promise<World> {
     const [grid, tiles, cover] = await Promise.all([
       loadHeightGrid(centre, AREA_SIZE_M, GRID_N),
@@ -407,6 +412,9 @@ export class World {
     // Building a square takes a few hundred milliseconds of work. Done in one go it froze the game
     // mid-drive each time the next square arrived, so it is done in steps with a frame in between.
     const data = parseTiles(tiles, centre, AREA_SIZE_M);
+    // tunnels for cars go to the road network alone: nothing on the ground is drawn or cut for them
+    const tunnels = data.features.lines.filter((l) => l.tunnel);
+    data.features.lines = data.features.lines.filter((l) => !l.tunnel);
     // the areas as the map has them, for the trees, before basins and pitches are taken out
     const treeAreas = data.features.areas.map((a) => ({ ...a, polys: a.polys.slice() }));
     // subway entrances that would stand on top of each other count as one
@@ -433,7 +441,11 @@ export class World {
     // ways through buildings: the map's "tunnels" that stay at ground level under a building are
     // kept, and every street or path through a building has a corridor cut out of it at ground level;
     // a bridge high over the ground there cuts away what it crosses (on the ground as it is laid)
-    data.features.lines = keepPassages(data.features.lines, buildings);
+    const kept = new Set(keepPassages(data.features.lines, buildings));
+    // a street the tiles call a tunnel at ground level that runs under no building is a tunnel after all
+    // (most tunnels have no layer on the map): one for cars, as the others
+    for (const l of data.features.lines) if (l.passage && !kept.has(l) && l.kind !== 'path') tunnels.push({ ...l, passage: false, tunnel: true });
+    data.features.lines = data.features.lines.filter((l) => kept.has(l));
     const { shapes } = await carvePassagesInSteps(buildings, data.features.lines, breathe, (x, y) => sampleGrid(grid, x, y), AREA_SIZE_M / 2);
     await breathe();
     const model = new CityModel(grid, texturePx, '#ffcc00');
@@ -469,7 +481,7 @@ export class World {
     (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;
     await breathe();
-    const roads = new RoadNet(data.features.lines, AREA_SIZE_M / 2, keepsLeft(centre.lat, centre.lon));
+    const roads = new RoadNet([...data.features.lines, ...tunnels], AREA_SIZE_M / 2, keepsLeft(centre.lat, centre.lon));
     await breathe();
     const over = buildingsOverRoads(buildings, roads);
     // a basin stops a car as water does; a deck carries it

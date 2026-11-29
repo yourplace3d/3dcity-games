@@ -82,7 +82,13 @@ try {
   await page.evaluate(() => {
     const [px, py] = game.pos();
     window.at = garage.spots.map((s, i) => [i, s.line < 0 ? Infinity : Math.hypot(s.rx - px, s.ry - py)]).sort((a, b) => a[1] - b[1])[0][0];
+    // the garage is the player's: its job is its owner's (how one is bought: tools/garage-test.mjs)
+    game.cash = 6000;
+    garage.buyGarage(garage.spots[window.at]);
+    window.at = 0;
   });
+  assert.equal(await page.evaluate(() => game.cash), 1000, 'the garage cost $5,000');
+  assert.equal(await page.evaluate(() => garage.owned().length), 1);
   await toGarage();
   let p = await panel();
   assert.deepEqual(p.heads, ['Garage', 'Car delivery']);
@@ -138,7 +144,7 @@ try {
     Object.assign(game.car, { x, y, vx: 0, vy: 0 });
   });
   await page.waitForFunction(() => !game.job);
-  assert.equal(await line('Handed over without a dent'), 'Handed over without a dent: +$200. The convertible is for sale at the garages now.');
+  assert.equal(await line('Handed over without a dent'), 'Handed over without a dent: +$200. The convertible is for sale at your garage now.');
   const after = await page.evaluate(() => ({ cash: game.cash, delivered: game.delivered, onFoot: game.car === null, trophy: JSON.parse(localStorage.getItem('3da-trophies') ?? '{"got":{}}').got.care > 0 }));
   assert.deepEqual(after, { cash: cash + 200, delivered: before.delivered + 1, onFoot: true, trophy: true });
   await line('Trophy: Not a dent');

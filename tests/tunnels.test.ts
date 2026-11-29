@@ -161,3 +161,22 @@ describe('two tubes, one starting further in', () => {
     expect(out).toHaveLength(1);
   });
 });
+
+describe('a twin tunnel, the other tube\'s mouth beside this one', () => {
+  // One tube each way, 12 m apart: this one from x 300 west to -100; the other comes out further in, at x 270, beside
+  // it, and its street bends away south-east (Munich's Altstadtring by the Eisbach, Hamburg's Wallring)
+  const twin = () =>
+    new RoadNet([road([[400, 0], [300, 0]]), road([[300, 0], [-100, 0]], true), road([[-100, 0], [-200, 0]]),
+      road([[-200, -12], [-100, -12]]), road([[-100, -12], [270, -12]], true), road([[270, -12], [290, -40], [400, -70]])], 750);
+
+  it('keep a car down past the other tube\'s mouth, out only at its own far portal', () => {
+    // 29 November 2026: driven west in Munich, a car came up 35 m in, over the tunnel, and sank in the Eisbach
+    const t = new Tunnels(twin());
+    const c = car(360, 0, -14);
+    const seen = drive(t, c, 40);
+    const at = (x: number) => seen[Math.round((360 - x) / 14 / 0.02) - 1];
+    expect(at(330)).toBe(false);
+    for (let x = 280; x >= -80; x -= 5) expect(at(x), `down at x ${x}`).toBe(true);
+    expect(at(-180)).toBe(false);
+  });
+});

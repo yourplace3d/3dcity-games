@@ -1331,9 +1331,9 @@ things were put to the owner. Their answers, in their words, and what was done w
 - **How it fits "not too overwhelming"** (the owner, of the trophies): a first-time player meets the garage,
   three spots, a job with eight levels and three cars for sale in one panel.
 
-## 23. Special cars: the session with the owner (29 November; branch `claude/special-cars`, a plan, nothing built)
+## 24. Special cars: the session with the owner (29 November; branch `claude/special-cars`, a plan, nothing built)
 
-The session the note in section 22 asked for. Each round is written down here: what was put to the owner,
+The session the note in section 22 asked for. (Numbered 24: section 23 is the garage's own, written on `claude/garage` the same day.) Each round is written down here: what was put to the owner,
 their words, what was read from them, what stays open. Nothing in `src/` changes before the owner says how.
 
 ### Round 1: a first draft, and the owner's wish for a brainstorm

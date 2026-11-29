@@ -281,8 +281,9 @@ export async function buildRoadMeshes(
   const treads = new Strip();
   const arrows = new Strip();
   // a tunnel: a dark mouth and a concrete lip at each portal (its dashed edges only while you drive in it, `boreEdges`)
-  // the road into a tunnel, darker the further in, under a concrete portal (`portalBoxes`)
-  const dusk = [new Strip(), new Strip(), new Strip()];
+  // a tunnel's portal: the road goes on in under a concrete hood (`portalBoxes`), with the dark of the
+  // opening showing in front of its edge
+  const opening = new Strip();
   const portals: BufferGeometry[] = [];
   // jetties and floating docks: boards, with a seam between them every metre
   const boards = new Strip();
@@ -313,7 +314,10 @@ export async function buildRoadMeshes(
         if (reach < 1) continue;
         const pts: Pt[] = [];
         for (let k = 0; k <= 6; k++) pts.push(at(l, e ? from - (reach * k) / 6 : from + (reach * k) / 6));
-        dusk.forEach((strip, k) => strip.add(pts.slice(k * 2, k * 2 + 3), edge * 2 - 0.4, 0.13, groundY));
+        // the street on in under the hood, and the dark of the opening just in front of the hood's edge
+        fill.add(pts, l.w, 0.12, groundY);
+        const gap = Math.min(HOOD_AT, reach);
+        opening.add([at(l, from), at(l, e ? from - gap : from + gap)], edge * 2, 0.14, groundY);
         const [ax, ay] = pts[0];
         const [bx, by] = pts[1];
         const d = Math.hypot(bx - ax, by - ay) || 1;
@@ -383,7 +387,7 @@ export async function buildRoadMeshes(
   await pause();
   const g = new Group();
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
-  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), dusk[0].mesh('#33373e', 6), dusk[1].mesh('#212328', 6), dusk[2].mesh('#111215', 6));
+  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), opening.mesh('#16181b', 6));
   if (portals.length) {
     const mesh = new Mesh(mergeGeometries(portals), new MeshStandardMaterial({ color: '#d9d3c7', roughness: 0.9, metalness: 0 }));
     for (const p of portals) p.dispose();
@@ -394,32 +398,37 @@ export async function buildRoadMeshes(
   return g;
 }
 
+/** How far in from the portal the concrete hood over a tunnel's mouth begins (m); the opening shows dark before it. */
+const HOOD_AT = 1.3;
+
 /**
  * A tunnel's portal in concrete, at (x, y) with the tunnel going in along (hx, hy), `half` its half
- * width: a lintel across the mouth over the road, and a wing wall either side, splayed out along the
- * road in front, holding back the hill. Seen from above, the road runs in under the lintel into the
- * dark (the owner wanted the entrances "a little more beautiful" than a dark square, 29 November).
+ * width: a hood over the road from just inside the portal, as deep as a portal building, set into the
+ * ground (where the hill rises higher it covers the hood); and a low wing wall either side, out along
+ * the road in front. Seen from above, the road runs in under the hood, the dark of the opening at its
+ * edge. The owner wanted the entrances nicer than a dark square, then "better but maybe can be improved
+ * still" for loose beams and floating dark squares (29 November).
  */
 function portalBoxes(x: number, y: number, hx: number, hy: number, half: number, groundY: (x: number, y: number) => number): BufferGeometry[] {
   const nx = -hy;
   const ny = hx;
+  const road = groundY(x, y);
   // the lowest ground under the portal, so nothing floats; the boxes reach down into it
-  let base = Infinity;
-  for (const s of [-1, 0, 1]) for (const a of [-6, 0, 2]) base = Math.min(base, groundY(x + nx * half * s + hx * a, y + ny * half * s + hy * a));
+  let base = road;
+  for (const s of [-1, 0, 1]) for (const a of [-5, 0, 4, 8]) base = Math.min(base, groundY(x + nx * (half + 1) * s + hx * a, y + ny * (half + 1) * s + hy * a));
+  base -= 2;
   const box = (cx: number, cy: number, len: number, wide: number, top: number, th: number): BufferGeometry => {
-    const g = new BoxGeometry(len, top + 2, wide);
+    const g = new BoxGeometry(len, top - base, wide);
     g.rotateY(th);
-    g.translate(cx, base - 2 + (top + 2) / 2, -cy);
+    g.translate(cx, (top + base) / 2, -cy);
     return g;
   };
   const th = Math.atan2(hy, hx);
-  const out: BufferGeometry[] = [box(x + hx * 0.9, y + hy * 0.9, 1.8, half * 2 + 2.4, 4.6, th)];
+  const deep = 7;
+  const out: BufferGeometry[] = [box(x + hx * (HOOD_AT + deep / 2), y + hy * (HOOD_AT + deep / 2), deep, half * 2 + 1.6, road + 3.4, th)];
   for (const side of [-1, 1]) {
-    // a wall 7 m long out in front, turned out by about 12°
-    const splay = th - side * 0.21;
-    const [ux, uy] = [Math.cos(splay), Math.sin(splay)];
-    const [sx, sy] = [x + nx * side * (half + 0.8), y + ny * side * (half + 0.8)];
-    out.push(box(sx - ux * 3.5, sy - uy * 3.5, 7, 0.8, 3, splay));
+    const [sx, sy] = [x + nx * side * (half + 0.5) + hx * HOOD_AT, y + ny * side * (half + 0.5) + hy * HOOD_AT];
+    out.push(box(sx - hx * 2.5, sy - hy * 2.5, 5, 0.6, road + 1.4, th));
   }
   return out;
 }

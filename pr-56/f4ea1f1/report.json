@@ -1,0 +1,69 @@
+{
+ "base": "http://127.0.0.1:4173/",
+ "runs": [
+  {
+   "size": "ipad",
+   "place": "Hamburg",
+   "errors": [],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 17,
+   "steps": [
+    "hamburg: 98 tunnel pieces, 3557 m in all, 8 portals in the square; driving the longest (21 m)",
+    "hamburg: after 4 s, in the tunnel: false (in at frame -1)",
+    "hamburg: never went in; hardest knock on the walls 7.5 m/s, car 100%; other cars seen down in tunnels at once: 0",
+    "monaco: 145 tunnel pieces, 13173 m in all, 59 portals in the square; driving the longest (276 m)",
+    "monaco: after 4 s, in the tunnel: false (in at frame -1)",
+    "monaco: never went in; hardest knock on the walls 14.0 m/s, car 88%; other cars seen down in tunnels at once: 1",
+    "goeschenen: 17 tunnel pieces, 5123 m in all, 4 portals in the square; driving the longest (315 m)",
+    "goeschenen: after 4 s, in the tunnel: true (in at frame 124)",
+    "goeschenen: through in 23.1 s; hardest knock on the walls 0.0 m/s, car 100%; other cars seen down in tunnels at once: 6"
+   ]
+  },
+  {
+   "size": "phone",
+   "place": "Hamburg",
+   "errors": [],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 13,
+   "steps": [
+    "monaco: 145 tunnel pieces, 13173 m in all, 59 portals in the square; driving the longest (276 m)",
+    "monaco: after 4 s, in the tunnel: false (in at frame -1)",
+    "monaco: never went in; hardest knock on the walls 14.0 m/s, car 88%; other cars seen down in tunnels at once: 0"
+   ]
+  }
+ ],
+ "story": [
+  {
+   "size": "ipad",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  },
+  {
+   "size": "phone",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  }
+ ]
+}

@@ -4,6 +4,22 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Tunnels: a twin tunnel keeps the car down (29 November 2026, night)
+
+- **The bug, live since deploy run 101:** in a twin tunnel, one tube each way, the car was put up on the street
+  where the other tube's mouth lies a few metres beside its own, further in: Munich's Altstadtring driven west from
+  the Eisbach (up 35 m in, into the Eisbach, where the car sank), Hamburg's Wallring driven south from the
+  Glockengießerwall (up over the Hauptbahnhof). Found by the video session while staging the story trailer.
+- **Why:** `Tunnels.step` took the portal nearest the car among all portals; seen from the other tube's mouth, a car
+  passing it looks like one leaving sideways (`along < 0`, `|side| > room + 1`), so `under` went false.
+- **The fix:** down in a tunnel only its own portals count (each portal carries its `bore`; the car's tunnel is the
+  bore of the tunnel line nearest it). Going in is unchanged. Test: `tests/tunnels.test.ts`, "a twin tunnel" (fails
+  without the fix at x 255). All 492 tests, the typecheck and the build pass.
+- **To check live once deployed:** Munich, west along the Prinzregentenstraße into the Altstadtring tunnel by the
+  Eisbach: down all the way to the Hofgarten's corner. Monaco's tunnels both ways (the owner wanted to watch them).
+- **Seen, not changed:** Munich eastbound, the long tube starts in the middle of the short one's line, so a car in the
+  short tube comes up at the Hofgarten's corner instead of going on: the map's way of joining them, worth a look later.
+
 ## The garage goes live (29 November 2026, afternoon)
 
 - **Pull request #48 (`claude/garage`), going live on the owner's word of 29 November** ("Ok let s go live

@@ -46,6 +46,8 @@ export function nearCity(at: LngLat): string | null {
 export interface Found {
   at: LngLat;
   name?: string;
+  /** what was found, written out for a person to check ("Canal Street 101, Boston"), where the search said */
+  where?: string;
 }
 
 /** A malformed percent escape in a copied link must not stop the start screen. */
@@ -81,7 +83,7 @@ export async function placeAt(at: LngLat): Promise<string | null> {
 
 export interface PhotonFeature {
   geometry: { coordinates: [number, number] };
-  properties: { name?: string; osm_key?: string; osm_value?: string };
+  properties: { name?: string; osm_key?: string; osm_value?: string; street?: string; housenumber?: string; city?: string; country?: string };
 }
 
 const TOWNS = ['city', 'town', 'village'];
@@ -129,7 +131,12 @@ export async function findPlace(q: string): Promise<Found | 'none' | 'silent'> {
     const json = await ask<{ features?: PhotonFeature[] }>(`https://photon.komoot.io/api/?limit=8&lang=en&q=${encodeURIComponent(q)}`, 6000);
     answered = true;
     const f = pickPlace(json.features ?? []);
-    if (f) return { at: { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }, name: f.properties.name };
+    if (f) {
+      const p = f.properties;
+      const street = p.street ? `${p.street}${p.housenumber ? ` ${p.housenumber}` : ''}` : '';
+      const where = [p.name, street, p.city, p.country].filter((v, i, all) => v && all.indexOf(v) === i).join(', ');
+      return { at: { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }, name: p.name, ...(where ? { where } : {}) };
+    }
   } catch {
     /* slow, busy or down: ask the other one */
   }
@@ -137,7 +144,7 @@ export async function findPlace(q: string): Promise<Found | 'none' | 'silent'> {
     const list = await ask<Array<{ lat: string; lon: string; name?: string; display_name?: string }>>(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`, 8000);
     answered = true;
     const f = list[0];
-    if (f && Number.isFinite(Number(f.lat)) && Number.isFinite(Number(f.lon))) return { at: { lat: Number(f.lat), lon: Number(f.lon) }, name: f.name || f.display_name?.split(',')[0] };
+    if (f && Number.isFinite(Number(f.lat)) && Number.isFinite(Number(f.lon))) return { at: { lat: Number(f.lat), lon: Number(f.lon) }, name: f.name || f.display_name?.split(',')[0], ...(f.display_name ? { where: f.display_name } : {}) };
   } catch {
     /* fall through */
   }

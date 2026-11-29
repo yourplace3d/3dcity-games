@@ -12,6 +12,8 @@ import { homeKey } from './game/events';
 import type { Game } from './game/game';
 import { dayOf, type Home } from './game/homes';
 import { loadParties, narrowWalk, OCCASIONS, packParty, PARTY_MIN, PARTY_POINTS, pickFood, pointsDue, storeParties, WALK_MAX, type FoodSpot, type SentParty } from './game/party';
+import type { Invite } from './game/invite';
+import type { FoodKind } from './game/services';
 import { RING_CLEAR_M, ringAlong, serviceIcon } from './game/services';
 import { POINTS_MAX } from './game/homePoints';
 import type { World } from './game/world';
@@ -21,6 +23,8 @@ import type { HomesUi } from './homesUi';
 import { isCoords } from './homesList';
 import { T } from './i18n';
 
+/** the occasion of a birthday invitation: "birthday party" in `OCCASIONS` */
+const BIRTHDAY = OCCASIONS.indexOf('birthday party');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** 1:42, 0:58 */
 export const clockText = (s: number) => {
@@ -96,6 +100,8 @@ interface Playing {
   told?: boolean;
   /** a friend's party from a link: their name and time */
   sent: SentParty | null;
+  /** a birthday invitation from a link (`game/invite.ts`): whose birthday, and who invites */
+  invite?: Invite;
 }
 
 /** Who sent their time back in a link ("Max", "a friend"); '' for the host's own invitation. */
@@ -250,6 +256,51 @@ export class PartyUi {
     );
   }
 
+  /**
+   * A birthday invitation from a link (`game/invite.ts`): the party is at `at`, where the player starts. The
+   * pizza comes from a restaurant near it; the card says whose birthday it is and who invites, then the
+   * party starts as any other, with Happy Birthday on the car radio (`songOn`).
+   */
+  startInvite(inv: Invite, at: LngLat): boolean {
+    const world = this.host.game.world;
+    if (!world || this.playing) return false;
+    const [x, y] = world.proj.toLocal(at.lon, at.lat);
+    const plan = this.plan(world, null, { x, y }, 'restaurant');
+    if (!plan) {
+      this.host.toast(T.inviteNoRoute, 'bad', 7000);
+      return false;
+    }
+    const { door, spot } = plan;
+    const p: Playing = {
+      key: null,
+      where: T.inviteWhere(inv.name),
+      whose: inv.name ? `${inv.name}’s` : 'the',
+      host: inv.name,
+      kind: '',
+      occasion: BIRTHDAY,
+      spot,
+      home: at,
+      door: door.ll,
+      walk: door.walk,
+      corner: door.corner,
+      sent: null,
+      invite: inv,
+    };
+    const lane = laneWords(door.walk, door.corner, inv.name ? 'their' : 'the');
+    this.host.card(T.inviteTitle(inv.name), T.inviteText(inv.name, inv.from, !!spot.invented, lane.card), T.letsGo, '', () => this.begin(p), T.invitation);
+    return true;
+  }
+
+  /** Whether Happy Birthday plays on the car radio now: a birthday invitation's pizza is being fetched or brought. */
+  songOn(): boolean {
+    return !!this.playing?.invite && !!this.host.game.party;
+  }
+
+  /** For the radio's bar while the song plays: "Happy Birthday, Mia!" */
+  songName(): string {
+    return T.inviteSong(this.playing?.invite?.name ?? '');
+  }
+
   /** The party is called off from the menu. */
   callOff(): void {
     if (!this.playing) return;
@@ -325,8 +376,8 @@ export class PartyUi {
    * nearer, else the corner nearest the home where a car can go. `keep`: what to keep with the home as the party
    * starts (the food place, and what the whole way showed), or null.
    */
-  private plan(world: World, key: string, lot: { x: number; y: number }): { door: Lay; spot: FoodSpot; keep: FoodSpot | null } | null {
-    const kept = this.store.places[key] && this.standKept(world, this.store.places[key]);
+  private plan(world: World, key: string | null, lot: { x: number; y: number }, only?: FoodKind): { door: Lay; spot: FoodSpot; keep: FoodSpot | null } | null {
+    const kept = key && this.store.places[key] ? this.standKept(world, this.store.places[key]) : null;
     const doors = this.doorsOf(world, lot.x, lot.y);
     const nearer = (a: LngLat, b: LngLat) => {
       const [ax, ay] = world.proj.toLocal(a.lon, a.lat);
@@ -338,7 +389,7 @@ export class PartyUi {
       // the road search from a door, once for both the food place and the way
       const f = world.roads.field(d.at[0], d.at[1]);
       if (!f) continue;
-      const spot = kept ?? this.pickFoodFor(world, f, d.at);
+      const spot = kept ?? this.pickFoodFor(world, f, d.at, only);
       if (!spot) continue;
       const lay = this.lay(world, f, d.ll, spot);
       if (!lay) continue;
@@ -351,7 +402,7 @@ export class PartyUi {
     if (!best && kept) {
       for (const d of doors) {
         const f = world.roads.field(d.at[0], d.at[1]);
-        const spot = f && this.pickFoodFor(world, f, d.at);
+        const spot = f && this.pickFoodFor(world, f, d.at, only);
         const lay = f && spot ? this.lay(world, f, d.ll, spot) : null;
         if (spot && lay) return { door: lay, spot, keep: null };
       }
@@ -415,10 +466,11 @@ export class PartyUi {
   }
 
   /** A food place for a home that has none yet: of those a road leads to from the door (`f`), the best fit; else one made up. */
-  private pickFoodFor(world: World, f: RouteField, door: [number, number]): FoodSpot | null {
+  private pickFoodFor(world: World, f: RouteField, door: [number, number], only?: FoodKind): FoodSpot | null {
     const half = world.half - 10;
     const [dx, dy] = door;
     const near = world.food
+      .filter((p) => !only || p.food === only)
       .map((p) => ({ p, d: Math.hypot(p.x - dx, p.y - dy) }))
       .filter((c) => Math.abs(c.p.x) < half && Math.abs(c.p.y) < half);
     // the ones at a fitting distance first; a few dozen are enough to choose from
@@ -484,7 +536,9 @@ export class PartyUi {
     const them = s ? s.by || s.name || T.yourFriend : '';
     const d = s ? seconds - s.seconds : 0;
     const versus = !s?.seconds ? '' : T.partyVersus(d, them, gap(Math.abs(d)));
-    if (!p.key) {
+    if (p.invite) {
+      text = T.inviteDone(p.invite.name, t);
+    } else if (!p.key) {
       const own = this.host.homes()?.mine().homes.length ?? 0;
       text = T.partyGuestDone(shop, t, versus, !!own);
     } else {
@@ -510,7 +564,7 @@ export class PartyUi {
     this.finished = {
       own: !!p.key,
       // a friend sending their time back: it stays the host's party
-      name: p.sent?.name ?? '',
+      name: p.sent?.name ?? p.invite?.name ?? '',
       by: '',
       seconds: Math.round(seconds),
       place: p.sent?.place || this.host.place(),
@@ -530,7 +584,7 @@ export class PartyUi {
 
   /** The end of a party: how it went, and once, softly, an invitation. */
   private endCard(p: Playing, text: string): void {
-    const them = p.sent?.name || T.yourFriend;
+    const them = p.invite?.from || p.sent?.name || p.invite?.name || T.yourFriend;
     const guest = !p.key;
     const shop = p.spot.food === 'shop';
     $('party-title').textContent = guest ? T.partyGuestTitle(shop, p.occasion, p.host) : T.partyCanStart(p.occasion);
@@ -540,7 +594,7 @@ export class PartyUi {
     $('btn-party-no').textContent = guest ? T.partyNoGuest : T.partyNoHost;
     $<HTMLInputElement>('party-name').value = this.host.name();
     $('party-note').textContent = guest
-      ? T.partyNoteGuest(them, p.occasion)
+      ? T.partyNoteGuest(p.invite ? p.invite.name || T.yourFriend : them, p.occasion)
       : T.partyNoteHost(p.kind, shop, clockText(this.finished?.seconds ?? 0), !this.store.warned);
     $('party-link').hidden = true;
     this.host.cover(true);

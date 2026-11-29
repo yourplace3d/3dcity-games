@@ -1429,3 +1429,41 @@ money); the count as a second key (suggestion: no, the level alone, to keep it p
 and three bought cars meet three spots a city (suggestion: leave three, so one chooses). Still open from
 round 1: which car a delivery brings, whether the job's level is the same everywhere, skill points for a
 customer's car without a dent.
+
+### Round 4: the ladder, and four rules for a gem
+
+Meanwhile the session on `claude/garage` sent word of what the owner decided for the garage the same day (a
+garage is bought, $5,000, one a city; its jobs and cars for sale are for its owner only; $100 a day for each
+kept car; repair for nothing). That is that branch's section 23, to be read there before this plan leans on
+it. It is why these notes are numbered 24.
+
+Five things were put to the owner. Their answers, in their words:
+
+1. *Is that the ladder?* "Yes maybe as a teaser bring in a fast car which is destroyed easily as number 3
+   already". **Decided:** the ladder stands, and its third place is a fast car that breaks easily: a taste
+   of speed early, among the humble ones. Read as: one more car, the others move a place down, seven in all.
+2. *May a mission be done again when its gem was lost before it was parked?* "Only if the missions failed
+   otherwise it s not a gem anymore lost is lost for now". **Decided:** a failed mission can be tried again.
+   A gem that was won and then not parked is gone for good, for now.
+3. *Can a gem be sold?* "No it can t be sold". **Decided.** Read with it: a gem can be given up to free
+   its spot, for nothing, as a police car can (section 20); otherwise it would hold the spot for ever.
+4. *A count as a second key?* "Level alone". **Decided:** only the level of driving skill opens a gem.
+5. *Six gems and three bought cars on three spots a city?* "ok let s see how that works". **Decided:**
+   three spots stay, to be looked at again after play.
+
+**The ladder as it stands** (levels and numbers are estimates, to be tuned from play):
+
+| Place | Opens at | The gem | Its mission |
+|---|---|---|---|
+| 1 | level 3 | a small round old car: slow, narrow | through thick traffic to its owner: so many near misses, not a knock |
+| 2 | level 6 | a rubbish truck: heavy, wide, slow | a round of stops along the streets, a bin at each, nothing touched |
+| 3 | level 9 | a light, fast car that breaks easily (the teaser) | across town against a clock; a few knocks and it is a wreck |
+| 4 | level 12 | an ice-cream van: tall, tips in a fast bend | four places where people wait; a hard bend or a knock spoils the ice |
+| 5 | level 15 | an old rally car: light, slides | so many seconds of drifting on the way across town |
+| 6 | level 18 | a getaway car: quick, tough | shake off the police in it and bring it to a hiding place |
+| 7 | level 21 | a racer: the fastest | across town against a clock, a hard one |
+
+**Open:** whether seven (the teaser added) or six (the teaser in the ice-cream van's place) was meant; the
+three points of round 1 (which car a delivery brings, whether the job's level is the same everywhere, skill
+points for a customer's car without a dent); whether the special missions are for a garage's owner only, as
+the garage's other jobs now are; and what to build first.

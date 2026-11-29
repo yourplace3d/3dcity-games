@@ -4,9 +4,41 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Trams keep to the track of their side (29 November 2026)
+
+- **Pull request #58 (`claude/tram-right-track`), going live on the owner's word of 29 November** (it waited
+  for the owner's word; the route fix on `claude/route-one-way` is the other one, each its own pull request).
+  Two players (r/dresden): in Augsburg "Why is there left-hand traffic at the trams?", in Dresden "The tram
+  sometimes drives on the wrong side."
+- **What it was:** the map draws double track as two lines and says of neither which way it is run; a tram's
+  way was drawn by chance (`randomPlace`). Measured on `main`, 14 trams put on the tracks and run two
+  game-minutes: on the wrong track for 83 of 172 tram-seconds in Augsburg (Königsplatz), 143 of 190 in
+  Dresden (Postplatz), 147 of 371 in Melbourne (Swanston Street).
+- **What it is now:** every 8 m along a tram track, `RoadNet.railSides` looks for another tram track 2.2 to
+  7.5 m beside it, running within 20° of it; the track's way there is the one that has the other track on
+  the left (on the right where traffic keeps left, `keepsLeft`). Kept in `RoadLine.railWay`, apart from
+  `oneway`: nothing changes for cars or the police. A track beside it for under 48 m is a branch at points
+  and tells nothing; three tracks side by side tell nothing; single track stays both ways. 82 % of
+  Augsburg's tram track gets a way, 95 % of Dresden's and Melbourne's. The same measure now: **no
+  tram-second on the wrong track** in the three places.
+- **How trams use it** (`src/game/game.ts`): one sets off the way its track is run (`spawnTraffic`); at
+  points and line ends it takes only a track it may run along, and one on the wrong track leaves it at the
+  first points (the look ahead's `pick`); at the end of double track it does not come back along its own
+  track: out of sight it goes (another sets off elsewhere), in sight it changes to the other track beside
+  it, a jump of 3 m sideways while it stands (`otherTrack`); meeting head on, the one on the wrong track
+  turns back, the other stays. Trains are as they were.
+- **From the map's own tag:** `railway:preferred_direction` is read in `src/geo/osm.ts` (`railDir`) and wins
+  where given. The vector tiles the game plays on do not carry it, so in play it is the double track that
+  tells.
+- **Tests:** `tests/tramTrack.test.ts` (13); `node tools/tram-test.mjs` in a browser on real tiles (passes).
+  `tools/preview-steps.mjs` shows Dresden and Melbourne (it loads them itself). A still picture does not
+  show which way a tram runs: the notes count them, and it wants playing.
+- **Not done:** `light_rail` (the tiles give it no sub-kind of its own here; whatever comes as a wide track
+  is a train). dr0ps on the railway's many parallel tracks: nothing until he answers the owner.
+- **When it is live:** tell the owner the deploy run, so they can answer the players in their threads.
 ## The route keeps to one-way streets (29 November 2026)
 
-- **Built on `claude/route-one-way` (from `main` at `2ddc30f`), not live, no pull request yet** (it waits for
+- **Pull request #57 (`claude/route-one-way`), merged 29 November, going live on the owner's word** (it waited for
   the owner's word). From a player in Dresden (dr0ps, r/dresden, after the one-way fix of 24 November): "the
   route calculation still suggests one-way streets in the wrong direction". Since 26 November the police
   follow a player they see going the wrong way, so the arrow led players into that.

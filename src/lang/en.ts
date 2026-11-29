@@ -32,7 +32,7 @@ export type Case = 'nom' | 'acc' | 'dat' | 'gen';
 
 export const en = {
   // ---------------------------------------------------------------- the page (index.html)
-  pageTitle: '3DA: drive any city',
+  pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
   mapNote: '1.5 km across · north is up · the game waits',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',
@@ -209,8 +209,8 @@ export const en = {
   linkCopied: (then: string) => `Link copied. ${then}`,
   copyLink: (then: string) => `Copy this link and send it. ${then}`,
   openJobsToast: 'Open jobs from the stations in town',
-  tourWalkKeys: 'You walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys. Step up to the car beside you and press <kbd>E</kbd> to get in.',
-  tourWalkTouch: 'Drag anywhere on the left half of the screen to walk. Step up to the car beside you and tap <b>Get in</b>.',
+  tourGetInKeys: 'Press <kbd>E</kbd> to get into the car beside you.',
+  tourGetInTouch: 'Tap <b>Get in</b> to take the car beside you.',
   tourDriveKeys: 'Drive with the same keys, <kbd>Space</kbd> is the handbrake. Follow the arrow to a <b class="c">turquoise ring</b> and drive through it to pick up a package.',
   tourDriveTouch: 'Drag to steer and drive, hold the red <b>Brake</b> pedal to stop. Follow the arrow to a <b class="c">turquoise ring</b> and drive through it to pick up a package.',
   tourDeliverKeys: 'Now take it to the <b class="y">yellow ring</b> before the clock at the top runs out. Time left over pays a bonus. <kbd>G</kbd> draws the way on the road.',
@@ -221,6 +221,8 @@ export const en = {
   tourStep: (n: number, of: number) => `${n} of ${of}`,
   tourOnFootTouch: 'You are on foot. Walk up to a car and tap <b>Get in</b>. A parked one is free to take.',
   tourOnFootKeys: 'You are on foot. Walk up to a car and press <kbd>E</kbd>. A parked one is free to take.',
+  tourWalkBackTouch: 'Drag on the left half of the screen to walk. Go back to the car in the <b class="y">yellow ring</b> and tap <b>Get in</b>.',
+  tourWalkBackKeys: 'You walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys. Go back to the car in the <b class="y">yellow ring</b> and press <kbd>E</kbd>.',
   searchNone: 'Nothing found by that name. Check the spelling, or add the country.',
   searchSilent: 'The place search isn’t answering right now. Try a city button, a big city by name, or type lat, lon.',
   noName: 'No name',
@@ -808,7 +810,8 @@ export const en = {
   // ---------------------------------------------------------------- driving skill (skill.ts, main.ts)
   skillLabel: 'Driving skill',
   skillLevels: ['Rookie', 'Regular', 'Skilled', 'Pro', 'Ace', 'Master', 'Legend'] as string[],
-  skillMove: { near: 'Near miss', drift: 'Drift' } as Record<'near' | 'drift', string>,
+  skillMove: { near: 'Near miss', drift: 'Drift', spin: '180 spin' } as Record<'near' | 'drift' | 'spin', string>,
+  skillBonus: { escape: 'Escaped the police', perfect: 'Perfect delivery', rival: 'Challenge beaten' } as Record<'escape' | 'perfect' | 'rival', string>,
   skillCombo: (n: number) => `Combo ×${n}`,
   skillBanked: (points: number) => `Driving skill +${points}`,
   skillChainLost: 'Combo lost',
@@ -822,6 +825,10 @@ export const en = {
   skillTop: 'The top level. Keep going.',
   skillCounts: (near: number, drift: number, best: number, combo: number) =>
     `${near} near ${near === 1 ? 'miss' : 'misses'} · ${drift} ${drift === 1 ? 'drift' : 'drifts'} · best combo ×${combo} (${best} points)`,
+  skillMore: (spin: number, escape: number, perfect: number, rival: number) =>
+    `${spin} × 180 · ${escape} police escaped · ${perfect} perfect ${perfect === 1 ? 'delivery' : 'deliveries'} · ${rival} ${rival === 1 ? 'challenge' : 'challenges'} beaten`,
+  skillBonusHow:
+    'More comes on top: a 180 spin (hold the handbrake at full lock, or on a touch screen hold the brake at speed with the stick pointed back the way you came), shaking off the police (more the more stars they had), a perfect delivery (with plenty of time left and no dent), and beating a friend\'s challenge.',
   skillHow: 'Earn it by driving: scrape past moving traffic at speed, or drift through a bend (Space, or hold the brake in a hard turn on a touch screen). Moves in quick succession build a combo that multiplies. A crash loses the combo and costs a few points, but never a level. There are 30 levels, each taking longer than the one before, and levels will open up new vehicles and hidden places.',
   cameraNorth: 'Camera: north up',
   cameraTurns: 'Camera: turns with the car',

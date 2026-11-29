@@ -55,7 +55,7 @@ const on = (street: string) =>
 
 export const de: Texts = {
   // ---------------------------------------------------------------- die Seite (index.html)
-  pageTitle: '3DA: Fahr durch jede Stadt',
+  pageTitle: '3DA: Fahr durch jede echte Stadt in 3D, kostenlos im Browser',
   mapLabel: 'Karte',
   mapNote: '1,5 km breit · Norden ist oben · das Spiel wartet',
   mapNoteHome: 'dein Zuhause blinkt · der Pfeil zeigt den Weg, wenn du die Karte schließt',
@@ -232,8 +232,8 @@ export const de: Texts = {
   linkCopied: (then) => `Link kopiert. ${then}`,
   copyLink: (then) => `Kopier diesen Link und schick ihn. ${then}`,
   openJobsToast: 'Offene Aufträge von den Wachen der Stadt',
-  tourWalkKeys: 'Du gehst mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder den Pfeiltasten. Geh zum Auto neben dir und drück <kbd>E</kbd>, um einzusteigen.',
-  tourWalkTouch: 'Zieh irgendwo auf der linken Bildschirmhälfte, um zu gehen. Geh zum Auto neben dir und tipp auf <b>Einsteigen</b>.',
+  tourGetInKeys: 'Drück <kbd>E</kbd>, um ins Auto neben dir zu steigen.',
+  tourGetInTouch: 'Tipp auf <b>Einsteigen</b>, um ins Auto neben dir zu steigen.',
   tourDriveKeys: 'Fahr mit denselben Tasten, <kbd>Leertaste</kbd> ist die Handbremse. Folg dem Pfeil zu einem <b class="c">türkisen Ring</b> und fahr hindurch, um ein Paket abzuholen.',
   tourDriveTouch: 'Zieh zum Lenken und Fahren, halt das rote <b>Bremse</b>-Pedal zum Anhalten. Folg dem Pfeil zu einem <b class="c">türkisen Ring</b> und fahr hindurch, um ein Paket abzuholen.',
   tourDeliverKeys: 'Bring es jetzt zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft. Übrige Zeit bringt einen Bonus. <kbd>G</kbd> zeichnet den Weg auf die Straße.',
@@ -244,6 +244,8 @@ export const de: Texts = {
   tourStep: (n, of) => `${n} von ${of}`,
   tourOnFootTouch: 'Du bist zu Fuß. Geh zu einem Auto und tipp auf <b>Einsteigen</b>. Ein geparktes kannst du einfach nehmen.',
   tourOnFootKeys: 'Du bist zu Fuß. Geh zu einem Auto und drück <kbd>E</kbd>. Ein geparktes kannst du einfach nehmen.',
+  tourWalkBackTouch: 'Zieh auf der linken Bildschirmhälfte, um zu gehen. Geh zurück zum Auto im <b class="y">gelben Ring</b> und tipp auf <b>Einsteigen</b>.',
+  tourWalkBackKeys: 'Du gehst mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder den Pfeiltasten. Geh zurück zum Auto im <b class="y">gelben Ring</b> und drück <kbd>E</kbd>.',
   searchNone: 'Unter diesem Namen nichts gefunden. Prüf die Schreibweise oder gib das Land dazu.',
   searchSilent: 'Die Ortssuche antwortet gerade nicht. Nimm einen Stadt-Knopf, eine große Stadt beim Namen oder gib Breite, Länge ein.',
   noName: 'Ohne Namen',
@@ -823,7 +825,8 @@ export const de: Texts = {
   // ---------------------------------------------------------------- Fahrkönnen (skill.ts, main.ts)
   skillLabel: 'Fahrkönnen',
   skillLevels: ['Neuling', 'Routine', 'Geübt', 'Profi', 'Ass', 'Meisterklasse', 'Legende'],
-  skillMove: { near: 'Knapp vorbei', drift: 'Drift' },
+  skillMove: { near: 'Knapp vorbei', drift: 'Drift', spin: '180er' },
+  skillBonus: { escape: 'Polizei abgehängt', perfect: 'Perfekte Lieferung', rival: 'Herausforderung geschlagen' },
   skillCombo: (n) => `Combo ×${n}`,
   skillBanked: (points) => `Fahrkönnen +${points}`,
   skillChainLost: 'Combo verloren',
@@ -836,6 +839,10 @@ export const de: Texts = {
   skillNext: (left, next) => `Noch ${left.toLocaleString('de')} bis ${next}`,
   skillTop: 'Die höchste Stufe. Weiter so.',
   skillCounts: (near, drift, best, combo) => `${near}× knapp vorbei · ${drift} ${drift === 1 ? 'Drift' : 'Drifts'} · beste Combo ×${combo} (${best} Punkte)`,
+  skillMore: (spin, escape, perfect, rival) =>
+    `${spin}× 180er · ${escape}× Polizei abgehängt · ${perfect} perfekte ${perfect === 1 ? 'Lieferung' : 'Lieferungen'} · ${rival} ${rival === 1 ? 'Herausforderung' : 'Herausforderungen'} geschlagen`,
+  skillBonusHow:
+    'Obendrauf gibt es mehr: für einen 180er (Handbremse bei vollem Einschlag halten, oder auf dem Touchscreen bei Tempo die Bremse halten und den Stick zurück in die Richtung zeigen, aus der du kommst), wenn du die Polizei abhängst (je mehr Sterne, desto mehr), für eine perfekte Lieferung (mit viel Zeit übrig und ohne Delle) und wenn du die Herausforderung eines Freundes schlägst.',
   skillHow: 'Du verdienst es beim Fahren: Zieh mit Tempo knapp an fahrendem Verkehr vorbei oder drifte durch eine Kurve (Leertaste, oder auf dem Touchscreen in einer scharfen Kurve die Bremse halten). Manöver kurz nacheinander bauen eine Combo auf, die multipliziert. Ein Unfall kostet die Combo und ein paar Punkte, aber nie eine Stufe. Es gibt 30 Stufen, jede dauert länger als die davor, und Stufen schalten später neue Fahrzeuge und versteckte Orte frei.',
   cameraNorth: 'Kamera: Norden oben',
   cameraTurns: 'Kamera: dreht mit dem Auto',

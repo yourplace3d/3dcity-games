@@ -92,6 +92,8 @@ body.touch #touch { display: block; }
 #btn-action[data-mode='other'] svg { display: none; }
 #btn-action span { font-size: 14px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 #btn-action[data-mode='other'] span { font-size: 13px; }
+#btn-action.pulse { animation: act-pulse 1.1s ease-in-out infinite; }
+@keyframes act-pulse { 50% { transform: scale(1.08); box-shadow: 0 0 0 9px rgba(255, 212, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.35); } }
 #btn-action:active { background: rgba(255, 212, 0, 0.22); transform: scale(0.96); }
 /* the brake: a red pedal, ribbed like a real one, standing above the other button */
 #btn-brake { right: calc(24px + env(safe-area-inset-right)); bottom: calc(116px + env(safe-area-inset-bottom)); width: 84px; height: 112px; padding: 0 0 12px; display: grid; align-content: end; justify-items: center; border-radius: 16px 16px 24px 24px; border: 2px solid rgba(255, 255, 255, 0.28); background: linear-gradient(180deg, #ff6a5e 0%, #e2392e 55%, #b8261d 100%); box-shadow: 0 5px 0 #7d1912, 0 8px 18px rgba(0, 0, 0, 0.4); text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
@@ -255,7 +257,7 @@ body.touch #minimap { left: calc(12px + env(safe-area-inset-left)); bottom: auto
 
 /* the first-time tour */
 #coach { left: 50%; transform: translateX(-50%); bottom: calc(78px + env(safe-area-inset-bottom)); width: min(460px, calc(100vw - 24px)); padding: 10px 14px 12px; border-color: rgba(43, 212, 224, 0.55); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
-#coach small { color: var(--cyan); font-weight: 700; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+#coach small { white-space: nowrap; color: var(--cyan); font-weight: 700; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
 #coach p { grid-column: 1 / -1; margin: 2px 0 4px; line-height: 1.4; font-size: 15px; font-weight: 500; }
 #coach b.c { color: var(--cyan); }
 #coach b.y { color: var(--yellow); }

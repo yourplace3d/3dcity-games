@@ -39,7 +39,7 @@ import type { Ears, Sfx } from '../sound';
 import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { money, T } from '../i18n';
-import { loadSkill, SkillTracker, slipOf, storeSkill, type SkillEvent } from './skill';
+import { loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
 /** A place opens seen from this high (m): about a kilometre of it, to show where you are. */
@@ -66,6 +66,8 @@ const SKID_S = 7;
 /** on a touch screen, the brake held in a turn this sharp (radians off the nose) at this speed (m/s) is a slide */
 const TOUCH_SLIDE_ERR = 0.5;
 const TOUCH_SLIDE_SPEED = 9;
+/** a touch slide under way holds down to this speed (m/s), however the car is turned */
+const TOUCH_SLIDE_HOLD = 3;
 /** the slow moment after a run's last delivery: how long (real seconds) and how slow */
 const SLOW_S = 0.9;
 const SLOW = 0.3;
@@ -297,6 +299,8 @@ export class Game {
   }
   delivered = 0;
   heat = 0;
+  /** the most stars the chase under way has reached: shaking it off is worth driving skill by them */
+  private heatTop = 0;
   job: Job | null = null;
   private pickups: Marker[] = [];
   private cam = { x: 0, y: 0, h: 90 };
@@ -394,6 +398,10 @@ export class Game {
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
+  /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
+  private startCar: Car | null = null;
+  private readonly startMesh = markerMesh('#ffd400');
+  markStart = false;
   /** seconds left inside a door (`goInside`): you and the door's ring are out of sight, and stand still */
   private insideS = 0;
   /** the way to `guide` as a marker, for the little map's line: made again when the guide changes */
@@ -443,6 +451,8 @@ export class Game {
   private slowT = 0;
   /** the car you drive was wrecked or went into water: one crash for the skill, however long it lasts */
   private skillDown = false;
+  /** a slide on a touch screen is under way (`steerMine`) */
+  private touchSlide = false;
   /** marks of tyres sliding on the road, fading */
   private readonly skids: Array<{ mesh: Mesh<PlaneGeometry, MeshBasicMaterial>; life: number }> = [];
   private skidNext = 0;
@@ -588,6 +598,8 @@ export class Game {
     this.mineRing.visible = false;
     this.visitMesh.visible = false;
     this.scene.add(this.visitMesh);
+    this.startMesh.visible = false;
+    this.scene.add(this.startMesh);
     this.routeLine.visible = false;
     this.camera.up.set(0, 0, -1);
     const geo = new SphereGeometry(0.6, 8, 6);
@@ -713,6 +725,7 @@ export class Game {
     const [hx, hy] = world.roads.heading(place);
     const car = this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
     car.driver = 'none';
+    this.startCar = car;
     const [px, py] = this.standBeside(place);
     this.me.x = px;
     this.me.y = py;
@@ -731,7 +744,13 @@ export class Game {
     this.onSquare('ready');
   }
 
+  /** Whether the camera has come down to you after arriving, so that what is beside you can be seen. */
+  get landed(): boolean {
+    return this.descent <= 0 && !this.rising;
+  }
+
   private clear(): void {
+    this.startCar = null;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -1003,6 +1022,8 @@ export class Game {
     const line = w.roads.lines[p.line];
     // on a one-way street, the way it goes
     if (line.oneway) p.dir = line.oneway;
+    // a tram on double track: on the track of its side of the road, so the way that track is run
+    if (kind === 'tram') p.dir = w.roads.railWay(p.line, p.s) || p.dir;
     // buses keep to the bigger streets
     if (kind === 'bus' && (line.kind === 'minor' || line.kind === 'motorway')) return null;
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
@@ -1080,15 +1101,21 @@ export class Game {
           }
         : (options, from) => {
             if (want !== 'drive') {
-              // trams and trains mostly carry straight on
-              if (from && Math.random() > 0.08) return null;
+              // a tram keeps to the track of its side on double track (`RoadNet.railMay`); a train goes anywhere
+              const may = (o: PathState) => want !== 'tram' || net.railMay(o);
+              // trams and trains mostly carry straight on; a tram on the wrong track leaves it at the first points
+              if (from && may(from) && Math.random() > 0.08) return null;
               // by the look ahead's own direction there, which on a bend is not the body's
               const [lx, ly] = net.heading(p);
               const dot = (o: PathState) => net.heading(o)[0] * lx + net.heading(o)[1] * ly;
-              const best = options.reduce((a, b) => (dot(b) > dot(a) ? b : a));
               // points lead off at a slant; where two lines only cross, there is no turning (45° at most);
               // at the end of a line, on unless the only way on leads back
-              return dot(best) > (from ? 0.7 : RAIL_ON) ? best : null;
+              const can = options.filter((o) => dot(o) > (from ? 0.7 : RAIL_ON));
+              const right = can.filter(may);
+              // at points only onto a track it may run along; at the end of a line, onto the wrong one too
+              // where the map leaves no other
+              const pool = right.length || from ? right : can;
+              return pool.length ? pool.reduce((a, b) => (dot(b) > dot(a) ? b : a)) : null;
             }
             const ahead = options.filter((o) => {
               const [hx, hy] = net.heading(o);
@@ -1133,11 +1160,24 @@ export class Game {
       }
       // at the end of a track a tram or train stops, waits a moment and sets off the other way
       if (want !== 'drive' && (tx - c.x) * fx + (ty - c.y) * fy < -2) {
+        // on double track a tram does not come back along the track it went out on: out of sight it goes
+        // (another sets off elsewhere); in sight it changes to the other track, where that is beside it
+        const here = c.kind === 'tram' && this.onRightTrack(c) ? net.nearestAlong(c.x, c.y, 8, 'tram', fx, fy) : null;
+        const other = here && net.otherTrack(here.line, here.s);
+        if (here && toMe > this.viewR) {
+          this.dropCar(c);
+          return;
+        }
+        if (other) {
+          [c.x, c.y] = net.point(other.line, other.s);
+          c.path = other;
+          c.rail = null;
+        }
         c.th = wrap(c.th + Math.PI);
         c.vx = 0;
         c.vy = 0;
         c.dwell = 2.5;
-        c.ahead = [p.line];
+        c.ahead = [other ? other.line : p.line];
       }
       const base = SPEED_LIMIT[net.lines[p.line].kind] ?? 8;
       limit = chase ? Math.min(31, base * 2.3) : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
@@ -1159,6 +1199,18 @@ export class Game {
       }
     }
     this.pilot(c, tx, ty, limit, !chase || follow, chase && !follow, dt);
+  }
+
+  /** Whether a tram is on double track, on the track of its side of the road and going the way that is run. */
+  private onRightTrack(c: Car): boolean {
+    const net = this.world.roads;
+    const fx = Math.cos(c.th);
+    const fy = Math.sin(c.th);
+    const n = net.nearestAlong(c.x, c.y, 8, 'tram', fx, fy);
+    const way = n ? net.railWay(n.line, n.s) : 0;
+    if (!n || !way) return false;
+    const [hx, hy] = net.heading({ line: n.line, s: n.s, dir: way });
+    return hx * fx + hy * fy > 0;
   }
 
   /**
@@ -1388,7 +1440,8 @@ export class Game {
           return ahead > 0 && ahead < (c.spec.len + o.spec.len) * 0.7;
         });
       // from where it stands, not from the point ahead it was steering for; only where there is track to go back on
-      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && headOn()));
+      // (the tram on the track of its own side stays; the one that came the wrong way along it goes back)
+      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && !this.onRightTrack(c) && headOn()));
       const back = turn ? this.attach(c.x, c.y, wrap(c.th + Math.PI), railsOf(c.kind) ?? 'train') : null;
       // a train turns round even where no track is found behind it, as it always did; a tram only onto track
       if (back || (turn && c.kind === 'train')) {
@@ -1765,12 +1818,17 @@ export class Game {
       const vf = c.forward;
       // a touch screen has no handbrake: the brake held in a hard turn at speed throws the car into a
       // slide instead of stopping it (the owner plays on an iPad, and drifts earn driving skill)
-      if (input.brake && vf > TOUCH_SLIDE_SPEED && Math.abs(err) > TOUCH_SLIDE_ERR) {
+      // once sliding it holds while the brake does, as the car swings round and its speed along it runs out,
+      // nearly until it points where the stick does: so a 180 can be done with the stick pointed back
+      const held = this.touchSlide && c.speed > TOUCH_SLIDE_HOLD && Math.abs(err) > TOUCH_SLIDE_ERR / 5;
+      if (input.brake && ((vf > TOUCH_SLIDE_SPEED && Math.abs(err) > TOUCH_SLIDE_ERR) || held)) {
+        this.touchSlide = true;
         k.handbrake = true;
         k.steer = clamp(err * 2.4, -1, 1);
         k.throttle = m;
         return;
       }
+      this.touchSlide = false;
       if (Math.abs(err) > 2.2 && vf < 4) {
         // pointing behind you: back up
         k.throttle = -m;
@@ -1842,8 +1900,10 @@ export class Game {
     if (this.heat <= 0) {
       this.caughtT = 0;
       this.soft = false;
+      this.heatTop = 0;
       return;
     }
+    if (!this.soft) this.heatTop = Math.max(this.heatTop, Math.ceil(this.heat));
     let seen = false;
     let close = false;
     for (const c of cops) {
@@ -1870,6 +1930,9 @@ export class Game {
         this.heat = 0;
         this.onToast(T.lostThem, 'good');
         this.emit({ kind: 'lost' });
+        // shaking off the police is driving skill too (the owner, 28 November)
+        this.skillBonus('escape', this.heatTop);
+        this.heatTop = 0;
       }
     }
     // more heat, more police
@@ -2026,6 +2089,9 @@ export class Game {
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
         this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed });
+        // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
+        // "certain missions with a perfect time")
+        if (!dented && j.clock0 && j.left >= PERFECT_LEFT * j.clock0) this.skillBonus('perfect', j.special ? 2 : j.kind === 'rush' ? 1.5 : 1);
         this.onSave();
         if (!r.over && r.done >= r.of) {
           r.over = true;
@@ -2294,7 +2360,8 @@ export class Game {
     // a mission's package: a little more time, for a drop-off that was not chosen to suit the clock
     const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
     // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
-    this.job = { to: marker, metres, left: isSpecial ? clock * (special!.clock ?? 1) + 20 : clock, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light };
+    const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
+    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;
@@ -2843,6 +2910,13 @@ export class Game {
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
     const v = this.visit;
+    // the car to get into, for someone who has never played: a ring that fits round it
+    const sc = this.startCar;
+    this.startMesh.visible = this.markStart && !!sc && !sc.gone && !this.car && this.cars.includes(sc);
+    if (sc && this.startMesh.visible) {
+      this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
+      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
+    }
     this.visitMesh.visible = !!v && this.insideS <= 0;
     if (v) {
       this.visitMesh.position.set(v.x, this.world.groundY(v.x, v.y) + 0.05, -v.y);
@@ -3309,6 +3383,12 @@ export class Game {
     const others: Array<[object, Car]> = [];
     if (me) for (const o of this.cars) if (o !== me && !o.gone && o.hp > 0 && (o.driver === 'ai' || o.driver === 'cop') && o.speed > 1.5 && Math.abs(o.x - me.x) < 20 && Math.abs(o.y - me.y) < 20) others.push([o, o]);
     this.skill.step(dt, me, others, (e) => this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null), crash);
+  }
+
+  /** Driving skill that comes on its own (`SkillTracker.bonus`): from the car you drive, or from you on foot. */
+  skillBonus(what: Bonus, times = 1): void {
+    const [x, y] = this.pos();
+    this.skill.bonus(what, (e) => this.onSkill(e, this.onScreen(x, y, 2)), times);
   }
 
   /** A delivery at the ring at (x, y): a burst of colour, the pay floating up, and after a run's last a slow moment. */

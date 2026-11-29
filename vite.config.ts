@@ -10,9 +10,17 @@ function previewStorage(): Plugin {
   return {
     name: 'preview-storage',
     transformIndexHtml() {
-      if (!name) return [];
+      if (!name) {
+        // the live game: takes along the progress a browser had on the old address (tools/carry-in.js)
+        const carry = readFileSync(new URL('./tools/carry-in.js', import.meta.url), 'utf8');
+        return [{ tag: 'script', children: carry, injectTo: 'head-prepend' }];
+      }
       const code = readFileSync(new URL('./tools/preview-storage.js', import.meta.url), 'utf8').replace('__PREVIEW__', JSON.stringify(name));
-      return [{ tag: 'script', children: code, injectTo: 'head-prepend' }];
+      return [
+        { tag: 'script', children: code, injectTo: 'head-prepend' },
+        // a preview is a copy of the game for checking a change: search engines leave it out
+        { tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head-prepend' },
+      ];
     },
   };
 }

@@ -4,6 +4,110 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The first minute: getting into the car (29 November 2026)
+
+- **Pull request #59 (`claude/first-minute-get-in`), going live on the owner's word of 29 November** ("put it up"; with the route, #57, and the trams, #58, all three by one Pages run). The tour's counts of 28–29
+  November lose half the new players between a city loaded and in a car (the numbers are the owner's, in the
+  handoff for this change: internal, not for anything public). The handoff offered two fixes; the owner:
+  "The player should still tap the get in button at the beginning and not start in the driver's seat". So
+  the second: step 1 leads with the button.
+- **What was wrong:** step 1 told the player to walk first, though the Get in button is there from the first
+  frame, and a player who walked could leave the car's reach, where the button goes and nothing said what to
+  do; the card showed, and was counted, during the 4.3 s the camera comes down from 1,100 m; nothing marked
+  which car was meant.
+- **Now:** the first card waits for the camera to land (`Game.landed`) and says one thing: "Tap **Get in**
+  to take the car beside you." / "Press E to get into the car beside you." (German too). While it is up the
+  starting car has a yellow ring round it (`Game.markStart`, `startMesh`) and the touch button pulses
+  (`#btn-action.pulse`). Out of the car's reach the card says how to walk back to "the car in the yellow
+  ring" (`tourWalkBack*`). The tour's later steps are as they were. A browser that has done the tour starts
+  as before: no ring, no pulse.
+- **The counts:** `'1'` as before, at the first frame of play. `'2'` only once in a car **and** landed.
+  `skip1`/`skip2`/`skip3` in place of `skip`; `left1` when the page is left while the first card is up (not
+  during the descent). Of `'1'`, then: `'2'` got in, `skip1` skipped, `left1` left looking at the card, the
+  rest left during the descent or sat there. **The migration `play_counts_tour_steps` is on the server**
+  (the owner's choice, "You apply it"; applied 29 November, 10:05 UTC, version 20261129100554:
+  `docs/supabase/play_counts_tour_steps.sql`, `count_play` and the table's comment only). Tried first inside
+  a transaction that was rolled back, as `anon`: `skip1`–`skip3`, `left1`, `skip` and `2` counted, `left2`
+  and `skip4` dropped, `chapter` still counted. `skip` stays allowed for pages loaded before.
+- **Whether more players get in is not known yet:** the known faults are fixed; the counts from the deploy
+  on will say. The owner asked whether to start in the driver's seat instead (the handoff's first fix); if
+  many still land and leave (`left1`, `skip1`), that is the next step, and the counting carries over.
+- **Tests:** `node tools/first-minute-test.mjs` (real tiles, Berlin, the page served as `3da.test` so that it
+  counts, every call to the live service answered 503 and written down): 390×844, 360×740, 844×390 by touch
+  and 1280×800 with keys, each in English and German, to the first delivery; at every step the card is on
+  the screen and over no button. Then skip and leave at the first step, and a coached browser's start.
+  Passes. Not run: a friend's challenge or party link, Where am I? and `tools/film.mjs`; the change is inside
+  `tour()`, which those do not reach as before (a party and Where am I? return before it in `begin()`,
+  `film.mjs` sets `3da-coached`), and the ring and pulse are off unless the first step shows.
+- **When it is live:** tell the owner the deploy run and the time, to compare a week of counts before and after.
+
+
+## Trams keep to the track of their side (29 November 2026)
+
+- **Pull request #58 (`claude/tram-right-track`), going live on the owner's word of 29 November** (it waited
+  for the owner's word; the route fix on `claude/route-one-way` is the other one, each its own pull request).
+  Two players (r/dresden): in Augsburg "Why is there left-hand traffic at the trams?", in Dresden "The tram
+  sometimes drives on the wrong side."
+- **What it was:** the map draws double track as two lines and says of neither which way it is run; a tram's
+  way was drawn by chance (`randomPlace`). Measured on `main`, 14 trams put on the tracks and run two
+  game-minutes: on the wrong track for 83 of 172 tram-seconds in Augsburg (Königsplatz), 143 of 190 in
+  Dresden (Postplatz), 147 of 371 in Melbourne (Swanston Street).
+- **What it is now:** every 8 m along a tram track, `RoadNet.railSides` looks for another tram track 2.2 to
+  7.5 m beside it, running within 20° of it; the track's way there is the one that has the other track on
+  the left (on the right where traffic keeps left, `keepsLeft`). Kept in `RoadLine.railWay`, apart from
+  `oneway`: nothing changes for cars or the police. A track beside it for under 48 m is a branch at points
+  and tells nothing; three tracks side by side tell nothing; single track stays both ways. 82 % of
+  Augsburg's tram track gets a way, 95 % of Dresden's and Melbourne's. The same measure now: **no
+  tram-second on the wrong track** in the three places.
+- **How trams use it** (`src/game/game.ts`): one sets off the way its track is run (`spawnTraffic`); at
+  points and line ends it takes only a track it may run along, and one on the wrong track leaves it at the
+  first points (the look ahead's `pick`); at the end of double track it does not come back along its own
+  track: out of sight it goes (another sets off elsewhere), in sight it changes to the other track beside
+  it, a jump of 3 m sideways while it stands (`otherTrack`); meeting head on, the one on the wrong track
+  turns back, the other stays. Trains are as they were.
+- **From the map's own tag:** `railway:preferred_direction` is read in `src/geo/osm.ts` (`railDir`) and wins
+  where given. The vector tiles the game plays on do not carry it, so in play it is the double track that
+  tells.
+- **Tests:** `tests/tramTrack.test.ts` (13); `node tools/tram-test.mjs` in a browser on real tiles (passes).
+  `tools/preview-steps.mjs` shows Dresden and Melbourne (it loads them itself). A still picture does not
+  show which way a tram runs: the notes count them, and it wants playing.
+- **Not done:** `light_rail` (the tiles give it no sub-kind of its own here; whatever comes as a wide track
+  is a train). dr0ps on the railway's many parallel tracks: nothing until he answers the owner.
+- **When it is live:** tell the owner the deploy run, so they can answer the players in their threads.
+## The route keeps to one-way streets (29 November 2026)
+
+- **Pull request #57 (`claude/route-one-way`), merged 29 November, going live on the owner's word** (it waited for
+  the owner's word). From a player in Dresden (dr0ps, r/dresden, after the one-way fix of 24 November): "the
+  route calculation still suggests one-way streets in the wrong direction". Since 26 November the police
+  follow a player they see going the wrong way, so the arrow led players into that.
+- **What it was:** the route's graph in `src/game/roads.ts` had every stretch both ways, and `field()` and
+  `route()` never looked at `oneway`. Measured in Dresden's centre (Wilsdruffer Straße, 24 places, 552
+  routes between them): **348 of 552 ran against a one-way street** somewhere.
+- **What it is now:** each edge along a line knows which way it is driven; against a one-way street it counts
+  as ten times its length and 5 km more (`wrongWay`), so a route keeps to the one-way streets wherever the map
+  has a way that does, and still exists where it has none. The same 552 routes: **none against a one-way
+  street**, nor any of 552 around the Hauptbahnhof; on average 897 m, before 695 m. `route().metres` is the
+  real length of the way shown, so a job's distance and clock follow the legal way. The player may still
+  drive any way.
+- **Within a junction it counts the same either way** (`IN_JUNCTION_M`, 12 m, at a route's start and end):
+  without it a car a metre past the corner it was to turn at, on a one-way street, was sent on to the next
+  one, and the game driving itself (`game.auto`) delivered nothing in eight minutes. With it, three runs of
+  eight game-minutes in Nuremberg: two deliveries each, and no "wrong way" warning (on `main`: two
+  deliveries, two warnings and the police after it).
+- **A choice, for the owner to know:** the proposal had 300 m in place of the 5 km. With it 6 of the 552
+  routes still ran against a one-way street (a way round more than about 350 m longer lost), which is what
+  the player would see as "still wrong". The price of 5 km: a place more than 12 m behind the car on a
+  one-way street is shown round the block (on Wilsdruffer Straße, 60 m behind the car: 1240 m by road, there
+  being few places to turn across the tram tracks). On foot the same route is shown.
+- **Tests:** `tests/roads.test.ts`, "routes and one-way streets" (round the block; the goal behind the car
+  on the same stretch; no legal way; two carriageways); `node tools/route-test.mjs` in a browser on Dresden's
+  real tiles (passes). `tools/preview-steps.mjs` shows it on Wilsdruffer Straße (it loads Dresden itself, the
+  place search answered by the test).
+- **Next, from the same players:** trams keep to the right-hand track on double track (Augsburg, Dresden): a
+  tram's direction is drawn by chance in `randomPlace`. Not started. And dr0ps on the railway's many parallel
+  tracks: nothing to do until he answers the owner's question.
+- **When it is live:** tell the owner the deploy run, so they can answer the player in the thread.
+
 ## Right now (28 November 2026, afternoon)
 
 - **Live: the first minute for new players** ("Keep part 3 and put it live", 28 November; pull request #47,
@@ -76,9 +180,13 @@ were put to the owner, and their answers are in `docs/brainstorm-story.md`, sect
   delivery" driving skill that `main` has since (it goes by time left on a clock, and the car delivery has
   none). The owner's "If it goes in the own garage no" was read as: nothing for a car going into the
   player's own garage. Also: whether the job's level and what is for sale should be local too.
-- **`main` has moved on by 15 commits** since `9428b84` (the move to mindmacher.com/3da, the upload by curl,
-  more driving skill). A trial merge on 29 November met only in `HANDOFF.md`. Not merged yet: that is step 1
-  of "On the owner's word to put it live" below.
+- **`main` is merged in as of `39e550d`** (29 November: the move to mindmacher.com/3da, the upload by curl,
+  more driving skill, the route on one-way streets, the trams, getting into the car in the first minute). It
+  had to be: **while a pull request conflicts with `main`, GitHub starts neither the preview build nor the
+  preview check for a push** (only "Check game and engines" ran for `5e706c1`, and the play link stayed at
+  `9cb1c8f`). The two met only in `HANDOFF.md`, both kept. On the merged state: `tsc` clean, 469 unit
+  tests, `npm run build`. The browser tests were not run here after this merge; GitHub's preview check plays
+  the garage's scenes. They are all owed again before it goes live (step 3 below).
 - **Left as it is, known:** taking a kept car out where there is no room first takes away the one left
   elsewhere, then says "no room" (nothing is lost). When a city is left for another in the middle of a car
   delivery, the job goes without a line said.
@@ -166,6 +274,15 @@ Written by the session that built it, on the owner's "Handoff". **This note is o
     car's forms (`CAR`, `SPECIAL` in `de.ts`). A text has to fit a 390 px phone on one line where the
     screen gives it one: "Car, no dent · 650 m · $215" and "Convertible" were shortened for that.
   - The link named `node_modules`: see below. `.gitignore` covers it now.
+
+## Driving skill, more ways to earn it (28 November 2026, afternoon)
+
+- **In a pull request, not live.** Driving skill went live in the afternoon (PR 41). After playing it the owner:
+  "The points go back and forth with the driving. We need to get more additional points, successfully escaped
+  the police. 180? Certain missions with a perfect time… beating the friend's challenge". Added a 180 (a move in
+  the combo; the handbrake now swings the car round), and bonuses for shaking off the police, a perfect delivery
+  and beating a friend's challenge. README, "Driving skill". Asked the owner whether a crash should still cost
+  points or only lose the combo.
 
 ## Earlier the same day (28 November 2026, morning)
 
@@ -773,6 +890,17 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   an invite button to the menu (a plain link, nothing counted), once a handful of players come back daily
   (`back` in `play_counts`), or to ask players about an idea (such as building on top of a building), or
   once the YouTube channel has commenting viewers.
+- **Move to https://mindmacher.com/3da/: built, not yet live (owner chose it on 28 November 2026).**
+  `pages.yml` uploads the build to Hostinger by FTP (secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`; the
+  owner sets them on an iPad: an account limited to `public_html/3da`, or the site's main login, in which case
+  the workflow finds `public_html/3da` and writes only there, and stops if it can't tell), then replaces the github.io root with
+  `tools/site/forwarder.html`, which carries the browser's `3da-*` keys and `drive-it-3d` in the link's `#`
+  (`!carry:` + base64url JSON). `tools/carry-in.js` (put into every non-preview build by `vite.config.ts`) writes
+  them only when the new address has no `drive-it-3d` or `3da-save-code` yet. Previews stay on github.io and get
+  `noindex`. Canonical, og:url, og:image, JSON-LD (VideoGame) and `sitemap.xml` name the new address; robots.txt
+  would have to sit at mindmacher.com's root, which the FTP account can't reach, and isn't needed. The YouTube
+  link becomes `https://mindmacher.com/3da/?ref=youtube`: the plain /3da/ is the game now, so old video links
+  count by referrer only. Still to do: a page per city, a German address, Search Console (owner).
 - **Planned: move the game's home to https://mindmacher.com/3da/ (owner, 16 November 2026), then SEO.**
   Today that address is only a forwarder to github.io, tagged `?ref=youtube`, with `noindex`
   (`docs/mindmacher/3da/index.html`; the site is Hostinger shared hosting). Checked: the build uses a

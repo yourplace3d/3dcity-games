@@ -921,8 +921,8 @@ function firstLook(): void {
 /** The tour's steps: what to say (keys, touch) and what the player must have done to move on. */
 const TOUR: Array<{ keys: string; touch: string; done: (h: Hud) => boolean }> = [
   {
-    keys: T.tourWalkKeys,
-    touch: T.tourWalkTouch,
+    keys: T.tourGetInKeys,
+    touch: T.tourGetInTouch,
     done: (h) => h.carHp !== null,
   },
   {
@@ -950,8 +950,15 @@ let noTarget = 0;
 /** the tour's steps shown on this page, each counted once (it goes back from 3 to 2 when a package runs out) */
 const toured = new Set<number>();
 
+/** The tour's first step is on the screen: the starting car is ringed and the Get in button pulses. */
+function firstStep(on: boolean): void {
+  if (game) game.markStart = on;
+  $('btn-action').classList.toggle('pulse', on);
+}
+
 function endTour(): void {
   step = -1;
+  firstStep(false);
   $('coach').hidden = true;
   try {
     localStorage.setItem(COACHED, '1');
@@ -962,6 +969,17 @@ function endTour(): void {
 
 function tour(h: Hud, dt: number): void {
   if (step < 0) return;
+  // a city loaded: counted at the first frame of play, as it always was
+  if (!toured.has(0)) {
+    toured.add(0);
+    if (!BAKED) countPlay('tour', '1');
+  }
+  // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
+  // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
+  if (step === 0 && !game?.landed) {
+    $('coach').hidden = true;
+    return;
+  }
   while (step < TOUR.length - 1 && TOUR[step].done(h)) {
     // the package ran out of time: back to fetching one
     if (step === 2 && h.run?.n === 1) {
@@ -988,16 +1006,30 @@ function tour(h: Hud, dt: number): void {
   }
   put('coach-n', T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
+  firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
   const onFoot = h.carHp === null && step > 0 && !last;
-  put('coach-text', onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? TOUR[step].touch : TOUR[step].keys);
+  // walked off from the car at the first step, out of its reach (the Get in button is gone): how to walk back
+  const away = step === 0 && h.carHp === null && h.hint !== T.hintGetIn && h.hint !== T.hintTakeCar;
+  const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? TOUR[step].touch : TOUR[step].keys;
+  put('coach-text', text);
   put('coach-skip', last ? T.gotIt : T.skipTour);
 }
 $('coach-skip').addEventListener('click', () => {
   // the last step's button says "Got it": that is the end of the tour, not a skip
-  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', 'skip');
+  // (with the step it happened at: 'skip1' before getting in, 'skip2' before a package, 'skip3' before the delivery)
+  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', `skip${step + 1}`);
   endTour();
 });
+// the page left while the first step's card was up: someone who landed and did not get into the car
+let leftCounted = false;
+function leftAtFirstStep(): void {
+  if (leftCounted || BAKED || step !== 0 || $('coach').hidden) return;
+  leftCounted = true;
+  countPlay('tour', 'left1');
+}
+addEventListener('pagehide', leftAtFirstStep);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leftAtFirstStep());
 
 /** "52.5, 13.4" typed straight in. */
 function parseLatLon(q: string): LngLat | null {
@@ -1055,11 +1087,30 @@ function drawBoard(): void {
   }
 }
 
+/** A run beats the one sent: a higher score, or the same in less time. */
+function beats(run: Score, sent: Challenge): boolean {
+  return run.score > sent.score || (run.score === sent.score && run.seconds < sent.seconds);
+}
+
+/** The first time this run sent has been beaten here: kept, so playing the same link again pays no more skill. */
+function firstWin(code: string): boolean {
+  const KEY = '3da-beaten';
+  try {
+    const had = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown;
+    const list = Array.isArray(had) ? had.filter((c): c is string => typeof c === 'string') : [];
+    if (list.includes(code)) return false;
+    localStorage.setItem(KEY, JSON.stringify([...list, code].slice(-100)));
+  } catch {
+    /* no storage: it pays this once anyway */
+  }
+  return true;
+}
+
 /** Show the scoreboard over whatever is on screen; with a run that has just ended, its result too. */
 function showBoard(run: Score | null): void {
   fresh = run;
   $('result-home').hidden = true;
-  const won = !!run && !!rival && (run.score > rival.score || (run.score === rival.score && run.seconds < rival.seconds));
+  const won = !!run && !!rival && beats(run, rival);
   const them = rival?.name || T.runSent;
   $('result-title').textContent = !run ? T.scoreboard : !rival ? T.runComplete : won ? T.runBeat(rival.name) : T.runBehind(them);
   $('result-run').hidden = !run;
@@ -1110,6 +1161,8 @@ function runEnded(score: number, seconds: number): void {
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
   if (!BAKED) countPlay('run');
+  // beating a friend's run is driving skill too (the owner, 28 November), once for each run sent
+  if (rival && beats(run, rival) && firstWin(packChallenge(rival))) game?.skillBonus('rival');
   // Save the completed run now, but let the final delivery's message be read. A new
   // run or a city/menu change during that delay must not receive the old result.
   const showResult = (): void => {
@@ -1341,6 +1394,16 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
     if (e.combo > 1) pop(T.skillBanked(e.points), [near[0], near[1] + 0.12], 'big');
     if (e.levelUp !== null) levelUp(e.levelUp);
     changed();
+  } else if (e.kind === 'bonus') {
+    // below the car when a level comes with it, clear of the banner across the middle
+    pop(`+${e.points} ${T.skillBonus[e.what]}`, [near[0], near[1] + (e.levelUp !== null ? -0.22 : 0.12)], 'big');
+    sound.play(e.levelUp !== null ? 'level' : 'bank');
+    const s = $('skill');
+    s.classList.remove('bump');
+    void s.offsetWidth;
+    s.classList.add('bump');
+    if (e.levelUp !== null) levelUp(e.levelUp);
+    changed();
   } else if (e.kind === 'lost') {
     pop(T.skillChainLost, near, 'bad');
     sound.play('chainLost');
@@ -1411,10 +1474,16 @@ function drawSkill(box: HTMLElement): void {
   const counts = document.createElement('p');
   counts.className = 'small';
   counts.textContent = T.skillCounts(s?.near ?? 0, s?.drift ?? 0, s?.bestChain ?? 0, s?.bestCombo ?? 0);
+  const more = document.createElement('p');
+  more.className = 'small';
+  more.textContent = T.skillMore(s?.spin ?? 0, s?.escape ?? 0, s?.perfect ?? 0, s?.rival ?? 0);
   const how = document.createElement('p');
   how.className = 'small';
   how.textContent = T.skillHow;
-  box.append(head, meter, to, counts, how);
+  const bonus = document.createElement('p');
+  bonus.className = 'small';
+  bonus.textContent = T.skillBonusHow;
+  box.append(head, meter, to, counts, more, how, bonus);
 }
 
 const TURN_VIEW = '3da-turnview';

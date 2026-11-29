@@ -93,6 +93,25 @@ describe('a city', () => {
     expect(cityOf(g, MUC[0] + 0.01, MUC[1])).toEqual(MUC);
   });
 
+  it('is local: a garage between two cities shows the nearer one’s cars, whichever was parked in first', () => {
+    // Neumarkt is a city of its own, 25 to 50 km from Nuremberg; BETWEEN is within reach of both, nearer Neumarkt
+    const NEU: [number, number] = [49.2803, 11.4628];
+    const BETWEEN: [number, number] = [49.3206, 11.3531];
+    expect(kmBetween(...NUE, ...NEU)).toBeGreaterThan(CITY_KM);
+    expect(kmBetween(...NUE, ...BETWEEN)).toBeLessThan(CITY_KM);
+    expect(kmBetween(...NEU, ...BETWEEN)).toBeLessThan(kmBetween(...NUE, ...BETWEEN));
+    // a car in Nuremberg and a van in Neumarkt, parked in either order
+    for (const nurembergFirst of [true, false]) {
+      let g = nurembergFirst ? parked(none(), [red], NUE) : parked(none(), [van], NEU);
+      g = nurembergFirst ? parked(g, [van], NEU) : parked(g, [red], NUE);
+      expect(cityOf(g, BETWEEN[0], BETWEEN[1])).toEqual(NEU);
+      expect(carsAt(g, BETWEEN[0], BETWEEN[1]).map((c) => c.kind)).toEqual(['van']);
+      // and each city's own garage shows its own car alone
+      expect(carsAt(g, NUE[0], NUE[1]).map((c) => c.kind)).toEqual(['sedan']);
+      expect(carsAt(g, NEU[0], NEU[1]).map((c) => c.kind)).toEqual(['van']);
+    }
+  });
+
   it('with no car yet is the garage’s own place', () => {
     expect(cityOf(none(), NUE2[0], NUE2[1])).toEqual(NUE2);
   });

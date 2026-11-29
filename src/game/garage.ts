@@ -19,6 +19,10 @@
  * A city is what lies within `CITY_KM` of the garage where the first car there was parked: that place is
  * kept with each car of the city, so a city never splits or grows as cars come and go.
  *
+ * Garages are local (the owner, 29 November: "if you load another city and you own a garage there.
+ * There's no car in it if you didn't put one actively"): a car is at the garages of the city it was parked
+ * in and nowhere else, and a garage in a city where nothing was parked is empty.
+ *
  * Kept in the browser under `3da-garage`, so saving online carries it along.
  */
 
@@ -128,12 +132,21 @@ export function storeGarage(g: Garage): void {
 }
 
 /**
- * The city a garage at this place belongs to, as the place its cars are kept under: that of the first car
- * kept within `CITY_KM`, or, where none is, the garage's own place.
+ * The city a garage at this place belongs to, as the place its cars are kept under: the nearest city with
+ * a car kept within `CITY_KM`, or, where none is, the garage's own place.
+ *
+ * The nearest, not the first parked (the owner, 29 November: "keep the garages local"): two cities of the
+ * player's can lie 25 to 50 km apart, and a garage between them shows the cars of the one it is nearer to,
+ * whichever was parked in first.
  */
 export function cityOf(g: Garage, lat: number, lon: number): [number, number] {
-  const first = g.cars.find((c) => kmBetween(c.lat, c.lon, lat, lon) <= CITY_KM);
-  return first ? [first.lat, first.lon] : [lat, lon];
+  let best: KeptCar | null = null;
+  let bestKm = Infinity;
+  for (const c of g.cars) {
+    const km = kmBetween(c.lat, c.lon, lat, lon);
+    if (km <= CITY_KM && km < bestKm) [best, bestKm] = [c, km];
+  }
+  return best ? [best.lat, best.lon] : [lat, lon];
 }
 
 /** The cars kept in the city of a garage at this place, in the order they were parked. */

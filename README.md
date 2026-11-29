@@ -85,6 +85,9 @@ the streets, buildings, water and hills come from the same map squares as
   is made up, with a dashed ring. Stop beside one in any car you got hold of and park it: it is yours from
   then on. A city's garages have three spots between them, the same three at whichever of them you drive to.
   A kept car can be taken out at any garage of its city: it stands on the street there and you sit in it.
+  **Garages are local:** a car is at the garages of the city it was parked in and nowhere else, so a garage
+  in another city is empty until a car is parked there (a city is 25 km around the garage where its first
+  car was parked; between two of your cities, a garage shows the nearer one's cars).
   Nothing has to be parked back: left anywhere, or wrecked, it is at the garage again. A kept car can be
   sold, at the second press, which frees its spot; it pays little ($100 to $200), so that taking cars to
   sell them never pays as well as a job. A police car is not sold: it can only be given up, for nothing. A

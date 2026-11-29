@@ -168,6 +168,8 @@ try {
   await page.evaluate(() => (window.at = 0));
 
   console.log('A car driven up to your garage: parked, and kept');
+  // the panel is drawn anew with the game's next step: the owner's, with the garage's job in it
+  await page.waitForFunction(() => !!document.querySelector('#forsale > button.care'), null, { timeout: 60000 });
   p = await panel(0);
   assert.deepEqual(p.lines, ['Your garage. Park a car here and it is yours: 3 spots, $100 a day for each car.']);
   assert.deepEqual(p.buttons, [`Park this ${word(first.kind)} here`]);
@@ -363,6 +365,7 @@ try {
   assert.equal(await page.evaluate(() => game.cash), 400);
   assert.equal((await owned()).length, 2, 'a garage in each city');
   await page.evaluate(() => (window.at = 0));
+  await page.waitForFunction(() => !!document.querySelector('#forsale > button.care'), null, { timeout: 60000 });
   p = await panel(0);
   assert.deepEqual(p.lines, ['Your garage. Park a car here and it is yours: 3 spots, $100 a day for each car.']);
   assert.deepEqual(p.rows, [], 'no car in it that was not put there');

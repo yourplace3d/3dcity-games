@@ -148,7 +148,21 @@ try {
   assert.equal(await page.evaluate(() => game.find), null, 'the search is over');
   assert.ok((await page.evaluate(() => game.cash)) >= cash + 150, 'it paid');
   // the garage it was brought to is offered on a card; this player has far too little for it
-  await page.waitForFunction(() => !document.querySelector('#mission').hidden && document.querySelector('#mission-title').textContent === 'This garage is for sale', null, { timeout: 120000 });
+  try {
+    await page.waitForFunction(() => !document.querySelector('#mission').hidden && document.querySelector('#mission-title').textContent === 'This garage is for sale', null, { timeout: 120000 });
+  } catch (err) {
+    // not offered: where things stand, for whoever reads the failure
+    console.log(
+      '  no offer:',
+      JSON.stringify(
+        await page.evaluate(() => {
+          const [px, py] = game.pos();
+          return { offer: garage.offer, dueIn: Math.round(garage.offerAt - performance.now()), held: game.held, owned: garage.owned().length, spots: garage.spots.length, nearest: Math.round(Math.min(...garage.spots.map((s) => Math.hypot(s.rx - px, s.ry - py)))), mission: !document.querySelector('#mission').hidden, title: document.querySelector('#mission-title').textContent, said: [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent) };
+        }),
+      ),
+    );
+    throw err;
+  }
   assert.equal(await page.locator('#mission-kicker').textContent(), 'Garage');
   const have = await page.evaluate(() => game.cash);
   const dollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;

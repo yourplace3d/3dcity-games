@@ -107,9 +107,13 @@ export class GarageUi {
   private caring: SpecialId | null = null;
   /** customers' cars that were not handed over: they stay on the street, and are not for keeping */
   private readonly customers = new WeakSet<Car>();
-  /** the garage to offer on a card, once the pay for the car found has been read (s) */
-  private offer: Spot | null = null;
-  private offerT = 0;
+  /**
+   * the garage to offer on a card, once the pay for the car found has been read: kept as a place on the
+   * earth, so a new part of town loaded in between does not lose it, and timed by the clock (ms), not by the
+   * game's steps, so a slow device does not wait longer
+   */
+  private offer: { lat: number; lon: number } | null = null;
+  private offerAt = 0;
   /** seconds until the day's fee is looked at again on the way through town */
   private feeT = 3;
   /** the day the player was told that the fee is not paid */
@@ -159,7 +163,7 @@ export class GarageUi {
     const world = this.host.game.world;
     if (world && world !== this.world) this.enter(world);
     this.arrive(dt);
-    this.offering(dt);
+    this.offering();
     this.look();
   }
 
@@ -168,7 +172,6 @@ export class GarageUi {
     this.world = world;
     this.shown = '';
     this.spots = [];
-    this.offer = null;
     this.place();
   }
 
@@ -250,17 +253,15 @@ export class GarageUi {
     const [px, py] = this.host.game.pos();
     const spot = this.spots.find((b) => Math.hypot(b.rx - px, b.ry - py) < OFFER_M) ?? null;
     if (!spot || ownAt(this.garage, spot.lat, spot.lon)) return;
-    this.offer = spot;
-    this.offerT = OFFER_AFTER_S;
+    this.offer = { lat: spot.lat, lon: spot.lon };
+    this.offerAt = performance.now() + OFFER_AFTER_S * 1000;
   }
 
-  private offering(dt: number): void {
-    if (!this.offer || this.host.quiet?.() || this.host.blocked?.() || this.host.game.held) return;
-    this.offerT -= dt;
-    if (this.offerT > 0) return;
-    const spot = this.offer;
+  private offering(): void {
+    if (!this.offer || performance.now() < this.offerAt || this.host.quiet?.() || this.host.blocked?.() || this.host.game.held) return;
+    const at = this.offer;
     this.offer = null;
-    this.offerBuy(spot);
+    this.offerBuy(at);
   }
 
   /**
@@ -268,7 +269,7 @@ export class GarageUi {
    * money, says that its jobs cannot be taken, and that it will be offered again: the same card, the next
    * time a car is brought here, and from the panel beside it.
    */
-  private offerBuy(spot: Spot): void {
+  private offerBuy(spot: { lat: number; lon: number }): void {
     const card = this.host.card;
     if (!card || ownAt(this.garage, spot.lat, spot.lon)) return;
     const have = this.budget();
@@ -286,8 +287,8 @@ export class GarageUi {
     );
   }
 
-  /** Buy the garage at this spot: the player's one garage of this city from now on. */
-  private buyGarage(spot: Spot): boolean {
+  /** Buy the garage at this place: the player's one garage of this city from now on. */
+  private buyGarage(spot: { lat: number; lon: number }): boolean {
     const r = buyGarage(this.garage, spot.lat, spot.lon, Date.now());
     if (!r || this.budget() < GARAGE_PRICE || !this.spend(GARAGE_PRICE)) return false;
     this.keep(r.garage);

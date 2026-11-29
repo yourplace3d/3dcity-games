@@ -80,6 +80,8 @@ describe('tunnels for cars on the network', () => {
     expect(drive(t, car(200, -50, 0, 12), 8).some(Boolean)).toBe(false);
     expect(drive(t, car(150, 50, 0, -12), 4).some(Boolean)).toBe(false);
     expect(drive(t, car(104, 0, -5), 3).some(Boolean)).toBe(false);
+    // a street going on past the mouth: a car crossing it at a slant, a little into the tunnel's way
+    expect(drive(t, car(98, -8, 4, 12), 1.5).some(Boolean)).toBe(false);
   });
 
   it('leave out a tunnel that leads nowhere, as a ramp down into a car park', () => {

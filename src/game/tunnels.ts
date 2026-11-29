@@ -22,6 +22,8 @@ export const PORTAL_M = 12;
  * in a town the map often has a house right over the portal, whose wall would stop the car at the mouth.
  */
 const IN_M = 4;
+/** How straight a car must be going in to be taken in: the cosine of the angle to the tunnel's way (about 35°). */
+const IN_COS = 0.82;
 /** How far out past a portal a car is still in the tunnel's mouth (m): more than `IN_M`, so it doesn't flicker. */
 const OUT_M = 5;
 
@@ -90,8 +92,12 @@ export class Tunnels {
       const side = (c.x - p.x) * p.hy - (c.y - p.y) * p.hx;
       const room = Math.max(0.6, p.half - c.r);
       if (!c.under) {
-        // in at a portal: on the road, at its mouth, and going in
-        if (along > -IN_M && along < PORTAL_M && Math.abs(side) <= room + 0.5 && c.vx * p.hx + c.vy * p.hy > 0.3) c.under = true;
+        // in at a portal: on the road, at its mouth, and going in, nearly straight. A portal often lies
+        // at a junction, with the street going on past its mouth: a car driving along that street, or
+        // turning across the mouth, stays up on the street (in Monaco one was caught sideways in the mouth
+        // and stuck there between the walls, 29 November).
+        const v = Math.hypot(c.vx, c.vy);
+        if (along > -IN_M && along < PORTAL_M && Math.abs(side) <= room + 0.5 && v > 0.3 && c.vx * p.hx + c.vy * p.hy > IN_COS * v) c.under = true;
         return;
       }
       if (along < 0) {

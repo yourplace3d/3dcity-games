@@ -56,9 +56,12 @@ async function visit(page, name, size, out, note) {
     // the longest tunnel with a portal well inside the square
     portals.sort((a, b) => b.len - a.len);
     window.__portal = portals[0] ?? null;
-    return { tunnels: all.length, metres: Math.round(all.reduce((a, o) => a + o.l.len, 0)), portals: portals.length, longest: Math.round(portals[0]?.len ?? 0) };
+    // portals whose mouth lies in from the line's end, past a junction (`RoadLine.mouth`)
+    const moved = all.flatMap((o) => [0, 1].filter((e) => o.l.portal[e] && o.l.mouth[e] > 0).map((e) => Math.round(o.l.mouth[e])));
+    return { tunnels: all.length, metres: Math.round(all.reduce((a, o) => a + o.l.len, 0)), portals: portals.length, longest: Math.round(portals[0]?.len ?? 0), moved };
   });
   note(`${name}: ${found.tunnels} tunnel pieces, ${found.metres} m in all, ${found.portals} portals in the square; driving the longest (${found.longest} m)`);
+  note(`${name}: ${found.moved.length} mouths past a junction, by ${found.moved.join(', ') || '-'} m`);
   if (!found.portals) {
     await shot('none');
     return;

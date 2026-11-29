@@ -68,6 +68,13 @@ export interface RoadLine {
   tunnel: boolean;
   /** for a tunnel, whether each end is a portal: where it comes out into the open (not a joint with more tunnel) */
   portal: [boolean, boolean];
+  /**
+   * For a tunnel, how far in from each end its mouth really is (m). The map often starts a tunnel at
+   * the junction before it, so the first metres lie out in the open with a street crossing them (in
+   * Monaco the mouth was drawn over the whole crossing, 29 November); the mouth is where the tunnel
+   * is clear of the streets around.
+   */
+  mouth: [number, number];
   /** lines met at the start and at the end */
   ends: [Conn[], Conn[]];
   /** other lines that begin or end somewhere along this one */
@@ -134,7 +141,7 @@ export class RoadNet {
       const len = cum[pts.length - 1];
       if (len < 2) continue;
       const id = this.lines.length;
-      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], ends: [[], []], joins: [] });
+      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], mouth: [0, 0], ends: [[], []], joins: [] });
       for (let i = 0; i < pts.length - 1; i++) {
         const seg = this.segLine.length;
         this.segLine.push(id);
@@ -366,11 +373,43 @@ export class RoadNet {
     this.lines.forEach((l, i) => {
       if (!l.tunnel) return;
       const w = ways.get(find(i))!;
-      if (w.portals >= 1 && w.portals + w.edges >= 2) return;
+      if (w.portals >= 1 && w.portals + w.edges >= 2) {
+        for (const e of [0, 1] as const) if (l.portal[e]) l.mouth[e] = this.mouthAt(i, e);
+        return;
+      }
       l.drive = false;
       l.traffic = false;
       l.portal = [false, false];
     });
+  }
+
+  /**
+   * How far in from one end of a tunnel its mouth is: the first metre clear of every street in the
+   * open but the one the tunnel goes on as, out of its portal.
+   */
+  private mouthAt(id: number, end: 0 | 1): number {
+    const l = this.lines[id];
+    const [ix, iy] = this.heading({ line: id, s: end ? l.len : 0, dir: end ? -1 : 1 });
+    // the road the tunnel goes on as: met end to end, running on out the way the tunnel comes
+    const on = new Set<number>();
+    for (const c of l.ends[end]) {
+      const o = this.lines[c.line];
+      if (c.s > 3 && c.s < o.len - 3) continue;
+      const [ox, oy] = this.heading({ line: c.line, s: c.s < 3 ? 0 : o.len, dir: c.s < 3 ? 1 : -1 });
+      if (ox * ix + oy * iy < -0.7) on.add(c.line);
+    }
+    const most = Math.min(40, l.len / 2);
+    for (let k = 0; k <= most; k++) {
+      const [x, y] = this.point(id, end ? l.len - k : k);
+      let clear = true;
+      this.each(x, y, 25, (line, i) => {
+        const o = this.lines[line];
+        if (!clear || line === id || o.tunnel || !o.drive || on.has(line)) return;
+        if (this.project(line, i, x, y).d < o.w / 2 + l.w / 2 + 0.5) clear = false;
+      });
+      if (clear) return k;
+    }
+    return 0;
   }
 
   /** Mark railway and tram track whose whole connected stretch is too short to run on (`TRAIN_MIN_M`). */

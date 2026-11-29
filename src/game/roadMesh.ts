@@ -294,12 +294,25 @@ export async function buildRoadMeshes(
       // one that leads nowhere the game can go (`RoadNet.markTunnels`) isn't drawn
       if (!l.drive) continue;
       const edge = Math.max(l.w / 2, 3) + 0.6;
-      for (const d of dashes(l, 3, 2.5)) for (const side of [-1, 1]) tunnelEdge.add(beside(d, edge * side), 0.5, 0.1, groundY);
+      // from mouth to mouth: the metres before a mouth lie in the open, drawn as the street they are
+      const [m0, m1] = [l.portal[0] ? l.mouth[0] : 0, l.portal[1] ? l.mouth[1] : 0];
+      for (let s0 = m0 + 1.25; s0 + 3 < l.len - m1; s0 += 5.5) for (const side of [-1, 1]) tunnelEdge.add(beside([at(l, s0), at(l, s0 + 3)], edge * side), 0.5, 0.1, groundY);
       for (const e of [0, 1] as const) {
+        if (m0 > 0 || m1 > 0) {
+          const open: Pt[] = [];
+          const [a, b] = e ? [l.len - m1, l.len] : [0, m0];
+          if (b - a > 0.5) {
+            for (let k = 0; k <= 4; k++) open.push(at(l, a + ((b - a) * k) / 4));
+            kerb.add(open, l.w + 4, 0.07, groundY);
+            fill.add(open, l.w, 0.12, groundY);
+          }
+        }
         if (!l.portal[e]) continue;
-        const reach = Math.min(PORTAL_M * 0.75, l.len);
+        const from = e ? l.len - m1 : m0;
+        const reach = Math.min(PORTAL_M * 0.75, l.len - m0 - m1);
+        if (reach < 1) continue;
         const pts: Pt[] = [];
-        for (let k = 0; k <= 6; k++) pts.push(at(l, e ? l.len - (reach * k) / 6 : (reach * k) / 6));
+        for (let k = 0; k <= 6; k++) pts.push(at(l, e ? from - (reach * k) / 6 : from + (reach * k) / 6));
         mouth.add(pts, edge * 2, 0.13, groundY);
         // across the portal, a little wider than the mouth
         const [ax, ay] = pts[0];

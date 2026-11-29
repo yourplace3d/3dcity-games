@@ -84,6 +84,23 @@ describe('tunnels for cars on the network', () => {
     expect(drive(t, car(98, -8, 4, 12), 1.5).some(Boolean)).toBe(false);
   });
 
+  it('find the mouth past the junction where the map starts a tunnel', () => {
+    expect(town().lines[1].mouth).toEqual([0, 0]);
+    // the tunnel starts in the middle of a crossing (Monaco): its mouth is clear of the street across
+    const net = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [300, 0]], true), road([[300, 0], [400, 0]]), road([[100, -50], [100, 0]]), road([[100, 50], [100, 0]])], 750);
+    const [m0, m1] = net.lines[1].mouth;
+    expect(m0).toBeGreaterThanOrEqual(11);
+    expect(m0).toBeLessThanOrEqual(13);
+    expect(m1).toBe(0);
+    // a car crossing the junction along the street stays up on it; one going in is taken in at the mouth
+    const t = new Tunnels(net);
+    expect(drive(t, car(100, -40, 0, 12), 7).some(Boolean)).toBe(false);
+    const c = car(80, 0, 12);
+    const seen = drive(t, c, 3);
+    const inAt = 80 + 12 * 0.02 * (seen.indexOf(true) + 1);
+    expect(inAt).toBeGreaterThan(m0 + 100 - 5);
+  });
+
   it('leave out a tunnel that leads nowhere, as a ramp down into a car park', () => {
     const net = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [130, 0], [130, 20]], true)], 750);
     expect(net.lines[1].drive).toBe(false);

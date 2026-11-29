@@ -59,8 +59,10 @@ export class Tunnels {
       if (!l.tunnel || !l.drive) return;
       for (const e of [0, 1] as const) {
         if (!l.portal[e]) continue;
-        const [x, y] = net.point(i, e ? l.len : 0);
-        const [hx, hy] = net.heading({ line: i, s: e ? l.len : 0, dir: e ? -1 : 1 });
+        // at its mouth, which may lie a little in from the line's end (`RoadLine.mouth`)
+        const at = e ? l.len - l.mouth[1] : l.mouth[0];
+        const [x, y] = net.point(i, at);
+        const [hx, hy] = net.heading({ line: i, s: at, dir: e ? -1 : 1 });
         this.portals.push({ x, y, hx, hy, half: wide(l.w) });
       }
     });

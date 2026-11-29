@@ -1322,7 +1322,7 @@ function paint(h: Hud): void {
   } else if (h.job) {
     $('job').classList.toggle('late', !h.job.care && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.gem) put('job', `${T.gemLine(h.job.gem.got, h.job.gem.near)} · ${fmtM(h.job.metres)}`);
+    if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${fmtM(h.job.metres)}`);
     else if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
     else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
     else {

@@ -1605,3 +1605,40 @@ Six things were put to the owner. Their answers, in their words:
 
 **Open:** which of the three cars for sale a delivery brings (asked again); the ice-cream van's mission as a
 party's; the next gems, one at a time (the rubbish truck is next on the ladder).
+
+### Round 6: three answers, and the second gem built
+
+Three things were put to the owner. Their answers: "1. Ok 2. Yes 3. Yes".
+
+1. *The ice-cream van's mission as a party delivery* (ice to a party against a clock, the pink ring, a hard
+   bend or a knock spoils it). "Ok". **Decided,** to be built when the van's turn comes (fourth on the ladder).
+2. *The garage's delivery job: should a car not yet delivered come first?* (Asked again in plainer words:
+   the job hands out one of three cars by chance, so the convertible may come five times before the
+   limousine is seen once.) "Yes". **Decided and built:** `careCar` takes the cars already delivered; of
+   those that have come in by the job's level, one not yet delivered comes first, the one that came in
+   first where there are two; after that, chance as before.
+3. *The rubbish truck next?* "Yes". **Built,** below.
+
+**Built: the rubbish truck** (`truck` in `GEMS`; 29 November, branch `claude/special-cars`, not live):
+
+- Orange, with a pale cab, a tall grey drum and a loader at the tail; 6.9 m, where a van is 5.3; top
+  16 m/s and a pull of 4, as slow as a bus. It drives as a van and is kept as one. Opens at driving skill
+  level 6 (Regular).
+- **Its mission is a round of five stops** (`GemTask`, `what: 'stops'`): the first ring 200 to 400 m off,
+  each next one 150 to 350 m from where the truck stands (`STOP_WAY`). Stopped at a ring, that stop is
+  done ("Bin 2 of 5. On to the next ring."), and the next ring appears; after the fifth the truck is won.
+  A dent ends it, as in every gem's mission. The line on the screen: "Bins 2/5, no dent · 240 m".
+- A gem's mission is now one of two kinds, near misses or stops; the texts in both languages take the kind.
+  German speaks of "der Wagen", so one sentence fits das Auto and der Müllwagen.
+- **Not built:** bins to be seen at the stops (the ring alone marks a stop); the truck's width (it is as
+  wide as a van, as a car's width cannot be set yet).
+- **Tested:** `tests/specials.test.ts` (486 unit tests in all); `node tools/gem-test.mjs` plays both
+  missions in a browser on Nuremberg's tiles.
+- **Known of the browser tests:** traffic knocks a car stood at the garage by hand aside, and a far ring
+  moves the game on to the next part of town. `gem-test.mjs` stands the player back and waits for it;
+  `care-test.mjs` (the garage's, from `claude/garage`) does not, and fails on some runs for that reason
+  alone. To be told to the session that owns it.
+- **Not checked by play:** five stops and their distances are guesses until someone drives the round.
+
+**Open:** the third gem (the light, fast car that breaks easily), then the ice-cream van; and whether
+anything of this should go to the owner as a pull request.

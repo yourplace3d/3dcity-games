@@ -10,9 +10,9 @@ import type { TrophyId } from '../trophies';
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 /** a car a garage keeps, in words: a kind of car, or a special car (`game/specials.ts`) */
-const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports car', van: 'van', police: 'police car', bus: 'bus', convertible: 'convertible', limo: 'limousine', coupe: 'coupé', round: 'little round car' };
+const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports car', van: 'van', police: 'police car', bus: 'bus', convertible: 'convertible', limo: 'limousine', coupe: 'coupé', round: 'little round car', truck: 'rubbish truck' };
 /** a special car as it is first spoken of: plain words, no makes */
-const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé', round: 'a small round old car' };
+const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé', round: 'a small round old car', truck: 'a rubbish truck' };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 /** "three deliveries", for a run of that many */
@@ -829,12 +829,15 @@ export const en = {
   // hidden gems: cars that driving skill opens and their own mission wins (`game/specials.ts`)
   gemHead: 'Hidden gems',
   gemHidden: (level: number) => `A car under a cover. Driving skill level ${level} opens it.`,
-  gemText: (id: SpecialId, near: number) => `${cap(SPECIAL_A[id])}. Drive it to the ring with ${near} near misses on the way and not a dent, and it is yours.`,
+  /** what a gem's mission asks: so many near misses on the way, or a round of so many stops */
+  gemAsk: (what: 'near' | 'stops', n: number) => (what === 'near' ? `${n} near misses on the way to the ring` : `a round of ${n} stops, a bin at each`),
+  gemText: (id: SpecialId, what: 'near' | 'stops', n: number) => `${cap(SPECIAL_A[id])}. Its mission: ${en.gemAsk(what, n)}, and not a dent. Then it is yours.`,
   gemOffer: 'Try it',
   gemFull: 'Free a spot first',
-  gemStart: (id: SpecialId, near: number) => `${cap(SPECIAL_A[id])}: ${near} near misses on the way to the yellow ring, and not a dent. Then it is yours.`,
+  gemStart: (id: SpecialId, what: 'near' | 'stops', n: number) => `${cap(SPECIAL_A[id])}: ${en.gemAsk(what, n)}, and not a dent. ${what === 'stops' ? 'Stop at each yellow ring. ' : ''}Then it is yours.`,
   /** the mission's line on the screen while it is on */
-  gemLine: (got: number, near: number) => `Near misses ${got}/${near}, no dent`,
+  gemLine: (what: 'near' | 'stops', got: number, need: number) => `${what === 'near' ? 'Near misses' : 'Bins'} ${got}/${need}, no dent`,
+  gemStop: (got: number, need: number) => `Bin ${got} of ${need}. On to the next ring.`,
   gemNotYet: (n: number) => (n === 1 ? 'One more near miss first.' : `${n} more near misses first.`),
   gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage and park it there, or it is gone.`,
   gemDented: 'A dent. The car goes back under its cover: try again at your garage.',

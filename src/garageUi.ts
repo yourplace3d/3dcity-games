@@ -495,7 +495,7 @@ export class GarageUi {
         line(T.gemHidden(g.level), true);
         continue;
       }
-      line(T.gemText(g.id, g.near), true);
+      line(T.gemText(g.id, g.task.what, g.task.n), true);
       const b = document.createElement('button');
       b.className = 'care gem';
       // won, it has to be parked here: so not while the spots are full
@@ -525,7 +525,7 @@ export class GarageUi {
       return;
     }
     const was = this.mine();
-    const c = game.startCare({ kind: g.kind, colour: g.colour, top: g.top, acc: g.acc, dent: g.dent, len: g.len, look: g.look }, stand, g.way[0], g.way[1], 0, { near: g.near });
+    const c = game.startCare({ kind: g.kind, colour: g.colour, top: g.top, acc: g.acc, dent: g.dent, len: g.len, look: g.look }, stand, g.way[0], g.way[1], 0, g.task);
     if (!c) {
       this.host.toast(T.careNone, 'info', 5000);
       return;
@@ -535,7 +535,7 @@ export class GarageUi {
     this.customers.add(c);
     this.shown = '';
     this.sure = 0;
-    this.host.toast(T.gemStart(id, g.near), 'info', 10000);
+    this.host.toast(T.gemStart(id, g.task.what, g.task.n), 'info', 10000);
   }
 
   private keep(g: Garage): void {
@@ -556,7 +556,7 @@ export class GarageUi {
     const { game } = this.host;
     if (this.spotHere() !== spot) return;
     const level = careLevel(this.garage.done);
-    const s = careCar(level);
+    const s = careCar(level, this.garage.shown);
     const stand = this.standFor(spot, s.len ?? SPECS[s.kind].len);
     if (!stand) {
       this.host.toast(T.garageNoRoom, 'info', 5000);

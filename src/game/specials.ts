@@ -18,13 +18,13 @@ import type { CarLook } from './cars';
 import { JOB_MAX } from './services';
 
 /** a hidden gem: a car that driving skill opens and its own mission wins (below) */
-export type GemId = 'round';
+export type GemId = 'round' | 'truck';
 export type SpecialId = 'convertible' | 'coupe' | 'limo' | GemId;
 
 export interface Special {
   id: SpecialId;
   /** the kind of car it drives as */
-  kind: 'sedan' | 'sport';
+  kind: 'sedan' | 'sport' | 'van';
   look: Exclude<CarLook, '' | 'painted'>;
   colour: string;
   /** top speed (m/s) and pull (m/s²) */
@@ -63,15 +63,28 @@ export interface Gem extends Special {
   id: GemId;
   /** the level of driving skill that opens its mission, as the player reads it (the first level is 1) */
   level: number;
-  /** its mission: this many near misses on the way to the ring, and not a dent (an estimate) */
-  near: number;
-  /** how far the ring is, as the crow flies (m, from, to) */
+  /**
+   * its mission, the work the car is made for, never with a dent (the numbers are estimates):
+   * `near`, so many near misses on the way to the ring; `stops`, a round of so many rings, stopped at each
+   */
+  task: GemTask;
+  /** how far the ring is, or the first of a round, as the crow flies (m, from, to) */
   way: [number, number];
 }
 
+export interface GemTask {
+  what: 'near' | 'stops';
+  n: number;
+}
+
+/** how far it is from one stop of a round to the next, as the crow flies (m, from, to) */
+export const STOP_WAY: [number, number] = [150, 350];
+
 export const GEMS: Gem[] = [
   // small and slow: its mission is the squeeze through traffic, which a small car is made for
-  { id: 'round', kind: 'sedan', look: 'round', colour: '#9cc3d5', top: 21, acc: 6, dent: 1, len: 3.7, from: Infinity, price: 0, level: 3, near: 5, way: [700, 1100] },
+  { id: 'round', kind: 'sedan', look: 'round', colour: '#9cc3d5', top: 21, acc: 6, dent: 1, len: 3.7, from: Infinity, price: 0, level: 3, task: { what: 'near', n: 5 }, way: [700, 1100] },
+  // heavy and slow, and long for a street: its mission is its round, a bin at each stop, nothing touched
+  { id: 'truck', kind: 'van', look: 'truck', colour: '#d9782d', top: 16, acc: 4, dent: 1, len: 6.9, from: Infinity, price: 0, level: 6, task: { what: 'stops', n: 5 }, way: [200, 400] },
 ];
 
 const ALL: Special[] = [...SPECIALS, ...GEMS];
@@ -98,10 +111,14 @@ export function careWay(level: number): [number, number] {
 /** What a delivery pays, in tens: a little more at each level, and never more than a job pays. */
 export const carePay = (level: number): number => Math.min(JOB_MAX, 200 + careLevel(level) * 15);
 
-/** The car to deliver at a level: one of those that have come in by then. */
-export function careCar(level: number, rand = Math.random): Special {
+/**
+ * The car to deliver at a level: of those that have come in by then, one not yet delivered comes first (the
+ * owner, 29 November: "Yes"), so a new car is seen when it comes in; after that, chance.
+ */
+export function careCar(level: number, shown: readonly SpecialId[] = [], rand = Math.random): Special {
   const open = SPECIALS.filter((s) => s.from <= careLevel(level));
-  return open[Math.min(open.length - 1, Math.floor(rand() * open.length))];
+  const fresh = open.find((s) => !shown.includes(s.id));
+  return fresh ?? open[Math.min(open.length - 1, Math.floor(rand() * open.length))];
 }
 
 /** What a special car sells for, once bought and kept: two fifths of its price. A gem is not sold. */

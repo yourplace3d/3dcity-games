@@ -39,6 +39,7 @@ import type { Ears, Sfx } from '../sound';
 import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { money, T } from '../i18n';
+import { STOP_WAY } from './specials';
 import { loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -131,10 +132,10 @@ export interface Job {
    */
   care?: Car;
   /**
-   * a hidden gem's mission (`specials.ts`): a car delivery whose car is won, not handed over. `near` near
-   * misses are asked for on the way, `got` are done; nothing is paid.
+   * a hidden gem's mission (`specials.ts`): a car delivery whose car is won, not handed over. `need` near
+   * misses on the way, or `need` stops of a round, are asked for, and `got` are done; nothing is paid.
    */
-  gem?: { near: number; got: number };
+  gem?: { what: 'near' | 'stops'; need: number; got: number };
 }
 
 /**
@@ -178,7 +179,7 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** a hidden gem's mission: near misses asked for and done */ gem: { near: number; got: number } | null } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops'; need: number; got: number } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
@@ -2769,42 +2770,45 @@ export class Game {
    * `far` metres away, where a way leads there. Null where something else is on, or no such place is found.
    */
   startCare(
-    make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
+    make: { kind: 'sedan' | 'sport' | 'van'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
     stand: { x: number; y: number; th: number },
     near: number,
     far: number,
     pay: number,
-    /** a hidden gem's mission: this many near misses on the way, nothing paid, and the car is won */
-    task?: { near: number },
+    /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
+    task?: { what: 'near' | 'stops'; n: number },
   ): Car | null {
     if (this.job || this.party || this.find || !this.run.over) return null;
-    const w = this.world;
-    let marker: Marker | null = null;
-    let metres = 0;
-    for (let k = 0; k < 12 && !marker; k++) {
-      // the last tries look nearer and further, where the town has little at the distance asked for
-      const place = w.roads.randomPlace('traffic', stand.x, stand.y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
-      const to = place && this.standOn(place);
-      if (!to) continue;
-      const cand = this.newMarker(DROP, to);
-      const f = this.fieldOf(cand);
-      const r = f && w.roads.route(f, stand.x, stand.y);
-      if (r && r.metres < 2400) {
-        marker = cand;
-        metres = r.metres;
-      } else this.scene.remove(cand.mesh);
-    }
-    if (!marker) return null;
+    const ring = this.careRing(stand.x, stand.y, near, far);
+    if (!ring) return null;
+    const { marker, metres } = ring;
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;
-    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { near: task.near, got: 0 } } : {}) };
+    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0 } } : {}) };
     this.careSlow = false;
     this.routeT = 0;
     this.routePts = null;
     for (const o of this.pickups.splice(0)) this.scene.remove(o.mesh);
     this.onSound('pickup');
     return c;
+  }
+
+  /** A ring for a car delivery, `near` to `far` metres from (x, y) where a way by road leads there; null where there is none. */
+  private careRing(x: number, y: number, near: number, far: number): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    for (let k = 0; k < 12; k++) {
+      // the last tries look nearer and further, where the town has little at the distance asked for
+      const place = w.roads.randomPlace('traffic', x, y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, x, y);
+      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      this.scene.remove(cand.mesh);
+    }
+    return null;
   }
 
   /** "Stop at the ring" has been said for this delivery */
@@ -2826,10 +2830,10 @@ export class Game {
     }
     if (this.car !== c || j.metres >= HAND_M) return;
     // a gem's mission: its near misses come first
-    if (j.gem && j.gem.got < j.gem.near) {
+    if (j.gem?.what === 'near' && j.gem.got < j.gem.need) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(T.gemNotYet(j.gem.near - j.gem.got), 'info');
+        this.onToast(T.gemNotYet(j.gem.need - j.gem.got), 'info');
       }
       return;
     }
@@ -2839,6 +2843,23 @@ export class Game {
         this.onToast(T.stopToHand, 'info');
       }
       return;
+    }
+    if (j.gem?.what === 'stops') {
+      // a round: this stop is done, and the next ring is a little further on; after the last, the car is won
+      j.gem.got++;
+      const next = j.gem.got < j.gem.need ? this.careRing(c.x, c.y, STOP_WAY[0], STOP_WAY[1]) : null;
+      if (next) {
+        this.scene.remove(j.to.mesh);
+        j.to = next.marker;
+        this.routePts = null;
+        this.routeT = 0;
+        this.careSlow = false;
+        this.onSound('pickup');
+        this.onToast(T.gemStop(j.gem.got, j.gem.need), 'good');
+        return;
+      }
+      // (where the town has no further place for a ring, the round ends here)
+      j.gem.got = j.gem.need;
     }
     if (j.gem) {
       // won: the car stays, and is the player's to bring to their garage
@@ -3426,7 +3447,7 @@ export class Game {
       (e) => {
         // a gem's mission counts the near misses done in that car
         const g = this.job?.gem;
-        if (g && e.kind === 'move' && e.move === 'near' && c === this.job?.care && g.got < g.near) {
+        if (g?.what === 'near' && e.kind === 'move' && e.move === 'near' && c === this.job?.care && g.got < g.need) {
           g.got++;
           this.careSlow = false;
         }

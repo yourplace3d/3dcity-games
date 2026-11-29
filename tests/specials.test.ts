@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Car, SPECS } from '../src/game/cars';
 import { buy, buyGarage, delivered, freeSpots, giveUp, makeOf, none, park, priceOf, readGarage, sell, sellable, wonGem } from '../src/game/garage';
 import { JOB_MAX } from '../src/game/services';
-import { CARE_TOP, careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, resale, special, SPECIALS } from '../src/game/specials';
+import { CARE_TOP, careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, resale, special, SPECIALS, STOP_WAY } from '../src/game/specials';
 import { en } from '../src/lang/en';
 import { de } from '../src/lang/de';
 
@@ -38,10 +38,24 @@ describe('the car delivery: a little harder each time, up to a limit', () => {
   });
 
   it('the cars come in one by one: the convertible first, all three by the fourth level', () => {
-    expect(careCar(0, () => 0.99).id).toBe('convertible');
-    expect(careCar(1, () => 0.99).id).toBe('convertible');
-    expect(new Set([0, 0.5, 0.99].map((r) => careCar(2, () => r).id))).toEqual(new Set(['convertible', 'limo']));
-    expect(new Set([0, 0.4, 0.99].map((r) => careCar(CARE_TOP, () => r).id))).toEqual(new Set(['convertible', 'limo', 'coupe']));
+    const all = ['convertible', 'limo', 'coupe'] as const;
+    expect(careCar(0, all, () => 0.99).id).toBe('convertible');
+    expect(careCar(1, all, () => 0.99).id).toBe('convertible');
+    expect(new Set([0, 0.5, 0.99].map((r) => careCar(2, all, () => r).id))).toEqual(new Set(['convertible', 'limo']));
+    expect(new Set([0, 0.4, 0.99].map((r) => careCar(CARE_TOP, all, () => r).id))).toEqual(new Set(['convertible', 'limo', 'coupe']));
+  });
+
+  it('a car not yet delivered comes first, whatever chance says; after that, chance', () => {
+    for (const r of [0, 0.5, 0.99]) {
+      expect(careCar(0, [], () => r).id).toBe('convertible');
+      // the limousine has come in and has not been delivered: it is the one
+      expect(careCar(2, ['convertible'], () => r).id).toBe('limo');
+      expect(careCar(CARE_TOP, ['convertible', 'limo'], () => r).id).toBe('coupe');
+      // not before its level
+      expect(careCar(1, ['convertible'], () => r).id).toBe('convertible');
+      // two not yet delivered: the one that came in first
+      expect(careCar(CARE_TOP, ['convertible'], () => r).id).toBe('limo');
+    }
   });
 });
 
@@ -139,14 +153,14 @@ describe('the garage’s part of it', () => {
 
 describe('hidden gems: opened by driving skill, won by a mission of their own', () => {
   it('the first is a small round old car, slower and shorter than a car, and never one a delivery brings', () => {
-    expect(GEMS.map((g) => g.id)).toEqual(['round']);
+    expect(GEMS.map((g) => g.id)).toEqual(['round', 'truck']);
     const g = gem('round');
     expect(isGem('round')).toBe(true);
     expect(isSpecial('round')).toBe(true);
     expect(isGem('coupe')).toBe(false);
     expect(g.top).toBeLessThan(SPECS.sedan.top);
     expect(g.len!).toBeLessThan(SPECS.sedan.len);
-    for (let l = 0; l <= CARE_TOP; l++) for (const r of [0, 0.5, 0.99]) expect(isGem(careCar(l, () => r).id)).toBe(false);
+    for (let l = 0; l <= CARE_TOP; l++) for (const r of [0, 0.5, 0.99]) expect(isGem(careCar(l, [], () => r).id)).toBe(false);
     // looks like no other car
     const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
     expect(c.look).toBe('round');
@@ -162,7 +176,31 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(gemOpen('round', 2)).toBe(false);
     expect(gemOpen('round', 3)).toBe(true);
     expect(gemOpen('round', 30)).toBe(true);
-    expect(gem('round').near).toBeGreaterThan(0);
+    expect(gem('round').task).toEqual({ what: 'near', n: 5 });
+    // the gems open one after the other
+    expect(GEMS.map((g) => g.level)).toEqual([3, 6]);
+    expect(gemOpen('truck', 5)).toBe(false);
+    expect(gemOpen('truck', 6)).toBe(true);
+  });
+
+  it('the second is a rubbish truck: heavy, slow and long, and its mission is a round of stops', () => {
+    const g = gem('truck');
+    expect(g.task).toEqual({ what: 'stops', n: 5 });
+    expect(g.kind).toBe('van');
+    expect(g.top).toBeLessThan(SPECS.van.top);
+    expect(g.acc).toBeLessThan(SPECS.van.acc);
+    expect(g.len!).toBeGreaterThan(SPECS.van.len);
+    const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
+    expect(c.look).toBe('truck');
+    expect(c.mesh.children.length).not.toBe(new Car('van', g.colour).mesh.children.length);
+    // the whole round stays within a town's square: the first ring and four more
+    expect(g.way[1] + (g.task.n - 1) * STOP_WAY[1]).toBeLessThan(2400);
+    expect(STOP_WAY[0]).toBeLessThan(STOP_WAY[1]);
+    // kept as the van it drives as, never sold
+    const r = park(wonGem(buyGarage(none(), NUE[0], NUE[1], 1)!.garage, 'truck'), makeOf('truck'), NUE[0], NUE[1], 3)!;
+    expect(r.car).toMatchObject({ kind: 'van', special: 'truck' });
+    expect(sellable(r.car)).toBe('no');
+    expect(readGarage(JSON.stringify(r.garage))).toEqual(r.garage);
   });
 
   it('is won once, parked like any car, never sold, and given up for nothing', () => {
@@ -203,12 +241,23 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(de.garageCar('round')).toBe('Kleines rundes Auto');
     expect(en.gemHidden(3)).toBe('A car under a cover. Driving skill level 3 opens it.');
     expect(de.gemHidden(3)).toBe('Ein Auto unter einer Plane. Fahrkönnen Stufe 3 öffnet es.');
-    expect(en.gemLine(2, 5)).toBe('Near misses 2/5, no dent');
-    expect(de.gemLine(2, 5)).toBe('Knapp vorbei 2/5, ohne Delle');
+    expect(en.gemLine('near', 2, 5)).toBe('Near misses 2/5, no dent');
+    expect(de.gemLine('near', 2, 5)).toBe('Knapp vorbei 2/5, ohne Delle');
+    expect(en.gemLine('stops', 1, 5)).toBe('Bins 1/5, no dent');
+    expect(de.gemLine('stops', 1, 5)).toBe('Tonnen 1/5, ohne Delle');
+    expect(en.garageCar('truck')).toBe('Rubbish truck');
+    expect(de.garageCar('truck')).toBe('Müllwagen');
+    expect(en.gemText('round', 'near', 5)).toBe('A small round old car. Its mission: 5 near misses on the way to the ring, and not a dent. Then it is yours.');
+    expect(en.gemText('truck', 'stops', 5)).toBe('A rubbish truck. Its mission: a round of 5 stops, a bin at each, and not a dent. Then it is yours.');
+    expect(de.gemText('truck', 'stops', 5)).toBe('Ein Müllwagen. Der Auftrag: eine Runde mit 5 Halten, an jedem eine Tonne, und keine Delle. Dann gehört der Wagen dir.');
+    expect(en.gemStart('truck', 'stops', 5)).toBe('A rubbish truck: a round of 5 stops, a bin at each, and not a dent. Stop at each yellow ring. Then it is yours.');
+    expect(en.gemStop(2, 5)).toBe('Bin 2 of 5. On to the next ring.');
+    expect(de.gemStop(2, 5)).toBe('Tonne 2 von 5. Weiter zum nächsten Ring.');
+    expect(de.gemWon('truck')).toBe('Deins: ein Müllwagen. Bring den Wagen jetzt in deine Garage und stell ihn dort ab, sonst ist er weg.');
     expect(en.gemNotYet(1)).toBe('One more near miss first.');
     expect(en.gemNotYet(3)).toBe('3 more near misses first.');
     expect(en.gemWon('round')).toMatch(/^Yours: a small round old car\. .*park it there, or it is gone\.$/);
-    expect(de.gemWon('round')).toMatch(/^Deins: ein kleines rundes altes Auto\. .*sonst ist es weg\.$/);
+    expect(de.gemWon('round')).toMatch(/^Deins: ein kleines rundes altes Auto\. .*sonst ist er weg\.$/);
     for (const t of [en, de]) for (const k of ['gemHead', 'gemOffer', 'gemFull', 'gemDented', 'gemLost', 'garageGemNote'] as const) expect(t[k].length).toBeGreaterThan(3);
   });
 });

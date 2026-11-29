@@ -54,6 +54,23 @@ lives.
 - The entries on the garage below were written before going live; where they say "not live", this entry is
   the later word.
 
+## Tunnels you can drive through (29 November 2026)
+
+- **Pull request #56, put live on the owner's word of 29 November** ("for now we ll push that live"; they
+  want to **keep an eye on Monaco-style junctions**, where several tunnels start side by side).
+- Road tunnels are kept (`LineFeature.tunnel`); `RoadNet.markTunnels` groups them, marks portals and drops
+  ones that lead nowhere (car-park ramps). `src/game/tunnels.ts` takes the car in at a portal (straight on,
+  not sideways: `IN_COS`), keeps it between walls, and out again; while `under`, houses, water, people,
+  police sight and other ground cars don't touch it. No traffic or jobs are ever placed in a tunnel.
+- **Drawn:** the car as its yellow shadow, other cars underground as grey shadows, dashed edges only along
+  the tunnel you are in (`RoadNet.tunnelRun`, `boreEdges`). Each portal (`portalParts` in `roadMesh.ts`):
+  a concrete face with pillars and lintel, a green bank sloping up over it, walls from the mouth to the face,
+  the road darkening into it; nothing of the tunnel's road past the face. Tubes side by side share one face
+  (`shareFaces`); a portal on another's bank is left out. Five rounds of the owner's feedback got it here.
+- The preview check drives tunnels in Hamburg, Monaco and Göschenen (`tools/preview-steps.mjs`). Its
+  "busiest portal" picture in Monaco shows only water so far: the streets there aren't loaded in time.
+- The findmetunnel dataset (ODbL, endpoints only) could add tunnel names later; credit is needed if used.
+
 ## Right now (29 November 2026, late morning)
 
 - **Live: the route keeps to one-way streets (#57), trams keep to the track of their side (#58), and the

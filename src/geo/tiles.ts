@@ -352,7 +352,10 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
         // candidates, and only those that run under buildings survive (`keepPassages`).
         const layer = Number(f.properties.layer ?? 0) || 0;
         const passage = brunnel === 'tunnel' && f.type === 2 && layer >= 0 && !f.properties.indoor && !!ROAD_KIND[cls];
-        if (brunnel === 'tunnel' && !passage) return;
+        // A real tunnel for cars is kept as one (`tunnels.ts`): driven through out of sight, under the hill
+        // or the river. Footpaths, railways and anything indoors in tunnels stay out, as before.
+        const tunnel = brunnel === 'tunnel' && !passage && f.type === 2 && !f.properties.indoor && !!ROAD_KIND[cls] && ROAD_KIND[cls][0] !== 'path';
+        if (brunnel === 'tunnel' && !passage && !tunnel) return;
         if (f.type === 3) {
           // pedestrian squares and platforms come as areas
           if (cls === 'path' && str(f.properties.subclass) === 'pedestrian') clipArea('plaza', polygonsOf(f, toLocal));
@@ -372,7 +375,7 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
         // a one-way street, for traffic: 1 with the way's points, -1 against them
         const ow = Number(f.properties.oneway);
         const oneway = !isRail && cls !== 'path' && (ow === 1 || ow === -1) ? (ow as 1 | -1) : undefined;
-        for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) lines.push({ kind, widthM: width, pts, bridge: brunnel === 'bridge', steps: cls === 'path' && str(f.properties.subclass) === 'steps', ...(passage ? { passage } : {}), ...(oneway ? { oneway } : {}) });
+        for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) lines.push({ kind, widthM: width, pts, bridge: brunnel === 'bridge', steps: cls === 'path' && str(f.properties.subclass) === 'steps', ...(passage ? { passage } : {}), ...(tunnel ? { tunnel } : {}), ...(oneway ? { oneway } : {}) });
       });
     }
     {

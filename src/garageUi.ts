@@ -88,6 +88,8 @@ export class GarageUi {
   private readonly out = new Map<number, Car>();
   /** what the panel shows, so it is drawn again only when that changes */
   private shown = '';
+  /** the garage's panel is up: it goes when the player leaves, whatever `shown` says by then */
+  private up = false;
   /** the car whose "Sell" has been pressed once: the second press sells */
   private sure = 0;
   /** the special car of the delivery that is on */
@@ -313,8 +315,10 @@ export class GarageUi {
     if (!spot) {
       // left: a "Sell" pressed once is forgotten, and the panel goes, unless the homes have drawn a building
       // into it already this step (they look before the garage does)
-      if (this.shown) {
+      // (`up`, not `shown` alone: a fee paid on the way through town empties `shown` while the panel is up)
+      if (this.shown || this.up) {
         this.shown = '';
+        this.up = false;
         this.sure = 0;
         if (this.panel.querySelector(':scope > b[data-garage]')) {
           this.panel.hidden = true;
@@ -349,6 +353,7 @@ export class GarageUi {
   /** The panel's first lines: its title, which marks the panel as the garage's own for when the player leaves. */
   private head(): (text: string, small?: boolean) => HTMLParagraphElement {
     const panel = this.panel;
+    this.up = true;
     panel.hidden = false;
     panel.replaceChildren();
     const title = document.createElement('b');

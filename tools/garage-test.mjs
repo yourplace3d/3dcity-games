@@ -397,6 +397,9 @@ try {
   await said('Your garage: $200 for 2 cars today.');
   assert.equal(await page.evaluate(() => game.cash), 500);
   assert.equal((await owned()).length, 1, 'the garage of the cars kept before is the player’s');
+  // someone on foot in the road is pushed about by traffic: back to the garage, and the panel as it is now
+  await page.evaluate(() => Object.assign(game.me, { x: garage.spots[window.at].rx, y: garage.spots[window.at].ry, vx: 0, vy: 0 }));
+  await page.waitForFunction(() => !document.querySelector('#forsale').hidden && !document.querySelector('#forsale > p.due') && document.querySelectorAll('#forsale .kept').length === 2, null, { timeout: 60000 });
   p = await panel(2);
   assert.deepEqual(p.rows, ['Police car: Take it | Give it up', 'Bus: Take it | New paint $50']);
   assert.deepEqual(p.lines.slice(1), ['A police car cannot be sold. Give it up to free its spot.', 'A bus needs new paint before it can be sold.', 'A kept car is never lost: left anywhere, or wrecked, it is here again.']);

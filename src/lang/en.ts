@@ -10,9 +10,9 @@ import type { TrophyId } from '../trophies';
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 /** a car a garage keeps, in words: a kind of car, or a special car (`game/specials.ts`) */
-const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports car', van: 'van', police: 'police car', bus: 'bus', convertible: 'convertible', limo: 'limousine', coupe: 'coupé' };
+const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports car', van: 'van', police: 'police car', bus: 'bus', convertible: 'convertible', limo: 'limousine', coupe: 'coupé', round: 'little round car' };
 /** a special car as it is first spoken of: plain words, no makes */
-const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé' };
+const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé', round: 'a small round old car' };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 /** "three deliveries", for a run of that many */
@@ -826,6 +826,20 @@ export const en = {
   saleHead: 'For sale',
   saleBuy: (price: string) => `Buy ${price}`,
   saleBought: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. It is kept here.`,
+  // hidden gems: cars that driving skill opens and their own mission wins (`game/specials.ts`)
+  gemHead: 'Hidden gems',
+  gemHidden: (level: number) => `A car under a cover. Driving skill level ${level} opens it.`,
+  gemText: (id: SpecialId, near: number) => `${cap(SPECIAL_A[id])}. Drive it to the ring with ${near} near misses on the way and not a dent, and it is yours.`,
+  gemOffer: 'Try it',
+  gemFull: 'Free a spot first',
+  gemStart: (id: SpecialId, near: number) => `${cap(SPECIAL_A[id])}: ${near} near misses on the way to the yellow ring, and not a dent. Then it is yours.`,
+  /** the mission's line on the screen while it is on */
+  gemLine: (got: number, near: number) => `Near misses ${got}/${near}, no dent`,
+  gemNotYet: (n: number) => (n === 1 ? 'One more near miss first.' : `${n} more near misses first.`),
+  gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage and park it there, or it is gone.`,
+  gemDented: 'A dent. The car goes back under its cover: try again at your garage.',
+  gemLost: 'The mission is off. Try again at your garage.',
+  garageGemNote: 'A hidden gem cannot be sold. Give it up to free its spot, and it is gone for good.',
 
   // ---------------------------------------------------------------- driving skill (skill.ts, main.ts)
   skillLabel: 'Driving skill',

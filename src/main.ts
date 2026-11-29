@@ -434,6 +434,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
         // garages are for sale once the pump's car has been brought back
         met: () => !!story?.played(),
+        // hidden gems open by the level of driving skill, as the player reads it
+        skillLevel: () => levelOf(game!.skill.save.total).level + 1,
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
       story = new StoryUi({
@@ -1320,7 +1322,8 @@ function paint(h: Hud): void {
   } else if (h.job) {
     $('job').classList.toggle('late', !h.job.care && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
+    if (h.job.gem) put('job', `${T.gemLine(h.job.gem.got, h.job.gem.near)} · ${fmtM(h.job.metres)}`);
+    else if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
     else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
     else {
       const what = { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];

@@ -26,11 +26,11 @@
 
 import { SPECS, type Car } from './game/cars';
 import type { Game } from './game/game';
-import { buy, buyGarage, canKeep, carsOf, delivered, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
+import { buy, buyGarage, canKeep, carsOf, delivered, wonGem, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
 import type { LngLat } from './geo/projection';
 import { dayOf } from './game/homes';
 import { serviceIcon } from './game/services';
-import { careCar, careLevel, carePay, careWay, isSpecial, special, type SpecialId } from './game/specials';
+import { careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, special, type GemId, type SpecialId } from './game/specials';
 import type { World } from './game/world';
 import { money, T } from './i18n';
 
@@ -63,6 +63,8 @@ export interface GarageHost {
   spend?: (amount: number) => boolean;
   /** the pump's car to find has been brought back once: garages are for sale from then on */
   met?: () => boolean;
+  /** the level of driving skill, as the player reads it (from 1): it opens the hidden gems */
+  skillLevel?: () => number;
 }
 
 interface Spot {
@@ -344,7 +346,7 @@ export class GarageUi {
     const due = feeDue(this.garage, own, Date.now());
     const car = game.car;
     // what the panel says depends on: the car driven up, the cars kept, the day's fee, a press on "Sell", and whether a bus's paint can be paid
-    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
+    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')} ${this.garage.won.join(',')} ${GEMS.map((g) => gemOpen(g.id, this.skillLevel())).join(',')}`;
     if (shown === this.shown) return;
     this.shown = shown;
     this.draw(spot, cars, due);
@@ -410,7 +412,7 @@ export class GarageUi {
     } else if (car && canKeep(car.kind)) {
       const b = document.createElement('button');
       const full = cars.length >= SPOTS;
-      b.textContent = full ? T.garageFull : T.garagePark(car.kind);
+      b.textContent = full ? T.garageFull : T.garagePark(isSpecial(car.look) ? car.look : car.kind);
       b.disabled = full;
       b.addEventListener('click', () => this.parkHere(spot));
       panel.append(b);
@@ -446,7 +448,8 @@ export class GarageUi {
       panel.append(row);
     }
     const others = cars.filter((c) => c.id !== mine);
-    if (others.some((c) => sellable(c) === 'no')) line(T.garagePoliceNote, true);
+    if (others.some((c) => c.kind === 'police')) line(T.garagePoliceNote, true);
+    if (others.some((c) => isGem(c.special))) line(T.garageGemNote, true);
     if (others.some((c) => sellable(c) === 'paint')) line(T.garageBusNote, true);
     if (cars.length) line(T.garageNeverLost, true);
 
@@ -483,6 +486,56 @@ export class GarageUi {
       row.append(dot, name, b);
       panel.append(row);
     }
+
+    // hidden gems: under a cover until driving skill opens them; then a mission of their own wins them, once
+    const gems = GEMS.filter((g) => !this.garage.won.includes(g.id));
+    if (gems.length) head(T.gemHead);
+    for (const g of gems) {
+      if (!gemOpen(g.id, this.skillLevel())) {
+        line(T.gemHidden(g.level), true);
+        continue;
+      }
+      line(T.gemText(g.id, g.near), true);
+      const b = document.createElement('button');
+      b.className = 'care gem';
+      // won, it has to be parked here: so not while the spots are full
+      const full = cars.length >= SPOTS;
+      b.textContent = full ? T.gemFull : T.gemOffer;
+      b.disabled = full;
+      b.addEventListener('click', () => this.tryGem(spot, g.id));
+      panel.append(b);
+    }
+  }
+
+  private skillLevel(): number {
+    return this.host.skillLevel?.() ?? 1;
+  }
+
+  /**
+   * A hidden gem's mission: the gem stands by the garage with the player in it, and goes to a ring across
+   * town with its near misses done and not a dent. Passed, the car is theirs to bring back and park.
+   */
+  private tryGem(spot: Spot, id: GemId): void {
+    const { game } = this.host;
+    const g = gem(id);
+    if (this.spotHere() !== spot || this.garage.won.includes(id) || !gemOpen(id, this.skillLevel())) return;
+    const stand = this.standFor(spot, g.len ?? SPECS[g.kind].len);
+    if (!stand) {
+      this.host.toast(T.garageNoRoom, 'info', 5000);
+      return;
+    }
+    const was = this.mine();
+    const c = game.startCare({ kind: g.kind, colour: g.colour, top: g.top, acc: g.acc, dent: g.dent, len: g.len, look: g.look }, stand, g.way[0], g.way[1], 0, { near: g.near });
+    if (!c) {
+      this.host.toast(T.careNone, 'info', 5000);
+      return;
+    }
+    if (was) this.fetch(was);
+    this.caring = id;
+    this.customers.add(c);
+    this.shown = '';
+    this.sure = 0;
+    this.host.toast(T.gemStart(id, g.near), 'info', 10000);
   }
 
   private keep(g: Garage): void {
@@ -529,6 +582,15 @@ export class GarageUi {
   private careOver(e: 'done' | 'dented' | 'lost', car: Car, cash: number): void {
     const id = this.caring;
     this.caring = null;
+    if (isGem(id)) {
+      // a gem's mission: passed, the car is the player's to park, and is won once; failed, it can be tried again
+      if (e === 'done') {
+        this.customers.delete(car);
+        this.keep(wonGem(this.garage, id));
+        this.host.toast(T.gemWon(id), 'good', 12000);
+      } else this.host.toast(e === 'dented' ? T.gemDented : T.gemLost, 'bad', 7000);
+      return;
+    }
     if (e === 'done' && id) {
       const first = !this.garage.shown.includes(id);
       this.customers.delete(car);

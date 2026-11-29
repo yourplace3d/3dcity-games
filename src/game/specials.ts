@@ -17,7 +17,9 @@
 import type { CarLook } from './cars';
 import { JOB_MAX } from './services';
 
-export type SpecialId = 'convertible' | 'coupe' | 'limo';
+/** a hidden gem: a car that driving skill opens and its own mission wins (below) */
+export type GemId = 'round';
+export type SpecialId = 'convertible' | 'coupe' | 'limo' | GemId;
 
 export interface Special {
   id: SpecialId;
@@ -47,9 +49,39 @@ export const SPECIALS: Special[] = [
   { id: 'coupe', kind: 'sport', look: 'coupe', colour: '#1f4d3a', top: 42, acc: 13, dent: 1.2, from: 4, price: 4000 },
 ];
 
-const IDS = SPECIALS.map((s) => s.id);
+/**
+ * Hidden gems (the owner, 28 and 29 November 2026: "Driving skills which in future will open up different
+ * vehicles hidden gems"). A gem is not bought and not sold. A level of driving skill opens its mission at a
+ * garage of the player's own; the mission is driven in the gem and is the work that car is made for; passing
+ * it wins the car. Won, it has to be driven to the garage and parked: "if not put in the garage it s also
+ * gone again", and "lost is lost for now". A mission that failed can be tried again.
+ *
+ * The first ones are humble, not racing cars ("some gems more unpopular with racing at the beginning"). The
+ * ladder the owner agreed to has seven; they are built one at a time, and this list holds those built.
+ */
+export interface Gem extends Special {
+  id: GemId;
+  /** the level of driving skill that opens its mission, as the player reads it (the first level is 1) */
+  level: number;
+  /** its mission: this many near misses on the way to the ring, and not a dent (an estimate) */
+  near: number;
+  /** how far the ring is, as the crow flies (m, from, to) */
+  way: [number, number];
+}
+
+export const GEMS: Gem[] = [
+  // small and slow: its mission is the squeeze through traffic, which a small car is made for
+  { id: 'round', kind: 'sedan', look: 'round', colour: '#9cc3d5', top: 21, acc: 6, dent: 1, len: 3.7, from: Infinity, price: 0, level: 3, near: 5, way: [700, 1100] },
+];
+
+const ALL: Special[] = [...SPECIALS, ...GEMS];
+const IDS = ALL.map((s) => s.id);
 export const isSpecial = (v: unknown): v is SpecialId => typeof v === 'string' && (IDS as string[]).includes(v);
-export const special = (id: SpecialId): Special => SPECIALS.find((s) => s.id === id)!;
+export const special = (id: SpecialId): Special => ALL.find((s) => s.id === id)!;
+export const isGem = (v: unknown): v is GemId => typeof v === 'string' && GEMS.some((g) => g.id === v);
+export const gem = (id: GemId): Gem => GEMS.find((g) => g.id === id)!;
+/** Whether a gem's mission is open at this level of driving skill (as the player reads it, from 1). */
+export const gemOpen = (id: GemId, level: number): boolean => level >= gem(id).level;
 
 /** the highest level of the job: from here on only the car, the place and the way change */
 export const CARE_TOP = 8;
@@ -72,5 +104,5 @@ export function careCar(level: number, rand = Math.random): Special {
   return open[Math.min(open.length - 1, Math.floor(rand() * open.length))];
 }
 
-/** What a special car sells for, once bought and kept: two fifths of its price. */
+/** What a special car sells for, once bought and kept: two fifths of its price. A gem is not sold. */
 export const resale = (id: SpecialId): number => Math.round((special(id).price * 0.4) / 10) * 10;

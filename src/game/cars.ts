@@ -13,7 +13,7 @@ export type Driver = 'none' | 'ai' | 'cop' | 'player';
  * A look of its own: `painted`, a bus in its own paint, not the yellow of the town's buses (`game/garage.ts`);
  * the others are the special cars a garage has delivered (`game/specials.ts`), which no car in traffic looks like.
  */
-export type CarLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo';
+export type CarLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round';
 
 interface Spec {
   len: number;
@@ -81,6 +81,13 @@ function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { gro
     for (const z of [-1, 1]) g.add(part('#7a2f24', 0.7, 0.3, 0.6, -0.35, 0.35 + s.body + 0.1, z * 0.42));
     g.add(part('#3a2a22', 0.5, 0.16, s.wid * 0.84, -1.15, 0.35 + s.body + 0.08, 0));
     for (const x of [-1, 1]) g.add(part('#d9dde2', 0.1, 0.14, s.wid + 0.06, x * (s.len / 2 + 0.02), 0.35 + s.body * 0.3, 0));
+  } else if (look === 'round') {
+    // a small round old car: a cab like a dome, in steps, a sloping tail, and a pale mudguard over each wheel
+    g.add(part('#20242b', 1.9, 0.4, s.wid * 0.84, -0.2, 0.35 + s.body + 0.2, 0));
+    g.add(part(paint, 1.5, 0.16, s.wid * 0.76, -0.25, 0.35 + s.body + 0.48, 0));
+    g.add(part(paint, 0.9, 0.1, s.wid * 0.6, -0.3, 0.35 + s.body + 0.61, 0));
+    g.add(part(paint, 0.6, 0.22, s.wid * 0.7, -s.len / 2 + 0.5, 0.35 + s.body + 0.11, 0));
+    for (const z of [-1, 1]) for (const x of [-1, 1]) g.add(part('#efe6c8', 0.95, 0.12, 0.3, x * (s.len / 2 - 0.85), 0.35 + s.body * 0.55, z * (s.wid / 2 + 0.03)));
   } else if (kind === 'van') {
     g.add(part('#20242b', 0.9, 0.5, s.wid * 0.92, s.len / 2 - 0.9, 0.35 + s.body + 0.02, 0));
   } else {

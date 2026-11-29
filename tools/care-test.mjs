@@ -91,7 +91,7 @@ try {
   assert.equal(await page.evaluate(() => garage.owned().length), 1);
   await toGarage();
   let p = await panel();
-  assert.deepEqual(p.heads, ['Garage', 'Car delivery']);
+  assert.deepEqual(p.heads, ['Garage', 'Car delivery', 'Hidden gems']);
   assert.equal(p.job, 'Deliver a car  $200');
   assert.ok(p.lines.includes('A customer’s car goes to its owner. A new dent on the way, and the job is gone.'));
   await shot('01-offer', page.locator('#forsale'));
@@ -158,7 +158,7 @@ try {
   await toGarage();
   await page.waitForFunction(() => document.querySelector('#forsale button.care')?.textContent === 'Deliver a car  $215');
   p = await panel();
-  assert.deepEqual(p.heads, ['Garage', 'Car delivery', 'For sale']);
+  assert.deepEqual(p.heads, ['Garage', 'Car delivery', 'For sale', 'Hidden gems']);
   // $1,200 in the pocket: not enough
   assert.deepEqual(p.rows, ['Convertible: Buy $2,000 (off)']);
   await page.evaluate(() => (game.cash = 5000));

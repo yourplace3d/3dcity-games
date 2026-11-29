@@ -1556,3 +1556,52 @@ Five things were put to the owner. Their answers, in their words:
 three points of round 1 (which car a delivery brings, whether the job's level is the same everywhere, skill
 points for a customer's car without a dent); whether the special missions are for a garage's owner only, as
 the garage's other jobs now are; and what to build first.
+
+### Round 5: the last open points, and the word to build
+
+Six things were put to the owner. Their answers, in their words:
+
+1. *Seven gems, or six?* "Seven is also good (do we have a matching mission for the ice cream van?
+   Partydelivery?)". **Decided:** seven. **Read as a wish, not yet decided:** the ice-cream van's mission
+   is a party's: ice brought to a party, as a party's food is (the pink ring, a clock), and a hard bend or
+   a knock spoils it. To be put to the owner when that car is built.
+2. *Are the special missions for a garage's owner only?* "Yes". **Decided.**
+3. *Which car does a delivery bring?* "Dunno if i understand it right. But the delivered car is the one of
+   the task?" **Not decided:** the question was not plain. It is asked again, in plainer words.
+4. *The delivery job's level the same in every city?* "Yes". **Decided:** as it is.
+5. *Skill points for a customer's car handed over without a dent?* "Yes". **Decided.**
+6. *What to build first?* "do as you please". Read as the word to build, in this session's order: the
+   smallest piece first.
+
+### Built: the first gem and its mission (29 November; branch `claude/special-cars`, not live)
+
+`claude/garage` was merged in first (the garage is bought; section 23). Then, in `src/game/specials.ts`,
+`src/game/garage.ts`, `src/garageUi.ts`, `src/game/game.ts`, `src/game/cars.ts` and both language tables:
+
+- **A gem is a special car with three numbers more** (`GEMS`): the level of driving skill that opens it, what
+  its mission asks, and how far the ring is. Only gems that are built are in the list; the ladder above is
+  the plan.
+- **The first: a small round old car** (`round`): pale blue, 3.7 m, a cab like a dome in steps, pale
+  mudguards; slower than a car (top 21 m/s against 27). Opens at driving skill level 3.
+- **In the panel of a garage of one's own**, under "Hidden gems": below the level, "A car under a cover.
+  Driving skill level 3 opens it."; from it, what the car is and what its mission asks, and "Try it". Off
+  while the three spots are full ("Free a spot first"), as a gem won has to be parked there.
+- **Its mission** is the car delivery with three changes (`Game.startCare` with a task): 5 near misses are
+  asked for on the way (an estimate; counted by driving skill itself, in that car), nothing is paid, and at
+  the ring the car is not handed over but won. The line on the screen: "Near misses 2/5, no dent · 640 m".
+  At the ring too early: "3 more near misses first." A dent, a wreck or the car left behind ends it, and it
+  can be tried again at the garage; the car of a failed try cannot be kept, like a customer's.
+- **Won:** "Yours: a small round old car. Now bring it to your garage and park it there, or it is gone."
+  The mission is not offered again (`Garage.won`). Not parked, it is gone: nothing brings it back. Parked,
+  it is a kept car, local and never lost.
+- **Never sold:** its button is "Give it up", at the second press, for nothing; "it is gone for good".
+- **A customer's car handed over without a dent** earns "Perfect delivery" driving skill now (point 5).
+- **Put right on the way:** the button to park a special car said "Park this car here"; it names the car now.
+- **Tested:** `tests/specials.test.ts` (the gem's numbers, the level alone opens it, won once, parked, not
+  sold, given up, what is read back, both languages); `node tools/gem-test.mjs` plays it in a browser on
+  Nuremberg's tiles, the player moved and the near misses counted by hand.
+- **Not checked by play:** whether 5 near misses on 700 to 1,100 m in a slow car is the right measure. It
+  is a guess until someone drives it.
+
+**Open:** which of the three cars for sale a delivery brings (asked again); the ice-cream van's mission as a
+party's; the next gems, one at a time (the rubbish truck is next on the ladder).

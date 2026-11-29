@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Car, SPECS } from '../src/game/cars';
-import { buy, buyGarage, delivered, freeSpots, makeOf, none, park, priceOf, readGarage, sell, sellable } from '../src/game/garage';
+import { buy, buyGarage, delivered, freeSpots, giveUp, makeOf, none, park, priceOf, readGarage, sell, sellable, wonGem } from '../src/game/garage';
 import { JOB_MAX } from '../src/game/services';
-import { CARE_TOP, careCar, careLevel, carePay, careWay, isSpecial, resale, special, SPECIALS } from '../src/game/specials';
+import { CARE_TOP, careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, resale, special, SPECIALS } from '../src/game/specials';
 import { en } from '../src/lang/en';
 import { de } from '../src/lang/de';
 
@@ -134,5 +134,81 @@ describe('the garage’s part of it', () => {
     expect(odd.cars[0].special).toBeUndefined();
     // a garage kept before the job existed
     expect(readGarage(JSON.stringify({ v: 1, next: 1, cars: [] }))).toEqual(none());
+  });
+});
+
+describe('hidden gems: opened by driving skill, won by a mission of their own', () => {
+  it('the first is a small round old car, slower and shorter than a car, and never one a delivery brings', () => {
+    expect(GEMS.map((g) => g.id)).toEqual(['round']);
+    const g = gem('round');
+    expect(isGem('round')).toBe(true);
+    expect(isSpecial('round')).toBe(true);
+    expect(isGem('coupe')).toBe(false);
+    expect(g.top).toBeLessThan(SPECS.sedan.top);
+    expect(g.len!).toBeLessThan(SPECS.sedan.len);
+    for (let l = 0; l <= CARE_TOP; l++) for (const r of [0, 0.5, 0.99]) expect(isGem(careCar(l, () => r).id)).toBe(false);
+    // looks like no other car
+    const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
+    expect(c.look).toBe('round');
+    expect(c.mesh.children.length).not.toBe(new Car('sedan', g.colour).mesh.children.length);
+    // the ring is within what a town's square holds
+    expect(g.way[0]).toBeLessThan(g.way[1]);
+    expect(g.way[1]).toBeLessThan(1700);
+  });
+
+  it('a level of driving skill opens its mission, the level alone', () => {
+    expect(gem('round').level).toBe(3);
+    expect(gemOpen('round', 1)).toBe(false);
+    expect(gemOpen('round', 2)).toBe(false);
+    expect(gemOpen('round', 3)).toBe(true);
+    expect(gemOpen('round', 30)).toBe(true);
+    expect(gem('round').near).toBeGreaterThan(0);
+  });
+
+  it('is won once, parked like any car, never sold, and given up for nothing', () => {
+    let g = buyGarage(none(), NUE[0], NUE[1], 1)!.garage;
+    expect(g.won).toEqual([]);
+    // not for sale, before or after
+    expect(buy(g, 'round', NUE[0], NUE[1], 2)).toBeNull();
+    g = wonGem(wonGem(g, 'round'), 'round');
+    expect(g.won).toEqual(['round']);
+    expect(g.shown).toEqual([]);
+    expect(buy(g, 'round', NUE[0], NUE[1], 2)).toBeNull();
+    // won is not kept: only parking it makes it a kept car
+    expect(g.cars).toEqual([]);
+    const r = park(g, makeOf('round'), NUE[0], NUE[1], 3)!;
+    expect(r.car).toMatchObject({ kind: 'sedan', special: 'round' });
+    expect(sellable(r.car)).toBe('no');
+    expect(priceOf(r.car)).toBe(0);
+    expect(sell(r.garage, r.car.id)).toBeNull();
+    const gone = giveUp(r.garage, r.car.id)!;
+    expect(gone.cars).toEqual([]);
+    // given up, it is gone for good: its mission is not offered again
+    expect(gone.won).toEqual(['round']);
+  });
+
+  it('is kept in the browser, and a gem is never on the list of cars for sale', () => {
+    const g = park(wonGem(buyGarage(none(), NUE[0], NUE[1], 1)!.garage, 'round'), makeOf('round'), NUE[0], NUE[1], 3)!.garage;
+    expect(readGarage(JSON.stringify(g))).toEqual(g);
+    const odd = readGarage(JSON.stringify({ ...g, won: ['tank', 'coupe', 7], shown: ['round', 'limo'] }));
+    expect(odd.shown).toEqual(['limo']);
+    // a gem kept is a gem won, whatever the list says
+    expect(odd.won).toEqual(['round']);
+    // a garage kept before there were gems
+    expect(readGarage(JSON.stringify({ next: 1, done: 2, shown: ['limo'], cars: [] })).won).toEqual([]);
+  });
+
+  it('has its words in both languages', () => {
+    expect(en.garageCar('round')).toBe('Little round car');
+    expect(de.garageCar('round')).toBe('Kleines rundes Auto');
+    expect(en.gemHidden(3)).toBe('A car under a cover. Driving skill level 3 opens it.');
+    expect(de.gemHidden(3)).toBe('Ein Auto unter einer Plane. Fahrkönnen Stufe 3 öffnet es.');
+    expect(en.gemLine(2, 5)).toBe('Near misses 2/5, no dent');
+    expect(de.gemLine(2, 5)).toBe('Knapp vorbei 2/5, ohne Delle');
+    expect(en.gemNotYet(1)).toBe('One more near miss first.');
+    expect(en.gemNotYet(3)).toBe('3 more near misses first.');
+    expect(en.gemWon('round')).toMatch(/^Yours: a small round old car\. .*park it there, or it is gone\.$/);
+    expect(de.gemWon('round')).toMatch(/^Deins: ein kleines rundes altes Auto\. .*sonst ist es weg\.$/);
+    for (const t of [en, de]) for (const k of ['gemHead', 'gemOffer', 'gemFull', 'gemDented', 'gemLost', 'garageGemNote'] as const) expect(t[k].length).toBeGreaterThan(3);
   });
 });

@@ -56,6 +56,9 @@ async function visit(page, name, size, out, note) {
     // the longest tunnel with a portal well inside the square
     portals.sort((a, b) => b.len - a.len);
     window.__portal = portals[0] ?? null;
+    // the portal with the most others close by, where portals side by side share one face
+    const near = (a) => portals.filter((b) => Math.hypot(...[0, 1].map((k) => net.point(a.i, a.e ? net.lines[a.i].len : 0)[k] - net.point(b.i, b.e ? net.lines[b.i].len : 0)[k])) < 30).length;
+    window.__busy = portals.map((a) => ({ ...a, n: near(a) })).sort((a, b) => b.n - a.n)[0] ?? null;
     // portals whose mouth lies in from the line's end, past a junction (`RoadLine.mouth`)
     const moved = all.flatMap((o) => [0, 1].filter((e) => o.l.portal[e] && o.l.mouth[e] > 0).map((e) => Math.round(o.l.mouth[e])));
     return { tunnels: all.length, metres: Math.round(all.reduce((a, o) => a + o.l.len, 0)), portals: portals.length, longest: Math.round(portals[0]?.len ?? 0), moved };
@@ -124,5 +127,23 @@ async function visit(page, name, size, out, note) {
   // on until out, or 30 s more
   for (let k = 0; k < 6 && (r.out < 0 || r.frames - r.out < 60); k++) r = await drive(250);
   await shot('3-after');
+  if (await page.evaluate(() => (window.__busy?.n ?? 0) > 1)) {
+    // stand 20 m short of the busiest portal and look
+    const n = await page.evaluate(() => {
+      const g = window.game;
+      const net = g.world.roads;
+      const { i, e, n } = window.__busy;
+      const l = net.lines[i];
+      const [hx, hy] = net.heading({ line: i, s: e ? l.len : 0, dir: e ? -1 : 1 });
+      const [px, py] = net.point(i, e ? l.len : 0);
+      Object.assign(g.car, { x: px - hx * 20, y: py - hy * 20, th: Math.atan2(hy, hx), vx: 0, vy: 0, under: false });
+      for (let k = 0; k < 40; k++) g.update(0.02, { moveX: 0, moveY: 0, stick: false, throttle: 0, steer: 0, brake: true, handbrake: false });
+      g.watch(0);
+      return n;
+    });
+    await page.waitForTimeout(1500);
+    await shot('4-busiest');
+    note(`${name}: busiest portal has ${n} portals within 30 m`);
+  }
   note(`${name}: ${r.firstUnder < 0 ? 'never went in' : r.out < 0 ? `still in after ${(r.frames * 0.02).toFixed(0)} s` : `through in ${((r.out - r.firstUnder) * 0.02).toFixed(1)} s`}; hardest knock on the walls ${r.knock.toFixed(1)} m/s, car ${r.hp}%; other cars seen down in tunnels at once: ${r.others}`);
 }

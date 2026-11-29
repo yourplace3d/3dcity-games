@@ -3,58 +3,28 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: trams keep to the track of their side on double track. In Dresden at Postplatz (traffic keeps right)
-// and in Melbourne on Swanston Street (it keeps left), where players and the map have double track: trams are
-// put on the tracks near you as the game does it, run for a few seconds, and the picture taken. Each note
-// counts the trams on double track by the side they run on. The game is stepped by hand (`game.update`), so
-// it doesn't depend on how fast the test browser draws.
-
-const SPOTS = [
-  { name: 'Dresden', lat: 51.0507, lon: 13.7337 },
-  { name: 'Melbourne', lat: -37.8136, lon: 144.9655 },
-];
+// Now: the tour's first step, getting into the car. The check's browser has not done the tour, so its card
+// is up: once the camera has landed, a picture of the card, the ring round the starting car and the Get in
+// button; then walked off out of the car's reach (the card says how to walk back); then back, in by the
+// button (touch), and the second card.
 
 export default async function steps(page, { size, out, note }) {
-  let spot = SPOTS[0];
-  // the place search answers with the spot to look at
-  await page.route('**/photon.komoot.io/**', (route) => route.fulfill({ json: { features: [{ geometry: { coordinates: [spot.lon, spot.lat] }, properties: { name: spot.name, osm_key: 'place', osm_value: 'city' } }] } }));
-  const here = new URL(page.url());
-  for (spot of SPOTS) {
-    await page.goto(`${here.origin}${here.pathname}?check=1&n=${Date.now()}#${spot.name} trams`);
-    await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status')?.classList.contains('error'), null, { timeout: 120000 });
-    if ((await page.evaluate(() => document.body.dataset.screen)) !== 'play') {
-      note(`${spot.name} did not load: ${await page.evaluate(() => document.querySelector('#status')?.textContent ?? '')}`);
-      continue;
-    }
-    const got = await page.evaluate(() => {
-      for (const id of ['coach-skip']) document.getElementById(id)?.click();
-      const g = window.game;
-      const net = g.world.roads;
-      // trams close by, each as the game puts one on the tracks
-      const trams = [];
-      for (let k = 0; k < 300 && trams.length < 6; k++) {
-        const c = g.spawnTraffic('tram', 12, 70);
-        if (c) trams.push(c);
-      }
-      // the picture is drawn once at the end: a real city in software graphics is slow to draw
-      g.render = false;
-      for (let i = 0; i < 150; i++) g.update(0.02, { moveX: 0, moveY: 0, stick: false, throttle: 0, steer: 0, brake: false, handbrake: false });
-      g.render = true;
-      g.watch(0);
-      const count = { right: 0, wrong: 0, single: 0 };
-      for (const c of trams) {
-        if (c.gone) continue;
-        const n = net.nearest(c.x, c.y, 4, 'tram');
-        const way = n ? net.railWay(n.line, n.s) : 0;
-        if (!way) count.single++;
-        else {
-          const [hx, hy] = net.heading({ line: n.line, s: n.s, dir: way });
-          count[hx * Math.cos(c.th) + hy * Math.sin(c.th) > 0 ? 'right' : 'wrong']++;
-        }
-      }
-      return { ...count, left: g.world.leftHand };
-    });
-    note(`${spot.name} (traffic keeps ${got.left ? 'left' : 'right'}): ${got.right} trams on the track of their side, ${got.wrong} on the other, ${got.single} on single track or at points`);
-    await page.screenshot({ path: `${out}/${size}-trams-${spot.name}.png`, timeout: 90000 });
-  }
+  const shot = (name) => page.screenshot({ path: `${out}/${size}-first-${name}.png`, timeout: 90000 });
+  const card = () => page.evaluate(() => `${document.getElementById('coach').hidden ? '(no card) ' : ''}${document.getElementById('coach-n').textContent}: ${document.getElementById('coach-text').textContent}`);
+  // (the ring is drawn the frame after the card comes up)
+  await page.waitForFunction(() => window.game.landed && !document.getElementById('coach').hidden && window.game.startMesh.visible, null, { timeout: 60000 });
+  note(`landed: ${await card()}; ring ${await page.evaluate(() => window.game.startMesh.visible)}, Get in button ${await page.evaluate(() => { const b = document.getElementById('btn-action'); return `${b.classList.contains('off') ? 'hidden' : 'shown'}${b.classList.contains('pulse') ? ', pulsing' : ''}`; })}`);
+  await shot('1-get-in');
+  const home = await page.evaluate(() => { const g = window.game; const at = [g.me.x, g.me.y]; const c = g.startCar; const d = Math.hypot(g.me.x - c.x, g.me.y - c.y) || 1; g.me.x += ((g.me.x - c.x) / d) * 9; g.me.y += ((g.me.y - c.y) / d) * 9; return at; });
+  await page.waitForFunction(() => document.getElementById('btn-action').classList.contains('off'), null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  note(`walked off: ${await card()}`);
+  await shot('2-walked-off');
+  await page.evaluate(([x, y]) => { window.game.me.x = x; window.game.me.y = y; }, home);
+  await page.waitForFunction(() => !document.getElementById('btn-action').classList.contains('off'), null, { timeout: 60000 });
+  await page.locator('#btn-action').tap({ force: true });
+  await page.waitForFunction(() => !!window.game.car && document.getElementById('coach-n').textContent.startsWith('2'), null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  note(`in the car: ${await card()}`);
+  await shot('3-in-the-car');
 }

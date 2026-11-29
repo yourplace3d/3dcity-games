@@ -4,6 +4,44 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The first minute: getting into the car (29 November 2026)
+
+- **Pull request #59 (`claude/first-minute-get-in`), going live on the owner's word of 29 November** ("put it up"; with the route, #57, and the trams, #58, all three by one Pages run). The tour's counts of 28–29
+  November lose half the new players between a city loaded and in a car (the numbers are the owner's, in the
+  handoff for this change: internal, not for anything public). The handoff offered two fixes; the owner:
+  "The player should still tap the get in button at the beginning and not start in the driver's seat". So
+  the second: step 1 leads with the button.
+- **What was wrong:** step 1 told the player to walk first, though the Get in button is there from the first
+  frame, and a player who walked could leave the car's reach, where the button goes and nothing said what to
+  do; the card showed, and was counted, during the 4.3 s the camera comes down from 1,100 m; nothing marked
+  which car was meant.
+- **Now:** the first card waits for the camera to land (`Game.landed`) and says one thing: "Tap **Get in**
+  to take the car beside you." / "Press E to get into the car beside you." (German too). While it is up the
+  starting car has a yellow ring round it (`Game.markStart`, `startMesh`) and the touch button pulses
+  (`#btn-action.pulse`). Out of the car's reach the card says how to walk back to "the car in the yellow
+  ring" (`tourWalkBack*`). The tour's later steps are as they were. A browser that has done the tour starts
+  as before: no ring, no pulse.
+- **The counts:** `'1'` as before, at the first frame of play. `'2'` only once in a car **and** landed.
+  `skip1`/`skip2`/`skip3` in place of `skip`; `left1` when the page is left while the first card is up (not
+  during the descent). Of `'1'`, then: `'2'` got in, `skip1` skipped, `left1` left looking at the card, the
+  rest left during the descent or sat there. **The migration `play_counts_tour_steps` is on the server**
+  (the owner's choice, "You apply it"; applied 29 November, 10:05 UTC, version 20261129100554:
+  `docs/supabase/play_counts_tour_steps.sql`, `count_play` and the table's comment only). Tried first inside
+  a transaction that was rolled back, as `anon`: `skip1`–`skip3`, `left1`, `skip` and `2` counted, `left2`
+  and `skip4` dropped, `chapter` still counted. `skip` stays allowed for pages loaded before.
+- **Whether more players get in is not known yet:** the known faults are fixed; the counts from the deploy
+  on will say. The owner asked whether to start in the driver's seat instead (the handoff's first fix); if
+  many still land and leave (`left1`, `skip1`), that is the next step, and the counting carries over.
+- **Tests:** `node tools/first-minute-test.mjs` (real tiles, Berlin, the page served as `3da.test` so that it
+  counts, every call to the live service answered 503 and written down): 390×844, 360×740, 844×390 by touch
+  and 1280×800 with keys, each in English and German, to the first delivery; at every step the card is on
+  the screen and over no button. Then skip and leave at the first step, and a coached browser's start.
+  Passes. Not run: a friend's challenge or party link, Where am I? and `tools/film.mjs`; the change is inside
+  `tour()`, which those do not reach as before (a party and Where am I? return before it in `begin()`,
+  `film.mjs` sets `3da-coached`), and the ring and pulse are off unless the first step shows.
+- **When it is live:** tell the owner the deploy run and the time, to compare a week of counts before and after.
+
+
 ## Trams keep to the track of their side (29 November 2026)
 
 - **Pull request #58 (`claude/tram-right-track`), going live on the owner's word of 29 November** (it waited

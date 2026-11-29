@@ -913,8 +913,8 @@ function firstLook(): void {
 /** The tour's steps: what to say (keys, touch) and what the player must have done to move on. */
 const TOUR: Array<{ keys: string; touch: string; done: (h: Hud) => boolean }> = [
   {
-    keys: T.tourWalkKeys,
-    touch: T.tourWalkTouch,
+    keys: T.tourGetInKeys,
+    touch: T.tourGetInTouch,
     done: (h) => h.carHp !== null,
   },
   {
@@ -942,8 +942,15 @@ let noTarget = 0;
 /** the tour's steps shown on this page, each counted once (it goes back from 3 to 2 when a package runs out) */
 const toured = new Set<number>();
 
+/** The tour's first step is on the screen: the starting car is ringed and the Get in button pulses. */
+function firstStep(on: boolean): void {
+  if (game) game.markStart = on;
+  $('btn-action').classList.toggle('pulse', on);
+}
+
 function endTour(): void {
   step = -1;
+  firstStep(false);
   $('coach').hidden = true;
   try {
     localStorage.setItem(COACHED, '1');
@@ -954,6 +961,17 @@ function endTour(): void {
 
 function tour(h: Hud, dt: number): void {
   if (step < 0) return;
+  // a city loaded: counted at the first frame of play, as it always was
+  if (!toured.has(0)) {
+    toured.add(0);
+    if (!BAKED) countPlay('tour', '1');
+  }
+  // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
+  // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
+  if (step === 0 && !game?.landed) {
+    $('coach').hidden = true;
+    return;
+  }
   while (step < TOUR.length - 1 && TOUR[step].done(h)) {
     // the package ran out of time: back to fetching one
     if (step === 2 && h.run?.n === 1) {
@@ -980,16 +998,30 @@ function tour(h: Hud, dt: number): void {
   }
   put('coach-n', T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
+  firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
   const onFoot = h.carHp === null && step > 0 && !last;
-  put('coach-text', onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? TOUR[step].touch : TOUR[step].keys);
+  // walked off from the car at the first step, out of its reach (the Get in button is gone): how to walk back
+  const away = step === 0 && h.carHp === null && h.hint !== T.hintGetIn && h.hint !== T.hintTakeCar;
+  const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? TOUR[step].touch : TOUR[step].keys;
+  put('coach-text', text);
   put('coach-skip', last ? T.gotIt : T.skipTour);
 }
 $('coach-skip').addEventListener('click', () => {
   // the last step's button says "Got it": that is the end of the tour, not a skip
-  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', 'skip');
+  // (with the step it happened at: 'skip1' before getting in, 'skip2' before a package, 'skip3' before the delivery)
+  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', `skip${step + 1}`);
   endTour();
 });
+// the page left while the first step's card was up: someone who landed and did not get into the car
+let leftCounted = false;
+function leftAtFirstStep(): void {
+  if (leftCounted || BAKED || step !== 0 || $('coach').hidden) return;
+  leftCounted = true;
+  countPlay('tour', 'left1');
+}
+addEventListener('pagehide', leftAtFirstStep);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leftAtFirstStep());
 
 /** "52.5, 13.4" typed straight in. */
 function parseLatLon(q: string): LngLat | null {

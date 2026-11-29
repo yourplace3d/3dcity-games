@@ -389,6 +389,10 @@ export class Game {
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
+  /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
+  private startCar: Car | null = null;
+  private readonly startMesh = markerMesh('#ffd400');
+  markStart = false;
   /** seconds left inside a door (`goInside`): you and the door's ring are out of sight, and stand still */
   private insideS = 0;
   /** the way to `guide` as a marker, for the little map's line: made again when the guide changes */
@@ -579,6 +583,8 @@ export class Game {
     this.mineRing.visible = false;
     this.visitMesh.visible = false;
     this.scene.add(this.visitMesh);
+    this.startMesh.visible = false;
+    this.scene.add(this.startMesh);
     this.routeLine.visible = false;
     this.camera.up.set(0, 0, -1);
     const geo = new SphereGeometry(0.6, 8, 6);
@@ -704,6 +710,7 @@ export class Game {
     const [hx, hy] = world.roads.heading(place);
     const car = this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
     car.driver = 'none';
+    this.startCar = car;
     const [px, py] = this.standBeside(place);
     this.me.x = px;
     this.me.y = py;
@@ -722,7 +729,13 @@ export class Game {
     this.onSquare('ready');
   }
 
+  /** Whether the camera has come down to you after arriving, so that what is beside you can be seen. */
+  get landed(): boolean {
+    return this.descent <= 0 && !this.rising;
+  }
+
   private clear(): void {
+    this.startCar = null;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -2778,6 +2791,13 @@ export class Game {
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
     const v = this.visit;
+    // the car to get into, for someone who has never played: a ring that fits round it
+    const sc = this.startCar;
+    this.startMesh.visible = this.markStart && !!sc && !sc.gone && !this.car && this.cars.includes(sc);
+    if (sc && this.startMesh.visible) {
+      this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
+      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
+    }
     this.visitMesh.visible = !!v && this.insideS <= 0;
     if (v) {
       this.visitMesh.position.set(v.x, this.world.groundY(v.x, v.y) + 0.05, -v.y);

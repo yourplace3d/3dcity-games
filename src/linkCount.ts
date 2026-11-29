@@ -177,8 +177,12 @@ export function countVisit(query: URLSearchParams): void {
 
 /**
  * Something in play: a run started (its first package on board) or finished, a home bought, rent
- * collected on a return, a round of Where am I? begun, a step of the first-time tour shown ("1" to "4")
- * or the tour skipped ("skip").
+ * collected on a return, a round of Where am I? begun, or the first-time tour: "1" a city loaded (the
+ * first frame of play), "2" in a car once the camera has landed, "3" a package on board, "4" the first
+ * delivery, each once a page load; "skip1" to "skip3" the tour skipped, with the step it was at; "left1"
+ * the page left while the first step's card was up. So of "1": "2" got in, "skip1" skipped, "left1" left
+ * looking at the first card, and the rest left during the descent or sat there. (Until 29 November 2026
+ * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.)
  */
 export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour', detail = ''): void {
   send(kind, detail);

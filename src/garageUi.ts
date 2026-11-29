@@ -63,6 +63,12 @@ export interface GarageHost {
   spend?: (amount: number) => boolean;
   /** the pump's car to find has been brought back once: garages are for sale from then on */
   met?: () => boolean;
+  /**
+   * the car to find, begun at a garage (the owner, 29 November: "the job would also start from there not only
+   * from a pump"): `open`, whether it can be begun now; `start`, begin it, the car to come back to the garage
+   * at `at`
+   */
+  job?: { open: () => boolean; start: (at: LngLat) => boolean };
 }
 
 interface Spot {
@@ -331,7 +337,7 @@ export class GarageUi {
     if (!own) {
       // not the player's: for sale, once the pump's car has been brought to a garage
       const met = this.host.met?.() ?? true;
-      const shown = `sale ${this.spots.indexOf(spot)} ${met} ${Math.floor(this.budget())}`;
+      const shown = `sale ${this.spots.indexOf(spot)} ${met} ${Math.floor(this.budget())} ${!!this.host.job?.open()}`;
       if (shown === this.shown) return;
       this.shown = shown;
       this.drawSale(spot, met);
@@ -344,7 +350,7 @@ export class GarageUi {
     const due = feeDue(this.garage, own, Date.now());
     const car = game.car;
     // what the panel says depends on: the car driven up, the cars kept, the day's fee, a press on "Sell", and whether a bus's paint can be paid
-    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
+    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${!!this.host.job?.open()} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
     if (shown === this.shown) return;
     this.shown = shown;
     this.draw(spot, cars, due);
@@ -375,6 +381,7 @@ export class GarageUi {
     line(T.garageForSale(money(GARAGE_PRICE), money(FEE)));
     if (!met) {
       line(T.garageNotYet, true);
+      this.findButton(spot);
       return;
     }
     const have = this.budget();
@@ -386,6 +393,25 @@ export class GarageUi {
     this.panel.append(b);
     if (have < GARAGE_PRICE) line(T.garageShort(money(have), money(GARAGE_PRICE - have)), true);
     line(T.garageNoJobs, true);
+    this.findButton(spot);
+  }
+
+  /**
+   * "Find a customer's car", where that job can be begun now: at a garage that is for sale, where it is the
+   * way to it, and at one's own, under its car delivery. The car comes back to this garage.
+   */
+  private findButton(spot: Spot): void {
+    const job = this.host.job;
+    if (!job?.open()) return;
+    const b = document.createElement('button');
+    b.className = 'find';
+    b.textContent = T.findAtGarage;
+    b.addEventListener('click', () => {
+      const world = this.world;
+      if (!world || this.spotHere() !== spot) return;
+      if (job.start(world.proj.toLngLat(spot.x, spot.y))) this.shown = '';
+    });
+    this.panel.append(b);
   }
 
   private draw(spot: Spot, cars: KeptCar[], due: number): void {
@@ -464,6 +490,7 @@ export class GarageUi {
     job.textContent = T.careOffer(money(carePay(careLevel(this.garage.done))));
     job.addEventListener('click', () => this.deliver(spot));
     panel.append(job);
+    this.findButton(spot);
 
     // special cars delivered without a dent: for sale from then on
     if (this.garage.shown.length) head(T.saleHead);

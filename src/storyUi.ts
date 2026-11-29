@@ -34,6 +34,7 @@ import {
   CHAPTERS,
   FIND_SCENE,
   findDue,
+  findOpen,
   friendFor,
   goal,
   heading,
@@ -159,6 +160,36 @@ export class StoryUi {
   /** Whether chapter `n` is done. */
   done(n: number): boolean {
     return !!this.story.done[n];
+  }
+
+  /** Whether the car to find can be started at a garage now (`findOpen`): its panel offers it then. */
+  findOpen(): boolean {
+    return !this.host.quiet() && findOpen(this.story, this.today());
+  }
+
+  /**
+   * A garage asks, by the button in its panel (the owner, 29 November: "the job would also start from there
+   * not only from a pump"): a customer's car to find and bring back to it. False where it is not open, or
+   * something else is on, or no street is found for it.
+   */
+  findFrom(garage: LngLat): boolean {
+    const { game } = this.host;
+    if (!this.findOpen() || game.job || game.party || game.find || !game.run.over || !game.world || game.auto) return false;
+    const lookAt = Math.floor(Math.random() * LOOKS.length);
+    const kindAt = Math.floor(Math.random() * KINDS.length);
+    const plan = game.planFind({ kind: KINDS[kindAt].kind, colour: LOOKS[lookAt].colour }, null, garage);
+    // it goes back to this garage, or it is not begun
+    if (!plan?.garage) {
+      this.toast(T.findNoStreetGarage);
+      return false;
+    }
+    // the pump's person does not ask as well today
+    this.set(offer(this.story, FIND_SCENE, this.today()));
+    this.findCar = [lookAt, kindAt];
+    this.findBy = 'garage';
+    game.startFind(plan);
+    this.host.show(messageEl('game', '', T.findGarageGo(T.car(lookAt, kindAt))), 10000);
+    return true;
   }
 
   /** Whether the pump's car to find has been played, once at least: garages are for sale from then on (`garageUi.ts`). */
@@ -354,6 +385,8 @@ export class StoryUi {
 
   /** the car being looked for: its look and kind, by their place in `LOOKS` and `KINDS` */
   private findCar: [number, number] | null = null;
+  /** who asked for the car looked for: the pump's person on her card, or a garage in its panel */
+  private findBy: 'pump' | 'garage' = 'pump';
 
   /** the car being looked for, in words ("a pink van"), in the case asked */
   private carWords(c: Case = 'nom'): string {
@@ -426,6 +459,7 @@ export class StoryUi {
         // asked and taken on: her words are kept with the messages (put off, they would pile up there, a new car each day)
         this.set(keep(this.story, { who: 'pump', from: sender('pump', names), text: ask, day: today }));
         this.findCar = [lookAt, kindAt];
+        this.findBy = 'pump';
         game.startFind(plan);
         this.toast(T.findGo(this.carWords('dat')));
       },
@@ -440,7 +474,7 @@ export class StoryUi {
     else if (e === 'closer') this.toast(T.findCloser);
     else if (e === 'in') this.toast(T.findIn(!!this.host.game.find?.garage));
     else if (e === 'out') this.toast(T.findOut(!!this.host.game.find?.garage));
-    else if (e === 'dropped') this.toast(T.findDropped);
+    else if (e === 'dropped') this.toast(T.findDropped(this.findBy === 'garage'));
     else {
       // back at the pump, or wrecked on the way: played either way
       const pay = e === 'done' ? findPay(metres) : Math.round(findPay(metres) / 20) * 10;
@@ -454,8 +488,11 @@ export class StoryUi {
       // it comes round again (`FIND_EVERY_DAYS`): "The story so far" keeps the first time alone
       const first = !said(this.story, FIND_SCENE);
       const played = playedOn(this.story, FIND_SCENE, this.today());
-      this.set(first ? record(played, e === 'done' ? T.findSoFar(who) : T.findSoFarWrecked, this.today()) : played);
-      this.enqueue(e === 'done' ? SCENES.findThanks() : SCENES.findWrecked());
+      const byGarage = this.findBy === 'garage';
+      const line = e !== 'done' ? T.findSoFarWrecked : byGarage ? T.findSoFarGarage : T.findSoFar(who);
+      this.set(first ? record(played, line, this.today()) : played);
+      // her thanks, where she asked
+      if (!byGarage) this.enqueue(e === 'done' ? SCENES.findThanks() : SCENES.findWrecked());
       this.toast(T.findPaid(e === 'done', money(pay)));
     }
   }

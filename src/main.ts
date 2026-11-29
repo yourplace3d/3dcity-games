@@ -434,6 +434,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
         // garages are for sale once the pump's car has been brought back
         met: () => !!story?.played(),
+        // and that job can be begun at a garage too
+        job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
       story = new StoryUi({

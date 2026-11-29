@@ -21,7 +21,7 @@ export default async function garage({ browser, base, out, sizes }) {
     '3da-rentnotes': '9',
     // nothing new at the homes today, and the story told: no card comes over the garage
     '3da-events': JSON.stringify({ v: 1, open: [], last: day, first: 'before', renovated: {}, disputed: {}, settled: 1, lower: {}, moved: {}, glad: [] }),
-    '3da-story': JSON.stringify({ v: 1, open: 9, opened: '', last: day, first: day, kinds: ['supply', 'rush', 'clean'], said: ['regulars', 'find-car'], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: { 'find-car': day }, done: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { day, silent: true }])) }),
+    '3da-story': JSON.stringify({ v: 1, open: 9, opened: '', last: day, first: day, kinds: ['supply', 'rush', 'clean'], said: ['regulars'], inbox: [], pending: [], turn: 0, sofar: [], offered: { 'find-car': day }, played: {}, done: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { day, silent: true }])) }),
     '3da-trophies': JSON.stringify({ v: 1, got: Object.fromEntries(['car', 'delivery', 'run', 'home', 'bank', 'homes5', 'towns2', 'deliveries100', 'story'].map((id) => [id, 20780])), places: ['53.55,9.99', '54.32,10.12', '53.08,8.80'] }),
     // no garage yet; one car delivery done, as if for a garage owned elsewhere, so a special car is for sale
     '3da-garage': JSON.stringify({ v: 2, next: 1, done: 1, shown: ['convertible'], owned: [], cars: [] }),
@@ -54,7 +54,14 @@ export default async function garage({ browser, base, out, sizes }) {
           Object.assign(game.car ?? game.me, { x: spot.rx, y: spot.ry, vx: 0, vy: 0 });
         });
       const panelText = () => page.evaluate(() => document.querySelector('#forsale').innerText.replace(/\n+/g, ' | '));
-      // not the player's yet: for sale, with what it costs and what a day costs for each car
+      // not the player's, and not for sale yet: what it costs, and the job that leads to it, begun here
+      await toGarage();
+      await page.waitForFunction(() => !document.querySelector('#forsale').hidden && !!document.querySelector('#forsale button.find'), null, { timeout: 60000 });
+      await page.waitForTimeout(3000);
+      run.notYet = await panelText();
+      await shot('garage-not-yet');
+      // as if that car had been brought back today: for sale
+      await page.evaluate((d) => story.set({ ...story.story, said: [...story.story.said, 'find-car'], played: { 'find-car': d } }), day);
       await toGarage();
       await page.waitForFunction(() => !document.querySelector('#forsale').hidden && !!document.querySelector('#forsale button.buy-garage'), null, { timeout: 60000 });
       await page.waitForTimeout(3000);

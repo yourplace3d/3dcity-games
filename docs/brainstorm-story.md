@@ -1397,6 +1397,25 @@ but per day like 100". And, to this session's first sketch (the job open to ever
 - **Cars kept before this** (the preview of 28 November): the garage they stand in is the player's, for
   nothing, so no car is lost. Their fee is due like anyone's.
 
+### The owner, after playing it: the job begins at the garage too
+
+**The owner, 29 November, having played the preview:** "I played it and drove by the symbol for the garage. So
+that would be the only change i'd ask for the job would also start from there not only from a pump".
+
+- **"Find a customer's car" is a button in the garage's panel** (`GarageUi.findButton`, `StoryUi.findFrom`,
+  `findOpen`): at a garage that is not for sale yet, where it is the way to it ("Not for sale yet. Bring a
+  customer's car back here first."); at one that is for sale; and at one's own, under its car delivery.
+- **For anyone, in any town, with no chapter to wait for:** a player who has just met the garage can begin
+  at once. The pump's person still asks on her card, in the home town, once chapter 5 is done.
+- **The same five days for both:** begun at a garage or asked for by her, it is open until it has been
+  played once, and again five days after each time. So the button is gone for five days once a car has been
+  brought back, and she does not ask in those days either.
+- **The car comes back to the garage where it was begun.** The garage says, as it begins: "Someone drove
+  off in a customer's car: a pink van. It will be parked somewhere near. Look in the orange circle on the
+  little map, get in, and bring it back here." Her thanks come only where she asked; "The story so far"
+  keeps "A garage's customer got her car back."
+- **Stopped** ("Stop looking"), one begun at a garage can be begun there again at once.
+
 ### Set by this session, for the owner to change
 
 - **The fee is taken by itself** where the money is there, also from the bank in the home town. The other

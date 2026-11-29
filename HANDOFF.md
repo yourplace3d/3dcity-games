@@ -179,6 +179,11 @@ Should we maybe make it a mission to buy one?" What they then decided, in their 
   - **A player who played the find job before this is asked again at once** on their next visit to the
     home town: that is how a player of today meets the garage. Worth saying to the owner before it goes
     live, as it is the one thing here that players of the live game will notice unasked.
+  - **The find job can be begun at a garage too** (the owner, having played the preview: "the job would
+    also start from there not only from a pump"): "Find a customer's car" in the garage's panel, for
+    anyone, in any town, until it has been played once and again five days after each time; the car comes
+    back to that garage (`findOpen`, `StoryUi.findFrom`, `GarageUi.findButton`). **The owner called this
+    "the only change i'd ask for".**
 - **Code:** `src/game/garage.ts` (`Own`, `ownAt`, `buyGarage`, `feeDue`, `payFee`; `cityOf` is gone),
   `src/garageUi.ts` (`place`, `drawSale`, `offerBuy`, `settle`, `arrive`, `mend`, `handOver`),
   `src/game/story.ts` (`findDue`, `playedOn`, `Story.played`), `Game.planFind` (a third argument, the

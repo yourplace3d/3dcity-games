@@ -52,6 +52,9 @@ the streets, buildings, water and hills come from the same map squares as
   lends you the car for the day. While it is on there is nothing else; a run, a party or another place puts
   it off until the next day. **It comes round again five days after it was played** (`FIND_EVERY_DAYS`),
   offered once a day from then on. Handed over at a garage that is not yours, the garage is offered for sale.
+  **It can be begun at a garage too**, by "Find a customer's car" in the garage's panel (`findOpen`,
+  `StoryUi.findFrom`): by anyone, in any town, with no chapter to wait for, until it has been played once and
+  again five days after each time. The car then comes back to that garage; the pump's person says nothing.
   The first of the chases: a tail and a wild chase are to follow. Settling the first one ends the story and earns the trophy "The whole story".
 - **Where am I?**, the third choice on the start screen: you are put down in one of about sixty well-known cities without
   being told which. Drive around, then pick the city from four names (two of the wrong ones are cities
@@ -91,8 +94,9 @@ the streets, buildings, water and hills come from the same map squares as
   no name; where a part of town has none, one is made up, with a dashed ring.
   - **For sale:** until you own one in a city, every garage there is shown. Stopping beside one says what
     it is and what it costs: $5,000 (`GARAGE_PRICE`), then $100 a day for each car kept (`FEE`). It can be
-    bought once the pump's car has been brought back for the first time ("Find the car", above), from its
-    panel, and it is offered on a card when that car is handed over at it. "Not now", or too little money,
+    bought once a customer's car has been brought back for the first time ("Find the car", above; the job
+    is begun in the garage's own panel, or by the pump's person asking), from its panel, and it is offered
+    on a card when that car is handed over at it. "Not now", or too little money,
     says that its jobs cannot be taken and that it will be offered again: the same card, the next time. It is
     paid like a home: from the cash, and in the home town the rest from the bank.
   - **One place for a city:** the garage you bought is your one garage there (a city is what lies within

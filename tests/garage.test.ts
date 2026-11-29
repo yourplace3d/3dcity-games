@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUS_PAINTS, canKeep, carsAt, cityOf, CITY_KM, freeSpots, giveUp, none, PAINT_COST, park, priceOf, readGarage, repaint, sell, sellable, SPOTS, type Garage, type Make } from '../src/game/garage';
+import { BUS_PAINTS, buyGarage, canKeep, carsAt, carsOf, CITY_KM, FEE, feeDue, freeSpots, GARAGE_PRICE, giveUp, none, ownAt, PAINT_COST, park, payFee, priceOf, readGarage, repaint, sell, sellable, SPOTS, type Garage, type Make } from '../src/game/garage';
 import { Car } from '../src/game/cars';
 import { JOB_MAX } from '../src/game/services';
 import { en } from '../src/lang/en';
@@ -14,8 +14,18 @@ const red: Make = { kind: 'sedan', colour: '#c8362e' };
 const quick: Make = { kind: 'sport', colour: '#2f6fb5' };
 const van: Make = { kind: 'van', colour: '#e8e6df' };
 
-/** Park these, one after another, at a place. */
+/** A day and the ones after it, at noon (ms): a fee is counted by the calendar day. */
+const DAY = 86400000;
+const D0 = new Date(2026, 10, 29, 12).getTime();
+
+/** The garage at a place is the player's: bought, where they have none there yet. */
+function owning(g: Garage, at: [number, number], now = 1000): Garage {
+  return ownAt(g, at[0], at[1]) ? g : buyGarage(g, at[0], at[1], now)!.garage;
+}
+
+/** Park these, one after another, in the player's garage at a place (bought first, where it is not theirs yet). */
 function parked(g: Garage, makes: Make[], at: [number, number], now = 1000): Garage {
+  g = owning(g, at, now);
   for (const m of makes) {
     const r = park(g, m, at[0], at[1], now);
     if (!r) throw new Error('full');
@@ -44,11 +54,12 @@ describe('which cars a garage keeps', () => {
 
 describe('parking', () => {
   it('keeps the car: its kind, its paint, and what makes it a make of its own', () => {
-    const r = park(none(), { kind: 'sport', colour: '#E0569B', top: 44, acc: 13, dent: 1.5 }, NUE[0], NUE[1], 1234)!;
+    const mine = owning(none(), NUE);
+    const r = park(mine, { kind: 'sport', colour: '#E0569B', top: 44, acc: 13, dent: 1.5 }, NUE[0], NUE[1], 1234)!;
     expect(r.car).toEqual({ id: 1, kind: 'sport', colour: '#e0569b', top: 44, acc: 13, dent: 1.5, lat: NUE[0], lon: NUE[1], at: 1234 });
     expect(r.garage.cars).toEqual([r.car]);
     // an ordinary car has none of that to keep
-    expect(park(none(), { ...red, dent: 1 }, NUE[0], NUE[1], 1)!.car).toEqual({ id: 1, kind: 'sedan', colour: '#c8362e', lat: NUE[0], lon: NUE[1], at: 1 });
+    expect(park(mine, { ...red, dent: 1 }, NUE[0], NUE[1], 1)!.car).toEqual({ id: 1, kind: 'sedan', colour: '#c8362e', lat: NUE[0], lon: NUE[1], at: 1 });
   });
 
   it('three spots, and the fourth car finds none', () => {
@@ -68,52 +79,105 @@ describe('parking', () => {
   });
 });
 
-describe('a city', () => {
-  it('is the same three spots at whichever of its garages one drives to', () => {
-    expect(kmBetween(...NUE, ...NUE2)).toBeLessThan(CITY_KM);
-    let g = parked(none(), [red, quick], NUE);
-    // seen from the other garage, and the third car parked there is kept under the city's place
-    expect(carsAt(g, NUE2[0], NUE2[1]).map((c) => c.id)).toEqual([1, 2]);
-    expect(freeSpots(g, NUE2[0], NUE2[1])).toBe(1);
-    const r = park(g, van, NUE2[0], NUE2[1], 9)!;
-    g = r.garage;
-    expect([r.car.lat, r.car.lon]).toEqual(NUE);
-    expect(carsAt(g, NUE[0], NUE[1])).toHaveLength(3);
-    expect(park(g, red, NUE2[0], NUE2[1], 10)).toBeNull();
+describe('a garage is bought, one for a city', () => {
+  it('nothing is kept where the player owns no garage', () => {
+    expect(ownAt(none(), NUE[0], NUE[1])).toBeNull();
+    expect(park(none(), red, NUE[0], NUE[1], 1)).toBeNull();
+    expect(freeSpots(none(), NUE[0], NUE[1])).toBe(0);
+    expect(carsAt(none(), NUE[0], NUE[1])).toEqual([]);
   });
 
-  it('has spots of its own: full in Nuremberg, free in Munich', () => {
+  it('costs what the owner said, and is the one garage of its city', () => {
+    expect(GARAGE_PRICE).toBe(5000);
+    const r = buyGarage(none(), NUE[0], NUE[1], D0)!;
+    expect(r.own).toMatchObject({ lat: NUE[0], lon: NUE[1], at: D0 });
+    expect(r.garage.owned).toEqual([r.own]);
+    expect(freeSpots(r.garage, NUE[0], NUE[1])).toBe(SPOTS);
+    // another garage of the same city is not for sale to them, and belongs to the one they have
+    expect(kmBetween(...NUE, ...NUE2)).toBeLessThan(CITY_KM);
+    expect(buyGarage(r.garage, NUE2[0], NUE2[1], D0)).toBeNull();
+    expect(ownAt(r.garage, NUE2[0], NUE2[1])).toBe(r.own);
+    // a car parked from anywhere in the city is kept at that one garage
+    const p = park(r.garage, van, NUE2[0], NUE2[1], D0)!;
+    expect([p.car.lat, p.car.lon]).toEqual(NUE);
+  });
+
+  it('is local: another city has a garage of its own to buy, with no car in it', () => {
     expect(kmBetween(...NUE, ...MUC)).toBeGreaterThan(CITY_KM);
     let g = parked(none(), [red, quick, van], NUE);
-    expect(freeSpots(g, MUC[0], MUC[1])).toBe(3);
+    expect(ownAt(g, MUC[0], MUC[1])).toBeNull();
     expect(carsAt(g, MUC[0], MUC[1])).toEqual([]);
+    expect(park(g, red, MUC[0], MUC[1], 2)).toBeNull();
     g = parked(g, [red], MUC);
+    expect(g.owned).toHaveLength(2);
     expect(carsAt(g, MUC[0], MUC[1]).map((c) => c.id)).toEqual([4]);
     expect(carsAt(g, NUE[0], NUE[1]).map((c) => c.id)).toEqual([1, 2, 3]);
-    expect(cityOf(g, MUC[0] + 0.01, MUC[1])).toEqual(MUC);
+    expect(freeSpots(g, MUC[0], MUC[1])).toBe(2);
+    expect(freeSpots(g, NUE[0], NUE[1])).toBe(0);
   });
 
-  it('is local: a garage between two cities shows the nearer one’s cars, whichever was parked in first', () => {
+  it('between two cities of the player’s, a place belongs to the nearer garage, whichever was bought first', () => {
     // Neumarkt is a city of its own, 25 to 50 km from Nuremberg; BETWEEN is within reach of both, nearer Neumarkt
     const NEU: [number, number] = [49.2803, 11.4628];
     const BETWEEN: [number, number] = [49.3206, 11.3531];
     expect(kmBetween(...NUE, ...NEU)).toBeGreaterThan(CITY_KM);
     expect(kmBetween(...NUE, ...BETWEEN)).toBeLessThan(CITY_KM);
     expect(kmBetween(...NEU, ...BETWEEN)).toBeLessThan(kmBetween(...NUE, ...BETWEEN));
-    // a car in Nuremberg and a van in Neumarkt, parked in either order
     for (const nurembergFirst of [true, false]) {
       let g = nurembergFirst ? parked(none(), [red], NUE) : parked(none(), [van], NEU);
       g = nurembergFirst ? parked(g, [van], NEU) : parked(g, [red], NUE);
-      expect(cityOf(g, BETWEEN[0], BETWEEN[1])).toEqual(NEU);
+      expect(ownAt(g, BETWEEN[0], BETWEEN[1])).toMatchObject({ lat: NEU[0], lon: NEU[1] });
       expect(carsAt(g, BETWEEN[0], BETWEEN[1]).map((c) => c.kind)).toEqual(['van']);
-      // and each city's own garage shows its own car alone
       expect(carsAt(g, NUE[0], NUE[1]).map((c) => c.kind)).toEqual(['sedan']);
-      expect(carsAt(g, NEU[0], NEU[1]).map((c) => c.kind)).toEqual(['van']);
     }
   });
+});
 
-  it('with no car yet is the garage’s own place', () => {
-    expect(cityOf(none(), NUE2[0], NUE2[1])).toEqual(NUE2);
+describe('the day’s fee', () => {
+  it('is $100 for each car kept, once for a day, and nothing on the day a car is parked', () => {
+    expect(FEE).toBe(100);
+    let g = parked(none(), [red, quick], NUE, D0);
+    const own = () => ownAt(g, NUE[0], NUE[1])!;
+    // the day it is bought and the cars are parked: nothing
+    expect(feeDue(g, own(), D0)).toBe(0);
+    expect(feeDue(g, own(), D0 + 3600000)).toBe(0);
+    // the next day: both cars
+    expect(feeDue(g, own(), D0 + DAY)).toBe(2 * FEE);
+    // a third car parked that day costs from the day after
+    g = park(g, van, NUE[0], NUE[1], D0 + DAY)!.garage;
+    expect(feeDue(g, own(), D0 + DAY)).toBe(2 * FEE);
+    g = payFee(g, own(), D0 + DAY);
+    expect(feeDue(g, own(), D0 + DAY)).toBe(0);
+    expect(feeDue(g, own(), D0 + 2 * DAY)).toBe(3 * FEE);
+  });
+
+  it('is counted by the days one comes back, like rent: nothing piles up over days away', () => {
+    let g = parked(none(), [red, quick, van], NUE, D0);
+    const own = ownAt(g, NUE[0], NUE[1])!;
+    expect(feeDue(g, own, D0 + 14 * DAY)).toBe(3 * FEE);
+    g = payFee(g, own, D0 + 14 * DAY);
+    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + 14 * DAY)).toBe(0);
+  });
+
+  it('is each garage’s own, and none where no car is kept', () => {
+    let g = parked(none(), [red], NUE, D0);
+    g = owning(g, MUC, D0);
+    expect(feeDue(g, ownAt(g, MUC[0], MUC[1])!, D0 + DAY)).toBe(0);
+    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + DAY)).toBe(FEE);
+    // paid in Nuremberg, Munich's day is untouched
+    g = payFee(g, ownAt(g, NUE[0], NUE[1])!, D0 + DAY);
+    g = parked(g, [van], MUC, D0);
+    expect(feeDue(g, ownAt(g, MUC[0], MUC[1])!, D0 + DAY)).toBe(FEE);
+    // a car sold is a car less to pay for
+    g = sell(g, 1)!.garage;
+    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + 2 * DAY)).toBe(0);
+  });
+
+  it('never costs a car: unpaid, they are all still there', () => {
+    const g = parked(none(), [red, quick, van], NUE, D0);
+    const own = ownAt(g, NUE[0], NUE[1])!;
+    expect(feeDue(g, own, D0 + DAY)).toBeGreaterThan(0);
+    expect(carsOf(g, own)).toHaveLength(3);
   });
 });
 
@@ -184,8 +248,24 @@ describe('selling', () => {
 
 describe('what is kept in the browser', () => {
   it('is read back as it was', () => {
-    const g = parked(parked(none(), [red, { kind: 'sport', colour: '#e0569b', top: 44 }], NUE), [van], MUC);
-    expect(readGarage(JSON.stringify({ v: 1, ...g }))).toEqual(g);
+    const g = payFee(parked(parked(none(), [red, { kind: 'sport', colour: '#e0569b', top: 44 }], NUE, D0), [van], MUC, D0), { lat: 0, lon: 0, at: 0, paid: '' }, D0);
+    const paid = payFee(g, ownAt(g, NUE[0], NUE[1])!, D0 + DAY);
+    expect(readGarage(JSON.stringify({ v: 2, ...paid }))).toEqual(paid);
+    expect(paid.owned.map((o) => o.paid)).toEqual(['2026-11-30', '2026-11-29']);
+  });
+
+  it('cars kept before garages were bought stay: the garage they stand in is the player’s, for nothing', () => {
+    const old = { v: 1, next: 3, done: 2, shown: ['convertible'], cars: [{ id: 1, kind: 'sedan', colour: '#c8362e', lat: NUE[0], lon: NUE[1], at: 5 }, { id: 2, kind: 'van', colour: '#e8e6df', lat: MUC[0], lon: MUC[1], at: 7 }] };
+    const g = readGarage(JSON.stringify(old));
+    expect(g.owned).toEqual([{ lat: NUE[0], lon: NUE[1], at: 5, paid: '' }, { lat: MUC[0], lon: MUC[1], at: 7, paid: '' }]);
+    expect(carsAt(g, NUE[0], NUE[1]).map((c) => c.id)).toEqual([1]);
+    expect(carsAt(g, MUC[0], MUC[1]).map((c) => c.id)).toEqual([2]);
+    expect(g.done).toBe(2);
+  });
+
+  it('never two garages in one city, and nonsense is no garage', () => {
+    const g = readGarage(JSON.stringify({ v: 2, next: 1, cars: [], owned: [{ lat: NUE[0], lon: NUE[1], at: 1, paid: '2026-11-29' }, { lat: NUE2[0], lon: NUE2[1], at: 2, paid: 'x' }, { lat: 'north', lon: 1 }, null, { lat: MUC[0], lon: MUC[1], at: 3, paid: 'yesterday' }] }));
+    expect(g.owned).toEqual([{ lat: NUE[0], lon: NUE[1], at: 1, paid: '2026-11-29' }, { lat: MUC[0], lon: MUC[1], at: 3, paid: '' }]);
   });
 
   it('nothing, or nonsense, is an empty garage', () => {
@@ -205,5 +285,7 @@ describe('what is kept in the browser', () => {
     );
     expect(g.cars).toEqual([car, { ...car, id: 8 }]);
     expect(g.next).toBe(9);
+    // the garage those cars stand in is the player's
+    expect(g.owned).toEqual([{ lat: 49.45, lon: 11.08, at: 5, paid: '' }]);
   });
 });

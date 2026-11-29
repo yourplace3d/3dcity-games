@@ -712,8 +712,25 @@ export class HomesUi {
   }
 
   /** What the player can spend here: the cash carried, and in the home plate the savings too. */
-  private budget(): number {
+  budget(): number {
     return this.host.game.cash + (this.atPlate ? this.saved : 0);
+  }
+
+  /**
+   * Pay a price in full, as a home is paid for: from the cash carried first, the rest from the savings in
+   * the home plate. False where it does not reach, and then nothing is taken. For the garage (`garageUi.ts`).
+   */
+  spend(price: number): boolean {
+    const { game } = this.host;
+    const pay = payFrom(price, game.cash, this.saved, this.atPlate);
+    if (!pay) return false;
+    game.cash -= pay.cash;
+    if (pay.saved) {
+      this.saved -= pay.saved;
+      storeSaved(this.saved);
+    }
+    this.host.save();
+    return true;
   }
 
   /** Pay cash in at a bank. */

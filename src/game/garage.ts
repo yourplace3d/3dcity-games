@@ -1,6 +1,6 @@
 /**
- * The garage: where cars are kept (the owner, 28 November 2026; `docs/brainstorm-story.md`, section 19).
- * This file holds the rules alone, with no screen; `garageUi.ts` shows it.
+ * The garage: where cars are kept (the owner, 28 and 29 November 2026; `docs/brainstorm-story.md`, sections
+ * 19 to 23). This file holds the rules alone, with no screen; `garageUi.ts` shows it.
  *
  * The owner's rules:
  * - "The saving of cars I would do only in the garage": a car is kept by driving it to a garage and
@@ -9,34 +9,45 @@
  *   however it was come by. A tram or a train cannot leave its rails, so it never gets there.
  * - "Instead of it being gone if it's not being parked there after a run": a car once parked stays the
  *   player's. Taken out and left anywhere, or wrecked, it is at the garage again.
- * - "A max capacity per city which later can be enlarged... three cars per garage first": three spots
- *   for each city, the same three at whichever garage of that city the player drives to.
  * - "And you can sell it if your spots is full": a kept car can be sold, which frees its spot.
  * - "Police cars don't sell, buses can but need new paint": a police car is kept and driven like any other,
  *   and can only be given up, for nothing; a bus is sold once it has been painted at the garage, which
  *   costs `PAINT_COST`.
  *
- * A city is what lies within `CITY_KM` of the garage where the first car there was parked: that place is
- * kept with each car of the city, so a city never splits or grows as cars come and go.
- *
- * Garages are local (the owner, 29 November: "if you load another city and you own a garage there.
- * There's no car in it if you didn't put one actively"): a car is at the garages of the city it was parked
- * in and nowhere else, and a garage in a city where nothing was parked is empty.
+ * Since 29 November a garage is bought, and is one place:
+ * - "I would make the garage one place per city": the player owns one garage in a city, the one they
+ *   bought, and their cars of that city are there and nowhere else. A city is what lies within `CITY_KM`
+ *   of that garage. Three spots in it (`SPOTS`).
+ * - "I'd say 5000": what it costs (`GARAGE_PRICE`). "It comes with an automatic repair and paint shop that
+ *   makes it so expensive that it needs missions to be done and maybe can't be bought immediately."
+ * - "A rent per car you park there ... per day like 100": `FEE` for each car kept, for each day the player
+ *   comes to that city, as rent is paid for each day they come back; nothing for days away. A car costs
+ *   nothing on the day it is parked.
+ * - Short of cash (said to the owner, who answered "exactly this"): the cars stay the player's, and stay in
+ *   the garage until that day's fee is paid.
+ * - "If you load another city and you own a garage there. There's no car in it if you didn't put one
+ *   actively": garages are local.
  *
  * Kept in the browser under `3da-garage`, so saving online carries it along.
  */
 
 import { kmBetween } from './bank';
 import type { CarKind } from './cars';
+import { dayOf } from './homes';
 import { isSpecial, resale, special, type SpecialId } from './specials';
 
 const STORE = '3da-garage';
-/** cars a city's garages keep, for now */
+/** cars a garage keeps, for now */
 export const SPOTS = 3;
-/** garages this near the first car's garage are the same city's (km): as wide as a home town */
+/** what lies this near a garage of the player's is its city (km): as wide as a home town */
 export const CITY_KM = 25;
-/** the most cars kept in all: far more cities than anyone plays */
-const CARS_MAX = 300;
+/** what a garage costs (the owner, 29 November: "I'd say 5000") */
+export const GARAGE_PRICE = 5000;
+/** the day's fee for each car kept (the owner: "per day like 100") */
+export const FEE = 100;
+/** the most garages owned, and cars kept, in all: far more cities than anyone plays */
+const OWNED_MAX = 100;
+const CARS_MAX = OWNED_MAX * SPOTS;
 
 /** The kinds of car a garage keeps: all but those on rails. */
 export type KeptKind = Exclude<CarKind, 'tram' | 'train'>;
@@ -62,14 +73,27 @@ export interface Make {
 export interface KeptCar extends Make {
   /** its number in the garage: never given twice */
   id: number;
-  /** its city: where the garage stands in which the city's first car was parked */
+  /** its garage: where the garage of the player's stands in which it is kept */
   lat: number;
   lon: number;
   /** when it was parked (ms) */
   at: number;
 }
 
+/** A garage of the player's: one for a city. */
+export interface Own {
+  /** where it stands */
+  lat: number;
+  lon: number;
+  /** when it was bought (ms) */
+  at: number;
+  /** the calendar day (on this device, YYYY-MM-DD) its fee was last paid for; '' before the first */
+  paid: string;
+}
+
 export interface Garage {
+  /** the garages bought: no two in one city */
+  owned: Own[];
   cars: KeptCar[];
   /** the next car's number */
   next: number;
@@ -79,9 +103,11 @@ export interface Garage {
   shown: SpecialId[];
 }
 
-export const none = (): Garage => ({ cars: [], next: 1, done: 0, shown: [] });
+export const none = (): Garage => ({ owned: [], cars: [], next: 1, done: 0, shown: [] });
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const place = (lat: unknown, lon: unknown): boolean => num(lat) && num(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 
 export function readGarage(raw: string | null): Garage {
   try {
@@ -90,7 +116,7 @@ export function readGarage(raw: string | null): Garage {
     const cars: KeptCar[] = [];
     for (const c of k.cars as Array<Partial<KeptCar> | null>) {
       if (!c || !num(c.id) || c.id < 1 || !canKeep(c.kind as CarKind) || typeof c.colour !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.colour)) continue;
-      if (!num(c.lat) || !num(c.lon) || Math.abs(c.lat) > 90 || Math.abs(c.lon) > 180 || cars.some((o) => o.id === c.id)) continue;
+      if (!place(c.lat, c.lon) || cars.some((o) => o.id === c.id)) continue;
       cars.push({
         id: Math.floor(c.id),
         kind: c.kind as KeptKind,
@@ -100,16 +126,27 @@ export function readGarage(raw: string | null): Garage {
         ...(num(c.dent) && c.dent > 0 && c.dent < 10 ? { dent: c.dent } : {}),
         ...(c.painted === true && c.kind === 'bus' ? { painted: true } : {}),
         ...(isSpecial(c.special) && special(c.special).kind === c.kind ? { special: c.special } : {}),
-        lat: c.lat,
-        lon: c.lon,
+        lat: c.lat as number,
+        lon: c.lon as number,
         at: num(c.at) ? c.at : 0,
       });
     }
     const kept = cars.slice(-CARS_MAX);
+    // the garages bought: no two in one city
+    const owned: Own[] = [];
+    for (const o of (Array.isArray(k.owned) ? k.owned : []) as Array<Partial<Own> | null>) {
+      if (!o || !place(o.lat, o.lon) || owned.length >= OWNED_MAX || owned.some((x) => kmBetween(x.lat, x.lon, o.lat!, o.lon!) <= CITY_KM)) continue;
+      owned.push({ lat: o.lat!, lon: o.lon!, at: num(o.at) ? o.at : 0, paid: typeof o.paid === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.paid) ? o.paid : '' });
+    }
+    // cars kept before garages were bought (the preview of 28 November): the garage they stand in is the
+    // player's, for nothing, so that no car is lost
+    for (const c of kept) {
+      if (!owned.some((o) => o.lat === c.lat && o.lon === c.lon)) owned.push({ lat: c.lat, lon: c.lon, at: c.at, paid: '' });
+    }
     const next = Math.max(num(k.next) ? Math.floor(k.next) : 1, ...kept.map((c) => c.id + 1), 1);
     const done = num(k.done) && k.done > 0 ? Math.min(100000, Math.floor(k.done)) : 0;
     const shown = Array.isArray(k.shown) ? [...new Set(k.shown.filter(isSpecial))] : [];
-    return { cars: kept, next, done, shown };
+    return { owned, cars: kept, next, done, shown };
   } catch {
     return none();
   }
@@ -125,43 +162,53 @@ export function loadGarage(): Garage {
 
 export function storeGarage(g: Garage): void {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ v: 1, ...g }));
+    localStorage.setItem(STORE, JSON.stringify({ v: 2, ...g }));
   } catch {
     /* private window: for this visit only */
   }
 }
 
 /**
- * The city a garage at this place belongs to, as the place its cars are kept under: the nearest city with
- * a car kept within `CITY_KM`, or, where none is, the garage's own place.
- *
- * The nearest, not the first parked (the owner, 29 November: "keep the garages local"): two cities of the
- * player's can lie 25 to 50 km apart, and a garage between them shows the cars of the one it is nearer to,
- * whichever was parked in first.
+ * The player's garage for this place: the one of theirs within `CITY_KM`, the nearest where two cities of
+ * theirs lie 25 to 50 km apart. Null where they own none: another city's garage is never this one's (the
+ * owner, 29 November: "keep the garages local").
  */
-export function cityOf(g: Garage, lat: number, lon: number): [number, number] {
-  let best: KeptCar | null = null;
+export function ownAt(g: Garage, lat: number, lon: number): Own | null {
+  let best: Own | null = null;
   let bestKm = Infinity;
-  for (const c of g.cars) {
-    const km = kmBetween(c.lat, c.lon, lat, lon);
-    if (km <= CITY_KM && km < bestKm) [best, bestKm] = [c, km];
+  for (const o of g.owned) {
+    const km = kmBetween(o.lat, o.lon, lat, lon);
+    if (km <= CITY_KM && km < bestKm) [best, bestKm] = [o, km];
   }
-  return best ? [best.lat, best.lon] : [lat, lon];
+  return best;
 }
 
-/** The cars kept in the city of a garage at this place, in the order they were parked. */
+/**
+ * Buy the garage at this place: the player's one garage for its city from now on. Null where they own one
+ * in this city already. What it costs is `GARAGE_PRICE`. Its first day is paid for.
+ */
+export function buyGarage(g: Garage, lat: number, lon: number, now: number): { garage: Garage; own: Own } | null {
+  if (ownAt(g, lat, lon) || g.owned.length >= OWNED_MAX) return null;
+  const own: Own = { lat, lon, at: now, paid: dayOf(now) };
+  return { garage: { ...g, owned: [...g.owned, own] }, own };
+}
+
+/** The cars kept in a garage of the player's, in the order they were parked. */
+export const carsOf = (g: Garage, own: Own): KeptCar[] => g.cars.filter((c) => c.lat === own.lat && c.lon === own.lon);
+
+/** The cars kept in the player's garage for this place; none where they own no garage there. */
 export function carsAt(g: Garage, lat: number, lon: number): KeptCar[] {
-  const [a, b] = cityOf(g, lat, lon);
-  return g.cars.filter((c) => c.lat === a && c.lon === b);
+  const own = ownAt(g, lat, lon);
+  return own ? carsOf(g, own) : [];
 }
 
-/** Spots still free in the city of a garage at this place. */
-export const freeSpots = (g: Garage, lat: number, lon: number): number => Math.max(0, SPOTS - carsAt(g, lat, lon).length);
+/** Spots still free in the player's garage for this place; none where they own no garage there. */
+export const freeSpots = (g: Garage, lat: number, lon: number): number => (ownAt(g, lat, lon) ? Math.max(0, SPOTS - carsAt(g, lat, lon).length) : 0);
 
-/** Park a car at a garage at this place: kept from now on. Null where the city's spots are full. */
+/** Park a car in the player's garage for this place: kept from now on. Null where they own none, or its spots are full. */
 export function park(g: Garage, make: Make, lat: number, lon: number, now: number): { garage: Garage; car: KeptCar } | null {
-  if (!freeSpots(g, lat, lon) || g.cars.length >= CARS_MAX) return null;
-  const [a, b] = cityOf(g, lat, lon);
+  const own = ownAt(g, lat, lon);
+  if (!own || !freeSpots(g, lat, lon) || g.cars.length >= CARS_MAX) return null;
   const car: KeptCar = {
     id: g.next,
     kind: make.kind,
@@ -171,11 +218,27 @@ export function park(g: Garage, make: Make, lat: number, lon: number, now: numbe
     ...(make.dent && make.dent !== 1 ? { dent: make.dent } : {}),
     ...(make.painted && make.kind === 'bus' ? { painted: true } : {}),
     ...(make.special ? { special: make.special } : {}),
-    lat: a,
-    lon: b,
+    lat: own.lat,
+    lon: own.lon,
     at: now,
   };
   return { garage: { ...g, cars: [...g.cars, car], next: g.next + 1 }, car };
+}
+
+/**
+ * The fee a garage is owed for today: `FEE` for each car kept there since before today, once for a day the
+ * player is in its city. Nothing where today's is paid, nothing for a car parked today, and nothing for
+ * days away: like rent, it is counted by the days one comes back.
+ */
+export function feeDue(g: Garage, own: Own, now: number): number {
+  const today = dayOf(now);
+  if (own.paid === today) return 0;
+  return carsOf(g, own).filter((c) => dayOf(c.at) !== today).length * FEE;
+}
+
+/** Today's fee is paid at a garage: its cars can be taken out again. */
+export function payFee(g: Garage, own: Own, now: number): Garage {
+  return { ...g, owned: g.owned.map((o) => (o === own ? { ...o, paid: dayOf(now) } : o)) };
 }
 
 /**
@@ -199,8 +262,9 @@ export function delivered(g: Garage, id: SpecialId): Garage {
 }
 
 /**
- * Buy a special car that has been delivered: kept at a garage at this place, like a car parked there. Null
- * where it is not for sale yet, or the city's spots are full. What it costs is `special(id).price`.
+ * Buy a special car that has been delivered: kept in the player's garage for this place, like a car parked
+ * there. Null where it is not for sale yet, they own no garage there, or its spots are full. What it costs
+ * is `special(id).price`.
  */
 export function buy(g: Garage, id: SpecialId, lat: number, lon: number, now: number): { garage: Garage; car: KeptCar } | null {
   return g.shown.includes(id) ? park(g, makeOf(id), lat, lon, now) : null;

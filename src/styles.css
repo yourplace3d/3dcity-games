@@ -367,6 +367,8 @@ html body.touch.radio-on #minimap[data-corner='tr'] { top: calc(184px + env(safe
 #forsale button:disabled { opacity: 0.45; cursor: default; }
 #forsale button.party { background: var(--party); color: #fff; border-color: transparent; }
 #forsale p.small { font-size: 12px; opacity: 0.8; }
+/* the garage's fee for the day is not paid: its cars stay in (garageUi.ts) */
+#forsale p.small.due { opacity: 1; color: var(--yellow); }
 /* a car kept at a garage (`garageUi.ts`): its paint, its kind, and what can be done with it */
 #forsale .kept { display: grid; grid-template-columns: 14px 1fr auto auto; align-items: center; gap: 6px; }
 #forsale .kept i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); }

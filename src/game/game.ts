@@ -158,6 +158,8 @@ export interface FindRun {
   /** the circle's radius (m) */
   r: number;
   to: LngLat;
+  /** the ring is at a garage, not at the pump (the owner, 29 November) */
+  garage?: boolean;
 }
 
 /** What happens while a car is looked for: seen, got in, out again, the circle closed in, back at the ring, wrecked, or put off. */
@@ -2542,10 +2544,12 @@ export class Game {
 
   /**
    * A car to find near you: parked on a smaller street `FIND_NEAR` to `FIND_FAR` metres away, well inside
-   * the square, with the circle around it. It goes back to the road beside the fuel station nearest `back`
-   * (the story's pump), or the one nearest you. Null where there is no such place.
+   * the square, with the circle around it. It goes to the road beside `garage` (the owner, 29 November:
+   * "the delivery of the car is the spot of the garage"); where none is given, or it has no street well
+   * inside the square, back to the road beside the fuel station nearest `back` (the story's pump), or the
+   * one nearest you. Null where there is no such place.
    */
-  planFind(look: { kind: CarKind; colour: string }, back: LngLat | null): FindRun | null {
+  planFind(look: { kind: CarKind; colour: string }, back: LngLat | null, garage: LngLat | null = null): FindRun | null {
     const w = this.world;
     if (!w) return null;
     const [px, py] = this.pos();
@@ -2560,10 +2564,18 @@ export class Game {
       }
     }
     const inside = (x: number, y: number, m: number) => Math.abs(x) < w.half - m && Math.abs(y) < w.half - m;
-    const n = pump && w.roads.nearest(pump.x, pump.y, 150, 'traffic');
-    if (!n) return null;
-    const [tx, ty] = w.roads.point(n.line, n.s);
-    if (!inside(tx, ty, 30)) return null;
+    // the spot on the road beside a place, where it lies well inside the square
+    const roadBy = (p: { x: number; y: number } | null): [number, number] | null => {
+      const n = p && w.roads.nearest(p.x, p.y, 150, 'traffic');
+      if (!n) return null;
+      const [x, y] = w.roads.point(n.line, n.s);
+      return inside(x, y, 30) ? [x, y] : null;
+    };
+    const [gx, gy] = garage ? w.proj.toLocal(garage.lon, garage.lat) : [0, 0];
+    const atGarage = garage ? roadBy({ x: gx, y: gy }) : null;
+    const ring = atGarage ?? roadBy(pump);
+    if (!ring) return null;
+    const [tx, ty] = ring;
     for (let k = 0; k < 80; k++) {
       const p = w.roads.randomPlace('drive', px, py, FIND_NEAR, FIND_FAR);
       if (!p) return null;
@@ -2575,7 +2587,7 @@ export class Game {
       const [hx, hy] = w.roads.heading(p);
       if (!w.free(x, y, 1.3) || !w.free(x + hx * 1.6, y + hy * 1.6, 1.2) || !w.free(x - hx * 1.6, y - hy * 1.6, 1.2) || this.carNear(x, y, 7)) continue;
       const z = zoneAround([x, y]);
-      return { car: w.proj.toLngLat(x, y), th: Math.atan2(hy, hx), kind: look.kind, colour: look.colour, zone: w.proj.toLngLat(z.x, z.y), r: z.r, to: w.proj.toLngLat(tx, ty) };
+      return { car: w.proj.toLngLat(x, y), th: Math.atan2(hy, hx), kind: look.kind, colour: look.colour, zone: w.proj.toLngLat(z.x, z.y), r: z.r, to: w.proj.toLngLat(tx, ty), ...(atGarage ? { garage: true } : {}) };
     }
     return null;
   }

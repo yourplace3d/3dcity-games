@@ -105,6 +105,8 @@ export interface Story {
   sofar: Array<{ day: string; text: string }>;
   /** the people's scenes offered, with the last day each was: offered once a day until played */
   offered: Record<string, string>;
+  /** the scenes that come round again, with the day each was last played */
+  played: Record<string, string>;
 }
 
 /** What the game holds, as the story reads it. */
@@ -136,7 +138,7 @@ const JOBS: JobKind[] = ['plain', 'supply', 'rush', 'clean'];
 
 /** A story that has not begun. */
 export function none(): Story {
-  return { open: 0, opened: '', last: '', done: {}, first: '', kinds: [], said: [], inbox: [], pending: [], turn: 0, sofar: [], offered: {} };
+  return { open: 0, opened: '', last: '', done: {}, first: '', kinds: [], said: [], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: {} };
 }
 
 export function readStory(raw: string | null): Story {
@@ -165,6 +167,8 @@ export function readStory(raw: string | null): Story {
       : [];
     const offered: Record<string, string> = {};
     if (k.offered && typeof k.offered === 'object') for (const [key, d] of Object.entries(k.offered)) if (isDay(d)) offered[key] = d;
+    const played: Record<string, string> = {};
+    if (k.played && typeof k.played === 'object') for (const [key, d] of Object.entries(k.played)) if (isDay(d)) played[key] = d;
     const sofar = Array.isArray(k.sofar) ? k.sofar.flatMap((l) => (l && isDay(l.day) && typeof l.text === 'string' ? [{ day: l.day, text: l.text.slice(0, 200) }] : [])).slice(-SOFAR_MAX) : [];
     const names = readNames(k.names);
     return {
@@ -182,6 +186,7 @@ export function readStory(raw: string | null): Story {
       ...(names ? { names } : {}),
       sofar,
       offered,
+      played,
     };
   } catch {
     return none();
@@ -514,27 +519,48 @@ export const SCENES = {
   /** chapter 7 is done; `own`: by the house the neighbour lives in, not by a building bought elsewhere */
   buildingThanks: (own = true): Array<[Who, string]> => [['neighbour', T.buildingThanks(own)]],
   /** Mira's scene: what she asks, with the car in words ("a pink van") */
-  findAsk: (car: string): string => T.findAsk(car),
+  findAsk: (car: string, garage: boolean): string => T.findAsk(car, garage),
   findThanks: (): Array<[Who, string]> => [['pump', T.findThanks]],
   findWrecked: (): Array<[Who, string]> => [['pump', T.findWrecked]],
 };
 
 // ---------------------------------------------------------------- the people's scenes
 
-/** Mira's first scene: a customer's car to find and drive back (`find.ts`; the owner, 27 November). */
+/** Mira's first scene: a customer's car to find and drive to the garage (`find.ts`; the owner, 27 November). */
 export const FIND_SCENE = 'find-car';
+/** it comes round again this many days after it was played (the owner, 29 November: "once per 5 days") */
+export const FIND_EVERY_DAYS = 5;
+
+/** Whole days from one calendar day to another; 0 where either is no day. */
+export function daysFrom(from: string, to: string): number {
+  const ms = (d: string) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d);
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  };
+  const n = Math.round((ms(to) - ms(from)) / 86400000);
+  return Number.isFinite(n) ? n : 0;
+}
 
 /**
  * Whether the pump's scene may be offered today: once chapter 5 is done and its people have said hello
  * (Mira is met), from the day after, once a day until it is played, and not while a chapter that opened
  * today is still to do: the day's chapter comes first (the brainstorm, section 13, point 6). A chapter left
  * open from an earlier day doesn't hold it.
+ *
+ * Played, it comes round again `FIND_EVERY_DAYS` later (the owner, 29 November: "should become a repetitive
+ * one / once per 5 days"), offered once a day from then until it is played again. A story that played it
+ * before it came round holds no day for it: there it is due at once.
  */
 export function findDue(story: Story, today: string): boolean {
   const met5 = story.done[MEET];
-  if (!met5 || met5.day === today || !said(story, REGULARS) || said(story, FIND_SCENE) || story.offered[FIND_SCENE] === today) return false;
+  if (!met5 || met5.day === today || !said(story, REGULARS) || story.offered[FIND_SCENE] === today) return false;
+  const last = story.played[FIND_SCENE];
+  if (said(story, FIND_SCENE) && last && daysFrom(last, today) < FIND_EVERY_DAYS) return false;
   return !(story.open <= BUILT && story.opened === today);
 }
+
+/** A scene that comes round again was played today. */
+export const playedOn = (story: Story, key: string, today: string): Story => ({ ...say(story, key), played: { ...story.played, [key]: today } });
 
 /**
  * Whether the people at the stations are due to say hello (`SCENES.regulars`): once, when chapter 5 has

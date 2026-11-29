@@ -37,8 +37,11 @@ lives.
   6. *Mended:* for one step after the day's fee was paid, the panel still said it was due.
   7. *Left, for the owner:* the car delivery pays $215, $245 and $275 at some levels, where every other
      pay in the game is in tens. Its comment said "in tens" and no longer does.
-- **Tested with the review's fixes in:** `tsc` clean, 480 unit tests, `npm run build`. Played by hand in a
-  test browser as the owner did, before those fixes: on a run of three in Hamburg, in German.
+- **Tested with the review's fixes in (`422b52d`):** `tsc` clean, 480 unit tests, `npm run build`; all seven
+  browser tests on real tiles, one at a time (`care`, `garage`, `trophies`, `pay`, `ui`, `story`, `find`),
+  all passed. Played by hand in a test browser as the owner did, before those fixes: on a run of three in
+  Hamburg, in German. Not tried in a browser: a home of the player's beside a garage (fix 2), and a friend's
+  run at a garage (fix 4); both are read from the code.
 - **Asked of the owner, not answered:**
   - Whether a garage's job should end a run of three when one or two of its deliveries are done (it does),
     or wait until the run is over.

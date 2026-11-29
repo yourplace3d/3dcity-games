@@ -153,3 +153,11 @@ describe('a portal on another one\'s bank', () => {
     expect(out[0].half).toBe(6);
   });
 });
+
+describe('two tubes, one starting further in', () => {
+  it('still share a face', async () => {
+    const { shareFaces } = await import('../src/game/roadMesh');
+    const out = shareFaces([{ x: 0, y: 0, hx: 0, hy: 1, half: 4, wall: 4 }, { x: 9, y: 8, hx: 0.1, hy: 0.995, half: 4, wall: 4 }]);
+    expect(out).toHaveLength(1);
+  });
+});

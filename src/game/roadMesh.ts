@@ -439,7 +439,9 @@ export function shareFaces(faces: Face[]): Face[] {
     for (let j = i + 1; j < faces.length; j++) {
       const [a, b] = [faces[i], faces[j]];
       if (a.hx * b.hx + a.hy * b.hy < 0.6) continue;
-      if (Math.hypot(a.x - b.x, a.y - b.y) > a.half + b.half + 4) continue;
+      // beside each other, if one starts a little further in than the other (as at Monaco's harbour)
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      if (Math.abs(dx * a.hx + dy * a.hy) > 12 || Math.abs(dx * -a.hy + dy * a.hx) > a.half + b.half + 3) continue;
       up[find(i)] = find(j);
     }
   const groups = new Map<number, Face[]>();

@@ -141,7 +141,7 @@ async function visit(page, name, size, out, note) {
       g.watch(0);
       return n;
     });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(8000);
     await shot('4-busiest');
     note(`${name}: busiest portal has ${n} portals within 30 m`);
   }

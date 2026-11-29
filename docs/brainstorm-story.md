@@ -799,7 +799,7 @@ the scene in `src/storyUi.ts`, the circle in `src/game/minimap.ts`.
   wild one (the car flees; stay close until it gives up; lost when it gets away, reaches the edge of the loaded
   map or for any other natural end; a dead end can end it in your favour).
 
-## 18. The whole story reviewed and debugged (27 November; branch `claude/find-the-car`; put live on the owner's word, "Yes put it live", 27 November)
+## 18. The whole story reviewed and debugged (27 November; live since 23:30 UTC that day, pull request #34, deploy run 79, on the owner's word: "Yes put it live")
 
 The owner asked for a code review of the whole story mode ("Does it make sense?"), then "Start debugging".
 The review found twelve places where the story broke as a player meets it. Each was first reproduced as a
@@ -891,3 +891,575 @@ failing test, then fixed. One fix changes a rule of section 4, so it is first he
   review's cases on Nuremberg's tiles: a job of each kind on day 1 and chapter 5 on its day all the same;
   chapter 6 opened 3 km from the flat, with the way back to it; and in chapter 8 a walk into the next part of
   town, after which the part still goes to the building.
+
+## 19. After the story: missions that come round again, a nice car, a garage (28 November; a plan, nothing built)
+
+The owner, 28 November: "Is it imminently important to do the stories in an order? Because now it's maybe time
+to introduce a cycle and this would be good if it would be sort of random. So maybe not with all of the
+stories but with some it's pretty easy to make them infinite. Maybe always a little more difficult (but
+actually not with all of them necessarily possible) so if the consequence is important for the first time
+after that they should be available on how the player wants to solve them. BTW add one more mission where the
+clean run is not a clean one by the police but a nice car which is not allowed to have a dent during the
+mission. Maybe that's how we could also introduce some special cars which makes it then interesting to buy a
+garage so one can save that car. Let's plan this together first. then look for the trophies again. Shouldn't
+be too overwhelming as well".
+
+Read here as (**to confirm**): the first time, a mission is played where the story puts it; after that it
+comes round again, in an order that is partly chance, a little harder each time where that can be done, and
+the player may also pick which one to do. One new mission: a nice car to deliver without a dent. Special cars
+come with it, and a garage to keep one. Then the trophies again, and neither they nor the cycle may be too
+much at once.
+
+### Does the order matter?
+
+| Chapters | What they need | Does the order matter? |
+|---|---|---|
+| 1 Arrival, 2 Making rent, 3 A roof over your head | each needs the one before: a car, a package, the money, the flat | yes |
+| 5 The regulars | nothing; it is where the three at the stations are met | it has to come before anything they ask |
+| 4 Safe money, 6 Housewarming, 7 The whole building, 8 Landlord | the first flat, and nothing of each other | no: it is only the order of the telling |
+
+- **What the strict order costs today:** the story opens the lowest chapter not done, and nothing after it
+  (`nextOf` in `src/game/story.ts`). Chapter 7 is the one that takes money and several visits: the rest of the
+  first building, a package for each of its 3 to 5 flats, then the paint. Until it is done, chapter 8 cannot
+  open, so the tenants' dispute, the one chapter with a choice in it, waits behind the saving up.
+- **Proposed:** chapters 1 to 5 stay in order, one a day from chapter 4, as now. From chapter 6 on, a new
+  chapter opens on each new day played whether or not the one before is finished. Two or three may then be
+  open; the Story tab lists them and the player picks. "The whole story" is still all eight.
+
+### The cycle: missions that come round again
+
+- **From when:** a mission joins the cycle once it has been played the first time in the story. So the cycle
+  begins the day after chapter 5, with what Mira's car search is today, and grows as chapters are done.
+- **What comes round,** by who asks:
+
+| Who | The mission | Built? | Harder each time? |
+|---|---|---|---|
+| The pump | find the car and drive it back | yes, played once today | yes: parked further off, a wider circle that closes in later |
+| The pump | the nice car (below) | new | yes: a longer way, later a clock, a car that dents more easily |
+| The fire station | "beat my time": a rush job against the time they drove | the job, yes; the words, new | yes: the clock a little shorter |
+| The police | a lost thing back to its owner: a clean run | the job, yes; the words, new | a little: a longer way |
+| Your friends | "party at yours tonight?" | yes; today only the player starts one | no: a party has its own best time to beat |
+| Your tenants | a dispute; a renovation | yes, and they come round already (section 16; the plan for returning players, section 4) | no |
+| Later | the tail and the wild chase (section 17); help at a station in another town (section 14) | no | to be seen |
+
+- **Sort of random:** like a shuffled pack of cards. Every mission in the cycle comes up once, in an order
+  left to chance, before any comes a second time; then the pack is shuffled again. It feels random, the same
+  one never comes twice in a row, and none is left out for weeks.
+- **How many:** one a day comes by itself, as a message from its person, with "Not now" (it goes back in the
+  pack). The day's chapter still comes first, and nothing new begins while something is on (the rules of
+  sections 13 and 16).
+- **As the player wants:** the Story tab lists the people met and what each has ("Mira · Find the car ·
+  level 3"), each with a button to ask for it now, once a day each. So a player who only likes the car search
+  can do it every day, and one who never asks still gets one a day.
+- **A little harder each time:** each mission keeps a level of its own, one step up each time it is done
+  well, shown plainly. One number changes per step (how far, how long on the clock), and the pay grows with
+  it. It stops at a level that is still fair (estimate: 8 to 10 steps) and stays there; from then on only
+  the car, the place and the way change. Failing loses nothing and the level stays. The owner on chases, 27
+  November: it mustn't get too difficult.
+- **Not everything has levels:** disputes, renovations and parties stay as they are.
+- **To watch:** more pay from the cycle means homes come faster. The numbers are to be tuned from play, as
+  the others are.
+
+### The new mission: a nice car, and not a dent
+
+- **Who asks:** the pump (recommended): a customer's car is found there already, and a place for cars fits.
+  The other way is a fourth kind of place on the map, a car dealer, made up where a town has none; that is
+  more to build and one more symbol on the map.
+- **How it plays:** a car stands at the pump that looks like no other in the game. Get in; a yellow ring
+  lies at its owner's address, 600 to 1,500 m away (estimate). Arrive with no new dent: paid like a clean
+  run. **A new dent on the way, and the job is gone**, as an offence ends a clean run; no fine, and it can be
+  asked for again the next day.
+- **What a dent is:** what the game counts already: a knock harder than a hard bump (over 8 m/s, about
+  29 km/h). Touching a kerb or a wall slowly is none. A knock from another car counts, whoever caused it.
+- **No clock at first:** the care is the test, and the car is quick enough to tempt. A clock joins at a
+  later level. Offences don't end it; a police car that rams you does, through the dent.
+- **Working name:** "Car delivery". A better one is welcome.
+
+### Special cars
+
+- **A handful to start** (estimate: five), each with a look of its own, built from boxes like every car, in
+  colours no car in traffic has, each with its own numbers (top speed, pull, how easily it dents; `Game.place`
+  takes these already). First ideas, in plain words, no makes and no names of real cars: an old cream
+  convertible (slow, dents easily), a dark-green sports coupé (fast), a long black limousine, a small
+  two-tone city car (short, turns on the spot), a silver racing car (the fastest, the most delicate).
+- **Seen only in the car delivery at first.** They are not parked in the streets to be taken.
+- **How one becomes yours:** deliver the same kind three times without a dent and its owner offers it for
+  sale. Saying yes needs a garage.
+
+### The garage
+
+- **What it does:** a car of your own waits there at the start of every visit, yours to take with no
+  offence, repaired each new day. One bay at first.
+- **Where: two ways.**
+  1. *At one of your homes* (recommended): "Add a garage" on the home's panel. The car stands at the door
+     where the visit starts, a garage is something a home can have in every town, and it is one more thing
+     to own in the game's own line, real estate.
+  2. *A bay at a fuel station:* the missions plan of 14 November (step 3) and Mira's choice (sections 13
+     and 14, point 10; the owner's "Yes"). It ties the garage to her story, but only in the home town, and the car
+     is a drive away at the start of a visit.
+- **A car wrecked** comes back the next day for a repair bill. A car of your own is never lost (section 4,
+  rule 7).
+- **Elsewhere:** in a town without a garage of yours, cars are taken as now.
+- **This is the first car of one's own.** The owner, 16 November: "houses before cars… cars belong to
+  individuals, later". The houses are there now.
+
+### What this does to the plan so far
+
+- **Step D, a written short story each day** (section 10; the owner's "6 yes"), is replaced by the cycle:
+  the day's mission fills the gaps instead. No list of 14 episodes to write, and it never runs out.
+- **Step C, five written jobs for each of the three** (section 7), becomes their missions in the cycle. What
+  was decided for it stays and joins as it is built: the pump's choice (lend or buy in, section 14), the
+  chases (section 17), the trips to other towns (section 14).
+
+### Trophies
+
+Thirty flat on one list is a lot (section 12 of the plan for returning players; built, not live). Proposed,
+for after this plan is settled:
+
+- **Steps on one disc** where trophies are the same thing at higher numbers: homes 5 and 10, towns 2 and 5,
+  deliveries 100 and 500, places 5 and 20. A mission of the cycle gets one disc that fills with its levels.
+- **Show what is next:** the tab shows what is earned and, for each group, the next one or two to earn; the
+  rest opens with "Show all".
+- **"Not a dent"** moves from the supply run to the car delivery, where it is the whole point.
+
+### Build order (proposed)
+
+1. The trophies, reshaped (they are built and waiting).
+2. The car delivery, with two or three special cars: the smallest piece.
+3. Chapters 6 to 8 opening a day apart, and the cycle with its levels: the middle piece.
+4. The garage and a car of one's own: the biggest piece.
+
+Each shown to the owner before it goes live.
+
+### Questions for the owner
+
+1. **The reading above:** first time in the story's order, then round again as chance and the player pick?
+2. **Chapters 6 to 8** open a day apart whether or not the last is finished? *Recommended: yes.*
+3. **The cycle:** one a day by itself, any other by asking, harder up to a limit? *Recommended: yes.*
+4. **The cycle replaces** the written daily story and the five written jobs per person? *Recommended: yes.*
+5. **The car delivery** from the pump; a new dent ends it; no clock at first. And its name?
+6. **The garage** at a home, or a bay at a fuel station? *Recommended: at a home.*
+7. **A car becomes yours** after three deliveries without a dent, for a price, with a garage; never lost?
+8. **The trophies:** steps on one disc, and only what is next shown?
+
+### Round 2: the owner's answers (28 November), and the plan joined up
+
+| # | The owner's answer | Where it stands |
+|---|---|---|
+| 1 | "Yes" | **Decided:** the first time in the story's order, then round again as chance and the player pick. |
+| 2 | "Yes" | **Decided:** chapters 6 to 8 open a day apart without waiting for each other. |
+| 3 | "Can't they coexist? Maybe they do not need to be solved each day but they are there." | Yes, they can: below. |
+| 4 | "It should maybe be the first garage. Anyway the question is how to get garages and flats / houses together. Maybe it's better to use the car dealer part and skip the whole garage thing with houses flats and saving places starting missions it might get too confusing. Or give me a good plan how we can join it. It also could be helpful to enrich the game with another mission gameplay" | A plan that joins them: below. |
+| 5 | "That's the gameplay mission question in the end. Will it be too confusing? bay at fuel station or car dealer some place you [designate]?" | The same plan answers it. |
+| 6 | "We should not need to reinvent it too much. There's lots of solutions already existent in games" | The usual list, as built: below. |
+
+#### The written stories and the cycle, side by side (answer 3)
+
+- **One list, nothing runs out of time.** Whatever a person has for the player stays in the Story tab until
+  it is played: no day's deadline, no count of days in a row, nothing lost for a day or a week away. One
+  still comes by itself each day, as a message; the others are there to be asked for.
+- **The written scenes are the first times a person asks.** The pump's story (section 7: five scenes, her
+  choice at the end) is what she asks the first five times; after it, she keeps asking, with levels. The
+  car search played today is her first scene. So there are not two systems, only missions with words the
+  first times and without after.
+- **The written episodes of the daily story** (section 10: the violin, the wedding cake) become cards in the
+  same pack, each played once, written as time allows. They are no longer tied to the date, so "the same
+  for everyone that day" is given up.
+
+#### One place for cars: the garage (answers 4 and 5)
+
+The owner's worry is right: a garage at a home would give homes a fourth job (rent, parties, tenants, and
+now cars), flats would need a place for a car, and a car would have to be parked somewhere to be kept. Games
+that have both homes and cars have mostly ended up the other way: the cars are a list, and the car in use is
+simply brought to the player. That is proposed here.
+
+- **A fourth kind of place on the map: the garage,** with a car on its sign. From the map's car dealers and
+  repair garages, made up with a dashed ring where a part of town has none, as the stations are. Counted in
+  the 25 map tiles around eight city centres (Nuremberg, Munich, Berlin, New York, Rio, Tokyo, Kiel,
+  Edinburgh), each place once: a dealer or a repair garage in 148 of 200 tiles, a fuel station in 126.
+- **It hands out its own kind of job,** as each station does: pump, a heavy load; fire station, a short
+  clock; police, no offence; **garage, the car itself, and not a dent** (the car delivery above). This is
+  the new mission gameplay: the player leaves their own car and drives someone else's.
+- **It is where cars are bought.** A special car delivered once without a dent is for sale there from then
+  on. Each level of the garage's job brings the next car, so the job is the showroom: drive it first, buy it
+  after. (Once, not three times: with five cars and five-minute visits, three each would take weeks.)
+- **It keeps the player's cars:** the "first garage" of the owner's answer. There is nothing to park and no
+  place to save. A car bought is the player's for good.
+- **How homes and cars meet, in one rule:** in the home town, the player's car stands beside them when a
+  visit starts, where a parked car stands today. (Later, perhaps: in every town with a home of theirs.)
+  Homes themselves get nothing new.
+- **Several cars:** the one last chosen comes; another is chosen at the garage.
+- **Wrecked:** ready again at the next visit day, for a repair bill (estimate: a tenth of its price). Left
+  somewhere: it is beside the player again next time.
+- **Not built, on purpose:** a garage at a home, a bay at a fuel station, a place the player picks. Each is
+  one more thing to learn, and none gives the player more than the rule above.
+- **What it changes in what was decided:** the pump's choice (section 14, point 10) keeps "lend: free repair
+  at her pump" and "buy in: a share like rent"; the garage bay that was to follow the buy-in is dropped.
+
+What each place is for, afterwards:
+
+| Place | What the player does there |
+|---|---|
+| A home (green) | rent, parties, tenants: as now |
+| Pump, fire station, police | their jobs: as now |
+| The bank | savings: as now |
+| **The garage (new)** | car deliveries; buy a car; choose which car comes |
+
+#### Trophies: the usual list (answer 6)
+
+- What is built is already the shape consoles and phones use: one list, a badge grey until earned, a count
+  at the top. It stays; no steps on a disc, no folding.
+- One usual thing is added: how far along a counting one is ("312 of 500").
+- "Not a dent" waits for the car delivery, so a trophy never changes its meaning after players have earned
+  it: 29 now, 30 with the garage.
+
+#### Build order, as it now stands
+
+1. The trophies: the progress numbers, "Not a dent" taken out for now.
+2. The garage: the place, its job, two or three special cars.
+3. Buying a car, and the car at the start of a visit.
+4. Chapters 6 to 8 a day apart; the cycle with its levels.
+5. The written scenes of the people, one at a time, into the same list.
+
+### Round 3: how cars are kept (the owner, 28 November)
+
+The owner: "Ah yes and the saving of cars I would do only in the garage but instead of it being gone if it's
+not being parked there after a run. You can just add them. Maybe at some point you will be able to choose
+from them beginning at your home, the car's being delivered or whatever. And a garage will have probably a
+max capacity per city which later can be enlarged ... let's go with three cars per garage first."
+
+Read as, and said back to the owner:
+
+- **A car is saved only at the garage:** the player drives it there and adds it.
+- **Added is kept.** It need not be parked back there after a run, and it is never gone: left anywhere, or
+  wrecked, it is at the garage again.
+- **Taking one out is at the garage,** for now. Choosing one when a visit starts at home, with the car
+  brought there, is for later ("maybe at some point"). So the rule of round 2, the player's car beside them
+  at the start of a visit, waits.
+- **Three cars for each city** at first, the same three at whichever garage of that city the player drives
+  to; more room later. A full garage asks which car to let go.
+
+**Open, asked of the owner: which cars can be added.**
+1. *Any car the player arrives in,* free, unless it was taken from its driver (which also leaves out police
+   cars and buses, as none of those is ever parked). A special car is still bought at the garage once it has
+   been delivered without a dent, and buying it takes one of the three places. *Recommended:* the garage has a
+   use on the first day, before any special car, and three places then mean choosing.
+2. *Only special cars.* Simpler to say, but the garage keeps nothing until the first special car is bought.
+
+### Round 4: any car, and selling (the owner, 28 November)
+
+Asked which cars can be added, the owner: "Any car you can get hold of can be parked there. And you can sell
+it if your spots is full".
+
+- **Any car:** a car, a sports car, a van, a police car, a bus, however it was come by. Only what runs on
+  rails is left out, as a tram or a train never gets to a garage.
+- **Selling** frees a spot. It can be done at any time, not only when the three are taken: the same button,
+  and one rule less.
+- **Two things set here, said to the owner, to be changed if wanted:**
+  - *A kept car sells for little* (a car $150, a van $180, a sports car $300; estimates). A delivery pays a
+    player with a few behind them $300 and more, so taking cars to sell them is never the better job.
+  - *A police car or a bus sells for what an ordinary car does* ($150). The owner's word is that any car can
+    be parked, and so it can; but the story's own rule is that no crime is rewarded (section 9, principle
+    7), and a price on a police car would be exactly that.
+
+## 20. The garage, first piece: keeping cars (built 28 November; branch `claude/garage`, not live)
+
+The owner's last three answers were all on how cars are kept, so that piece was built first: the place, and
+keeping, taking out and selling. The car delivery and the special cars come next and stand on it. Code:
+`src/game/garage.ts` (the rules, no screen), `src/garageUi.ts` (the symbols and the panel), the place in
+`src/game/services.ts` and `src/game/world.ts`.
+
+- **The place:** `World.garages`, from the map's points of interest of the kinds `car` (a dealer) and
+  `car_repair`, and made up where a part of town has neither (`inventServices`, with `garage` added at the
+  end of its list, so no made-up station or bank moves). One within 400 m, as dealers stand in rows in
+  places, and none within 70 m of a station's or a bank's symbol. Its sign: a car under a roof on steel
+  grey, a colour no other sign has; a dashed ring where it is made up. On the roof, the little map and the
+  big map, and in the big map's key.
+- **Stopping beside one** (within 9 m of its spot on the road or 14 m of its symbol, as at a bank) puts up
+  the panel of a building for sale, which the homes leave alone meanwhile (`HomesHost.garage`). Not with a
+  package on board, during a party's run, a search for a car or a run of three, nor while a city is being
+  guessed or the tour is on.
+- **Park this car here:** the car the player sits in is kept (its kind, its paint, and a top speed, pull
+  and toughness of its own where it has them, so the special cars to come are kept as they are), it leaves
+  the street, and the player stands where it stood.
+- **Three spots for each city** (`SPOTS`), a city being what lies within 25 km of the garage where its
+  first car was parked (`CITY_KM`, as wide as a home town). That place is kept with each of the city's cars.
+- **Take it:** the car stands at the kerb or in the lane by the garage, at its spot or up to 48 m along,
+  clear of walls, water and other cars, and the player sits in it at once. Whatever they came in stays
+  where it stands; a kept car they came in goes back in.
+- **Never lost:** a kept car taken out is not watched. Taking it out again, at any garage of its city, takes
+  away the one that was left about and stands a new one there, whole. The panel says so: "A kept car is
+  never lost: left anywhere, or wrecked, it is here again."
+- **Leave it here** puts a kept car back by hand, for a player who would rather walk on.
+- **Sell,** at the second press ("Really sell? $300"), so a car is not sold by a slip of the finger.
+- **For later, as the owner said:** choosing a car when a visit starts at home and having it brought; more
+  than three spots.
+- **Tested:** `tests/garage.test.ts` (the rules: which cars, three spots, a city's garages sharing them,
+  another city's own, selling, numbers never given twice, what is read back); `node tools/garage-test.mjs`
+  plays it on Nuremberg's and Munich's tiles, the player moved by hand.
+- **Open, for the owner:** the prices; whether a police car and a bus should sell at all; and whether a
+  repair bill for a wrecked car is wanted (now there is none: the garage hands it back whole).
+
+### After the owner's word on pay (28 November): cars sell for less, and the garage speaks German
+
+- **The owner, told that a delivery paid $300 and more:** "Jobs should not pay more than 300 ever... with
+  rents there's already too much money involved". No job pays more than $300 now (`JOB_MAX`; branch
+  `claude/job-pay-cap`, merged into this one). So a kept car sells for less than was first set: a car $100,
+  a van $120, a sports car $200, a police car or a bus $100. The rule stays: selling a car one took must
+  never be the better job.
+- **German:** the live game gained a second language on 28 November, with every text in a table for each
+  language. The garage's words are in both (`src/lang/en.ts`, `src/lang/de.ts`, the block "the garage").
+  German needs its own sentence for each kind of car (der Sportwagen, das Auto), so those texts take the
+  kind, not a word. In German the place is "Garage", which is where a car is kept.
+
+### Police cars and buses (the owner, 28 November)
+
+Asked whether a police car or a bus should sell at all, the owner: "Police cars don't sell, buses can but
+need new paint".
+
+- **A police car** is kept, taken out and driven like any other, and never sold. As a car that cannot be
+  sold would hold its spot for good, its button is "Give it up": the spot is free, and nothing is paid. At
+  the second press, like a sale.
+- **A bus** shows "New paint $50" where another car shows "Sell" (`PAINT_COST`, an estimate; off while the
+  player carries less). The garage paints it in one of seven colours, none of them the yellow of the town's
+  buses, and from then on it is that colour on the street too and sells for $150. After its paint that
+  leaves $100, what an ordinary car brings.
+- **Not built:** paint for other cars, and choosing the colour. Both would fit here later.
+- **Tested:** `tests/garage.test.ts` (a police car is not sold and can be given up; a bus is sold only once
+  painted, and is kept and shown painted); `node tools/garage-test.mjs` ends with a police car and a bus at
+  the garage in Nuremberg.
+
+## 21. The garage's own job: a car to deliver (built 28 November; branch `claude/garage`, not live)
+
+The owner's "yes" to building it next (28 November). As planned in section 19 and its rounds; what was
+decided while building, each with its reason:
+
+- **It is a job, not a mode of its own.** The game's jobs already carry the arrow, the way on the road, the
+  line on the screen, and every "is something on?" the homes, the story and the parties ask. So the car
+  delivery is a job whose load is the car itself (`Job.care`), as a party's food is a job without pay.
+  `Game.startCare` begins it; `careTick` plays it; `Game.onCare` tells the garage how it went.
+- **Begun in the garage's panel** ("Deliver a car  $200"), on foot or in any car. The special car stands at
+  the kerb or in the lane by the garage and the player sits in it at once; what they came in stays where it
+  stands. Its owner's ring is 450 to 800 m off at first, as the crow flies, where a way by road leads.
+- **A new dent ends it:** a knock that takes more than a point off the car, which is what the game counts as
+  a dent (over about 29 km/h; the convertible dents at less, being more delicate). Wrecked, sunk or left
+  behind by the town, it is lost the same way. Nothing is paid and nothing is taken.
+- **No clock** (the owner's plan: "no clock at first"). The line reads "Car, no dent · 420 m · $200": short,
+  as a longer one broke over two lines on a phone. It counts as a delivery, so it brings a home point and counts for the story like one.
+- **Handed over stopped at the ring, sitting in it** (within 7.5 m, slower than 2.5 m/s, as the car found
+  for the pump is). The car is its owner's then and leaves the game; an ordinary car is stood at the kerb
+  where there is room, so the player is not left on foot across town.
+- **A customer's car is not for keeping.** One that was not handed over stays on the street until the town
+  lets go of it, and the garage will not take it: "any car you can get hold of" would otherwise make every
+  special car free.
+- **Levels:** one up for each delivery done well, to the eighth (`CARE_TOP`). The way grows by 80 to 100 m
+  a level, the pay by $15 from $200, to $300 and no further. Failing changes nothing.
+- **Three special cars** (`SPECIALS`), each a look built from boxes: an old cream convertible, open, with
+  two seats and chrome at both ends (slow, dents at 1.6 times an ordinary car's rate); a long black
+  limousine, 6.2 m, from the second level; a dark-green coupé with a pale roof and two stripes, from the
+  fourth, faster than a police car.
+- **For sale once delivered** ("For sale" in the panel): $2,000, $3,000 and $4,000, estimates. Bought, a car
+  takes one of the city's three spots and is the car it is when taken out. It sells again for two fifths.
+- **"Not a dent"** is the 30th trophy: a car handed over is one without a dent.
+- **Both languages.** German needs a word for each car with its gender (das Cabrio, die Limousine, das
+  Coupé), so the texts take the car, not a word.
+- **Not built, for later:** a clock at the higher levels; the trade-in driven back; the garage's person
+  writing as the people of the stations do; the job as a card of the cycle.
+- **Tested:** `tests/specials.test.ts` (levels, way, pay, the cars, buying and keeping one, both languages),
+  the trophy in `tests/trophies.test.ts`; `node tools/care-test.mjs` plays it on Nuremberg's tiles.
+
+## 22. The garage read again (29 November): the owner's answers, and a note for a session on special cars
+
+The garage was read once more from start to finish on `claude/garage` (pull request #48, not live), and four
+things were put to the owner. Their answers, in their words, and what was done with each:
+
+1. **Selling may pay better than a job** (any car standing in the street can be parked and sold at once for
+   $100 to $200, with no clock and no limit; not timed against a $300 job). The owner: "That's fine". It
+   stays as it is.
+2. **Which special car comes for a delivery is pure chance** (`careCar`): when the limousine comes in at
+   level 2 it is still a coin toss against the convertible, and the coupé is one in three from level 4. The
+   owner: "We need to draft an extra session with special cars. Do none now just set up a note maybe a
+   session". Nothing changed; the note is below.
+3. **A car handed over earns no "perfect delivery" driving skill** (that bonus goes by time left on a clock,
+   and the car delivery has none). The owner: "If it goes in the own garage no". Read as: a car that goes
+   into the player's own garage earns no driving skill; none does. A customer's car handed over earns none
+   either, as before. **Asked again, not answered:** whether a customer's car handed over without a dent
+   should.
+4. **Two small oddities** (a kept car left elsewhere is taken away before the garage finds it has no room to
+   stand it; a garage within 25 km of two of the player's cities showed the cars of whichever was parked in
+   first). The owner: "ok but anyways keep the garages local. So if you load another city and you own a
+   garage there. There's no car in it if you didn't put one actively".
+   - **That is the rule, and was:** a car is at the garages of the city it was parked in and nowhere else; a
+     garage in a city where nothing was parked is empty (`tests/garage.test.ts`, "full in Nuremberg, free in
+     Munich"). A city is 25 km around the garage where its first car was parked, as wide as a home town. No
+     two cities of the start screen are that near each other.
+   - **Changed for it:** between two cities of the player's that lie 25 to 50 km apart, a garage now shows
+     the cars of the **nearer** city, not of the one parked in first (`cityOf` in `src/game/garage.ts`, with
+     a test). So the garage next to where a car was parked always shows that car.
+   - **Not local, and for the owner to say if it should be:** the level of the garage's job and which
+     special cars are for sale are the player's, the same at every garage in every city. A special car
+     bought is local like any kept car: it takes a spot of the city it was bought in.
+   - The first oddity is left: nothing is lost by it.
+
+### Note for a session of its own: special cars (nothing to build before the owner has said how)
+
+**What there is today** (section 21; `src/game/specials.ts`, the panel in `src/garageUi.ts`):
+
+- Three cars, each a look built from boxes, in plain words and with no makes: an old cream convertible
+  (slow, dents at 1.6 times an ordinary car's rate), a long black limousine (6.2 m, from level 2 of the
+  garage's job), a dark-green coupé (from level 4, the fastest car in the game).
+- A special car is come by in one way: driven first, for a customer and without a dent, then for sale at
+  the garages ($2,000, $3,000, $4,000; sold again for two fifths). Bought, it takes one of the city's three
+  spots.
+- Which one a delivery brings is chance among those that have come in by that level.
+
+**To draft with the owner in that session:**
+
+- **How a special car is come by.** Only through the garage's job, as now? Or also found, won or opened by
+  driving skill: the owner of driving skill, 28 November, "Driving skills which in future will open up
+  different vehicles hidden gems". Its 30 levels and the counts of each move are kept for exactly that
+  (`src/game/skill.ts`, on `main`); nothing hangs on them yet.
+- **Which car a delivery brings.** Chance, as now; the one not yet delivered first (this session's
+  suggestion, so a new car is seen when it comes in); a fixed order; or the player's pick in the panel.
+- **How many cars, and which.** Three now. Each needs a look from boxes, numbers of its own (speed, pull,
+  how easily it dents, its length) and a word with its gender in German (`SPECIAL` in `src/lang/de.ts`).
+- **What they cost and sell for,** next to rent and a job's $300 at most. All of it is an estimate.
+- **Where they are.** Kept cars are local to their city (the owner, 29 November). Should what is for sale,
+  and the job's level, be local too, or the player's everywhere as now?
+- **What a special car is for** once owned: only driving it, or a job of its own, a colour to choose, a
+  clock on the delivery at the higher levels (thought of in section 21, not built).
+- **How it fits "not too overwhelming"** (the owner, of the trophies): a first-time player meets the garage,
+  three spots, a job with eight levels and three cars for sale in one panel.
+
+## 23. The garage is bought: one place a city, a fee a day (the owner, 29 November; built on `claude/garage`, not live)
+
+Asked whether the garage is "just there", the owner turned it into something to buy. Their words, in the
+order they came, and what was read from each.
+
+**The owner:** "Do we buy the garage first? Is it just there? Should we maybe make it a mission to buy one?"
+Then: "I would make the garage one place per city and i would aside of an initial fee also introduce a rent
+per car you park there. The more cars the more it costs for now being capped to three so not to expensive,
+but per day like 100". And, to this session's first sketch (the job open to everyone, $30 a car, $1,500):
+
+- "No someone who has no garage will not see the jobs from it. But the garage will be shown and can be
+  bought after the first get this car job. (Which should become a repetitive one / once per 5 days) the
+  delivery of the car is the spot of the garage. It will be offered to buy it. Saying not now gives the
+  warning that missions from there can't be taken then. But will be offered exactly like that next time
+  again."
+- On $100 a car being steep: "i wouldn't say it's too expensive as it is introduced later. And the thing is
+  that it's about saving unicorns or special cars so they are more expensive to the player".
+- On cars staying in the garage until that day's fee is paid: "exactly this".
+- "price of the garage can be more expensive it comes with an automatic repair and paint shop that makes it
+  so expensive that it needs missions to be done and maybe can't be brought immediately. I'd say 5000".
+
+### Read as, and built
+
+- **"The first get this car job" is the pump's car to find** (section 17: a customer's car, found in the
+  orange circle and driven back). It is the one job in which a car is fetched, and a player without a
+  garage can take it.
+  - **Its ring is at a garage now, not at the pump:** the player's own garage where it stands in this part
+    of town, else the garage nearest the home town's place or the player (`GarageUi.handOver`,
+    `Game.planFind`). Where no garage stands on a street well inside this part of town, it goes back to the
+    pump as before. Her ask, the card, the lines and the menu say "to the garage" (both languages).
+  - **It comes round again five days after it was played** (`FIND_EVERY_DAYS`, `findDue`), offered once a
+    day from then until it is played again. The day is kept in the story (`Story.played`). "The story so
+    far" keeps the first time alone; her ask and her thanks come each time. **A player who played it before
+    this was built is asked again at once**: that is how they come to the garage.
+- **The garage is shown to everyone, and its panel says what it is:** "A repair and paint shop with room
+  for three cars of yours. $5,000, then $100 a day for each car kept." Before the pump's car has been
+  brought back once: "Not for sale yet. Someone at the pump will ask you to find a car: bring it here
+  first." After: "Buy this garage $5,000", off where the money does not reach, with how much is missing;
+  and "Without a garage of your own you cannot take its jobs."
+- **It is offered on a card when the found car is handed over at it** (2.5 seconds after, so the pay is
+  read first): "This garage is for sale", with "Buy $5,000" and "Not now". "Not now" says: "Not now.
+  Without a garage of your own you cannot take its jobs. It will be offered again." With too little money
+  the card has one button, "OK", says what the player has, and then: "You are $3,800 short. Without a
+  garage of your own…". **The same card the next time**: at the next car brought there, and from the panel's
+  button at any time.
+- **Paid like a home:** from the cash, and in the home town the rest from the bank (`HomesUi.spend`), as
+  savings cannot be taken out as cash.
+- **One place a city:** the garage bought is the player's one garage there (`Own`, `ownAt`; a city is what
+  lies within 25 km of it), and the city's other garages are no longer shown (`GarageUi.place`). In another
+  city another is bought, and it is empty.
+- **Its jobs are its owner's:** "Deliver a car" and the special cars for sale are in the panel of a garage
+  of one's own only.
+- **The day's fee: $100 for each car kept** (`FEE`, `feeDue`), for a day the player is in that city, as
+  rent comes in for each day they come back: nothing piles up over days away. A car costs nothing on the day
+  it is parked, and a garage's first day is paid for. Taken as the player arrives in the city (once the
+  camera is down and nothing else is on) or stops at the garage, with a line: "Your garage: $300 for 3 cars
+  today."
+- **Short of cash:** "Your garage: today's fee is $300. Your cars stay in until it is paid." The cars are
+  all still the player's; "Take it" is off until the fee is paid, which happens by itself the next time they
+  are at the garage with the money. Selling a car there is still possible, and it is a car less to pay for.
+- **Repair shop:** the car driven up to one's own garage is made whole, for nothing ("Repaired: your garage
+  has made this car whole."). A kept car has always come out whole. **Paint shop:** as it was, a bus gets
+  new paint for $50; paint for other cars and choosing the colour are not built.
+- **Cars kept before this** (the preview of 28 November): the garage they stand in is the player's, for
+  nothing, so no car is lost. Their fee is due like anyone's.
+
+### The owner, after playing it: the job begins at the garage too
+
+**The owner, 29 November, having played the preview:** "I played it and drove by the symbol for the garage. So
+that would be the only change i'd ask for the job would also start from there not only from a pump".
+
+- **"Find a customer's car" is a button in the garage's panel** (`GarageUi.findButton`, `StoryUi.findFrom`,
+  `findOpen`): at a garage that is not for sale yet, where it is the way to it ("Not for sale yet. Bring a
+  customer's car back here first."); at one that is for sale; and at one's own, under its car delivery.
+- **For anyone, in any town, with no chapter to wait for:** a player who has just met the garage can begin
+  at once. The pump's person still asks on her card, in the home town, once chapter 5 is done.
+- **The same five days for both:** begun at a garage or asked for by her, it is open until it has been
+  played once, and again five days after each time. So the button is gone for five days once a car has been
+  brought back, and she does not ask in those days either.
+- **The car comes back to the garage where it was begun.** The garage says, as it begins: "Someone drove
+  off in a customer's car: a pink van. It will be parked somewhere near. Look in the orange circle on the
+  little map, get in, and bring it back here." Her thanks come only where she asked; "The story so far"
+  keeps "A garage's customer got her car back."
+- **Stopped** ("Stop looking"), one begun at a garage can be begun there again at once.
+
+### The owner, at a garage on a run of three: nothing opened
+
+**The owner, 29 November, with a picture from an iPad, stopped in a car by a garage's sign in Hamburg:**
+"Should a mission open there? What d y want me to check?"
+
+- **Why nothing opened:** a run of three was on, and the garage had been built (28 November) to stay shut
+  during one, like the first flat's offer. Played here the same way, on a run in Hamburg, no panel came at
+  any distance from the sign. A run is what a visit begins with unless "Do jobs" was chosen on the start
+  screen, so most players would never have seen a garage open. It also explains the owner's earlier "I
+  played it and drove by the symbol for the garage".
+- **Why it could not be seen that a run was on:** on a tablet the little map sits under the cash box at a
+  fixed place, and with the bank's line and the car's bar shown the box reaches below it. The run's line
+  ("Runde 1/3"), the box's last, was behind the map. The map now sits 36 px lower on touch screens
+  (`src/styles.css`, 214 px from the top), below the box at its tallest. This is older than the garage and
+  is live; it is fixed on this branch.
+- **Changed:** the garage's panel comes up during a run of three too, as long as no package is on board
+  (`GarageUi.spotHere`), and the day's fee is taken on a run as off one. One of the garage's jobs taken
+  then ends the run, as "Do jobs" in the menu does: the panel says so above the job ("A job from here ends
+  your run of three."), and a line says it as the job begins ("Your run of three is off: the garage's job
+  comes first."). `Game.startCare` and `StoryUi.findFrom` no longer refuse during a run.
+- **Unchanged:** the pump's person does not ask during a run, and the first flat still waits for the run to
+  end.
+- **Set by this session, for the owner to say otherwise:** that taking a job ends the run even when one or
+  two of its three deliveries are done. The other way would be to hold the job back until the run is over.
+
+### Set by this session, for the owner to change
+
+- **The fee is taken by itself** where the money is there, also from the bank in the home town. The other
+  way would be a button at the garage, so that a day without the cars costs nothing.
+- **Only the city being played is charged.** A player with garages in three cities pays for the one they
+  are in that day.
+- **The level of the garage's job and which special cars are for sale** are still the player's everywhere
+  (asked before, not answered).
+- **No arrow to one's garage** yet: its sign is on the roof and on both maps.
+- **German:** written by this session ("Werkstatt mit Lackiererei", "Diese Garage steht zum Verkauf"), for
+  the owner to check as they did the tour's.
+
+### Tested
+
+`tests/garage.test.ts` (buying, one for a city, local, the nearer of two, the fee by the day, nothing piling
+up, never a car lost, cars kept before), `tests/find.test.ts` (round again after five days, a story from
+before, the day kept, the words for the garage), `tests/specials.test.ts` (a special car needs a garage of
+one's own). In a browser on real tiles: `tools/garage-test.mjs` (not for sale yet, for sale, too little
+money, "Not now", bought, the others gone from the map, parking, the fee due and paid, Munich's own),
+`tools/find-test.mjs` (the ring at the garage, the offer with too little money), `tools/care-test.mjs` (the
+job at a garage of one's own). The preview check's scene (`tools/preview-scenes/garage.mjs`) takes pictures
+of the garage for sale, its offer, and the panel with the fee paid.

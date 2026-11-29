@@ -4,6 +4,58 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The garage goes live (29 November 2026, afternoon)
+
+- **Pull request #48 (`claude/garage`), going live on the owner's word of 29 November** ("Ok let s go live
+  with this one too", after playing the preview on an iPad): the garage that is bought, its two jobs, the
+  three special cars, and 30 trophies. **The deploy's run and its time are in the Actions tab ("Deploy the
+  game", `pages.yml`): the first run after #48 was merged.** A session that reads this and finds no such run
+  should ask the owner before anything else: the merge alone publishes nothing.
+- **What players of the live game will notice, unasked:**
+  - A grey sign with a car under a roof on the roofs and both maps: the garage. Stopped beside one, a panel
+    says what it costs ($5,000, then $100 a day for each car kept) and offers "Find a customer's car".
+  - **Anyone who brought the pump's car back before this is asked again** on their next visit to the home
+    town, as the job now comes round every five days and ends at a garage.
+  - On tablets the little map sits 36 px lower, so the run's line is no longer behind it.
+  - 30 trophies where there were 18; a player who is further on earns what fits at once, in one line.
+- **What it is, in full:** the entry "29 November, later: the garage is bought" below, and
+  `docs/brainstorm-story.md`, sections 19 to 23, with the owner's words.
+- **The code review that was owed** (a reader who had not seen it, on the whole of #48 against `main`; the
+  owner had been told it came before going live) found seven things; all but one are mended:
+  1. *Mended:* buying a special car, selling a kept car and painting a bus changed the cash without
+     saving it, while the garage was written at once: a tab closed in between left a car without its price
+     paid, or a sale without its money (`game.onSave()` after each now).
+  2. *Mended:* a home of the player's beside a garage could no longer be opened, as the garage took the
+     panel wherever it was in reach. Where the home is nearer than the garage, the panel is the home's
+     (`HomesUi.homeBeside`, `GarageHost.home`). A building that is only for sale still gives way to the
+     garage, so that a garage is found by whoever stops at it.
+  3. *Mended:* the Story tab named the pump's person over a search begun at a garage.
+  4. *Mended:* the garage was open during a run a friend sent, and one of its jobs would have thrown the
+     challenge away. It stays shut until that run is over (`quiet` in `src/main.ts`).
+  5. *Mended:* a kept car whose paint an add-on had written another way than `#rrggbb` would have been
+     dropped on the next visit; it is kept as `#rrggbb` now.
+  6. *Mended:* for one step after the day's fee was paid, the panel still said it was due.
+  7. *Left, for the owner:* the car delivery pays $215, $245 and $275 at some levels, where every other
+     pay in the game is in tens. Its comment said "in tens" and no longer does.
+- **Tested with the review's fixes in, and `main` merged in as of `8bb67d1` (the tunnels, #56), at
+  `fc54cbd`:** `tsc` clean, 491 unit tests, `npm run build`; all seven browser tests on real tiles, one at a
+  time (`care`, `garage`, `trophies`, `pay`, `ui`, `story`, `find`), all passed. Tunnels and garages were
+  read against each other: a tunnel is never a garage's nearest road, and no car or drop-off is put in one
+  (`RoadNet.nearest`, `randomPlace`). Played by hand in a test browser as the owner did, before those fixes: on a run of three in
+  Hamburg, in German. Not tried in a browser: a home of the player's beside a garage (fix 2), and a friend's
+  run at a garage (fix 4); both are read from the code.
+- **Asked of the owner, not answered:**
+  - Whether a garage's job should end a run of three when one or two of its deliveries are done (it does),
+    or wait until the run is over.
+  - Whether a customer's car handed over without a dent should earn the "perfect delivery" driving skill.
+  - Whether the level of the garage's job and the special cars for sale should be local to a city.
+  - The German of the garage's texts, which is this session's.
+- **Special cars are being drafted with the owner in a session of their own** ("Special cars: draft with
+  the owner", session_01SDAhzG1VVibD73J7vT3cCP, branch `claude/special-cars`, section 24 of the plan). It
+  builds nothing before the owner's word.
+- The entries on the garage below were written before going live; where they say "not live", this entry is
+  the later word.
+
 ## Tunnels you can drive through (29 November 2026)
 
 - **Pull request #56, put live on the owner's word of 29 November** ("for now we ll push that live"; they
@@ -180,6 +232,205 @@ lives.
   most, before deploying. A failed deploy: start a fresh run, as a re-run finds two artifacts and fails again.
   `publish-preview.yml` deploys the same way and has no wait yet.
 
+- **How a change goes live from now on** (the owner, 28 November, of another session's setup: "The preview
+  is switched on and working. From now on each change is played in a browser on GitHub first, I read the
+  screenshots, and you get a play link", and to this session: "Yes can you do it this way now?"). So: open a
+  pull request; GitHub builds it as a preview and posts the play link on it; the preview check plays it and
+  keeps pictures on the `preview-shots` branch (folder `pr-<number>/<first seven of the commit>/`, with
+  `report.json`), which the session reads; the owner plays the link; only then, on the owner's word, is it
+  merged and deployed. A pull request shows what it changes in one of two ways (README, "The preview
+  check"): steps in the city the check has already loaded, `tools/preview-steps.mjs`, one file that each
+  change replaces; or a scene with a stored player of its own, a file in `tools/preview-scenes/`.
+
+### 29 November, later: the garage is bought (the owner's design; built on `claude/garage`, not live)
+
+The owner said "put it live", stopped it at once, and asked: "Do we buy the garage first? Is it just there?
+Should we maybe make it a mission to buy one?" What they then decided, in their words, and how each was read:
+`docs/brainstorm-story.md`, section 23. **Nothing of the garage is live, and "put it live" was taken back.**
+
+- **What it is now:**
+  - A garage is bought: $5,000 (`GARAGE_PRICE`), paid like a home (cash, and in the home town the bank).
+  - One garage for a city; the city's other garages are no longer shown once one is the player's.
+  - Its jobs (the car delivery, the special cars for sale) are its owner's.
+  - $100 a day for each car kept (`FEE`), for a day the player is in that city; nothing for days away or on
+    the day a car is parked. Taken by itself on arrival or at the garage. Unpaid: the cars stay in, never
+    lost.
+  - The car driven up to one's own garage is repaired for nothing.
+  - **The pump's "find the car" job ends at a garage** (the ring was at the pump) **and comes round again
+    five days after it was played.** Handed over at a garage that is not the player's, the garage is offered
+    on a card; "Not now" warns that its jobs cannot be taken, and the same card comes the next time. A
+    garage can also be bought from its panel once that job has been done once.
+  - **A player who played the find job before this is asked again at once** on their next visit to the
+    home town: that is how a player of today meets the garage. Worth saying to the owner before it goes
+    live, as it is the one thing here that players of the live game will notice unasked.
+  - **The find job can be begun at a garage too** (the owner, having played the preview: "the job would
+    also start from there not only from a pump"): "Find a customer's car" in the garage's panel, for
+    anyone, in any town, until it has been played once and again five days after each time; the car comes
+    back to that garage (`findOpen`, `StoryUi.findFrom`, `GarageUi.findButton`). **The owner called this
+    "the only change i'd ask for".**
+  - **The garage is open during a run of three**, with no package on board (the owner stopped at one on a
+    run, on an iPad, and nothing opened: "Should a mission open there?"). It had been shut during a run
+    since 28 November, and a run is what a visit begins with unless "Do jobs" was chosen. One of its jobs
+    taken on a run ends the run, said in the panel first. **If a player says a garage does nothing, ask
+    first what is on:** a package on board and a car being looked for still shut it.
+  - **On tablets the little map sits lower** (214 px from the top, was 178): the cash box with the bank's
+    line and the car's bar reached under it and hid the run's line. Older than the garage, and live.
+- **Code:** `src/game/garage.ts` (`Own`, `ownAt`, `buyGarage`, `feeDue`, `payFee`; `cityOf` is gone),
+  `src/garageUi.ts` (`place`, `drawSale`, `offerBuy`, `settle`, `arrive`, `mend`, `handOver`),
+  `src/game/story.ts` (`findDue`, `playedOn`, `Story.played`), `Game.planFind` (a third argument, the
+  garage), `HomesUi.budget` and `spend`, the texts in both language tables (`garageForSale` to
+  `garageRepaired`; the find job's six texts take whether the car goes to a garage).
+- **Stored:** `3da-garage` is `v: 2` with `owned`. A `v: 1` garage with cars is read with the garage those
+  cars stand in as the player's, for nothing. `3da-story` has `played`.
+- **Tested at `9c36f64`, 29 November:** `tsc` clean, 480 unit tests, `npm run build` on GitHub. Browser
+  tests here on real tiles, one at a time: `find` (twice) and `garage` on that code; `care`, `pay`, `ui`,
+  `story`, `trophies` at `5b0a98d`, one commit before, which differs only in how the garage's offer is
+  kept and timed. GitHub's preview check at `5b0a98d`, tablet and phone, no errors: the garage not for
+  sale yet with "Find a customer's car", for sale, its offer card, the purchase, "$300 for 3 cars today"
+  taken, and the owner's panel, which does not scroll on a 390 px phone (pictures `-garage-not-yet`,
+  `-garage-for-sale`, `-garage-offer`, `-garage`). Played by hand in a test browser as the owner did, on a
+  run of three in Hamburg, in German: the panel comes up, and the job begun there ends the run.
+  - `find` timed out once at `5b0a98d` waiting for the garage's offer card after the hand-over, having
+    passed before. Two weaknesses were found and mended in `9c36f64` (the offer was dropped when the next
+    part of town loaded in between; its wait was counted in the game's steps); which one it was is not
+    known. It has passed twice since. The test says where things stand if the card does not come.
+  - The garage's test found one fault on its first run: the panel stayed up, out of date, where a fee was
+    paid in the step the player left the garage (`GarageUi.up` now).
+  - The tour's first step from `main` (`tools/preview-steps.mjs`) times out on the tablet in about every
+    other run of the preview check, and passes on the phone: the camera's way down takes longer than its
+    60 seconds on the bigger screen in the slow test browser. Not the garage's.
+- **Set by this session, said to the owner, to be changed if wanted:** the fee is taken by itself (not by
+  a button); only the city being played is charged; no arrow to one's garage; the German texts are this
+  session's and want the owner's eye.
+- **Asked, not answered:** whether a customer's car handed over without a dent should earn the "perfect
+  delivery" driving skill; whether the job's level and what is for sale should be local to a city.
+- **A session of its own drafts special cars with the owner** ("Special cars: draft with the owner",
+  session_01SDAhzG1VVibD73J7vT3cCP; it writes on `claude/special-cars`, as section 24 of the plan, and was
+  told of the garage's new rules). It builds nothing before the owner's word.
+- **Before it goes live, still owed:** the steps under "On the owner's word to put it live" below, all of
+  them again, and the code review by a reader who has not seen it: the garage has had none, and it is
+  larger now.
+- **What cost time:** a tool call with a script typed into the shell was refused by a safety check that
+  could not read it (regular expressions with question marks in it). Writing the script to a file in the
+  scratchpad and running that file went through.
+
+### 29 November: the garage read again with the owner (still pull request #48, still not live)
+
+The owner: "Let's look again about the garage implementation". It was read from start to finish, four things
+were put to the owner, and their answers are in `docs/brainstorm-story.md`, section 22, in their words.
+
+- **Checked and sound:** a car cannot be copied (a kept car taken out is the same car across a change of
+  square; the car the player sits in is not brought back by a reload; a customer's car not handed over cannot
+  be parked), and saving online carries `3da-garage` (`src/cloud.ts` takes every `3da-` entry).
+- **Selling stays as it is** (the owner: "That's fine"), though a car standing in the street can be parked
+  and sold at once for $100 to $200 with no limit. Not timed against a job.
+- **Garages are local** (the owner: "if you load another city and you own a garage there. There's no car in
+  it if you didn't put one actively"). That was the rule already; **one change that morning:** between two
+  of the player's cities 25 to 50 km apart, a garage showed the nearer city's cars, not those of the city
+  parked in first. Since the garage is bought (the entry above) a city is what lies around the garage
+  owned, and the nearer garage still wins (`ownAt`).
+- **Special cars get a session of their own** (the owner: "We need to draft an extra session with special
+  cars. Do none now just set up a note maybe a session"). The note, with what to draft with the owner:
+  section 22 of `docs/brainstorm-story.md`. **Build nothing of it before that session.**
+- **Asked, not answered:** whether a customer's car handed over without a dent should earn the "perfect
+  delivery" driving skill that `main` has since (it goes by time left on a clock, and the car delivery has
+  none). The owner's "If it goes in the own garage no" was read as: nothing for a car going into the
+  player's own garage. Also: whether the job's level and what is for sale should be local too.
+- **`main` is merged in as of `39e550d`** (29 November: the move to mindmacher.com/3da, the upload by curl,
+  more driving skill, the route on one-way streets, the trams, getting into the car in the first minute). It
+  had to be: **while a pull request conflicts with `main`, GitHub starts neither the preview build nor the
+  preview check for a push** (only "Check game and engines" ran for `5e706c1`, and the play link stayed at
+  `9cb1c8f`). The two met only in `HANDOFF.md`, both kept. On the merged state: `tsc` clean, 469 unit
+  tests, `npm run build`. The browser tests were not run here after this merge; GitHub's preview check plays
+  the garage's scenes. They are all owed again before it goes live (step 3 below).
+- **Left as it is, known:** taking a kept car out where there is no room first takes away the one left
+  elsewhere, then says "no room" (nothing is lost). When a city is left for another in the middle of a car
+  delivery, the job goes without a line said.
+
+### Handed over on 28 November, evening: the garage, waiting for the owner in pull request #48
+
+Written by the session that built it, on the owner's "Handoff". **This note is on the branch
+`claude/garage` until that pull request is merged; `main`'s copy of this file does not have it.**
+
+- **What is in it:** the garage (park any car and keep it, three spots a city, sell), its own job (a car
+  to deliver without a dent, eight levels, three special cars to buy) and the trophies (30, with how far
+  along a counting one is). The entries under "Earlier the same day" say what each does and where its code
+  and tests are; the plan and the owner's words are in `docs/brainstorm-story.md`, sections 19 to 21.
+- **Where it stands:** pull request #48, branch `claude/garage`. Play link:
+  https://yourplace3d.github.io/3dcity-games/preview/pr-48/ (GitHub rebuilds it at each push and says
+  which commit in its comment on the pull request). Its own pictures in the preview check, from
+  `tools/preview-scenes/garage.mjs`, on a tablet and a phone: `-garage`, `-car-delivery`,
+  `-car-handed-over`, `-trophies`, `-trophies-driving`. `main` is merged in as of `9428b84`, which is what
+  is live (Pages run 96, 28 November, 15:37 UTC: driving skill and the Story tab's tappable chapter).
+  With that merge a car's hand-over got what every delivery has since driving skill, the burst of colour
+  and the pay floating up (`Game.arrived`, called from `careTick`); nothing else of the garage changed.
+  Checked on that state: 442 unit tests, all seven browser tests (`care`, `garage`, `ui`, `story`,
+  `trophies`, `pay`, `find`), and GitHub's preview check at `9bc0086` (no errors on tablet or phone; its
+  report gives the panel's box, which does not scroll on a 390 px phone).
+- **Two browser tests stopped on timing, and were made sturdier; nothing in the game was wrong.** The
+  test browser draws a real city in software and was slower this evening than before (a frame a second or
+  less, and a frame counts for a twentieth of a second of game time at most).
+  - `story`: stopped once at chapter 8 ("Your tenants have something to say" never came). Its "next day"
+    step changes the story's date in storage and loads the page again; the page writes its own copy of the
+    story whenever a message is shown, and a write in between put today's date back. The step now lets
+    nothing more be written of the story until the page is loaded again (`nextDay`).
+  - `find`: stopped twice at "nothing to buy meanwhile" (the homes' panel looks around every quarter
+    second of game time, which was more than the 4.5 real seconds the test gave it; it now waits for the
+    panel to go), and once at "Found, but wrecked" (the line was said and gone between two looks; the test
+    now keeps every line said from the moment the car is lost).
+  - If another test stops at a line or a panel it waits for, look for this first: a fixed wait, or a line
+    that has to be on screen at the moment the test looks.
+- **Seen in the phone's pictures, older than the garage, left alone:** in `phone-car-delivery.png` the last
+  digit of the job line's pay is behind "★ Hamburg City Hall". That is a sight's name (`#sights`), drawn
+  where the sight is and held at the screen's edge when it is far, so it lies over whatever is there. It
+  moves as the player does. If the owner minds it, the names could keep clear of the lines at the top left.
+- **What the owner has said, and what not yet:** "1 yes … 3 yes" to the cap going live on its own (done)
+  and to building the garage's job; then "can you do it this way now?", the preview. **The owner has not
+  yet said they played #48, and has not said to put it live. Nothing is merged or deployed before that.**
+- **When the owner wants something changed:** change it on `claude/garage`, push, wait for the preview
+  check, read its pictures, say what changed and give the play link again.
+- **On the owner's word to put it live:**
+  1. Merge the newest `main` into the branch. It moves several times a day, and the same five files meet
+     each time, both sides adding at the same place: `HANDOFF.md`, `README.md`, `src/lang/en.ts`,
+     `src/lang/de.ts`, `tools/preview-check.mjs`. Keep both sides.
+  2. `npx tsc --noEmit`, `npx vitest run`, `npm run build`.
+  3. The browser tests on real tiles, one at a time: `care`, `garage`, `trophies`, `pay`, `ui`, `story`,
+     `find` (`NODE_PATH=$(npm root -g) node tools/<name>-test.mjs`).
+  4. A code review by a reader who has not seen it: the pay cap had one before it went live, **the garage
+     and the car delivery have had none.**
+  5. Merge #48, run `pages.yml` by hand on `main` (a failed deploy: start a fresh run), then compare the
+     live script byte for byte with a build of `main` and open the live game in a test browser.
+  6. Write it here, and move the entries below from "built" to "live".
+- **Put to the owner, not answered:**
+  - A run's score: this session's advice was to leave it uncapped (only the cash stops at $300), and
+    perhaps to show it as points, not dollars. Known and left: a fine is a share of cash, so it now takes
+    a little less off a run's score than before the cap.
+  - The estimates: what a kept car sells for ($100 to $200, a painted bus $150), the special cars
+    ($2,000, $3,000, $4,000, sold again for two fifths), the delivery's pay ($200 to $300) and its ways,
+    the paint ($50), the open jobs' tops (`PAY_TOP`).
+- **Next from the plan, said yes to, not built** (`docs/brainstorm-story.md`, section 19): chapters 6 to 8
+  opening a day apart, not waiting for each other; after the story, the missions come round again (a
+  shuffled pack, one a day, others for the asking, each a level harder where that fits), with the written
+  scenes as the first ask. Thought of and left for later: a clock on the car delivery at its higher
+  levels, choosing a kept car at home, more than three spots, paint for other cars.
+- **Branches:** `claude/more-trophies` (the trophies alone) is inside #48 and can go;
+  `claude/job-pay-cap` and `claude/remove-stray-link` are merged.
+- **What cost time here, so it need not again:**
+  - Never edit `src/` while a browser test runs: the test's own dev server loads the page again in the
+    middle of it. One browser test at a time.
+  - The test browser runs the game slowly: the camera's way down takes about a minute (wait for
+    `game.descent <= 0 && !game.rising`), and a player on foot is pushed about by traffic while a picture
+    is taken (the tests stand them where they belong again before a press).
+  - A stand-in player needs a home and the tour done (`3da-homes`, `3da-coached`), or the first-home card
+    and the tour lie over the garage's panel. A first visit now starts on a run of three; a test that
+    wants open jobs calls `game.openPlay()` and stores `3da-mode` as `jobs` (`tools/story-test.mjs`).
+  - A garage's panel is the homes' panel (`#forsale`); the garage only clears it while its own title
+    (`b[data-garage]`) is in it, and its buttons are told from the homes' by `.care` and `b.part`.
+  - Every text for the player goes into both `src/lang/en.ts` and `src/lang/de.ts`; German needs each
+    car's forms (`CAR`, `SPECIAL` in `de.ts`). A text has to fit a 390 px phone on one line where the
+    screen gives it one: "Car, no dent · 650 m · $215" and "Convertible" were shortened for that.
+  - The link named `node_modules`: see below. `.gitignore` covers it now.
+
 ## Driving skill, more ways to earn it (28 November 2026, afternoon)
 
 - **In a pull request, not live.** Driving skill went live in the afternoon (PR 41). After playing it the owner:
@@ -198,7 +449,40 @@ lives.
   off by default). README, "Driving skill". Every number is a guess to tune from play. Tried only on the stand-in
   map (`tools/stand-in-map.mjs`), not on real tiles or an iPad.
 
-- **Built, not live: no job pays more than $300** (branch `claude/job-pay-cap`, from `main`; no pull request).
+- **Built, in pull request #48: the garage's own job, a car to deliver** (the owner's "yes", 28 November;
+  branch `claude/garage`). "Deliver a car" in the garage's panel stands a special car by the
+  garage with the player in it; a new dent on the way and the job is gone; no clock; handed over stopped at
+  the ring. Each one done well is a level up, to the eighth (a longer way, $200 to $300). Three special
+  cars: an old convertible, a limousine, a coupé; one delivered without a dent is for sale at the garages
+  ($2,000 to $4,000) and kept like any car. "Not a dent" is the 30th trophy. Everything decided and why:
+  `docs/brainstorm-story.md`, section 21; the README, "A garage has its own job". Code:
+  `src/game/specials.ts` (the rules), `Game.startCare` and `careTick` in `src/game/game.ts`, the panel in
+  `src/garageUi.ts`. Tests: `tests/specials.test.ts`, `node tools/care-test.mjs`. **Next, from the plan
+  (section 19):** chapters 6 to 8 opening a day apart, and the cycle with its levels.
+- **A mistake to know of, repaired:** the fix to the job's line in pull request #40 was made in a second
+  checkout that borrowed this one's `node_modules` through a link, and the link was committed and reached
+  `main`. It did nothing to the built game, but on checking out `main` git put the link where the folder
+  was, and that checkout lost its tools. Pull request #44 took the link out and made `.gitignore` cover a
+  link of that name. **A checkout that took `main` between 09:46 and 14:07 UTC on 28 November needs
+  `npm ci` once.** In a second checkout, never `git add -A` with a borrowed `node_modules` in it.
+- **Built, not live: the garage, first piece** (branch `claude/garage`, on top of `claude/more-trophies`; in
+  pull request #48 since). The owner, asked which cars can be kept: "Any car you can get hold of can be parked there.
+  And you can sell it if your spots is full". A fourth kind of place, from the map's car dealers and repair
+  garages (made up where there is none): stop beside one, park the car you sit in, and it is kept; three
+  spots for each city; take a kept car out at any garage of its city; never lost, wherever it is left; sell
+  one at the second press. All of it: `docs/brainstorm-story.md`, section 20, and the README ("Garages keep
+  your cars"). Code: `src/game/garage.ts`, `src/garageUi.ts`. Tests: `tests/garage.test.ts`,
+  `node tools/garage-test.mjs`. **Set by this session and said to the owner, to be changed if wanted:** a
+  kept car sells for $100 to $200, less than a job pays now that none pays more than $300; **the owner's word since:** "Police
+  cars don't sell, buses can but need new paint", so a police car can only be given up, for nothing, and a
+  bus sells for $150 once the garage has painted it for $50. **This
+  branch holds everything:** the newer `main` (German, the tenants' door), the pay cap and the trophies are
+  merged into it, and the garage's words are in both language tables. **Next on this branch, once the owner has
+  seen this:** the garage's own job, the car delivery (a new dent ends it), with two or three special cars,
+  and "Not a dent" as the 30th trophy.
+- **Live: no job pays more than $300** (pull request #40, deploy run 84, 28 November, 09:46 UTC, on the
+  owner's "yes"; the live script checked byte for byte against a build of `main`, and the live game
+  opened and played in a test browser with no errors).
   The owner, 28 November: "Jobs should not pay more than 300 ever... with rents there's already too much
   money involved". Open jobs had come to pay about a thousand dollars and more after fifty deliveries, a
   clean run 70 % more. Now the cash a delivered job pays stops at $300 with everything on top (`JOB_MAX` in
@@ -221,22 +505,70 @@ lives.
   already received stay in the language they came in. Still English: the add-on in 3da-full. The in-game
   screens in German were not seen in a browser before going live (map tiles blocked in the cloud).
 
+- **Being planned with the owner, nothing built: what comes after the story** (the owner, 28 November: "now
+  it's maybe time to introduce a cycle… sort of random… always a little more difficult", "one more mission…
+  a nice car which is not allowed to have a dent", "special cars… buy a garage so one can save that car",
+  "Let's plan this together first. then look for the trophies again. Shouldn't be too overwhelming as
+  well"). All of it: `docs/brainstorm-story.md`, section 19, with round 2 at its end.
+  - *Decided (the owner's "Yes", twice):* the first time a mission is played in the story's order, then it
+    comes round again as chance and the player pick; chapters 6 to 8 open a day apart without waiting for
+    each other (chapter 7's saving up holds chapter 8 back today).
+  - *Proposed in round 2, waiting for the owner's word:* missions come round like a shuffled pack, one a day
+    by itself and any other by asking, each with a level of its own up to a limit, nothing ever running out
+    of time; the written stories stay, as the first times a person asks (the owner: "Can't they coexist?");
+    **one place for cars, the garage,** a fourth kind of place from the map's car dealers and repair garages
+    (made up where there is none), which hands out the car delivery (a new dent ends it), sells the special
+    cars once delivered without a dent, and keeps them. No garage at a home and no bay at a pump: the
+    owner feared that would confuse, and it would. The owner built on this in round 3 without saying yes
+    in so many words.
+  - *Round 3, the owner on keeping cars:* saved only at the garage, by driving a car there and adding it;
+    once added it is never gone, wherever it is left; three cars for each city at first, more later;
+    choosing a car from home and having it brought is for "maybe at some point". **Asked and open:** which
+    cars can be added (recommended: any the player arrives in that was not taken from its driver, free; a
+    special car is bought once delivered without a dent).
+  - **Wait for the owner's word before building the garage, the cars or the cycle.**
+- **The trophies after the owner's look, built, not live** (29 on `claude/more-trophies`, 30 on
+  `claude/garage`, where "Not a dent" is the car delivery's). The owner: "Shouldn't be too
+  overwhelming", then "We should not need to reinvent it too much. There's lots of solutions already
+  existent in games". So the list stays the usual one, and a trophy that counts something says how far
+  along it is (a thin bar and "312 of 500"; `counted`, `Trophies.sofar` in `src/trophies.ts`). "Not a dent"
+  is held back for the garage's car delivery, so it never changes its meaning once earned; it comes back
+  as the 30th. `docs/plan-returning-players.md`, section 12, at its end. **Still for the owner to say:**
+  which of the eleven new ones to keep, and when it goes live.
+- **How the new trophies came about: twelve more at first, 30 in all** (the owner, 28 November, with all but
+  one of the 18 earned: "We can now add some more of these maybe?"; the entry above says what changed
+  since). Branch `claude/more-trophies`, from `main` at
+  `8bc9651`; inside pull request #48 since, with the garage. **The choice of the twelve is this session's, for the owner to strike from
+  and add to;** it goes live only on the owner's word. Real estate: Ten homes, Five towns, Good as new (a
+  home renovated), Full house (a party thrown). Driving: Not a dent (a supply run), By the book (a police
+  station's job), Found it (the pump's car driven back), By bus (a package delivered in a bus), 500
+  deliveries. Places: Far from home (5,000 km from the home town), Across the equator, At first sight (800
+  points in Where am I?). A player who is further on earns what fits at once, in one line. Left out, each with
+  its reason: the subway (rides are off), anything for links (the owner's word of 23 November), days in a row.
+  All of it: `docs/plan-returning-players.md`, section 12. Code: `src/trophies.ts` (`earnedBy` for what a
+  player has, `earnedIn` for what happens in play), the game's new event `found`. Tests:
+  `tests/trophies.test.ts`, `node tools/trophies-test.mjs`. On this branch 372 unit tests pass, and the
+  browser tests for the trophies, the car search, the menu and the story, one at a time.
 ## Before that (27 November 2026, night)
 
-- **Going live on the owner's word** ("Yes put it live", 27 November, night): **the story debugged** (branch
-  `claude/find-the-car`, by pull request into `main`, then the Pages workflow on `main`). It goes live with
-  the three open questions answered by what is built; they stay open for the owner (just below).
-- **Live before it:** `main` at `613ef08`, deploy run 78 (27 November, 22:36 UTC): **the Discord invite**
-  (pull requests #31 and #32, another session; runs 77 and 78: a small card once after chapter 2, a line on
-  the menu's first tab and one at the very bottom of the main menu, a click counted as `discord`; the entry
-  "Discord: a small, feedback-first server" below). On top of run 76
-  (21:45 UTC, "put the police fix live"): **the police only follow for the wrong way** (#30; the entry "The
-  police too hard for it" below). Run 75 (14:16 UTC, "Put all live now"): **story chapter 8, Landlord** and
-  **Find the car** (#29, both below); run 74 (tree shadows that end before water, #26) and, from 26
-  November, **the story, step A** (#24); trees in woods, parks and gardens (#23, #25, another session:
-  `docs/trees.md`); rivers with quay walls and real bridges (#12); the thin-map warning (#20); police
-  following a player going the wrong way (#13). What run 75 shipped, in detail with screenshots:
+- **Live:** `main` at `8bc9651`, deploy run 79 (27 November, 23:30 UTC), on the owner's word ("Yes put it
+  live"). In it: **the story debugged** (pull request #34 from `claude/find-the-car`; told in full just
+  below). Checked on the live site: the page and its bundle are byte-identical to the ones built from the
+  tested branch, and the page opens in a test browser with no errors. Its three open questions went live
+  answered by what is built; they stay open for the owner. `main`'s own copy of this note still says "going live": the
+  note that it is live is on `claude/find-the-car` and on `claude/more-trophies`.
+- **Live before it:** run 78 (22:36 UTC): **the Discord invite** (pull requests #31 and #32, another session;
+  runs 77 and 78: a small card once after chapter 2, a line on the menu's first tab and one at the very
+  bottom of the main menu, a click counted as `discord`; the entry "Discord: a small, feedback-first server"
+  below). Run 76 (21:45 UTC, "put the police fix live"): **the police only follow for the wrong way** (#30;
+  the entry "The police too hard for it" below). Run 75 (14:16 UTC, "Put all live now"): **story chapter 8,
+  Landlord** and **Find the car** (#29, both below); run 74 (tree shadows that end before water, #26) and,
+  from 26 November, **the story, step A** (#24); trees in woods, parks and gardens (#23, #25, another
+  session: `docs/trees.md`); rivers with quay walls and real bridges (#12); the thin-map warning (#20);
+  police following a player going the wrong way (#13). What run 75 shipped, in detail with screenshots:
   https://claude.ai/artifact/PY7n1roKgTCUGwK32GBUf1 (a private page; the owner can open it).
+- **Open and not this session's:** pull request #33 ("Buildings under roof-only parts, and the car search's
+  task always on screen", another session's branch), not merged when this was written.
 - **Next, the owner's word:** "We'll do a review gameplay next": the owner plays it, and the guessed numbers
   (listed below) get tuned from that play.
 - **Waiting on the owner, in short** (each is told in full further down):

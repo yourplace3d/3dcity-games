@@ -21,6 +21,21 @@ lives.
   "busiest portal" picture in Monaco shows only water so far: the streets there aren't loaded in time.
 - The findmetunnel dataset (ODbL, endpoints only) could add tunnel names later; credit is needed if used.
 
+## Right now (29 November 2026, late morning)
+
+- **Live: the route keeps to one-way streets (#57), trams keep to the track of their side (#58), and the
+  tour's first step, tap Get in (#59)**, on the owner's word ("put it up", then all three picked): `main` at
+  `39e550d`, **deploy run 100 ("Deploy the game", `pages.yml`), 29 November, 10:12 to 10:13 UTC**. The live
+  site (https://mindmacher.com/3da/) was read after it: its script holds the new first card's text, `left1`
+  and the trams' `railWay`. The migration `play_counts_tour_steps` was on the server first (10:05 UTC).
+- **For the owner to do:** answer the players in the r/dresden threads (the route: dr0ps; the trams: the
+  players in Augsburg and Dresden), and compare a week of the tour's counts before and after 29 November,
+  10:13 UTC (queries in `docs/supabase/play_counts.sql`).
+- **Open with the owner:** if many new players still land and leave at the first card (`left1`, `skip1`),
+  start a first visit in the driver's seat (the entry below). Pull request #48 (the garage) still waits.
+- The three entries below were written before going live; where they say "not live" or "going live", this
+  entry is the later word.
+
 ## The first minute: getting into the car (29 November 2026)
 
 - **Pull request #59 (`claude/first-minute-get-in`), going live on the owner's word of 29 November** ("put it up"; with the route, #57, and the trams, #58, all three by one Pages run). The tour's counts of 28–29

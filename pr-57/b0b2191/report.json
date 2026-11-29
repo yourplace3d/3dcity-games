@@ -1,0 +1,61 @@
+{
+ "base": "http://127.0.0.1:4173/",
+ "runs": [
+  {
+   "size": "ipad",
+   "place": "Hamburg",
+   "errors": [],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 17,
+   "steps": [
+    "to a place on the other carriageway: 788 m by road (149 m away), 0 m of it against a one-way street",
+    "to a place 60 m behind the car on its own carriageway: 1240 m by road (60 m away), 0 m of it against a one-way street"
+   ]
+  },
+  {
+   "size": "phone",
+   "place": "Hamburg",
+   "errors": [],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 13,
+   "steps": [
+    "to a place on the other carriageway: 788 m by road (149 m away), 0 m of it against a one-way street",
+    "to a place 60 m behind the car on its own carriageway: 1240 m by road (60 m away), 0 m of it against a one-way street"
+   ]
+  }
+ ],
+ "story": [
+  {
+   "size": "ipad",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  },
+  {
+   "size": "phone",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  }
+ ]
+}

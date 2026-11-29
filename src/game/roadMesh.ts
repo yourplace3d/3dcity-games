@@ -279,8 +279,7 @@ export async function buildRoadMeshes(
   const stairs = new Strip();
   const treads = new Strip();
   const arrows = new Strip();
-  // a tunnel: dashed edges over the ground it runs under, a dark mouth and a concrete lip at each portal
-  const tunnelEdge = new Strip();
+  // a tunnel: a dark mouth and a concrete lip at each portal (its dashed edges only while you drive in it, `boreEdges`)
   const mouth = new Strip();
   const lip = new Strip();
   // jetties and floating docks: boards, with a seam between them every metre
@@ -296,7 +295,6 @@ export async function buildRoadMeshes(
       const edge = Math.max(l.w / 2, 3) + 0.6;
       // from mouth to mouth: the metres before a mouth lie in the open, drawn as the street they are
       const [m0, m1] = [l.portal[0] ? l.mouth[0] : 0, l.portal[1] ? l.mouth[1] : 0];
-      for (let s0 = m0 + 1.25; s0 + 3 < l.len - m1; s0 += 5.5) for (const side of [-1, 1]) tunnelEdge.add(beside([at(l, s0), at(l, s0 + 3)], edge * side), 0.5, 0.1, groundY);
       for (const e of [0, 1] as const) {
         if (m0 > 0 || m1 > 0) {
           const open: Pt[] = [];
@@ -386,8 +384,24 @@ export async function buildRoadMeshes(
   await pause();
   const g = new Group();
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
-  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), tunnelEdge.mesh('#4a4f57', 3), mouth.mesh('#1f2126', 6), lip.mesh('#cfc9bd', 7));
+  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), mouth.mesh('#1f2126', 6), lip.mesh('#cfc9bd', 7));
   return g;
+}
+
+/**
+ * The dashed edges of one whole tunnel, from mouth to mouth, over the ground it runs under: drawn while
+ * you drive in it, so you see where it goes. Drawn for every tunnel at once, in Monaco they crossed and
+ * overlapped all over the town (the owner, 29 November: "only for the tunnel you actually enter").
+ */
+export function boreEdges(net: RoadNet, bore: number, groundY: (x: number, y: number) => number): Mesh<BufferGeometry, MeshStandardMaterial> {
+  const edges = new Strip();
+  for (const l of net.lines) {
+    if (!l.tunnel || !l.drive || l.bore !== bore) continue;
+    const edge = Math.max(l.w / 2, 3) + 0.6;
+    const [m0, m1] = [l.portal[0] ? l.mouth[0] : 0, l.portal[1] ? l.mouth[1] : 0];
+    for (let s0 = m0 + 1.25; s0 + 3 < l.len - m1; s0 += 5.5) for (const side of [-1, 1]) edges.add(beside([at(l, s0), at(l, s0 + 3)], edge * side), 0.5, 0.1, groundY);
+  }
+  return edges.mesh('#3b4048', 9);
 }
 
 export function disposeRoadMeshes(g: Group): void {

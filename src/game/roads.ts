@@ -96,6 +96,8 @@ export interface RoadLine {
    * is clear of the streets around.
    */
   mouth: [number, number];
+  /** for a tunnel, which whole tunnel it is a piece of (one number for all pieces joined underground); -1 for any other line */
+  bore: number;
   /** lines met at the start and at the end */
   ends: [Conn[], Conn[]];
   /** other lines that begin or end somewhere along this one */
@@ -186,7 +188,7 @@ export class RoadNet {
       if (len < 2) continue;
       const id = this.lines.length;
       if (tram && f.railDir) tagged.set(id, f.railDir);
-      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, railWay: null, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], mouth: [0, 0], ends: [[], []], joins: [] });
+      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, railWay: null, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], mouth: [0, 0], bore: -1, ends: [[], []], joins: [] });
       for (let i = 0; i < pts.length - 1; i++) {
         const seg = this.segLine.length;
         this.segLine.push(id);
@@ -451,6 +453,7 @@ export class RoadNet {
     this.lines.forEach((l, i) => {
       if (!l.tunnel) return;
       const w = ways.get(find(i))!;
+      l.bore = find(i);
       if (w.portals >= 1 && w.portals + w.edges >= 2) {
         for (const e of [0, 1] as const) if (l.portal[e]) l.mouth[e] = this.mouthAt(i, e);
         return;

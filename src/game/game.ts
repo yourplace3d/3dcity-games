@@ -32,7 +32,7 @@ import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind } from './cars';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
 import type { Input } from './input';
-import { Strip, drawnOverGround } from './roadMesh';
+import { Strip, boreEdges, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
 import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
@@ -334,6 +334,8 @@ export class Game {
   /** the car you last drove, ringed while you're on foot so you can find it again */
   private mine: Car | null = null;
   /** you, drawn over a roof you are beneath (a passage through a building): the camera looks straight down */
+  /** the dashed edges of the tunnel you are driving in, and which one it is (`showBore`) */
+  private bore: { world: World; bore: number; mesh: Mesh<BufferGeometry, MeshStandardMaterial> } | null = null;
   /** other cars in a tunnel, drawn over the ground (`tunnelShadows`) */
   private readonly shadows: Mesh[] = [];
   private readonly ghost = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }));
@@ -3091,6 +3093,7 @@ export class Game {
     // under a roof, you are drawn over it
     this.ghost.visible = !this.rising && (this.under || w.roofs.over(px, py));
     this.tunnelShadows(w);
+    this.showBore(w);
     if (this.ghost.visible) {
       const c = this.car;
       this.ghost.scale.set(c ? c.spec.len : 0.9, 1, c ? c.spec.wid : 0.9);
@@ -3125,6 +3128,27 @@ export class Game {
       sc.updateProjectionMatrix();
     }
     if (this.render) this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */
+  private showBore(w: World): void {
+    let bore = -1;
+    if (this.under && !this.rising) {
+      const [px, py] = this.pos();
+      const n = w.roads.nearest(px, py, 25, 'drive', false, true);
+      if (n) bore = w.roads.lines[n.line].bore;
+    }
+    if (this.bore && (this.bore.world !== w || this.bore.bore !== bore)) {
+      this.scene.remove(this.bore.mesh);
+      this.bore.mesh.geometry.dispose();
+      this.bore.mesh.material.dispose();
+      this.bore = null;
+    }
+    if (bore >= 0 && !this.bore) {
+      const mesh = boreEdges(w.roads, bore, (x, y) => w.groundY(x, y));
+      this.scene.add(mesh);
+      this.bore = { world: w, bore, mesh };
+    }
   }
 
   /**

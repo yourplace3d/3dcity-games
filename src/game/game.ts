@@ -57,6 +57,10 @@ const AHEAD_MIN_M = 150;
 const AHEAD_MAX_M = 400;
 /** Looks at where the drive points (four a second) before a square built ahead is given up for another. */
 const AHEAD_TURN = 6;
+/** Looks with nowhere to go (standing, or turned back) before a square built ahead is let go: a minute. */
+const AHEAD_KEEP = 240;
+/** Faster than this between two looks is no drive but a jump (a ride on the underground): m/s. */
+const AHEAD_JUMP = 80;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
@@ -371,9 +375,9 @@ export class Game {
   /**
    * The next square, asked for and built before it is needed: `world` once it is ready, `needed` once the
    * drive got to where it is wanted while it was still on its way (the wait is then shown), `dropped` when
-   * it was given up, `other` for how long the drive has pointed at another square.
+   * it was given up, `other` for how long the drive has pointed at another square, `idle` at none.
    */
-  private ahead: { key: string; world: World | null; needed: boolean; dropped: boolean; other: number } | null = null;
+  private ahead: { key: string; world: World | null; needed: boolean; dropped: boolean; other: number; idle: number } | null = null;
   /** where you were when the square ahead was last looked for */
   private aheadFrom: { world: World; x: number; y: number; t: number } | null = null;
   private retryAt = 0;
@@ -880,8 +884,9 @@ export class Game {
       // which way you are going, by where you were last time: in a car, on foot or on a tram alike
       let [vx, vy] = this.vel();
       if (from && from.world === this.world && this.clock > from.t) {
-        vx = (x - from.x) / (this.clock - from.t);
-        vy = (y - from.y) / (this.clock - from.t);
+        const jx = (x - from.x) / (this.clock - from.t);
+        const jy = (y - from.y) / (this.clock - from.t);
+        if (Math.hypot(jx, jy) < AHEAD_JUMP) [vx, vy] = [jx, jy];
       }
       const v = Math.hypot(vx, vy);
       // the square wanted first on the way from here; standing still, none
@@ -891,7 +896,10 @@ export class Game {
     if (a) {
       if (!want || a.key === areaKey(want)) {
         a.other = 0;
-        if (need && !a.world && !a.needed) {
+        a.idle = want ? 0 : a.idle + 1;
+        // built and going nowhere: two squares are a lot to hold on a small device
+        if (a.world && a.idle >= AHEAD_KEEP) this.dropAhead();
+        else if (need && !a.world && !a.needed) {
           a.needed = true;
           this.onSquare('loading');
         }
@@ -903,7 +911,7 @@ export class Game {
       if (this.dropAhead() && !(need && this.clock >= this.retryAt)) this.onSquare('ready');
     }
     if (!want || this.clock < this.retryAt) return;
-    const mine = { key: areaKey(want), world: null as World | null, needed: !!need, dropped: false, other: 0 };
+    const mine = { key: areaKey(want), world: null as World | null, needed: !!need, dropped: false, other: 0, idle: 0 };
     this.ahead = mine;
     if (need) this.onSquare('loading');
     World.load(want, this.texturePx, () => mine.dropped)

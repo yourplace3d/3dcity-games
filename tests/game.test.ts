@@ -139,6 +139,35 @@ describe('city changes', () => {
     expect(square).not.toHaveBeenCalled();
   });
 
+  it('lets a square built ahead go after a minute of standing, and takes a jump for no drive', async () => {
+    const first = world();
+    const next = world(750);
+    first.needsRecentre = (x: number, y: number) => (Math.hypot(x, y) > 450 ? { lon: 750, lat: 0 } : null);
+    const load = vi.spyOn(World, 'load').mockResolvedValueOnce(first).mockResolvedValue(next);
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    // a ride on the underground: 300 m in a moment
+    const clock = g as unknown as { clock: number };
+    inside(g).maybeLoadNext();
+    clock.clock += 0.25;
+    g.me.x = 300;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(1);
+    // walking on from there
+    clock.clock += 0.25;
+    g.me.x = 301.5;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    // (it has been looked at once already, when it was done)
+    for (let i = 0; i < 238; i++) inside(g).maybeLoadNext();
+    expect(next.dispose).not.toHaveBeenCalled();
+    inside(g).maybeLoadNext();
+    expect(next.dispose).toHaveBeenCalledOnce();
+    expect(g.world).toBe(first);
+  });
+
   it('reaches further ahead the faster the drive goes', async () => {
     const first = world();
     first.needsRecentre = (x: number, y: number) => (Math.hypot(x, y) > 450 ? { lon: 750, lat: 0 } : null);

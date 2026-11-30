@@ -48,32 +48,33 @@ try {
       const was = game.world;
       const who = game.car ?? game.me;
       const n0 = __net.n;
-      let t = performance.now(), d = 0, needAt = 0, shown = 0;
+      let t = performance.now(), c = game.clock, d = 0, needAt = 0, shown = 0, clockAt = 0;
       // from the middle of the square outwards at a steady speed, the way a drive goes
       await new Promise((done) => {
         const tick = () => {
           const n = performance.now();
           if (game.world !== was) return done();
           frames.push(n - t);
-          // the game itself takes no step longer than a quarter of a second
-          d += v * Math.min(0.25, (n - t) / 1000);
+          // by the game's own clock, which a slow browser lets run behind the wall's
+          d += v * (game.clock - c);
+          c = game.clock;
           t = n;
           who.x = dx * d;
           who.y = dy * d;
-          if (d > 450 && !needAt) needAt = n;
+          if (d > 450 && !needAt) { needAt = n; clockAt = game.clock; }
           if (!document.querySelector('#next').hidden) shown += frames.at(-1);
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       });
-      return { at: Math.round(d), wait: needAt ? Math.round(performance.now() - needAt) : 0, shown: Math.round(shown), requests: __net.n - n0, longest: Math.round(Math.max(...frames)), usual: Math.round(frames.slice().sort((a, b) => a - b)[frames.length >> 1]) };
+      return { at: Math.round(d), late: needAt ? Math.round((game.clock - clockAt) * 10) / 10 : 0, wait: needAt ? Math.round(performance.now() - needAt) : 0, shown: Math.round(shown), requests: __net.n - n0, longest: Math.round(Math.max(...frames)), usual: Math.round(frames.slice().sort((a, b) => a - b)[frames.length >> 1]) };
     }, [dx, dy, v]);
-    console.log(`${v} m/s to ${dx},${dy}: the next square came ${got.at} m out, ${got.wait} ms after it was needed; the wait was shown for ${got.shown} ms; ${got.requests} map requests; frames usually ${got.usual} ms, longest ${got.longest} ms`);
+    console.log(`${v} m/s to ${dx},${dy}: the next square came ${got.at} m out, ${got.late} s of play (${got.wait} ms by the wall) after it was needed; the wait was shown for ${got.shown} ms; ${got.requests} map requests; frames usually ${got.usual} ms, longest ${got.longest} ms`);
     results.push(got);
     await page.waitForTimeout(3000);
   }
-  // at town speeds the next square is there by the time it is needed, or all but
-  assert.ok(results[0].wait < 3000 && results[1].wait < 3000, 'the next square was waited for at 15 m/s');
+  // the next square is there by the time it is needed
+  assert.ok(results.every((r) => r.shown === 0 && r.late < 1), 'the next square was waited for');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

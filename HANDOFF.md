@@ -26,11 +26,20 @@ lives.
 - **One at a time.** A turn towards another square gives the one built ahead up only once the turn has held
   for 1.5 s (`AHEAD_TURN`), or at once when the other square is the one needed now. A square half built stops
   at its next step (`World.load`'s `dropped`, `SquareDropped`); nothing of it had reached the graphics chip.
-  Standing still asks for nothing; a square built ahead is kept while you stand or turn back, so two squares
-  can be in memory for longer than before (before, only for the moment of the change).
-- **Tests:** three in `tests/game.test.ts` (built before it is needed and changed to without a wait; reaches
-  further at speed; a turn must hold, a need does not wait). `node tools/next-square-test.mjs`, real tiles,
-  passes: at 15 and at 30 m/s the wait was shown for 0 ms in all four changes (before: about 10 s each, here).
+  Standing still asks for nothing; a square built ahead is kept while you stand or turn back, for a minute
+  (`AHEAD_KEEP`), so two squares can be in memory for longer than before (before, only for the moment of the
+  change). A jump (a ride on the underground) is not taken for a drive (`AHEAD_JUMP`).
+- **Tests:** four in `tests/game.test.ts` (built before it is needed and changed to without a wait; reaches
+  further at speed; a turn must hold, a need does not wait; let go after a minute, a jump is no drive).
+  `node tools/next-square-test.mjs`, real tiles, passes: at 15 and at 30 m/s the wait was shown for 0 ms in all
+  four changes, and the square came 0.1 to 0.2 s of play after it was needed (before: about 10 s of the wait
+  shown each time, here).
+- **What that test does not show:** the cloud's browser is so slow that the game's clock runs about seven
+  times behind the wall's, and the test drives by the game's clock, as a car does. So the building has more
+  time there than on a real device, where the 8 s ahead stand against a second or two of network and a few
+  seconds of building. A first version of the test drove by the wall's clock and looked better than it was
+  (the way you are going is worked out by the game's clock, so it took 15 m/s for 75). Nobody has driven it
+  on a real device yet.
 - **Not done:** the building itself still makes frames stutter while it runs (steps of 100 to 350 ms on this
   machine: parsing the tiles, the buildings, the roads' meshes); it now happens before the change, not at it,
   and somewhat more often (a square built ahead and then not driven into). Finer steps or a worker would be

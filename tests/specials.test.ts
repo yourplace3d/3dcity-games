@@ -278,6 +278,12 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(de.gemText('truck', 'stops', 5)).toBe('Ein Müllwagen. Der Auftrag: eine Runde mit 5 Halten, an jedem eine Tonne, und keine Delle. Dann gehört der Wagen dir.');
     expect(en.gemStart('truck', 'stops', 5)).toBe('A rubbish truck: a round of 5 stops, a bin at each, and not a dent. Stop at each yellow ring. Then it is yours.');
     expect(en.gemStop(2, 5)).toBe('Bin 2 of 5. On to the next ring.');
+    // too fast at a ring: nothing is handed over in a gem's mission, so the words are its own
+    expect(en.gemSlow('stops')).toBe('Stop at the ring for the bin');
+    expect(de.gemSlow('stops')).toBe('Halt am Ring an, um die Tonne zu leeren');
+    expect(en.gemSlow('clock')).toBe('Stop at the ring, and the car is yours');
+    expect(de.gemSlow('near')).toBe('Halt am Ring an, dann gehört der Wagen dir');
+    for (const w of ['near', 'stops', 'clock'] as const) expect(de.gemSlow(w)).not.toMatch(/übergeben/);
     expect(de.gemStop(2, 5)).toBe('Tonne 2 von 5. Weiter zum nächsten Ring.');
     expect(de.gemWon('truck')).toBe('Deins: ein Müllwagen. Bring den Wagen jetzt in deine Garage und stell ihn dort ab, sonst ist er weg.');
     expect(en.gemNotYet(1)).toBe('One more near miss first.');

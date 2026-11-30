@@ -858,6 +858,7 @@ export const de: Texts = {
   gemFull: 'Erst einen Platz frei machen',
   gemStart: (id, what, n) => `${cap(SPECIAL[id].a)}: ${de.gemAsk(what, n)}, und keine Delle. ${what === 'stops' ? 'Halt an jedem gelben Ring an. ' : ''}Dann gehört der Wagen dir.`,
   gemLine: (what, got, need) => (what === 'clock' ? 'Gegen die Uhr, ohne Delle' : `${what === 'near' ? 'Knapp vorbei' : 'Tonnen'} ${got}/${need}, ohne Delle`),
+  gemSlow: (what) => (what === 'stops' ? 'Halt am Ring an, um die Tonne zu leeren' : 'Halt am Ring an, dann gehört der Wagen dir'),
   gemStop: (got, need) => `Tonne ${got} von ${need}. Weiter zum nächsten Ring.`,
   gemNotYet: (n) => (n === 1 ? 'Erst noch einmal knapp vorbei.' : `Erst noch ${n}-mal knapp vorbei.`),
   gemWon: (id) => `Deins: ${SPECIAL[id].a}. Bring den Wagen jetzt in deine Garage und stell ihn dort ab, sonst ist er weg.`,

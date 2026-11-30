@@ -2877,7 +2877,7 @@ export class Game {
     if (c.speed >= HAND_SPEED) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(T.stopToHand, 'info');
+        this.onToast(j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
       }
       return;
     }

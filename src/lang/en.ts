@@ -846,6 +846,8 @@ export const en = {
   gemStart: (id: SpecialId, what: 'near' | 'stops' | 'clock', n: number) => `${cap(SPECIAL_A[id])}: ${en.gemAsk(what, n)}, and not a dent. ${what === 'stops' ? 'Stop at each yellow ring. ' : ''}Then it is yours.`,
   /** the mission's line on the screen while it is on */
   gemLine: (what: 'near' | 'stops' | 'clock', got: number, need: number) => (what === 'clock' ? 'Against the clock, no dent' : `${what === 'near' ? 'Near misses' : 'Bins'} ${got}/${need}, no dent`),
+  /** too fast at a ring of a gem's mission: nothing is handed over there, so not the delivery's line */
+  gemSlow: (what: 'near' | 'stops' | 'clock') => (what === 'stops' ? 'Stop at the ring for the bin' : 'Stop at the ring, and the car is yours'),
   gemStop: (got: number, need: number) => `Bin ${got} of ${need}. On to the next ring.`,
   gemNotYet: (n: number) => (n === 1 ? 'One more near miss first.' : `${n} more near misses first.`),
   gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage and park it there, or it is gone.`,

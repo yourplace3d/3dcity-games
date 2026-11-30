@@ -1728,3 +1728,12 @@ The owner: "Give me a playable link for each car". A preview of a pull request t
 garage nearest the player is theirs for nothing, where they own none in that city, and that gem's mission
 begins there at once, whatever their driving skill, also where the gem was won before. Only in a preview and
 on a developer's machine; the live game takes no such link. `node tools/try-link-test.mjs` plays all three.
+
+### The owner plays the truck in the preview (30 November)
+
+A picture from the owner's tablet, the truck at its fifth ring at 34 km/h, the line "Halt am Ring an, um es zu
+übergeben" on the screen. The owner: "We need to change the wording. What is with übergeben?" That line is the
+car delivery's ("Stop at the ring to hand it over"), and in a gem's mission nothing is handed over. **Changed:**
+a gem's mission has its own (`gemSlow`): on the truck's round "Halt am Ring an, um die Tonne zu leeren" ("Stop
+at the ring for the bin"), in the other missions "Halt am Ring an, dann gehört der Wagen dir" ("Stop at the
+ring, and the car is yours"). The German is this session's, for the owner to check.

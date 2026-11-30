@@ -4,6 +4,37 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## For the next session: houses change colour and shape at a change of square (30 November 2026, evening)
+
+- **Nothing built. An analysis from reading the code, not confirmed by a test.** The owner asked for a new
+  session to take it up ("before you fix anything ... tell me to open a new session with a handoff").
+- **What the owner saw**, playing the preview of #64 on the iPad in New York (Empire State Building, the Fire
+  Museum, into the Holland Tunnel): hardly any lag ("once maybe a little"), but "we still have glitches with
+  the houses changing colors and sometimes shape". Their question: is it the drawing again?
+- **Not the drawing, and not new with #64:** it happens at every change of square, as before. Each square
+  guesses what the map does not say from what that square holds, and the next square holds other neighbours:
+  - *Colour* (`src/game/localColours.ts`): a building with none recorded takes one of its 12 nearest recorded
+    neighbours' within 400 m (`REACH`, `NEAREST`), and the square's own mix where fewer than 6 are near. The
+    pick is seeded by the building's own number, but the neighbours it picks among are only those in the
+    square, so a building near an edge has other neighbours in the next square, 750 m on.
+  - *Height* (`src/game/localHeights.ts`): the same, with the nearest 9 within 160 m. This is the shape.
+  - *Outline:* buildings are cut at the square's edge (`clipBuildingToRect`, `joinPieces` in
+    `src/geo/tiles.ts`), so one that straddled the old edge is whole in the new square.
+  - *Windows* (`src/game/windows.ts`, `hash(fx, fz, …)`): to be checked whether `fx`, `fz` are the square's
+    own metres; if so the pattern shifts with the square.
+- **A way to try first:** guess from more than the square. `tilesForSquare` takes a margin, and whole tiles
+  are fetched anyway (a tile is some 1.5 km wide in Dresden): read the recorded colours and heights of every
+  building in the fetched tiles, or of the square and 400 m round it, and let only the drawn buildings be cut
+  to the square. Then a building's neighbours are the same from both squares wherever the tiles cover its
+  reach. A test to write before the fix: build two overlapping squares (Dresden, New York) and compare, for
+  every building in both by its number, colour and height; count those that differ.
+- **Also in the owner's picture, not looked into:** in the Holland Tunnel, under the Hudson, the road is drawn
+  on the water with a tall building for sale standing on it ("Wohnungen in einem 11-stöckigen Gebäude (Holland
+  Tunnel)", the ventilation tower by its place), and "the car slowed down there". That is the tunnels' ground
+  (#63, the entry below), not the squares'.
+- **Still to be tried on #64 by the owner:** zigzag and turning near a change of square for some minutes
+  (memory with two squares held), and a phone. #64 waits for the owner's word; nothing is live.
+
 ## The next square is built ahead (30 November 2026)
 
 - **Branch `claude/next-square-ahead`, a pull request opened on the owner's word of 30 November** (to try it

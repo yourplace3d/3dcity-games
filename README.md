@@ -484,8 +484,8 @@ bridge pass the cars on it.
 - `tools/tram-test.mjs`: trams on double track, in a browser on real map tiles (Augsburg, Dresden, and Melbourne
   where traffic keeps left): trams put on the tracks and run for two game-minutes, none on the wrong track.
 - `tools/next-square-test.mjs`: the next square, in a browser on real map tiles (Dresden, Prager Straße):
-  driven straight out of the square at 15 and at 30 m/s, the next one is there when it is needed, and the
-  "Loading the next streets…" wait is not shown at 15 m/s.
+  driven straight out of the square at 15, 30, 40 and 60 m/s, the next one is there when it is needed, and the
+  "Loading the next streets…" wait is not shown.
 - `tools/route-test.mjs`: the route and one-way streets, in a browser on real map tiles (Dresden: Wilsdruffer
   Straße and the Hauptbahnhof): routes between a few hundred pairs of places, none against a one-way street
   where the map has a way that isn't, and each carriageway of a street mapped as two used the way it goes.

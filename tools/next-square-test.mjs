@@ -1,5 +1,5 @@
 // The next square, in a browser on real map tiles (Dresden, Prager Straße): driven straight out of the
-// square at 15 and at 30 m/s, the next one is asked for ahead and is there when it is needed, or soon after
+// square at 15, 30, 40 and 60 m/s, the next one is asked for ahead and is there when it is needed, or soon after
 // (a browser without a graphics chip takes some 10 s to build one, a real device a second or two).
 // Needs Playwright (see tools/ui-test.mjs).
 // node tools/next-square-test.mjs
@@ -42,7 +42,7 @@ try {
   await page.waitForFunction(() => game.landed);
   await page.waitForTimeout(3000);
   const results = [];
-  for (const [dx, dy, v] of [[1, 0, 15], [0, 1, 15], [-1, 0, 30], [0, -1, 30]]) {
+  for (const [dx, dy, v] of [[1, 0, 15], [0, 1, 30], [-1, 0, 40], [0, -1, 60]]) {
     const got = await page.evaluate(async ([dx, dy, v]) => {
       const frames = [];
       const was = game.world;

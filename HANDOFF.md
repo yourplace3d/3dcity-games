@@ -6,7 +6,8 @@ lives.
 
 ## The next square is built ahead (30 November 2026)
 
-- **Branch `claude/next-square-ahead`, not merged, not live.** No pull request yet: the owner has not asked.
+- **Branch `claude/next-square-ahead`, a pull request opened on the owner's word of 30 November** (to try it
+  in the preview on an iPad and a phone). **Not merged, not live.**
 - **Where it came from:** a player's reply in the r/dresden thread: the reloading of the map is a nuisance;
   have two zones round the player, a large one where the map is asked for in the background and a small one
   where it is really needed, so that nothing unloaded ever gets into the small one. (The same player sank a
@@ -31,8 +32,8 @@ lives.
   change). A jump (a ride on the underground) is not taken for a drive (`AHEAD_JUMP`).
 - **Tests:** four in `tests/game.test.ts` (built before it is needed and changed to without a wait; reaches
   further at speed; a turn must hold, a need does not wait; let go after a minute, a jump is no drive).
-  `node tools/next-square-test.mjs`, real tiles, passes: at 15 and at 30 m/s the wait was shown for 0 ms in all
-  four changes, and the square came 0.1 to 0.2 s of play after it was needed (before: about 10 s of the wait
+  `node tools/next-square-test.mjs`, real tiles, passes: at 15, 30, 40 and 60 m/s the wait was shown for 0 ms in
+  all four changes, and the square came 0.1 to 0.3 s of play after it was needed (before: about 10 s of the wait
   shown each time, here).
 - **What that test does not show:** the cloud's browser is so slow that the game's clock runs about seven
   times behind the wall's, and the test drives by the game's clock, as a car does. So the building has more
@@ -40,6 +41,13 @@ lives.
   seconds of building. A first version of the test drove by the wall's clock and looked better than it was
   (the way you are going is worked out by the game's clock, so it took 15 m/s for 75). Nobody has driven it
   on a real device yet.
+- **Faster cars** (the owner, 30 November: "check with the special cars session ... when we bring in faster
+  cars what it will do"): today's fastest is the sport car, 38 m/s; draft #62's roadster is 40. At 40 m/s the
+  reach is 320 m: 8 s ahead, and 7.5 s more to the edge. The 400 m cap is reached at 50 m/s; above it the time
+  ahead shrinks (60 m/s: 6.7 s, 80 m/s: 5 s), so a car over 50 m/s wants `AHEAD_MAX_M` raised with it. The
+  browser test now drives at 15, 30, 40 and 60 m/s: no wait shown in any. `claude/special-cars` merged in by
+  way of trial: clean, 504 unit tests pass. The special cars session was asked whether anything faster is
+  planned; its answer was not in when this was written.
 - **Not done:** the building itself still makes frames stutter while it runs (steps of 100 to 350 ms on this
   machine: parsing the tiles, the buildings, the roads' meshes); it now happens before the change, not at it,
   and somewhat more often (a square built ahead and then not driven into). Finer steps or a worker would be

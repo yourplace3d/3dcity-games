@@ -4,12 +4,58 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Houses keep their colour and height at a change of square: built (30 November 2026, late)
+
+- **Branch `claude/houses-color-shape-square-ccnjms`:** steps 1 to 4 of the plan below, one commit each, with the
+  test's numbers in each message. **No pull request, nothing merged, nothing live**: the owner's word comes first.
+  `tsc`, all 497 unit tests and `npm run build` pass. The windows are still as they were (left for later).
+- **What changed:**
+  1. The colour is asked for with the drawn building itself: `tintBuildings` hands the tint the spec the mesh was
+     built from, so there is no second list to drift (`World.load`: `colours.at(…, b.id, b.tile)`).
+  2. A recorded colour is shown as it is; what is handed on is the middle of its key's range; the weighted pick
+     walks the shades in key order (`localColours.ts`).
+  3. Colour and height are guessed from the building's own tile, all of it, for the whole building: `parseTiles`
+     tags every building, recorded colour and recorded height with its tile (`tileKey`), gathers the whole tile's
+     recorded heights, and keeps each building's outline as the tile has it (`whole`). Sizes and distances for a
+     guess are measured in the tile's own metres (`tileMetres`): a square's metres are scaled at its own middle,
+     0.01 % off in the square to the north, which changed the rounded area that seeds the height nudge.
+  4. Roofs that overlap at one height are stepped apart per whole building, in a fixed order (larger first, then
+     lower, then number), not per piece in the list's order (`roofTops`).
+- **The test, `main` → now**, buildings in both squares (whole and cut at an edge together):
+
+  | pair | colour differs | height differs |
+  |---|---|---|
+  | Dresden, east (463) | 315 → 0 | 12 → 0 |
+  | Dresden, north (856) | 539 → 1 | 48 → 3 |
+  | New York, east (2,332) | 2,169 → 0 | 13 → 0 |
+  | New York, north (2,141) | 1,839 → 0 | 13 → 1 |
+
+  By step, colour: 315/539/2,169/1,839 → 124/68/1,870/600 → 28/64/574/564 → 0/1/0/0. Whole buildings alone: 0
+  colour everywhere, height 2 in Dresden north, else 0. Checked on more places, whole buildings, `main` → now:
+  Paris colour 619 → 0 and 716 → 0, height 22 → 0 and 482 → 4; Oslo colour 424 → 0 and 316 → 0, height 14 → 3
+  and 99 → 1; Tokyo colour 1,250 → 0 and 651 → 0, height 119 → 17 and 249 → 43 (east, north).
+- **What is left, by cause:**
+  - *A roof step of 0.15 to 0.3 m* (Dresden north 2, Paris 4, Oslo 4, and some cut pieces): a building near or
+    across the square's edge whose box touches a neighbour that the other square doesn't draw at all (it lies
+    wholly outside it). Too little to see from above. A real overlap test of the outlines instead of their boxes
+    would end it.
+  - *A guessed height for a building across a tile edge that the square's edge also cuts* (Tokyo: the pieces of
+    two large buildings under one number, 1 to 2.3 m; Dresden north's one cut colour). Its outline as a whole is
+    then the joined piece the square shows. Tried and taken out again: joining its copies cut to each tile rather
+    than to the square (Tokyo north 43 → 24, east 17 → 17, Dresden's cut colour → 0, `parseTiles` 11 to 14 ms
+    slower). The tiles join many buildings under one number, so the union merges touching ones differently by
+    the tiles a square reads. The owner's memory idea (below) would cover this case.
+  - *Windows:* all still change (trial only, left for later; the fix is in cause 5 below).
+- **Tools for the next look:** `DUMP=1 OUT=dir node tools/square-change-test.mjs …` writes every building of both
+  squares; a building whose `height` (the spec) is the same in both but whose `top` differs was moved by
+  `roofTops`, else by a guess. #64 also changes `World.load`: a small conflict to expect where both meet.
+
 ## For the next session: houses keep their colour and height at a change of square (30 November 2026, night)
 
-- **Branch `claude/houses-color-shape-square-ccnjms`, from `main` at `4a44f8f`.** On it so far: the comparison
-  test (`tools/square-change-test.mjs`) and this entry. **No fix built. No pull request, nothing merged, nothing
-  live.** The owner's word (30 November): build the fix in a clean session, on this branch; no merge and nothing
-  live without their word; **the windows are left for later**.
+- **Branch `claude/houses-color-shape-square-ccnjms`, from `main` at `4a44f8f`.** On it: the comparison test
+  (`tools/square-change-test.mjs`), this entry, and since then the fix (the entry above). **No pull request,
+  nothing merged, nothing live.** The owner's word (30 November): build the fix in a clean session, on this branch;
+  no merge and nothing live without their word; **the windows are left for later**.
 - **Where it came from:** the owner played the preview of #64 (`claude/next-square-ahead`) on the iPad in New
   York: "we still have glitches with the houses changing colors and sometimes shape". The first analysis is the
   top entry of `HANDOFF.md` on that branch; where they differ, this entry is the later word (it was measured).

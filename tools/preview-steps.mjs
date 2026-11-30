@@ -3,7 +3,7 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: a birthday invitation (game/invite.ts, inviteUi.ts). The card that makes one (`?einladen`) is filled
+// Now: a birthday invitation (game/invite.ts, inviteUi.ts). The card that makes one (`?invite=birthday`) is filled
 // in with an address in Hamburg, its link opened: the invitation's card, then in a car with Happy
 // Birthday on the radio, the pizza picked up and brought to the door, and the card at the end.
 
@@ -15,7 +15,7 @@ export default async function steps(page, { size, out, note }) {
   base.hash = '';
   base.search = '';
   await page.goto('about:blank');
-  await page.goto(`${base}?einladen`);
+  await page.goto(`${base}?invite=birthday`);
   await page.waitForSelector('#maker:not([hidden])');
   await page.fill('#maker-name', 'Mia');
   await page.fill('#maker-from', 'Sam');
@@ -64,7 +64,7 @@ export default async function steps(page, { size, out, note }) {
 /** The other way round: a party invitation, the guest starting further off and bringing drinks. */
 async function party(page, base, shot, note) {
   await page.goto('about:blank');
-  await page.goto(`${base}?einladen=party`);
+  await page.goto(`${base}?invite=party`);
   await page.waitForSelector('#maker:not([hidden])');
   await page.fill('#maker-from', 'Sam');
   await page.fill('#maker-plan', 'Grillen im Garten, ab 18 Uhr');

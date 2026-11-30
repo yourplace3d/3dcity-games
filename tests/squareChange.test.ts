@@ -46,4 +46,33 @@ describe('a house keeps its colour', () => {
     });
     expect(drawn).toEqual(shapes.map((s) => own[s.id]));
   });
+
+  it('the same colours read in another order give the same shades', () => {
+    const proj = makeProjector({ lat: 40.75, lon: -73.99 });
+    // colours that differ by a hair (one key) and others, the way a quarter's are recorded
+    const palette = ['#734832', '#7a4f3c', '#70483a', '#7f4c3f', '#d8cbb0', '#dcc4b8', '#a0a4a8', '#a9a2ae', '#c26a50'];
+    const mapped = Array.from({ length: 60 }, (_, k) => ({
+      x: ((k * 37) % 11) * 45 - 250,
+      y: Math.floor(k / 11) * 50 - 150,
+      colour: palette[(k * 7) % palette.length],
+      height: 12 + (k % 4) * 6,
+      id: `r${k}`,
+    }));
+    // the order the tiles were read in: another square reads them in another
+    const reread = [...mapped.slice(31).reverse(), ...mapped.slice(0, 31)];
+    const a = localColours(mapped, proj);
+    const b = localColours(reread, proj);
+    // recorded buildings, by their number, and buildings with nothing recorded: by a number of their
+    // own, by where they stand, near the recorded ones and far off
+    const asked: Array<[number, number, string | undefined]> = [
+      ...mapped.map((m): [number, number, string] => [m.x + 3, m.y - 2, m.id]),
+      ...Array.from({ length: 40 }, (_, k): [number, number, string | undefined] => [((k * 53) % 600) - 300, ((k * 29) % 400) - 200, k % 2 ? `g${k}` : undefined]),
+      [2500, 1800, 'far'],
+      [-2600, 900, undefined],
+    ];
+    for (const [e, n, id] of asked) expect(b.at(e, n, id).getHexString(), `${id ?? 'no number'} at ${e}, ${n}`).toBe(a.at(e, n, id).getHexString());
+    expect(a.counts.neighbours).toBeGreaterThan(10);
+    // a recorded colour is shown as it is: two of one key are not one shade
+    expect(a.at(0, 0, 'r0').getHexString()).not.toBe(a.at(0, 0, 'r1').getHexString());
+  });
 });

@@ -28,10 +28,27 @@ interface Shade {
   colour: Color;
   /** greens and blues are shown where recorded but never handed on: a guessed roof must not read as a park, water or a package */
   spreads: boolean;
+  /** colours that differ by a hair share it (`keyOf`); a mix is walked in its order */
+  key: string;
+}
+
+/** Colours that differ by a hair are one colour: the first hex digit of each channel. */
+function keyOf(hex: string): string {
+  const h = hex.toLowerCase();
+  const m = /^#([0-9a-f])[0-9a-f]([0-9a-f])[0-9a-f]([0-9a-f])[0-9a-f]$/.exec(h);
+  return m ? m[1] + m[2] + m[3] : h;
+}
+
+/**
+ * The colour handed on to neighbours for all the colours of one key: the middle of its range. Not the
+ * first of them read, which depends on the order the tiles are read in, and that differs by square.
+ */
+function middleOf(key: string): string {
+  return key.length === 3 ? `#${key[0]}8${key[1]}8${key[2]}8` : key;
 }
 
 /** A recorded colour as a roof seen from above: toned down, never a signal colour. */
-function roof(hex: string): Shade {
+function roof(hex: string, key = keyOf(hex)): Shade {
   const c = new Color(hex);
   const hsl = { h: 0, s: 0, l: 0 };
   c.getHSL(hsl);
@@ -40,7 +57,7 @@ function roof(hex: string): Shade {
   // pure yellow turns olive when darkened: keep it light and warm
   const s = Math.min(hsl.s, 0.42);
   const l = Math.min(0.86, Math.max(0.42, hsl.l * 0.8 + 0.16));
-  return { colour: new Color().setHSL(hsl.h, s, l), spreads };
+  return { colour: new Color().setHSL(hsl.h, s, l), spreads, key };
 }
 
 function hash(a: number, b: number): number {
@@ -65,16 +82,21 @@ export interface LocalColours {
 }
 
 export function localColours(mapped: MappedColour[], proj: Projector): LocalColours {
-  const shades = new Map<string, Shade>();
+  // a building shows the colour recorded for it; what it hands on to its neighbours is the one shade
+  // of its key. Both depend on the colour alone, not on what else was read before it.
+  const owns = new Map<string, Shade>();
+  const keys = new Map<string, Shade>();
   const pts = mapped.map((m) => {
-    // colours that differ by a hair are one colour
-    const key = m.colour.toLowerCase().replace(/^#(.).(.).(.).$/, '$1$2$3');
-    let shade = shades.get(key);
-    if (!shade) shades.set(key, (shade = roof(m.colour)));
-    return { x: m.x, y: m.y, shade, tall: m.height >= 25 };
+    const hex = m.colour.toLowerCase();
+    const key = keyOf(hex);
+    let own = owns.get(hex);
+    if (!own) owns.set(hex, (own = roof(hex, key)));
+    let shade = keys.get(key);
+    if (!shade) keys.set(key, (shade = roof(middleOf(key), key)));
+    return { x: m.x, y: m.y, own, shade, tall: m.height >= 25 };
   });
   const byId = new Map<string, Shade>();
-  for (const [i, m] of mapped.entries()) if (m.id) byId.set(m.id, pts[i].shade);
+  for (const [i, m] of mapped.entries()) if (m.id) byId.set(m.id, pts[i].own);
   const cells = new Map<number, number[]>();
   const cellOf = (cx: number, cy: number) => (cx + 512) * 1024 + cy + 512;
   pts.forEach((p, i) => {
@@ -88,16 +110,20 @@ export function localColours(mapped: MappedColour[], proj: Projector): LocalColo
   for (const p of pts) if (p.shade.spreads && !p.tall) whole.set(p.shade, (whole.get(p.shade) ?? 0) + 1);
   const wholeN = [...whole.values()].reduce((a, b) => a + b, 0);
 
-  /** One of the shades, each with the chance of its count squared: what is common spreads, an odd one barely. */
+  /**
+   * One of the shades, each with the chance of its count squared: what is common spreads, an odd one
+   * barely. Walked in the order of their keys, so the same mix gives the same pick however it was read.
+   */
   const pick = (mix: Map<Shade, number>, r: number): Shade => {
+    const list = [...mix].sort((p, q) => (p[0].key < q[0].key ? -1 : p[0].key > q[0].key ? 1 : 0));
     let total = 0;
-    for (const n of mix.values()) total += n * n;
+    for (const [, n] of list) total += n * n;
     let t = r * total;
-    for (const [shade, n] of mix) {
+    for (const [shade, n] of list) {
       t -= n * n;
       if (t <= 0) return shade;
     }
-    return mix.keys().next().value as Shade;
+    return list[0][0];
   };
 
   const counts = { mapped: 0, neighbours: 0, square: 0, plain: 0 };
@@ -132,11 +158,12 @@ export function localColours(mapped: MappedColour[], proj: Projector): LocalColo
         // what the next ring holds is further off than a ring's width
         if (near.length >= NEAREST && ring >= 1) break;
       }
-      near.sort((p, q) => p.d - q.d);
+      // as far off: the one further west, then south, not the one read first
+      near.sort((p, q) => p.d - q.d || pts[p.i].x - pts[q.i].x || pts[p.i].y - pts[q.i].y);
       // its own recorded colour
       if (near.length && near[0].d < 2.5) {
         counts.mapped++;
-        return pts[near[0].i].shade.colour;
+        return pts[near[0].i].own.colour;
       }
       const mix = new Map<Shade, number>();
       let got = 0;

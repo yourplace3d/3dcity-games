@@ -2123,7 +2123,7 @@ if (sentRun) countOpened(sentRun.course.start);
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');
 const sentInvite = BAKED || sentRun || sentParty ? null : readInvite(new URLSearchParams(location.search));
 if (sentInvite) linkInvite = { inv: sentInvite };
-// the card that makes a birthday invitation, for whoever asks for it with `?einladen`
+// the card that makes a birthday invitation, for whoever asks for it with `?invite=birthday` or `?invite=party` (`?einladen` too)
 const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
 if (makerKind)
   openMaker(makerKind, () => {

@@ -15,7 +15,7 @@
  * brings them to the party; the card at the end says what is planned. `bring=` names what this guest brings
  * ("Kartoffelsalat"): the host makes a link for each guest, and each fetches their own thing on the way.
  *
- * Such a link can be made without code: the address with `?einladen` (or `?invite`) shows a small card to
+ * Such a link can be made without code: the address with `?invite=birthday` (or `?einladen`) shows a small card to
  * fill in (`inviteUi.ts`).
  */
 
@@ -52,8 +52,9 @@ export function readInvite(q: URLSearchParams): Invite | null {
 }
 
 /**
- * Which card that makes an invitation the link asks for, if any: `?einladen=party` (or `?invite=party`) the
- * party's, `?einladen=geburtstag`, `?einladen` alone (or `?invite`) the birthday's. Two cards of their own,
+ * Which card that makes an invitation the link asks for, if any: `?invite=party` the party's, `?invite=birthday`
+ * (or `?invite` alone) the birthday's. The links given out are these English ones (the owner, 30 November); the
+ * German `?einladen=party`, `?einladen=geburtstag` and `?einladen` still work the same. Two cards of their own,
  * each reached only by its own link: the game shows no button for either.
  */
 export function wantsMaker(q: URLSearchParams): 'bday' | 'party' | null {

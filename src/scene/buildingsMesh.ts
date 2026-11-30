@@ -21,6 +21,9 @@ export interface BuildingSpec {
   heightKnown?: boolean;
   /** the tiles' number for the building it is (a piece of), where it has one */
   id?: string;
+  /** the tile it stands in, and its outline as a whole (where `poly` is a piece of it): see `TileBuilding` */
+  tile?: string;
+  whole?: Polygon;
 }
 
 export interface BuildingsBuild {

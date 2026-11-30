@@ -3,9 +3,11 @@
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { LineFeature } from '../src/geo/osm';
-import type { Pt } from '../src/geo/polygon';
+import { ringBounds, type Pt } from '../src/geo/polygon';
 import { makeProjector } from '../src/geo/projection';
+import { parseTiles, type LoadedTile } from '../src/geo/tiles';
 import { localColours } from '../src/game/localColours';
+import { localHeights } from '../src/game/localHeights';
 import { carvePassages } from '../src/game/passages';
 import { buildBuildings, tintBuildings } from '../src/scene/buildingsMesh';
 
@@ -74,5 +76,75 @@ describe('a house keeps its colour', () => {
     expect(a.counts.neighbours).toBeGreaterThan(10);
     // a recorded colour is shown as it is: two of one key are not one shade
     expect(a.at(0, 0, 'r0').getHexString()).not.toBe(a.at(0, 0, 'r1').getHexString());
+  });
+});
+
+/** A made-up vector tile with buildings only: outlines in the tile's pixels (0 to 4096, y down). */
+interface FakeHouse {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  height?: number;
+  colour?: string;
+}
+function fakeTile(z: number, x: number, y: number, houses: FakeHouse[]): LoadedTile {
+  const features = houses.map((b) => ({
+    type: 3,
+    id: b.id,
+    properties: { ...(b.height ? { render_height: b.height } : {}), ...(b.colour ? { colour: b.colour } : {}) },
+    loadGeometry: () => [[{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }, { x: b.x, y: b.y }]],
+  }));
+  const building = { extent: 4096, length: features.length, feature: (i: number) => features[i] };
+  return { z, x, y, tile: { layers: { building } } } as unknown as LoadedTile;
+}
+
+describe('a house is guessed the same from every square', () => {
+  it('two overlapping squares built from the same tiles guess the same colour and height for a building in both', () => {
+    // two tiles in Dresden, one north of the other (z 14: some 1,540 m a side)
+    const z = 14;
+    const [tx, ty] = [8817, 5481];
+    const n = 2 ** z;
+    const middle = { lon: ((tx + 0.5) / n) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (ty + 0.5)) / n))) * 180) / Math.PI };
+    // houses with nothing recorded near the edge between them, in the southern tile (a pixel is some 0.38 m)
+    const guessed: FakeHouse[] = Array.from({ length: 12 }, (_, k) => ({ id: 100 + k, x: 600 + k * 230, y: 150 + (k % 3) * 25, w: 40 + ((k * 7) % 30), h: 32 + ((k * 5) % 20) }));
+    // recorded ones around them in the same tile: brick, 10 to 14 m
+    const brick = ['#8b4a35', '#94503a', '#a0583f', '#7d4532'];
+    const south: FakeHouse[] = Array.from({ length: 40 }, (_, k) => ({ id: 1000 + k, x: 500 + (k % 10) * 300, y: 330 + Math.floor(k / 10) * 110, w: 45, h: 35, height: 10 + (k % 5), colour: brick[k % brick.length] }));
+    // and across the edge, in the northern tile, which only the square further north reads: pale, 20 to 24 m
+    const pale = ['#d9d4c8', '#e0dcd0', '#cfcac0'];
+    const north: FakeHouse[] = Array.from({ length: 40 }, (_, k) => ({ id: 2000 + k, x: 500 + (k % 10) * 300, y: 3850 + Math.floor(k / 10) * 60, w: 45, h: 35, height: 20 + (k % 5), colour: pale[k % pale.length] }));
+    const tSouth = fakeTile(z, tx, ty, [...guessed, ...south]);
+    const tNorth = fakeTile(z, tx, ty - 1, north);
+    // a square on the southern tile, and the next one north of it (750 m), which reads both
+    const squares = [
+      { centre: middle, tiles: [tSouth] },
+      { centre: { lat: middle.lat + 750 / 111250, lon: middle.lon }, tiles: [tSouth, tNorth] },
+    ];
+    const seen = squares.map(({ centre, tiles }) => {
+      const proj = makeProjector(centre);
+      const data = parseTiles(tiles, centre, 1500);
+      const counts = localHeights(data.buildings, data.heights, proj);
+      const colours = localColours(data.colours, proj);
+      const out = new Map<string, { height: number; colour: string }>();
+      for (const b of data.buildings) {
+        if (b.heightKnown || !b.id) continue;
+        // as World.load asks for the colour: the middle of the whole building, in its own tile
+        const [x0, y0, x1, y1] = ringBounds((b.whole ?? b.poly).outer);
+        // drawn whole in this square
+        const [p0, q0, p1, q1] = ringBounds(b.poly.outer);
+        if (Math.max(Math.abs(p0), Math.abs(q0), Math.abs(p1), Math.abs(q1)) >= 749.9) continue;
+        out.set(b.id, { height: b.height, colour: colours.at((x0 + x1) / 2, (y0 + y1) / 2, b.id, b.tile).getHexString() });
+      }
+      return { out, counts, colourCounts: colours.counts };
+    });
+    const [a, b] = seen;
+    // every made-up house with nothing recorded is drawn whole in both, and guessed from its neighbours
+    expect([...a.out.keys()].sort()).toEqual(guessed.map((g) => String(g.id)).sort());
+    expect([...b.out.keys()].sort()).toEqual([...a.out.keys()].sort());
+    expect(a.counts.neighbours).toBe(guessed.length);
+    expect(a.colourCounts.neighbours).toBe(guessed.length);
+    for (const [id, x] of a.out) expect(b.out.get(id), `house ${id}`).toEqual(x);
   });
 });

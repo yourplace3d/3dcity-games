@@ -42,12 +42,15 @@ lives.
   (the way you are going is worked out by the game's clock, so it took 15 m/s for 75). Nobody has driven it
   on a real device yet.
 - **Faster cars** (the owner, 30 November: "check with the special cars session ... when we bring in faster
-  cars what it will do"): today's fastest is the sport car, 38 m/s; draft #62's roadster is 40. At 40 m/s the
-  reach is 320 m: 8 s ahead, and 7.5 s more to the edge. The 400 m cap is reached at 50 m/s; above it the time
+  cars what it will do"): today's fastest is the garage's coupé, 42 m/s (the sport car is 38); draft #62's
+  roadster is 40. At 42 m/s the reach is 336 m: 8 s ahead, and 7 s more to the edge. The 400 m cap is reached at 50 m/s; above it the time
   ahead shrinks (60 m/s: 6.7 s, 80 m/s: 5 s), so a car over 50 m/s wants `AHEAD_MAX_M` raised with it. The
   browser test now drives at 15, 30, 40 and 60 m/s: no wait shown in any. `claude/special-cars` merged in by
-  way of trial: clean, 504 unit tests pass. The special cars session was asked whether anything faster is
-  planned; its answer was not in when this was written.
+  way of trial: clean, 504 unit tests pass. The special cars session's answer (30 November): one faster car is planned, the last
+  gem, "a racer: the fastest", meant to be 46 to 48 m/s and kept at 50 or below unless the owner asks for more;
+  downhill speeds were not measured. The only jumps in the game are a car stood by the garage with the player
+  seated in it (up to 48 m, at a standstill). `node tools/gem-test.mjs`, which moves the car by up to 1,400 m
+  in a step, passes on the trial merge.
 - **Not done:** the building itself still makes frames stutter while it runs (steps of 100 to 350 ms on this
   machine: parsing the tiles, the buildings, the roads' meshes); it now happens before the change, not at it,
   and somewhat more often (a square built ahead and then not driven into). Finer steps or a worker would be

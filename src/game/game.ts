@@ -34,7 +34,7 @@ import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zon
 import type { Input } from './input';
 import { Strip, boreEdges, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
-import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
+import { areaCentre, areaKey, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
 import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
@@ -50,6 +50,17 @@ const ARRIVE_M = 1100;
 const ARRIVE_HOLD_S = 0.9;
 const DESCENT_S = 3.4;
 const TRAFFIC = 13;
+/** The next square is asked for this many seconds of driving before it is needed, */
+const AHEAD_S = 8;
+/** but no less than this far before (on foot, or standing), and no more than this (m). */
+const AHEAD_MIN_M = 150;
+const AHEAD_MAX_M = 400;
+/** Looks at where the drive points (four a second) before a square built ahead is given up for another. */
+const AHEAD_TURN = 6;
+/** Looks with nowhere to go (standing, or turned back) before a square built ahead is let go: a minute. */
+const AHEAD_KEEP = 240;
+/** Faster than this between two looks is no drive but a jump (a ride on the underground): m/s. */
+const AHEAD_JUMP = 80;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
@@ -361,9 +372,14 @@ export class Game {
   /** seconds left of backing up, where there was no room to get out */
   private autoBack = 0;
   private offenceAt = 0;
-  private loading = false;
-  /** A city change makes any pending neighbouring square obsolete. */
-  private loadVersion = 0;
+  /**
+   * The next square, asked for and built before it is needed: `world` once it is ready, `needed` once the
+   * drive got to where it is wanted while it was still on its way (the wait is then shown), `dropped` when
+   * it was given up, `other` for how long the drive has pointed at another square, `idle` at none.
+   */
+  private ahead: { key: string; world: World | null; needed: boolean; dropped: boolean; other: number; idle: number } | null = null;
+  /** where you were when the square ahead was last looked for */
+  private aheadFrom: { world: World; x: number; y: number; t: number } | null = null;
   private retryAt = 0;
   private frozen = 0;
   private readonly smoke: Array<{ mesh: Mesh<SphereGeometry, MeshBasicMaterial>; life: number }> = [];
@@ -657,7 +673,7 @@ export class Game {
     const p = this.pace;
     if (!this.adaptive || !this.render || p.useless >= 2 || dt <= 0) return;
     // a pause, another tab or the next square arriving says nothing about the device
-    if (dt > 0.25 || this.loading) {
+    if (dt > 0.25 || (this.ahead && !this.ahead.world)) {
       p.t = p.n = 0;
       return;
     }
@@ -722,8 +738,8 @@ export class Game {
       world.dispose();
       throw new Error('no roads here');
     }
-    this.loadVersion++;
-    this.loading = false;
+    // a city change makes any pending neighbouring square obsolete
+    this.dropAhead();
     this.clear();
     this.clearSkids();
     this.world = world;
@@ -835,31 +851,86 @@ export class Game {
     this.pace.hold = 2;
   }
 
+  /** Give up the square built ahead, ready or not. Says whether a wait for it was being shown. */
+  private dropAhead(): boolean {
+    const a = this.ahead;
+    if (!a) return false;
+    this.ahead = null;
+    a.dropped = true;
+    a.world?.dispose();
+    return a.needed && !a.world;
+  }
+
+  /**
+   * Two zones around you. The small one is the square you play in: past `RECENTRE_M` from its middle the
+   * next one takes its place. The large one reaches ahead of that, further the faster you go: the square
+   * the drive points at is fetched and built in the background, so that it is there when it is needed and
+   * the change takes no waiting. Only one is built at a time; a turn towards another square changes the
+   * plan once it has held for a moment, or at once when that other square is the one needed now.
+   */
   private maybeLoadNext(): void {
-    if (this.loading || this.clock < this.retryAt) return;
     const [x, y] = this.pos();
-    const next = this.world.needsRecentre(x, y);
-    if (!next) return;
-    this.loading = true;
-    const version = this.loadVersion;
-    this.onSquare('loading');
-    World.load(next, this.texturePx)
+    const need = this.world.needsRecentre(x, y);
+    const a = this.ahead;
+    const from = this.aheadFrom;
+    this.aheadFrom = { world: this.world, x, y, t: this.clock };
+    if (need && a?.world && a.key === areaKey(need)) {
+      this.ahead = null;
+      this.swap(a.world);
+      return;
+    }
+    let want = need;
+    if (!want) {
+      // which way you are going, by where you were last time: in a car, on foot or on a tram alike
+      let [vx, vy] = this.vel();
+      if (from && from.world === this.world && this.clock > from.t) {
+        const jx = (x - from.x) / (this.clock - from.t);
+        const jy = (y - from.y) / (this.clock - from.t);
+        if (Math.hypot(jx, jy) < AHEAD_JUMP) [vx, vy] = [jx, jy];
+      }
+      const v = Math.hypot(vx, vy);
+      // the square wanted first on the way from here; standing still, none
+      const reach = v > 1 ? clamp(v * AHEAD_S, AHEAD_MIN_M, AHEAD_MAX_M) : 0;
+      for (let d = 25; d <= reach && !want; d += 25) want = this.world.needsRecentre(x + (vx / v) * d, y + (vy / v) * d);
+    }
+    if (a) {
+      if (!want || a.key === areaKey(want)) {
+        a.other = 0;
+        a.idle = want ? 0 : a.idle + 1;
+        // built and going nowhere: two squares are a lot to hold on a small device
+        if (a.world && a.idle >= AHEAD_KEEP) this.dropAhead();
+        else if (need && !a.world && !a.needed) {
+          a.needed = true;
+          this.onSquare('loading');
+        }
+        return;
+      }
+      // pointing at another square: a bend in the street is not a change of plan
+      if (!need && ++a.other < AHEAD_TURN) return;
+      // a wait shown for it ends here, unless the other square is waited for just the same
+      if (this.dropAhead() && !(need && this.clock >= this.retryAt)) this.onSquare('ready');
+    }
+    if (!want || this.clock < this.retryAt) return;
+    const mine = { key: areaKey(want), world: null as World | null, needed: !!need, dropped: false, other: 0, idle: 0 };
+    this.ahead = mine;
+    if (need) this.onSquare('loading');
+    World.load(want, this.texturePx, () => mine.dropped)
       .then((w) => {
-        if (version !== this.loadVersion) {
+        if (mine.dropped) {
           w.dispose();
           return;
         }
-        this.swap(w);
-        this.onSquare('ready');
+        mine.world = w;
+        if (mine.needed) this.onSquare('ready');
+        // where it is wanted already, it goes in now
+        this.maybeLoadNext();
       })
       .catch((err) => {
-        if (version !== this.loadVersion) return;
+        if (mine.dropped) return;
         console.warn('next square failed', err);
+        this.ahead = null;
         this.retryAt = this.clock + 6;
-        this.onSquare('ready');
-      })
-      .finally(() => {
-        if (version === this.loadVersion) this.loading = false;
+        if (mine.needed) this.onSquare('ready');
       });
   }
 

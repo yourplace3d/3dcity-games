@@ -4,6 +4,89 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## For the next session: houses change colour and shape at a change of square (30 November 2026, evening)
+
+- **Nothing built. An analysis from reading the code, not confirmed by a test.** The owner asked for a new
+  session to take it up ("before you fix anything ... tell me to open a new session with a handoff").
+- **What the owner saw**, playing the preview of #64 on the iPad in New York (Empire State Building, the Fire
+  Museum, into the Holland Tunnel): hardly any lag ("once maybe a little"), but "we still have glitches with
+  the houses changing colors and sometimes shape". Their question: is it the drawing again?
+- **Not the drawing, and not new with #64:** it happens at every change of square, as before. Each square
+  guesses what the map does not say from what that square holds, and the next square holds other neighbours:
+  - *Colour* (`src/game/localColours.ts`): a building with none recorded takes one of its 12 nearest recorded
+    neighbours' within 400 m (`REACH`, `NEAREST`), and the square's own mix where fewer than 6 are near. The
+    pick is seeded by the building's own number, but the neighbours it picks among are only those in the
+    square, so a building near an edge has other neighbours in the next square, 750 m on.
+  - *Height* (`src/game/localHeights.ts`): the same, with the nearest 9 within 160 m. This is the shape.
+  - *Outline:* buildings are cut at the square's edge (`clipBuildingToRect`, `joinPieces` in
+    `src/geo/tiles.ts`), so one that straddled the old edge is whole in the new square.
+  - *Windows* (`src/game/windows.ts`, `hash(fx, fz, …)`): to be checked whether `fx`, `fz` are the square's
+    own metres; if so the pattern shifts with the square.
+- **A way to try first:** guess from more than the square. `tilesForSquare` takes a margin, and whole tiles
+  are fetched anyway (a tile is some 1.5 km wide in Dresden): read the recorded colours and heights of every
+  building in the fetched tiles, or of the square and 400 m round it, and let only the drawn buildings be cut
+  to the square. Then a building's neighbours are the same from both squares wherever the tiles cover its
+  reach. A test to write before the fix: build two overlapping squares (Dresden, New York) and compare, for
+  every building in both by its number, colour and height; count those that differ.
+- **Also in the owner's picture, not looked into:** in the Holland Tunnel, under the Hudson, the road is drawn
+  on the water with a tall building for sale standing on it ("Wohnungen in einem 11-stöckigen Gebäude (Holland
+  Tunnel)", the ventilation tower by its place), and "the car slowed down there". That is the tunnels' ground
+  (#63, the entry below), not the squares'.
+- **Still to be tried on #64 by the owner:** zigzag and turning near a change of square for some minutes
+  (memory with two squares held), and a phone. #64 waits for the owner's word; nothing is live.
+
+## The next square is built ahead (30 November 2026)
+
+- **Branch `claude/next-square-ahead`, a pull request opened on the owner's word of 30 November** (to try it
+  in the preview on an iPad and a phone). **Not merged, not live.**
+- **Where it came from:** a player's reply in the r/dresden thread: the reloading of the map is a nuisance;
+  have two zones round the player, a large one where the map is asked for in the background and a small one
+  where it is really needed, so that nothing unloaded ever gets into the small one. (The same player sank a
+  car in the fountain on Prager Straße and got out: 10/10.)
+- **What was measured first** (`tools/next-square-test.mjs` as it then was, Dresden, real tiles): the next
+  square was asked for only where it was needed, 450 m from the middle, 300 m before the edge. The network was
+  1 to 2.5 s of the wait (4 tiles, the rest already on the device), the building about 1.3 s of work in some 17
+  steps with a frame between them. In the cloud's browser, which has no graphics chip and takes 200 to 300 ms a
+  frame, that came to 8 to 12 s of "Loading the next streets…" at every change; a real device is far quicker,
+  but a fast car covers the 300 m in 7 s.
+- **What it does now** (`Game.maybeLoadNext`, four times a second as before): the small zone is as it was
+  (past 450 m the next square takes the old one's place). The large zone reaches ahead along the way you are
+  going (taken from where you were a quarter of a second ago: the same in a car, on foot and on a tram), 8 s of
+  driving, at least 150 m and at most 400 m (`AHEAD_S`, `AHEAD_MIN_M`, `AHEAD_MAX_M`): the first square needed
+  on that way is fetched and built in the background, with nothing shown, and kept (`Game.ahead`). Where it is
+  needed it goes in at once. "Loading the next streets…" shows only if you get there before it is done.
+- **One at a time.** A turn towards another square gives the one built ahead up only once the turn has held
+  for 1.5 s (`AHEAD_TURN`), or at once when the other square is the one needed now. A square half built stops
+  at its next step (`World.load`'s `dropped`, `SquareDropped`); nothing of it had reached the graphics chip.
+  Standing still asks for nothing; a square built ahead is kept while you stand or turn back, for a minute
+  (`AHEAD_KEEP`), so two squares can be in memory for longer than before (before, only for the moment of the
+  change). A jump (a ride on the underground) is not taken for a drive (`AHEAD_JUMP`).
+- **Tests:** four in `tests/game.test.ts` (built before it is needed and changed to without a wait; reaches
+  further at speed; a turn must hold, a need does not wait; let go after a minute, a jump is no drive).
+  `node tools/next-square-test.mjs`, real tiles, passes: at 15, 30, 40 and 60 m/s the wait was shown for 0 ms in
+  all four changes, and the square came 0.1 to 0.3 s of play after it was needed (before: about 10 s of the wait
+  shown each time, here).
+- **What that test does not show:** the cloud's browser is so slow that the game's clock runs about seven
+  times behind the wall's, and the test drives by the game's clock, as a car does. So the building has more
+  time there than on a real device, where the 8 s ahead stand against a second or two of network and a few
+  seconds of building. A first version of the test drove by the wall's clock and looked better than it was
+  (the way you are going is worked out by the game's clock, so it took 15 m/s for 75). Nobody has driven it
+  on a real device yet.
+- **Faster cars** (the owner, 30 November: "check with the special cars session ... when we bring in faster
+  cars what it will do"): today's fastest is the garage's coupé, 42 m/s (the sport car is 38); draft #62's
+  roadster is 40. At 42 m/s the reach is 336 m: 8 s ahead, and 7 s more to the edge. The 400 m cap is reached at 50 m/s; above it the time
+  ahead shrinks (60 m/s: 6.7 s, 80 m/s: 5 s), so a car over 50 m/s wants `AHEAD_MAX_M` raised with it. The
+  browser test now drives at 15, 30, 40 and 60 m/s: no wait shown in any. `claude/special-cars` merged in by
+  way of trial: clean, 504 unit tests pass. The special cars session's answer (30 November): one faster car is planned, the last
+  gem, "a racer: the fastest", meant to be 46 to 48 m/s and kept at 50 or below unless the owner asks for more;
+  downhill speeds were not measured. The only jumps in the game are a car stood by the garage with the player
+  seated in it (up to 48 m, at a standstill). `node tools/gem-test.mjs`, which moves the car by up to 1,400 m
+  in a step, passes on the trial merge.
+- **Not done:** the building itself still makes frames stutter while it runs (steps of 100 to 350 ms on this
+  machine: parsing the tiles, the buildings, the roads' meshes); it now happens before the change, not at it,
+  and somewhat more often (a square built ahead and then not driven into). Finer steps or a worker would be
+  the cure. Not seen on an iPad or a phone: memory with two squares held is the thing to watch there.
+
 ## Tunnels: a twin tunnel keeps the car down (29 November 2026, night)
 
 - **The bug, live since deploy run 101:** in a twin tunnel, one tube each way, the car was put up on the street
@@ -1092,8 +1175,8 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
 ## How the game is built, in the parts that surprised
 
 - **One square at a time.** `World.load` builds a 1.5 km square on a fixed grid (750 m steps) from OpenFreeMap
-  vector tiles and AWS terrain tiles; the next square loads when you are 450 m from the centre, and everything
-  near you is carried over (`Game.swap`). Loading blocks for roughly 130 ms.
+  vector tiles and AWS terrain tiles; the next square takes its place when you are 450 m from the centre
+  (built ahead of that since 30 November, see the top), and everything near you is carried over (`Game.swap`). Loading blocks for roughly 130 ms.
 - **Streets connect where they cross**, not only where a map line ends (`RoadNet.cross`). Before this the
   network was nearly disconnected. Bridges and the roads under them don't meet, and a train or tram doesn't
   meet the cars on a road bridge over its track, or under its own bridge (`Game.apart`).

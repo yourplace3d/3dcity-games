@@ -313,8 +313,9 @@ the streets, buildings, water and hills come from the same map squares as
   number is one line in `src/game/skill.ts`, to tune from play. Also new: tyre marks while sliding, a burst
   and the pay floating up at each delivery, a slow moment after a run's last, and a camera that can turn with
   the car (keys only, off by default: `C`, kept as `3da-turnview`).
-- The map loads one 1.5 km square at a time on a fixed grid, and the next square loads as you near the
-  edge, so you can keep driving.
+- The map loads one 1.5 km square at a time on a fixed grid. The next square is fetched and built ahead of
+  you, in the background, further ahead the faster you go, and takes the old one's place as you near the
+  edge, so you can keep driving without a wait.
 
 | | Keys | Touch |
 | --- | --- | --- |
@@ -482,6 +483,9 @@ bridge pass the cars on it.
   is counted.
 - `tools/tram-test.mjs`: trams on double track, in a browser on real map tiles (Augsburg, Dresden, and Melbourne
   where traffic keeps left): trams put on the tracks and run for two game-minutes, none on the wrong track.
+- `tools/next-square-test.mjs`: the next square, in a browser on real map tiles (Dresden, Prager Straße):
+  driven straight out of the square at 15, 30, 40 and 60 m/s, the next one is there when it is needed, and the
+  "Loading the next streets…" wait is not shown.
 - `tools/route-test.mjs`: the route and one-way streets, in a browser on real map tiles (Dresden: Wilsdruffer
   Straße and the Hauptbahnhof): routes between a few hundred pairs of places, none against a one-way street
   where the map has a way that isn't, and each carriageway of a street mapped as two used the way it goes.

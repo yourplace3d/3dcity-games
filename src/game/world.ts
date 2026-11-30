@@ -321,7 +321,10 @@ function surfaceY(model: CityModel, e: number, nm: number): number {
 }
 
 /** Let the page draw a frame and take input before the next piece of work. */
-const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
+const pause = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/** The building of a square was given up before it was done. */
+export class SquareDropped extends Error {}
 
 export class World {
   /** the squares there is map for, when the map ships with the page; null: anywhere */
@@ -405,7 +408,15 @@ export class World {
   /** the tunnels for cars, and who is down in one */
   readonly tunnels: Tunnels;
 
-  static async load(centre: LngLat, texturePx: number): Promise<World> {
+  /**
+   * `dropped` is asked between the steps of the building: once it says yes the work stops there and the
+   * promise fails (a square built ahead that the drive turned away from).
+   */
+  static async load(centre: LngLat, texturePx: number, dropped?: () => boolean): Promise<World> {
+    const breathe = async () => {
+      await pause();
+      if (dropped?.()) throw new SquareDropped();
+    };
     const [grid, tiles, cover] = await Promise.all([
       loadHeightGrid(centre, AREA_SIZE_M, GRID_N),
       fetchTiles(tilesForSquare(centre, AREA_SIZE_M, DATA_ZOOM)),
@@ -413,6 +424,7 @@ export class World {
     ]);
     // Building a square takes a few hundred milliseconds of work. Done in one go it froze the game
     // mid-drive each time the next square arrived, so it is done in steps with a frame in between.
+    if (dropped?.()) throw new SquareDropped();
     const data = parseTiles(tiles, centre, AREA_SIZE_M);
     // tunnels for cars go to the road network alone: nothing on the ground is drawn or cut for them
     const tunnels = data.features.lines.filter((l) => l.tunnel);

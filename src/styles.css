@@ -495,7 +495,22 @@ body.touch .toast.tap { pointer-events: none; text-decoration: none; }
 #party-link { font-size: 13px; }
 #party-link[hidden] { display: none; }
 #party .row { margin-top: 10px; }
-#party .kicker, #mission[data-kind='party'] .kicker { color: var(--party); }
+#party .kicker, #mission[data-kind='party'] .kicker, #maker .kicker { color: var(--party); }
+/* the card that makes a birthday invitation (inviteUi.ts) */
+#maker label { display: block; margin: 10px 0 0; font-weight: 700; font-size: 14px; }
+#maker input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #181b20; color: var(--ink); font: inherit; font-size: 16px; font-weight: 400; }
+#maker #maker-link { font-size: 13px; }
+#maker-done[hidden] { display: none; }
+#maker-form[data-kind='bday'] .for-party, #maker-form[data-kind='party'] .for-bday { display: none; }
+#maker-status.error { color: #ff8a80; }
+#maker a.button { display: inline-flex; align-items: center; text-decoration: none; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: #30353e; color: var(--ink); font-weight: 600; }
+/* Happy Birthday on the car radio (a birthday invitation): its bar where the radio's is, the radio's own hidden */
+#song-bar { pointer-events: none; position: absolute; top: calc(118px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); max-width: min(320px, calc(100vw - 24px)); font-size: 13px; color: var(--party); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#song-bar[hidden] { display: none; }
+body.touch #song-bar { top: calc(132px + env(safe-area-inset-top)); font-size: 15px; }
+body.song-on #radio-bar { display: none; }
+html body.song-on #minimap[data-corner='tr'] { top: calc(168px + env(safe-area-inset-top)); }
+html body.touch.song-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-area-inset-top)); }
 /* a card in parts (the tenants' words, then each choice): one line break each */
 #mission-text { white-space: pre-line; }
 #job[data-kind='party'] { box-shadow: 0 0 0 2px var(--party) inset; }

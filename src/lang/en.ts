@@ -572,6 +572,58 @@ export const en = {
   partyAgainHost: 'Send it to someone else',
   partyAgainGuest: 'Send it again',
   partyDoneHost: 'That’s everyone',
+  // ---------------------------------------------------------------- birthday invitations (game/invite.ts, inviteUi.ts)
+  inviteNoRoute: 'No way by road from here to a restaurant: this invitation can’t start here. Try an address on a street.',
+  inviteWhere: (name: string) => (name ? `${name}’s birthday party` : 'the birthday party'),
+  inviteTitle: (name: string) => (name ? `${name}’s birthday 🎂` : 'A birthday party 🎂'),
+  inviteText: (name: string, from: string, invented: boolean, lane: string) =>
+    `${from ? `${from} invites you!` : 'You are invited!'} ${name ? `It’s ${name}’s birthday` : 'It’s a birthday'}, the guests are here, and the pizza is still missing. Take a car, fetch it from the restaurant${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring it back here before it gets cold. The car radio knows what to play.${lane}`,
+  inviteDone: (name: string, time: string) => `The pizza got there in ${time} from the pickup, still warm. Happy birthday${name ? `, ${name}` : ''}! 🎉`,
+  inviteSong: (name: string) => `♪ Happy Birthday${name ? `, ${name}` : ''}`,
+  inviteArrive: (name: string) => `${name ? `${name}’s birthday party` : 'A birthday party'}: you are invited`,
+  makerTitle: 'Birthday invitation',
+  makerIntro: 'Whoever opens the link starts at the party’s address and drives to fetch the pizza, with Happy Birthday on the car radio.',
+  makerName: 'Whose birthday?',
+  makerFrom: 'Your name',
+  makerAddress: 'Address of the party',
+  makerAddressHint: 'Street, number, town',
+  makerMake: 'Make the link',
+  makerLooking: 'Looking up the address…',
+  makerFound: (place: string) => `Found: ${place}`,
+  makerNone: 'That address wasn’t found. Try it with the town’s name.',
+  makerSilent: 'The address search didn’t answer. Try again in a moment.',
+  makerEmpty: 'Write the address of the party first.',
+  makerShare: 'Send the link',
+  makerTry: 'Try it yourself',
+  makerCopied: 'Link copied.',
+  makerShareText: (name: string) => `You’re invited to ${name ? `${name}’s` : 'a'} birthday party! Fetch the pizza:`,
+  makerBack: 'To the game',
+  inviteToRuns: 'Play on: a run of three deliveries',
+  partyInviteWhere: (from: string) => (from ? `${from}’s party` : 'the party'),
+  partyInviteTitle: (from: string) => (from ? `${from}’s party 🎉` : 'A party 🎉'),
+  partyInviteText: (from: string, plan: string, shop: boolean, invented: boolean, lane: string, bring: string) =>
+    `${from ? `${from} invites you to a party!` : 'You are invited to a party!'}${plan ? ` What’s planned: ${plan}.` : ''} ` +
+    (bring
+      ? `You’re bringing: ${bring}. On your way there, pick it up at the ${shop ? 'supermarket' : 'shop'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and get it to the party in time.`
+      : `On your way there, fetch ${shop ? 'drinks and snacks from the supermarket' : 'the pizza from the restaurant'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring ${shop ? 'them' : 'it'} to the party before ${shop ? 'the drinks get warm' : 'it gets cold'}.`) +
+    ` A car is right beside you.${lane}`,
+  partyInviteDone: (_from: string, plan: string, shop: boolean, time: string, bring: string) =>
+    `You made it, with ${bring || (shop ? 'the drinks and snacks' : 'the pizza')}, ${time} after the pickup.${plan ? ` Now: ${plan}.` : ''} Have fun! 🎉`,
+  bringOnBoard: (bring: string, where: string, lane: string) => `${bring} is on board: get it to ${where} before the time runs out${lane}`,
+  bringPause: (bring: string, where: string) => `You are bringing ${bring} to ${where}.`,
+  bringFailTitle: (lost: boolean, bring: string) => (lost ? `Lost: ${bring}` : `Too late with ${bring}`),
+  bringFailText: (lost: boolean, bring: string, where: string) =>
+    `${lost ? `${bring} didn’t make it through that` : `The clock ran out before ${bring} got to ${where}`}. The guests are still waiting: the same shop, the same way.`,
+  bringTitle: (bring: string, where: string) => `You brought ${bring} to ${where}`,
+  partyInviteArrive: (from: string) => `${from ? `${from}’s party` : 'A party'}: you are invited`,
+  makerTitleParty: 'Party invitation',
+  makerIntroParty: 'Whoever opens the link starts a little way off, picks up drinks and snacks on the way, and drives to your party.',
+  makerPlan: 'What’s planned?',
+  makerPlanHint: 'e.g. barbecue in the garden, from 6 pm',
+  makerBring: 'What should they bring? (optional)',
+  makerBringHint: 'e.g. potato salad, crisps, juice',
+  makerBringNote: 'One link per guest: change this field and make a new link for the next one.',
+  makerShareTextParty: (from: string) => `${from ? `${from} invites you` : 'You’re invited'} to a party! Drive over:`,
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)

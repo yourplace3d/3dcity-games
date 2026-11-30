@@ -592,6 +592,58 @@ export const de: Texts = {
   partyAgainHost: 'An jemand anderen schicken',
   partyAgainGuest: 'Noch mal schicken',
   partyDoneHost: 'Das sind alle',
+  // ---------------------------------------------------------------- Geburtstagseinladungen (game/invite.ts, inviteUi.ts)
+  inviteNoRoute: 'Von hier führt keine Straße zu einem Restaurant: Diese Einladung kann hier nicht starten. Versuch eine Adresse an einer Straße.',
+  inviteWhere: (name) => (name ? `${genitive(name)} Geburtstagsparty` : 'der Geburtstagsparty'),
+  inviteTitle: (name) => (name ? `${genitive(name)} Geburtstag 🎂` : 'Eine Geburtstagsparty 🎂'),
+  inviteText: (name, from, invented, lane) =>
+    `${from ? `${from} lädt dich ein!` : 'Du bist eingeladen!'} ${name ? `${name} hat Geburtstag` : 'Es ist Geburtstag'}, die Gäste sind da, und die Pizza fehlt noch. Nimm ein Auto, hol sie im Restaurant${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie hierher, bevor sie kalt wird. Das Autoradio weiß schon, was es spielt.${lane}`,
+  inviteDone: (name, time) => `Die Pizza war ${time} nach dem Abholen da, noch warm. Alles Gute zum Geburtstag${name ? `, ${name}` : ''}! 🎉`,
+  inviteSong: (name) => `♪ Happy Birthday${name ? `, ${name}` : ''}`,
+  inviteArrive: (name) => `${name ? `${genitive(name)} Geburtstagsparty` : 'Eine Geburtstagsparty'}: Du bist eingeladen`,
+  makerTitle: 'Geburtstagseinladung',
+  makerIntro: 'Wer den Link öffnet, startet an der Adresse der Party und fährt die Pizza holen, mit Happy Birthday im Autoradio.',
+  makerName: 'Wer hat Geburtstag?',
+  makerFrom: 'Dein Name',
+  makerAddress: 'Adresse der Party',
+  makerAddressHint: 'Straße, Hausnummer, Ort',
+  makerMake: 'Link erstellen',
+  makerLooking: 'Adresse wird gesucht …',
+  makerFound: (place) => `Gefunden: ${place}`,
+  makerNone: 'Diese Adresse wurde nicht gefunden. Versuch es mit dem Ortsnamen dazu.',
+  makerSilent: 'Die Adresssuche hat nicht geantwortet. Versuch es gleich noch mal.',
+  makerEmpty: 'Schreib zuerst die Adresse der Party hin.',
+  makerShare: 'Link senden',
+  makerTry: 'Selbst ausprobieren',
+  makerCopied: 'Link kopiert.',
+  makerShareText: (name) => `Du bist zu ${name ? genitive(name) : 'einer'} Geburtstagsparty eingeladen! Hol die Pizza ab:`,
+  makerBack: 'Zum Spiel',
+  inviteToRuns: 'Weiterspielen: drei Lieferungen',
+  partyInviteWhere: (from) => (from ? `${genitive(from)} Party` : 'der Party'),
+  partyInviteTitle: (from) => (from ? `${genitive(from)} Party 🎉` : 'Eine Party 🎉'),
+  partyInviteText: (from, plan, shop, invented, lane, bring) =>
+    `${from ? `${from} lädt dich zur Party ein!` : 'Du bist zu einer Party eingeladen!'}${plan ? ` Geplant: ${plan}.` : ''} ` +
+    (bring
+      ? `Du bringst mit: ${bring}. Hol es auf dem Weg dorthin im ${shop ? 'Supermarkt' : 'Laden'}${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring es rechtzeitig zur Party.`
+      : `Auf dem Weg dorthin: Hol ${shop ? 'Getränke und Snacks im Supermarkt' : 'die Pizza im Restaurant'}${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie zur Party, bevor ${shop ? 'die Getränke warm werden' : 'sie kalt wird'}.`) +
+    ` Ein Auto steht gleich neben dir.${lane}`,
+  partyInviteDone: (_from, plan, shop, time, bring) =>
+    `Du bist da, mit ${bring || (shop ? 'Getränken und Snacks' : 'der Pizza')}, ${time} nach dem Abholen.${plan ? ` Jetzt: ${plan}.` : ''} Viel Spaß! 🎉`,
+  bringOnBoard: (bring, where, lane) => `${bring} ist an Bord: Bring es zu ${where}, bevor die Zeit abläuft${lane}`,
+  bringPause: (bring, where) => `Du bringst ${bring} zu ${where}.`,
+  bringFailTitle: (lost, bring) => (lost ? `${bring}: verloren` : `Zu spät mit ${bring}`),
+  bringFailText: (lost, bring, where) =>
+    `${lost ? `${bring} hat das nicht überstanden` : `Die Zeit ist abgelaufen, bevor ${bring} bei ${where} ankam`}. Die Gäste warten noch: derselbe Laden, derselbe Weg.`,
+  bringTitle: (bring, where) => `Du hast ${bring} zu ${where} gebracht`,
+  partyInviteArrive: (from) => `${from ? `${genitive(from)} Party` : 'Eine Party'}: Du bist eingeladen`,
+  makerTitleParty: 'Partyeinladung',
+  makerIntroParty: 'Wer den Link öffnet, startet ein Stück entfernt, holt auf dem Weg Getränke und Snacks und fährt zu deiner Party.',
+  makerPlan: 'Was ist geplant?',
+  makerPlanHint: 'z. B. Grillen im Garten, ab 18 Uhr',
+  makerBring: 'Was soll mitgebracht werden? (optional)',
+  makerBringHint: 'z. B. Kartoffelsalat, Chips, Saft',
+  makerBringNote: 'Ein Link pro Gast: Feld ändern und für den Nächsten einen neuen Link erstellen.',
+  makerShareTextParty: (from) => `${from ? `${from} lädt dich` : 'Du bist'} zu einer Party ${from ? 'ein' : 'eingeladen'}! Fahr hin:`,
   gapSeconds: (s) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- die Geschichte (story.ts, storyUi.ts, find.ts)

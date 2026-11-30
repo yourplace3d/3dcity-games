@@ -18,6 +18,8 @@ import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
+import { readInvite, wantsMaker, type Invite } from './game/invite';
+import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
@@ -74,6 +76,10 @@ let story: StoryUi | null = null;
 let linkParty: SentParty | null = null;
 /** the party of the link, for the line under the place's name, for as long as its place is played */
 let partyShown: SentParty | null = null;
+/** a birthday invitation from the link (`game/invite.ts`), until it starts; `at` once its place is known */
+let linkInvite: { inv: Invite; at?: LngLat } | null = null;
+/** the invitation, for the line under the place's name, for as long as its place is played */
+let inviteShown: Invite | null = null;
 const sound = new Sound();
 let playing = false;
 let busy = false;
@@ -328,6 +334,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     partyClosed();
   }
   partyShown = linkParty;
+  // a birthday invitation is for its own place: the first place loaded (the address may have been looked up)
+  if (linkInvite && linkInvite.at && (Math.abs(at.lat - linkInvite.at.lat) > 1e-6 || Math.abs(at.lon - linkInvite.at.lon) > 1e-6)) {
+    linkInvite = null;
+    partyClosed();
+  }
+  if (linkInvite) linkInvite.at = at;
+  inviteShown = linkInvite?.inv ?? null;
   if (!dropping) endGuess();
   playingAt(at);
   status.className = 'status';
@@ -391,7 +404,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       controls.onCamera = () => setTurnView(!game!.turnView, true);
       game.showRoute = routeLine();
       (window as unknown as { game: Game }).game = game;
-      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver });
+      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
       homes = new HomesUi({
@@ -507,7 +520,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found
     if (!BAKED && !dropping && !here) countCity(at);
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
-    if (linkParty) game.openPlay();
+    if (linkParty || linkInvite) game.openPlay();
     else if (sent || mode === 'run') game.newRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
@@ -527,7 +540,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     arrived = false;
     save(at);
     // the address would give a city to guess away
-    if (!BAKED) history.replaceState(null, '', dropping ? withoutChallenge() : `${sent || linkParty ? location.search : withoutChallenge()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`);
+    if (!BAKED) history.replaceState(null, '', dropping ? withoutChallenge() : `${sent || linkParty || linkInvite ? location.search : withoutChallenge()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`);
     $('btn-menu').blur();
     status.textContent = '';
     // little on the map here: say so, and let them choose
@@ -565,18 +578,20 @@ function arrive(): void {
       : T.guessArrive
     : partyShown
     ? arriveLine(partyShown)
+    : inviteShown
+    ? inviteShown.kind === 'party' ? T.partyInviteArrive(inviteShown.from) : T.inviteArrive(inviteShown.name)
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
       ? T.openJobsArrive
       : T.runArrive(RUN_JOBS);
   const el = $('arrive');
-  el.classList.toggle('sent', !!rival || !!partyShown || (!!secret && !!guessRival));
+  el.classList.toggle('sent', !!rival || !!partyShown || !!inviteShown || (!!secret && !!guessRival));
   el.hidden = true;
   void el.offsetWidth;
   el.hidden = false;
   clearTimeout(arriveT);
-  arriveT = window.setTimeout(() => (el.hidden = true), rival || partyShown || (secret && guessRival) ? 6000 : 3200);
+  arriveT = window.setTimeout(() => (el.hidden = true), rival || partyShown || inviteShown || (secret && guessRival) ? 6000 : 3200);
 }
 let arriveT = 0;
 
@@ -586,6 +601,10 @@ function withoutChallenge(): string {
   q.delete('c');
   q.delete('g');
   q.delete('p');
+  q.delete('bday');
+  q.delete('party');
+  q.delete('bring');
+  q.delete('from');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   return location.pathname + (text ? `?${text}` : '');
 }
@@ -602,6 +621,15 @@ function begin(): void {
     party.startSent(s);
     carHint = !coached();
     return;
+  }
+  // a birthday invitation from the link: its card, then the pizza run, at the address it is for
+  if (linkInvite?.at && party) {
+    const { inv, at } = linkInvite;
+    linkInvite = null;
+    if (party.startInvite(inv, at)) {
+      carHint = !coached();
+      return;
+    }
   }
   if (rival && coached()) return;
   if (secret) {
@@ -700,9 +728,18 @@ function runOver(): void {
   const text = q.toString().replace(/=(?=&|$)/g, '');
   history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
 }
+/** An invitation from a link is over: on into the game as usual, a run of three deliveries where it was. */
+function inviteToRuns(): void {
+  if (!game?.world) return;
+  inviteShown = null;
+  setMode('run');
+  openJobs(false);
+  game.newRun();
+  toast(T.newRunToast(RUN_JOBS), 'info');
+}
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {
-  if (!BAKED && new URLSearchParams(location.search).has('p')) history.replaceState(null, '', withoutChallenge() + location.hash);
+  if (!BAKED && ['p', 'bday', 'party'].some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', withoutChallenge() + location.hash);
 }
 function closeWelcome(): void {
   $('firsthome').hidden = true;
@@ -1564,7 +1601,10 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
-  if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) sound.hear(null);
+  if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
+    sound.hear(null);
+    sound.song(false);
+  }
   if (paused || guessing || welcoming) return;
   if (game?.world && playing && !mapOpen) playedS += Math.min(dt, 1);
   if (!game?.world || !playing) {
@@ -1588,6 +1628,15 @@ function frame(now: number): void {
     put('btn-guess', `<span>${T.guessCity}<b>${points(lookedS, wrongPicks)}</b></span><small>${T.guessTap}</small>`);
   }
   sound.hear(game.ears());
+  // Happy Birthday on the car radio, for a birthday invitation's pizza run
+  {
+    const song = !!party?.songOn() && !!game.car;
+    sound.song(song);
+    const bar = $('song-bar');
+    if (song && bar.hidden) bar.textContent = party!.songName();
+    bar.hidden = !song;
+    document.body.classList.toggle('song-on', song);
+  }
   if (showFps) fpsReadout(dt);
   const h = game.hud();
   paint(h);
@@ -1904,7 +1953,7 @@ $('btn-estate').addEventListener('click', () => {
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
-  return !!secret || !!rival || !!linkParty || (!!partyShown && !!game?.party);
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || !!inviteShown) && !!game?.party);
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
@@ -2072,7 +2121,19 @@ if (!BAKED) countTime(() => playedS);
 if (sentRun) countOpened(sentRun.course.start);
 // a friend's party: not counted, as the owner asked (23 November): "we do not reward or count the actual played links yet"
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');
-const sentGuess = BAKED || sentRun || sentParty ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
+const sentInvite = BAKED || sentRun || sentParty ? null : readInvite(new URLSearchParams(location.search));
+if (sentInvite) linkInvite = { inv: sentInvite };
+// the card that makes a birthday invitation, for whoever asks for it with `?einladen`
+const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
+if (makerKind)
+  openMaker(makerKind, () => {
+    const q = new URLSearchParams(location.search);
+    q.delete('einladen');
+    q.delete('invite');
+    const text = q.toString().replace(/=(?=&|$)/g, '');
+    history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+  });
+const sentGuess = BAKED || sentRun || sentParty || sentInvite ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
 if (sentGuess) countOpened(sentGuess.round.at);
 if (sentRun) void go(sentRun.course.start, sentRun.place || undefined, sentRun);
 else if (sentParty) {
@@ -2086,6 +2147,6 @@ else if (linked) {
 }
 
 // a trial (`?try=radio`): a car radio with stations of the town. Kept a trial on purpose: see radio.ts
-wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car, toast, () => !!secret);
+wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car && !party?.songOn(), toast, () => !!secret);
 // its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
 keepClear($('radio-bar'), $('forsale'), $('minimap'));

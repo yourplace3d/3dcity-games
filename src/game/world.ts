@@ -479,7 +479,8 @@ export class World {
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
     const colours = localColours(data.colours, makeProjector(centre));
-    model.setBuildingTint((e, n, i) => colours.at(e, n, buildings[i]?.id));
+    // by the number of the building as drawn: a piece of one cut by a passage keeps that building's number
+    model.setBuildingTint((e, n, b) => colours.at(e, n, b.id));
     (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;
     await breathe();

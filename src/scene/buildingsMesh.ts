@@ -19,6 +19,8 @@ export interface BuildingSpec {
   estimated: boolean;
   /** false where the height is a fallback; roof bumps in the elevation data can then tell it */
   heightKnown?: boolean;
+  /** the tiles' number for the building it is (a piece of), where it has one */
+  id?: string;
 }
 
 export interface BuildingsBuild {
@@ -320,13 +322,16 @@ export function paintBuildings(b: BuildingsBuild, indices: number[], color: Colo
 
 /**
  * Colour each building by a data layer: `colourAt` gets the middle of its footprint (metres E, N)
- * and gives a colour, or null to keep the style's.
+ * and the building as it was built (`specs`, the list `b` was built from), and gives a colour, or
+ * null to keep the style's. It is handed the building itself, not a place in a list: asked by an
+ * index into another list (the buildings before passages were cut), every building after the first
+ * one cut in pieces took another's colour, and a different one in the next square.
  */
-export function tintBuildings(b: BuildingsBuild, colourAt: (e: number, n: number, building: number) => Color | null): void {
+export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[], colourAt: (e: number, n: number, building: BuildingSpec) => Color | null): void {
   const col = b.geometry.getAttribute('color') as BufferAttribute;
   const arr = col.array as Float32Array;
   for (let i = 0; i < b.count; i++) {
-    const c = colourAt((b.bounds[i * 4] + b.bounds[i * 4 + 2]) / 2, (b.bounds[i * 4 + 1] + b.bounds[i * 4 + 3]) / 2, i);
+    const c = colourAt((b.bounds[i * 4] + b.bounds[i * 4 + 2]) / 2, (b.bounds[i * 4 + 1] + b.bounds[i * 4 + 3]) / 2, specs[i]);
     if (!c) continue;
     for (let v = b.starts[i]; v < b.starts[i + 1]; v++) {
       arr[v * 3] = c.r;

@@ -32,8 +32,15 @@ export const LESSON_AFTER_S = 60;
 export const LESSON_MIN = 100;
 /** the least cash carried for a reminder */
 export const REMIND_MIN = 1000;
-/** seconds of play between two reminders */
+/** seconds of play before the second reminder of a visit; each one after waits twice as long as the one before */
 export const REMIND_GAP_S = 240;
+/** the longest wait between two reminders (s): one carrying cash for a whole evening hears it now and then, not every few minutes */
+export const REMIND_GAP_MAX_S = 1920;
+
+/** The wait before the next reminder, after `n` reminders this visit with no money paid in: 4, 8, 16, 32 minutes. */
+export function remindGap(n: number): number {
+  return Math.min(REMIND_GAP_MAX_S, REMIND_GAP_S * 2 ** Math.max(0, n - 1));
+}
 /** seconds the arrow shows the way to the bank after a reminder */
 export const REMIND_ARROW_S = 45;
 
@@ -96,8 +103,8 @@ export function remindAt(rentPerDay: number): number {
 }
 
 /** Whether to remind now: the lesson learnt, a bank here, much cash carried, and none said for a while. */
-export function remindDue(l: Lesson, n: LessonNow, rentPerDay: number, sinceLastS: number): boolean {
-  return l.stage === 'done' && n.bankHere && !n.busy && n.cash >= remindAt(rentPerDay) && sinceLastS >= REMIND_GAP_S;
+export function remindDue(l: Lesson, n: LessonNow, rentPerDay: number, sinceLastS: number, gapS = REMIND_GAP_S): boolean {
+  return l.stage === 'done' && n.bankHere && !n.busy && n.cash >= remindAt(rentPerDay) && sinceLastS >= gapS;
 }
 
 /** What a fine would take of the cash carried, when caught (a quarter, as `Game.fine`). */

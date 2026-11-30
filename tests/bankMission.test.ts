@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { caughtCost, LESSON_AFTER_S, lessonDue, nearestBank, readLesson, remindAt, remindDue, REMIND_GAP_S, type LessonNow } from '../src/game/bankMission';
+import { caughtCost, LESSON_AFTER_S, lessonDue, nearestBank, readLesson, remindAt, remindDue, remindGap, REMIND_GAP_S, type LessonNow } from '../src/game/bankMission';
 import { HomesUi } from '../src/homesUi';
 import type { Home } from '../src/game/homes';
 
@@ -60,6 +60,13 @@ describe('the reminder', () => {
     expect(remindDue(l, now({ cash: 1200, bankHere: false }), 300, REMIND_GAP_S)).toBe(false);
     expect(remindDue(l, now({ cash: 1200, busy: true }), 300, REMIND_GAP_S)).toBe(false);
     expect(remindDue({ stage: 'offer' }, now({ cash: 1200 }), 300, REMIND_GAP_S)).toBe(false);
+  });
+
+  it('backs off within a visit: 4, 8, 16, then every 32 minutes while the cash stays out of the bank', () => {
+    expect([0, 1, 2, 3, 4, 5, 9].map(remindGap)).toEqual([240, 240, 480, 960, 1920, 1920, 1920]);
+    const l = { stage: 'done' as const };
+    expect(remindDue(l, now({ cash: 1200 }), 300, 600, remindGap(2))).toBe(true);
+    expect(remindDue(l, now({ cash: 1200 }), 300, 600, remindGap(3))).toBe(false);
   });
 
   it('says what a fine would take, as the game takes it', () => {

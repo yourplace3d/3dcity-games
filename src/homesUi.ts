@@ -9,7 +9,7 @@ import type { World } from './game/world';
 import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, type Home, type Homes, type Lot } from './game/homes';
 import { FIXER_AFTER, FIXER_MIN, jobLines, loadReno, rentShare, storeReno, UNITS_MAX, UNITS_MIN, wantsJob, WORN, type Reno } from './game/renovation';
 import { homePlate, inPlate, loadSaved, payFrom, storeSaved, type Plate } from './game/bank';
-import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
+import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, remindGap, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
 import { dayNumber, eventDue, homeKey, loadEvents, renovateLines, renovationCandidates, storeEvents, thanks, type EventNow, type Events, type HomeEvent, type Stage } from './game/events';
 import { after, answer, choiceText, CLOCK_FITS, courtBill, disputeCandidates, fits, kindsFor, LIGHT_LOAD, LOWER_DAYS, lowered, note, officerDone, officerOrder, pickMood, pickupLines, replaceCost, storyLine, tenantsOf, welcome, type Tenants } from './game/dispute';
 import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, loadPoints, storePoints, FLAT_POINTS, HOUSE_POINTS, type Daily } from './game/homePoints';
@@ -215,6 +215,8 @@ export class HomesUi {
   private playedS = 0;
   private deliveredBefore = -1;
   private sinceRemind = REMIND_GAP_S - 60;
+  /** reminders said this visit since money was last paid in: each waits twice as long as the one before */
+  private reminded = 0;
   /** seconds left of the arrow to the bank after a reminder */
   private remindArrow = 0;
   /** the way to the nearest bank was asked for (the money box, or the menu): the arrow, until the player is there */
@@ -766,6 +768,7 @@ export class HomesUi {
     this.host.save();
     this.remindArrow = 0;
     this.sinceRemind = 0;
+    this.reminded = 0;
     this.bankWay = false;
     this.guideBank(false);
     if (this.lesson.stage !== 'done') {
@@ -945,8 +948,9 @@ export class HomesUi {
       );
       return;
     }
-    if (remindDue(l, n, this.rentPerVisit(), this.sinceRemind)) {
+    if (remindDue(l, n, this.rentPerVisit(), this.sinceRemind, remindGap(this.reminded))) {
       this.sinceRemind = 0;
+      this.reminded++;
       this.remindArrow = REMIND_ARROW_S;
       this.guideBank(true);
       this.host.toast(T.cashReminder(money(game.cash), money(caughtCost(game.cash)), this.bankArrow()), 'info', 9000);

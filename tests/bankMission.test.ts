@@ -116,7 +116,7 @@ describe('the arrow and the card', () => {
   const ui = (o: Record<string, unknown>) => {
     vi.stubGlobal('navigator', { webdriver: true });
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
-    const game = { cash: 1200, guide: null as null | { x: number; y: number }, job: null, delivered: 3, pos: () => [0, 0] };
+    const game = { cash: 1200, guide: null as null | { x: number; y: number }, job: null, delivered: 3, pos: () => [0, 0], run: { over: true } };
     const card = vi.fn();
     const u: HomesUi = Object.assign(Object.create(HomesUi.prototype), {
       host: { game, save: vi.fn(), toast: vi.fn(), card, quiet: () => false },
@@ -157,6 +157,20 @@ describe('the arrow and the card', () => {
     // asked again, it is off
     u.wayToBank();
     expect(game.guide).toBeNull();
+  });
+
+  it('asks nothing during a run of three, nor before its result has shown: it waits for the run to be over', () => {
+    const { u, card, game } = ui({ lesson: { stage: 'offer', rent: true }, playedS: 120 });
+    game.run.over = false;
+    (u as unknown as { bankTick: () => void }).bankTick();
+    expect(card).not.toHaveBeenCalled();
+    game.run.over = true;
+    (u as unknown as { host: { blocked: () => boolean } }).host.blocked = () => true;
+    (u as unknown as { bankTick: () => void }).bankTick();
+    expect(card).not.toHaveBeenCalled();
+    (u as unknown as { host: { blocked: () => boolean } }).host.blocked = () => false;
+    (u as unknown as { bankTick: () => void }).bankTick();
+    expect(card).toHaveBeenCalledOnce();
   });
 
   it('asks nothing while a city is being guessed: the card would name the home town', () => {

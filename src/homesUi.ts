@@ -550,7 +550,8 @@ export class HomesUi {
       }
       return;
     }
-    if (game.job || game.party) return;
+    // after a run, its result first: the card comes once it has been seen (and not over another card)
+    if (game.job || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = Math.floor(game.cash / 10) * 10;
     this.card(
@@ -904,7 +905,8 @@ export class HomesUi {
       cash: game.cash,
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       playedS: this.playedS,
-      busy: !!game.job || !!game.party || this.rentLine !== null,
+      // a run of three under way, or its result about to show, is no time for a card (no message interrupts a run)
+      busy: !!game.job || !!game.party || this.rentLine !== null || !game.run.over || !!this.host.blocked?.(),
     };
     const l = this.lesson;
     if (l.stage === 'go') {

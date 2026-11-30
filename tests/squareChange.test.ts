@@ -9,7 +9,7 @@ import { parseTiles, type LoadedTile } from '../src/geo/tiles';
 import { localColours } from '../src/game/localColours';
 import { localHeights } from '../src/game/localHeights';
 import { carvePassages } from '../src/game/passages';
-import { buildBuildings, tintBuildings } from '../src/scene/buildingsMesh';
+import { buildBuildings, roofTops, tintBuildings, type BuildingSpec } from '../src/scene/buildingsMesh';
 
 const box = (id: string, x0: number, y0: number, x1: number, y1: number, height = 15) => ({
   poly: { outer: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as Pt[], holes: [] as Pt[][] },
@@ -146,5 +146,57 @@ describe('a house is guessed the same from every square', () => {
     expect(a.counts.neighbours).toBe(guessed.length);
     expect(a.colourCounts.neighbours).toBe(guessed.length);
     for (const [id, x] of a.out) expect(b.out.get(id), `house ${id}`).toEqual(x);
+  });
+});
+
+describe('a roof keeps its height', () => {
+  it('overlapping roofs are stepped apart the same, whatever the order of the list', () => {
+    const roof = (id: string, x0: number, y0: number, x1: number, y1: number, height: number, minHeight = 0): BuildingSpec => ({
+      ...box(id, x0, y0, x1, y1, height),
+      minHeight,
+    });
+    // a building and parts of it mapped over it at one height, two parts with one outline, a roof over a
+    // passage, and neighbours that only touch or stand at other heights
+    const specs = [
+      roof('hall', 0, 0, 40, 20, 24),
+      roof('wing', 10, 5, 30, 15, 24),
+      roof('tower', 12, 6, 20, 14, 24),
+      roof('twin-a', 50, 0, 60, 10, 12),
+      roof('twin-b', 50, 0, 60, 10, 12),
+      roof('over', 52, 2, 58, 8, 12, 4),
+      roof('next', 60, 0, 70, 10, 12),
+      roof('tall', 2, 2, 8, 8, 30),
+    ];
+    const tops = roofTops(specs);
+    // they overlap, so they were stepped apart: the larger roof keeps its height
+    expect(tops[0]).toBe(24);
+    expect(new Set([...tops.slice(0, 3)].map((t) => t.toFixed(2))).size).toBe(3);
+    // the next square: the list in another order, the metres scaled and moved a hair
+    const order = [5, 2, 7, 0, 4, 6, 1, 3];
+    const there = order.map((k) => ({ ...specs[k], poly: { outer: specs[k].poly.outer.map(([x, y]): Pt => [x * 1.0002 - 750, y * 1.0003 + 12]), holes: [] } }));
+    const tops2 = roofTops(there);
+    order.forEach((k, j) => expect(tops2[j], specs[k].id).toBeCloseTo(tops[k], 5));
+  });
+
+  it('a building cut at the square’s edge, or by a passage, keeps the roof it has as a whole', () => {
+    const outline = (id: string, x0: number, y0: number, x1: number, y1: number) => box(id, x0, y0, x1, y1, 24).poly;
+    const hallWhole = outline('hall', 0, 0, 40, 20);
+    const wingWhole = outline('wing', 5, 3, 35, 17);
+    // a square that draws both whole: the hall is the larger, the wing lies on it and is lifted
+    const here = roofTops([
+      { ...box('hall', 0, 0, 40, 20, 24), poly: hallWhole, whole: hallWhole },
+      { ...box('wing', 5, 3, 35, 17, 24), poly: wingWhole, whole: wingWhole },
+    ]);
+    expect(here[0]).toBe(24);
+    expect(here[1]).toBeCloseTo(24.15, 5);
+    // the next square: its edge cuts the hall down to less than the wing, and a passage cuts the wing in two
+    const there = roofTops([
+      { ...box('wing', 5, 3, 18, 17, 24), whole: wingWhole },
+      { ...box('hall', 0, 0, 15, 20, 24), whole: hallWhole },
+      { ...box('wing', 22, 3, 35, 17, 24), whole: wingWhole },
+    ]);
+    expect(there[1]).toBe(here[0]);
+    expect(there[0]).toBeCloseTo(here[1], 5);
+    expect(there[2]).toBeCloseTo(here[1], 5);
   });
 });

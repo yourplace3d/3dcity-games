@@ -10,7 +10,7 @@
 
 import earcut from 'earcut';
 import { BufferAttribute, BufferGeometry, Color } from 'three';
-import { pointInRing, ringBounds, type Polygon, type Pt } from '../geo/polygon';
+import { pointInRing, ringBounds, signedArea, type Polygon, type Pt } from '../geo/polygon';
 
 export interface BuildingSpec {
   poly: Polygon;
@@ -53,14 +53,43 @@ export const ROOF_STEP_M = 0.15;
  * building and a part of it, two parts mapped over each other) drew their roofs in one plane, and
  * the graphics card then showed one or the other from frame to frame: a roof that flashed between
  * two colours as the camera moved. Each such roof is lifted a hair above the one it lies on.
+ *
+ * It must come out the same in every square that draws the building, else a roof moves up or down
+ * a hair when the next square loads. So it is decided for whole buildings (`whole`), not for the
+ * pieces drawn: the pieces of one, cut by a passage or by a square's edge, share its roof, and the
+ * square's edge changes nothing. And in an order of their own, not the list's, which differs from
+ * square to square: the larger building first, so the smaller one lying on it is lifted; then the
+ * lower, then by the tiles' number. Areas are compared as they are, not rounded: another square's
+ * metres scale both alike.
  */
 export function roofTops(specs: BuildingSpec[]): Float32Array {
-  const tops = new Float32Array(specs.length);
+  // the buildings: pieces of one whole at one height are one (without `whole`, each piece is one)
+  const owners = new Map<Polygon, Map<number, number>>();
+  const groups: Array<{ outer: Pt[]; height: number; id: string; minHeight: number; first: number }> = [];
+  const groupOf = specs.map((s, i) => {
+    const owner = s.whole ?? s.poly;
+    let byHeight = owners.get(owner);
+    if (!byHeight) owners.set(owner, (byHeight = new Map()));
+    let g = byHeight.get(s.height);
+    if (g === undefined) {
+      byHeight.set(s.height, (g = groups.length));
+      groups.push({ outer: owner.outer, height: s.height, id: s.id ?? '', minHeight: s.minHeight, first: i });
+    } else groups[g].minHeight = Math.min(groups[g].minHeight, s.minHeight);
+    return g;
+  });
+  const boxes = groups.map((g) => ringBounds(g.outer));
+  const areas = groups.map((g) => Math.abs(signedArea(g.outer)));
+  const order = groups
+    .map((_, i) => i)
+    .sort((i, j) => {
+      const [a, b] = [groups[i], groups[j]];
+      return areas[j] - areas[i] || a.height - b.height || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || a.minHeight - b.minHeight || a.first - b.first;
+    });
+  const lifted = new Float32Array(groups.length);
   const CELL = 64;
   const cells = new Map<number, number[]>();
   const key = (cx: number, cy: number) => (cx + 32768) * 65536 + (cy + 32768);
-  const boxes = specs.map((s) => ringBounds(s.poly.outer));
-  specs.forEach((s, i) => {
+  for (const i of order) {
     const [x0, y0, x1, y1] = boxes[i];
     const near = new Set<number>();
     const c0 = Math.floor(x0 / CELL), c1 = Math.floor(x1 / CELL), r0 = Math.floor(y0 / CELL), r1 = Math.floor(y1 / CELL);
@@ -70,16 +99,18 @@ export function roofTops(specs: BuildingSpec[]): Float32Array {
       const b = boxes[j];
       return Math.min(x1, b[2]) - Math.max(x0, b[0]) > 0.3 && Math.min(y1, b[3]) - Math.max(y0, b[1]) > 0.3;
     });
-    let top = s.height;
-    for (let tries = 0; tries < 8 && over.some((j) => Math.abs(tops[j] - top) < ROOF_STEP_M * 0.6); tries++) top += ROOF_STEP_M;
-    tops[i] = top;
+    let top = groups[i].height;
+    for (let tries = 0; tries < 8 && over.some((j) => Math.abs(lifted[j] - top) < ROOF_STEP_M * 0.6); tries++) top += ROOF_STEP_M;
+    lifted[i] = top;
     for (let cx = c0; cx <= c1; cx++)
       for (let cy = r0; cy <= r1; cy++) {
         const list = cells.get(key(cx, cy));
         if (list) list.push(i);
         else cells.set(key(cx, cy), [i]);
       }
-  });
+  }
+  const tops = new Float32Array(specs.length);
+  specs.forEach((_, i) => (tops[i] = lifted[groupOf[i]]));
   return tops;
 }
 

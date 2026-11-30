@@ -4,6 +4,38 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The next square is built ahead (30 November 2026)
+
+- **Branch `claude/next-square-ahead`, not merged, not live.** No pull request yet: the owner has not asked.
+- **Where it came from:** a player's reply in the r/dresden thread: the reloading of the map is a nuisance;
+  have two zones round the player, a large one where the map is asked for in the background and a small one
+  where it is really needed, so that nothing unloaded ever gets into the small one. (The same player sank a
+  car in the fountain on Prager Straße and got out: 10/10.)
+- **What was measured first** (`tools/next-square-test.mjs` as it then was, Dresden, real tiles): the next
+  square was asked for only where it was needed, 450 m from the middle, 300 m before the edge. The network was
+  1 to 2.5 s of the wait (4 tiles, the rest already on the device), the building about 1.3 s of work in some 17
+  steps with a frame between them. In the cloud's browser, which has no graphics chip and takes 200 to 300 ms a
+  frame, that came to 8 to 12 s of "Loading the next streets…" at every change; a real device is far quicker,
+  but a fast car covers the 300 m in 7 s.
+- **What it does now** (`Game.maybeLoadNext`, four times a second as before): the small zone is as it was
+  (past 450 m the next square takes the old one's place). The large zone reaches ahead along the way you are
+  going (taken from where you were a quarter of a second ago: the same in a car, on foot and on a tram), 8 s of
+  driving, at least 150 m and at most 400 m (`AHEAD_S`, `AHEAD_MIN_M`, `AHEAD_MAX_M`): the first square needed
+  on that way is fetched and built in the background, with nothing shown, and kept (`Game.ahead`). Where it is
+  needed it goes in at once. "Loading the next streets…" shows only if you get there before it is done.
+- **One at a time.** A turn towards another square gives the one built ahead up only once the turn has held
+  for 1.5 s (`AHEAD_TURN`), or at once when the other square is the one needed now. A square half built stops
+  at its next step (`World.load`'s `dropped`, `SquareDropped`); nothing of it had reached the graphics chip.
+  Standing still asks for nothing; a square built ahead is kept while you stand or turn back, so two squares
+  can be in memory for longer than before (before, only for the moment of the change).
+- **Tests:** three in `tests/game.test.ts` (built before it is needed and changed to without a wait; reaches
+  further at speed; a turn must hold, a need does not wait). `node tools/next-square-test.mjs`, real tiles,
+  passes: at 15 and at 30 m/s the wait was shown for 0 ms in all four changes (before: about 10 s each, here).
+- **Not done:** the building itself still makes frames stutter while it runs (steps of 100 to 350 ms on this
+  machine: parsing the tiles, the buildings, the roads' meshes); it now happens before the change, not at it,
+  and somewhat more often (a square built ahead and then not driven into). Finer steps or a worker would be
+  the cure. Not seen on an iPad or a phone: memory with two squares held is the thing to watch there.
+
 ## Tunnels: a twin tunnel keeps the car down (29 November 2026, night)
 
 - **The bug, live since deploy run 101:** in a twin tunnel, one tube each way, the car was put up on the street
@@ -1092,8 +1124,8 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
 ## How the game is built, in the parts that surprised
 
 - **One square at a time.** `World.load` builds a 1.5 km square on a fixed grid (750 m steps) from OpenFreeMap
-  vector tiles and AWS terrain tiles; the next square loads when you are 450 m from the centre, and everything
-  near you is carried over (`Game.swap`). Loading blocks for roughly 130 ms.
+  vector tiles and AWS terrain tiles; the next square takes its place when you are 450 m from the centre
+  (built ahead of that since 30 November, see the top), and everything near you is carried over (`Game.swap`). Loading blocks for roughly 130 ms.
 - **Streets connect where they cross**, not only where a map line ends (`RoadNet.cross`). Before this the
   network was nearly disconnected. Bridges and the roads under them don't meet, and a train or tram doesn't
   meet the cars on a road bridge over its track, or under its own bridge (`Game.apart`).

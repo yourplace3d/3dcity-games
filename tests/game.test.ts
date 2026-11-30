@@ -107,6 +107,97 @@ describe('city changes', () => {
     expect(square.mock.calls).toEqual([['loading'], ['ready']]);
   });
 
+  it('builds the square the drive points at before it is needed, and changes to it without a wait', async () => {
+    const first = world();
+    const next = world(750);
+    // needed past 450 m from the middle, as in the game
+    first.needsRecentre = (x: number, y: number) => (Math.hypot(x, y) > 450 ? { lon: 750, lat: 0 } : null);
+    next.needsRecentre = () => null;
+    const load = vi.spyOn(World, 'load').mockResolvedValueOnce(first).mockResolvedValueOnce(next);
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const square = vi.fn();
+    g.onSquare = square;
+    // on foot, 200 m out and walking on: not within reach yet
+    g.me.x = 200;
+    g.me.y = 0;
+    g.me.vx = 2;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(1);
+    // 350 m out: the next square is 100 m off, and is built behind the scenes
+    g.me.x = 350;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(g.world).toBe(first);
+    // where it is needed it is there
+    g.me.x = 460;
+    inside(g).maybeLoadNext();
+    expect(g.world).toBe(next);
+    expect(first.dispose).toHaveBeenCalledOnce();
+    expect(square).not.toHaveBeenCalled();
+  });
+
+  it('reaches further ahead the faster the drive goes', async () => {
+    const first = world();
+    first.needsRecentre = (x: number, y: number) => (Math.hypot(x, y) > 450 ? { lon: 750, lat: 0 } : null);
+    const load = vi.spyOn(World, 'load').mockResolvedValueOnce(first).mockReturnValue(new Promise<World>(() => undefined));
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.me.x = 100;
+    g.me.vx = 30;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(1);
+    g.me.vx = 45;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a square built ahead up for another only when the turn holds, and at once when the other is needed', async () => {
+    const first = world();
+    const east = world(750);
+    const north = world();
+    // east of the middle the square to the east, north of it the one to the north
+    first.needsRecentre = (x: number, y: number) => (Math.hypot(x, y) <= 450 ? null : Math.abs(x) > Math.abs(y) ? { lon: 750, lat: 0 } : { lon: 0, lat: 750 });
+    const stops: Array<() => boolean> = [];
+    const load = vi.spyOn(World, 'load').mockImplementation(async (c, _px, dropped) => {
+      if (dropped) stops.push(dropped);
+      return load.mock.calls.length === 1 ? first : c.lon ? east : north;
+    });
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const square = vi.fn();
+    g.onSquare = square;
+    g.me.x = 300;
+    g.me.y = 300;
+    g.me.vx = 20;
+    inside(g).maybeLoadNext();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(load).toHaveBeenCalledTimes(2);
+    // a bend to the north: the square to the east is kept for a moment
+    g.me.vx = 0;
+    g.me.vy = 20;
+    for (let i = 0; i < 5; i++) inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(east.dispose).not.toHaveBeenCalled();
+    // the turn holds: now the one to the north is built, and the other let go
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(east.dispose).toHaveBeenCalledOnce();
+    expect(stops[0]()).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    // and back east, to where that square is needed: no waiting a moment for that
+    g.me.x = 470;
+    g.me.y = 0;
+    inside(g).maybeLoadNext();
+    expect(load).toHaveBeenCalledTimes(4);
+    expect(north.dispose).toHaveBeenCalledOnce();
+    expect(square.mock.calls).toEqual([['loading']]);
+  });
+
   it('keeps the same geographic shore when a new square arrives while a car sinks', async () => {
     vi.spyOn(World, 'load').mockResolvedValue(world());
     const g = game();

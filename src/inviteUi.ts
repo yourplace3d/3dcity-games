@@ -31,7 +31,7 @@ export function openMaker(which: 'bday' | 'party', close: () => void): void {
     status.classList.toggle('error', bad);
   };
   // a change after a link was made: the link no longer says what the card does
-  for (const id of ['maker-name', 'maker-from', 'maker-plan', 'maker-address']) $(id).addEventListener('input', () => (done.hidden = true));
+  for (const id of ['maker-name', 'maker-from', 'maker-plan', 'maker-bring', 'maker-address']) $(id).addEventListener('input', () => (done.hidden = true));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     void make();
@@ -57,7 +57,7 @@ export function openMaker(which: 'bday' | 'party', close: () => void): void {
     const party = kind() === 'party';
     url = inviteLink(
       linkHome(location),
-      { kind: kind(), name: party ? '' : $<HTMLInputElement>('maker-name').value, from: $<HTMLInputElement>('maker-from').value, plan: party ? $<HTMLInputElement>('maker-plan').value : '' },
+      { kind: kind(), name: party ? '' : $<HTMLInputElement>('maker-name').value, from: $<HTMLInputElement>('maker-from').value, plan: party ? $<HTMLInputElement>('maker-plan').value : '', bring: party ? $<HTMLInputElement>('maker-bring').value : '' },
       found.at,
     );
     say(T.makerFound(found.where ?? found.name ?? `${found.at.lat.toFixed(5)}, ${found.at.lon.toFixed(5)}`));

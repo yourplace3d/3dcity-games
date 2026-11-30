@@ -12,6 +12,9 @@ describe('invitations', () => {
     expect(readInvite(new URLSearchParams('party=Grillen%20im%20Garten%2C%20ab%2018%20Uhr&from=Sam'))).toEqual({ kind: 'party', name: '', from: 'Sam', plan: 'Grillen im Garten, ab 18 Uhr' });
     expect(readInvite(new URLSearchParams('party'))).toEqual({ kind: 'party', name: '', from: '', plan: '' });
     expect(readInvite(new URLSearchParams(`party=${'x'.repeat(200)}`))?.plan).toHaveLength(80);
+    expect(readInvite(new URLSearchParams('party=Grillen&from=Sam&bring=Kartoffelsalat'))).toEqual({ kind: 'party', name: '', from: 'Sam', plan: 'Grillen', bring: 'Kartoffelsalat' });
+    // a birthday brings nothing of its own
+    expect(readInvite(new URLSearchParams('bday=Mia&bring=Salat'))?.bring).toBeUndefined();
   });
 
   it('keeps names short and plain', () => {
@@ -30,6 +33,10 @@ describe('invitations', () => {
     const link = inviteLink('https://x/', party, { lat: 1, lon: 2 });
     expect(link).toMatch(/^https:\/\/x\/\?party=Grillen%2C\+ab\+18\+Uhr&from=Sam#1\.00000,2\.00000$/);
     expect(readInvite(new URL(link).searchParams)).toEqual(party);
+    const salad = { ...party, bring: 'Kartoffelsalat' };
+    const link2 = inviteLink('https://x/', salad, { lat: 1, lon: 2 });
+    expect(link2).toContain('&bring=Kartoffelsalat#');
+    expect(readInvite(new URL(link2).searchParams)).toEqual(salad);
   });
 
   it('opens the card that makes one', () => {

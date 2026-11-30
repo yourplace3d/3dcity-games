@@ -129,7 +129,8 @@ the streets, buildings, water and hills come from the same map squares as
   `?einladen` alone) shows a card for the name, who invites, and the address. Nothing is paid or counted, as for any party link.
   The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, made with a card
   of its own at `?einladen=party`): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
-  and brings them to the party; the card at the end says what is planned. Neither has any button in the game.
+  and brings them to the party; the card at the end says what is planned. With `bring=Kartoffelsalat` (the card's "What should they
+  bring?") the guest fetches that instead; the host makes one link per guest. Neither has any button in the game.
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
   has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.

@@ -12,7 +12,8 @@
  * The other way round, a party invitation (the owner, 30 November): "the location and what's planned, and send
  * it to friends". `?party=` carries what is planned (may be empty) and `from=` who invites; the place after `#`
  * is the party. Whoever opens it starts a few hundred metres away, fetches drinks and snacks on the way, and
- * brings them to the party; the card at the end says what is planned.
+ * brings them to the party; the card at the end says what is planned. `bring=` names what this guest brings
+ * ("Kartoffelsalat"): the host makes a link for each guest, and each fetches their own thing on the way.
  *
  * Such a link can be made without code: the address with `?einladen` (or `?invite`) shows a small card to
  * fill in (`inviteUi.ts`).
@@ -22,6 +23,8 @@
 const NAME_MAX = 20;
 /** the longest plan a link carries ("Grillen im Garten, ab 18 Uhr") */
 const PLAN_MAX = 80;
+/** the longest thing to bring a link carries ("Kartoffelsalat") */
+const BRING_MAX = 30;
 
 export interface Invite {
   /** a birthday (start at the party, fetch the pizza) or a party (come from further off, bring drinks) */
@@ -32,6 +35,8 @@ export interface Invite {
   from: string;
   /** what is planned, for a party ('' for none given) */
   plan: string;
+  /** what this guest brings, picked up on the way ("Kartoffelsalat"); '' for drinks and snacks, as the place has */
+  bring?: string;
 }
 
 const clean = (s: string | null, max = NAME_MAX) => Array.from((s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim();
@@ -39,7 +44,10 @@ const clean = (s: string | null, max = NAME_MAX) => Array.from((s ?? '').replace
 /** The invitation in a link's query, or null when there is none. */
 export function readInvite(q: URLSearchParams): Invite | null {
   if (q.has('bday')) return { kind: 'bday', name: clean(q.get('bday')), from: clean(q.get('from')), plan: '' };
-  if (q.has('party')) return { kind: 'party', name: '', from: clean(q.get('from')), plan: clean(q.get('party'), PLAN_MAX) };
+  if (q.has('party')) {
+    const bring = clean(q.get('bring'), BRING_MAX);
+    return { kind: 'party', name: '', from: clean(q.get('from')), plan: clean(q.get('party'), PLAN_MAX), ...(bring ? { bring } : {}) };
+  }
   return null;
 }
 
@@ -60,6 +68,7 @@ export function inviteLink(base: string, inv: Invite, at: { lat: number; lon: nu
   if (inv.kind === 'party') q.set('party', clean(inv.plan, PLAN_MAX));
   else q.set('bday', clean(inv.name));
   if (clean(inv.from)) q.set('from', clean(inv.from));
+  if (inv.kind === 'party' && clean(inv.bring ?? '', BRING_MAX)) q.set('bring', clean(inv.bring ?? '', BRING_MAX));
   return `${base}?${q.toString()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`;
 }
 

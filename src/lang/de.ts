@@ -601,15 +601,28 @@ export const de: Texts = {
   inviteToRuns: 'Weiterspielen: drei Lieferungen',
   partyInviteWhere: (from) => (from ? `${genitive(from)} Party` : 'der Party'),
   partyInviteTitle: (from) => (from ? `${genitive(from)} Party 🎉` : 'Eine Party 🎉'),
-  partyInviteText: (from, plan, shop, invented, lane) =>
-    `${from ? `${from} lädt dich zur Party ein!` : 'Du bist zu einer Party eingeladen!'}${plan ? ` Geplant: ${plan}.` : ''} Auf dem Weg dorthin: Hol ${shop ? 'Getränke und Snacks im Supermarkt' : 'die Pizza im Restaurant'}${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie zur Party, bevor ${shop ? 'die Getränke warm werden' : 'sie kalt wird'}. Ein Auto steht gleich neben dir.${lane}`,
-  partyInviteDone: (_from, plan, shop, time) =>
-    `Du bist da, ${shop ? 'mit Getränken und Snacks' : 'mit der Pizza'}, ${time} nach dem Abholen.${plan ? ` Jetzt: ${plan}.` : ''} Viel Spaß! 🎉`,
+  partyInviteText: (from, plan, shop, invented, lane, bring) =>
+    `${from ? `${from} lädt dich zur Party ein!` : 'Du bist zu einer Party eingeladen!'}${plan ? ` Geplant: ${plan}.` : ''} ` +
+    (bring
+      ? `Du bringst mit: ${bring}. Hol es auf dem Weg dorthin im ${shop ? 'Supermarkt' : 'Laden'}${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring es rechtzeitig zur Party.`
+      : `Auf dem Weg dorthin: Hol ${shop ? 'Getränke und Snacks im Supermarkt' : 'die Pizza im Restaurant'}${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie zur Party, bevor ${shop ? 'die Getränke warm werden' : 'sie kalt wird'}.`) +
+    ` Ein Auto steht gleich neben dir.${lane}`,
+  partyInviteDone: (_from, plan, shop, time, bring) =>
+    `Du bist da, mit ${bring || (shop ? 'Getränken und Snacks' : 'der Pizza')}, ${time} nach dem Abholen.${plan ? ` Jetzt: ${plan}.` : ''} Viel Spaß! 🎉`,
+  bringOnBoard: (bring, where, lane) => `${bring} ist an Bord: Bring es zu ${where}, bevor die Zeit abläuft${lane}`,
+  bringPause: (bring, where) => `Du bringst ${bring} zu ${where}.`,
+  bringFailTitle: (lost, bring) => (lost ? `${bring}: verloren` : `Zu spät mit ${bring}`),
+  bringFailText: (lost, bring, where) =>
+    `${lost ? `${bring} hat das nicht überstanden` : `Die Zeit ist abgelaufen, bevor ${bring} bei ${where} ankam`}. Die Gäste warten noch: derselbe Laden, derselbe Weg.`,
+  bringTitle: (bring, where) => `Du hast ${bring} zu ${where} gebracht`,
   partyInviteArrive: (from) => `${from ? `${genitive(from)} Party` : 'Eine Party'}: Du bist eingeladen`,
   makerTitleParty: 'Partyeinladung',
   makerIntroParty: 'Wer den Link öffnet, startet ein Stück entfernt, holt auf dem Weg Getränke und Snacks und fährt zu deiner Party.',
   makerPlan: 'Was ist geplant?',
   makerPlanHint: 'z. B. Grillen im Garten, ab 18 Uhr',
+  makerBring: 'Was soll mitgebracht werden? (optional)',
+  makerBringHint: 'z. B. Kartoffelsalat, Chips, Saft',
+  makerBringNote: 'Ein Link pro Gast: Feld ändern und für den Nächsten einen neuen Link erstellen.',
   makerShareTextParty: (from) => `${from ? `${from} lädt dich` : 'Du bist'} zu einer Party ${from ? 'ein' : 'eingeladen'}! Fahr hin:`,
   gapSeconds: (s) => `${Math.round(s)} s`,
 

@@ -68,6 +68,7 @@ async function party(page, base, shot, note) {
   await page.waitForSelector('#maker:not([hidden])');
   await page.fill('#maker-from', 'Sam');
   await page.fill('#maker-plan', 'Grillen im Garten, ab 18 Uhr');
+  await page.fill('#maker-bring', 'Kartoffelsalat');
   await page.fill('#maker-address', ADDRESS);
   await page.click('#btn-maker-make');
   await page.waitForFunction(() => !document.getElementById('maker-done').hidden || document.getElementById('maker-status').classList.contains('error'), null, { timeout: 30000 });

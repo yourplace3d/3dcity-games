@@ -573,6 +573,7 @@ function withoutChallenge(): string {
   q.delete('p');
   q.delete('bday');
   q.delete('party');
+  q.delete('bring');
   q.delete('from');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   return location.pathname + (text ? `?${text}` : '');

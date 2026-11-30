@@ -175,12 +175,14 @@ export class PartyUi {
   /** On the job bar: what is on board. */
   hudLabel(): string {
     const p = this.playing;
+    if (p?.invite?.bring) return p.invite.bring;
     return p ? T.partyHud(p.spot.food === 'shop') : T.party;
   }
 
   /** For the menu: what the party is, while one is on. */
   pauseLine(): string {
     const p = this.playing;
+    if (p?.invite?.bring) return T.bringPause(p.invite.bring, p.where);
     return p ? T.partyPause(p.spot.food === 'shop', p.occasion, p.host) : '';
   }
 
@@ -299,7 +301,7 @@ export class PartyUi {
       invite: inv,
     };
     const lane = laneWords(door.walk, door.corner, host ? 'their' : 'the');
-    if (party) this.host.card(T.partyInviteTitle(inv.from), T.partyInviteText(inv.from, inv.plan, spot.food === 'shop', !!spot.invented, lane.card), T.letsGo, '', () => this.begin(p), T.invitation);
+    if (party) this.host.card(T.partyInviteTitle(inv.from), T.partyInviteText(inv.from, inv.plan, spot.food === 'shop', !!spot.invented, lane.card, inv.bring ?? ''), T.letsGo, '', () => this.begin(p), T.invitation);
     else this.host.card(T.inviteTitle(inv.name), T.inviteText(inv.name, inv.from, !!spot.invented, lane.card), T.letsGo, '', () => this.begin(p), T.invitation);
     return true;
   }
@@ -354,7 +356,7 @@ export class PartyUi {
     this.doorField = null;
     const lane = laneWords(p.walk, p.corner, p.whose);
     this.host.started?.();
-    g.startParty({ pick: p.spot.pick, door: p.door, walk: p.walk, say: T.partyOnBoard(p.spot.food === 'shop', p.where, lane.say) });
+    g.startParty({ pick: p.spot.pick, door: p.door, walk: p.walk, say: p.invite?.bring ? T.bringOnBoard(p.invite.bring, p.where, lane.say) : T.partyOnBoard(p.spot.food === 'shop', p.where, lane.say) });
     this.markFood();
   }
 
@@ -554,8 +556,8 @@ export class PartyUi {
     const shop = p.spot.food === 'shop';
     if (end !== 'done') {
       this.host.card(
-        T.partyFailTitle(end === 'lost', shop),
-        T.partyFailText(end === 'lost', shop, p.where),
+        p.invite?.bring ? T.bringFailTitle(end === 'lost', p.invite.bring) : T.partyFailTitle(end === 'lost', shop),
+        p.invite?.bring ? T.bringFailText(end === 'lost', p.invite.bring, p.where) : T.partyFailText(end === 'lost', shop, p.where),
         T.tryAgain,
         T.notNow,
         (yes) => {
@@ -574,7 +576,7 @@ export class PartyUi {
     const d = s ? seconds - s.seconds : 0;
     const versus = !s?.seconds ? '' : T.partyVersus(d, them, gap(Math.abs(d)));
     if (p.invite?.kind === 'party') {
-      text = T.partyInviteDone(p.invite.from, p.invite.plan, shop, t);
+      text = T.partyInviteDone(p.invite.from, p.invite.plan, shop, t, p.invite.bring ?? '');
     } else if (p.invite) {
       text = T.inviteDone(p.invite.name, t);
     } else if (!p.key) {
@@ -626,7 +628,7 @@ export class PartyUi {
     const them = p.invite?.from || p.sent?.name || p.invite?.name || T.yourFriend;
     const guest = !p.key;
     const shop = p.spot.food === 'shop';
-    $('party-title').textContent = guest ? T.partyGuestTitle(shop, p.occasion, p.host) : T.partyCanStart(p.occasion);
+    $('party-title').textContent = p.invite?.bring ? T.bringTitle(p.invite.bring, p.where) : guest ? T.partyGuestTitle(shop, p.occasion, p.host) : T.partyCanStart(p.occasion);
     $('party-text').textContent = text;
     $('party-ask').textContent = guest ? T.partyAskGuest(them) : T.partyAskHost(p.occasion);
     $('btn-party-send').textContent = guest ? T.partySendGuest(them) : T.partySendHost;

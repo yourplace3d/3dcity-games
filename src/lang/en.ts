@@ -594,15 +594,28 @@ export const en = {
   inviteToRuns: 'Play on: a run of three deliveries',
   partyInviteWhere: (from: string) => (from ? `${from}’s party` : 'the party'),
   partyInviteTitle: (from: string) => (from ? `${from}’s party 🎉` : 'A party 🎉'),
-  partyInviteText: (from: string, plan: string, shop: boolean, invented: boolean, lane: string) =>
-    `${from ? `${from} invites you to a party!` : 'You are invited to a party!'}${plan ? ` What’s planned: ${plan}.` : ''} On your way there, fetch ${shop ? 'drinks and snacks from the supermarket' : 'the pizza from the restaurant'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring ${shop ? 'them' : 'it'} to the party before ${shop ? 'the drinks get warm' : 'it gets cold'}. A car is right beside you.${lane}`,
-  partyInviteDone: (_from: string, plan: string, shop: boolean, time: string) =>
-    `You made it, with ${shop ? 'the drinks and snacks' : 'the pizza'}, ${time} after the pickup.${plan ? ` Now: ${plan}.` : ''} Have fun! 🎉`,
+  partyInviteText: (from: string, plan: string, shop: boolean, invented: boolean, lane: string, bring: string) =>
+    `${from ? `${from} invites you to a party!` : 'You are invited to a party!'}${plan ? ` What’s planned: ${plan}.` : ''} ` +
+    (bring
+      ? `You’re bringing: ${bring}. On your way there, pick it up at the ${shop ? 'supermarket' : 'shop'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and get it to the party in time.`
+      : `On your way there, fetch ${shop ? 'drinks and snacks from the supermarket' : 'the pizza from the restaurant'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring ${shop ? 'them' : 'it'} to the party before ${shop ? 'the drinks get warm' : 'it gets cold'}.`) +
+    ` A car is right beside you.${lane}`,
+  partyInviteDone: (_from: string, plan: string, shop: boolean, time: string, bring: string) =>
+    `You made it, with ${bring || (shop ? 'the drinks and snacks' : 'the pizza')}, ${time} after the pickup.${plan ? ` Now: ${plan}.` : ''} Have fun! 🎉`,
+  bringOnBoard: (bring: string, where: string, lane: string) => `${bring} is on board: get it to ${where} before the time runs out${lane}`,
+  bringPause: (bring: string, where: string) => `You are bringing ${bring} to ${where}.`,
+  bringFailTitle: (lost: boolean, bring: string) => (lost ? `Lost: ${bring}` : `Too late with ${bring}`),
+  bringFailText: (lost: boolean, bring: string, where: string) =>
+    `${lost ? `${bring} didn’t make it through that` : `The clock ran out before ${bring} got to ${where}`}. The guests are still waiting: the same shop, the same way.`,
+  bringTitle: (bring: string, where: string) => `You brought ${bring} to ${where}`,
   partyInviteArrive: (from: string) => `${from ? `${from}’s party` : 'A party'}: you are invited`,
   makerTitleParty: 'Party invitation',
   makerIntroParty: 'Whoever opens the link starts a little way off, picks up drinks and snacks on the way, and drives to your party.',
   makerPlan: 'What’s planned?',
   makerPlanHint: 'e.g. barbecue in the garden, from 6 pm',
+  makerBring: 'What should they bring? (optional)',
+  makerBringHint: 'e.g. potato salad, crisps, juice',
+  makerBringNote: 'One link per guest: change this field and make a new link for the next one.',
   makerShareTextParty: (from: string) => `${from ? `${from} invites you` : 'You’re invited'} to a party! Drive over:`,
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 

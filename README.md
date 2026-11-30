@@ -125,10 +125,10 @@ the streets, buildings, water and hills come from the same map squares as
   starts at that address with a card: "Sam invites you! It's Mia's birthday… the pizza is still missing."
   Fetch the pizza from a restaurant near it and bring it back to the door before it gets cold; while it is
   on, the car radio plays Happy Birthday, made by the game's own synthesizer (`Sound.song`; the tune is in the
-  public domain). Such a link is made without code: the game's address with `?einladen` (or `?invite`) shows
-  a card for the name, who invites, and the address. Nothing is paid or counted, as for any party link.
-  The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, the form's "Party"
-  tab): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
+  public domain). Such a link is made without code: the game's address with `?einladen=geburtstag` (or
+  `?einladen` alone) shows a card for the name, who invites, and the address. Nothing is paid or counted, as for any party link.
+  The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, made with a card
+  of its own at `?einladen=party`): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
   and brings them to the party; the card at the end says what is planned. Neither has any button in the game.
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who

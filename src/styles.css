@@ -485,9 +485,6 @@ body.touch .toast.tap { pointer-events: none; text-decoration: none; }
 #maker #maker-link { font-size: 13px; }
 #maker-done[hidden] { display: none; }
 #maker-form[data-kind='bday'] .for-party, #maker-form[data-kind='party'] .for-bday { display: none; }
-#maker .maker-kinds { display: flex; gap: 6px; margin: 2px 0 10px; }
-#maker .maker-kinds button { flex: 1; padding: 8px 10px; }
-#maker .maker-kinds button.on { background: var(--party); color: #fff; border-color: transparent; }
 #maker-status.error { color: #ff8a80; }
 #maker a.button { display: inline-flex; align-items: center; text-decoration: none; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: #30353e; color: var(--ink); font-weight: 600; }
 /* Happy Birthday on the car radio (a birthday invitation): its bar where the radio's is, the radio's own hidden */

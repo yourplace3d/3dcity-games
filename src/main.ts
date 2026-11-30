@@ -2083,7 +2083,9 @@ const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(locati
 const sentInvite = BAKED || sentRun || sentParty ? null : readInvite(new URLSearchParams(location.search));
 if (sentInvite) linkInvite = { inv: sentInvite };
 // the card that makes a birthday invitation, for whoever asks for it with `?einladen`
-if (!BAKED && !sentInvite && wantsMaker(new URLSearchParams(location.search))) openMaker(() => {
+const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
+if (makerKind)
+  openMaker(makerKind, () => {
     const q = new URLSearchParams(location.search);
     q.delete('einladen');
     q.delete('invite');

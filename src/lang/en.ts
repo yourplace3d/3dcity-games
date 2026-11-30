@@ -598,8 +598,6 @@ export const en = {
   partyInviteDone: (_from: string, plan: string, shop: boolean, time: string) =>
     `You made it, with ${shop ? 'the drinks and snacks' : 'the pizza'}, ${time} after the pickup.${plan ? ` Now: ${plan}.` : ''} Have fun! 🎉`,
   partyInviteArrive: (from: string) => `${from ? `${from}’s party` : 'A party'}: you are invited`,
-  makerKindBday: 'Birthday',
-  makerKindParty: 'Party',
   makerTitleParty: 'Party invitation',
   makerIntroParty: 'Whoever opens the link starts a little way off, picks up drinks and snacks on the way, and drives to your party.',
   makerPlan: 'What’s planned?',

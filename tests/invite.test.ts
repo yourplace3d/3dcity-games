@@ -33,9 +33,12 @@ describe('invitations', () => {
   });
 
   it('opens the card that makes one', () => {
-    expect(wantsMaker(new URLSearchParams('einladen'))).toBe(true);
-    expect(wantsMaker(new URLSearchParams('invite'))).toBe(true);
-    expect(wantsMaker(new URLSearchParams('bday=x'))).toBe(false);
+    expect(wantsMaker(new URLSearchParams('einladen'))).toBe('bday');
+    expect(wantsMaker(new URLSearchParams('einladen=geburtstag'))).toBe('bday');
+    expect(wantsMaker(new URLSearchParams('invite'))).toBe('bday');
+    expect(wantsMaker(new URLSearchParams('einladen=party'))).toBe('party');
+    expect(wantsMaker(new URLSearchParams('invite=Party'))).toBe('party');
+    expect(wantsMaker(new URLSearchParams('bday=x'))).toBeNull();
   });
 
   it('has the whole tune, bars of three beats after the pick-up', () => {

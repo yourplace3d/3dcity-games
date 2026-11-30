@@ -43,9 +43,15 @@ export function readInvite(q: URLSearchParams): Invite | null {
   return null;
 }
 
-/** Whether the link asks for the card that makes an invitation. */
-export function wantsMaker(q: URLSearchParams): boolean {
-  return q.has('einladen') || q.has('invite');
+/**
+ * Which card that makes an invitation the link asks for, if any: `?einladen=party` (or `?invite=party`) the
+ * party's, `?einladen=geburtstag`, `?einladen` alone (or `?invite`) the birthday's. Two cards of their own,
+ * each reached only by its own link: the game shows no button for either.
+ */
+export function wantsMaker(q: URLSearchParams): 'bday' | 'party' | null {
+  const v = q.get('einladen') ?? q.get('invite');
+  if (v === null) return null;
+  return v.trim().toLowerCase() === 'party' ? 'party' : 'bday';
 }
 
 /** The link to send: `base` is the game's address (no query, no `#`); `at` coordinates. */

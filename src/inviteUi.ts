@@ -12,8 +12,8 @@ import { T } from './i18n';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 
-/** Show the card. `close`: back to the game's start screen. */
-export function openMaker(close: () => void): void {
+/** Show the card for a birthday or a party invitation. `close`: back to the game's start screen. */
+export function openMaker(which: 'bday' | 'party', close: () => void): void {
   const box = $('maker');
   const form = $<HTMLFormElement>('maker-form');
   const status = $('maker-status');
@@ -22,19 +22,10 @@ export function openMaker(close: () => void): void {
   let url = '';
   let busy = false;
   box.hidden = false;
-  // a birthday (start at the party, fetch the pizza) or a party (come from further off, bring drinks)
-  const kind = (): 'bday' | 'party' => (form.dataset.kind === 'party' ? 'party' : 'bday');
-  const pick = (k: 'bday' | 'party') => {
-    form.dataset.kind = k;
-    for (const [id, on] of [['btn-maker-bday', k === 'bday'], ['btn-maker-party', k === 'party']] as const) {
-      $(id).classList.toggle('on', on);
-      $(id).setAttribute('aria-pressed', String(on));
-    }
-    done.hidden = true;
-    say('');
-  };
-  $('btn-maker-bday').addEventListener('click', () => pick('bday'));
-  $('btn-maker-party').addEventListener('click', () => pick('party'));
+  // a birthday (start at the party, fetch the pizza) or a party (come from further off, bring drinks): each
+  // its own card, by its own link
+  form.dataset.kind = which;
+  const kind = () => which;
   const say = (text: string, bad = false) => {
     status.textContent = text;
     status.classList.toggle('error', bad);

@@ -64,9 +64,8 @@ export default async function steps(page, { size, out, note }) {
 /** The other way round: a party invitation, the guest starting further off and bringing drinks. */
 async function party(page, base, shot, note) {
   await page.goto('about:blank');
-  await page.goto(`${base}?einladen`);
+  await page.goto(`${base}?einladen=party`);
   await page.waitForSelector('#maker:not([hidden])');
-  await page.click('#btn-maker-party');
   await page.fill('#maker-from', 'Sam');
   await page.fill('#maker-plan', 'Grillen im Garten, ab 18 Uhr');
   await page.fill('#maker-address', ADDRESS);

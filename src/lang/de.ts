@@ -605,8 +605,6 @@ export const de: Texts = {
   partyInviteDone: (_from, plan, shop, time) =>
     `Du bist da, ${shop ? 'mit Getränken und Snacks' : 'mit der Pizza'}, ${time} nach dem Abholen.${plan ? ` Jetzt: ${plan}.` : ''} Viel Spaß! 🎉`,
   partyInviteArrive: (from) => `${from ? `${genitive(from)} Party` : 'Eine Party'}: Du bist eingeladen`,
-  makerKindBday: 'Geburtstag',
-  makerKindParty: 'Party',
   makerTitleParty: 'Partyeinladung',
   makerIntroParty: 'Wer den Link öffnet, startet ein Stück entfernt, holt auf dem Weg Getränke und Snacks und fährt zu deiner Party.',
   makerPlan: 'Was ist geplant?',

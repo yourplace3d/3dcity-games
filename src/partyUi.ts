@@ -22,6 +22,7 @@ import type { LngLat } from './geo/projection';
 import type { HomesUi } from './homesUi';
 import { isCoords } from './homesList';
 import { T } from './i18n';
+import { countPlay } from './linkCount';
 
 /** the occasion of a birthday invitation: "birthday party" in `OCCASIONS` */
 const BIRTHDAY = OCCASIONS.indexOf('birthday party');
@@ -306,6 +307,7 @@ export class PartyUi {
       invite: inv,
     };
     const lane = laneWords(door.walk, door.corner, host ? 'their' : 'the');
+    countPlay('invite', `${inv.kind}-opened`);
     if (party) this.host.card(T.partyInviteTitle(inv.from), T.partyInviteText(inv.from, inv.plan, spot.food === 'shop', !!spot.invented, lane.card, inv.bring ?? ''), T.letsGo, '', () => this.begin(p), T.invitation);
     else this.host.card(T.inviteTitle(inv.name), T.inviteText(inv.name, inv.from, !!spot.invented, lane.card), T.letsGo, '', () => this.begin(p), T.invitation);
     return true;
@@ -580,6 +582,8 @@ export class PartyUi {
     const them = s ? s.by || s.name || T.yourFriend : '';
     const d = s ? seconds - s.seconds : 0;
     const versus = !s?.seconds ? '' : T.partyVersus(d, them, gap(Math.abs(d)));
+    // counted: an invitation's delivery made, and of which kind; nothing about it
+    if (p.invite) countPlay('invite', `${p.invite.kind}-done`);
     if (p.invite?.kind === 'party') {
       text = T.partyInviteDone(p.invite.from, p.invite.plan, shop, t, p.invite.bring ?? '');
     } else if (p.invite) {

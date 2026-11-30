@@ -8,6 +8,7 @@
 import { linkHome } from './challenge';
 import { inviteLink } from './game/invite';
 import { findPlace } from './places';
+import { countPlay } from './linkCount';
 import { T } from './i18n';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -62,6 +63,8 @@ export function openMaker(which: 'bday' | 'party', close: () => void): void {
     );
     say(T.makerFound(found.where ?? found.name ?? `${found.at.lat.toFixed(5)}, ${found.at.lon.toFixed(5)}`));
     link.value = url;
+    // counted: that a link was made, and of which kind; nothing in it
+    countPlay('invite', `${kind()}-made`);
     $<HTMLAnchorElement>('maker-try').href = url;
     done.hidden = false;
   }

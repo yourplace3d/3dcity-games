@@ -16,6 +16,10 @@
  * gave. Not for "Where I am" (that is where the visitor is, which is never counted) and not for a
  * Where am I? round (a place they were not asked to pick).
  *
+ * Invitations (`count_play`, kind "invite", `game/invite.ts`): a link made on the card that makes one, a link
+ * opened, its delivery made, as "bday-made", "party-opened" and so on. Not the names, the plan, what is brought,
+ * the place or the link (the owner, 30 November 2026: "how many parties get thrown and wishes are sent").
+ *
  * What is sent is one word ("made", "opened" or "youtube") and that square, for example "53,10".
  * Not the link, not a name, not the street or the town. The tally is a number per day, word and
  * square. Nothing is kept in the player's browser for it, so a link opened twice is counted twice.
@@ -184,7 +188,7 @@ export function countVisit(query: URLSearchParams): void {
  * looking at the first card, and the rest left during the descent or sat there. (Until 29 November 2026
  * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.)
  */
-export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour', detail = ''): void {
+export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite', detail = ''): void {
   send(kind, detail);
 }
 

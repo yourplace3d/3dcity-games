@@ -58,4 +58,38 @@ export default async function steps(page, { size, out, note }) {
   await page.waitForTimeout(3000);
   note(`end: ${await page.textContent('#party-title')} · ${await page.textContent('#party-text')}`);
   await shot('5-end');
+  await party(page, base, shot, note);
+}
+
+/** The other way round: a party invitation, the guest starting further off and bringing drinks. */
+async function party(page, base, shot, note) {
+  await page.goto('about:blank');
+  await page.goto(`${base}?einladen`);
+  await page.waitForSelector('#maker:not([hidden])');
+  await page.click('#btn-maker-party');
+  await page.fill('#maker-from', 'Sam');
+  await page.fill('#maker-plan', 'Grillen im Garten, ab 18 Uhr');
+  await page.fill('#maker-address', ADDRESS);
+  await page.click('#btn-maker-make');
+  await page.waitForFunction(() => !document.getElementById('maker-done').hidden || document.getElementById('maker-status').classList.contains('error'), null, { timeout: 30000 });
+  const link = await page.inputValue('#maker-link');
+  note(`party maker: ${link}`);
+  await shot('6-party-maker');
+  if (!link) return;
+  await page.goto('about:blank');
+  await page.goto(link);
+  await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.getElementById('thin')?.hidden, null, { timeout: 120000 });
+  await page.evaluate(() => { if (!document.getElementById('thin')?.hidden) document.getElementById('btn-anyway')?.click(); });
+  await page.waitForFunction(() => !document.getElementById('mission').hidden, null, { timeout: 30000 });
+  await page.waitForTimeout(5000);
+  note(`party card: ${await page.textContent('#mission-title')} · ${await page.textContent('#mission-text')}`);
+  await shot('7-party-card');
+  await page.click('#btn-mission-yes');
+  await page.waitForTimeout(2500);
+  note(`party start: ${JSON.stringify(await page.evaluate(() => {
+    const g = window.game;
+    const d = (p) => { const [x, y] = g.world.proj.toLocal(p.lon, p.lat); return Math.round(Math.hypot(x - g.me.x, y - g.me.y)); };
+    return { toPickup: d(g.party.pick), toParty: d(g.party.door) };
+  }))}`);
+  await shot('8-party-start');
 }

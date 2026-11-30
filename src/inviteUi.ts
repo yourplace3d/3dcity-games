@@ -22,12 +22,25 @@ export function openMaker(close: () => void): void {
   let url = '';
   let busy = false;
   box.hidden = false;
+  // a birthday (start at the party, fetch the pizza) or a party (come from further off, bring drinks)
+  const kind = (): 'bday' | 'party' => (form.dataset.kind === 'party' ? 'party' : 'bday');
+  const pick = (k: 'bday' | 'party') => {
+    form.dataset.kind = k;
+    for (const [id, on] of [['btn-maker-bday', k === 'bday'], ['btn-maker-party', k === 'party']] as const) {
+      $(id).classList.toggle('on', on);
+      $(id).setAttribute('aria-pressed', String(on));
+    }
+    done.hidden = true;
+    say('');
+  };
+  $('btn-maker-bday').addEventListener('click', () => pick('bday'));
+  $('btn-maker-party').addEventListener('click', () => pick('party'));
   const say = (text: string, bad = false) => {
     status.textContent = text;
     status.classList.toggle('error', bad);
   };
   // a change after a link was made: the link no longer says what the card does
-  for (const id of ['maker-name', 'maker-from', 'maker-address']) $(id).addEventListener('input', () => (done.hidden = true));
+  for (const id of ['maker-name', 'maker-from', 'maker-plan', 'maker-address']) $(id).addEventListener('input', () => (done.hidden = true));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     void make();
@@ -50,7 +63,12 @@ export function openMaker(close: () => void): void {
       return;
     }
     (document.activeElement as HTMLElement | null)?.blur();
-    url = inviteLink(linkHome(location), { name: $<HTMLInputElement>('maker-name').value, from: $<HTMLInputElement>('maker-from').value }, found.at);
+    const party = kind() === 'party';
+    url = inviteLink(
+      linkHome(location),
+      { kind: kind(), name: party ? '' : $<HTMLInputElement>('maker-name').value, from: $<HTMLInputElement>('maker-from').value, plan: party ? $<HTMLInputElement>('maker-plan').value : '' },
+      found.at,
+    );
     say(T.makerFound(found.where ?? found.name ?? `${found.at.lat.toFixed(5)}, ${found.at.lon.toFixed(5)}`));
     link.value = url;
     $<HTMLAnchorElement>('maker-try').href = url;
@@ -59,7 +77,7 @@ export function openMaker(close: () => void): void {
   link.addEventListener('focus', () => link.select());
   $('btn-maker-share').addEventListener('click', async () => {
     if (!url) return;
-    const text = T.makerShareText($<HTMLInputElement>('maker-name').value.trim());
+    const text = kind() === 'party' ? T.makerShareTextParty($<HTMLInputElement>('maker-from').value.trim()) : T.makerShareText($<HTMLInputElement>('maker-name').value.trim());
     try {
       if (navigator.share) {
         await navigator.share({ text, url });
@@ -83,5 +101,5 @@ export function openMaker(close: () => void): void {
     box.hidden = true;
     close();
   });
-  setTimeout(() => $('maker-name').focus(), 50);
+  setTimeout(() => $(kind() === 'party' ? 'maker-from' : 'maker-name').focus(), 50);
 }

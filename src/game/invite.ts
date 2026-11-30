@@ -9,26 +9,38 @@
  * pizza is being fetched and brought, the car radio plays Happy Birthday (`HAPPY_BIRTHDAY`, played by
  * `Sound.song`). Nothing is paid and nothing is counted, as for any party link.
  *
+ * The other way round, a party invitation (the owner, 30 November): "the location and what's planned, and send
+ * it to friends". `?party=` carries what is planned (may be empty) and `from=` who invites; the place after `#`
+ * is the party. Whoever opens it starts a few hundred metres away, fetches drinks and snacks on the way, and
+ * brings them to the party; the card at the end says what is planned.
+ *
  * Such a link can be made without code: the address with `?einladen` (or `?invite`) shows a small card to
  * fill in (`inviteUi.ts`).
  */
 
 /** the longest name a link carries */
 const NAME_MAX = 20;
+/** the longest plan a link carries ("Grillen im Garten, ab 18 Uhr") */
+const PLAN_MAX = 80;
 
 export interface Invite {
-  /** whose birthday it is ('' for none given) */
+  /** a birthday (start at the party, fetch the pizza) or a party (come from further off, bring drinks) */
+  kind: 'bday' | 'party';
+  /** whose birthday it is ('' for none given; always '' for a party) */
   name: string;
   /** who invites ('' for none given) */
   from: string;
+  /** what is planned, for a party ('' for none given) */
+  plan: string;
 }
 
-const clean = (s: string | null) => Array.from((s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim()).slice(0, NAME_MAX).join('');
+const clean = (s: string | null, max = NAME_MAX) => Array.from((s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim();
 
 /** The invitation in a link's query, or null when there is none. */
 export function readInvite(q: URLSearchParams): Invite | null {
-  if (!q.has('bday')) return null;
-  return { name: clean(q.get('bday')), from: clean(q.get('from')) };
+  if (q.has('bday')) return { kind: 'bday', name: clean(q.get('bday')), from: clean(q.get('from')), plan: '' };
+  if (q.has('party')) return { kind: 'party', name: '', from: clean(q.get('from')), plan: clean(q.get('party'), PLAN_MAX) };
+  return null;
 }
 
 /** Whether the link asks for the card that makes an invitation. */
@@ -39,7 +51,8 @@ export function wantsMaker(q: URLSearchParams): boolean {
 /** The link to send: `base` is the game's address (no query, no `#`); `at` coordinates. */
 export function inviteLink(base: string, inv: Invite, at: { lat: number; lon: number }): string {
   const q = new URLSearchParams();
-  q.set('bday', clean(inv.name));
+  if (inv.kind === 'party') q.set('party', clean(inv.plan, PLAN_MAX));
+  else q.set('bday', clean(inv.name));
   if (clean(inv.from)) q.set('from', clean(inv.from));
   return `${base}?${q.toString()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`;
 }

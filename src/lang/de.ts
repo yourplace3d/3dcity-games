@@ -598,6 +598,20 @@ export const de: Texts = {
   makerCopied: 'Link kopiert.',
   makerShareText: (name) => `Du bist zu ${name ? genitive(name) : 'einer'} Geburtstagsparty eingeladen! Hol die Pizza ab:`,
   makerBack: 'Zum Spiel',
+  partyInviteWhere: (from) => (from ? `${genitive(from)} Party` : 'der Party'),
+  partyInviteTitle: (from) => (from ? `${genitive(from)} Party 🎉` : 'Eine Party 🎉'),
+  partyInviteText: (from, plan, shop, invented, lane) =>
+    `${from ? `${from} lädt dich zur Party ein!` : 'Du bist zu einer Party eingeladen!'}${plan ? ` Geplant: ${plan}.` : ''} Auf dem Weg dorthin: Hol ${shop ? 'Getränke und Snacks im Supermarkt' : 'die Pizza im Restaurant'}${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie zur Party, bevor ${shop ? 'die Getränke warm werden' : 'sie kalt wird'}. Ein Auto steht gleich neben dir.${lane}`,
+  partyInviteDone: (_from, plan, shop, time) =>
+    `Du bist da, ${shop ? 'mit Getränken und Snacks' : 'mit der Pizza'}, ${time} nach dem Abholen.${plan ? ` Jetzt: ${plan}.` : ''} Viel Spaß! 🎉`,
+  partyInviteArrive: (from) => `${from ? `${genitive(from)} Party` : 'Eine Party'}: Du bist eingeladen`,
+  makerKindBday: 'Geburtstag',
+  makerKindParty: 'Party',
+  makerTitleParty: 'Partyeinladung',
+  makerIntroParty: 'Wer den Link öffnet, startet ein Stück entfernt, holt auf dem Weg Getränke und Snacks und fährt zu deiner Party.',
+  makerPlan: 'Was ist geplant?',
+  makerPlanHint: 'z. B. Grillen im Garten, ab 18 Uhr',
+  makerShareTextParty: (from) => `${from ? `${from} lädt dich` : 'Du bist'} zu einer Party ${from ? 'ein' : 'eingeladen'}! Fahr hin:`,
   gapSeconds: (s) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- die Geschichte (story.ts, storyUi.ts, find.ts)

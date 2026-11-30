@@ -1758,6 +1758,25 @@ export class Game {
     this.toRoad(0, 60);
   }
 
+  /**
+   * The player, on foot, put at another place on a road, with the car they started beside parked next to them
+   * again: a guest who comes to a party from further off (`game/invite.ts`). Nothing happens while in a car.
+   */
+  moveStart(place: PathState): void {
+    const w = this.world;
+    if (!w || this.car) return;
+    const line = w.roads.lines[place.line];
+    const [cx, cy] = w.roads.lanePoint(place, line.w / 2 + 1);
+    const [hx, hy] = w.roads.heading(place);
+    const c = this.startCar;
+    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: cx, y: cy, th: Math.atan2(hy, hx), vx: 0, vy: 0 });
+    const [px, py] = this.standBeside(place);
+    this.me.x = px;
+    this.me.y = py;
+    this.me.vx = this.me.vy = 0;
+    this.cam = { ...this.cam, x: px, y: py };
+  }
+
   /** Where to stand next to a car parked at the kerb there: on the pavement, or in the road where a wall is in the way. */
   private standBeside(p: PathState): [number, number] {
     const w = this.world;

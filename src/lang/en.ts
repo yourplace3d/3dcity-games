@@ -591,6 +591,20 @@ export const en = {
   makerCopied: 'Link copied.',
   makerShareText: (name: string) => `You’re invited to ${name ? `${name}’s` : 'a'} birthday party! Fetch the pizza:`,
   makerBack: 'To the game',
+  partyInviteWhere: (from: string) => (from ? `${from}’s party` : 'the party'),
+  partyInviteTitle: (from: string) => (from ? `${from}’s party 🎉` : 'A party 🎉'),
+  partyInviteText: (from: string, plan: string, shop: boolean, invented: boolean, lane: string) =>
+    `${from ? `${from} invites you to a party!` : 'You are invited to a party!'}${plan ? ` What’s planned: ${plan}.` : ''} On your way there, fetch ${shop ? 'drinks and snacks from the supermarket' : 'the pizza from the restaurant'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring ${shop ? 'them' : 'it'} to the party before ${shop ? 'the drinks get warm' : 'it gets cold'}. A car is right beside you.${lane}`,
+  partyInviteDone: (_from: string, plan: string, shop: boolean, time: string) =>
+    `You made it, with ${shop ? 'the drinks and snacks' : 'the pizza'}, ${time} after the pickup.${plan ? ` Now: ${plan}.` : ''} Have fun! 🎉`,
+  partyInviteArrive: (from: string) => `${from ? `${from}’s party` : 'A party'}: you are invited`,
+  makerKindBday: 'Birthday',
+  makerKindParty: 'Party',
+  makerTitleParty: 'Party invitation',
+  makerIntroParty: 'Whoever opens the link starts a little way off, picks up drinks and snacks on the way, and drives to your party.',
+  makerPlan: 'What’s planned?',
+  makerPlanHint: 'e.g. barbecue in the garden, from 6 pm',
+  makerShareTextParty: (from: string) => `${from ? `${from} invites you` : 'You’re invited'} to a party! Drive over:`,
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)

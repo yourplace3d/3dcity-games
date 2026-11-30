@@ -427,8 +427,8 @@ export class World {
     }
     await breathe();
     // a building with no recorded height takes its neighbours', before tall ones are squashed
-    const heightCounts = localHeights(data.buildings);
-    const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height }));
+    const heightCounts = localHeights(data.buildings, data.heights, makeProjector(centre));
+    const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
     calmGround(grid, buildings, data.features.sea);
     // small water becomes basins with a rim, taken out of what is painted on the ground
@@ -479,7 +479,15 @@ export class World {
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
     const colours = localColours(data.colours, makeProjector(centre));
-    model.setBuildingTint((e, n, i) => colours.at(e, n, buildings[i]?.id));
+    // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
+    // number, and its outline as a whole; a guess is made for the whole building, from its own tile
+    model.setBuildingTint((e, n, b) => {
+      if (b.whole) {
+        const [x0, y0, x1, y1] = ringBounds(b.whole.outer);
+        return colours.at((x0 + x1) / 2, (y0 + y1) / 2, b.id, b.tile);
+      }
+      return colours.at(e, n, b.id, b.tile);
+    });
     (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;
     await breathe();

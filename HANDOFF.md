@@ -4,6 +4,161 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Houses keep their colour and height at a change of square: built (30 November 2026, late)
+
+- **Branch `claude/houses-color-shape-square-ccnjms`:** steps 1 to 4 of the plan below, one commit each, with the
+  test's numbers in each message. **No pull request, nothing merged, nothing live**: the owner's word comes first.
+  `tsc`, all 497 unit tests and `npm run build` pass. The windows are still as they were (left for later).
+- **What changed:**
+  1. The colour is asked for with the drawn building itself: `tintBuildings` hands the tint the spec the mesh was
+     built from, so there is no second list to drift (`World.load`: `colours.at(…, b.id, b.tile)`).
+  2. A recorded colour is shown as it is; what is handed on is the middle of its key's range; the weighted pick
+     walks the shades in key order (`localColours.ts`).
+  3. Colour and height are guessed from the building's own tile, all of it, for the whole building: `parseTiles`
+     tags every building, recorded colour and recorded height with its tile (`tileKey`), gathers the whole tile's
+     recorded heights, and keeps each building's outline as the tile has it (`whole`). Sizes and distances for a
+     guess are measured in the tile's own metres (`tileMetres`): a square's metres are scaled at its own middle,
+     0.01 % off in the square to the north, which changed the rounded area that seeds the height nudge.
+  4. Roofs that overlap at one height are stepped apart per whole building, in a fixed order (larger first, then
+     lower, then number), not per piece in the list's order (`roofTops`).
+- **The test, `main` → now**, buildings in both squares (whole and cut at an edge together):
+
+  | pair | colour differs | height differs |
+  |---|---|---|
+  | Dresden, east (463) | 315 → 0 | 12 → 0 |
+  | Dresden, north (856) | 539 → 1 | 48 → 3 |
+  | New York, east (2,332) | 2,169 → 0 | 13 → 0 |
+  | New York, north (2,141) | 1,839 → 0 | 13 → 1 |
+
+  By step, colour: 315/539/2,169/1,839 → 124/68/1,870/600 → 28/64/574/564 → 0/1/0/0. Whole buildings alone: 0
+  colour everywhere, height 2 in Dresden north, else 0. Checked on more places, whole buildings, `main` → now:
+  Paris colour 619 → 0 and 716 → 0, height 22 → 0 and 482 → 4; Oslo colour 424 → 0 and 316 → 0, height 14 → 3
+  and 99 → 1; Tokyo colour 1,250 → 0 and 651 → 0, height 119 → 17 and 249 → 43 (east, north).
+- **What is left, by cause:**
+  - *A roof step of 0.15 to 0.3 m* (Dresden north 2, Paris 4, Oslo 4, and some cut pieces): a building near or
+    across the square's edge whose box touches a neighbour that the other square doesn't draw at all (it lies
+    wholly outside it). Too little to see from above. A real overlap test of the outlines instead of their boxes
+    would end it.
+  - *A guessed height for a building across a tile edge that the square's edge also cuts* (Tokyo: the pieces of
+    two large buildings under one number, 1 to 2.3 m; Dresden north's one cut colour). Its outline as a whole is
+    then the joined piece the square shows. Tried and taken out again: joining its copies cut to each tile rather
+    than to the square (Tokyo north 43 → 24, east 17 → 17, Dresden's cut colour → 0, `parseTiles` 11 to 14 ms
+    slower). The tiles join many buildings under one number, so the union merges touching ones differently by
+    the tiles a square reads. The owner's memory idea (below) would cover this case.
+  - *Windows:* all still change (trial only, left for later; the fix is in cause 5 below).
+- **Tools for the next look:** `DUMP=1 OUT=dir node tools/square-change-test.mjs …` writes every building of both
+  squares; a building whose `height` (the spec) is the same in both but whose `top` differs was moved by
+  `roofTops`, else by a guess. #64 also changes `World.load`: a small conflict to expect where both meet.
+
+## For the next session: houses keep their colour and height at a change of square (30 November 2026, night)
+
+- **Branch `claude/houses-color-shape-square-ccnjms`, from `main` at `4a44f8f`.** On it: the comparison test
+  (`tools/square-change-test.mjs`), this entry, and since then the fix (the entry above). **No pull request,
+  nothing merged, nothing live.** The owner's word (30 November): build the fix in a clean session, on this branch;
+  no merge and nothing live without their word; **the windows are left for later**.
+- **Where it came from:** the owner played the preview of #64 (`claude/next-square-ahead`) on the iPad in New
+  York: "we still have glitches with the houses changing colors and sometimes shape". The first analysis is the
+  top entry of `HANDOFF.md` on that branch; where they differ, this entry is the later word (it was measured).
+
+### The test, and what it found on `main`
+
+- `npm run build && node tools/square-change-test.mjs` (Dresden's Altstadt and New York from the Empire State
+  Building by default; other places as `Name=lat,lon`). It builds a square and the squares east and north of it
+  with the game's own `World.load`, in the browser, on real tiles, and compares every building drawn in two of
+  them: colour, roof as drawn, and windows (the trial is switched on). **It reads `dist/`: build again after every
+  change**, or it measures the old code (this session tripped on that once).
+- **The tiles' number for a building is not one building's:** the tile builder joins buildings with the same
+  attributes (all at the default 5 m, say) into one feature with one number, 122 houses under one number in
+  Dresden. The test finds a building again by its number *and* where it stands, and counts a change only where
+  nothing at that spot in the other square looks as it did (rather too few than too many).
+- **Its check on itself:** the same square loaded twice must come out the same, and does (0); else it exits 1.
+- On `main`, of the buildings in both squares (whole ones and ones cut at an edge together):
+
+  | pair | in both | colour differs | height differs | cut at an edge |
+  |---|---|---|---|---|
+  | Dresden, east | 463 | 315 (68 %) | 12 | 30 |
+  | Dresden, north | 852 | 539 (63 %) | 48 | 44 |
+  | New York, east | 2,332 | 2,169 (93 %) | 13 | 144 |
+  | New York, north | 2,141 | 1,839 (86 %) | 13 | 112 |
+
+  Windows (trial only, `?try=windows`): every building's pattern changes.
+
+### Why, as measured
+
+1. **The colour is asked for with another building's number** (not in the first analysis; the biggest cause).
+   `World.load` (`src/game/world.ts`, the line with `model.setBuildingTint`) passes `buildings[i]?.id`:
+   `buildings` is the list *before* passages are cut (`carvePassagesInSteps`), the mesh is built from `shapes`,
+   the list after, where a building with a passage became several pieces (or none). From the first such building
+   on, every index points at another building. Tried in this session (`shapes[i]` instead, not committed):
+   Dresden east 315 → 124, north 539 → 68; New York north 1,839 → 600, east 2,169 → 1,870.
+2. **Near colours are one shade, and which one depends on the order they are read in** (`localColours.ts`, the
+   `key` of `shades`: the shade is `roof()` of the *first* recorded colour with that key). Each square reads other
+   tiles first, so even a building with its own recorded colour shifts a little: `#734832` came out `cb9687` in one
+   square and `cb9b87` in the next. 709 buildings in New York east.
+3. **The neighbours a guess is taken from, and "the square's own mix", come from the tiles the square fetched.**
+   Recorded colours are already read from the whole of each fetched tile, but the tiles differ from square to
+   square. Note: a margin in `tilesForSquare` alone changes nothing (measured): `parseTiles` reads only tiles that
+   touch the square. In New York east, after cause 1: some 500 neighbour picks, 280 from the square's mix, 200
+   that switched between the two.
+4. **Height** (fewer): mostly `localHeights`, which looks for neighbours only among the buildings cut to the
+   square, and nudges by the area of the cut piece (Dresden north 28 of 43). A few from roofs measured in the
+   elevation data (`removeRoofBumps`, per square's grid). In New York north all 9 came from `localHeights`; in New
+   York east all 9 from `roofTops`: overlapping roofs are stepped apart in the order of the list, which differs by
+   square.
+5. **Windows (for later):** `styleWindows` hashes the footprint's middle in the square's metres (`aFoot`), and the
+   shader counts bays from the square's middle (`vWinPos`). Both move with the square. A fix: hash the place on the
+   earth, count bays from the building's own middle (`pos - aFoot`).
+6. **Outlines cut at a square's edge** are whole in the next square. They lie 300 m or more from the player at a
+   change: not to be fixed now.
+
+### The plan, agreed with the owner
+
+Steps 1 to 4, in this order, with the test run after each (numbers into the commit):
+
+1. **The colour by the drawn piece's own number:** `shapes[i]` (or `model.specs[i]`), so the index can't drift
+   again. Unit test: a building cut by a passage before others doesn't change the others' colours.
+2. **Fixed shades:** a building with a recorded colour shows exactly that one; what is handed on to neighbours is
+   a fixed colour for the key (for instance the middle of its range), not the first one read. Unit test: the same
+   colours in another order give the same shades.
+3. **Guess from the building's own tile, not the square**, for colour and height. Every square that draws a
+   building has fetched the whole tile it stands in (a tile is some 1.5 to 1.9 km wide here), so the guess comes
+   out the same from all of them, with no extra tiles. Colours: neighbours from the own tile; "the square's own
+   mix" becomes the tile's. Heights: gather the recorded heights (middle, height, area) of every building in the
+   tile, as the colours are (`parseTiles` already turns every building of the tile into polygons before cutting
+   to the square), and nudge by the whole building, not the cut piece. The cost: near a tile's edge a building
+   sees neighbours on one side only, a seam that looks the same from every square. The alternative weighed: tiles
+   with 400 m of margin, smoother, but often 6 tiles a square instead of 4, up to 9 in Oslo (counted). Unit test: two
+   overlapping squares built from the same made-up tiles guess the same colour and height for a building in both.
+4. **Roofs stepped in a fixed order** (`roofTops`): by position or number, not by the list's order.
+
+**Then, only if whole buildings still change:** the owner's idea, a memory. A building keeps the colour and
+height it was first drawn with for the session, found again by number *and* place; not the outline (a cut
+building must become whole); set before the square is built, so walls and collisions match. Extend the test to
+drive from one square into the next to check it. Weighed with the owner: alone it would keep the wrong colours of
+cause 1, and make the look depend on the way you came (another visit, another device or a friend's link would
+differ), so it comes after the fix and not instead.
+
+**Done when:** the test shows 0 for whole buildings in all four pairs (what is left named, with its cause); `tsc`,
+all unit tests and `npm run build` pass. Then tell the owner the numbers before and after; nothing further without
+their word. #64 also changes `World.load` (building in steps that can be dropped): a small conflict to expect when
+both meet.
+
+### Seen in the owner's drive, not changed: the Holland Tunnel
+
+- **"The road drawn on the water"** is Pier 34: two narrow walkways out to the Holland Tunnel's New York river
+  ventilation building, which stands on a platform in the Hudson right over the tubes. Real, and on the map as such.
+- **"A tall building for sale"** is that tower: 40 m on the map, so "flats in an 11-storey building", and its
+  street is "Holland Tunnel", the nearest named street being the tunnel below it.
+- **The for-sale panel shows while you are in a tunnel:** it waits for a slow car near a lot and does not ask
+  whether the car is down (`homesUi.ts`, `game.speed() >= 1.2`).
+- **The tunnel itself:** a car steered exactly along each tube (simulated with `RoadNet` and `Tunnels` on the
+  real tiles) goes down at the portal and stays down, with no knock at the tower or at the seam between two tiles
+  mid-river. **Why the car slowed is not proven:** most likely the stutter of #64 building the next square ahead,
+  which starts about there (the change to the square west comes some 200 m past the tower); else the walls, if the
+  steering left the line.
+- To offer the owner later, not built: no homes in buildings on water or piers, no address from a tunnel, no
+  for-sale panel while down in a tunnel.
+
 ## Tunnels: a twin tunnel keeps the car down (29 November 2026, night)
 
 - **The bug, live since deploy run 101:** in a twin tunnel, one tube each way, the car was put up on the street

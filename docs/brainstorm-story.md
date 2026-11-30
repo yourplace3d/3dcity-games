@@ -1720,3 +1720,11 @@ in a preview. The owner: "Yes and yes".
 **Open:** the ice-cream van (a party delivery, decided), then the rally car, the getaway car and the racer;
 the delivery's pay of $215, $245 and $275 where every other pay is a round ten (raised by the garage's
 session, put to the owner, not answered).
+
+### Try links for the preview (30 November)
+
+The owner: "Give me a playable link for each car". A preview of a pull request takes `?try=round`,
+`?try=truck` or `?try=roadster` in its address (`TRY`, `GarageUi.tryLink`): once the game is free, the
+garage nearest the player is theirs for nothing, where they own none in that city, and that gem's mission
+begins there at once, whatever their driving skill, also where the gem was won before. Only in a preview and
+on a developer's machine; the live game takes no such link. `node tools/try-link-test.mjs` plays all three.

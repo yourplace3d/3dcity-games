@@ -39,6 +39,23 @@ import { serviceIcon } from './game/services';
 import { careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, special, type GemId, type SpecialId } from './game/specials';
 import type { World } from './game/world';
 import { money, T } from './i18n';
+import { isPreview } from './preview';
+
+/**
+ * A link to try one hidden gem at once (the owner, 30 November 2026: "Give me a playable link for each car"):
+ * `?try=round`, `?try=truck`, `?try=roadster`. Only in a preview of a pull request and on a developer's
+ * machine, never in the live game: there, a gem is opened by driving skill alone. Read once, as the page
+ * opens, before the address is tidied.
+ */
+const TRY: GemId | null = ((): GemId | null => {
+  try {
+    if (!isPreview() && !import.meta.env.DEV) return null;
+    const asked = (new URLSearchParams(location.search).get('try') ?? '').split(',');
+    return GEMS.find((g) => asked.includes(g.id))?.id ?? null;
+  } catch {
+    return null;
+  }
+})();
 
 /** how near its spot on the road, or its symbol, one has to stop for a garage's panel (m): as at a bank */
 const ROAD_M = 9;
@@ -173,6 +190,42 @@ export class GarageUi {
     this.arrive(dt);
     this.offering();
     this.look();
+    this.tryLink(dt);
+  }
+
+  /** the gem a try link asks for, until its mission has begun, and seconds until the next look */
+  private trying: GemId | null = TRY;
+  private tryT = 2;
+
+  /**
+   * A try link (`TRY`, previews only): once the game is free, the garage nearest the player is theirs for
+   * nothing, where they own none in this city, and the gem's mission begins there at once, whatever their
+   * driving skill, also where that gem was won before.
+   */
+  private tryLink(dt: number): void {
+    const id = this.trying;
+    if (!id) return;
+    this.tryT -= dt;
+    if (this.tryT > 0) return;
+    this.tryT = 1;
+    const { game } = this.host;
+    if (!this.world || this.host.quiet?.() || this.host.blocked?.() || game.held || !game.landed || game.job || game.party || game.find) return;
+    const [px, py] = game.pos();
+    const nearest = () => this.spots.filter((b) => b.line >= 0).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+    let spot = nearest();
+    if (!spot) return;
+    if (!ownAt(this.garage, spot.lat, spot.lon)) {
+      const r = buyGarage(this.garage, spot.lat, spot.lon, Date.now());
+      if (!r) return;
+      this.keep(r.garage);
+      this.place();
+      spot = nearest();
+      if (!spot) return;
+    }
+    if (this.garage.won.includes(id)) this.keep({ ...this.garage, won: this.garage.won.filter((w) => w !== id) });
+    if (this.startGem(spot, id)) this.trying = null;
+    // no room or no ring just now: said, and tried again a little later
+    else this.tryT = 5;
   }
 
   /** A new part of town: the garages' symbols, on the roof (or by the street, where one is made up) and on the maps. */
@@ -579,19 +632,24 @@ export class GarageUi {
    * town with its near misses done and not a dent. Passed, the car is theirs to bring back and park.
    */
   private tryGem(spot: Spot, id: GemId): void {
+    if (this.spotHere() !== spot || this.garage.won.includes(id) || !gemOpen(id, this.skillLevel())) return;
+    this.startGem(spot, id);
+  }
+
+  /** The gem stands by this garage with the player in it, and its mission is on. False where there is no room or no ring just now. */
+  private startGem(spot: Spot, id: GemId): boolean {
     const { game } = this.host;
     const g = gem(id);
-    if (this.spotHere() !== spot || this.garage.won.includes(id) || !gemOpen(id, this.skillLevel())) return;
     const stand = this.standFor(spot, g.len ?? SPECS[g.kind].len);
     if (!stand) {
       this.host.toast(T.garageNoRoom, 'info', 5000);
-      return;
+      return false;
     }
     const was = this.mine();
     const c = game.startCare({ kind: g.kind, colour: g.colour, top: g.top, acc: g.acc, dent: g.dent, len: g.len, look: g.look }, stand, g.way[0], g.way[1], 0, g.task);
     if (!c) {
       this.host.toast(T.careNone, 'info', 5000);
-      return;
+      return false;
     }
     if (was) this.fetch(was);
     this.caring = id;
@@ -599,6 +657,7 @@ export class GarageUi {
     this.shown = '';
     this.sure = 0;
     this.host.toast(T.gemStart(id, g.task.what, g.task.n), 'info', 10000);
+    return true;
   }
 
   private keep(g: Garage): void {

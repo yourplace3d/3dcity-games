@@ -598,6 +598,7 @@ export const de: Texts = {
   makerCopied: 'Link kopiert.',
   makerShareText: (name) => `Du bist zu ${name ? genitive(name) : 'einer'} Geburtstagsparty eingeladen! Hol die Pizza ab:`,
   makerBack: 'Zum Spiel',
+  inviteToRuns: 'Weiterspielen: drei Lieferungen',
   partyInviteWhere: (from) => (from ? `${genitive(from)} Party` : 'der Party'),
   partyInviteTitle: (from) => (from ? `${genitive(from)} Party 🎉` : 'Eine Party 🎉'),
   partyInviteText: (from, plan, shop, invented, lane) =>

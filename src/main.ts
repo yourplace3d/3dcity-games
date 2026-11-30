@@ -402,7 +402,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       controls.onCamera = () => setTurnView(!game!.turnView, true);
       game.showRoute = routeLine();
       (window as unknown as { game: Game }).game = game;
-      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver });
+      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
       homes = new HomesUi({
@@ -696,6 +696,15 @@ function runOver(): void {
   q.delete('c');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+}
+/** An invitation from a link is over: on into the game as usual, a run of three deliveries where it was. */
+function inviteToRuns(): void {
+  if (!game?.world) return;
+  inviteShown = null;
+  setMode('run');
+  openJobs(false);
+  game.newRun();
+  toast(T.newRunToast(RUN_JOBS), 'info');
 }
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {

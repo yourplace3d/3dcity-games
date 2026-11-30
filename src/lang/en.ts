@@ -591,6 +591,7 @@ export const en = {
   makerCopied: 'Link copied.',
   makerShareText: (name: string) => `You’re invited to ${name ? `${name}’s` : 'a'} birthday party! Fetch the pizza:`,
   makerBack: 'To the game',
+  inviteToRuns: 'Play on: a run of three deliveries',
   partyInviteWhere: (from: string) => (from ? `${from}’s party` : 'the party'),
   partyInviteTitle: (from: string) => (from ? `${from}’s party 🎉` : 'A party 🎉'),
   partyInviteText: (from: string, plan: string, shop: boolean, invented: boolean, lane: string) =>

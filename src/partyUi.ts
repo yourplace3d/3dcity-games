@@ -66,6 +66,8 @@ export interface PartyHost {
   save?: () => void;
   /** a party has started: whatever run was on is over */
   started?: () => void;
+  /** an invitation's end card closed: on into the game as usual, with a run of three */
+  playRuns?: () => void;
 }
 
 /** Where the food goes at a home: the door or the corner, the walk up a narrow lane, and whether the whole way could be seen. */
@@ -131,6 +133,8 @@ export class PartyUi {
   /** the way by road to the door of a party up a narrow lane, for saying where to leave the car */
   private doorField: { world: World; f: ReturnType<World['roads']['field']> } | null = null;
   private laneT = 0;
+  /** the end card closing goes on to a run of three: an invitation's, from a link */
+  private toRuns = false;
 
   constructor(private readonly host: PartyHost) {
     host.game.onPartyEnd = (end, seconds) => this.ended(end, seconds);
@@ -626,7 +630,9 @@ export class PartyUi {
     $('party-text').textContent = text;
     $('party-ask').textContent = guest ? T.partyAskGuest(them) : T.partyAskHost(p.occasion);
     $('btn-party-send').textContent = guest ? T.partySendGuest(them) : T.partySendHost;
-    $('btn-party-no').textContent = guest ? T.partyNoGuest : T.partyNoHost;
+    // an invitation from a link: from here on into the game as usual, a run of three
+    this.toRuns = !!p.invite && !!this.host.playRuns;
+    $('btn-party-no').textContent = this.toRuns ? T.inviteToRuns : guest ? T.partyNoGuest : T.partyNoHost;
     $<HTMLInputElement>('party-name').value = this.host.name();
     $('party-note').textContent = guest
       ? T.partyNoteGuest(p.invite ? p.host || T.yourFriend : them, p.occasion)
@@ -660,7 +666,7 @@ export class PartyUi {
     const after = f.own ? T.partyAfterHost : T.partyAfterGuest;
     // after one, the way out reads as the end of the list, not as a no
     $('btn-party-send').textContent = f.own ? T.partyAgainHost : T.partyAgainGuest;
-    $('btn-party-no').textContent = f.own ? T.partyDoneHost : T.keepDriving;
+    $('btn-party-no').textContent = this.toRuns ? T.inviteToRuns : f.own ? T.partyDoneHost : T.keepDriving;
     try {
       // a phone offers its own list of apps to send with
       if (document.body.classList.contains('touch') && navigator.share) {
@@ -681,5 +687,9 @@ export class PartyUi {
     this.host.cover(false);
     this.finished = null;
     this.host.closed?.();
+    if (this.toRuns) {
+      this.toRuns = false;
+      this.host.playRuns?.();
+    }
   }
 }

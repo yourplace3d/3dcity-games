@@ -1375,7 +1375,7 @@ function paint(h: Hud): void {
       const what = { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
       // the money on the line is the cash the job pays, which stops at a job's most: in a run a delivery
       // can be worth more to the score, and the line at the door says both
-      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay))}</b>`);
+      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
     }
   }
   $('hint').hidden = !h.hint;

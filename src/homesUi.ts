@@ -6,7 +6,8 @@
 
 import type { Game } from './game/game';
 import type { World } from './game/world';
-import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, type Home, type Homes, type Lot } from './game/homes';
+import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, upkeepShare, type Home, type Homes, type Lot } from './game/homes';
+import { drivingLevel } from './game/skill';
 import { FIXER_AFTER, FIXER_MIN, jobLines, loadReno, rentShare, storeReno, UNITS_MAX, UNITS_MIN, wantsJob, WORN, type Reno } from './game/renovation';
 import { homePlate, inPlate, loadSaved, payFrom, storeSaved, type Plate } from './game/bank';
 import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, remindGap, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
@@ -447,9 +448,21 @@ export class HomesUi {
 
   /** What a home pays on a day one comes back: the first home only the share that is repaired. */
   private rentOf(home: Home): number {
-    const rent = home === this.homes.homes[0] ? Math.round(home.rent * rentShare(this.reno)) : home.rent;
+    const base = Math.round(home.rent * this.upkeep());
+    const rent = home === this.homes.homes[0] ? Math.round(base * rentShare(this.reno)) : base;
     // a lower rent agreed in a dispute, for a week
     return (this.events?.lower?.[homeKey(home)] ?? -1) >= dayNumber(Date.now()) ? lowered(rent) : rent;
+  }
+
+  /** The share of rent kept after upkeep (`upkeepShare`): fewer homes and a higher driving level keep more. */
+  private upkeep(): number {
+    return upkeepShare(this.homes.homes.length, drivingLevel(this.host.game.skill?.save?.total ?? 0));
+  }
+
+  /** What upkeep takes from a day's rent: the rent before it, less the rent after. */
+  private repairsPerVisit(): number {
+    const share = this.upkeep();
+    return share >= 1 ? 0 : Math.round(this.rentPerVisit() * (1 / share - 1));
   }
 
   private rentPerVisit(): number {
@@ -982,7 +995,8 @@ export class HomesUi {
     // the homes that paid: those with nothing open
     const paying = this.homes.homes.length - this.events.open.filter((e) => this.homeOfEvent(e)).length;
     // worded when it is said: a city being guessed by then hides the street of a home
-    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '');
+    const repairs = got >= 1 ? this.repairsPerVisit() : 0;
+    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null);
     if (arriving) {
       // once the place's name has been read
       this.rentLine = text;
@@ -1666,6 +1680,8 @@ export class HomesUi {
     if (had) {
       had.kind = 'building';
       had.paid += price;
+      // the whole building is a new buy: it pays the rent of now, which is still more than the flat's old rent
+      delete had.old;
       had.rent = rentFor(had.paid);
     } else {
       const home: Home = { id: lot.id, lat: ll.lat, lon: ll.lon, kind: what, paid: price, rent: rentFor(price), street: lot.street, place: this.host.place(), at: Date.now() };

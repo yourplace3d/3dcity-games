@@ -406,8 +406,9 @@ export const en = {
     `You carry ${cash} in cash. If the police catch you, they take ${cost} of it, and a wreck costs a share too. Money in the bank is safe from fines, and it still pays for homes in ${place}. The arrow shows the nearest bank: stop beside it and pay in.`,
   showBank: 'Show me the bank',
   cashReminder: (cash: string, cost: string, arrow: boolean) => `You carry ${cash}. Caught by the police, you'd lose ${cost}: ${arrow ? 'the arrow shows the nearest bank' : 'a bank keeps it safe'}.`,
-  rentLine: (arriving: boolean, paying: number, got: string | null, waits: string) => {
-    const paid = got ? `${paying === 1 ? 'your home' : `your ${paying} homes`} paid you ${got} rent.${waits}` : waits.trim();
+  rentLine: (arriving: boolean, paying: number, got: string | null, waits: string, repairs: string | null = null) => {
+    const kept = repairs ? ` Repairs and upkeep took ${repairs}.` : '';
+    const paid = got ? `${paying === 1 ? 'your home' : `your ${paying} homes`} paid you ${got} rent.${kept}${waits}` : waits.trim();
     return arriving ? `Welcome back. ${got ? 'Today ' : ''}${paid}` : `A new day: ${paid}`;
   },
   seeHomes: (text: string, how: string) => `${text} ${how} to see your homes.`,

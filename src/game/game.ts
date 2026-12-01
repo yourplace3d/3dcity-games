@@ -39,7 +39,7 @@ import type { Ears, Sfx } from '../sound';
 import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { money, T } from '../i18n';
-import { loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
 /** cars down in a tunnel, seen through the ground above it */
@@ -441,6 +441,11 @@ export class Game {
   onSound: (what: Sfx, strength?: number) => void = () => undefined;
   /** driving skill (`skill.ts`): fed each frame while you drive; what it says goes to `onSkill` */
   readonly skill = new SkillTracker(loadSkill(), storeSkill);
+
+  /** The driving level that job pay goes by (`jobCash`): +10 % a level, up to level 10. */
+  payLevel(): number {
+    return drivingLevel(this.skill.save.total);
+  }
   /** a driving move, a chain banked or lost, a crash's cost; `at`: where the car is on the screen (-1 … 1) */
   onSkill: (e: SkillEvent, at: [number, number] | null) => void = () => undefined;
   /** a word to float up from a place in the picture (the pay at the ring); `at` on the screen (-1 … 1) */
@@ -2111,7 +2116,7 @@ export class Game {
         // fifth more for a car that took no harm. The cash is never more than a job's most; a run of
         // three counts the whole worth as its score, so that runs compare with those made before
         const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1);
-        const cash = jobCash(worth);
+        const cash = jobCash(worth, this.payLevel());
         this.cash += cash;
         this.delivered++;
         // a new dent on the car the load came on board in; a load moved to another car counts as dented
@@ -2792,7 +2797,7 @@ export class Game {
     this.job = null;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -2866,10 +2871,10 @@ export class Game {
       }
       return;
     }
-    this.cash += jobCash(j.pay);
+    this.cash += jobCash(j.pay, this.payLevel());
     this.delivered++;
     this.onSound('deliver');
-    this.arrived(x, y, `+${money(jobCash(j.pay))}`, false);
+    this.arrived(x, y, `+${money(jobCash(j.pay, this.payLevel()))}`, false);
     // handed over: the car is its owner's now, and you stand where it stood
     const [hx, hy] = [Math.cos(c.th), Math.sin(c.th)];
     this.remove(c);

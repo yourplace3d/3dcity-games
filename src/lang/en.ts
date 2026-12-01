@@ -420,7 +420,7 @@ export const en = {
   nOfYourHomes: (n: number, _c: Case = 'nom') => `${n} of your homes`,
   needsRenovatingTitle: (kind: Kind) => `Your ${kind} needs renovating`,
   needsRenovatingText: (home: string, rent: string, over: boolean) =>
-    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': once your run is over, their rings flash green'}. Deliver it to the building, and the rent that waited is yours.`,
+    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green now, and a job from one ends your run of three'}. Deliver it to the building, and the rent that waited is yours.`,
   /** the lines as a package for the first-home mission is picked up: `n` the flat it repairs, of `units` */
   repairLines: (stage: 'flat' | 'rest' | 'paint', n: number, units: number): Record<'plain' | 'supply' | 'rush' | 'clean', string> => {
     if (stage === 'paint') {
@@ -800,7 +800,7 @@ export const en = {
   talkTitle: 'Your tenants want to talk',
   insistAll: 'Insist on all of it',
   acceptPart: 'Accept part of it',
-  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'once your run is over, their rings flash green'),
+  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green, and a job from one ends your run of three'),
   choseInsist: (when: string, fit: boolean) => `You insist on all of it. The part comes from a fire station, on a rush job: ${when}.${fit ? ' It’s what they need most: a little more time on the clock.' : ''}`,
   choseAccept: (flat: boolean, when: string, fit: boolean) => `You accept part of it. What the ${flat ? 'flat' : 'house'} needs comes from a fuel station, on a supply run: ${when}.${fit ? ' It’s what they need most: a lighter load.' : ''}`,
   courtDone: (names: string, home: string, bill: string, how: 'rent' | 'both' | 'money', unpaid: string | null) =>
@@ -838,6 +838,9 @@ export const en = {
   /** on a run of three, above the garage's jobs; and said as one is taken */
   garageEndsRun: 'A job from here ends your run of three.',
   garageRunOff: 'Your run of three is off: the garage’s job comes first.',
+  /** a home waits for a station's package while a run of three is on: its card, and said as one is taken */
+  missionEndsRun: 'Taking it ends your run of three.',
+  missionRunOff: 'Your run of three is off: your home comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>

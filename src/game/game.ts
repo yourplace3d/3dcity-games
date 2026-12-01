@@ -500,7 +500,7 @@ export class Game {
    * A station's job is offered on a card before it is taken (the owner, 23 November): `special` is the
    * line of a mission's package, when it goes to one. Without it, a package is taken by driving onto it.
    */
-  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void) => void) | null = null;
+  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void, endsRun?: boolean) => void) | null = null;
   /** the stations' packages the player said no to, each until they drive off */
   private declined = new Set<Marker>();
   /** the station spot where moving a package there found no way, so it is not tried again while there */
@@ -2199,7 +2199,8 @@ export class Game {
     // a run is three plain packages from street corners near you, the same game for everyone, so
     // that runs compare
     if (!this.run.over) {
-      if (this.pickups.length < 3) {
+      this.missionStations(dt);
+      if (this.pickups.filter((m) => !m.kind).length < 3) {
         const p = w.roads.randomPlace('traffic', px, py, 90, 520);
         if (p) {
           const [x, y] = w.roads.point(p.line, p.s);
@@ -2264,6 +2265,57 @@ export class Game {
     }
   }
 
+  /**
+   * On a run of three, while a home waits for a station's package (`missionInRun`): a ring at the nearest
+   * station of each kind it takes, flashing green, as in open play. Taking its job ends the run (`offerJob`).
+   * The owner, 1 December 2026: "it says it will blink where you need to go but I never reached it": on a
+   * run, the tenants' part (and every package for a home) waited at the stations with no ring at all.
+   */
+  private missionStations(dt: number): void {
+    const w = this.world;
+    const on = this.missionInRun();
+    // the mission is done, or no longer here: its rings go, the run's own packages stay
+    if (!on) {
+      for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
+      return;
+    }
+    this.offerT -= dt;
+    if (this.offerT > 0) return;
+    this.offerT = 0.6;
+    const [px, py] = this.pos();
+    for (const kind of ['fuel', 'fire', 'police'] as const) {
+      const job = JOB_OF[kind];
+      const want = !this.special!.kinds || this.special!.kinds.includes(job);
+      const i = this.pickups.findIndex((m) => m.kind === job);
+      if (!want) {
+        if (i >= 0) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
+        continue;
+      }
+      if (i >= 0) continue;
+      const near: Array<{ d: number; p: PathState }> = [];
+      for (const st of w.services) {
+        if (st.kind !== kind) continue;
+        const n = w.roads.nearest(st.x, st.y, 150, 'traffic');
+        if (!n) continue;
+        const [x, y] = w.roads.point(n.line, n.s);
+        const d = Math.hypot(x - px, y - py);
+        if (d < 1000) near.push({ d, p: { line: n.line, s: n.s, dir: 1 } });
+      }
+      near.sort((a, b) => a.d - b.d);
+      let m: Marker | null = null;
+      for (const c of near.slice(0, 4)) if ((m = this.pickupAt(c.p, job))) break;
+      if (m) this.pickups.push(m);
+    }
+  }
+
+  /**
+   * Whether a run of three is on while a home waits for a station's package that can be taken here: the
+   * stations' rings flash green on the run too. Not on a run a friend sent, which compares only as it was.
+   */
+  private missionInRun(): boolean {
+    return !this.run.over && !this.set && !this.party && !this.find && !!this.onOffer && !this.auto && this.specialHere();
+  }
+
   /** The party's food on board: to the door, on its clock. */
   private takeParty(m: Marker): void {
     const p = this.party!;
@@ -2299,7 +2351,7 @@ export class Game {
 
   /** Whether a package is a station's job, which is offered on a card before it is taken. */
   private asks(m: Marker): boolean {
-    return !!m.kind && this.run.over && !!this.onOffer && !this.auto;
+    return !!m.kind && (this.run.over || this.missionInRun()) && !!this.onOffer && !this.auto;
   }
 
   /** Whether the player is at the station whose package this is: parked by its symbol, set back from the road. */
@@ -2319,7 +2371,12 @@ export class Game {
     // the mission's package goes to its place only when that is in the part of town loaded now (`take`)
     const sp = this.special && (!this.special.kinds || this.special.kinds.includes(kind)) ? this.special : null;
     const there = sp && (this.inSquare(sp.at) || !!this.doorOf(sp));
-    this.onOffer!(kind, there ? sp!.say[kind] : null, (yes) => {
+    // on a run, only the mission's packages have rings at the stations: taking one ends the run
+    const endsRun = !this.run.over;
+    this.onOffer!(
+      kind,
+      there ? sp!.say[kind] : null,
+      (yes) => {
       if (!yes) {
         // no to one is no to every station's package here, until the player drives off
         const [px, py] = this.pos();
@@ -2327,6 +2384,13 @@ export class Game {
         return;
       }
       if (this.job || !this.pickups.includes(m)) return;
+      if (endsRun && !this.run.over) {
+        // the run is off, as for a garage's job; this station's package is kept for the mission
+        this.openPlay();
+        this.scene.add(m.mesh);
+        this.pickups.push(m);
+        this.onToast(T.missionRunOff, 'info');
+      }
       if (!this.take(m)) {
         this.onToast(T.noDropOff, 'bad');
         return;
@@ -2334,7 +2398,9 @@ export class Game {
       this.declined.delete(m);
       // `take` has set the job
       if (there && !(this.job as Job | null)?.special) this.onToast(T.noRoadHome, 'info');
-    });
+      },
+      endsRun,
+    );
   }
 
   /** A package taken: the job it brings, to a drop-off the roads lead to. False when none was found. */
@@ -2977,7 +3043,7 @@ export class Game {
       this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
     }
     // a home waits for a package from a station: those rings flash green, the colour of homes
-    const blink = (this.flash = this.specialHere() && this.run.over && !this.job && Math.sin(this.clock * 7) < -0.35);
+    const blink = (this.flash = this.specialHere() && (this.run.over || this.missionInRun()) && !this.job && Math.sin(this.clock * 7) < -0.35);
     for (const m of [...this.pickups, ...(this.job ? [this.job.to] : []), ...(this.findRing ? [this.findRing] : []), ...(this.findDrop ? [this.findDrop] : [])]) {
       const [x, y] = this.local(m);
       const inside = Math.abs(x) < this.world.half && Math.abs(y) < this.world.half;

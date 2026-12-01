@@ -212,7 +212,7 @@ describe("a station's job on a card", () => {
     pickups.splice(0);
     pickups.push({ at: { lon: 0, lat: 0 }, mesh: new Group(), kind: 'rush' });
     const answers: Array<(yes: boolean) => void> = [];
-    const offer = vi.fn((_kind: string, _special: string | null, answer: (yes: boolean) => void) => void answers.push(answer));
+    const offer = vi.fn((_kind: string, _special: string | null, answer: (yes: boolean) => void, _endsRun?: boolean) => void answers.push(answer));
     g.onOffer = offer;
     // the player has got going since the start
     (g as unknown as { moved: boolean }).moved = true;
@@ -278,6 +278,46 @@ describe("a station's job on a card", () => {
     jobs();
     expect(offer).not.toHaveBeenCalled();
     expect(g.job?.kind).toBe('rush');
+  });
+
+  /** on a run of three, with the station's ring put back after the run cleared the packages */
+  function onRun(g: Game) {
+    g.newRun();
+    const { pickups } = g as unknown as { pickups: Pickup[] };
+    pickups.push({ at: { lon: 0, lat: 0 }, mesh: new Group(), kind: 'rush' });
+    (g as unknown as { moved: boolean }).moved = true;
+  }
+
+  it("on a run of three, a home waiting for a station's package is asked for there, and taking it ends the run", async () => {
+    // the owner, 1 December 2026: on a run the tenants' part had no ring to go to
+    const { g, offer, answers, jobs } = await atStation();
+    onRun(g);
+    g.special = { at: { lon: 0, lat: 0 }, say: { plain: '', supply: '', rush: 'The part for the boiler', clean: '' }, kinds: ['rush'] };
+    jobs();
+    expect(offer).toHaveBeenCalledOnce();
+    expect(offer.mock.calls[0][3]).toBe(true);
+    expect(g.run.over).toBe(false);
+    answers[0](true);
+    expect(g.run.over).toBe(true);
+    expect(g.job?.kind).toBe('rush');
+  });
+
+  it('"Not now" on a run keeps the run', async () => {
+    const { g, answers, jobs } = await atStation();
+    onRun(g);
+    g.special = { at: { lon: 0, lat: 0 }, say: { plain: '', supply: '', rush: 'The part', clean: '' }, kinds: ['rush'] };
+    jobs();
+    answers[0](false);
+    expect(g.run.over).toBe(false);
+    expect(g.job).toBeNull();
+  });
+
+  it('on a run of three with no home waiting, a station has no job and no ring', async () => {
+    const { g, offer, jobs } = await atStation();
+    onRun(g);
+    jobs();
+    expect(offer).not.toHaveBeenCalled();
+    expect((g as unknown as { pickups: Pickup[] }).pickups.some((m) => m.kind)).toBe(false);
   });
 });
 

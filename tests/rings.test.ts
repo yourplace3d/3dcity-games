@@ -163,7 +163,7 @@ describe('the rings in the game', () => {
     g.me.y = m.at.lat;
     inside.jobs(0.1);
     expect(g.job?.to).toBe(m.plan!.to);
-    expect(jobCash(g.job!.pay)).toBe(m.plan!.pay);
+    expect(jobCash(g.job!.pay, g.payLevel())).toBe(m.plan!.pay);
     expect(g.scene.children).toContain(g.job!.to.mesh);
   });
 

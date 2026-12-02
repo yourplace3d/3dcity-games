@@ -15,8 +15,8 @@ lives.
   ten minutes of play to own the first flat, with the trophy "Moved in fast" (`game/moveIn.ts`, the line `#movein`).
   Tests: `tests/cargo.test.ts`, `tests/moveIn.test.ts`, two in `tests/rings.test.ts`; in a browser
   `tools/takeaways-test.mjs` (stand-in map, desktop and phone, English and German) and `tools/preview-steps.mjs`.
-- **With #67 (money plan, open):** it gives `jobCash` a driving level. Once both are in, `plan()` in `game.ts`
-  should pass `this.payLevel()` too, or the pay over a ring is the level-1 amount. No lines of the two overlap.
+- **With #67 (money plan, merged):** `jobCash` takes the driving level; `plan()` passes `this.payLevel()`, so the
+  pay over a ring is the level's pay (the job's line and the drop-off pay the same).
 - **To tune from play:** `MOVE_IN_S` (600 s, a guess: a run of three and the walk to the flat), and how often a
   drop-off is a shop rather than a sight (`dropFrom`: the first three tries, a sight 40 % of the first).
 

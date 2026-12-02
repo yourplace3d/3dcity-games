@@ -2502,7 +2502,8 @@ export class Game {
     // put up only once the package is taken
     this.scene.remove(d.marker.mesh);
     const pay = this.terms(kind, d.metres, pace)[1];
-    return { to: d.marker, metres: d.metres, pay: jobCash(this.run.over ? openPay(kind, pay) : pay), in: this.world };
+    // at the driving level that job pay goes by now (`payLevel`)
+    return { to: d.marker, metres: d.metres, pay: jobCash(this.run.over ? openPay(kind, pay) : pay, this.payLevel()), in: this.world };
   }
 
   /**

@@ -2,7 +2,7 @@
 // three spots in Rio de Janeiro, before (`?try=plainland`, the ground as it was) and after, each at street
 // level and from high up as at the end of a run. On a tablet only. Never fails the check.
 const SPOTS = [
-  ['urca', -22.9486, -43.1565], // Sugarloaf and Urca hill: bare rock, cliffs, sea
+  ['urca', -22.9445, -43.1655], // the streets of Urca under Sugarloaf and Urca hill: bare rock, cliffs, sea
   ['copacabana', -22.9711, -43.1863], // the beach, dense town, the hills behind
   ['corcovado', -22.9519, -43.2105], // Tijuca forest on steep slopes
 ];

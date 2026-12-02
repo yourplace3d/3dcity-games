@@ -24,7 +24,7 @@ export const CLIFF_FROM = 40;
 export const CLIFF_FULL = 55;
 /** How strongly a bare slope covers the green or fields beneath (0–1). */
 const SLOPE_ALPHA = 0.7;
-const CLIFF_ALPHA = 0.85;
+const CLIFF_ALPHA = 0.75;
 /** Snow fades in over this many metres either side of the snow line. */
 const SNOW_BAND_M = 150;
 

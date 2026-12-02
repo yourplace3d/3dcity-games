@@ -93,7 +93,7 @@ Object.assign(PALETTE, {
   civic: '#e0d6b8',
   quarry: '#cbbfa8',
   slope: '#a3a39e',
-  cliff: '#75736f',
+  cliff: '#938d84',
   snow: '#f7f9fb',
 });
 

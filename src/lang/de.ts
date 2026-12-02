@@ -922,8 +922,9 @@ export const de: Texts = {
   skillHow: 'Du verdienst es beim Fahren: Zieh mit Tempo knapp an fahrendem Verkehr vorbei oder drifte durch eine Kurve (Leertaste, oder auf dem Touchscreen in einer scharfen Kurve die Bremse halten). Manöver kurz nacheinander bauen eine Combo auf, die multipliziert. Ein Unfall kostet die Combo und ein paar Punkte, aber nie eine Stufe. Es gibt 30 Stufen, jede dauert länger als die davor, und Stufen schalten später neue Fahrzeuge und versteckte Orte frei.',
   cameraNorth: 'Kamera: Norden oben',
   cameraTurns: 'Kamera: dreht mit dem Auto',
-  cameraTitle: 'Nur mit Tasten. Mit dem Touch-Stick bleibt Norden oben. C schaltet um, während du fährst.',
+  cameraTitle: 'C schaltet um, während du fährst. Auf einem Touchscreen mit drehender Kamera: Stick zur Seite halten, um dorthin zu lenken.',
   cameraTurnsToast: 'Die Kamera dreht mit dem Auto (C schaltet zurück)',
+  cameraTurnsToastTouch: 'Die Kamera dreht mit dem Auto (☰ schaltet zurück)',
   cameraNorthToast: 'Die Kamera hält Norden oben',
 
   // ---------------------------------------------------------------- Trophäen (trophies.ts)

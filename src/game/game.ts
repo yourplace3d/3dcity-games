@@ -27,6 +27,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { turnSigns } from './upright';
 import type { Pt } from '../geo/polygon';
 import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind, type CarLook } from './cars';
@@ -466,14 +467,12 @@ export class Game {
   onPop: (text: string, at: [number, number]) => void = () => undefined;
   /**
    * The camera turns with the car, so the car's nose points up the screen (the player's switch, off by
-   * default). Only for keys: with the touch stick you point where to go on the screen, so the view stays
-   * north up while the stick is used.
+   * default, kept apart for keys and for a touch screen by `src/main.ts`). With the touch stick and a
+   * turning view, the stick points where to go on the turned screen: held to one side it steers that way.
    */
   turnView = false;
   /** which way is up the screen (radians, east 0, north π/2) */
   private yaw = Math.PI / 2;
-  /** the stick was used in the last frame */
-  private stickNow = false;
   /** real seconds left of the slow moment after a run's last delivery */
   private slowT = 0;
   /** the car you drive was wrecked or went into water: one crash for the skill, however long it lasts */
@@ -3025,7 +3024,6 @@ export class Game {
     // the moment after a run's last delivery goes by slowly
     const dt = this.slowT > 0 ? real * SLOW : real;
     this.slowT = Math.max(0, this.slowT - real);
-    this.stickNow = input0.stick;
     const input = this.turned(input0);
     if (this.held) {
       if (this.render) this.renderer.render(this.scene, this.camera);
@@ -3277,9 +3275,10 @@ export class Game {
       this.ghost.position.set(px, w.groundY(px, py) + 0.3, -py);
       this.ghost.rotation.y = c ? c.th : this.me.th;
     }
-    // which way is up the screen: north, or the car's nose when the view turns with it (keys only)
-    const up = this.turnView && !this.stickNow && !this.rising ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
+    // which way is up the screen: north, or the car's nose when the view turns with it
+    const up = this.turnView && !this.rising ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
     this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
+    turnSigns(this.yaw);
     // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
     const follow: Shot = { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
     const s = this.director?.(dt, follow) ?? follow;

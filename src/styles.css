@@ -166,11 +166,14 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 #minimap { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); width: 176px; height: 176px; border-radius: 16px; border: 2px solid rgba(255, 255, 255, 0.28); background: #20242a; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); pointer-events: auto; cursor: pointer; }
 /* the big map: the whole loaded square, over the game while it waits */
 #bigmap { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(10, 12, 15, 0.55); padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
-#bigmap-card { position: static; display: grid; gap: 10px; padding: 12px; --side: min(calc(100vw - 48px), calc(100vh - 190px), 720px); width: calc(var(--side) + 26px); box-sizing: border-box; }
+/* the key scrolls inside the card, so the map and the buttons always fit on the screen (the key grew past it on an iPad, 2 December) */
+#bigmap { --vh: 100vh; }
+@supports (height: 100dvh) { #bigmap { --vh: 100dvh; } }
+#bigmap-card { position: static; display: grid; gap: 10px; padding: 12px; --side: min(calc(100vw - 48px), calc(var(--vh) - 300px), 720px); width: calc(var(--side) + 26px); box-sizing: border-box; max-height: 100%; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
 #bigmap-top { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; justify-content: space-between; }
 #bigmap-top small { color: var(--dim); font-size: 12px; }
 #bigmap-canvas { width: var(--side); height: var(--side); border-radius: 10px; background: #20242a; cursor: pointer; display: block; }
-#bigmap-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--dim); }
+#bigmap-key { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 14px; font-size: 13px; color: var(--dim); min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 #bigmap-key span { display: inline-flex; align-items: center; gap: 6px; }
 #bigmap-key .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; }
 #bigmap-key .dot.me { background: #fff; border: 0; }
@@ -191,9 +194,9 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 @media (max-width: 420px) {
   #bigmap-buttons button { font-size: 14px; }
 }
-/* a phone held sideways: the map on the left as tall as the screen, the rest beside it */
-@media (max-height: 520px) and (orientation: landscape) {
-  #bigmap-card { --side: min(calc(100vh - 46px), calc(100vw - 250px)); width: auto; grid-template-columns: var(--side) minmax(150px, 190px); grid-template-rows: auto 1fr auto; grid-template-areas: 'map top' 'map key' 'map buttons'; }
+/* a screen held sideways (a phone or an iPad): the map on the left as tall as the screen, the rest beside it */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
+  #bigmap-card { --side: min(calc(var(--vh) - 46px), calc(100vw - 270px), 900px); width: auto; grid-template-columns: var(--side) minmax(150px, 210px); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'map top' 'map key' 'map buttons'; }
   #bigmap-canvas { grid-area: map; }
   #bigmap-top { grid-area: top; display: grid; }
   #bigmap-key { grid-area: key; display: grid; align-content: start; }
@@ -631,7 +634,6 @@ body.touch .pop { font-size: 20px; }
 body.touch .pop.cash { font-size: 26px; }
 @keyframes pop { 0% { opacity: 0; translate: -50% 0; scale: 0.7; } 12% { opacity: 1; scale: 1.1; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -60px; } }
 #btn-camera { display: block; margin: 10px 0 2px; }
-body.touch #btn-camera { display: none; }
 .skill-card { border: 1px solid rgba(255, 179, 71, 0.45); border-radius: 12px; padding: 10px 12px; margin: 2px 0 12px; background: rgba(255, 179, 71, 0.07); }
 .skill-card b { color: #ffb347; }
 .skill-card .meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin: 7px 0 5px; }

@@ -9,6 +9,7 @@
  */
 
 import { BoxGeometry, CanvasTexture, CircleGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { upright } from './upright';
 
 /** the stairwell on the ground: width and length (m) */
 const WELL_W = 3.4;
@@ -103,7 +104,7 @@ export function subwayEntrances(spots: EntranceSpot[], letter: 'U' | 'M'): Group
   wellMat ??= new MeshBasicMaterial({ map: stairsTexture() });
   let signMat = signMats.get(letter);
   if (!signMat) {
-    const map = new CanvasTexture(subwayIcon(letter));
+    const map = upright(new CanvasTexture(subwayIcon(letter)));
     map.colorSpace = SRGBColorSpace;
     signMats.set(letter, (signMat = new MeshBasicMaterial({ map, transparent: true, side: DoubleSide })));
   }

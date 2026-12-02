@@ -4,6 +4,7 @@
  */
 
 import { CanvasTexture, CircleGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
+import { upright } from './upright';
 import { pointInRing, ringBounds, type Polygon } from '../geo/polygon';
 import { makeProjector, type LngLat, type Projector } from '../geo/projection';
 import { loadHeightGrid, sampleGrid } from '../geo/terrain';
@@ -270,7 +271,7 @@ function serviceSign(s: Service, groundY: (x: number, y: number) => number, surf
   const key = s.kind + !!s.invented;
   let mat = serviceMats.get(key);
   if (!mat) {
-    const map = new CanvasTexture(serviceIcon(s.kind, !!s.invented));
+    const map = upright(new CanvasTexture(serviceIcon(s.kind, !!s.invented)));
     map.colorSpace = SRGBColorSpace;
     serviceMats.set(key, (mat = new MeshBasicMaterial({ map, transparent: true, side: DoubleSide })));
   }
@@ -379,7 +380,7 @@ export class World {
   mark(icon: HTMLCanvasElement, x: number, y: number): { remove: () => void } {
     let mat = markMats.get(icon);
     if (!mat) {
-      const map = new CanvasTexture(icon);
+      const map = upright(new CanvasTexture(icon));
       map.colorSpace = SRGBColorSpace;
       markMats.set(icon, (mat = new MeshBasicMaterial({ map, transparent: true, side: DoubleSide })));
     }

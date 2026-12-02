@@ -3,6 +3,9 @@
  * the touch stick, step the game, draw, and keep the numbers on screen up to date.
  */
 
+// first: a state the developer console asked for is put in place before anything reads the store
+import { devOn } from './devEarly';
+
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
@@ -2115,6 +2118,8 @@ if (!BAKED && savingTrial) {
   if (savingOn() || loadHomes().homes.length) openSaving();
 }
 markPreview();
+// the developer console, for testing and filming: only with `?dev` in the address (kept in this browser)
+if (devOn()) void import('./devConsole').then((m) => m.startDevConsole());
 // a player who owns homes sees so on the start screen
 homesButtons();
 

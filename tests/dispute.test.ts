@@ -1,8 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { after, answer, choiceText, CLOCK_FITS, courtBill, disputeCandidates, DISPUTE_AFTER_DAYS, DISPUTE_GAP_DAYS, fits, kindsFor, LIGHT_LOAD, lowered, note, officerOrder, pickMood, pickupLines, replaceCost, storyLine, tenantsOf, TENANTS } from '../src/game/dispute';
 import { homeKey, readEvents, thanks, type Events, type HomeEvent } from '../src/game/events';
 import { HomesUi } from '../src/homesUi';
 import type { Home } from '../src/game/homes';
+
+// these play the events at homes; upkeep (the share of rent kept as homes add up) has its own tests in homes.test.ts
+beforeEach(() => {
+  vi.spyOn(HomesUi.prototype as unknown as { upkeep: () => number }, 'upkeep').mockReturnValue(1);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();

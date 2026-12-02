@@ -1,7 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventDue, FIRST_DAY_S, homeKey, readEvents, renovationCandidates, RENOVATE_AFTER_DAYS, thanks, type EventNow, type Events } from '../src/game/events';
 import { HomesUi } from '../src/homesUi';
 import type { Home } from '../src/game/homes';
+
+// these play the events at homes; upkeep (the share of rent kept as homes add up) has its own tests in homes.test.ts
+beforeEach(() => {
+  vi.spyOn(HomesUi.prototype as unknown as { upkeep: () => number }, 'upkeep').mockReturnValue(1);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();

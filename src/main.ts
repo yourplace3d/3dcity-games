@@ -433,6 +433,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
+        paidIn: () => story?.paidIn(),
         people: {
           note: (who, from, text, strip) => story?.note(who, from, text, strip),
           record: (text) => story?.record(text),

@@ -655,6 +655,8 @@ export const en = {
   goal3Cash: (min: string) => `Buy a worn-down flat. One is offered once you carry ${min}: a delivery or two more.`,
   goal3Run: 'Buy a worn-down flat. Finish your run, and the game shows you where.',
   goal3Next: 'Buy a worn-down flat. After your next delivery, the game shows you where.',
+  goal3More: 'Buy another home: stop beside a building that is for sale.',
+  goal7More: 'Buy another whole building: stop beside one to see its price.',
   goal4: (town: string) => `Keep your cash safe from fines: pay it in at a bank in ${town}.`,
   goal5Done: 'Done: they all know you now.',
   goal5Away: (stations: string) => `Do a job at ${stations}: they count wherever you are.`,
@@ -766,9 +768,14 @@ export const en = {
   stateDone: 'Done',
   stateNow: 'Now',
   stateComing: 'Coming',
+  stateUnplayed: 'Not played',
+  playNow: 'Play now',
+  playAgain: 'Play again',
+  /** the card of a chapter picked on the Story tab: what it asks, and that the open one comes back */
+  pickText: (goal: string, back: string) => `${goal}${back ? ` Then you go on with ${back}.` : ''}`,
   storySoFar: 'The story so far',
   messages: 'Messages',
-  storyFoot: 'One new chapter on each new day you play. Nothing is lost on a day you miss: the chapter waits.',
+  storyFoot: 'One new chapter on each new day you play. Nothing is lost on a day you miss: the chapter waits. Tap a chapter you have reached to play it, or to play it again.',
 
   // ---------------------------------------------------------------- the tenants' dispute (dispute.ts, homesUi.ts)
   tenantWhat: ['a student', 'a couple with a baby', 'a retired teacher', 'a nurse on night shifts', 'a musician', 'two flatmates', 'a bus driver', 'a cook', 'a young family', 'a carpenter'] as string[],

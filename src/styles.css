@@ -587,10 +587,13 @@ html body.touch.song-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-
 #pane-story .chapters li[data-state='done']::before { content: '✓'; color: var(--green); }
 #pane-story .chapters li[data-state='open'] { color: var(--yellow); font-weight: 700; }
 #pane-story .chapters li[data-state='later'] { opacity: 0.6; }
+#pane-story .chapters li[data-state='unplayed'] { color: var(--ink); }
+#pane-story .chapters li[data-state='unplayed'] small { color: var(--dim); }
 #pane-story .chapters small { font-size: 12px; }
 /* what is on now can be tapped: it does what the "now" button does */
 #pane-story .tap { cursor: pointer; }
 #pane-story .chapters li.tap { border-radius: 8px; background: rgba(255, 212, 0, 0.08); }
+#pane-story .chapters li.tap:not([data-state='open']) { background: none; }
 #pane-story .chapters li.tap small::after { content: ' ›'; }
 #pane-story .inbox .msg.tap .now-tag::after { content: ' ›'; }
 @media (hover: hover) { #pane-story .tap:hover { filter: brightness(1.08); } }

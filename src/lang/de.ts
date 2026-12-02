@@ -673,6 +673,8 @@ export const de: Texts = {
   goal3Cash: (min) => `Kauf eine abgewohnte Wohnung. Eine wird dir angeboten, sobald du ${min} dabeihast: noch ein, zwei Lieferungen.`,
   goal3Run: 'Kauf eine abgewohnte Wohnung. Beende deine Runde, dann zeigt dir das Spiel, wo.',
   goal3Next: 'Kauf eine abgewohnte Wohnung. Nach deiner nächsten Lieferung zeigt dir das Spiel, wo.',
+  goal3More: 'Kauf noch eine Immobilie: Halt neben einem Gebäude, das zu verkaufen ist.',
+  goal7More: 'Kauf noch ein ganzes Gebäude: Halt neben einem, um seinen Preis zu sehen.',
   goal4: (town) => `Bring dein Geld vor Strafen in Sicherheit: Zahl es bei einer Bank in ${town} ein.`,
   goal5Done: 'Geschafft: Jetzt kennen dich alle.',
   goal5Away: (stations) => `Erledige einen Auftrag an ${stations}: Er zählt, egal wo du bist.`,
@@ -782,9 +784,13 @@ export const de: Texts = {
   stateDone: 'Geschafft',
   stateNow: 'Jetzt',
   stateComing: 'Kommt noch',
+  stateUnplayed: 'Nicht gespielt',
+  playNow: 'Jetzt spielen',
+  playAgain: 'Nochmal spielen',
+  pickText: (goal, back) => `${goal}${back ? ` Danach geht es mit ${back} weiter.` : ''}`,
   storySoFar: 'Die Geschichte bis jetzt',
   messages: 'Nachrichten',
-  storyFoot: 'An jedem neuen Spieltag ein neues Kapitel. An einem Tag ohne Spiel geht nichts verloren: Das Kapitel wartet.',
+  storyFoot: 'An jedem neuen Spieltag ein neues Kapitel. An einem Tag ohne Spiel geht nichts verloren: Das Kapitel wartet. Tipp auf ein Kapitel, das du erreicht hast, um es zu spielen oder nochmal zu spielen.',
 
   // ---------------------------------------------------------------- der Streit mit den Mietern (dispute.ts, homesUi.ts)
   tenantWhat: ['im Studium', 'ein Paar mit Baby', 'früher im Schuldienst', 'in der Pflege, im Nachtdienst', 'aus der Musikszene', 'eine WG', 'bei den Verkehrsbetrieben', 'aus der Gastronomie', 'eine junge Familie', 'im Handwerk'],

@@ -212,7 +212,7 @@ describe("a station's job on a card", () => {
     pickups.splice(0);
     pickups.push({ at: { lon: 0, lat: 0 }, mesh: new Group(), kind: 'rush' });
     const answers: Array<(yes: boolean) => void> = [];
-    const offer = vi.fn((_kind: string, _special: string | null, answer: (yes: boolean) => void, _endsRun?: boolean) => void answers.push(answer));
+    const offer = vi.fn((_kind: string, _special: string | null, answer: (yes: boolean) => void, _pay?: number, _endsRun?: boolean) => void answers.push(answer));
     g.onOffer = offer;
     // the player has got going since the start
     (g as unknown as { moved: boolean }).moved = true;
@@ -295,7 +295,7 @@ describe("a station's job on a card", () => {
     g.special = { at: { lon: 0, lat: 0 }, say: { plain: '', supply: '', rush: 'The part for the boiler', clean: '' }, kinds: ['rush'] };
     jobs();
     expect(offer).toHaveBeenCalledOnce();
-    expect(offer.mock.calls[0][3]).toBe(true);
+    expect(offer.mock.calls[0][4]).toBe(true);
     expect(g.run.over).toBe(false);
     answers[0](true);
     expect(g.run.over).toBe(true);

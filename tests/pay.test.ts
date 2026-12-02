@@ -61,4 +61,12 @@ describe('what a job pays (the owner: "Jobs should not pay more than 300 ever")'
   it('the car found for the pump pays no more either', () => {
     for (const m of [0, 250, 520, 3000]) expect(findPay(m)).toBeLessThanOrEqual(JOB_MAX);
   });
+
+  it('grows with the driving level: 10 % a level up to level 10, the most a job pays with it', () => {
+    expect(jobCash(200, 1)).toBe(200);
+    expect(jobCash(200, 2)).toBe(220);
+    expect(jobCash(2900, 5)).toBe(420);
+    expect(jobCash(2900, 10)).toBe(570);
+    expect(jobCash(2900, 25)).toBe(570);
+  });
 });

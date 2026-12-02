@@ -3,6 +3,9 @@
  * the touch stick, step the game, draw, and keep the numbers on screen up to date.
  */
 
+// first: a state the developer console asked for is put in place before anything reads the store
+import { devOn } from './devEarly';
+
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
@@ -73,6 +76,8 @@ let party: PartyUi | null = null;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
+/** a run of three has just ended and its result is about to show: cards and messages wait for it */
+let resultDue = false;
 /** a friend's party from the link the page was opened with, until it starts */
 let linkParty: SentParty | null = null;
 /** the party of the link, for the line under the place's name, for as long as its place is played */
@@ -417,7 +422,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
         garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
@@ -438,7 +443,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
         budget: () => homes?.budget() ?? game!.cash,
         spend: (amount) => {
           if (homes) return homes.spend(amount);
@@ -461,7 +466,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden || step >= 0,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
@@ -1247,6 +1252,8 @@ function closeBoard(): void {
 
 function runEnded(score: number, seconds: number): void {
   const ended = game?.run;
+  // the run's result comes first: no card or message of the homes or the story before it is shown
+  resultDue = true;
   const run: Score = { name: '', score, seconds, place: placeName, at: Date.now(), jobs: game?.run.of ?? RUN_JOBS };
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
@@ -1256,11 +1263,15 @@ function runEnded(score: number, seconds: number): void {
   // Save the completed run now, but let the final delivery's message be read. A new
   // run or a city/menu change during that delay must not receive the old result.
   const showResult = (): void => {
-    if (!playing || busy || game?.run !== ended) return;
+    if (!playing || busy || game?.run !== ended) {
+      resultDue = false;
+      return;
+    }
     if (paused || mapOpen || guessing || welcoming) {
       setTimeout(showResult, 100);
       return;
     }
+    resultDue = false;
     freshCourse = course;
     showBoard(run);
     homes?.offer($('result-home'));
@@ -1399,7 +1410,7 @@ function paint(h: Hud): void {
       const what = h.job.kind === 'plain' && h.job.cargo ? h.job.cargo : { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
       // the money on the line is the cash the job pays, which stops at a job's most: in a run a delivery
       // can be worth more to the score, and the line at the door says both
-      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay))}</b>`);
+      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
     }
   }
   $('hint').hidden = !h.hint;
@@ -2153,6 +2164,8 @@ if (!BAKED && savingTrial) {
   if (savingOn() || loadHomes().homes.length) openSaving();
 }
 markPreview();
+// the developer console, for testing and filming: only with `?dev` in the address (kept in this browser)
+if (devOn()) void import('./devConsole').then((m) => m.startDevConsole());
 // a player who owns homes sees so on the start screen
 homesButtons();
 

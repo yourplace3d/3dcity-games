@@ -447,12 +447,13 @@ export const de: Texts = {
     `Du hast ${cash} in bar dabei. Erwischt dich die Polizei, nimmt sie dir ${cost} davon ab, und ein Totalschaden kostet auch einen Teil. Geld auf der Bank ist sicher vor Strafen und bezahlt trotzdem Immobilien in ${place}. Der Pfeil zeigt die nächste Bank: Halt daneben und zahl ein.`,
   showBank: 'Zeig mir die Bank',
   cashReminder: (cash, cost, arrow) => `Du hast ${cash} dabei. Erwischt dich die Polizei, verlierst du ${cost}: ${arrow ? 'Der Pfeil zeigt die nächste Bank' : 'Auf einer Bank ist es sicher'}.`,
-  rentLine: (arriving, paying, got, waits) => {
+  rentLine: (arriving, paying, got, waits, repairs = null) => {
+    const kept = repairs ? ` Reparaturen und Instandhaltung kosteten ${repairs}.` : '';
     const who = paying === 1 ? 'dein Zuhause' : `deine ${paying} Immobilien`;
     const verb = paying === 1 ? 'hat' : 'haben';
     if (!got) return arriving ? `Willkommen zurück. ${waits.trim()}` : `Ein neuer Tag: ${waits.trim()}`;
-    if (arriving) return `Willkommen zurück. Heute ${verb} dir ${who} ${got} Miete gezahlt.${waits}`;
-    return `Ein neuer Tag: ${cap(who)} ${verb} dir ${got} Miete gezahlt.${waits}`;
+    if (arriving) return `Willkommen zurück. Heute ${verb} dir ${who} ${got} Miete gezahlt.${kept}${waits}`;
+    return `Ein neuer Tag: ${cap(who)} ${verb} dir ${got} Miete gezahlt.${kept}${waits}`;
   },
   seeHomes: (text, how) => `${text} ${how} um deine Immobilien zu sehen.`,
   soFar: (money) => ` (bisher ${money})`,

@@ -6,10 +6,11 @@
 
 import type { Game } from './game/game';
 import type { World } from './game/world';
-import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, type Home, type Homes, type Lot } from './game/homes';
+import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, upkeepShare, type Home, type Homes, type Lot } from './game/homes';
+import { drivingLevel } from './game/skill';
 import { FIXER_AFTER, FIXER_MIN, jobLines, loadReno, rentShare, storeReno, UNITS_MAX, UNITS_MIN, wantsJob, WORN, type Reno } from './game/renovation';
 import { homePlate, inPlate, loadSaved, payFrom, storeSaved, type Plate } from './game/bank';
-import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
+import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, remindGap, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
 import { dayNumber, eventDue, homeKey, loadEvents, renovateLines, renovationCandidates, storeEvents, thanks, type EventNow, type Events, type HomeEvent, type Stage } from './game/events';
 import { after, answer, choiceText, CLOCK_FITS, courtBill, disputeCandidates, fits, kindsFor, LIGHT_LOAD, LOWER_DAYS, lowered, note, officerDone, officerOrder, pickMood, pickupLines, replaceCost, storyLine, tenantsOf, welcome, type Tenants } from './game/dispute';
 import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, loadPoints, storePoints, FLAT_POINTS, HOUSE_POINTS, type Daily } from './game/homePoints';
@@ -215,6 +216,8 @@ export class HomesUi {
   private playedS = 0;
   private deliveredBefore = -1;
   private sinceRemind = REMIND_GAP_S - 60;
+  /** reminders said this visit since money was last paid in: each waits twice as long as the one before */
+  private reminded = 0;
   /** seconds left of the arrow to the bank after a reminder */
   private remindArrow = 0;
   /** the way to the nearest bank was asked for (the money box, or the menu): the arrow, until the player is there */
@@ -445,9 +448,21 @@ export class HomesUi {
 
   /** What a home pays on a day one comes back: the first home only the share that is repaired. */
   private rentOf(home: Home): number {
-    const rent = home === this.homes.homes[0] ? Math.round(home.rent * rentShare(this.reno)) : home.rent;
+    const base = Math.round(home.rent * this.upkeep());
+    const rent = home === this.homes.homes[0] ? Math.round(base * rentShare(this.reno)) : base;
     // a lower rent agreed in a dispute, for a week
     return (this.events?.lower?.[homeKey(home)] ?? -1) >= dayNumber(Date.now()) ? lowered(rent) : rent;
+  }
+
+  /** The share of rent kept after upkeep (`upkeepShare`): fewer homes and a higher driving level keep more. */
+  private upkeep(): number {
+    return upkeepShare(this.homes.homes.length, drivingLevel(this.host.game.skill?.save?.total ?? 0));
+  }
+
+  /** What upkeep takes from a day's rent: the rent before it, less the rent after. */
+  private repairsPerVisit(): number {
+    const share = this.upkeep();
+    return share >= 1 ? 0 : Math.round(this.rentPerVisit() * (1 / share - 1));
   }
 
   private rentPerVisit(): number {
@@ -550,7 +565,8 @@ export class HomesUi {
       }
       return;
     }
-    if (game.job || game.party) return;
+    // after a run, its result first: the card comes once it has been seen (and not over another card)
+    if (game.job || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = Math.floor(game.cash / 10) * 10;
     this.card(
@@ -765,6 +781,7 @@ export class HomesUi {
     this.host.save();
     this.remindArrow = 0;
     this.sinceRemind = 0;
+    this.reminded = 0;
     this.bankWay = false;
     this.guideBank(false);
     if (this.lesson.stage !== 'done') {
@@ -904,7 +921,8 @@ export class HomesUi {
       cash: game.cash,
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       playedS: this.playedS,
-      busy: !!game.job || !!game.party || this.rentLine !== null,
+      // a run of three under way, or its result about to show, is no time for a card (no message interrupts a run)
+      busy: !!game.job || !!game.party || this.rentLine !== null || !game.run.over || !!this.host.blocked?.(),
     };
     const l = this.lesson;
     if (l.stage === 'go') {
@@ -943,8 +961,9 @@ export class HomesUi {
       );
       return;
     }
-    if (remindDue(l, n, this.rentPerVisit(), this.sinceRemind)) {
+    if (remindDue(l, n, this.rentPerVisit(), this.sinceRemind, remindGap(this.reminded))) {
       this.sinceRemind = 0;
+      this.reminded++;
       this.remindArrow = REMIND_ARROW_S;
       this.guideBank(true);
       this.host.toast(T.cashReminder(money(game.cash), money(caughtCost(game.cash)), this.bankArrow()), 'info', 9000);
@@ -976,7 +995,8 @@ export class HomesUi {
     // the homes that paid: those with nothing open
     const paying = this.homes.homes.length - this.events.open.filter((e) => this.homeOfEvent(e)).length;
     // worded when it is said: a city being guessed by then hides the street of a home
-    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '');
+    const repairs = got >= 1 ? this.repairsPerVisit() : 0;
+    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null);
     if (arriving) {
       // once the place's name has been read
       this.rentLine = text;
@@ -1660,6 +1680,8 @@ export class HomesUi {
     if (had) {
       had.kind = 'building';
       had.paid += price;
+      // the whole building is a new buy: it pays the rent of now, which is still more than the flat's old rent
+      delete had.old;
       had.rent = rentFor(had.paid);
     } else {
       const home: Home = { id: lot.id, lat: ll.lat, lon: ll.lon, kind: what, paid: price, rent: rentFor(price), street: lot.street, place: this.host.place(), at: Date.now() };

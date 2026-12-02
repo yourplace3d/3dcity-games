@@ -55,8 +55,16 @@ export function jobWorth(kind: JobKind, pay: number, left: number, whole: boolea
   return pay + bonus;
 }
 
-/** The cash a delivered job pays: what it is worth, and never more than `JOB_MAX`. */
-export const jobCash = (worth: number): number => Math.min(JOB_MAX, worth);
+/**
+ * Job pay grows with the driving level: 10 % a level from level 1, up to level 10 (1.9 times), and
+ * `JOB_MAX` with it (the plan of 1 December: with rent cut to 10 %, driving stays worth it as homes grow).
+ */
+export const PAY_PER_LEVEL = 0.1;
+export const PAY_LEVEL_TOP = 10;
+export const payFactor = (level: number): number => 1 + PAY_PER_LEVEL * (Math.min(PAY_LEVEL_TOP, Math.max(1, level)) - 1);
+
+/** The cash a delivered job pays at a driving level: what it is worth, never more than `JOB_MAX`, both grown by the level. */
+export const jobCash = (worth: number, level = 1): number => Math.round(Math.min(JOB_MAX, worth) * payFactor(level));
 
 /**
  * The colour of a package's ring, by who gives the job, in the colour of the giver's sign: orange at

@@ -40,7 +40,7 @@ import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
-import { loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
 /** cars down in a tunnel, seen through the ground above it */
@@ -298,6 +298,15 @@ function tintMarker(g: Group, colour: string): void {
   for (const c of g.children) ((c as Mesh).material as MeshBasicMaterial).color.set(colour);
 }
 
+/** A camera position for the developer console's recording mode: metres east and north, height, which way is up, lean. */
+export interface Shot {
+  x: number;
+  y: number;
+  h: number;
+  yaw: number;
+  tilt: number;
+}
+
 export class Game {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -327,6 +336,11 @@ export class Game {
   job: Job | null = null;
   private pickups: Marker[] = [];
   private cam = { x: 0, y: 0, h: 90 };
+  /**
+   * The developer console's recording mode (`src/devConsole.ts`): while set, it places the camera each frame
+   * instead of the camera following the player. `tilt` (radians, 0 straight down) leans it back from the spot.
+   */
+  director: ((dt: number, follow: Shot) => Shot) | null = null;
   /** seconds left of the look from above that a place opens with */
   private descent = 0;
   /** the height it comes down from; 0 for the full look from above */
@@ -460,6 +474,11 @@ export class Game {
   onSound: (what: Sfx, strength?: number) => void = () => undefined;
   /** driving skill (`skill.ts`): fed each frame while you drive; what it says goes to `onSkill` */
   readonly skill = new SkillTracker(loadSkill(), storeSkill);
+
+  /** The driving level that job pay goes by (`jobCash`): +10 % a level, up to level 10. */
+  payLevel(): number {
+    return drivingLevel(this.skill.save.total);
+  }
   /** a driving move, a chain banked or lost, a crash's cost; `at`: where the car is on the screen (-1 … 1) */
   onSkill: (e: SkillEvent, at: [number, number] | null) => void = () => undefined;
   /** a word to float up from a place in the picture (the pay at the ring); `at` on the screen (-1 … 1) */
@@ -2131,7 +2150,7 @@ export class Game {
         // fifth more for a car that took no harm. The cash is never more than a job's most; a run of
         // three counts the whole worth as its score, so that runs compare with those made before
         const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1);
-        const cash = jobCash(worth);
+        const cash = jobCash(worth, this.payLevel());
         this.cash += cash;
         this.delivered++;
         // a new dent on the car the load came on board in; a load moved to another car counts as dented
@@ -2865,7 +2884,7 @@ export class Game {
     this.job = null;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -2939,10 +2958,10 @@ export class Game {
       }
       return;
     }
-    this.cash += jobCash(j.pay);
+    this.cash += jobCash(j.pay, this.payLevel());
     this.delivered++;
     this.onSound('deliver');
-    this.arrived(x, y, `+${money(jobCash(j.pay))}`, false);
+    this.arrived(x, y, `+${money(jobCash(j.pay, this.payLevel()))}`, false);
     // handed over: the car is its owner's now, and you stand where it stood
     const [hx, hy] = [Math.cos(c.th), Math.sin(c.th)];
     this.remove(c);
@@ -3283,6 +3302,11 @@ export class Game {
     this.descent = 0;
   }
 
+  /** Where the camera is now, as the developer console's recording mode marks it. */
+  shot(): Shot {
+    return { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
+  }
+
   /** Back down to the player from wherever the camera is. */
   comeDown(): void {
     if (!this.rising) return;
@@ -3329,16 +3353,21 @@ export class Game {
     // which way is up the screen: north, or the car's nose when the view turns with it (keys only)
     const up = this.turnView && !this.stickNow && !this.rising ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
     this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
-    this.camera.up.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const gy = w.groundY(this.cam.x, this.cam.y);
-    this.camera.position.set(this.cam.x, gy + this.cam.h, -this.cam.y);
-    this.camera.lookAt(this.cam.x, gy, -this.cam.y);
-    const halfH = this.cam.h * Math.tan((FOV * Math.PI) / 360);
-    this.viewR = Math.hypot(halfH, halfH * this.camera.aspect);
+    // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
+    const follow: Shot = { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
+    const s = this.director?.(dt, follow) ?? follow;
+    this.camera.up.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
+    const gy = w.groundY(s.x, s.y);
+    // leaned back: the camera moves away from the spot, against the way up the screen, and still looks at it
+    const lean = Math.sin(s.tilt) * s.h;
+    this.camera.position.set(s.x - Math.cos(s.yaw) * lean, gy + Math.cos(s.tilt) * s.h, -(s.y - Math.sin(s.yaw) * lean));
+    this.camera.lookAt(s.x, gy, -s.y);
+    const halfH = s.h * Math.tan((FOV * Math.PI) / 360);
+    this.viewR = Math.hypot(halfH, halfH * this.camera.aspect) * (1 + 2 * Math.sin(s.tilt));
 
     const reach = Math.max(120, this.viewR * 1.15);
-    this.sun.target.position.set(this.cam.x, gy, -this.cam.y);
-    this.sun.position.set(this.cam.x - 0.55 * 500, gy + 0.78 * 500, -this.cam.y - 0.55 * 500);
+    this.sun.target.position.set(s.x, gy, -s.y);
+    this.sun.position.set(s.x - 0.55 * 500, gy + 0.78 * 500, -s.y - 0.55 * 500);
     const sc = this.sun.shadow.camera;
     if (sc.right !== reach) {
       sc.left = -reach;

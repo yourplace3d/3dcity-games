@@ -8,6 +8,7 @@
  * operator's own symbol is drawn.
  */
 
+import type { RoadNet } from './roads';
 import { BoxGeometry, CanvasTexture, CircleGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 
 /** the stairwell on the ground: width and length (m) */
@@ -87,6 +88,77 @@ export interface EntranceSpot {
   ground: number;
   /** the direction of the street beside it (radians, east = 0, north = π/2): the stairs run along it */
   heading: number;
+}
+
+/** How far the stairwell's walls keep from the edge of the carriageway (m). */
+const KERB_GAP = 0.8;
+
+/**
+ * Where a subway entrance's stairwell stands, from its point on the map and the streets around it.
+ *
+ * The map's point is often on the street itself: in Seoul by City Hall a stairwell stood in the lanes
+ * where cars drive (2 December 2026). So the stairwell is moved out onto the pavement: across from the
+ * nearest street to the side the point lies on, far enough that its walls clear the kerb, and lying
+ * along that street. A point on or very near the middle takes the side traffic keeps to. Near a
+ * junction the crossing street may still run under one end of it, so the middle and both ends are
+ * checked against every street close by, and moved off again, a few times over. A point already on
+ * the pavement stays where it is.
+ */
+export function entranceSpot(x: number, y: number, roads: RoadNet, leftHand: boolean): { x: number; y: number; heading: number } {
+  const half = WELL_W / 2 + KERB_GAP;
+  const first = roads.nearest(x, y, 40, 'drive');
+  if (!first) {
+    // no street near: lie along whatever path is
+    const near = roads.nearest(x, y, 60, 'any');
+    const [hx, hy] = near ? roads.heading({ line: near.line, s: near.s, dir: 1 }) : [1, 0];
+    return { x, y, heading: Math.atan2(hy, hx) };
+  }
+  const [hx, hy] = roads.heading({ line: first.line, s: first.s, dir: 1 });
+  const heading = Math.atan2(hy, hx);
+  // the side of the street the point is on; left of the heading is (-hy, hx)
+  const across = (x - first.x) * -hy + (y - first.y) * hx;
+  const side = Math.abs(across) > 1 ? Math.sign(across) : leftHand ? 1 : -1;
+  // pushes a point off one street, out of its lanes plus `r`
+  const clear = (px: number, py: number, r: number): [number, number] | null => {
+    const n = roads.nearest(px, py, 40, 'drive');
+    if (!n) return null;
+    const want = roads.lines[n.line].w / 2 + r;
+    if (n.d >= want - 1e-6) return null;
+    let nx: number;
+    let ny: number;
+    if (n.d > 0.5) {
+      nx = (px - n.x) / n.d;
+      ny = (py - n.y) / n.d;
+    } else {
+      // on the street's middle: out to the chosen side, square to that street
+      const [ex, ey] = roads.heading({ line: n.line, s: n.s, dir: 1 });
+      const s = n.line === first.line ? side : leftHand ? 1 : -1;
+      nx = -ey * s;
+      ny = ex * s;
+    }
+    return [n.x + nx * want - px, n.y + ny * want - py];
+  };
+  let cx = x;
+  let cy = y;
+  // the first move: straight across, to the chosen side of the nearest street
+  const out = Math.max(Math.abs(across) * (Math.sign(across) === side ? 1 : -1), roads.lines[first.line].w / 2 + half);
+  cx = first.x - hy * out * side + hx * ((x - first.x) * hx + (y - first.y) * hy);
+  cy = first.y + hx * out * side + hy * ((x - first.x) * hx + (y - first.y) * hy);
+  // then off any street under its middle or either end
+  const ends = (WELL_L / 2) * 0.9;
+  for (let round = 0; round < 6; round++) {
+    let moved = false;
+    for (const t of [0, -ends, ends]) {
+      const m = clear(cx + hx * t, cy + hy * t, t === 0 ? half : WELL_W / 2 + KERB_GAP / 2);
+      if (m) {
+        cx += m[0];
+        cy += m[1];
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return { x: cx, y: cy, heading };
 }
 
 const UP = new Vector3(0, 1, 0);

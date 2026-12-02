@@ -333,7 +333,7 @@ the streets, buildings, water and hills come from the same map squares as
 | In and out of cars | `E` | **In / out** |
 | Brake, reverse | `S` | **Brake** |
 | Handbrake, to drift | `Space` | hold **Brake** in a hard turn at speed |
-| Camera turns with the car, or north up | `C`, or the button in the menu | (north up always) |
+| Camera turns with the car, or north up | `C`, or the button in the menu | the button in the ☰ menu (chosen apart from keys; the stick, held to one side, then steers that way) |
 | Big map of the loaded streets | `M` | tap the little map |
 | Menu: pause, real estate, trophies | `P` or `Esc` | **☰** at the top; the house button opens real estate |
 | Route line on the road | `G` | the button on the big map |

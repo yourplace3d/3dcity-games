@@ -66,7 +66,15 @@ const status = $('status');
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-addEventListener('pointerdown', (e) => document.body.classList.toggle('touch', e.pointerType === 'touch'), true);
+addEventListener(
+  'pointerdown',
+  (e) => {
+    document.body.classList.toggle('touch', e.pointerType === 'touch');
+    // keys and a touch screen each keep their own camera
+    syncTurnView();
+  },
+  true,
+);
 
 let game: Game | null = null;
 let homes: HomesUi | null = null;
@@ -1556,10 +1564,17 @@ function drawSkill(box: HTMLElement): void {
   box.append(head, meter, to, counts, more, how, bonus);
 }
 
+/**
+ * The camera turns with the car, or keeps north up: chosen apart for keys and for a touch screen, both off
+ * at first. One switch for both carried a turned view chosen on a computer (saved online) to the iPad, where
+ * the switch was hidden (2 December).
+ */
 const TURN_VIEW = '3da-turnview';
+const TURN_VIEW_TOUCH = '3da-turnview-touch';
+const viewKey = (): string => (document.body.classList.contains('touch') ? TURN_VIEW_TOUCH : TURN_VIEW);
 function turnView(): boolean {
   try {
-    return localStorage.getItem(TURN_VIEW) === '1';
+    return localStorage.getItem(viewKey()) === '1';
   } catch {
     return false;
   }
@@ -1567,15 +1582,21 @@ function turnView(): boolean {
 /** The camera turns with the car, or keeps north up; remembered. */
 function setTurnView(on: boolean, say = false): void {
   try {
-    localStorage.setItem(TURN_VIEW, on ? '1' : '0');
+    localStorage.setItem(viewKey(), on ? '1' : '0');
   } catch {
     /* for this visit */
   }
   if (game) game.turnView = on;
   $('btn-camera').textContent = on ? T.cameraTurns : T.cameraNorth;
-  if (say) toast(on ? T.cameraTurnsToast : T.cameraNorthToast, 'info', 2400);
+  if (say) toast(on ? (document.body.classList.contains('touch') ? T.cameraTurnsToastTouch : T.cameraTurnsToast) : T.cameraNorthToast, 'info', 2400);
 }
-$('btn-camera').addEventListener('click', () => setTurnView(!turnView()));
+/** The camera of the way you play now (keys or touch), as it was chosen for it. */
+function syncTurnView(): void {
+  const on = turnView();
+  if (game && game.turnView !== on) game.turnView = on;
+  $('btn-camera').textContent = on ? T.cameraTurns : T.cameraNorth;
+}
+$('btn-camera').addEventListener('click', () => setTurnView(!turnView(), true));
 $('btn-camera').textContent = turnView() ? T.cameraTurns : T.cameraNorth;
 
 /**

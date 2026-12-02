@@ -631,7 +631,6 @@ body.touch .pop { font-size: 20px; }
 body.touch .pop.cash { font-size: 26px; }
 @keyframes pop { 0% { opacity: 0; translate: -50% 0; scale: 0.7; } 12% { opacity: 1; scale: 1.1; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -60px; } }
 #btn-camera { display: block; margin: 10px 0 2px; }
-body.touch #btn-camera { display: none; }
 .skill-card { border: 1px solid rgba(255, 179, 71, 0.45); border-radius: 12px; padding: 10px 12px; margin: 2px 0 12px; background: rgba(255, 179, 71, 0.07); }
 .skill-card b { color: #ffb347; }
 .skill-card .meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin: 7px 0 5px; }

@@ -914,8 +914,9 @@ export const en = {
   skillHow: 'Earn it by driving: scrape past moving traffic at speed, or drift through a bend (Space, or hold the brake in a hard turn on a touch screen). Moves in quick succession build a combo that multiplies. A crash loses the combo and costs a few points, but never a level. There are 30 levels, each taking longer than the one before, and levels will open up new vehicles and hidden places.',
   cameraNorth: 'Camera: north up',
   cameraTurns: 'Camera: turns with the car',
-  cameraTitle: 'Keys only. With the touch stick the view stays north up. C switches it while you drive.',
+  cameraTitle: 'C switches it while you drive. On a touch screen, with the view turning, hold the stick to one side to steer that way.',
   cameraTurnsToast: 'The camera turns with the car (C to switch back)',
+  cameraTurnsToastTouch: 'The camera turns with the car (☰ to switch back)',
   cameraNorthToast: 'The camera keeps north up',
 
   // ---------------------------------------------------------------- trophies (trophies.ts)

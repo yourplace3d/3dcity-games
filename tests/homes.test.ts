@@ -128,6 +128,9 @@ describe('homes', () => {
       expect(upkeepShare(4, 1)).toBeCloseTo(1 / 2);
       expect(upkeepShare(4, 5)).toBeCloseTo(8 / 12);
       expect(upkeepShare(30, 5)).toBeCloseTo(8 / 38);
+      // level 10 is the top, like job pay
+      expect(upkeepShare(10, 25)).toBeCloseTo(13 / 23);
+      expect(upkeepShare(10, 25)).toBe(upkeepShare(10, 10));
       // more homes always bring more rent, never less
       let last = 0;
       for (let n = 1; n <= 60; n++) {

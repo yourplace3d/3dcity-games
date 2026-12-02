@@ -40,6 +40,8 @@ export const RENT_OLD = 0.24;
  * raises the ceiling (the plan of 1 December: without it rent snowballs, whatever else is done).
  */
 export const UPKEEP_BASE = 3;
+/** Upkeep stops easing at this level, the same top as job pay (`PAY_LEVEL_TOP`). */
+export const UPKEEP_LEVEL_TOP = 10;
 const STORE = '3da-homes';
 
 export type LotKind = 'flats' | 'house';
@@ -474,7 +476,7 @@ export function saveHomes(h: Homes): void {
 
 /** The share of rent one keeps after upkeep, with `homes` homes at driving level `level` (from 1). */
 export function upkeepShare(homes: number, level: number): number {
-  const k = UPKEEP_BASE + Math.max(1, level);
+  const k = UPKEEP_BASE + Math.min(UPKEEP_LEVEL_TOP, Math.max(1, level));
   return homes > 0 ? k / (homes + k) : 1;
 }
 

@@ -374,6 +374,26 @@ The checks workflow runs tests and the production build without deploying. See
 
 Add a place to the link to start there: `#52.5163,13.3777`, or a name: `#Hamburg`, `#Freiburg_im_Breisgau`.
 
+**The developer console** (`src/devConsole.ts`), for testing and filming, hidden from players: on in every pull request's
+preview; elsewhere add `?dev` to the address once (`?dev=off` turns it off, in a preview too) and that browser shows a small 🛠 at the left edge; on a keyboard the key
+left of 1 opens it too. It is only downloaded when on. Three tabs:
+
+- *States*: ready-made test scenarios (a new player; Paris at level 6 with 30 homes bought at the new rent, or
+  30 from before 1 December, rent due; level 1 and level 10 for job pay; the tenants' dispute waiting, or with
+  "insist" chosen; all the cash there is), game states saved by hand and loaded again (and copied to another
+  device as text), and **Back to my own game**: the game as it was before the first state was loaded. A state is
+  the game's `3da-…` keys and where the player stood; loading one starts the page again in it (`devEarly.ts`
+  puts the keys in place before anything reads them). Saving online is left out of every state, so a test
+  state never reaches an online save. Homes in a scenario are bought on the buildings for sale nearest the
+  start, once the place has loaded.
+- *Quick start*: straight into a city, with the tour skipped, keeping the game as it is.
+- *Send to Claude*: the game as it is (its keys, where the player stands, the lines on screen, the page's errors
+  since the console opened, a note) as a `.json` file and a picture of the map view as a `.jpg`, handed to the
+  share sheet (or downloaded). Nothing is sent by itself. A report file opened in *States* becomes a state to load,
+  so whoever reads it can play from the same spot.
+- *Record*: hide all the buttons, and move the camera smoothly from a start to an end (each with its own
+  height, lean and turn), for clips. Keys: 1 start, 2 end, 3 play, H hide the buttons.
+
 **How a device copes.** Add `?fps` before the place (`…/?fps#Hamburg`) for a readout at the top: frames a
 second, the slowest frame, the size the picture is drawn at, and how much is drawn. It stays on until
 `?fps=off`. When frames drop below 48 a second the game draws a coarser picture, a step at a time, and goes

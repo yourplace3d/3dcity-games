@@ -375,12 +375,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
       game.onSave = () => save();
       // a station's job: a card, and the player takes it or not
-      game.onOffer = (kind, special, answer, pay) => {
+      game.onOffer = (kind, special, answer, pay, endsRun) => {
         const job = JOB_CARDS[kind as keyof typeof JOB_CARDS];
         if (!job) return answer(true);
         missionCard(
           job.title,
-          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}`,
+          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}${endsRun ? ` ${T.missionEndsRun}` : ''}`,
           T.takeJob,
           T.notNow,
           answer,

@@ -387,6 +387,10 @@ left of 1 opens it too. It is only downloaded when on. Three tabs:
   state never reaches an online save. Homes in a scenario are bought on the buildings for sale nearest the
   start, once the place has loaded.
 - *Quick start*: straight into a city, with the tour skipped, keeping the game as it is.
+- *Send to Claude*: the game as it is (its keys, where the player stands, the lines on screen, the page's errors
+  since the console opened, a note) as a `.json` file and a picture of the map view as a `.jpg`, handed to the
+  share sheet (or downloaded). Nothing is sent by itself. A report file opened in *States* becomes a state to load,
+  so whoever reads it can play from the same spot.
 - *Record*: hide all the buttons, and move the camera smoothly from a start to an end (each with its own
   height, lean and turn), for clips. Keys: 1 start, 2 end, 3 play, H hide the buttons.
 

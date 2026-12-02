@@ -9,6 +9,8 @@
  *   (`devEarly.ts` puts the keys in place first). Saving online is left out of every state, so a test state
  *   is never sent to a player's online save; one's own game, kept before the first load, keeps it.
  * - **Quick start**: straight into a city, skipping the start screen and the search.
+ * - **Send to Claude**: the game as it is (keys, place, what is on screen, errors) and a picture of the view, as
+ *   two files for the share sheet (or downloads); a report file opened again becomes a state to load.
  * - **Record**: all the buttons hidden, and the camera moved smoothly from a start to an end (height, lean
  *   and which way is up), for clean clips. Keys: 1 sets the start, 2 the end, 3 plays, H hides the buttons.
  */
@@ -19,6 +21,8 @@ import { dayOf, packHomes, rentFor, type Home, type Lot } from './game/homes';
 import { homeKey } from './game/events';
 import { CITY_LIST } from './places';
 import { CLOUD_KEYS, DEV_APPLY, gameKey } from './devEarly';
+import { previewName } from './preview';
+import { drivingLevel, loadSkill } from './game/skill';
 
 const STATES = 'dev-console-states';
 const BACKUP = 'dev-console-backup';
@@ -237,6 +241,118 @@ function afterLoad(): void {
   }, 500);
 }
 
+
+// ------------------------------------------------------------------ a report for Claude
+
+/** What went wrong on the page since the console started: the newest last. */
+const problems: string[] = [];
+function listen(): void {
+  const keep = (text: string): void => {
+    problems.push(`${new Date().toISOString().slice(11, 19)} ${text}`.slice(0, 600));
+    if (problems.length > 30) problems.shift();
+  };
+  addEventListener('error', (e) => keep(`error: ${e.message} (${e.filename?.split('/').pop()}:${e.lineno})`));
+  addEventListener('unhandledrejection', (e) => keep(`rejected: ${String((e as PromiseRejectionEvent).reason)}`));
+  const was = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    keep(`console: ${args.map((a) => (a instanceof Error ? a.message : String(a))).join(' ')}`);
+    was(...args);
+  };
+}
+
+interface Report {
+  kind: '3da-dev-report';
+  v: 1;
+  when: string;
+  note: string;
+  build: string;
+  address: string;
+  place: string;
+  device: { agent: string; width: number; height: number; ratio: number; touch: boolean };
+  now: Record<string, unknown>;
+  keys: Record<string, string>;
+  shots: { a: Shot | null; b: Shot | null };
+  problems: string[];
+}
+
+/** The picture of the 3D view as it was last drawn (the buttons over it are not in it), as a JPEG. */
+function picture(): Promise<Blob | null> {
+  const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
+  if (!canvas || !game()?.world) return Promise.resolve(null);
+  // in the frame after the game's own drawing, while what it drew is still there
+  return new Promise((done) => requestAnimationFrame(() => canvas.toBlob((b) => done(b), 'image/jpeg', 0.85)));
+}
+
+function report(note: string): Report {
+  const g = game();
+  const [x, y] = g?.world ? g.pos() : [0, 0];
+  return {
+    kind: '3da-dev-report',
+    v: 1,
+    when: new Date().toISOString(),
+    note,
+    build: previewName() || 'live',
+    address: location.href,
+    place: hereNow(),
+    device: { agent: navigator.userAgent, width: innerWidth, height: innerHeight, ratio: devicePixelRatio, touch: document.body.classList.contains('touch') },
+    now: g?.world
+      ? {
+          screen: document.body.dataset.screen,
+          cash: g.cash,
+          delivered: g.delivered,
+          level: drivingLevel(loadSkill().total),
+          at: { x: Math.round(x), y: Math.round(y) },
+          inCar: !!g.car,
+          job: g.job ? String((g.job as { kind?: string }).kind ?? 'yes') : null,
+          runOver: g.run.over,
+          // the lines and cards on screen, as the player reads them
+          showing: [...document.querySelectorAll<HTMLElement>('body > *:not(#dev-root):not(#stage)')]
+            .filter((e) => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && e.innerText.trim())
+            .map((e) => `${e.id ? `#${e.id}: ` : ''}${e.innerText.replace(/\s+/g, ' ').trim().slice(0, 300)}`)
+            .slice(0, 12),
+        }
+      : { screen: document.body.dataset.screen },
+    keys: gameKeys(false),
+    shots: { a: rec.a, b: rec.b },
+    problems: [...problems],
+  };
+}
+
+/** Hand the report on: the share sheet where there is one (to the Claude app, say), else downloads. */
+async function sendReport(note: string): Promise<void> {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  const name = `3da-report-${stamp}`;
+  const files = [new File([JSON.stringify(report(note), null, 1)], `${name}.json`, { type: 'application/json' })];
+  const pic = await picture();
+  if (pic) files.push(new File([pic], `${name}.jpg`, { type: 'image/jpeg' }));
+  if (navigator.canShare?.({ files })) {
+    try {
+      await navigator.share({ files, title: name, text: note || 'A report from the developer console' });
+      return void reportSaid('Shared. Send it to Claude in the project thread.');
+    } catch (e) {
+      // closed without sharing: nothing more to do
+      if ((e as Error).name === 'AbortError') return void reportSaid('Not shared.');
+    }
+  }
+  for (const f of files) {
+    const a = el('a', { href: URL.createObjectURL(f), download: f.name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  reportSaid(`Downloaded ${files.map((f) => f.name).join(' and ')}. Attach them in the project thread.`);
+}
+function reportSaid(text: string): void {
+  note(text);
+}
+
+/** A report read back in: its game and place become a state that can be loaded. */
+function fromReport(r: Partial<Report>): Saved | null {
+  if (r?.kind !== '3da-dev-report' || !r.keys || typeof r.place !== 'string') return null;
+  return { name: `Report ${r.when?.slice(0, 16).replace('T', ' ') ?? ''}${r.note ? `: ${r.note.slice(0, 40)}` : ''}`, place: r.place, keys: r.keys, when: r.when ?? new Date().toISOString() };
+}
+
 // ------------------------------------------------------------------ recording
 
 const rec = {
@@ -335,7 +451,9 @@ const CSS = `
 #dev-open { position: fixed; left: calc(6px + env(safe-area-inset-left)); top: 42%; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(20, 24, 32, 0.55); color: #fff; font-size: 19px; z-index: 100001; }
 body.dev-bare #dev-open { opacity: 0.18; }
 #dev-panel:not([hidden]) ~ #dev-open { display: none; }
-#dev-panel .dev-head { display: flex; justify-content: space-between; align-items: center; }
+#dev-panel .dev-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+#dev-panel .dev-head .dev-row { margin: 0; flex-wrap: nowrap; }
+#dev-panel input[type=file] { font-size: 12px; max-width: 100%; }
 body.dev-moving #dev-open { display: none; }
 #dev-panel { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden auto; box-sizing: border-box; white-space: normal; text-align: left; background: rgba(18, 21, 28, 0.96); border: 1px solid #3a4152; border-radius: 12px; padding: 10px 12px 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); -webkit-user-select: text; user-select: text; touch-action: auto; }
 #dev-panel h3 { margin: 4px 0 8px; font-size: 15px; }
@@ -365,8 +483,10 @@ body.dev-bare #touch button, body.dev-bare #stick { visibility: hidden !importan
 
 let root: HTMLDivElement;
 let panel: HTMLDivElement;
-let tab: 'states' | 'start' | 'record' = (sessionStorage.getItem('dev-console-tab') as 'states' | 'start' | 'record') || 'states';
+let tab: 'states' | 'start' | 'record' | 'send' = (sessionStorage.getItem('dev-console-tab') as 'states' | 'start' | 'record') || 'states';
 let said = '';
+/** the note being written for a report, kept while the panel is redrawn */
+let draft = '';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: Array<Node | string>): HTMLElementTagNameMap[K] {
   const e = Object.assign(document.createElement(tag), props);
@@ -389,7 +509,10 @@ function show(open: boolean): void {
 function refresh(): void {
   if (!panel || panel.hidden) return;
   panel.replaceChildren();
-  panel.append(el('div', { className: 'dev-head' }, el('h3', { textContent: 'Developer console' }), btn('✕', () => show(false), { title: 'Close (`)' })));
+  panel.append(el('div', { className: 'dev-head' }, el('h3', { textContent: 'Developer console' }), el('div', { className: 'dev-row' }, btn('📤 Send to Claude', () => {
+    tab = 'send';
+    refresh();
+  }), btn('✕', () => show(false), { title: 'Close (`)' }))));
   const tabs = el('div', { className: 'dev-tabs' });
   for (const [id, name] of [['states', 'States'], ['start', 'Quick start'], ['record', 'Record']] as const) {
     tabs.append(btn(name, () => {
@@ -400,6 +523,7 @@ function refresh(): void {
   }
   panel.append(tabs);
   if (tab === 'states') statesTab();
+  else if (tab === 'send') sendTab();
   else if (tab === 'start') startTab();
   else recordTab();
   panel.append(el('div', { className: 'dev-say', textContent: said }));
@@ -443,17 +567,20 @@ function statesTab(): void {
     }, { title: 'Delete' }))));
   }
   // to carry states from one device to another
-  const box = el('textarea', { placeholder: 'Copy the saved states from here, or paste states from another device and press Add.' });
+  const box = el('textarea', { placeholder: 'Copy the saved states from here, or paste states (or a report file\'s text) from another device and press Add.' });
   panel.append(
     el('h3', { textContent: 'Move states to another device' }),
     box,
+    el('div', { className: 'dev-row' }, el('span', { className: 'dev-hint', textContent: 'Or open a report file:' }), fileInput()),
     el('div', { className: 'dev-row' }, btn('Show my states', () => {
       box.value = JSON.stringify(savedStates());
       box.select();
       void navigator.clipboard?.writeText(box.value).then(() => note('Copied.'), () => undefined);
     }), btn('Add pasted states', () => {
       try {
-        const got = (JSON.parse(box.value) as Saved[]).filter((s) => s && typeof s.name === 'string' && s.keys && typeof s.place === 'string');
+        const parsed = JSON.parse(box.value) as Saved[] | Partial<Report>;
+        // a report from the developer console is one state too
+        const got = (Array.isArray(parsed) ? parsed : [fromReport(parsed)]).filter((s): s is Saved => !!s && typeof s.name === 'string' && !!s.keys && typeof s.place === 'string');
         const names = new Set(got.map((s) => s.name));
         storeStates([...got, ...savedStates().filter((s) => !names.has(s.name))]);
         note(`Added ${got.length}.`);
@@ -461,6 +588,45 @@ function statesTab(): void {
       } catch {
         note('That is not a list of states.');
       }
+    })),
+  );
+}
+
+function fileInput(): HTMLInputElement {
+  const input = el('input', { type: 'file', accept: '.json,application/json' });
+  input.onchange = async () => {
+    const f = input.files?.[0];
+    if (!f) return;
+    try {
+      const state = fromReport(JSON.parse(await f.text()) as Partial<Report>);
+      if (!state) return note('That is not a report from the developer console.');
+      storeStates([state, ...savedStates().filter((s) => s.name !== state.name)]);
+      note(`Added "${state.name}" to the saved states.`);
+      refresh();
+    } catch {
+      note('That file could not be read.');
+    }
+  };
+  return input;
+}
+
+function sendTab(): void {
+  panel.append(
+    el('h3', { textContent: 'Send to Claude' }),
+    el('div', { className: 'dev-hint', textContent: 'Packs the game as it is now (everything saved, where you stand, what is on screen, any errors) and a picture of the map view into two files. On the iPad the share sheet opens: pick Claude, or save to Files and attach them in the project thread. Claude can load the same state and see what you see. Nothing is sent anywhere by itself.' }),
+  );
+  const box = el('textarea', { placeholder: 'What happened, or what should change? (optional)' });
+  box.value = draft;
+  box.oninput = () => (draft = box.value);
+  panel.append(
+    box,
+    el('div', { className: 'dev-row' }, btn('📤 Send', () => {
+      void sendReport(box.value.trim()).then(() => {
+        draft = '';
+      });
+    }), btn('Back', () => {
+      tab = 'states';
+      refresh();
     })),
   );
 }
@@ -517,6 +683,7 @@ function recordTab(): void {
 // ------------------------------------------------------------------ start
 
 export function startDevConsole(): void {
+  listen();
   document.head.append(el('style', { textContent: CSS }));
   root = el('div', { id: 'dev-root' });
   panel = el('div', { id: 'dev-panel', hidden: true });

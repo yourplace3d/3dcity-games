@@ -27,7 +27,7 @@ import { localHeights } from './localHeights';
 import { calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
 import { findLots, type Lot } from './homes';
-import { subwayEntrances, subwayLetter, type EntranceSpot } from './subwaySign';
+import { entranceSpot, subwayEntrances, subwayLetter, type EntranceSpot } from './subwaySign';
 import { kerbSpot, stopShapes, type StopSign, type StopSpot } from './stopShapes';
 import { addWindows, styleWindows, windowsOn } from './windows';
 import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
@@ -232,10 +232,9 @@ function stopSigns(stops: Stop[], groundY: (x: number, y: number) => number, roa
   const entrances: EntranceSpot[] = [];
   for (const s of stops) {
     if (s.kind === 'subway') {
-      // a stairwell with its sign, lying along the street beside it
-      const near = roads.nearest(s.x, s.y, 60, 'any');
-      const [hx, hy] = near ? roads.heading({ line: near.line, s: near.s, dir: 1 }) : [1, 0];
-      entrances.push({ x: s.x, y: s.y, ground: groundY(s.x, s.y) + riseUnder(groundY, s.x, s.y, 4), heading: Math.atan2(hy, hx) });
+      // a stairwell with its sign, on the pavement and lying along the street beside it
+      const { x, y, heading } = entranceSpot(s.x, s.y, roads, leftHand);
+      entrances.push({ x, y, ground: groundY(x, y) + riseUnder(groundY, x, y, 4), heading });
       continue;
     }
     // a bus stop or a tram stop: beside its street or track, on the side it lies on

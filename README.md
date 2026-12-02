@@ -374,8 +374,8 @@ The checks workflow runs tests and the production build without deploying. See
 
 Add a place to the link to start there: `#52.5163,13.3777`, or a name: `#Hamburg`, `#Freiburg_im_Breisgau`.
 
-**The developer console** (`src/devConsole.ts`), for testing and filming, hidden from players: add `?dev` to the
-address once (`?dev=off` turns it off) and that browser shows a small 🛠 at the left edge; on a keyboard the key
+**The developer console** (`src/devConsole.ts`), for testing and filming, hidden from players: on in every pull request's
+preview; elsewhere add `?dev` to the address once (`?dev=off` turns it off, in a preview too) and that browser shows a small 🛠 at the left edge; on a keyboard the key
 left of 1 opens it too. It is only downloaded when on. Three tabs:
 
 - *States*: ready-made test scenarios (a new player; Paris at level 6 with 30 homes bought at the new rent, or

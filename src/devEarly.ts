@@ -6,6 +6,8 @@
  * reads two keys and does nothing.
  */
 
+import { isPreview } from './preview';
+
 /** Kept in this browser (not under `3da-`, so it is never saved online): the console is on. */
 export const DEV_ON = 'dev-console';
 /** In this tab only: the game's keys to put in place as the page starts. */
@@ -20,7 +22,9 @@ export function devOn(): boolean {
   try {
     const q = new URLSearchParams(location.search);
     if (q.has('dev')) localStorage.setItem(DEV_ON, q.get('dev') === 'off' ? '0' : '1');
-    return localStorage.getItem(DEV_ON) === '1';
+    const kept = localStorage.getItem(DEV_ON);
+    // a pull request's preview starts with it on (the owner, 2 December); `?dev=off` turns it off there too
+    return kept === null ? isPreview() : kept === '1';
   } catch {
     return false;
   }

@@ -1,9 +1,99 @@
 import { describe, expect, it } from 'vitest';
 import type { LineFeature } from '../src/geo/osm';
-import { RoadNet } from '../src/game/roads';
+import { RoadNet, insideLength } from '../src/game/roads';
 
 const road = (pts: LineFeature['pts'], bridge = false): LineFeature => ({ kind: 'minor', pts, widthM: 6, bridge });
 const length = (pts: LineFeature['pts']): number => pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+
+describe('routes and one-way streets', () => {
+  const oneWay = (pts: LineFeature['pts'], oneway: 1 | -1): LineFeature => ({ ...road(pts), oneway });
+  // a block of 100 m: the street along its south side goes east only
+  const block = (): RoadNet => new RoadNet([
+    oneWay([[0, 0], [100, 0]], 1),
+    road([[0, 0], [0, 100]]),
+    road([[0, 100], [100, 100]]),
+    road([[100, 0], [100, 100]]),
+  ], 750);
+
+  it('go round the block rather than against a one-way street', () => {
+    const net = block();
+    // from the street beside it: 130 m against the one-way street, 270 m round the block
+    const route = net.route(net.field(20, 0)!, 100, 50)!;
+    expect(length(route.pts)).toBeCloseTo(270);
+    expect(route.metres).toBeCloseTo(273); // a metre at each of three corners
+    expect(route.pts.at(-1)).toEqual([20, 0]);
+    expect(route.pts.some(([x, y]) => y === 0 && x > 20)).toBe(false);
+    // the other way is the short one, and allowed
+    const back = net.route(net.field(100, 50)!, 20, 0)!;
+    expect(length(back.pts)).toBeCloseTo(130);
+  });
+
+  it('go round when the goal is behind the car on the same stretch of a one-way street', () => {
+    const net = block();
+    const route = net.route(net.field(20, 0)!, 80, 0)!;
+    expect(length(route.pts)).toBeCloseTo(340);
+    expect(route.pts[1]).toEqual([100, 0]);
+    expect(route.pts.at(-1)).toEqual([20, 0]);
+    // ahead of the car it is straight on
+    expect(net.route(net.field(80, 0)!, 20, 0)!.pts).toEqual([[20, 0], [80, 0]]);
+  });
+
+  it('still lead against a one-way street where the map has no other way, and give its real length', () => {
+    const alone = new RoadNet([oneWay([[0, 0], [100, 0]], 1)], 750);
+    const route = alone.route(alone.field(20, 0)!, 80, 0)!;
+    expect(route.pts).toEqual([[80, 0], [20, 0]]);
+    expect(route.metres).toBe(60);
+    // a one-way street that ends nowhere, two stretches of it: out again against it
+    const end = new RoadNet([oneWay([[0, 0], [200, 0]], 1), road([[0, -100], [0, 100]]), road([[100, 0], [100, 100]])], 750);
+    const out = end.route(end.field(0, 50)!, 180, 0)!;
+    expect(out.pts.at(-1)).toEqual([0, 50]);
+    expect(length(out.pts)).toBeCloseTo(230);
+    expect(out.metres).toBeCloseTo(231);
+  });
+
+  it('still turn at the corner a car has just passed on a one-way street', () => {
+    const net = new RoadNet([
+      oneWay([[0, 0], [200, 0]], 1),
+      road([[100, -100], [100, 100]]),
+      road([[100, 100], [200, 100]]),
+      road([[200, 0], [200, 100]]),
+    ], 750);
+    const f = net.field(100, 60)!;
+    // three metres past the corner: still in the junction, back to it and up the side street
+    const turn = net.route(f, 103, 0)!;
+    expect(turn.pts).toEqual([[103, 0], [100, 0], [100, 0], [100, 60]]);
+    expect(turn.metres).toBeCloseTo(64);
+    // thirty metres past it: on, and round the block
+    const round = net.route(f, 130, 0)!;
+    expect(round.pts[1]).toEqual([200, 0]);
+    expect(length(round.pts)).toBeCloseTo(310);
+    // and a goal a few metres behind the car on a one-way street is simply there
+    expect(net.route(net.field(150, 0)!, 155, 0)!.pts).toEqual([[155, 0], [150, 0]]);
+  });
+
+  it('take the carriageway that goes their way on a street mapped as two', () => {
+    // the north one goes west, the south one east; three streets cross both
+    const net = new RoadNet([
+      oneWay([[0, 6], [75, 6], [225, 6], [300, 6]], -1),
+      oneWay([[0, -6], [75, -6], [225, -6], [300, -6]], 1),
+      road([[0, -60], [0, 60]]),
+      road([[150, -60], [150, 60]]),
+      road([[300, -60], [300, 60]]),
+    ], 750);
+    const between = (pts: LineFeature['pts'], x0: number, x1: number) => pts.filter(([x]) => x > x0 && x < x1).map(([, y]) => y);
+    const west = net.route(net.field(0, 40)!, 150, -40)!;
+    expect(between(west.pts, 0, 150).length).toBeGreaterThan(0);
+    expect(between(west.pts, 0, 150).every((y) => y === 6)).toBe(true);
+    const east = net.route(net.field(300, -40)!, 150, 40)!;
+    expect(between(east.pts, 150, 300).length).toBeGreaterThan(0);
+    expect(between(east.pts, 150, 300).every((y) => y === -6)).toBe(true);
+    // on the south carriageway with the goal behind: on to the next crossing and back along the north one
+    const round = net.route(net.field(0, 40)!, 200, -6)!;
+    expect(round.pts[1]).toEqual([225, -6]);
+    expect(round.pts[2]).toEqual([300, -6]);
+    expect(between(round.pts, 0, 300).filter((y) => y === 6).length).toBeGreaterThan(0);
+  });
+});
 
 describe('driving routes', () => {
   it('stops at a target between junctions instead of overshooting and doubling back', () => {
@@ -129,5 +219,17 @@ describe('tracks and streets at different heights', () => {
     // 9 m from the street's middle: past its lanes, on the pavement
     expect(net.crossesApart(9, 1)).toBe(false);
     expect(net.crossesApart(9, 1, 'walk')).toBe(true);
+  });
+});
+
+describe('streets counted for how well a place is mapped', () => {
+  it('counts only the length inside the square, as the buildings are', () => {
+    expect(insideLength([0, 0], [100, 0], 750)).toBeCloseTo(100);
+    expect(insideLength([700, 0], [900, 0], 750)).toBeCloseTo(50);
+    expect(insideLength([-900, 800], [900, 800], 750)).toBe(0);
+    expect(insideLength([-1000, -1000], [1000, 1000], 750)).toBeCloseTo(1500 * Math.SQRT2);
+    // a long street through the square and far beyond it: 1.5 km, not 4 km
+    const net = new RoadNet([road([[-2000, 0], [2000, 0]]), road([[3000, 3000], [5000, 3000]])], 750);
+    expect(net.streetKm).toBeCloseTo(1.5);
   });
 });

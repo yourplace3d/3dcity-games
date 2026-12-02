@@ -93,8 +93,16 @@ export interface LineFeature {
    * (tunnel=building_passage), kept only where it does run under buildings (`passages.ts`).
    */
   passage?: boolean;
+  /**
+   * A tunnel for cars, below the ground: under a hill, a river or a square. Kept apart from the other
+   * lines as soon as the tiles are read (`World.load`), so that nothing drawn on the ground sees it; only
+   * the road network has it, to drive through (`tunnels.ts`).
+   */
+  tunnel?: boolean;
   /** a one-way street: traffic goes only with the points (1) or only against them (-1) */
   oneway?: 1 | -1;
+  /** a track the map says is run along one way (`railway:preferred_direction`): with the points (1) or against them (-1) */
+  railDir?: 1 | -1;
 }
 
 export interface FeatureSet {
@@ -353,7 +361,9 @@ export function parseFeatures(res: OverpassResponse, center: LngLat): FeatureSet
     // a one-way street (a roundabout is one by its nature): 1 with the way's points, -1 against them
     const ow = tags.oneway === '-1' || tags.oneway === 'reverse' ? -1 : tags.oneway === 'yes' || tags.oneway === '1' || tags.oneway === 'true' || (tags.junction === 'roundabout' && tags.oneway !== 'no') ? 1 : 0;
     const oneway = ow && tags.highway && lc[0] !== 'path' ? ow : 0;
-    lines.push({ kind: lc[0], widthM: lc[1], pts, bridge: !!tags.bridge && tags.bridge !== 'no', ...(oneway ? { oneway } : {}) });
+    const pd = tags.railway === 'tram' ? tags['railway:preferred_direction'] : undefined;
+    const railDir = pd === 'forward' ? 1 : pd === 'backward' ? -1 : 0;
+    lines.push({ kind: lc[0], widthM: lc[1], pts, bridge: !!tags.bridge && tags.bridge !== 'no', ...(oneway ? { oneway } : {}), ...(railDir ? { railDir } : {}) });
   }
   return { areas, lines, coastlines };
 }

@@ -9,6 +9,11 @@ import type { World } from './world';
 
 export type CarKind = 'sedan' | 'sport' | 'van' | 'police' | 'bus' | 'tram' | 'train';
 export type Driver = 'none' | 'ai' | 'cop' | 'player';
+/**
+ * A look of its own: `painted`, a bus in its own paint, not the yellow of the town's buses (`game/garage.ts`);
+ * the others are the special cars a garage has delivered (`game/specials.ts`), which no car in traffic looks like.
+ */
+export type CarLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo';
 
 interface Spec {
   len: number;
@@ -49,14 +54,13 @@ function part(colour: string, sx: number, sy: number, sz: number, x: number, y: 
   return m;
 }
 
-/** A car's mesh, nose along +x. */
-function buildMesh(kind: CarKind, colour: string): { group: Group; lights: Mesh[] } {
-  const s = SPECS[kind];
+/** A car's mesh, nose along +x, to the measures of `s`. */
+function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
   const g = new Group();
   const lights: Mesh[] = [];
   if (kind === 'bus' || kind === 'tram' || kind === 'train') {
     // a long box with a band of windows and a pale roof; the tram has a joint in the middle
-    const paint = kind === 'bus' ? '#e8b923' : kind === 'train' ? '#2f5d8a' : '#e9e6df';
+    const paint = kind === 'bus' ? (look === 'painted' ? colour : '#e8b923') : kind === 'train' ? '#2f5d8a' : '#e9e6df';
     const stripe = kind === 'bus' ? '#20242b' : kind === 'train' ? '#e9e6df' : '#c8362e';
     g.add(part(paint, s.len, s.body, s.wid, 0, 0.35 + s.body / 2, 0));
     g.add(part('#20242b', s.len - 0.6, 0.7, s.wid + 0.04, 0, 0.35 + s.body * 0.68, 0));
@@ -71,12 +75,19 @@ function buildMesh(kind: CarKind, colour: string): { group: Group; lights: Mesh[
   }
   const paint = kind === 'police' ? '#f2f2ee' : colour;
   g.add(part(paint, s.len, s.body, s.wid, 0, 0.35 + s.body / 2, 0));
-  if (kind === 'van') {
+  if (look === 'convertible') {
+    // open to the sky: a windscreen, two seats, the folded top behind them, and chrome at both ends
+    g.add(part('#20242b', 0.12, 0.42, s.wid * 0.86, 0.55, 0.35 + s.body + 0.21, 0));
+    for (const z of [-1, 1]) g.add(part('#7a2f24', 0.7, 0.3, 0.6, -0.35, 0.35 + s.body + 0.1, z * 0.42));
+    g.add(part('#3a2a22', 0.5, 0.16, s.wid * 0.84, -1.15, 0.35 + s.body + 0.08, 0));
+    for (const x of [-1, 1]) g.add(part('#d9dde2', 0.1, 0.14, s.wid + 0.06, x * (s.len / 2 + 0.02), 0.35 + s.body * 0.3, 0));
+  } else if (kind === 'van') {
     g.add(part('#20242b', 0.9, 0.5, s.wid * 0.92, s.len / 2 - 0.9, 0.35 + s.body + 0.02, 0));
   } else {
-    const cab = kind === 'sport' ? 1.7 : 2.1;
+    // a limousine's cab runs most of its length; a coupé has a pale roof
+    const cab = look === 'limo' ? s.len - 2.6 : kind === 'sport' ? 1.7 : 2.1;
     g.add(part('#20242b', cab, 0.55, s.wid * 0.86, -0.25, 0.35 + s.body + 0.27, 0));
-    g.add(part(paint, cab - 0.7, 0.06, s.wid * 0.8, -0.25, 0.35 + s.body + 0.57, 0));
+    g.add(part(look === 'coupe' ? '#efe6c8' : paint, cab - 0.7, 0.06, s.wid * 0.8, -0.25, 0.35 + s.body + 0.57, 0));
   }
   if (kind === 'police') {
     g.add(part('#1d3f8f', 1.5, s.body + 0.02, s.wid + 0.02, 0.1, 0.35 + s.body / 2, 0));
@@ -87,7 +98,10 @@ function buildMesh(kind: CarKind, colour: string): { group: Group; lights: Mesh[
     lights.push(red, blue);
     g.add(red, blue);
   }
-  if (kind === 'sport') g.add(part('#f5f5f0', s.len * 0.9, 0.02, 0.32, 0, 0.35 + s.body + 0.01, 0));
+  if (look === 'coupe') for (const z of [-0.28, 0.28]) g.add(part('#efe6c8', s.len * 0.92, 0.02, 0.16, 0, 0.35 + s.body + 0.01, z));
+  else if (kind === 'sport') g.add(part('#f5f5f0', s.len * 0.9, 0.02, 0.32, 0, 0.35 + s.body + 0.01, 0));
+  // a silver line along a limousine's sides
+  if (look === 'limo') for (const z of [-1, 1]) g.add(part('#c9ced6', s.len - 0.5, 0.05, 0.03, 0, 0.35 + s.body * 0.78, z * (s.wid / 2 + 0.01)));
   for (const z of [-1, 1]) {
     g.add(part('#fff6c8', 0.08, 0.18, 0.4, s.len / 2, 0.35 + s.body * 0.6, z * (s.wid / 2 - 0.3), true));
     g.add(part('#c01818', 0.08, 0.18, 0.4, -s.len / 2, 0.35 + s.body * 0.6, z * (s.wid / 2 - 0.3), true));
@@ -113,6 +127,9 @@ export const CRAWL = 3.6;
 const CLIMB = 1.5;
 /** the least share of a hill's pull that is always felt, so a light touch on the throttle does not cancel it */
 const HILL_FLOOR = 0.3;
+
+/** how fast the handbrake swings the car you drive round, at full lock and 6 m/s or more (radians a second) */
+export const HANDBRAKE_YAW = 3;
 
 export class Car {
   x = 0;
@@ -158,24 +175,31 @@ export class Car {
   stale = 0;
   /** the hardest knock this step (m/s), for sounds, damage and the law */
   knock = 0;
-  /** carrying a heavy load: slower away, slower to stop, and held back more by a hill */
-  heavy = false;
+  /** carrying a heavy load: slower away, slower to stop, and held back more by a hill; 1 a full load, 0.5 half as much, 0 none */
+  heavy = 0;
   /** how much of a knock becomes damage: 1 for an ordinary car, less for a sturdy one */
   dent = 1;
   gone = false;
   /** how far the car has gone down into water (m) */
   sink = 0;
+  /** down in a tunnel (`tunnels.ts`): out of sight, and out of reach of anything up on the ground */
+  under = false;
 
-  constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number }) {
-    // a car of its own make: the looks of its kind, with its own top speed and pull
+  constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number; len?: number }, readonly look: CarLook = '') {
+    // a car of its own make: the looks of its kind, with its own top speed, pull and length
     this.spec = tune ? { ...SPECS[kind], ...tune } : SPECS[kind];
-    const m = buildMesh(kind, colour);
+    const m = buildMesh(kind, colour, look, this.spec);
     this.mesh = m.group;
     this.lights = m.lights;
     this.r = this.spec.wid / 2 + 0.05;
     this.a = this.spec.len / 2 - this.r;
     this.mass = this.spec.len * this.spec.wid * (kind === 'train' ? 12 : this.spec.len > 7 ? 2 : 1);
     this.offs = this.spec.len > 7 ? [1, 0.5, 0, -0.5, -1] : [1, -1];
+  }
+
+  /** A bus given new paint at a garage: it shows `colour`, where a bus otherwise shows the town's yellow. */
+  get painted(): boolean {
+    return this.look === 'painted';
   }
 
   get speed(): number {
@@ -199,30 +223,41 @@ export class Car {
     const v0 = this.vx * fx + this.vy * fy;
     // steering: the faster, the less the wheels turn (about 2 g sideways at most)
     const maxSteer = Math.min(0.55, Math.atan(57 / Math.max(1, v0 * v0)));
-    this.th += ((v0 * Math.tan(c.steer * maxSteer)) / 2.6) * dt;
+    let yaw = (v0 * Math.tan(c.steer * maxSteer)) / 2.6;
+    // the handbrake locks the back wheels: the car you drive swings round on its nose, on past sideways and
+    // round, so a handbrake 180 can be done (the owner, 28 November: "180?"). Without it the turn follows the
+    // speed along the car, which runs out at sideways, and a slide stopped at about 110°.
+    if (c.handbrake && this.driver === 'player') {
+      const swing = HANDBRAKE_YAW * c.steer * Math.min(1, Math.hypot(this.vx, this.vy) / 6);
+      if (Math.abs(swing) > Math.abs(yaw)) yaw = swing;
+    }
+    this.th += yaw * dt;
     fx = Math.cos(this.th);
     fy = Math.sin(this.th);
     let vf = this.vx * fx + this.vy * fy;
     let vl = this.vx * fy - this.vy * fx;
-    const top = this.spec.top * (this.hp < 35 ? 0.7 : 1) * (this.heavy ? 0.85 : 1);
+    const load = this.heavy;
+    const top = this.spec.top * (this.hp < 35 ? 0.7 : 1) * (1 - 0.15 * load);
+    const pulls = 1 - 0.28 * load;
     if (c.throttle > 0 && !dead) {
-      if (vf < top) vf += this.spec.acc * (this.heavy ? 0.72 : 1) * c.throttle * dt * (1 - 0.55 * Math.max(0, vf) / top);
+      if (vf < top) vf += this.spec.acc * pulls * c.throttle * dt * (1 - 0.55 * Math.max(0, vf) / top);
     } else if (c.throttle < 0) {
-      if (vf > 0.4) vf = Math.max(0, vf + (this.heavy ? 13 : 20) * c.throttle * dt);
+      if (vf > 0.4) vf = Math.max(0, vf + (20 - 7 * load) * c.throttle * dt);
       else if (!dead) vf = Math.max(-8, vf + 6 * c.throttle * dt);
     }
     // hills, for the car you drive: uphill holds it back, downhill carries it, never so much that a
     // hill can't be climbed. Standing still with your foot off, it stays where it is.
-    if (this.driver === 'player' && (Math.abs(vf) > 0.6 || c.throttle !== 0)) {
+    // (a tunnel runs level, whatever the hill above it does)
+    if (this.driver === 'player' && !this.under && (Math.abs(vf) > 0.6 || c.throttle !== 0)) {
       const slope = (world.groundY(this.x + fx * 2.5, this.y + fy * 2.5) - world.groundY(this.x - fx * 2.5, this.y - fy * 2.5)) / 5;
       if (Math.abs(slope) > 0.025) {
-        let pull = Math.min((this.heavy ? 30 : 21) * Math.abs(slope), this.spec.acc * (this.heavy ? 0.6 : 0.62));
+        let pull = Math.min((21 + 9 * load) * Math.abs(slope), this.spec.acc * (0.62 - 0.02 * load));
         // uphill under power, below a crawl the hill takes less than the engine gives: slow, never stuck.
         // On a touch screen the throttle is how far the stick is pushed, and less in a bend, so without
         // this a steep bend with a heavy load stopped the car (Salvador, 23 November).
         // A light touch still feels the hill: it never takes less than `HILL_FLOOR` of its pull.
         if (slope > 0 && c.throttle > 0 && !dead && vf < CRAWL) {
-          const drive = this.spec.acc * (this.heavy ? 0.72 : 1) * c.throttle * (1 - (0.55 * Math.max(0, vf)) / top);
+          const drive = this.spec.acc * pulls * c.throttle * (1 - (0.55 * Math.max(0, vf)) / top);
           pull = Math.min(pull, Math.max(drive - CLIMB, pull * HILL_FLOOR));
         }
         // backing up a hill (facing downhill): the same, with reverse's drive
@@ -249,7 +284,10 @@ export class Car {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     // the water's edge is railed for traffic: other drivers bounce off it. The player's car goes in, and sinks.
-    if (this.driver !== 'player' && world.inWater(this.x, this.y)) {
+    // in or out of a tunnel, and kept between its walls; in one, no water and no houses
+    const railed = this.driver === 'ai' && (this.kind === 'train' || this.kind === 'tram');
+    if (!railed) world.tunnels?.step(this);
+    if (this.driver !== 'player' && !this.under && world.inWater(this.x, this.y)) {
       if (!world.inWater(x0, y0)) {
         this.x = x0;
         this.y = y0;
@@ -263,9 +301,8 @@ export class Car {
     const front = { x: this.x + fx * this.a, y: this.y + fy * this.a };
     const rear = { x: this.x - fx * this.a, y: this.y - fy * this.a };
     // a train or tram on its rails goes where they go: into the station hall, under the depot roof
-    const railed = this.driver === 'ai' && (this.kind === 'train' || this.kind === 'tram');
-    const hf = railed ? null : world.solids.push(front, this.r);
-    const hr = railed ? null : world.solids.push(rear, this.r);
+    const hf = railed || this.under ? null : world.solids.push(front, this.r);
+    const hr = railed || this.under ? null : world.solids.push(rear, this.r);
     if (hf || hr) {
       this.x = (front.x + rear.x) / 2;
       this.y = (front.y + rear.y) / 2;
@@ -301,6 +338,8 @@ export class Car {
   }
 
   place(world: World): void {
+    // in a tunnel it is out of sight (the game draws its shadow over the ground instead)
+    this.mesh.visible = !this.under;
     this.mesh.position.set(this.x, world.groundY(this.x, this.y) - this.sink, -this.y);
     this.mesh.rotation.y = this.th;
     // going down nose first

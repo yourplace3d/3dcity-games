@@ -1,14 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventDue, FIRST_DAY_S, homeKey, readEvents, renovationCandidates, RENOVATE_AFTER_DAYS, thanks, type EventNow, type Events } from '../src/game/events';
 import { HomesUi } from '../src/homesUi';
 import type { Home } from '../src/game/homes';
+
+// these play the events at homes; upkeep (the share of rent kept as homes add up) has its own tests in homes.test.ts
+beforeEach(() => {
+  vi.spyOn(HomesUi.prototype as unknown as { upkeep: () => number }, 'upkeep').mockReturnValue(1);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-const none = (o: Partial<Events> = {}): Events => ({ open: [], last: '', first: '2026-11-20', renovated: {}, ...o });
+const none = (o: Partial<Events> = {}): Events => ({ open: [], last: '', first: '2026-11-20', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [], ...o });
 const now = (o: Partial<EventNow> = {}): EventNow => ({ today: '2026-11-24', playedS: 100, deliveredHere: 1, sinceCardS: 999, busy: false, ...o });
 
 describe('when something happens at a home', () => {
@@ -48,10 +53,10 @@ describe('renovation', () => {
   });
 
   it('reads what is kept, and nothing odd', () => {
-    expect(readEvents(null, true)).toEqual({ open: [], last: '', first: 'before', renovated: {} });
+    expect(readEvents(null, true)).toEqual({ open: [], last: '', first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] });
     expect(readEvents('nonsense', false).first).toBe('');
     const kept = readEvents('{"v":1,"open":[{"home":"a@1,2","kind":"renovate","began":"2026-11-24","waiting":384},{"home":"b","kind":"fire","began":"2026-11-24"}],"last":"2026-11-24","first":"2026-11-20","renovated":{"c":19990,"d":"x"}}', true);
-    expect(kept).toEqual({ open: [{ home: 'a@1,2', kind: 'renovate', began: '2026-11-24', waiting: 384 }], last: '2026-11-24', first: '2026-11-20', renovated: { c: 19990 } });
+    expect(kept).toEqual({ open: [{ home: 'a@1,2', kind: 'renovate', began: '2026-11-24', waiting: 384 }], last: '2026-11-24', first: '2026-11-20', renovated: { c: 19990 }, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] });
   });
 });
 
@@ -69,7 +74,7 @@ describe('rent and renovation', () => {
       host: { game, save: vi.fn(), toast },
       homes: { v: 1, homes: [flat, house], paidDay: '2000-01-01' },
       reno: { stage: 'done' },
-      events: { open: [{ home: homeKey(house), kind: 'renovate', began: '2026-11-23', waiting: 528 }], last: '', first: 'before', renovated: {} },
+      events: { open: [{ home: homeKey(house), kind: 'renovate', began: '2026-11-23', waiting: 528 }], last: '', first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] },
       owned: new Map(),
       lesson: { stage: 'done', rent: true },
       shown: '',
@@ -88,6 +93,31 @@ describe('rent and renovation', () => {
     vi.useRealTimers();
   });
 
+  it('with two homes waiting and neither in this part of town, the stations stay with the home they served', () => {
+    const { u, game } = ui();
+    const sync = () => (u as unknown as { syncSpecial: () => void }).syncSpecial();
+    const at = () => (game.special as unknown as { at: { lat: number; lon: number } } | null)?.at;
+    const inner = u as unknown as { events: Events; owned: Map<object, Home> };
+    // the flat has waited since yesterday, the house since today
+    inner.events = { ...inner.events, open: [{ home: homeKey(flat), kind: 'renovate', began: '2026-11-22', waiting: 0 }, ...inner.events.open] };
+    // nothing served yet, and neither in the part of town loaded: the newest
+    sync();
+    expect(at()).toEqual({ lat: house.lat, lon: house.lon });
+    // the flat's part of town: the flat
+    inner.owned = new Map([[{}, flat]]);
+    sync();
+    expect(at()).toEqual({ lat: flat.lat, lon: flat.lon });
+    // across the line where the next part of town loads, to a station there: still the flat, whose door the game keeps
+    inner.owned = new Map();
+    sync();
+    expect(at()).toEqual({ lat: flat.lat, lon: flat.lon });
+    // the house's part of town: the house
+    inner.owned = new Map([[{}, house]]);
+    sync();
+    expect(at()).toEqual({ lat: house.lat, lon: house.lon });
+    vi.useRealTimers();
+  });
+
   it('at the most cash one can hold, the rent that waited goes to the bank', () => {
     const { u, game, toast } = ui();
     Object.assign(u, { saved: 0 });
@@ -100,6 +130,33 @@ describe('rent and renovation', () => {
     vi.runAllTimers();
     vi.useRealTimers();
     expect(toast.mock.calls.at(-1)![0]).toContain('went to your bank');
+  });
+
+  it('a home renovated after its walls wore down counts for the trophies; the first building\'s own repairs do not', () => {
+    const { u } = ui();
+    const inner = u as unknown as { events: Events; eventDone: (k: string) => void };
+    expect(u.renovatedOnce()).toBe(false);
+    // the first building's day is kept when its own repairs end: that is no renovation
+    inner.events = { ...inner.events, renovated: { [homeKey(flat)]: 20000 } };
+    expect(u.renovatedOnce()).toBe(false);
+    inner.eventDone(homeKey(house));
+    expect(u.renovatedOnce()).toBe(true);
+    // and it is kept: on a later visit the house's day says so
+    const later: HomesUi = Object.assign(Object.create(HomesUi.prototype), { homes: { v: 1, homes: [flat, house], paidDay: '' }, events: inner.events });
+    expect(later.renovatedOnce()).toBe(true);
+    vi.runAllTimers();
+    vi.useRealTimers();
+  });
+
+  it('the first home counts too, once its walls have worn down and it is renovated', () => {
+    const { u } = ui();
+    const inner = u as unknown as { events: Events; eventDone: (k: string) => void };
+    inner.events = { ...inner.events, open: [{ home: homeKey(flat), kind: 'renovate', began: '2026-11-23', waiting: 0 }], renovated: { [homeKey(flat)]: 20000 } };
+    expect(u.renovatedOnce()).toBe(false);
+    inner.eventDone(homeKey(flat));
+    expect(u.renovatedOnce()).toBe(true);
+    vi.runAllTimers();
+    vi.useRealTimers();
   });
 
   it('a package for a home being renovated brings no card of the first-home mission', () => {
@@ -141,7 +198,7 @@ describe('when the first-home mission waits', () => {
       homes: { v: 1, homes: [old], paidDay: '' },
       // the flat is repaired; the rest of the building is for sale, maybe for a long time
       reno: { stage: 'buy', units: 4 },
-      events: { open: [], last: '', first: 'before', renovated: {} },
+      events: { open: [], last: '', first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] },
       owned: new Map([[lot, old]]),
       world: { model: { paintBuilding: vi.fn() } },
       playedS: 100,

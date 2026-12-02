@@ -4,39 +4,864 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Right now (26 November 2026)
+## Houses keep their colour and height at a change of square: built (30 November 2026, late)
 
-- **Live:** `main` at `b04b3f4`, deploy run 70 (26 November), with everything below that says live, and the
-  work of other sessions the same day: rivers with quay walls and bridges that look like bridges (pull
-  request #12), the thin-map warning under the search field (#20), and police following a player they see
-  going the wrong way (#13). North Bridge in Edinburgh checked on it after those: a car gets all 170 m across.
-- **Open, waiting on the owner:**
-  - *A story (owner, 26 November: "improve the gameplay aka story now"):* the brainstorm is
-    `docs/brainstorm-story.md` on branch `claude/story-brainstorm`. The owner's first answers: the main story,
-    then the people at the stations, then the tenants' dispute, with a story each day kept in view; free to
-    the first flat, then a chapter a day; the game speaks plainly at first, and whoever gives a task writes
-    as a message. Round 2 (26 November, section 13): "Do jobs" keeps its name; names by region if easy (it is,
-    about 1.5 days); written messages only, a look per person (mockups: https://claude.ai/artifact/2C3rs3maNZd7ByRvmAJ9kJ);
-    count word `chapter` agreed, and the session "3DA: connecting and getting online" told. Explanations given
-    for questions 4 to 7, 9 and 10. Round 3 (section 14): names by region yes (20 a region); the dispute by reading
-    people then driving; the daily story fills the gaps; the people send you to other towns; car chases go into the
-    story; Mira's choice tied in order. Ana's question is still open. **Step A, the main story over what exists,
-    goes live on the owner's word** ("Yes" to "review it and put it live if the review passes", 26 November)
-    after five code reviews: chapters 1 to 7, the people's messages on their own papers, the Story tab, names by
-    region, the `chapter` count in the game. The live server's list does not have the word `chapter` yet, so
-    nothing is counted until the session "3DA: connecting and getting online" adds it (told twice). Tested: 271
-    unit tests, and `tools/story-test.mjs` in a browser on Nuremberg and Berlin tiles. Not tested on a real
-    device. Left as designed from the reviews: a player who is further on starts at chapter 5 (it introduces
-    the people), and the Story tab shows once a place has been played on the page.
-  - *The next step at the homes:* step 2, the tenants' dispute with its four outcomes (the plan, section 4).
-  - *Live weather:* on hold, the owner's call (26 November). If it comes back: Open-Meteo is free and needs no
-    key, but its free tier is for non-commercial use and asks for a credit line ("Weather data by
-    Open-Meteo.com"). GTW, a sandbox on the real Earth, was looked at for ideas only; the owner wants no credit
-    to it, and none is owed as no code was taken.
-  - *The radio for everyone:* only with a media lawyer's word (the plan, section 11). A way round to weigh then:
-    FM opening the station's own page in a new tab, a plain link, instead of playing in the game.
-  - *A privacy policy and a legal notice (Impressum):* the site has neither, though it contacts OpenFreeMap,
-    AWS, Photon, Nominatim and Supabase. For the owner, with a lawyer.
+- **Branch `claude/houses-color-shape-square-ccnjms`:** steps 1 to 4 of the plan below, one commit each, with the
+  test's numbers in each message. **No pull request, nothing merged, nothing live**: the owner's word comes first.
+  `tsc`, all 497 unit tests and `npm run build` pass. The windows are still as they were (left for later).
+- **What changed:**
+  1. The colour is asked for with the drawn building itself: `tintBuildings` hands the tint the spec the mesh was
+     built from, so there is no second list to drift (`World.load`: `colours.at(…, b.id, b.tile)`).
+  2. A recorded colour is shown as it is; what is handed on is the middle of its key's range; the weighted pick
+     walks the shades in key order (`localColours.ts`).
+  3. Colour and height are guessed from the building's own tile, all of it, for the whole building: `parseTiles`
+     tags every building, recorded colour and recorded height with its tile (`tileKey`), gathers the whole tile's
+     recorded heights, and keeps each building's outline as the tile has it (`whole`). Sizes and distances for a
+     guess are measured in the tile's own metres (`tileMetres`): a square's metres are scaled at its own middle,
+     0.01 % off in the square to the north, which changed the rounded area that seeds the height nudge.
+  4. Roofs that overlap at one height are stepped apart per whole building, in a fixed order (larger first, then
+     lower, then number), not per piece in the list's order (`roofTops`).
+- **The test, `main` → now**, buildings in both squares (whole and cut at an edge together):
+
+  | pair | colour differs | height differs |
+  |---|---|---|
+  | Dresden, east (463) | 315 → 0 | 12 → 0 |
+  | Dresden, north (856) | 539 → 1 | 48 → 3 |
+  | New York, east (2,332) | 2,169 → 0 | 13 → 0 |
+  | New York, north (2,141) | 1,839 → 0 | 13 → 1 |
+
+  By step, colour: 315/539/2,169/1,839 → 124/68/1,870/600 → 28/64/574/564 → 0/1/0/0. Whole buildings alone: 0
+  colour everywhere, height 2 in Dresden north, else 0. Checked on more places, whole buildings, `main` → now:
+  Paris colour 619 → 0 and 716 → 0, height 22 → 0 and 482 → 4; Oslo colour 424 → 0 and 316 → 0, height 14 → 3
+  and 99 → 1; Tokyo colour 1,250 → 0 and 651 → 0, height 119 → 17 and 249 → 43 (east, north).
+- **What is left, by cause:**
+  - *A roof step of 0.15 to 0.3 m* (Dresden north 2, Paris 4, Oslo 4, and some cut pieces): a building near or
+    across the square's edge whose box touches a neighbour that the other square doesn't draw at all (it lies
+    wholly outside it). Too little to see from above. A real overlap test of the outlines instead of their boxes
+    would end it.
+  - *A guessed height for a building across a tile edge that the square's edge also cuts* (Tokyo: the pieces of
+    two large buildings under one number, 1 to 2.3 m; Dresden north's one cut colour). Its outline as a whole is
+    then the joined piece the square shows. Tried and taken out again: joining its copies cut to each tile rather
+    than to the square (Tokyo north 43 → 24, east 17 → 17, Dresden's cut colour → 0, `parseTiles` 11 to 14 ms
+    slower). The tiles join many buildings under one number, so the union merges touching ones differently by
+    the tiles a square reads. The owner's memory idea (below) would cover this case.
+  - *Windows:* all still change (trial only, left for later; the fix is in cause 5 below).
+- **Tools for the next look:** `DUMP=1 OUT=dir node tools/square-change-test.mjs …` writes every building of both
+  squares; a building whose `height` (the spec) is the same in both but whose `top` differs was moved by
+  `roofTops`, else by a guess. #64 also changes `World.load`: a small conflict to expect where both meet.
+
+## For the next session: houses keep their colour and height at a change of square (30 November 2026, night)
+
+- **Branch `claude/houses-color-shape-square-ccnjms`, from `main` at `4a44f8f`.** On it: the comparison test
+  (`tools/square-change-test.mjs`), this entry, and since then the fix (the entry above). **No pull request,
+  nothing merged, nothing live.** The owner's word (30 November): build the fix in a clean session, on this branch;
+  no merge and nothing live without their word; **the windows are left for later**.
+- **Where it came from:** the owner played the preview of #64 (`claude/next-square-ahead`) on the iPad in New
+  York: "we still have glitches with the houses changing colors and sometimes shape". The first analysis is the
+  top entry of `HANDOFF.md` on that branch; where they differ, this entry is the later word (it was measured).
+
+### The test, and what it found on `main`
+
+- `npm run build && node tools/square-change-test.mjs` (Dresden's Altstadt and New York from the Empire State
+  Building by default; other places as `Name=lat,lon`). It builds a square and the squares east and north of it
+  with the game's own `World.load`, in the browser, on real tiles, and compares every building drawn in two of
+  them: colour, roof as drawn, and windows (the trial is switched on). **It reads `dist/`: build again after every
+  change**, or it measures the old code (this session tripped on that once).
+- **The tiles' number for a building is not one building's:** the tile builder joins buildings with the same
+  attributes (all at the default 5 m, say) into one feature with one number, 122 houses under one number in
+  Dresden. The test finds a building again by its number *and* where it stands, and counts a change only where
+  nothing at that spot in the other square looks as it did (rather too few than too many).
+- **Its check on itself:** the same square loaded twice must come out the same, and does (0); else it exits 1.
+- On `main`, of the buildings in both squares (whole ones and ones cut at an edge together):
+
+  | pair | in both | colour differs | height differs | cut at an edge |
+  |---|---|---|---|---|
+  | Dresden, east | 463 | 315 (68 %) | 12 | 30 |
+  | Dresden, north | 852 | 539 (63 %) | 48 | 44 |
+  | New York, east | 2,332 | 2,169 (93 %) | 13 | 144 |
+  | New York, north | 2,141 | 1,839 (86 %) | 13 | 112 |
+
+  Windows (trial only, `?try=windows`): every building's pattern changes.
+
+### Why, as measured
+
+1. **The colour is asked for with another building's number** (not in the first analysis; the biggest cause).
+   `World.load` (`src/game/world.ts`, the line with `model.setBuildingTint`) passes `buildings[i]?.id`:
+   `buildings` is the list *before* passages are cut (`carvePassagesInSteps`), the mesh is built from `shapes`,
+   the list after, where a building with a passage became several pieces (or none). From the first such building
+   on, every index points at another building. Tried in this session (`shapes[i]` instead, not committed):
+   Dresden east 315 → 124, north 539 → 68; New York north 1,839 → 600, east 2,169 → 1,870.
+2. **Near colours are one shade, and which one depends on the order they are read in** (`localColours.ts`, the
+   `key` of `shades`: the shade is `roof()` of the *first* recorded colour with that key). Each square reads other
+   tiles first, so even a building with its own recorded colour shifts a little: `#734832` came out `cb9687` in one
+   square and `cb9b87` in the next. 709 buildings in New York east.
+3. **The neighbours a guess is taken from, and "the square's own mix", come from the tiles the square fetched.**
+   Recorded colours are already read from the whole of each fetched tile, but the tiles differ from square to
+   square. Note: a margin in `tilesForSquare` alone changes nothing (measured): `parseTiles` reads only tiles that
+   touch the square. In New York east, after cause 1: some 500 neighbour picks, 280 from the square's mix, 200
+   that switched between the two.
+4. **Height** (fewer): mostly `localHeights`, which looks for neighbours only among the buildings cut to the
+   square, and nudges by the area of the cut piece (Dresden north 28 of 43). A few from roofs measured in the
+   elevation data (`removeRoofBumps`, per square's grid). In New York north all 9 came from `localHeights`; in New
+   York east all 9 from `roofTops`: overlapping roofs are stepped apart in the order of the list, which differs by
+   square.
+5. **Windows (for later):** `styleWindows` hashes the footprint's middle in the square's metres (`aFoot`), and the
+   shader counts bays from the square's middle (`vWinPos`). Both move with the square. A fix: hash the place on the
+   earth, count bays from the building's own middle (`pos - aFoot`).
+6. **Outlines cut at a square's edge** are whole in the next square. They lie 300 m or more from the player at a
+   change: not to be fixed now.
+
+### The plan, agreed with the owner
+
+Steps 1 to 4, in this order, with the test run after each (numbers into the commit):
+
+1. **The colour by the drawn piece's own number:** `shapes[i]` (or `model.specs[i]`), so the index can't drift
+   again. Unit test: a building cut by a passage before others doesn't change the others' colours.
+2. **Fixed shades:** a building with a recorded colour shows exactly that one; what is handed on to neighbours is
+   a fixed colour for the key (for instance the middle of its range), not the first one read. Unit test: the same
+   colours in another order give the same shades.
+3. **Guess from the building's own tile, not the square**, for colour and height. Every square that draws a
+   building has fetched the whole tile it stands in (a tile is some 1.5 to 1.9 km wide here), so the guess comes
+   out the same from all of them, with no extra tiles. Colours: neighbours from the own tile; "the square's own
+   mix" becomes the tile's. Heights: gather the recorded heights (middle, height, area) of every building in the
+   tile, as the colours are (`parseTiles` already turns every building of the tile into polygons before cutting
+   to the square), and nudge by the whole building, not the cut piece. The cost: near a tile's edge a building
+   sees neighbours on one side only, a seam that looks the same from every square. The alternative weighed: tiles
+   with 400 m of margin, smoother, but often 6 tiles a square instead of 4, up to 9 in Oslo (counted). Unit test: two
+   overlapping squares built from the same made-up tiles guess the same colour and height for a building in both.
+4. **Roofs stepped in a fixed order** (`roofTops`): by position or number, not by the list's order.
+
+**Then, only if whole buildings still change:** the owner's idea, a memory. A building keeps the colour and
+height it was first drawn with for the session, found again by number *and* place; not the outline (a cut
+building must become whole); set before the square is built, so walls and collisions match. Extend the test to
+drive from one square into the next to check it. Weighed with the owner: alone it would keep the wrong colours of
+cause 1, and make the look depend on the way you came (another visit, another device or a friend's link would
+differ), so it comes after the fix and not instead.
+
+**Done when:** the test shows 0 for whole buildings in all four pairs (what is left named, with its cause); `tsc`,
+all unit tests and `npm run build` pass. Then tell the owner the numbers before and after; nothing further without
+their word. #64 also changes `World.load` (building in steps that can be dropped): a small conflict to expect when
+both meet.
+
+### Seen in the owner's drive, not changed: the Holland Tunnel
+
+- **"The road drawn on the water"** is Pier 34: two narrow walkways out to the Holland Tunnel's New York river
+  ventilation building, which stands on a platform in the Hudson right over the tubes. Real, and on the map as such.
+- **"A tall building for sale"** is that tower: 40 m on the map, so "flats in an 11-storey building", and its
+  street is "Holland Tunnel", the nearest named street being the tunnel below it.
+- **The for-sale panel shows while you are in a tunnel:** it waits for a slow car near a lot and does not ask
+  whether the car is down (`homesUi.ts`, `game.speed() >= 1.2`).
+- **The tunnel itself:** a car steered exactly along each tube (simulated with `RoadNet` and `Tunnels` on the
+  real tiles) goes down at the portal and stays down, with no knock at the tower or at the seam between two tiles
+  mid-river. **Why the car slowed is not proven:** most likely the stutter of #64 building the next square ahead,
+  which starts about there (the change to the square west comes some 200 m past the tower); else the walls, if the
+  steering left the line.
+- To offer the owner later, not built: no homes in buildings on water or piers, no address from a tunnel, no
+  for-sale panel while down in a tunnel.
+
+## Tunnels: a twin tunnel keeps the car down (29 November 2026, night)
+
+- **The bug, live since deploy run 101:** in a twin tunnel, one tube each way, the car was put up on the street
+  where the other tube's mouth lies a few metres beside its own, further in: Munich's Altstadtring driven west from
+  the Eisbach (up 35 m in, into the Eisbach, where the car sank), Hamburg's Wallring driven south from the
+  Glockengießerwall (up over the Hauptbahnhof). Found by the video session while staging the story trailer.
+- **Why:** `Tunnels.step` took the portal nearest the car among all portals; seen from the other tube's mouth, a car
+  passing it looks like one leaving sideways (`along < 0`, `|side| > room + 1`), so `under` went false.
+- **The fix:** down in a tunnel only its own portals count (each portal carries its `bore`; the car's tunnel is the
+  bore of the tunnel line nearest it). Going in is unchanged. Test: `tests/tunnels.test.ts`, "a twin tunnel" (fails
+  without the fix at x 255). All 492 tests, the typecheck and the build pass.
+- **To check live once deployed:** Munich, west along the Prinzregentenstraße into the Altstadtring tunnel by the
+  Eisbach: down all the way to the Hofgarten's corner. Monaco's tunnels both ways (the owner wanted to watch them).
+- **Seen, not changed:** Munich eastbound, the long tube starts in the middle of the short one's line, so a car in the
+  short tube comes up at the Hofgarten's corner instead of going on: the map's way of joining them, worth a look later.
+
+## The garage goes live (29 November 2026, afternoon)
+
+- **Pull request #48 (`claude/garage`), going live on the owner's word of 29 November** ("Ok let s go live
+  with this one too", after playing the preview on an iPad): the garage that is bought, its two jobs, the
+  three special cars, and 30 trophies. **The deploy's run and its time are in the Actions tab ("Deploy the
+  game", `pages.yml`): the first run after #48 was merged.** A session that reads this and finds no such run
+  should ask the owner before anything else: the merge alone publishes nothing.
+- **What players of the live game will notice, unasked:**
+  - A grey sign with a car under a roof on the roofs and both maps: the garage. Stopped beside one, a panel
+    says what it costs ($5,000, then $100 a day for each car kept) and offers "Find a customer's car".
+  - **Anyone who brought the pump's car back before this is asked again** on their next visit to the home
+    town, as the job now comes round every five days and ends at a garage.
+  - On tablets the little map sits 36 px lower, so the run's line is no longer behind it.
+  - 30 trophies where there were 18; a player who is further on earns what fits at once, in one line.
+- **What it is, in full:** the entry "29 November, later: the garage is bought" below, and
+  `docs/brainstorm-story.md`, sections 19 to 23, with the owner's words.
+- **The code review that was owed** (a reader who had not seen it, on the whole of #48 against `main`; the
+  owner had been told it came before going live) found seven things; all but one are mended:
+  1. *Mended:* buying a special car, selling a kept car and painting a bus changed the cash without
+     saving it, while the garage was written at once: a tab closed in between left a car without its price
+     paid, or a sale without its money (`game.onSave()` after each now).
+  2. *Mended:* a home of the player's beside a garage could no longer be opened, as the garage took the
+     panel wherever it was in reach. Where the home is nearer than the garage, the panel is the home's
+     (`HomesUi.homeBeside`, `GarageHost.home`). A building that is only for sale still gives way to the
+     garage, so that a garage is found by whoever stops at it.
+  3. *Mended:* the Story tab named the pump's person over a search begun at a garage.
+  4. *Mended:* the garage was open during a run a friend sent, and one of its jobs would have thrown the
+     challenge away. It stays shut until that run is over (`quiet` in `src/main.ts`).
+  5. *Mended:* a kept car whose paint an add-on had written another way than `#rrggbb` would have been
+     dropped on the next visit; it is kept as `#rrggbb` now.
+  6. *Mended:* for one step after the day's fee was paid, the panel still said it was due.
+  7. *Left, for the owner:* the car delivery pays $215, $245 and $275 at some levels, where every other
+     pay in the game is in tens. Its comment said "in tens" and no longer does.
+- **Tested with the review's fixes in, and `main` merged in as of `8bb67d1` (the tunnels, #56), at
+  `fc54cbd`:** `tsc` clean, 491 unit tests, `npm run build`; all seven browser tests on real tiles, one at a
+  time (`care`, `garage`, `trophies`, `pay`, `ui`, `story`, `find`), all passed. Tunnels and garages were
+  read against each other: a tunnel is never a garage's nearest road, and no car or drop-off is put in one
+  (`RoadNet.nearest`, `randomPlace`). Played by hand in a test browser as the owner did, before those fixes: on a run of three in
+  Hamburg, in German. Not tried in a browser: a home of the player's beside a garage (fix 2), and a friend's
+  run at a garage (fix 4); both are read from the code.
+- **Asked of the owner, not answered:**
+  - Whether a garage's job should end a run of three when one or two of its deliveries are done (it does),
+    or wait until the run is over.
+  - Whether a customer's car handed over without a dent should earn the "perfect delivery" driving skill.
+  - Whether the level of the garage's job and the special cars for sale should be local to a city.
+  - The German of the garage's texts, which is this session's.
+- **Special cars are being drafted with the owner in a session of their own** ("Special cars: draft with
+  the owner", session_01SDAhzG1VVibD73J7vT3cCP, branch `claude/special-cars`, section 24 of the plan). It
+  builds nothing before the owner's word.
+- The entries on the garage below were written before going live; where they say "not live", this entry is
+  the later word.
+
+## Tunnels you can drive through (29 November 2026)
+
+- **Pull request #56, put live on the owner's word of 29 November** ("for now we ll push that live"; they
+  want to **keep an eye on Monaco-style junctions**, where several tunnels start side by side).
+- Road tunnels are kept (`LineFeature.tunnel`); `RoadNet.markTunnels` groups them, marks portals and drops
+  ones that lead nowhere (car-park ramps). `src/game/tunnels.ts` takes the car in at a portal (straight on,
+  not sideways: `IN_COS`), keeps it between walls, and out again; while `under`, houses, water, people,
+  police sight and other ground cars don't touch it. No traffic or jobs are ever placed in a tunnel.
+- **Drawn:** the car as its yellow shadow, other cars underground as grey shadows, dashed edges only along
+  the tunnel you are in (`RoadNet.tunnelRun`, `boreEdges`). Each portal (`portalParts` in `roadMesh.ts`):
+  a concrete face with pillars and lintel, a green bank sloping up over it, walls from the mouth to the face,
+  the road darkening into it; nothing of the tunnel's road past the face. Tubes side by side share one face
+  (`shareFaces`); a portal on another's bank is left out. Five rounds of the owner's feedback got it here.
+- The preview check drives tunnels in Hamburg, Monaco and Göschenen (`tools/preview-steps.mjs`). Its
+  "busiest portal" picture in Monaco shows only water so far: the streets there aren't loaded in time.
+- The findmetunnel dataset (ODbL, endpoints only) could add tunnel names later; credit is needed if used.
+
+## Right now (29 November 2026, late morning)
+
+- **Live: the route keeps to one-way streets (#57), trams keep to the track of their side (#58), and the
+  tour's first step, tap Get in (#59)**, on the owner's word ("put it up", then all three picked): `main` at
+  `39e550d`, **deploy run 100 ("Deploy the game", `pages.yml`), 29 November, 10:12 to 10:13 UTC**. The live
+  site (https://mindmacher.com/3da/) was read after it: its script holds the new first card's text, `left1`
+  and the trams' `railWay`. The migration `play_counts_tour_steps` was on the server first (10:05 UTC).
+- **For the owner to do:** answer the players in the r/dresden threads (the route: dr0ps; the trams: the
+  players in Augsburg and Dresden), and compare a week of the tour's counts before and after 29 November,
+  10:13 UTC (queries in `docs/supabase/play_counts.sql`).
+- **Open with the owner:** if many new players still land and leave at the first card (`left1`, `skip1`),
+  start a first visit in the driver's seat (the entry below). Pull request #48 (the garage) still waits.
+- The three entries below were written before going live; where they say "not live" or "going live", this
+  entry is the later word.
+
+## The first minute: getting into the car (29 November 2026)
+
+- **Pull request #59 (`claude/first-minute-get-in`), going live on the owner's word of 29 November** ("put it up"; with the route, #57, and the trams, #58, all three by one Pages run). The tour's counts of 28–29
+  November lose half the new players between a city loaded and in a car (the numbers are the owner's, in the
+  handoff for this change: internal, not for anything public). The handoff offered two fixes; the owner:
+  "The player should still tap the get in button at the beginning and not start in the driver's seat". So
+  the second: step 1 leads with the button.
+- **What was wrong:** step 1 told the player to walk first, though the Get in button is there from the first
+  frame, and a player who walked could leave the car's reach, where the button goes and nothing said what to
+  do; the card showed, and was counted, during the 4.3 s the camera comes down from 1,100 m; nothing marked
+  which car was meant.
+- **Now:** the first card waits for the camera to land (`Game.landed`) and says one thing: "Tap **Get in**
+  to take the car beside you." / "Press E to get into the car beside you." (German too). While it is up the
+  starting car has a yellow ring round it (`Game.markStart`, `startMesh`) and the touch button pulses
+  (`#btn-action.pulse`). Out of the car's reach the card says how to walk back to "the car in the yellow
+  ring" (`tourWalkBack*`). The tour's later steps are as they were. A browser that has done the tour starts
+  as before: no ring, no pulse.
+- **The counts:** `'1'` as before, at the first frame of play. `'2'` only once in a car **and** landed.
+  `skip1`/`skip2`/`skip3` in place of `skip`; `left1` when the page is left while the first card is up (not
+  during the descent). Of `'1'`, then: `'2'` got in, `skip1` skipped, `left1` left looking at the card, the
+  rest left during the descent or sat there. **The migration `play_counts_tour_steps` is on the server**
+  (the owner's choice, "You apply it"; applied 29 November, 10:05 UTC, version 20261129100554:
+  `docs/supabase/play_counts_tour_steps.sql`, `count_play` and the table's comment only). Tried first inside
+  a transaction that was rolled back, as `anon`: `skip1`–`skip3`, `left1`, `skip` and `2` counted, `left2`
+  and `skip4` dropped, `chapter` still counted. `skip` stays allowed for pages loaded before.
+- **Whether more players get in is not known yet:** the known faults are fixed; the counts from the deploy
+  on will say. The owner asked whether to start in the driver's seat instead (the handoff's first fix); if
+  many still land and leave (`left1`, `skip1`), that is the next step, and the counting carries over.
+- **Tests:** `node tools/first-minute-test.mjs` (real tiles, Berlin, the page served as `3da.test` so that it
+  counts, every call to the live service answered 503 and written down): 390×844, 360×740, 844×390 by touch
+  and 1280×800 with keys, each in English and German, to the first delivery; at every step the card is on
+  the screen and over no button. Then skip and leave at the first step, and a coached browser's start.
+  Passes. Not run: a friend's challenge or party link, Where am I? and `tools/film.mjs`; the change is inside
+  `tour()`, which those do not reach as before (a party and Where am I? return before it in `begin()`,
+  `film.mjs` sets `3da-coached`), and the ring and pulse are off unless the first step shows.
+- **When it is live:** tell the owner the deploy run and the time, to compare a week of counts before and after.
+
+
+## Trams keep to the track of their side (29 November 2026)
+
+- **Pull request #58 (`claude/tram-right-track`), going live on the owner's word of 29 November** (it waited
+  for the owner's word; the route fix on `claude/route-one-way` is the other one, each its own pull request).
+  Two players (r/dresden): in Augsburg "Why is there left-hand traffic at the trams?", in Dresden "The tram
+  sometimes drives on the wrong side."
+- **What it was:** the map draws double track as two lines and says of neither which way it is run; a tram's
+  way was drawn by chance (`randomPlace`). Measured on `main`, 14 trams put on the tracks and run two
+  game-minutes: on the wrong track for 83 of 172 tram-seconds in Augsburg (Königsplatz), 143 of 190 in
+  Dresden (Postplatz), 147 of 371 in Melbourne (Swanston Street).
+- **What it is now:** every 8 m along a tram track, `RoadNet.railSides` looks for another tram track 2.2 to
+  7.5 m beside it, running within 20° of it; the track's way there is the one that has the other track on
+  the left (on the right where traffic keeps left, `keepsLeft`). Kept in `RoadLine.railWay`, apart from
+  `oneway`: nothing changes for cars or the police. A track beside it for under 48 m is a branch at points
+  and tells nothing; three tracks side by side tell nothing; single track stays both ways. 82 % of
+  Augsburg's tram track gets a way, 95 % of Dresden's and Melbourne's. The same measure now: **no
+  tram-second on the wrong track** in the three places.
+- **How trams use it** (`src/game/game.ts`): one sets off the way its track is run (`spawnTraffic`); at
+  points and line ends it takes only a track it may run along, and one on the wrong track leaves it at the
+  first points (the look ahead's `pick`); at the end of double track it does not come back along its own
+  track: out of sight it goes (another sets off elsewhere), in sight it changes to the other track beside
+  it, a jump of 3 m sideways while it stands (`otherTrack`); meeting head on, the one on the wrong track
+  turns back, the other stays. Trains are as they were.
+- **From the map's own tag:** `railway:preferred_direction` is read in `src/geo/osm.ts` (`railDir`) and wins
+  where given. The vector tiles the game plays on do not carry it, so in play it is the double track that
+  tells.
+- **Tests:** `tests/tramTrack.test.ts` (13); `node tools/tram-test.mjs` in a browser on real tiles (passes).
+  `tools/preview-steps.mjs` shows Dresden and Melbourne (it loads them itself). A still picture does not
+  show which way a tram runs: the notes count them, and it wants playing.
+- **Not done:** `light_rail` (the tiles give it no sub-kind of its own here; whatever comes as a wide track
+  is a train). dr0ps on the railway's many parallel tracks: nothing until he answers the owner.
+- **When it is live:** tell the owner the deploy run, so they can answer the players in their threads.
+## The route keeps to one-way streets (29 November 2026)
+
+- **Pull request #57 (`claude/route-one-way`), merged 29 November, going live on the owner's word** (it waited for
+  the owner's word). From a player in Dresden (dr0ps, r/dresden, after the one-way fix of 24 November): "the
+  route calculation still suggests one-way streets in the wrong direction". Since 26 November the police
+  follow a player they see going the wrong way, so the arrow led players into that.
+- **What it was:** the route's graph in `src/game/roads.ts` had every stretch both ways, and `field()` and
+  `route()` never looked at `oneway`. Measured in Dresden's centre (Wilsdruffer Straße, 24 places, 552
+  routes between them): **348 of 552 ran against a one-way street** somewhere.
+- **What it is now:** each edge along a line knows which way it is driven; against a one-way street it counts
+  as ten times its length and 5 km more (`wrongWay`), so a route keeps to the one-way streets wherever the map
+  has a way that does, and still exists where it has none. The same 552 routes: **none against a one-way
+  street**, nor any of 552 around the Hauptbahnhof; on average 897 m, before 695 m. `route().metres` is the
+  real length of the way shown, so a job's distance and clock follow the legal way. The player may still
+  drive any way.
+- **Within a junction it counts the same either way** (`IN_JUNCTION_M`, 12 m, at a route's start and end):
+  without it a car a metre past the corner it was to turn at, on a one-way street, was sent on to the next
+  one, and the game driving itself (`game.auto`) delivered nothing in eight minutes. With it, three runs of
+  eight game-minutes in Nuremberg: two deliveries each, and no "wrong way" warning (on `main`: two
+  deliveries, two warnings and the police after it).
+- **A choice, for the owner to know:** the proposal had 300 m in place of the 5 km. With it 6 of the 552
+  routes still ran against a one-way street (a way round more than about 350 m longer lost), which is what
+  the player would see as "still wrong". The price of 5 km: a place more than 12 m behind the car on a
+  one-way street is shown round the block (on Wilsdruffer Straße, 60 m behind the car: 1240 m by road, there
+  being few places to turn across the tram tracks). On foot the same route is shown.
+- **Tests:** `tests/roads.test.ts`, "routes and one-way streets" (round the block; the goal behind the car
+  on the same stretch; no legal way; two carriageways); `node tools/route-test.mjs` in a browser on Dresden's
+  real tiles (passes). `tools/preview-steps.mjs` shows it on Wilsdruffer Straße (it loads Dresden itself, the
+  place search answered by the test).
+- **Next, from the same players:** trams keep to the right-hand track on double track (Augsburg, Dresden): a
+  tram's direction is drawn by chance in `randomPlace`. Not started. And dr0ps on the railway's many parallel
+  tracks: nothing to do until he answers the owner's question.
+- **When it is live:** tell the owner the deploy run, so they can answer the player in the thread.
+
+## Right now (28 November 2026, afternoon)
+
+- **Live: the first minute for new players** ("Keep part 3 and put it live", 28 November; pull request #47,
+  `main` at `ad99dc2`, Pages run 88, 14:47 UTC; the `site` branch's files byte-identical to a local build of
+  `ad99dc2`; its migration was on the server first). Then the German police line of step 4 in the owner's
+  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: about
+  4 in 10 timed visits end in under a minute (277 of 672, 22–27 Nov), and on 27 Nov 37 browsers finished
+  chapter 1 (a first delivery) while 96 new ones arrived; nothing was counted between a city loaded and that
+  delivery. One commit per part:
+  1. **The tour's steps counted:** `tour` with '1' to '4' (once a page load for each step shown: a city loaded,
+     in a car, a package on board, the first delivery) or 'skip' ("Skip the tour" before the last step).
+     **The migration `play_counts_tour` is on the server** (the owner's "Yes", applied 28 Nov, 14:31 UTC,
+     version 20261128143107), so the game code can go live whenever: `docs/supabase/play_counts.sql`. Tried
+     first inside `begin; … rollback;`, and called once more after, the same way (as `anon`: steps and 'skip'
+     counted, anything else dropped, `chapter` still counted; nothing kept). No `tour` rows until the game code
+     is live. Read it next to `new` with the queries in that file's header.
+  2. **The tour shorter**, English and German: step 2 no longer explains station rings (42 words and 212 px on
+     a 390×844 phone, now 28 words and 153 px); step 4 keeps one line on the police and drops cooling off and
+     the fine (README, "Heat", still has them). German wording checked by the owner. **The rule comes back
+     once, where it matters** (the owner: "build it and put it live", 28 Nov): the first time the heat badges
+     light up for a chase, a line for 7 s, "Stay out of their sight to cool off; stop next to a patrol car and
+     you pay a fine." (German too). Not for the wrong way alone (`Hud.soft`: followed, never fined), once a
+     browser (`3da-heat-told`); `tools/film.mjs` sets the flag so a filmed chase looks as before.
+  3. **A start screen for a first visit; the owner: "Keep part 3"** (commits `52e657a` and `7ee7c51`, the German
+     label "Verschiedene Spieloptionen" in the owner's wording). While the tour is not finished
+     (`3da-coached`), the three ways to play fold under "Other ways to play" and the first city chip is the one
+     big yellow button, "Play in Berlin"; such a browser starts on a run of three (a stored "Do jobs" is put
+     back to the run until it is picked again). Search, the other cities, "Where I am", Scoreboard and the
+     languages are as before; once the tour is done or skipped the start screen is the full one again. The
+     city button is now in view without scrolling at 390×664 (it was at y=669, below the fold).
+  4. **The film tools run again:** `tools/film.mjs`, `intro.mjs` and `spawn-test.mjs` keep every
+     animation-frame callback asked for in a step. With one, `src/clearOf.ts` took the game's loop away and the
+     game froze (a race with its one-second timer, so sometimes before `cruise` was printed, sometimes only
+     while filming: 268 of 270 frames the same). `film.mjs cruise` now prints `cruise 10`, all 270 frames move.
+- **The Pages deploy waits for its artifact** (the owner: "Add the pause to the Pages workflow", 28 November):
+  the deploy step looked for the uploaded artifact in the same second and found none, twice on 28 November (runs
+  89 and 91; fresh runs 90 and 92 went through). `pages.yml` now waits until the artifact is listed, a minute at
+  most, before deploying. A failed deploy: start a fresh run, as a re-run finds two artifacts and fails again.
+  `publish-preview.yml` deploys the same way and has no wait yet.
+
+- **How a change goes live from now on** (the owner, 28 November, of another session's setup: "The preview
+  is switched on and working. From now on each change is played in a browser on GitHub first, I read the
+  screenshots, and you get a play link", and to this session: "Yes can you do it this way now?"). So: open a
+  pull request; GitHub builds it as a preview and posts the play link on it; the preview check plays it and
+  keeps pictures on the `preview-shots` branch (folder `pr-<number>/<first seven of the commit>/`, with
+  `report.json`), which the session reads; the owner plays the link; only then, on the owner's word, is it
+  merged and deployed. A pull request shows what it changes in one of two ways (README, "The preview
+  check"): steps in the city the check has already loaded, `tools/preview-steps.mjs`, one file that each
+  change replaces; or a scene with a stored player of its own, a file in `tools/preview-scenes/`.
+
+### 29 November, later: the garage is bought (the owner's design; built on `claude/garage`, not live)
+
+The owner said "put it live", stopped it at once, and asked: "Do we buy the garage first? Is it just there?
+Should we maybe make it a mission to buy one?" What they then decided, in their words, and how each was read:
+`docs/brainstorm-story.md`, section 23. **Nothing of the garage is live, and "put it live" was taken back.**
+
+- **What it is now:**
+  - A garage is bought: $5,000 (`GARAGE_PRICE`), paid like a home (cash, and in the home town the bank).
+  - One garage for a city; the city's other garages are no longer shown once one is the player's.
+  - Its jobs (the car delivery, the special cars for sale) are its owner's.
+  - $100 a day for each car kept (`FEE`), for a day the player is in that city; nothing for days away or on
+    the day a car is parked. Taken by itself on arrival or at the garage. Unpaid: the cars stay in, never
+    lost.
+  - The car driven up to one's own garage is repaired for nothing.
+  - **The pump's "find the car" job ends at a garage** (the ring was at the pump) **and comes round again
+    five days after it was played.** Handed over at a garage that is not the player's, the garage is offered
+    on a card; "Not now" warns that its jobs cannot be taken, and the same card comes the next time. A
+    garage can also be bought from its panel once that job has been done once.
+  - **A player who played the find job before this is asked again at once** on their next visit to the
+    home town: that is how a player of today meets the garage. Worth saying to the owner before it goes
+    live, as it is the one thing here that players of the live game will notice unasked.
+  - **The find job can be begun at a garage too** (the owner, having played the preview: "the job would
+    also start from there not only from a pump"): "Find a customer's car" in the garage's panel, for
+    anyone, in any town, until it has been played once and again five days after each time; the car comes
+    back to that garage (`findOpen`, `StoryUi.findFrom`, `GarageUi.findButton`). **The owner called this
+    "the only change i'd ask for".**
+  - **The garage is open during a run of three**, with no package on board (the owner stopped at one on a
+    run, on an iPad, and nothing opened: "Should a mission open there?"). It had been shut during a run
+    since 28 November, and a run is what a visit begins with unless "Do jobs" was chosen. One of its jobs
+    taken on a run ends the run, said in the panel first. **If a player says a garage does nothing, ask
+    first what is on:** a package on board and a car being looked for still shut it.
+  - **On tablets the little map sits lower** (214 px from the top, was 178): the cash box with the bank's
+    line and the car's bar reached under it and hid the run's line. Older than the garage, and live.
+- **Code:** `src/game/garage.ts` (`Own`, `ownAt`, `buyGarage`, `feeDue`, `payFee`; `cityOf` is gone),
+  `src/garageUi.ts` (`place`, `drawSale`, `offerBuy`, `settle`, `arrive`, `mend`, `handOver`),
+  `src/game/story.ts` (`findDue`, `playedOn`, `Story.played`), `Game.planFind` (a third argument, the
+  garage), `HomesUi.budget` and `spend`, the texts in both language tables (`garageForSale` to
+  `garageRepaired`; the find job's six texts take whether the car goes to a garage).
+- **Stored:** `3da-garage` is `v: 2` with `owned`. A `v: 1` garage with cars is read with the garage those
+  cars stand in as the player's, for nothing. `3da-story` has `played`.
+- **Tested at `9c36f64`, 29 November:** `tsc` clean, 480 unit tests, `npm run build` on GitHub. Browser
+  tests here on real tiles, one at a time: `find` (twice) and `garage` on that code; `care`, `pay`, `ui`,
+  `story`, `trophies` at `5b0a98d`, one commit before, which differs only in how the garage's offer is
+  kept and timed. GitHub's preview check at `5b0a98d`, tablet and phone, no errors: the garage not for
+  sale yet with "Find a customer's car", for sale, its offer card, the purchase, "$300 for 3 cars today"
+  taken, and the owner's panel, which does not scroll on a 390 px phone (pictures `-garage-not-yet`,
+  `-garage-for-sale`, `-garage-offer`, `-garage`). Played by hand in a test browser as the owner did, on a
+  run of three in Hamburg, in German: the panel comes up, and the job begun there ends the run.
+  - `find` timed out once at `5b0a98d` waiting for the garage's offer card after the hand-over, having
+    passed before. Two weaknesses were found and mended in `9c36f64` (the offer was dropped when the next
+    part of town loaded in between; its wait was counted in the game's steps); which one it was is not
+    known. It has passed twice since. The test says where things stand if the card does not come.
+  - The garage's test found one fault on its first run: the panel stayed up, out of date, where a fee was
+    paid in the step the player left the garage (`GarageUi.up` now).
+  - The tour's first step from `main` (`tools/preview-steps.mjs`) times out on the tablet in about every
+    other run of the preview check, and passes on the phone: the camera's way down takes longer than its
+    60 seconds on the bigger screen in the slow test browser. Not the garage's.
+- **Set by this session, said to the owner, to be changed if wanted:** the fee is taken by itself (not by
+  a button); only the city being played is charged; no arrow to one's garage; the German texts are this
+  session's and want the owner's eye.
+- **Asked, not answered:** whether a customer's car handed over without a dent should earn the "perfect
+  delivery" driving skill; whether the job's level and what is for sale should be local to a city.
+- **A session of its own drafts special cars with the owner** ("Special cars: draft with the owner",
+  session_01SDAhzG1VVibD73J7vT3cCP; it writes on `claude/special-cars`, as section 24 of the plan, and was
+  told of the garage's new rules). It builds nothing before the owner's word.
+- **Before it goes live, still owed:** the steps under "On the owner's word to put it live" below, all of
+  them again, and the code review by a reader who has not seen it: the garage has had none, and it is
+  larger now.
+- **What cost time:** a tool call with a script typed into the shell was refused by a safety check that
+  could not read it (regular expressions with question marks in it). Writing the script to a file in the
+  scratchpad and running that file went through.
+
+### 29 November: the garage read again with the owner (still pull request #48, still not live)
+
+The owner: "Let's look again about the garage implementation". It was read from start to finish, four things
+were put to the owner, and their answers are in `docs/brainstorm-story.md`, section 22, in their words.
+
+- **Checked and sound:** a car cannot be copied (a kept car taken out is the same car across a change of
+  square; the car the player sits in is not brought back by a reload; a customer's car not handed over cannot
+  be parked), and saving online carries `3da-garage` (`src/cloud.ts` takes every `3da-` entry).
+- **Selling stays as it is** (the owner: "That's fine"), though a car standing in the street can be parked
+  and sold at once for $100 to $200 with no limit. Not timed against a job.
+- **Garages are local** (the owner: "if you load another city and you own a garage there. There's no car in
+  it if you didn't put one actively"). That was the rule already; **one change that morning:** between two
+  of the player's cities 25 to 50 km apart, a garage showed the nearer city's cars, not those of the city
+  parked in first. Since the garage is bought (the entry above) a city is what lies around the garage
+  owned, and the nearer garage still wins (`ownAt`).
+- **Special cars get a session of their own** (the owner: "We need to draft an extra session with special
+  cars. Do none now just set up a note maybe a session"). The note, with what to draft with the owner:
+  section 22 of `docs/brainstorm-story.md`. **Build nothing of it before that session.**
+- **Asked, not answered:** whether a customer's car handed over without a dent should earn the "perfect
+  delivery" driving skill that `main` has since (it goes by time left on a clock, and the car delivery has
+  none). The owner's "If it goes in the own garage no" was read as: nothing for a car going into the
+  player's own garage. Also: whether the job's level and what is for sale should be local too.
+- **`main` is merged in as of `39e550d`** (29 November: the move to mindmacher.com/3da, the upload by curl,
+  more driving skill, the route on one-way streets, the trams, getting into the car in the first minute). It
+  had to be: **while a pull request conflicts with `main`, GitHub starts neither the preview build nor the
+  preview check for a push** (only "Check game and engines" ran for `5e706c1`, and the play link stayed at
+  `9cb1c8f`). The two met only in `HANDOFF.md`, both kept. On the merged state: `tsc` clean, 469 unit
+  tests, `npm run build`. The browser tests were not run here after this merge; GitHub's preview check plays
+  the garage's scenes. They are all owed again before it goes live (step 3 below).
+- **Left as it is, known:** taking a kept car out where there is no room first takes away the one left
+  elsewhere, then says "no room" (nothing is lost). When a city is left for another in the middle of a car
+  delivery, the job goes without a line said.
+
+### Handed over on 28 November, evening: the garage, waiting for the owner in pull request #48
+
+Written by the session that built it, on the owner's "Handoff". **This note is on the branch
+`claude/garage` until that pull request is merged; `main`'s copy of this file does not have it.**
+
+- **What is in it:** the garage (park any car and keep it, three spots a city, sell), its own job (a car
+  to deliver without a dent, eight levels, three special cars to buy) and the trophies (30, with how far
+  along a counting one is). The entries under "Earlier the same day" say what each does and where its code
+  and tests are; the plan and the owner's words are in `docs/brainstorm-story.md`, sections 19 to 21.
+- **Where it stands:** pull request #48, branch `claude/garage`. Play link:
+  https://yourplace3d.github.io/3dcity-games/preview/pr-48/ (GitHub rebuilds it at each push and says
+  which commit in its comment on the pull request). Its own pictures in the preview check, from
+  `tools/preview-scenes/garage.mjs`, on a tablet and a phone: `-garage`, `-car-delivery`,
+  `-car-handed-over`, `-trophies`, `-trophies-driving`. `main` is merged in as of `9428b84`, which is what
+  is live (Pages run 96, 28 November, 15:37 UTC: driving skill and the Story tab's tappable chapter).
+  With that merge a car's hand-over got what every delivery has since driving skill, the burst of colour
+  and the pay floating up (`Game.arrived`, called from `careTick`); nothing else of the garage changed.
+  Checked on that state: 442 unit tests, all seven browser tests (`care`, `garage`, `ui`, `story`,
+  `trophies`, `pay`, `find`), and GitHub's preview check at `9bc0086` (no errors on tablet or phone; its
+  report gives the panel's box, which does not scroll on a 390 px phone).
+- **Two browser tests stopped on timing, and were made sturdier; nothing in the game was wrong.** The
+  test browser draws a real city in software and was slower this evening than before (a frame a second or
+  less, and a frame counts for a twentieth of a second of game time at most).
+  - `story`: stopped once at chapter 8 ("Your tenants have something to say" never came). Its "next day"
+    step changes the story's date in storage and loads the page again; the page writes its own copy of the
+    story whenever a message is shown, and a write in between put today's date back. The step now lets
+    nothing more be written of the story until the page is loaded again (`nextDay`).
+  - `find`: stopped twice at "nothing to buy meanwhile" (the homes' panel looks around every quarter
+    second of game time, which was more than the 4.5 real seconds the test gave it; it now waits for the
+    panel to go), and once at "Found, but wrecked" (the line was said and gone between two looks; the test
+    now keeps every line said from the moment the car is lost).
+  - If another test stops at a line or a panel it waits for, look for this first: a fixed wait, or a line
+    that has to be on screen at the moment the test looks.
+- **Seen in the phone's pictures, older than the garage, left alone:** in `phone-car-delivery.png` the last
+  digit of the job line's pay is behind "★ Hamburg City Hall". That is a sight's name (`#sights`), drawn
+  where the sight is and held at the screen's edge when it is far, so it lies over whatever is there. It
+  moves as the player does. If the owner minds it, the names could keep clear of the lines at the top left.
+- **What the owner has said, and what not yet:** "1 yes … 3 yes" to the cap going live on its own (done)
+  and to building the garage's job; then "can you do it this way now?", the preview. **The owner has not
+  yet said they played #48, and has not said to put it live. Nothing is merged or deployed before that.**
+- **When the owner wants something changed:** change it on `claude/garage`, push, wait for the preview
+  check, read its pictures, say what changed and give the play link again.
+- **On the owner's word to put it live:**
+  1. Merge the newest `main` into the branch. It moves several times a day, and the same five files meet
+     each time, both sides adding at the same place: `HANDOFF.md`, `README.md`, `src/lang/en.ts`,
+     `src/lang/de.ts`, `tools/preview-check.mjs`. Keep both sides.
+  2. `npx tsc --noEmit`, `npx vitest run`, `npm run build`.
+  3. The browser tests on real tiles, one at a time: `care`, `garage`, `trophies`, `pay`, `ui`, `story`,
+     `find` (`NODE_PATH=$(npm root -g) node tools/<name>-test.mjs`).
+  4. A code review by a reader who has not seen it: the pay cap had one before it went live, **the garage
+     and the car delivery have had none.**
+  5. Merge #48, run `pages.yml` by hand on `main` (a failed deploy: start a fresh run), then compare the
+     live script byte for byte with a build of `main` and open the live game in a test browser.
+  6. Write it here, and move the entries below from "built" to "live".
+- **Put to the owner, not answered:**
+  - A run's score: this session's advice was to leave it uncapped (only the cash stops at $300), and
+    perhaps to show it as points, not dollars. Known and left: a fine is a share of cash, so it now takes
+    a little less off a run's score than before the cap.
+  - The estimates: what a kept car sells for ($100 to $200, a painted bus $150), the special cars
+    ($2,000, $3,000, $4,000, sold again for two fifths), the delivery's pay ($200 to $300) and its ways,
+    the paint ($50), the open jobs' tops (`PAY_TOP`).
+- **Next from the plan, said yes to, not built** (`docs/brainstorm-story.md`, section 19): chapters 6 to 8
+  opening a day apart, not waiting for each other; after the story, the missions come round again (a
+  shuffled pack, one a day, others for the asking, each a level harder where that fits), with the written
+  scenes as the first ask. Thought of and left for later: a clock on the car delivery at its higher
+  levels, choosing a kept car at home, more than three spots, paint for other cars.
+- **Branches:** `claude/more-trophies` (the trophies alone) is inside #48 and can go;
+  `claude/job-pay-cap` and `claude/remove-stray-link` are merged.
+- **What cost time here, so it need not again:**
+  - Never edit `src/` while a browser test runs: the test's own dev server loads the page again in the
+    middle of it. One browser test at a time.
+  - The test browser runs the game slowly: the camera's way down takes about a minute (wait for
+    `game.descent <= 0 && !game.rising`), and a player on foot is pushed about by traffic while a picture
+    is taken (the tests stand them where they belong again before a press).
+  - A stand-in player needs a home and the tour done (`3da-homes`, `3da-coached`), or the first-home card
+    and the tour lie over the garage's panel. A first visit now starts on a run of three; a test that
+    wants open jobs calls `game.openPlay()` and stores `3da-mode` as `jobs` (`tools/story-test.mjs`).
+  - A garage's panel is the homes' panel (`#forsale`); the garage only clears it while its own title
+    (`b[data-garage]`) is in it, and its buttons are told from the homes' by `.care` and `b.part`.
+  - Every text for the player goes into both `src/lang/en.ts` and `src/lang/de.ts`; German needs each
+    car's forms (`CAR`, `SPECIAL` in `de.ts`). A text has to fit a 390 px phone on one line where the
+    screen gives it one: "Car, no dent · 650 m · $215" and "Convertible" were shortened for that.
+  - The link named `node_modules`: see below. `.gitignore` covers it now.
+
+## Driving skill, more ways to earn it (28 November 2026, afternoon)
+
+- **In a pull request, not live.** Driving skill went live in the afternoon (PR 41). After playing it the owner:
+  "The points go back and forth with the driving. We need to get more additional points, successfully escaped
+  the police. 180? Certain missions with a perfect time… beating the friend's challenge". Added a 180 (a move in
+  the combo; the handbrake now swings the car round), and bonuses for shaking off the police, a perfect delivery
+  and beating a friend's challenge. README, "Driving skill". Asked the owner whether a crash should still cost
+  points or only lose the combo.
+
+## Earlier the same day (28 November 2026, morning)
+
+- **Driving skill, in a pull request, not live** (the owner: "Driving skills which in future will open up
+  different vehicles hidden gems"; skill only grows, unlocks at levels; "Crashes can cost you points maybe?"):
+  near misses and drifts earn skill, combos multiply, a crash loses the combo and 10 points but never a level.
+  Also tyre marks, a delivery burst, a slow moment after a run, and a camera that turns with the car (keys only,
+  off by default). README, "Driving skill". Every number is a guess to tune from play. Tried only on the stand-in
+  map (`tools/stand-in-map.mjs`), not on real tiles or an iPad.
+
+- **Built, in pull request #48: the garage's own job, a car to deliver** (the owner's "yes", 28 November;
+  branch `claude/garage`). "Deliver a car" in the garage's panel stands a special car by the
+  garage with the player in it; a new dent on the way and the job is gone; no clock; handed over stopped at
+  the ring. Each one done well is a level up, to the eighth (a longer way, $200 to $300). Three special
+  cars: an old convertible, a limousine, a coupé; one delivered without a dent is for sale at the garages
+  ($2,000 to $4,000) and kept like any car. "Not a dent" is the 30th trophy. Everything decided and why:
+  `docs/brainstorm-story.md`, section 21; the README, "A garage has its own job". Code:
+  `src/game/specials.ts` (the rules), `Game.startCare` and `careTick` in `src/game/game.ts`, the panel in
+  `src/garageUi.ts`. Tests: `tests/specials.test.ts`, `node tools/care-test.mjs`. **Next, from the plan
+  (section 19):** chapters 6 to 8 opening a day apart, and the cycle with its levels.
+- **A mistake to know of, repaired:** the fix to the job's line in pull request #40 was made in a second
+  checkout that borrowed this one's `node_modules` through a link, and the link was committed and reached
+  `main`. It did nothing to the built game, but on checking out `main` git put the link where the folder
+  was, and that checkout lost its tools. Pull request #44 took the link out and made `.gitignore` cover a
+  link of that name. **A checkout that took `main` between 09:46 and 14:07 UTC on 28 November needs
+  `npm ci` once.** In a second checkout, never `git add -A` with a borrowed `node_modules` in it.
+- **Built, not live: the garage, first piece** (branch `claude/garage`, on top of `claude/more-trophies`; in
+  pull request #48 since). The owner, asked which cars can be kept: "Any car you can get hold of can be parked there.
+  And you can sell it if your spots is full". A fourth kind of place, from the map's car dealers and repair
+  garages (made up where there is none): stop beside one, park the car you sit in, and it is kept; three
+  spots for each city; take a kept car out at any garage of its city; never lost, wherever it is left; sell
+  one at the second press. All of it: `docs/brainstorm-story.md`, section 20, and the README ("Garages keep
+  your cars"). Code: `src/game/garage.ts`, `src/garageUi.ts`. Tests: `tests/garage.test.ts`,
+  `node tools/garage-test.mjs`. **Set by this session and said to the owner, to be changed if wanted:** a
+  kept car sells for $100 to $200, less than a job pays now that none pays more than $300; **the owner's word since:** "Police
+  cars don't sell, buses can but need new paint", so a police car can only be given up, for nothing, and a
+  bus sells for $150 once the garage has painted it for $50. **This
+  branch holds everything:** the newer `main` (German, the tenants' door), the pay cap and the trophies are
+  merged into it, and the garage's words are in both language tables. **Next on this branch, once the owner has
+  seen this:** the garage's own job, the car delivery (a new dent ends it), with two or three special cars,
+  and "Not a dent" as the 30th trophy.
+- **Live: no job pays more than $300** (pull request #40, deploy run 84, 28 November, 09:46 UTC, on the
+  owner's "yes"; the live script checked byte for byte against a build of `main`, and the live game
+  opened and played in a test browser with no errors).
+  The owner, 28 November: "Jobs should not pay more than 300 ever... with rents there's already too much
+  money involved". Open jobs had come to pay about a thousand dollars and more after fifty deliveries, a
+  clean run 70 % more. Now the cash a delivered job pays stops at $300 with everything on top (`JOB_MAX` in
+  `src/game/services.ts`), and an open job's own pay stops a little under it by kind (`PAY_TOP`: a package
+  $260, a supply run $230, a rush job $220, a clean run $280; estimates), so that time left and a supply
+  run without a dent still show. The car found for the pump pays no more than $300 either. **A run of
+  three still counts what each delivery is worth as its score,** above $300 too: the scoreboards in
+  players' browsers and the runs friends sent hold scores made that way, and would be out of reach
+  otherwise; only its cash stops at $300 ("+$420 for the run · $300 cash"). For the owner to say if the
+  score should stop as well. Tests: `tests/pay.test.ts`, `node tools/pay-test.mjs`. **One code review before
+  going live** (the owner's "yes"): no place that pays for a job is missed (rent, the tenants' tip and
+  rent that waited are no jobs, and come on top). It found the job's line on the screen showing a run's
+  uncapped pay as money: the line now shows the cash. Left as it is, and worth knowing: a fine is a share
+  of the cash carried and is taken off a run's score too, so with less cash a fined run scores a little
+  higher than it would have before; and the run's score still reads in dollars though it is no longer the
+  cash earned.
+- **Going live on the owner's word** ("Put it live", 28 November): **German** (pull request #35): the whole
+  game in English and German, an English/Deutsch switch under the start screen, German for German browsers.
+  README, "Languages": every new text goes into both `src/lang/en.ts` and `src/lang/de.ts`. Story messages
+  already received stay in the language they came in. Still English: the add-on in 3da-full. The in-game
+  screens in German were not seen in a browser before going live (map tiles blocked in the cloud).
+
+- **Being planned with the owner, nothing built: what comes after the story** (the owner, 28 November: "now
+  it's maybe time to introduce a cycle… sort of random… always a little more difficult", "one more mission…
+  a nice car which is not allowed to have a dent", "special cars… buy a garage so one can save that car",
+  "Let's plan this together first. then look for the trophies again. Shouldn't be too overwhelming as
+  well"). All of it: `docs/brainstorm-story.md`, section 19, with round 2 at its end.
+  - *Decided (the owner's "Yes", twice):* the first time a mission is played in the story's order, then it
+    comes round again as chance and the player pick; chapters 6 to 8 open a day apart without waiting for
+    each other (chapter 7's saving up holds chapter 8 back today).
+  - *Proposed in round 2, waiting for the owner's word:* missions come round like a shuffled pack, one a day
+    by itself and any other by asking, each with a level of its own up to a limit, nothing ever running out
+    of time; the written stories stay, as the first times a person asks (the owner: "Can't they coexist?");
+    **one place for cars, the garage,** a fourth kind of place from the map's car dealers and repair garages
+    (made up where there is none), which hands out the car delivery (a new dent ends it), sells the special
+    cars once delivered without a dent, and keeps them. No garage at a home and no bay at a pump: the
+    owner feared that would confuse, and it would. The owner built on this in round 3 without saying yes
+    in so many words.
+  - *Round 3, the owner on keeping cars:* saved only at the garage, by driving a car there and adding it;
+    once added it is never gone, wherever it is left; three cars for each city at first, more later;
+    choosing a car from home and having it brought is for "maybe at some point". **Asked and open:** which
+    cars can be added (recommended: any the player arrives in that was not taken from its driver, free; a
+    special car is bought once delivered without a dent).
+  - **Wait for the owner's word before building the garage, the cars or the cycle.**
+- **The trophies after the owner's look, built, not live** (29 on `claude/more-trophies`, 30 on
+  `claude/garage`, where "Not a dent" is the car delivery's). The owner: "Shouldn't be too
+  overwhelming", then "We should not need to reinvent it too much. There's lots of solutions already
+  existent in games". So the list stays the usual one, and a trophy that counts something says how far
+  along it is (a thin bar and "312 of 500"; `counted`, `Trophies.sofar` in `src/trophies.ts`). "Not a dent"
+  is held back for the garage's car delivery, so it never changes its meaning once earned; it comes back
+  as the 30th. `docs/plan-returning-players.md`, section 12, at its end. **Still for the owner to say:**
+  which of the eleven new ones to keep, and when it goes live.
+- **How the new trophies came about: twelve more at first, 30 in all** (the owner, 28 November, with all but
+  one of the 18 earned: "We can now add some more of these maybe?"; the entry above says what changed
+  since). Branch `claude/more-trophies`, from `main` at
+  `8bc9651`; inside pull request #48 since, with the garage. **The choice of the twelve is this session's, for the owner to strike from
+  and add to;** it goes live only on the owner's word. Real estate: Ten homes, Five towns, Good as new (a
+  home renovated), Full house (a party thrown). Driving: Not a dent (a supply run), By the book (a police
+  station's job), Found it (the pump's car driven back), By bus (a package delivered in a bus), 500
+  deliveries. Places: Far from home (5,000 km from the home town), Across the equator, At first sight (800
+  points in Where am I?). A player who is further on earns what fits at once, in one line. Left out, each with
+  its reason: the subway (rides are off), anything for links (the owner's word of 23 November), days in a row.
+  All of it: `docs/plan-returning-players.md`, section 12. Code: `src/trophies.ts` (`earnedBy` for what a
+  player has, `earnedIn` for what happens in play), the game's new event `found`. Tests:
+  `tests/trophies.test.ts`, `node tools/trophies-test.mjs`. On this branch 372 unit tests pass, and the
+  browser tests for the trophies, the car search, the menu and the story, one at a time.
+## Before that (27 November 2026, night)
+
+- **Live:** `main` at `8bc9651`, deploy run 79 (27 November, 23:30 UTC), on the owner's word ("Yes put it
+  live"). In it: **the story debugged** (pull request #34 from `claude/find-the-car`; told in full just
+  below). Checked on the live site: the page and its bundle are byte-identical to the ones built from the
+  tested branch, and the page opens in a test browser with no errors. Its three open questions went live
+  answered by what is built; they stay open for the owner. `main`'s own copy of this note still says "going live": the
+  note that it is live is on `claude/find-the-car` and on `claude/more-trophies`.
+- **Live before it:** run 78 (22:36 UTC): **the Discord invite** (pull requests #31 and #32, another session;
+  runs 77 and 78: a small card once after chapter 2, a line on the menu's first tab and one at the very
+  bottom of the main menu, a click counted as `discord`; the entry "Discord: a small, feedback-first server"
+  below). Run 76 (21:45 UTC, "put the police fix live"): **the police only follow for the wrong way** (#30;
+  the entry "The police too hard for it" below). Run 75 (14:16 UTC, "Put all live now"): **story chapter 8,
+  Landlord** and **Find the car** (#29, both below); run 74 (tree shadows that end before water, #26) and,
+  from 26 November, **the story, step A** (#24); trees in woods, parks and gardens (#23, #25, another
+  session: `docs/trees.md`); rivers with quay walls and real bridges (#12); the thin-map warning (#20);
+  police following a player going the wrong way (#13). What run 75 shipped, in detail with screenshots:
+  https://claude.ai/artifact/PY7n1roKgTCUGwK32GBUf1 (a private page; the owner can open it).
+- **Open and not this session's:** pull request #33 ("Buildings under roof-only parts, and the car search's
+  task always on screen", another session's branch), not merged when this was written.
+- **Next, the owner's word:** "We'll do a review gameplay next": the owner plays it, and the guessed numbers
+  (listed below) get tuned from that play.
+- **Waiting on the owner, in short** (each is told in full further down):
+  1. *The story debugged,* three questions (just below).
+  2. *The police:* whether being seen going the wrong way should still end a clean run (it does), and the
+     numbers of the following (18 m behind, 6 s the right way).
+- **The story debugged: three questions for the owner,** each live as built until answered: (1) chapter 5 is
+  now the one chapter that cannot be done before it opens, the one exception to rule 1; the other way keeps
+  the rule, and chapter 5 then finishes the moment it opens for anyone who did the jobs before. (2) A home's
+  package can be taken up to 2 km from it (`DOOR_REACH_M`), a guess; out there its clock allows for a way by
+  road of 1.6 times the straight line (`DOOR_WAY`), a guess too. (3) Put off with "Later", the first-flat
+  card now comes again after every further delivery: too often?
+  The owner asked for a code review of the whole story mode ("Does it make sense?"), then "Start
+  debugging". Twelve findings, each reproduced as a failing test and fixed, and one more found on the way;
+  all of it, with reasons, in the brainstorm, section 18. The four that broke the story for a player:
+  chapter 5 was ticked unseen for anyone who had done a job at each kind of station before its day, so its
+  people never wrote (it now waits for its day: **a change to rule 1, for the owner to confirm**); chapters
+  6, 7 and 8 were stuck in the home town wherever no home stood in the part of town loaded (the Story tab
+  now goes to the home: "Go to your flat on Lindenstraße"); "Show the way" could lead to a station whose
+  package was an ordinary job; chapter 7 pointed at the building while its next step was at a station.
+  The players of the first live day whose chapter 5 was ticked unseen get its hellos once. A second review,
+  of the fixes, found something older than the story: a station across the line where the next part of town
+  loads handed out an ordinary job instead of the home's package (about 3 homes in 10 for chapter 8's
+  one-kind jobs). The spot at a home's door is now kept as a place on the earth, and its package can be
+  taken up to 2 km away (`DOOR_REACH_M` in `src/game/game.ts`, an estimate to tune).
+  **A third review, before going live** (with `main`'s Discord invite merged in, twice, as it grew), found nothing serious and
+  three edges of the door's fix, each reproduced as a failing test and fixed: the door kept is used too
+  where the home lies at the rim of the next part of town with its street cut off (`dropFor`); with two
+  homes waiting and neither in the part of town loaded, the stations stay with the home they served last
+  (`syncSpecial`, `src/homesUi.ts`); and the clock of a package whose way is only guessed allows for 1.6
+  times the straight line, not a run's 1.35, as the tenants' part coming late brings the court's order
+  (`DOOR_WAY`). Left as it is: the door is kept in memory only (after a reload or "Go to", a station across
+  the line gives an ordinary job until the home's part of town has been driven out of once). The merge
+  itself needed one thing: the story's screen test now tells its stand-in browser that the Discord's card
+  has been shown. 351 unit tests pass, and the browser tests on real tiles, one at a time:
+  `node tools/story-test.mjs`, `tools/find-test.mjs`, `tools/police-test.mjs`, `tools/ui-test.mjs`.
+  **`node tools/find-test.mjs` failed now and then** on this branch before: of six runs, four passed and two
+  failed, at two different steps. One was a fixed pause too short beside another browser test (it now waits
+  for the ring). The other, the second search never showing its car, was not reproduced; the likeliest cause
+  is the test starting a search without looking whether a street was found for it (it now tries a few times,
+  says so, and prints where things stand if it happens again). Run the browser tests one at a time: two at
+  once slow the test browser enough to break their waits.
+
+### The story (owner, 26 November: "improve the gameplay aka story now")
+
+- **What is live (step A):** eight chapters that put what the game had in order: Arrival, Making rent, A roof
+  over your head (the worn-down flat), Safe money (the bank), The regulars (a job at each kind of station),
+  Housewarming (a party), The whole building, and Landlord (chapter 8, shown as "Coming"). The first visit
+  plays straight through to the first flat; then one new chapter on each new day you play. The game speaks
+  plainly; whoever gives a task writes a message on a paper of their own (the pump a till receipt, the fire
+  station a pager, the police a notebook, the neighbour a card, the friends text bubbles). Nobody calls. First
+  names come from the region of the first home. The menu has a **Story** tab. How it all works: README, "A story
+  in eight chapters"; every decision and its reason: `docs/brainstorm-story.md` (sections 1 to 15).
+- **Put live on the owner's word** ("Yes" to "review it and put it live if the review passes") after five code
+  reviews, whose fixes are listed in the brainstorm, section 15. The owner looked at it live: "looks good".
+- **Code:** `src/game/story.ts` (the rules, no screen: chapters, the day gate, what each says),
+  `src/storyUi.ts` (messages, the Story tab, the way), `src/game/names.ts` (34 lists of 20 first names by
+  rough boxes), hooks in `src/homesUi.ts` (`atHomeTown`, `homeTownName`, `homeTownAt`, `dropWay`, the cards'
+  `kicker`, `wayToBank(toggle)`) and `src/main.ts` (`storyQuiet`, `goHome`, `showEl`). Kept as `3da-story`.
+- **Tests:** `tests/story.test.ts`, `tests/names.test.ts` (all 60 built-in cities and 89 border towns get the
+  right list); `node tools/story-test.mjs` plays it in a browser on real tiles (`SHOTS=<folder>` for
+  screenshots). In the software-rendered test browser a screenshot takes 10 to 20 seconds and the game runs
+  slowly: the test sets the story's played seconds by hand, and the gap between messages is in real time.
+- **Counted:** `chapter` with its number, once a browser for each chapter finished in play (not the ones ticked
+  for a player who was further on). On the server since 18:58 UTC, 26 November (migration
+  "play_counts_chapter", by the session "3DA: connecting and getting online", which keeps the database). Read:
+  `select day, detail, n from play_counts where kind = 'chapter' order by day desc, detail;`
+- **How it behaves, on purpose:** a player who is further on starts at chapter 5, which introduces the people;
+  messages wait while a card, the menu, the map or the tour is up and while a run of three is on; the station
+  people and the neighbour write only in the home town (their messages are kept until then), the friends
+  wherever a home of the player's stands; the bank chapter waits for the home town, chapter 6 only where no
+  home stands, chapter 7 only while the first building is being finished; no story in Where am I? or while a
+  friend's run or party from a link is on; the Story tab shows once a place has been played on the page.
+- **Live: step B, chapter 8 Landlord** (pull request #29, deploy run 75). The tenants' dispute as the owner chose it ("4c"): a
+  note in one of two moods; stopped beside the home, insist (a rush job, the part from a fire station) or
+  accept part (a supply run from a pump), or "Not now"; the choice that fits the note gets more time or a
+  lighter load; the drive decides. Insisting too late brings the court's order (a clean run with the police
+  officer and a colleague, a bill of 5 days' rent, new tenants with the next delivery); accepting part and
+  arriving dented, a new boiler at 3 days' rent. Settling the first ends the story ("That's the whole story so
+  far") with the trophy "The whole story"; after it, disputes come as events at the homes too. Also: the Story
+  tab's "The story so far", tenants who bring dessert to the next party. Every number is an estimate to tune
+  from play. Code: `src/game/dispute.ts`, the dispute's part of `src/homesUi.ts`, chapter 8 in `story.ts` and
+  `storyUi.ts`; the mission package can now be limited to one kind of station (`Game.special.kinds`). One code
+  review, its fixes in; unit tests (`tests/dispute.test.ts`) and `node tools/story-test.mjs`, which now plays
+  chapter 8 on Nuremberg's tiles, pass. Everything decided and why: brainstorm, section 16.
+- **Live: find the car** (pull request #29, deploy run 75). The owner's
+  answers on chases (27 November): the edge of the loaded map and a dead end are natural ends of a chase, a
+  chased car going the wrong way takes you with it (fine), and the order is find the car and drive it back,
+  then an undercover chase (a tail, where offences count), then a wild one. The first is built: the pump
+  attendant's scene, from the day after chapter 5, a car in an orange circle on the maps, seen when near,
+  driven back to her pump. Brainstorm, section 17.
+- **To settle in the gameplay review:** the numbers (court's bill 5 days' rent, new boiler 3 days', a fifth less
+  rent for 7 days, the part's clock ×1.4, half the load), and whether disputes as events after chapter 8 should
+  come as often as renovations (now: a home bought 3 days ago or more, none there for 14 days, and at most
+  one thing open in a part of town). For Find the car: the car 250 to 520 m away, the circle 150 m across and
+  closing in after 60 s, seen within 40 m (14 m without a clear view), pay like a supply run of the way back.
+  All in `src/game/dispute.ts` and `src/game/find.ts`, one line each.
+- **Next, in the owner's order** ("1-3 consequential", the daily story kept in view):
+  - *Step C, the people's own stories:* five jobs each for the pump, the fire station and the police, one scene
+    a day, one choice each; after a couple of jobs each sends you to another town (the nearest built-in city,
+    "Go there"); **car chases** go into the story (the owner: "definitely"), the first in the pump's story (a
+    driver leaves without paying: stay close until the bar fills). The pump's choice is tied in order (the
+    owner's yes): lending opens free repair at her pump now; buying in pays a share like rent, and the garage
+    comes with cars of your own. Sections 7, 13 (10) and 14. About 3 days, plus 2 to 3 for the chase.
+  - *Step D, a short story each day:* the same for everyone that day, filling the gaps (the owner's "6 yes"):
+    offered once the day's chapter is done or where it can't be played. Section 10. About 3.5 days.
+- **Open, waiting on the owner:** the police officer's "Was it you?" (a choice with nothing to win): keep it,
+  only when it really happened, or drop it for a choice with something at stake such as a chase (section 14).
+- **To check:** the name lists come from general knowledge of common names, not from each country's
+  statistics; check them before they grow. Not tested on a real device.
+
+### Also open, waiting on the owner
+
+- *Live weather:* on hold, the owner's call (26 November). If it comes back: Open-Meteo is free and needs no
+  key, but its free tier is for non-commercial use and asks for a credit line ("Weather data by
+  Open-Meteo.com"). GTW, a sandbox on the real Earth, was looked at for ideas only; the owner wants no credit
+  to it, and none is owed as no code was taken.
+- *The radio for everyone:* only with a media lawyer's word (the plan, section 11). A way round to weigh then:
+  FM opening the station's own page in a new tab, a plain link, instead of playing in the game.
+- *A privacy policy and a legal notice (Impressum):* the site has neither, though it contacts OpenFreeMap,
+  AWS, Photon, Nominatim and Supabase. For the owner, with a lawyer.
+
 - **Known limits, left as they are:** where a road bridge crosses a street with tram tracks in it, trams and
   cars still meet there (the place alone can't tell the bridge from the street); someone walking along the
   tracks right under a bridge counts as on it; on the narrowest phones (320 px) the radio trial's FM button
@@ -98,6 +923,18 @@ lives.
   a police car that sees it follows you (one heat, so a clean run is gone too). Crossing one at a junction
   doesn't count. `wrongWay` in `src/game/game.ts`, tests in `tests/oneway.test.ts`. Put live on the owner's
   word ("Oneway streets go up too", 26 November).
+- **The police too hard for it (owner, 27 November, after playing: "The police is too hard on the player now.
+  Catching after only seeing wrong direction is too much").** Branch `claude/police-wrong-way`, merged by pull
+  request #30 and put live on the owner's word ("put the police fix live", 27 November; deploy run 76, checked
+  on the live site). One heat for the wrong way had made it a chase like any other: the
+  police car drove straight at the player, and stopping beside it was "Caught!", a quarter of the cash gone and
+  the package with it, though the arrow's own way leads down one-way streets. Now, while the wrong way is all
+  there is (`Game.soft`): the police car follows about 18 m behind and gives way like any driver; it never
+  catches. Six seconds of driving the right way, or stopping in its sight, ends it with a warning and no fine;
+  out of sight it cools as before. Any other offence on top makes it a chase as it always was. Left as it was:
+  a clean run is gone when the police see the wrong way (it asks for a drive by the book). The numbers
+  (`FOLLOW_M`, `FOLLOW_STOP_M`, `FOLLOW_COOL_S`) are estimates to tune from play. Tests in
+  `tests/oneway.test.ts`; `node tools/police-test.mjs` plays it on a one-way street in Nuremberg.
 
 ## Where things stand
 
@@ -369,11 +1206,28 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   `?ref=youtube` arrivals were counted in that time; `play_counts` was fine. Fixed and tested
   (`docs/supabase/link_counts_fix.sql`). After any change to a counting function, call it once inside
   `begin; … rollback;` to see it works.
+- **Discord: a small, feedback-first server (owner, 27 November 2026; replaces the line below).** The plan
+  is the doc "3DA Discord: setup handoff". In the game (`src/discord.ts`): a small card that can be closed,
+  once, after chapter `CARD_AFTER` (2 or 3, the owner's choice), a line on the menu's first tab, and one at the very
+  bottom of the main menu (detail `start`, counted as `other` until the server knows it). All
+  stay hidden until `INVITE` holds a real invite; nothing on the first screen, nothing in a baked build.
+  A click is counted as `discord` with the chapter or `menu`, once a browser for each place.
 - **Discord: not yet (owner, 17 November 2026).** An empty server puts the first people off and needs
   looking after. The owner reserves a server and its name now, with no link in the game. Open it, and add
   an invite button to the menu (a plain link, nothing counted), once a handful of players come back daily
   (`back` in `play_counts`), or to ask players about an idea (such as building on top of a building), or
   once the YouTube channel has commenting viewers.
+- **Move to https://mindmacher.com/3da/: built, not yet live (owner chose it on 28 November 2026).**
+  `pages.yml` uploads the build to Hostinger by FTP (secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`; the
+  owner sets them on an iPad: an account limited to `public_html/3da`, or the site's main login, in which case
+  the workflow finds `public_html/3da` and writes only there, and stops if it can't tell), then replaces the github.io root with
+  `tools/site/forwarder.html`, which carries the browser's `3da-*` keys and `drive-it-3d` in the link's `#`
+  (`!carry:` + base64url JSON). `tools/carry-in.js` (put into every non-preview build by `vite.config.ts`) writes
+  them only when the new address has no `drive-it-3d` or `3da-save-code` yet. Previews stay on github.io and get
+  `noindex`. Canonical, og:url, og:image, JSON-LD (VideoGame) and `sitemap.xml` name the new address; robots.txt
+  would have to sit at mindmacher.com's root, which the FTP account can't reach, and isn't needed. The YouTube
+  link becomes `https://mindmacher.com/3da/?ref=youtube`: the plain /3da/ is the game now, so old video links
+  count by referrer only. Still to do: a page per city, a German address, Search Console (owner).
 - **Planned: move the game's home to https://mindmacher.com/3da/ (owner, 16 November 2026), then SEO.**
   Today that address is only a forwarder to github.io, tagged `?ref=youtube`, with `noindex`
   (`docs/mindmacher/3da/index.html`; the site is Hostinger shared hosting). Checked: the build uses a

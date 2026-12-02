@@ -16,6 +16,10 @@
  * gave. Not for "Where I am" (that is where the visitor is, which is never counted) and not for a
  * Where am I? round (a place they were not asked to pick).
  *
+ * Invitations (`count_play`, kind "invite", `game/invite.ts`): a link made on the card that makes one, a link
+ * opened, its delivery made, as "bday-made", "party-opened" and so on. Not the names, the plan, what is brought,
+ * the place or the link (the owner, 30 November 2026: "how many parties get thrown and wishes are sent").
+ *
  * What is sent is one word ("made", "opened" or "youtube") and that square, for example "53,10".
  * Not the link, not a name, not the street or the town. The tally is a number per day, word and
  * square. Nothing is kept in the player's browser for it, so a link opened twice is counted twice.
@@ -24,12 +28,13 @@
  */
 
 import { nearCity } from './places';
+import { isPreview } from './preview';
 
 const TALLY = 'https://lecaoamodyjubwuvhpcq.supabase.co/rest/v1/rpc/count_link_at';
 const PLAY = 'https://lecaoamodyjubwuvhpcq.supabase.co/rest/v1/rpc/count_play';
 
-/** Tests are not counted: a browser driven by a program, a page from this computer, or a test build. */
-const quiet = (): boolean => typeof navigator === 'undefined' || navigator.webdriver || !!import.meta.env.VITE_TESTING || ['localhost', '127.0.0.1'].includes(location.hostname);
+/** Tests are not counted: a browser driven by a program, a page from this computer, a test build or a preview. */
+const quiet = (): boolean => typeof navigator === 'undefined' || navigator.webdriver || isPreview() || !!import.meta.env.VITE_TESTING || ['localhost', '127.0.0.1'].includes(location.hostname);
 // the store's publishable key: meant to be public, it lets a browser add one to the tally and nothing else
 const KEY = 'sb_publishable__R5VVIzkFXK-ozBm18IYjg_UTw7guWe';
 
@@ -134,7 +139,8 @@ export function visitSource(query: URLSearchParams, referrer: string, here: stri
   } catch {
     /* not an address */
   }
-  if (!host || host === here) return 'direct';
+  // the game's old address forwards here (tools/site/forwarder.html): a bookmark or an old link, not a new site
+  if (!host || host === here || host === 'yourplace3d.github.io') return 'direct';
   if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) return 'youtube';
   if (/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|ecosia\.org|search\.yahoo\.com|startpage\.com|qwant\.com|search\.brave\.com)$/.test(host)) return 'search';
   return 'link';
@@ -175,10 +181,23 @@ export function countVisit(query: URLSearchParams): void {
 
 /**
  * Something in play: a run started (its first package on board) or finished, a home bought, rent
- * collected on a return, a round of Where am I? begun.
+ * collected on a return, a round of Where am I? begun, or the first-time tour: "1" a city loaded (the
+ * first frame of play), "2" in a car once the camera has landed, "3" a package on board, "4" the first
+ * delivery, each once a page load; "skip1" to "skip3" the tour skipped, with the step it was at; "left1"
+ * the page left while the first step's card was up. So of "1": "2" got in, "skip1" skipped, "left1" left
+ * looking at the first card, and the rest left during the descent or sat there. (Until 29 November 2026
+ * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.)
  */
-export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter', detail = ''): void {
+export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite', detail = ''): void {
   send(kind, detail);
+}
+
+/**
+ * A click on the game's Discord invite (`discord.ts`): where it was, the chapter the card follows ("1" to "8")
+ * or "menu". Once the page has been touched (the click itself is a touch).
+ */
+export function countDiscord(where: string): void {
+  void person.then(() => send('discord', where));
 }
 
 /**

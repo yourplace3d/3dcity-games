@@ -3,6 +3,9 @@
  * the touch stick, step the game, draw, and keep the numbers on screen up to date.
  */
 
+// first: a state the developer console asked for is put in place before anything reads the store
+import { devOn } from './devEarly';
+
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
@@ -12,19 +15,25 @@ import { loadReno, type Reno } from './game/renovation';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
 import { wireCloud } from './cloudUi';
+import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
+import { GarageUi } from './garageUi';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
+import { readInvite, wantsMaker, type Invite } from './game/invite';
+import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
+import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
-import { drawTrophies, Trophies, type TrophyId } from './trophies';
+import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
 import { keepClear } from './clearOf';
-import { RING, serviceIcon, type ServiceKind } from './game/services';
+import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
+import { levelOf, rankOf, type SkillEvent } from './game/skill';
 import { Minimap } from './game/minimap';
 import { areaKey, squaresAround, World } from './game/world';
 import { findPlace, nearCity, placeAt, placeFromHash } from './places';
@@ -33,8 +42,11 @@ import { newRound, packGuess, played, points, readGuess, type Round, type SentGu
 import { addScore, keepName, lastName, nameScore, scores, type Score } from './scores';
 import { BAKED } from './geo/mapCache';
 import type { LngLat } from './geo/projection';
+import { applyPage, lang, LANGS, metres, money, setLang, T, type Lang } from './i18n';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
+// the page's own texts, in the player's language, before anything is shown
+applyPage();
 
 const PLACES: Array<[string, number, number]> = [
   ['Berlin', 52.5163, 13.3777],
@@ -60,12 +72,19 @@ let game: Game | null = null;
 let homes: HomesUi | null = null;
 /** parties at the player's homes (`partyUi.ts`) */
 let party: PartyUi | null = null;
+let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
+/** a run of three has just ended and its result is about to show: cards and messages wait for it */
+let resultDue = false;
 /** a friend's party from the link the page was opened with, until it starts */
 let linkParty: SentParty | null = null;
 /** the party of the link, for the line under the place's name, for as long as its place is played */
 let partyShown: SentParty | null = null;
+/** a birthday invitation from the link (`game/invite.ts`), until it starts; `at` once its place is known */
+let linkInvite: { inv: Invite; at?: LngLat } | null = null;
+/** the invitation, for the line under the place's name, for as long as its place is played */
+let inviteShown: Invite | null = null;
 const sound = new Sound();
 let playing = false;
 let busy = false;
@@ -77,24 +96,20 @@ let rival: Challenge | null = null;
 let placeKnown = false;
 /** the name has been shown since this place was loaded */
 let arrived = false;
-const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
-/** "three deliveries", for a run of that many */
-const deliveries = (n: number) => `${COUNT[n] ?? n} ${n === 1 ? 'delivery' : 'deliveries'}`;
-const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const minimap = new Minimap($<HTMLCanvasElement>('minimap'));
 const bigmap = new Minimap($<HTMLCanvasElement>('bigmap-canvas'), true);
 /** The cards of the stations' jobs: what each asks of the player. */
 const JOB_CARDS = {
-  supply: { title: 'Supply run', text: 'A heavy load: slow uphill and slow to stop. More pay for a car without a new dent.', rule: 'More pay for a car without a new dent.' },
-  rush: { title: 'Rush job', text: 'A short clock, and every second left over pays three times.', rule: 'Every second left over pays three times.' },
-  clean: { title: 'Clean run', text: 'Pays well, but break the law on the way and the job is gone.', rule: 'Break the law on the way and the job is gone.' },
+  supply: { title: T.jobSupply, text: T.jobSupplyText, rule: T.jobSupplyRule },
+  rush: { title: T.jobRush, text: T.jobRushText, rule: T.jobRushRule },
+  clean: { title: T.jobClean, text: T.jobCleanText, rule: T.jobCleanRule },
 } as const;
 
 /** things done in the game, kept with the day (`trophies.ts`) */
 const trophies = new Trophies();
 trophies.onStored = () => changed();
 trophies.onEarned = (names) =>
-  toast(names.length === 1 ? `Trophy: ${names[0]}` : `${names.length} trophies: ${names.join(', ')}`, 'good', 8000, secret ? undefined : () => setPause(true, 'trophies'));
+  toast(names.length === 1 ? T.trophy(names[0]) : T.trophiesEarned(names), 'good', 8000, secret ? undefined : () => setPause(true, 'trophies'));
 /** the big map is up and the game waits behind it */
 let mapOpen = false;
 /** the game waits behind the menu (`setPause`) */
@@ -169,12 +184,12 @@ function toggleRoute(): void {
   game.showRoute = !game.showRoute;
   routeLine(game.showRoute);
   lineButton();
-  if (!mapOpen) toast(game.showRoute ? 'Route line on' : 'Route line off', 'info');
+  if (!mapOpen) toast(game.showRoute ? T.routeOn : T.routeOff, 'info');
 }
 
 function lineButton(): void {
   const b = $('btn-line');
-  b.textContent = `Line on the road: ${game?.showRoute ? 'on' : 'off'}`;
+  b.textContent = game?.showRoute ? T.lineOn : T.lineOff;
   b.setAttribute('aria-pressed', String(!!game?.showRoute));
 }
 
@@ -193,9 +208,9 @@ function showMap(open: boolean): void {
   const spot = open ? bigmap.spot : null;
   // the arrow stops pointing 40 m from the home (`HomesUi.missionTick`)
   const near = !!spot && !!game && Math.hypot(spot.x - game.pos()[0], spot.y - game.pos()[1]) < 40;
-  $('bigmap-note').textContent = spot ? (near ? 'your home blinks · you are right beside it' : 'your home blinks · the arrow shows the way when you close this') : '1.5 km across · north is up · the game waits';
+  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : T.mapNote;
   if (open) {
-    $('bigmap-place').textContent = secret ? 'Where am I?' : placeName;
+    $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
   }
 }
@@ -311,6 +326,7 @@ function setScreen(screen: 'start' | 'play'): void {
   if (!playing) showMap(false);
   $('btn-resume').hidden = !game?.world;
   homesButtons();
+  if (!playing) firstLook();
 }
 
 /** Load a place and start playing in it. `here`: the place is where the visitor is ("Where I am"), which is never counted. */
@@ -323,11 +339,18 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     partyClosed();
   }
   partyShown = linkParty;
+  // a birthday invitation is for its own place: the first place loaded (the address may have been looked up)
+  if (linkInvite && linkInvite.at && (Math.abs(at.lat - linkInvite.at.lat) > 1e-6 || Math.abs(at.lon - linkInvite.at.lon) > 1e-6)) {
+    linkInvite = null;
+    partyClosed();
+  }
+  if (linkInvite) linkInvite.at = at;
+  inviteShown = linkInvite?.inv ?? null;
   if (!dropping) endGuess();
   playingAt(at);
   status.className = 'status';
   status.textContent = '';
-  working(dropping ? 'Putting you down somewhere' : name ? `Loading ${name}` : 'Loading the streets');
+  working(dropping ? T.droppingYou : name ? T.loadingPlace(name) : T.loadingStreets);
   try {
     if (!game) {
       game = new Game(canvas, small);
@@ -348,14 +371,17 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         if (!job) return answer(true);
         missionCard(
           job.title,
-          `${special ? `${special}. ${job.rule}` : job.text} While you are on it there are no other jobs and nothing to buy: only this delivery, until it is done or the job is gone.`,
-          'Take the job',
-          'Not now',
+          `${special ? `${special}. ${job.rule}` : job.text} ${T.jobOnly}`,
+          T.takeJob,
+          T.notNow,
           answer,
-          'Open job',
+          T.openJob,
         );
       };
       game.onSound = (what, strength) => sound.play(what, strength);
+      game.onSkill = skillSaid;
+      game.onPop = (text, at) => pop(text, at, 'cash');
+      game.turnView = turnView();
       // let the last delivery's message be read before the result covers it
       // a run is counted as started when its first package is on board
       {
@@ -380,9 +406,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       controls.onReset = () => game!.reset();
       controls.onRoute = toggleRoute;
       controls.onMap = () => showMap(true);
+      controls.onCamera = () => setTurnView(!game!.turnView, true);
       game.showRoute = routeLine();
       (window as unknown as { game: Game }).game = game;
-      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver });
+      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
       homes = new HomesUi({
@@ -394,11 +421,43 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
+        people: {
+          note: (who, from, text, strip) => story?.note(who, from, text, strip),
+          record: (text) => story?.record(text),
+          officer: () => story?.officer() ?? '',
+          names: () => story?.peopleNames() ?? [],
+        },
       });
       (window as unknown as { homes: HomesUi }).homes = homes;
+      // garages: not while a city is being guessed (their symbols would be on the map all the same, as the
+      // stations' are), nor in the tour's first steps, where a panel would only be in the way
+      garage = new GarageUi({
+        game,
+        toast,
+        // nor during a run a friend sent: one of the garage's jobs would throw their challenge away
+        quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
+        stored: () => changed(),
+        card: missionCard,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        budget: () => homes?.budget() ?? game!.cash,
+        spend: (amount) => {
+          if (homes) return homes.spend(amount);
+          if (game!.cash < amount) return false;
+          game!.cash -= amount;
+          save();
+          return true;
+        },
+        // garages are for sale once the pump's car has been brought back
+        met: () => !!story?.played(),
+        home: () => homes?.homeBeside() ?? null,
+        // and that job can be begun at a garage too
+        job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
+      });
+      (window as unknown as { garage: GarageUi }).garage = garage;
       story = new StoryUi({
         game,
         homes: () => homes,
@@ -406,22 +465,28 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || !$('thin').hidden || step >= 0,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
         stored: () => changed(),
+        card: missionCard,
+        garage: (back) => garage?.handOver(back) ?? null,
       });
       (window as unknown as { story: StoryUi }).story = story;
+      // a car to look for: the note on the open jobs goes, as there are none meanwhile
+      {
+        const g = game;
+        g.ticks.push(() => {
+          if (g.find && !$('openjobs').hidden) openJobs(false);
+        });
+      }
       // trophies: what happens in play, and now and then what the player has
       {
         const g = game;
         g.events.push((e) => {
-          const ids: TrophyId[] = [];
-          if (e.kind === 'lost') ids.push('lost');
           // a run a friend sent can have another number of deliveries
-          if (e.kind === 'run' && g.run.of === RUN_JOBS) ids.push(...(e.fined ? (['run'] as const) : (['run', 'clean'] as const)));
-          if (e.kind === 'delivered' && e.job === 'rush' && e.left >= 30) ids.push('rush');
+          const ids = earnedIn(e, g.run.of === RUN_JOBS, g.car?.kind ?? null);
           if (ids.length) trophies.give(ids);
         });
         let every = 0;
@@ -440,6 +505,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             painted: mine.homes.some((h) => !!h.colour),
             towns: towns.length,
             rentPerDay: towns.reduce((n, t) => n + t.rent, 0),
+            story: !!story?.done(8),
+            partied: !!party?.thrown(),
+            renovated: homes.renovatedOnce(),
+            // from the home town: the first home's place
+            fromHome: mine.homes[0] ? trophies.furthest(mine.homes[0].lat, mine.homes[0].lon) : 0,
           });
         });
       }
@@ -455,7 +525,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found
     if (!BAKED && !dropping && !here) countCity(at);
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
-    if (linkParty) game.openPlay();
+    if (linkParty || linkInvite) game.openPlay();
     else if (sent || mode === 'run') game.newRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
@@ -475,7 +545,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     arrived = false;
     save(at);
     // the address would give a city to guess away
-    if (!BAKED) history.replaceState(null, '', dropping ? withoutChallenge() : `${sent || linkParty ? location.search : withoutChallenge()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`);
+    if (!BAKED) history.replaceState(null, '', dropping ? withoutChallenge() : `${sent || linkParty || linkInvite ? location.search : withoutChallenge()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`);
     $('btn-menu').blur();
     status.textContent = '';
     // little on the map here: say so, and let them choose
@@ -495,7 +565,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // the friend's party waits for its place: a retry of the same place still brings it, any other place drops it
     status.className = 'status error';
     const none = err instanceof Error && err.message === 'no roads here';
-    status.textContent = navigator.onLine === false ? 'You seem to be offline.' : none ? 'There are no streets on the map right here. Try a spot nearby, or one of the cities above.' : 'That place didn’t load. Try another, or try again.';
+    status.textContent = navigator.onLine === false ? T.offline : none ? T.noStreets : T.placeFailed;
     $('thin').hidden = true;
   } finally {
     busy = false;
@@ -506,25 +576,27 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
 /** The name of the place across the screen as the game starts there; with a run someone sent, what there is to beat. */
 function arrive(): void {
   arrived = true;
-  $('arrive-place').textContent = secret ? 'Where am I?' : placeName;
+  $('arrive-place').textContent = secret ? T.whereAmI : placeName;
   $('arrive-line').textContent = secret
     ? guessRival
-      ? `${guessRival.name || 'Someone'} ${guessRival.points ? `knew this city after ${secs(guessRival.seconds)}: ${guessRival.points} points` : 'did not get this city'}. Same place, same four names: beat it.`
-      : 'Drive around and look. Tap “Guess the city” when you know: the sooner, the more points.'
+      ? T.guessRivalArrive(guessRival.name, guessRival.points, guessRival.seconds)
+      : T.guessArrive
     : partyShown
     ? arriveLine(partyShown)
+    : inviteShown
+    ? inviteShown.kind === 'party' ? T.partyInviteArrive(inviteShown.from) : T.inviteArrive(inviteShown.name)
     : rival
-    ? `${rival.name || 'Someone'} made ${fmtMoney(rival.score)} here in ${fmtTime(rival.seconds)}. Same ${deliveries(rival.course.legs.length)}: beat it.`
+    ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
-      ? 'Open jobs: look for the pump, the flame and the badge'
-      : `${cap(deliveries(RUN_JOBS))} make a run`;
+      ? T.openJobsArrive
+      : T.runArrive(RUN_JOBS);
   const el = $('arrive');
-  el.classList.toggle('sent', !!rival || !!partyShown || (!!secret && !!guessRival));
+  el.classList.toggle('sent', !!rival || !!partyShown || !!inviteShown || (!!secret && !!guessRival));
   el.hidden = true;
   void el.offsetWidth;
   el.hidden = false;
   clearTimeout(arriveT);
-  arriveT = window.setTimeout(() => (el.hidden = true), rival || partyShown || (secret && guessRival) ? 6000 : 3200);
+  arriveT = window.setTimeout(() => (el.hidden = true), rival || partyShown || inviteShown || (secret && guessRival) ? 6000 : 3200);
 }
 let arriveT = 0;
 
@@ -534,6 +606,10 @@ function withoutChallenge(): string {
   q.delete('c');
   q.delete('g');
   q.delete('p');
+  q.delete('bday');
+  q.delete('party');
+  q.delete('bring');
+  q.delete('from');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   return location.pathname + (text ? `?${text}` : '');
 }
@@ -551,10 +627,19 @@ function begin(): void {
     carHint = !coached();
     return;
   }
+  // a birthday invitation from the link: its card, then the pizza run, at the address it is for
+  if (linkInvite?.at && party) {
+    const { inv, at } = linkInvite;
+    linkInvite = null;
+    if (party.startInvite(inv, at)) {
+      carHint = !coached();
+      return;
+    }
+  }
   if (rival && coached()) return;
   if (secret) {
     // someone who came by a friend's link may never have played: say how to get going, once the sign has been read
-    setTimeout(() => playing && secret && !game?.car && toast(document.body.classList.contains('touch') ? 'Walk to a car and tap Get in' : 'Walk to a car and press E', 'info'), guessRival ? 6200 : 3400);
+    setTimeout(() => playing && secret && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), guessRival ? 6200 : 3400);
     return;
   }
   // open jobs from the start: say where they are, once the place's name has been read
@@ -562,7 +647,7 @@ function begin(): void {
     setTimeout(() => playing && game?.run.over && openJobs(true), 3600);
     return;
   }
-  if (coached()) toast(document.body.classList.contains('touch') ? 'Walk to a car and tap Get in' : 'Walk to a car and press E', 'info');
+  if (coached()) toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info');
   else if (step < 0) step = 0;
 }
 
@@ -583,22 +668,22 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
   controls.enabled = false;
   if (game) game.held = true;
   $('firsthome-what').textContent = worn
-    ? `It's yours: ${what}. But the colours on its walls are worn down, and it pays no rent until it is repaired: then ${rent} each day you come back to the game. Look out for the fuel, fire and police stations: their rings flash green now, and any of their jobs starts the repairs.`
-    : `It's yours: ${what}. It pays ${rent} rent each day you come back to the game.`;
+    ? T.firstHomeWorn(what, rent)
+    : T.firstHomeRent(what, rent);
   const saving = savingOn();
   $('firsthome-save').textContent = saving
-    ? `Your game is saved online as ${savedName()}, and your home with it.`
-    : 'From now on you can save your game online: give it a name and go on with it on another device. Your home stays yours.';
+    ? T.firstHomeSaved(savedName() ?? '')
+    : T.firstHomeCanSave;
   $('btn-firsthome-save').hidden = saving || !savingOpen;
-  $('btn-firsthome-go').textContent = saving ? 'Go on' : 'Later';
+  $('btn-firsthome-go').textContent = saving ? T.goOn : T.later;
   $('firsthome').hidden = false;
 }
 /** A card over the game that waits for a yes or a no (the homes' mission). */
 let missionAnswer: ((yes: boolean) => void) | null = null;
-function missionCard(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker = 'Private mission open now'): void {
+function missionCard(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker: string = T.missionKicker, later = ''): void {
   welcoming = true;
   $('mission-kicker').textContent = kicker;
-  $('mission').dataset.kind = kicker === 'Party' || kicker === 'Invitation' ? 'party' : '';
+  $('mission').dataset.kind = kicker === T.party || kicker === T.invitation ? 'party' : '';
   controls.enabled = false;
   // the game waits while the card is read: a package's clock too
   if (game) game.held = true;
@@ -607,10 +692,13 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   $('btn-mission-yes').textContent = yes;
   $('btn-mission-no').textContent = no;
   $('btn-mission-no').hidden = !no;
+  // a third button, which answers nothing: the card comes again another time
+  $('btn-mission-later').textContent = later;
+  $('btn-mission-later').hidden = !later;
   missionAnswer = answer;
   $('mission').hidden = false;
 }
-function closeMission(yes: boolean): void {
+function closeMission(yes: boolean | null): void {
   $('mission').hidden = true;
   welcoming = false;
   if (game) game.held = false;
@@ -618,10 +706,11 @@ function closeMission(yes: boolean): void {
   before = 0;
   const answer = missionAnswer;
   missionAnswer = null;
-  answer?.(yes);
+  if (yes !== null) answer?.(yes);
 }
 $('btn-mission-yes').addEventListener('click', () => closeMission(true));
 $('btn-mission-no').addEventListener('click', () => closeMission(false));
+$('btn-mission-later').addEventListener('click', () => closeMission(null));
 /** The game waits behind a card of its own (a party's end), or goes on. */
 function cover(on: boolean): void {
   welcoming = on;
@@ -636,7 +725,7 @@ function runOver(): void {
   rival = null;
   if (carHint) {
     carHint = false;
-    setTimeout(() => playing && !game?.car && toast(document.body.classList.contains('touch') ? 'Walk to a car and tap Get in' : 'Walk to a car and press E', 'info'), 600);
+    setTimeout(() => playing && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), 600);
   }
   if (BAKED || !new URLSearchParams(location.search).has('c')) return;
   const q = new URLSearchParams(location.search);
@@ -644,9 +733,18 @@ function runOver(): void {
   const text = q.toString().replace(/=(?=&|$)/g, '');
   history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
 }
+/** An invitation from a link is over: on into the game as usual, a run of three deliveries where it was. */
+function inviteToRuns(): void {
+  if (!game?.world) return;
+  inviteShown = null;
+  setMode('run');
+  openJobs(false);
+  game.newRun();
+  toast(T.newRunToast(RUN_JOBS), 'info');
+}
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {
-  if (!BAKED && new URLSearchParams(location.search).has('p')) history.replaceState(null, '', withoutChallenge() + location.hash);
+  if (!BAKED && ['p', 'bday', 'party'].some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', withoutChallenge() + location.hash);
 }
 function closeWelcome(): void {
   $('firsthome').hidden = true;
@@ -672,7 +770,6 @@ const wrongNames = new Set<string>();
 let guessRival: SentGuess | null = null;
 /** the city just guessed, to send on */
 let justGuessed: SentGuess | null = null;
-const secs = (s: number): string => (s < 60 ? `${Math.round(s)} seconds` : fmtTime(s));
 /** this visit: cities guessed and the points they made */
 const tally = { cities: 0, points: 0 };
 
@@ -722,11 +819,11 @@ async function drop(sent: SentGuess | null = null): Promise<void> {
   endGuess();
   guessRival = null;
   status.className = 'status error';
-  status.textContent = navigator.onLine === false ? 'You seem to be offline.' : sent ? 'The city in this link didn’t load. Open the link again in a moment.' : 'No city would load just now. Try again in a moment.';
+  status.textContent = navigator.onLine === false ? T.offline : sent ? T.linkCityFailed : T.noCity;
 }
 
 function tallyLine(): string {
-  return tally.cities ? `This visit: ${tally.cities} ${tally.cities === 1 ? 'city' : 'cities'}, ${tally.points.toLocaleString('en')} points.` : '';
+  return tally.cities ? T.tally(tally.cities, tally.points) : '';
 }
 
 /** The four names, to pick one. The game and the points wait while they are up. */
@@ -734,9 +831,9 @@ function askGuess(): void {
   if (!secret || !playing || mapOpen || paused) return;
   guessing = true;
   controls.enabled = false;
-  $('guess-title').textContent = 'Which city is this?';
-  $('guess-score').textContent = `${points(lookedS, wrongPicks)} points`;
-  $('guess-line').textContent = `${guessRival ? `${guessRival.name || 'Your friend'} made ${guessRival.points}. ` : ''}A wrong pick costs 250 points and takes that name away.`;
+  $('guess-title').textContent = T.whichCity;
+  $('guess-score').textContent = T.points(points(lookedS, wrongPicks));
+  $('guess-line').textContent = T.guessRules(guessRival ? guessRival.name : null, guessRival?.points ?? 0);
   $('guess-after').hidden = true;
   $('guess-before').hidden = false;
   $('guess-tally').textContent = tallyLine();
@@ -767,13 +864,13 @@ function pick(name: string, b: HTMLButtonElement): void {
     // one name left: that is no guess any more
     const open = buttons.filter((o) => !o.disabled);
     if (open.length > 1) {
-      $('guess-score').textContent = `${points(lookedS, wrongPicks)} points`;
-      $('guess-line').textContent = `Not ${name}. Pick again, or look around some more.`;
+      $('guess-score').textContent = T.points(points(lookedS, wrongPicks));
+      $('guess-line').textContent = T.guessNot(name);
       return;
     }
   }
   const got = name === round.city ? points(lookedS, wrongPicks) : 0;
-  if (name === round.city) trophies.give(['guessed']);
+  if (name === round.city) trophies.give(got >= SIGHT_POINTS ? ['guessed', 'sight'] : ['guessed']);
   for (const o of buttons) {
     o.disabled = true;
     if (o.textContent === round.city) o.classList.add('right');
@@ -789,18 +886,18 @@ function pick(name: string, b: HTMLButtonElement): void {
   placeName = round.city;
   placeKnown = true;
   if (!BAKED) history.replaceState(null, '', `${withoutChallenge()}#${round.at.lat.toFixed(5)},${round.at.lon.toFixed(5)}`);
-  $('guess-title').textContent = got ? `${round.city}. Right!` : `It is ${round.city}.`;
-  $('guess-score').textContent = got ? `${got} points` : 'No points this time';
+  $('guess-title').textContent = got ? T.guessRight(round.city) : T.guessWas(round.city);
+  $('guess-score').textContent = got ? T.points(got) : T.noPoints;
   const s = Math.round(lookedS);
-  $('guess-line').textContent = got ? `After ${s < 60 ? `${s} seconds` : fmtTime(s)} of looking${wrongPicks ? ` and ${wrongPicks === 1 ? 'one wrong pick' : `${wrongPicks} wrong picks`}` : ''}.` : 'Three wrong picks leave only one name.';
+  $('guess-line').textContent = got ? T.guessAfter(s, wrongPicks) : T.guessOut;
   $('guess-tally').textContent = tallyLine();
   justGuessed = { name: '', points: got, seconds: s, wrong: wrongPicks, round };
   const theirs = guessRival;
-  const who = theirs?.name || 'your friend';
+  const who = theirs?.name || T.yourFriend;
   $('guess-rival').hidden = !theirs;
-  if (theirs) $('guess-rival').textContent = got > theirs.points ? `You beat ${who}, who made ${theirs.points} after ${secs(theirs.seconds)}.` : got === theirs.points ? `Level with ${who}: ${theirs.points} each.` : `${cap(who)} stays ahead with ${theirs.points} after ${secs(theirs.seconds)}.`;
-  $('btn-guess-send').textContent = theirs ? `Send yours back to ${who}` : 'Send it to a friend to guess';
-  $('guess-note').textContent = 'Makes a link to send: the same place and the same four names, with your points to beat. The link doesn’t say which city it is.';
+  if (theirs) $('guess-rival').textContent = got > theirs.points ? T.guessBeat(who, theirs.points, theirs.seconds) : got === theirs.points ? T.guessLevel(who, theirs.points) : T.guessBehind(who, theirs.points, theirs.seconds);
+  $('btn-guess-send').textContent = theirs ? T.guessSendBack(who) : T.guessSend;
+  $('guess-note').textContent = T.guessNote;
   $('guess-link').hidden = true;
   $<HTMLInputElement>('guess-name').value = lastName();
   guessRival = null;
@@ -826,8 +923,8 @@ $('btn-guess-send').addEventListener('click', async () => {
   countMade(code, g.round.at);
   // no place after the #: it would give the city away
   const url = `${linkHome(location)}?g=${code}`;
-  const text = g.points ? `Where am I? I knew this city after ${secs(g.seconds)}: ${g.points} points. Can you beat that?` : 'Where am I? I didn’t get this city. Do you?';
-  const theirs = 'Whoever opens it is put down where you were.';
+  const text = T.guessShare(g.points, g.seconds);
+  const theirs = T.guessTheirs;
   const box = $<HTMLInputElement>('guess-link');
   box.value = url;
   box.hidden = false;
@@ -840,16 +937,16 @@ $('btn-guess-send').addEventListener('click', async () => {
       return;
     }
     await navigator.clipboard.writeText(`${text} ${url}`);
-    note.textContent = `Link copied. ${theirs}`;
+    note.textContent = T.linkCopied(theirs);
   } catch {
     box.select();
-    note.textContent = `Copy this link and send it. ${theirs}`;
+    note.textContent = T.copyLink(theirs);
   }
 });
 $('guess-link').addEventListener('focus', (e) => (e.target as HTMLInputElement).select());
 $('btn-guess-stay').addEventListener('click', () => {
   closeGuess();
-  toast('Open jobs from the stations in town', 'info');
+  toast(T.openJobsToast, 'info');
 });
 $('btn-guess-next').addEventListener('click', () => {
   closeGuess();
@@ -869,26 +966,42 @@ function coached(): boolean {
   }
 }
 
+/**
+ * The start screen on a first visit (the tour not finished): one yellow button, "Play in Berlin", and the
+ * ways to play folded away under "Other ways to play", a run of three until another is picked. Search, the
+ * other cities and "Where I am" stay. Once the tour is done the start screen is the full one again.
+ */
+function firstLook(): void {
+  const first = !BAKED && !coached();
+  const more = $('btn-modes');
+  more.hidden = !first;
+  $('modes').hidden = first && more.getAttribute('aria-expanded') !== 'true';
+  const city = $('places').querySelector<HTMLElement>('[data-first]');
+  if (!city) return;
+  city.classList.toggle('primary', first);
+  city.textContent = first ? T.playIn(city.dataset.first!) : city.dataset.first!;
+}
+
 /** The tour's steps: what to say (keys, touch) and what the player must have done to move on. */
 const TOUR: Array<{ keys: string; touch: string; done: (h: Hud) => boolean }> = [
   {
-    keys: 'You walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys. Step up to the car beside you and press <kbd>E</kbd> to get in.',
-    touch: 'Drag anywhere on the left half of the screen to walk. Step up to the car beside you and tap <b>Get in</b>.',
+    keys: T.tourGetInKeys,
+    touch: T.tourGetInTouch,
     done: (h) => h.carHp !== null,
   },
   {
-    keys: 'Drive with the same keys, <kbd>Space</kbd> is the handbrake. Follow the arrow to a <b class="c">turquoise ring</b> and drive through it to pick up a package. At a station’s ring (orange, red or blue), stop: a card shows the job.',
-    touch: 'Drag to steer and drive, hold the red <b>Brake</b> pedal to stop. Follow the arrow to a <b class="c">turquoise ring</b> and drive through it to pick up a package. At a station’s ring (orange, red or blue), stop: a card shows the job.',
+    keys: T.tourDriveKeys,
+    touch: T.tourDriveTouch,
     done: (h) => h.job !== null,
   },
   {
-    keys: 'Now take it to the <b class="y">yellow ring</b> before the clock at the top runs out. Time left over pays a bonus. <kbd>G</kbd> draws the way on the road.',
-    touch: 'Now take it to the <b class="y">yellow ring</b> before the clock at the top runs out. Time left over pays a bonus. Tap the little map for a big one.',
+    keys: T.tourDeliverKeys,
+    touch: T.tourDeliverTouch,
     done: (h) => h.job === null,
   },
   {
-    keys: `${cap(deliveries(RUN_JOBS))} make a run for the scoreboard, and a run can be sent to a friend to beat. Mind the police: knocking people over, ramming and taking cars light up the badges and bring patrol cars. Stay out of their sight to cool off; stop next to one and you pay a fine.`,
-    touch: `${cap(deliveries(RUN_JOBS))} make a run for the scoreboard, and a run can be sent to a friend to beat. Mind the police: knocking people over, ramming and taking cars light up the badges and bring patrol cars. Stay out of their sight to cool off; stop next to one and you pay a fine.`,
+    keys: T.tourPolice(RUN_JOBS),
+    touch: T.tourPolice(RUN_JOBS),
     done: () => false,
   },
 ];
@@ -898,9 +1011,18 @@ let step = -1;
 let lastFor = 0;
 /** seconds with no package anywhere to point at */
 let noTarget = 0;
+/** the tour's steps shown on this page, each counted once (it goes back from 3 to 2 when a package runs out) */
+const toured = new Set<number>();
+
+/** The tour's first step is on the screen: the starting car is ringed and the Get in button pulses. */
+function firstStep(on: boolean): void {
+  if (game) game.markStart = on;
+  $('btn-action').classList.toggle('pulse', on);
+}
 
 function endTour(): void {
   step = -1;
+  firstStep(false);
   $('coach').hidden = true;
   try {
     localStorage.setItem(COACHED, '1');
@@ -911,6 +1033,17 @@ function endTour(): void {
 
 function tour(h: Hud, dt: number): void {
   if (step < 0) return;
+  // a city loaded: counted at the first frame of play, as it always was
+  if (!toured.has(0)) {
+    toured.add(0);
+    if (!BAKED) countPlay('tour', '1');
+  }
+  // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
+  // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
+  if (step === 0 && !game?.landed) {
+    $('coach').hidden = true;
+    return;
+  }
   while (step < TOUR.length - 1 && TOUR[step].done(h)) {
     // the package ran out of time: back to fetching one
     if (step === 2 && h.run?.n === 1) {
@@ -923,7 +1056,7 @@ function tour(h: Hud, dt: number): void {
   // a place with hardly a street to drive on has no deliveries: say so and stop
   noTarget = step === 1 && !h.target && !h.job ? noTarget + dt : 0;
   if (noTarget > 12) {
-    toast('No deliveries around here: too few streets. Try another place from the menu.', 'info');
+    toast(T.tourNoDeliveries, 'info');
     return endTour();
   }
   if (last) {
@@ -931,14 +1064,36 @@ function tour(h: Hud, dt: number): void {
     if (lastFor > 14) return endTour();
   }
   $('coach').hidden = false;
-  put('coach-n', `${step + 1} of ${TOUR.length}`);
+  if (!toured.has(step)) {
+    toured.add(step);
+    if (!BAKED) countPlay('tour', String(step + 1));
+  }
+  put('coach-n', T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
+  firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
   const onFoot = h.carHp === null && step > 0 && !last;
-  put('coach-text', onFoot ? (touch ? 'You are on foot. Walk up to a car and tap <b>Get in</b>. A parked one is free to take.' : 'You are on foot. Walk up to a car and press <kbd>E</kbd>. A parked one is free to take.') : touch ? TOUR[step].touch : TOUR[step].keys);
-  put('coach-skip', last ? 'Got it' : 'Skip the tour');
+  // walked off from the car at the first step, out of its reach (the Get in button is gone): how to walk back
+  const away = step === 0 && h.carHp === null && h.hint !== T.hintGetIn && h.hint !== T.hintTakeCar;
+  const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? TOUR[step].touch : TOUR[step].keys;
+  put('coach-text', text);
+  put('coach-skip', last ? T.gotIt : T.skipTour);
 }
-$('coach-skip').addEventListener('click', endTour);
+$('coach-skip').addEventListener('click', () => {
+  // the last step's button says "Got it": that is the end of the tour, not a skip
+  // (with the step it happened at: 'skip1' before getting in, 'skip2' before a package, 'skip3' before the delivery)
+  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', `skip${step + 1}`);
+  endTour();
+});
+// the page left while the first step's card was up: someone who landed and did not get into the car
+let leftCounted = false;
+function leftAtFirstStep(): void {
+  if (leftCounted || BAKED || step !== 0 || $('coach').hidden) return;
+  leftCounted = true;
+  countPlay('tour', 'left1');
+}
+addEventListener('pagehide', leftAtFirstStep);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leftAtFirstStep());
 
 /** "52.5, 13.4" typed straight in. */
 function parseLatLon(q: string): LngLat | null {
@@ -956,13 +1111,13 @@ async function search(q: string): Promise<void> {
   busy = true;
   status.className = 'status';
   status.textContent = '';
-  working('Searching');
+  working(T.searching);
   const found = await findPlace(q);
   busy = false;
   if (found === 'none' || found === 'silent') {
     working(null);
     status.className = 'status error';
-    status.textContent = found === 'none' ? 'Nothing found by that name. Check the spelling, or add the country.' : 'The place search isn’t answering right now. Try a city button, a big city by name, or type lat, lon.';
+    status.textContent = found === 'none' ? T.searchNone : T.searchSilent;
     return;
   }
   await go(found.at, found.name);
@@ -985,7 +1140,7 @@ function drawBoard(): void {
     const li = document.createElement('li');
     if (fresh && s.at === fresh.at) li.className = 'mine';
     const who = document.createElement('span');
-    who.textContent = s.name || 'No name';
+    who.textContent = s.name || T.noName;
     if (!s.name) who.className = 'anon';
     const where = document.createElement('small');
     where.textContent = `${s.place} · ${fmtTime(s.seconds)}`;
@@ -996,29 +1151,48 @@ function drawBoard(): void {
   }
 }
 
+/** A run beats the one sent: a higher score, or the same in less time. */
+function beats(run: Score, sent: Challenge): boolean {
+  return run.score > sent.score || (run.score === sent.score && run.seconds < sent.seconds);
+}
+
+/** The first time this run sent has been beaten here: kept, so playing the same link again pays no more skill. */
+function firstWin(code: string): boolean {
+  const KEY = '3da-beaten';
+  try {
+    const had = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown;
+    const list = Array.isArray(had) ? had.filter((c): c is string => typeof c === 'string') : [];
+    if (list.includes(code)) return false;
+    localStorage.setItem(KEY, JSON.stringify([...list, code].slice(-100)));
+  } catch {
+    /* no storage: it pays this once anyway */
+  }
+  return true;
+}
+
 /** Show the scoreboard over whatever is on screen; with a run that has just ended, its result too. */
 function showBoard(run: Score | null): void {
   fresh = run;
   $('result-home').hidden = true;
-  const won = !!run && !!rival && (run.score > rival.score || (run.score === rival.score && run.seconds < rival.seconds));
-  const them = rival?.name || 'The run you were sent';
-  $('result-title').textContent = !run ? 'Scoreboard' : !rival ? 'Run complete' : won ? `You beat ${rival.name || 'the run you were sent'}` : `${them} stays ahead`;
+  const won = !!run && !!rival && beats(run, rival);
+  const them = rival?.name || T.runSent;
+  $('result-title').textContent = !run ? T.scoreboard : !rival ? T.runComplete : won ? T.runBeat(rival.name) : T.runBehind(them);
   $('result-run').hidden = !run;
   if (run) {
     $('result-score').textContent = fmtMoney(run.score);
-    $('result-line').textContent = `${cap(deliveries(run.jobs ?? RUN_JOBS))} in ${fmtTime(run.seconds)} · ${run.place}`;
+    $('result-line').textContent = T.runLine(run.jobs ?? RUN_JOBS, fmtTime(run.seconds), run.place);
     $('result-rival').hidden = !rival;
-    if (rival) $('result-rival').textContent = `${them}: ${fmtMoney(rival.score)} in ${fmtTime(rival.seconds)}`;
+    if (rival) $('result-rival').textContent = T.runRival(them, fmtMoney(rival.score), fmtTime(rival.seconds));
     const can = !!freshCourse && freshCourse.legs.length === (run.jobs ?? RUN_JOBS) && !BAKED;
     $('challenge').hidden = !can;
-    $('btn-challenge').textContent = rival ? `Send your run back to ${rival.name || 'them'}` : 'Challenge a friend to beat this';
+    $('btn-challenge').textContent = rival ? T.runSendBack(rival.name) : T.challenge;
     $('challenge-link').hidden = true;
-    $('challenge-note').textContent = `Makes a link to send: the same ${deliveries(run.jobs ?? RUN_JOBS)}, with your score to beat.`;
+    $('challenge-note').textContent = T.runNote(run.jobs ?? RUN_JOBS);
     $('result-form').hidden = false;
     $<HTMLInputElement>('result-name').value = lastName();
   }
   $('btn-newrun').hidden = !game?.world;
-  $('btn-close').textContent = document.body.dataset.screen !== 'play' ? 'Close' : run ? 'Continue with open jobs' : 'Keep driving';
+  $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? T.continueJobs : T.keepDriving;
   drawBoard();
   $('result').hidden = false;
   playing = false;
@@ -1029,6 +1203,8 @@ function showBoard(run: Score | null): void {
 let openJobsT = 0;
 function openJobs(show: boolean): void {
   clearTimeout(openJobsT);
+  // while a car is looked for there are no jobs to point at
+  if (show && game?.find) return;
   $('openjobs').hidden = !show;
   if (show) openJobsT = window.setTimeout(() => openJobs(false), 16000);
 }
@@ -1045,18 +1221,26 @@ function closeBoard(): void {
 
 function runEnded(score: number, seconds: number): void {
   const ended = game?.run;
+  // the run's result comes first: no card or message of the homes or the story before it is shown
+  resultDue = true;
   const run: Score = { name: '', score, seconds, place: placeName, at: Date.now(), jobs: game?.run.of ?? RUN_JOBS };
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
   if (!BAKED) countPlay('run');
+  // beating a friend's run is driving skill too (the owner, 28 November), once for each run sent
+  if (rival && beats(run, rival) && firstWin(packChallenge(rival))) game?.skillBonus('rival');
   // Save the completed run now, but let the final delivery's message be read. A new
   // run or a city/menu change during that delay must not receive the old result.
   const showResult = (): void => {
-    if (!playing || busy || game?.run !== ended) return;
+    if (!playing || busy || game?.run !== ended) {
+      resultDue = false;
+      return;
+    }
     if (paused || mapOpen || guessing || welcoming) {
       setTimeout(showResult, 100);
       return;
     }
+    resultDue = false;
     freshCourse = course;
     showBoard(run);
     homes?.offer($('result-home'));
@@ -1088,8 +1272,8 @@ $('btn-challenge').addEventListener('click', async () => {
   // the tally of links made and opened: the line under the button says so
   countMade(code, freshCourse.start);
   const url = `${linkHome(location)}?c=${code}#${start.lat.toFixed(5)},${start.lon.toFixed(5)}`;
-  const text = `Beat my run in ${fresh.place}: ${fmtMoney(fresh.score)} in ${fmtTime(fresh.seconds)}, ${deliveries(freshCourse.legs.length)}.`;
-  const theirs = `Whoever opens it plays your ${deliveries(freshCourse.legs.length)}.`;
+  const text = T.runShare(fresh.place, fmtMoney(fresh.score), fmtTime(fresh.seconds), freshCourse.legs.length);
+  const theirs = T.runTheirs(freshCourse.legs.length);
   const box = $<HTMLInputElement>('challenge-link');
   box.value = url;
   box.hidden = false;
@@ -1102,10 +1286,10 @@ $('btn-challenge').addEventListener('click', async () => {
       return;
     }
     await navigator.clipboard.writeText(`${text} ${url}`);
-    note.textContent = `Link copied. ${theirs}`;
+    note.textContent = T.linkCopied(theirs);
   } catch {
     box.select();
-    note.textContent = `Copy this link and send it. ${theirs}`;
+    note.textContent = T.copyLink(theirs);
   }
 });
 $('challenge-link').addEventListener('focus', (e) => (e.target as HTMLInputElement).select());
@@ -1117,16 +1301,16 @@ $('btn-newrun').addEventListener('click', () => {
   $('result').hidden = true;
   fresh = null;
   setScreen('play');
-  toast(`New run: ${deliveries(RUN_JOBS)}`, 'info');
+  toast(T.newRunToast(RUN_JOBS), 'info');
 });
 $('btn-close').addEventListener('click', closeBoard);
 $('btn-scores').addEventListener('click', () => showBoard(null));
 
 // ------------------------------------------------------------------ screen
 
-const fmtMoney = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+const fmtMoney = money;
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-const fmtM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
+const fmtM = metres;
 const last: Record<string, string> = {};
 function put(id: string, html: string): void {
   if (last[id] === html) return;
@@ -1134,10 +1318,31 @@ function put(id: string, html: string): void {
   $(id).innerHTML = html;
 }
 
+/** The first chase in this browser has been told how to get away (the tour no longer says it). */
+const HEAT_TOLD = '3da-heat-told';
+let heatTold = ((): boolean => {
+  try {
+    return localStorage.getItem(HEAT_TOLD) === '1';
+  } catch {
+    return true;
+  }
+})();
+
 function paint(h: Hud): void {
   put('cash', fmtMoney(h.cash));
   const heat = $('heat').children;
   for (let i = 0; i < heat.length; i++) heat[i].classList.toggle('on', i < h.heat);
+  // the badges light up for the first time in a chase: how to cool off, and the fine. Not for the wrong way
+  // alone, where the police only follow and never fine
+  if (h.heat > 0 && !h.soft && !heatTold) {
+    heatTold = true;
+    toast(T.heatFirst, 'info', 7000);
+    try {
+      localStorage.setItem(HEAT_TOLD, '1');
+    } catch {
+      /* it is told once in this visit */
+    }
+  }
   const health = $('health');
   health.style.width = `${h.health}%`;
   health.classList.toggle('low', h.health < 35);
@@ -1149,19 +1354,35 @@ function paint(h: Hud): void {
   $('speed').hidden = h.carHp === null;
   if (h.carHp !== null) put('speed', `${Math.round(h.kmh)}<small>km/h</small>`);
   $('run').hidden = !h.run;
-  if (h.run) put('run', `Run ${Math.min(h.run.n, h.run.of)}/${h.run.of} · ${fmtMoney(h.run.score)}${rival ? ` <small>to beat ${fmtMoney(rival.score)}</small>` : ''}`);
-  $('job').hidden = !h.job;
-  if (h.job) {
-    $('job').classList.toggle('late', h.job.left < 10);
+  if (h.run) put('run', `${T.hudRun(Math.min(h.run.n, h.run.of), h.run.of, fmtMoney(h.run.score))}${rival ? ` <small>${T.hudToBeat(fmtMoney(rival.score))}</small>` : ''}`);
+  // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
+  // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
+  const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
+  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  paintSkill(h);
+  $('job').hidden = !h.job && !h.find && !storyTask;
+  if (!h.job && h.find) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'find';
+    put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres), !!game?.find?.garage));
+  } else if (!h.job && storyTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'story';
+    put('job', storyTask);
+  } else if (h.job) {
+    $('job').classList.toggle('late', !h.job.care && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.party) put('job', `${party?.hudLabel() ?? 'Party'} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
+    if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
+    else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
     else {
-      const what = { plain: 'Delivery', supply: 'Supply run', rush: 'Rush job', clean: 'Clean run' }[h.job.kind];
-      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
+      const what = { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
+      // the money on the line is the cash the job pays, which stops at a job's most: in a run a delivery
+      // can be worth more to the score, and the line at the door says both
+      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
     }
   }
   $('hint').hidden = !h.hint;
-  if (h.hint) put('hint', `<kbd>E</kbd>${h.hint}`);
+  if (h.hint) put('hint', `<kbd>E</kbd>${h.hint === 'wrecked' ? T.hintWrecked : h.hint}`);
   touchButtons(h);
 
   // names over the well-known sights in the picture
@@ -1213,6 +1434,150 @@ function paint(h: Hud): void {
   }
 }
 
+// ------------------------------------------------------------------ driving skill (game/skill.ts)
+
+/** A word floating up from a place on the screen (`at`: -1 … 1 each way, as the camera gives it). */
+function pop(text: string, at: [number, number], kind = ''): void {
+  if (!playing) return;
+  const el = document.createElement('div');
+  el.className = `pop ${kind}`;
+  el.textContent = text;
+  el.style.transform = `translate(${((at[0] + 1) / 2) * innerWidth}px, ${((1 - at[1]) / 2) * innerHeight - 30}px)`;
+  const box = $('pops');
+  box.append(el);
+  while (box.children.length > 6) box.firstElementChild!.remove();
+  setTimeout(() => el.remove(), 1300);
+}
+
+/** What the driving skill says: a move pops up from the car, a chain banked or lost, a crash's cost, a new level. */
+function skillSaid(e: SkillEvent, at: [number, number] | null): void {
+  const near: [number, number] = at ?? [0, 0];
+  if (e.kind === 'move') {
+    pop(`+${e.points} ${T.skillMove[e.move]}`, near, e.combo > 1 ? 'big' : '');
+    sound.play('skill', Math.min(1, e.combo / 5));
+  } else if (e.kind === 'banked') {
+    sound.play(e.levelUp !== null ? 'level' : 'bank');
+    const s = $('skill');
+    s.classList.remove('bump');
+    void s.offsetWidth;
+    s.classList.add('bump');
+    if (e.combo > 1) pop(T.skillBanked(e.points), [near[0], near[1] + 0.12], 'big');
+    if (e.levelUp !== null) levelUp(e.levelUp);
+    changed();
+  } else if (e.kind === 'bonus') {
+    // below the car when a level comes with it, clear of the banner across the middle
+    pop(`+${e.points} ${T.skillBonus[e.what]}`, [near[0], near[1] + (e.levelUp !== null ? -0.22 : 0.12)], 'big');
+    sound.play(e.levelUp !== null ? 'level' : 'bank');
+    const s = $('skill');
+    s.classList.remove('bump');
+    void s.offsetWidth;
+    s.classList.add('bump');
+    if (e.levelUp !== null) levelUp(e.levelUp);
+    changed();
+  } else if (e.kind === 'lost') {
+    pop(T.skillChainLost, near, 'bad');
+    sound.play('chainLost');
+  } else if (e.points > 0) {
+    pop(`−${e.points}`, [near[0], near[1] + 0.1], 'bad');
+    changed();
+  }
+}
+
+/** A new level: a banner across the middle for a few seconds, over the game but not in its way. */
+let levelT = 0;
+function levelUp(level: number): void {
+  $('levelup-title').textContent = T.levelUpTitle;
+  $('levelup-name').textContent = T.levelUpName(level + 1, T.skillLevels[rankOf(level)]);
+  $('levelup-next').textContent = T.levelUpNext;
+  const el = $('levelup');
+  el.hidden = true;
+  void el.offsetWidth;
+  el.hidden = false;
+  clearTimeout(levelT);
+  levelT = window.setTimeout(() => (el.hidden = true), 3600);
+}
+
+/** The total under the cash (once there is any), and the combo open. */
+function paintSkill(h: Hud): void {
+  const s = h.skill;
+  // the level and a bar to the next, the open combo shown paler on top of it
+  const { level, from, next } = levelOf(s.total);
+  put('skill-lv', T.skillHud(level + 1, T.skillLevels[rankOf(level)]));
+  const share = (n: number) => (next === null ? 100 : Math.min(100, Math.round(((n - from) / (next - from)) * 1000) / 10));
+  const fill = share(s.total);
+  const pend = share(s.total + s.pending);
+  if (last['skill-fill'] !== String(fill)) {
+    last['skill-fill'] = String(fill);
+    $('skill').querySelector<HTMLElement>('.fill')!.style.width = `${fill}%`;
+  }
+  if (last['skill-pend'] !== String(pend)) {
+    last['skill-pend'] = String(pend);
+    $('skill').querySelector<HTMLElement>('.pend')!.style.width = `${pend}%`;
+  }
+  const combo = $('combo');
+  combo.hidden = s.combo < 2;
+  combo.classList.toggle('drifting', s.drifting);
+  if (s.combo > 1) put('combo', `${T.skillCombo(Math.min(5, s.combo))}<small>${s.pending}</small>`);
+}
+
+/** The driving skill in the menu: the level, how far to the next, and the moves done. */
+function drawSkill(box: HTMLElement): void {
+  const s = game?.skill.save ?? null;
+  const total = s?.total ?? 0;
+  const { level, from, next } = levelOf(total);
+  box.replaceChildren();
+  const head = document.createElement('div');
+  head.className = 'town-head';
+  const name = document.createElement('b');
+  name.textContent = T.skillLabel;
+  const sub = document.createElement('small');
+  sub.textContent = T.skillHead(level + 1, T.skillLevels[rankOf(level)], total);
+  head.append(name, sub);
+  const meter = document.createElement('div');
+  meter.className = 'meter';
+  const fill = document.createElement('i');
+  fill.style.width = `${next === null ? 100 : Math.round(((total - from) / (next - from)) * 100)}%`;
+  meter.append(fill);
+  const to = document.createElement('p');
+  to.className = 'small';
+  to.textContent = next === null ? T.skillTop : T.skillNext(next - total, T.levelUpName(level + 2, T.skillLevels[rankOf(level + 1)]));
+  const counts = document.createElement('p');
+  counts.className = 'small';
+  counts.textContent = T.skillCounts(s?.near ?? 0, s?.drift ?? 0, s?.bestChain ?? 0, s?.bestCombo ?? 0);
+  const more = document.createElement('p');
+  more.className = 'small';
+  more.textContent = T.skillMore(s?.spin ?? 0, s?.escape ?? 0, s?.perfect ?? 0, s?.rival ?? 0);
+  const how = document.createElement('p');
+  how.className = 'small';
+  how.textContent = T.skillHow;
+  const bonus = document.createElement('p');
+  bonus.className = 'small';
+  bonus.textContent = T.skillBonusHow;
+  box.append(head, meter, to, counts, more, how, bonus);
+}
+
+const TURN_VIEW = '3da-turnview';
+function turnView(): boolean {
+  try {
+    return localStorage.getItem(TURN_VIEW) === '1';
+  } catch {
+    return false;
+  }
+}
+/** The camera turns with the car, or keeps north up; remembered. */
+function setTurnView(on: boolean, say = false): void {
+  try {
+    localStorage.setItem(TURN_VIEW, on ? '1' : '0');
+  } catch {
+    /* for this visit */
+  }
+  if (game) game.turnView = on;
+  $('btn-camera').textContent = on ? T.cameraTurns : T.cameraNorth;
+  if (say) toast(on ? T.cameraTurnsToast : T.cameraNorthToast, 'info', 2400);
+}
+$('btn-camera').addEventListener('click', () => setTurnView(!turnView()));
+$('btn-camera').textContent = turnView() ? T.cameraTurns : T.cameraNorth;
+
 /**
  * The two touch buttons follow what you're doing: the brake pedal only in a car, and the other
  * button says what a press would do (get in, get out, take the subway, an add-on's thing). On foot
@@ -1223,8 +1588,8 @@ function touchButtons(h: Hud): void {
   const inCar = h.carHp !== null;
   // the game's own "wrecked" says why, not what the press does: it gets you out
   const said = h.hint && h.hint !== 'wrecked' ? h.hint : '';
-  const label = said ? said[0].toUpperCase() + said.slice(1) : inCar ? 'Get out' : '';
-  const mode = !label ? 'in' : inCar && !said ? 'out' : /^(get in|take this (car|bus))$/.test(said) ? 'in' : 'other';
+  const label = said ? said[0].toUpperCase() + said.slice(1) : inCar ? T.getOut : '';
+  const mode = !label ? 'in' : inCar && !said ? 'out' : [T.hintGetIn, T.hintTakeCar, T.hintTakeBus].includes(said) ? 'in' : 'other';
   const seen = `${inCar}|${label}|${mode}`;
   if (seen === touchSeen) return;
   touchSeen = seen;
@@ -1247,7 +1612,10 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
-  if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) sound.hear(null);
+  if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
+    sound.hear(null);
+    sound.song(false);
+  }
   if (paused || guessing || welcoming) return;
   if (game?.world && playing && !mapOpen) playedS += Math.min(dt, 1);
   if (!game?.world || !playing) {
@@ -1268,9 +1636,18 @@ function frame(now: number): void {
   if (secret) {
     // a frame that took long (the next streets arriving) is not time spent looking
     lookedS += Math.min(dt, 0.25);
-    put('btn-guess', `<span>Guess the city<b>${points(lookedS, wrongPicks)}</b></span><small>tap when you know</small>`);
+    put('btn-guess', `<span>${T.guessCity}<b>${points(lookedS, wrongPicks)}</b></span><small>${T.guessTap}</small>`);
   }
   sound.hear(game.ears());
+  // Happy Birthday on the car radio, for a birthday invitation's pizza run
+  {
+    const song = !!party?.songOn() && !!game.car;
+    sound.song(song);
+    const bar = $('song-bar');
+    if (song && bar.hidden) bar.textContent = party!.songName();
+    bar.hidden = !song;
+    document.body.classList.toggle('song-on', song);
+  }
   if (showFps) fpsReadout(dt);
   const h = game.hud();
   paint(h);
@@ -1283,6 +1660,17 @@ document.addEventListener('visibilitychange', () => (before = 0));
 
 // ------------------------------------------------------------------ start screen
 
+// the languages, each by its own name: a pick is kept and the page starts again in it
+for (const l of Object.keys(LANGS) as Lang[]) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.lang = l;
+  b.textContent = LANGS[l];
+  b.setAttribute('aria-pressed', String(l === lang));
+  b.addEventListener('click', () => l !== lang && setLang(l));
+  $('lang').append(b);
+}
+
 const places = $('places');
 const baked = parseLatLon(BAKED);
 if (baked) {
@@ -1293,7 +1681,7 @@ if (baked) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'primary';
-  b.textContent = 'Play in Berlin';
+  b.textContent = T.playIn('Berlin');
   b.addEventListener('click', () => void go(baked, 'Berlin'));
   places.append(b);
   $('where').hidden = false;
@@ -1301,22 +1689,24 @@ if (baked) {
   for (const [name, lat, lon] of PLACES) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = name;
+    b.textContent = T.cityNames[name] ?? name;
+    // the first city is the one yellow button on a first visit (`firstLook`)
+    if (!places.childElementCount) b.dataset.first = T.cityNames[name] ?? name;
     b.addEventListener('click', () => void go({ lat, lon }, name));
     places.append(b);
   }
   if ('geolocation' in navigator) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = 'Where I am';
+    b.textContent = T.whereIAm;
     b.addEventListener('click', () => {
       status.className = 'status';
-      status.textContent = 'Finding you…';
+      status.textContent = T.findingYou;
       navigator.geolocation.getCurrentPosition(
         (p) => void go({ lat: p.coords.latitude, lon: p.coords.longitude }, undefined, null, true),
         () => {
           status.className = 'status error';
-          status.textContent = 'Your location isn’t available. Pick a city instead.';
+          status.textContent = T.noLocation;
         },
         { timeout: 10000 },
       );
@@ -1363,23 +1753,31 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
     $(`tab-${id}`).setAttribute('aria-selected', String(t === tab));
     $(`pane-${id}`).hidden = t !== tab;
   }
-  if (tab === 'trophies') drawTrophies($('trophies-list'), $('trophies-line'), trophies);
+  if (tab === 'trophies') {
+    drawSkill($('skill-card'));
+    drawTrophies($('trophies-list'), $('trophies-line'), trophies);
+  }
   if (tab === 'story') story?.draw($('pane-story'), playing);
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
   const jobs = !!game?.run.over;
   $('btn-switch').hidden = !!secret;
   if (secret) {
-    $('pause-line').textContent = 'You are guessing a city. The points wait while you are here.';
+    $('pause-line').textContent = T.pauseGuess;
     return;
   }
   if (game?.party && party) {
     $('pause-line').textContent = party.pauseLine();
-    $('btn-switch').textContent = 'Call off the party';
+    $('btn-switch').textContent = T.callOffParty;
     return;
   }
-  $('pause-line').textContent = jobs ? 'You are doing open jobs.' : rival ? `You are on the run ${rival.name || 'someone'} sent you.` : 'You are on a run of three deliveries.';
-  $('btn-switch').textContent = jobs ? 'Start a run of three' : 'Do open jobs instead';
+  if (game?.find) {
+    $('pause-line').textContent = `${T.pauseFind} ${T.findMenu(story?.soughtCar('acc') ?? T.theCar('acc'), !!game?.find?.garage)}`;
+    $('btn-switch').textContent = T.stopLooking;
+    return;
+  }
+  $('pause-line').textContent = jobs ? T.pauseJobs : rival ? T.pauseRival(rival.name) : T.pauseRun;
+  $('btn-switch').textContent = jobs ? T.startRun : T.doJobs;
 }
 $('btn-menu').addEventListener('click', () => {
   $('btn-menu').blur();
@@ -1391,12 +1789,20 @@ $('tab-story').addEventListener('click', () => setPause(true, 'story'));
 $('tab-estate').addEventListener('click', () => setPause(true, 'estate'));
 $('tab-trophies').addEventListener('click', () => setPause(true, 'trophies'));
 $('btn-continue').addEventListener('click', () => setPause(false));
+// the Discord, on the menu's first tab: only once the owner has set an invite (`discord.ts`)
+discordLine($('discord-menu'));
+discordLine($('discord-start'), 'start');
 $('pause').addEventListener('click', (e) => e.target === e.currentTarget && setPause(false));
 $('btn-switch').addEventListener('click', () => {
   if (!game) return;
   if (game.party) {
     setPause(false);
     party?.callOff();
+    return;
+  }
+  if (game.find) {
+    setPause(false);
+    game.stopFind('dropped');
     return;
   }
   const toJobs = !game.run.over;
@@ -1410,7 +1816,7 @@ $('btn-switch').addEventListener('click', () => {
   } else {
     openJobs(false);
     game.newRun();
-    toast(`New run: ${deliveries(RUN_JOBS)}`, 'info');
+    toast(T.newRunToast(RUN_JOBS), 'info');
   }
 });
 $('btn-city').addEventListener('click', () => {
@@ -1427,7 +1833,14 @@ addEventListener('keydown', (e) => {
 });
 // the game does not run on while its tab is out of sight
 document.addEventListener('visibilitychange', () => document.hidden && !menuOpen && setPause(true));
-setMode(mode);
+// a first visit plays a run of three unless another way is picked under "Other ways to play"
+setMode(!BAKED && !coached() ? 'run' : mode);
+firstLook();
+$('btn-modes').addEventListener('click', () => {
+  const open = $('btn-modes').getAttribute('aria-expanded') !== 'true';
+  $('btn-modes').setAttribute('aria-expanded', String(open));
+  $('modes').hidden = !open;
+});
 $('mode-run').addEventListener('click', () => setMode('run'));
 $('mode-jobs').addEventListener('click', () => setMode('jobs'));
 $('mode-guess').addEventListener('click', () => setMode('guess'));
@@ -1446,7 +1859,7 @@ function owned(): { homes: Home[]; reno: Reno | null; saved: number } {
 function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
-  $('btn-homes').textContent = n ? `Real estate (${n}) & trophies` : 'Trophies';
+  $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */
@@ -1477,7 +1890,7 @@ function estateButton(): void {
   const free = n ? flatsFree(points) + (day === 'ready' ? 1 : 0) : 0;
   $('estate-free').hidden = !free;
   $('estate-free').textContent = String(free);
-  b.setAttribute('aria-label', `Real estate and trophies: ${points} home ${points === 1 ? 'point' : 'points'}${free ? `, you may buy ${free} ${free === 1 ? 'flat' : 'flats'} now` : ''}`);
+  b.setAttribute('aria-label', T.estateAria(points, free));
 }
 
 /**
@@ -1500,24 +1913,22 @@ function drawEstate(): void {
   box.innerHTML = ring(points);
   const text = document.createElement('div');
   const big = document.createElement('b');
-  big.textContent = `${points} home ${points === 1 ? 'point' : 'points'}`;
+  big.textContent = T.homePoints(points);
   const small = document.createElement('small');
   const houses = !!homes?.housesOpen();
-  const house = !houses ? '' : points >= HOUSE_POINTS || day === 'ready' ? ', or a house' : `; a house at ${HOUSE_POINTS} points`;
+  const house = !houses ? '' : points >= HOUSE_POINTS || day === 'ready' ? T.orHouse : T.houseAt(HOUSE_POINTS);
   small.textContent = n
-    ? `${free ? `You may buy ${free} ${free === 1 ? 'flat' : 'flats'} now${house}` : `A flat takes ${FLAT_POINTS}, a house ${HOUSE_POINTS}`}. ${homes?.dailyLine() ?? ''} One point for each delivery, up to ${POINTS_MAX}. A whole building takes ${FLAT_POINTS} for each flat.`
-    : `One point for each delivery. Your first home takes none: after two deliveries you'll be shown one.`;
+    ? T.pointsRules(free ? T.mayBuy(free, house) : T.flatTakes(FLAT_POINTS, HOUSE_POINTS), homes?.dailyLine() ?? '', POINTS_MAX, FLAT_POINTS)
+    : T.pointsFirst;
   text.append(big, small);
   box.append(text);
   // rent that waits at a home with something open is not paid each day
   const rent = homes ? homes.rentPaying() : towns.reduce((s, t) => s + t.rent, 0);
-  const plate = towns.find((t) => t.plate)?.place ?? 'your home town';
-  const who = n === 1 ? 'Your home pays' : `Your ${n} homes${towns.length > 1 ? `, in ${towns.length} towns,` : ''} pay`;
-  const bank = mine.saved ? `, and ${fmtMoney(mine.saved)} in the bank in ${plate}` : '';
+  const plate = towns.find((t) => t.plate)?.place ?? T.yourHomeTown;
   $('btn-bank-way').hidden = !playing || !homes?.hasBanks();
-  $('homes-line').textContent = n ? `${who} ${rent ? `${fmtMoney(rent)} rent each day you come back` : 'no rent yet'}. You carry ${fmtMoney(game ? game.cash : load().cash)}${bank}.` : 'No homes yet.';
+  $('homes-line').textContent = n ? T.homesLine(n, towns.length, rent ? fmtMoney(rent) : null, fmtMoney(game ? game.cash : load().cash), mine.saved ? fmtMoney(mine.saved) : null, plate) : T.noHomes;
   drawHomes($('homes-list'), towns, {
-    party: (h) => (playing && !secret && party?.can(h) ? 'Party' : null),
+    party: (h) => (playing && !secret && party?.can(h) ? T.party : null),
     throwParty: (h) => {
       setPause(false);
       setScreen('play');
@@ -1553,15 +1964,15 @@ $('btn-estate').addEventListener('click', () => {
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
-  return !!secret || !!rival || !!linkParty || (!!partyShown && !!game?.party);
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || !!inviteShown) && !!game?.party);
 }
 
-/** The story's way home: the town of the first home, beside it. */
-function goHome(): void {
+/** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
+function goHome(to?: { lat: number; lon: number; place: string }): void {
   setPause(false);
   // the home town's place: the first home's, as the banks go by
-  const at = homes?.homeTownAt();
-  const place = homes?.homeTownName() ?? '';
+  const at = to ? { lat: to.lat, lon: to.lon } : homes?.homeTownAt();
+  const place = to ? to.place : (homes?.homeTownName() ?? '');
   if (!at) return;
   save();
   setScreen('start');
@@ -1592,7 +2003,7 @@ $('btn-homes').addEventListener('click', () => setPause(true, owned().homes.leng
 
 const soundButton = (): void => {
   $('btn-sound').classList.toggle('off', !sound.on);
-  $('btn-sound').setAttribute('aria-label', sound.on ? 'Sound is on: turn it off' : 'Sound is off: turn it on');
+  $('btn-sound').setAttribute('aria-label', sound.on ? T.soundOn : T.soundOff);
 };
 soundButton();
 $('btn-sound').addEventListener('click', () => {
@@ -1703,9 +2114,12 @@ const savingTrial = ((): boolean => {
 })();
 if (!BAKED && savingTrial) {
   // a game saved on another device comes first: it replaces what this browser has, then the page starts again
-  if ((await cloudArrive((name) => confirm(`Replace the game on this device with ${name}'s saved game? The game and scoreboard here would be lost.`))) === 'reload') location.reload();
+  if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') location.reload();
   if (savingOn() || loadHomes().homes.length) openSaving();
 }
+markPreview();
+// the developer console, for testing and filming: only with `?dev` in the address (kept in this browser)
+if (devOn()) void import('./devConsole').then((m) => m.startDevConsole());
 // a player who owns homes sees so on the start screen
 homesButtons();
 
@@ -1720,7 +2134,19 @@ if (!BAKED) countTime(() => playedS);
 if (sentRun) countOpened(sentRun.course.start);
 // a friend's party: not counted, as the owner asked (23 November): "we do not reward or count the actual played links yet"
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');
-const sentGuess = BAKED || sentRun || sentParty ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
+const sentInvite = BAKED || sentRun || sentParty ? null : readInvite(new URLSearchParams(location.search));
+if (sentInvite) linkInvite = { inv: sentInvite };
+// the card that makes a birthday invitation, for whoever asks for it with `?invite=birthday` or `?invite=party` (`?einladen` too)
+const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
+if (makerKind)
+  openMaker(makerKind, () => {
+    const q = new URLSearchParams(location.search);
+    q.delete('einladen');
+    q.delete('invite');
+    const text = q.toString().replace(/=(?=&|$)/g, '');
+    history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+  });
+const sentGuess = BAKED || sentRun || sentParty || sentInvite ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
 if (sentGuess) countOpened(sentGuess.round.at);
 if (sentRun) void go(sentRun.course.start, sentRun.place || undefined, sentRun);
 else if (sentParty) {
@@ -1734,6 +2160,6 @@ else if (linked) {
 }
 
 // a trial (`?try=radio`): a car radio with stations of the town. Kept a trial on purpose: see radio.ts
-wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car, toast, () => !!secret);
+wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car && !party?.songOn(), toast, () => !!secret);
 // its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
 keepClear($('radio-bar'), $('forsale'), $('minimap'));

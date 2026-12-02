@@ -6,25 +6,34 @@
 
 import type { Game } from './game/game';
 import type { World } from './game/world';
-import { canBuy, dayOf, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, type Home, type Homes, type Lot } from './game/homes';
+import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, upkeepShare, type Home, type Homes, type Lot } from './game/homes';
+import { drivingLevel } from './game/skill';
 import { FIXER_AFTER, FIXER_MIN, jobLines, loadReno, rentShare, storeReno, UNITS_MAX, UNITS_MIN, wantsJob, WORN, type Reno } from './game/renovation';
 import { homePlate, inPlate, loadSaved, payFrom, storeSaved, type Plate } from './game/bank';
-import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
-import { dayNumber, eventDue, homeKey, loadEvents, renovateLines, renovationCandidates, storeEvents, thanks, type EventNow, type Events, type HomeEvent } from './game/events';
-import { dailyReady, deliveries, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, loadPoints, storePoints, FLAT_POINTS, HOUSE_POINTS, type Daily } from './game/homePoints';
+import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, remindGap, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
+import { dayNumber, eventDue, homeKey, loadEvents, renovateLines, renovationCandidates, storeEvents, thanks, type EventNow, type Events, type HomeEvent, type Stage } from './game/events';
+import { after, answer, choiceText, CLOCK_FITS, courtBill, disputeCandidates, fits, kindsFor, LIGHT_LOAD, LOWER_DAYS, lowered, note, officerDone, officerOrder, pickMood, pickupLines, replaceCost, storyLine, tenantsOf, welcome, type Tenants } from './game/dispute';
+import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, loadPoints, storePoints, FLAT_POINTS, HOUSE_POINTS, type Daily } from './game/homePoints';
 import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
 import { countPlay } from './linkCount';
+import { money, T } from './i18n';
+import type { Case } from './lang/en';
 
-const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 /**
  * How to get to the menu from a line over the game: with a mouse, the line itself is clicked; on a touch
  * screen the lines take no taps, as the steering pad lies under them, so it is the house button.
  */
-const toMenu = () => (document.body.classList.contains('touch') ? 'Tap the house button at the top' : 'Click here');
+const toMenu = () => (document.body.classList.contains('touch') ? T.toMenuTouch : T.toMenuClick);
 /** how near a building one has to stop for its panel (m) */
 const BESIDE_M = 7;
+/** on foot, this near a home's door (its green ring) to go in (m) */
+const DOOR_M = 3.5;
+/** in the car, stopped this near a door: a word to get out and walk there (m) */
+const PARK_NEAR_DOOR_M = 45;
+/** seconds inside the tenants' door before the talk's card, while their voices are heard */
+const INSIDE_S = 2.8;
 /** how near a bank one has to stop: its spot on the road, or the bank itself on foot (m) */
 const BANK_ROAD_M = 9;
 const BANK_M = 14;
@@ -111,19 +120,13 @@ function distanceTo(lot: Lot, x: number, y: number): number {
   return best;
 }
 
-/** "a 5-floor", "an 8-floor", "an 11-floor" */
-const floorsA = (n: number) => `${/^(8|11|18)$|^8\d$/.test(String(n)) ? 'an' : 'a'} ${n}-floor`;
-const on = (street: string) => (street ? ` on ${street}` : '');
-
-/** "your flat on Lindenstraße", "your house", for the lines about one of the player's homes */
-const homeName = (h: Home) => `your ${h.kind}${h.street ? ` on ${h.street}` : ''}`;
+/** "your flat on Lindenstraße", "your house", for the lines about one of the player's homes; `c`: its case in the sentence */
+export const homeName = (h: Home, c: Case = 'nom') => T.homeRef(h.kind, h.street, c);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** "a flat in a 5-floor building on Lindenstraße" */
 function describe(lot: Lot, what: 'flat' | 'house' | 'building'): string {
-  if (what === 'house') return `a house${on(lot.street)}`;
-  if (what === 'building') return `the whole ${lot.inHouse ? 'house' : 'building'}${on(lot.street)}, ${lot.units} flats`;
-  return `a flat in ${floorsA(lot.floors)} ${lot.inHouse ? 'house' : 'building'}${on(lot.street)}`;
+  return T.describeLot(what, lot.street, lot.floors, !!lot.inHouse, lot.units);
 }
 
 export interface HomesHost {
@@ -136,18 +139,31 @@ export interface HomesHost {
   place: () => string;
   /** the first home was just bought (what it is, its rent each day; worn down: no rent until repaired): saving online opens */
   firstHome?: (what: string, rent: string, worn: boolean) => void;
-  /** a card over the game that waits for an answer (the mission's); with no `no`, a single button */
-  card?: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string) => void;
+  /** a card over the game that waits for an answer (the mission's); with no `no`, a single button; `later`: a third button, which answers nothing */
+  card?: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string, later?: string) => void;
   /** the side menu with the homes (real estate and trophies) */
   openHomes?: () => void;
   /** nothing may give the place away now (a city is being guessed): no way to the list of homes */
   quiet?: () => boolean;
   /** something lies over the game (the menu, the big map, a card): keys do nothing to the panel under it */
   blocked?: () => boolean;
+  /** the player has stopped beside a garage (`garageUi.ts`): the panel is the garage's meanwhile */
+  garage?: () => boolean;
   /** parties at the homes (`partyUi.ts`): whether one can be thrown at a home now, its button, and the card that starts it */
   party?: { can: (home: Home) => boolean; label: (home: Home) => string; tag: () => string; offer: (home: Home) => void };
-  /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's */
-  kicker?: (what: 'home' | 'bank') => string | undefined;
+  /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's, the tenants' dispute's */
+  kicker?: (what: 'home' | 'bank' | 'dispute') => string | undefined;
+  /**
+   * The story's people (`storyUi.ts`): a note from the tenants or the officer, kept with the messages
+   * (`strip`: shown over the game too, else only kept); a line for "The story so far"; the officer's name;
+   * the names the story's people already have, which no tenant gets.
+   */
+  people?: {
+    note: (who: 'tenants' | 'shield', from: string, text: string, strip: boolean) => void;
+    record: (text: string) => void;
+    officer: () => string;
+    names: () => string[];
+  };
 }
 
 export class HomesUi {
@@ -170,8 +186,8 @@ export class HomesUi {
   private shown = '';
   /** the new player's way to a first home and its building (`game/renovation.ts`); null: not begun */
   private reno: Reno | null = loadReno(this.homes.homes.length > 0);
-  /** offered on this visit already (and put off) */
-  private offered = false;
+  /** the deliveries made when the first flat was last offered: put off ("Later"), it is offered again after the next one */
+  private offeredAt = -1;
   /** the notes after the first deliveries, said on this visit */
   private noted = new Set<string>();
   /** where the mission leads: a part of town with worn-down flats, in the square being played */
@@ -200,16 +216,30 @@ export class HomesUi {
   private playedS = 0;
   private deliveredBefore = -1;
   private sinceRemind = REMIND_GAP_S - 60;
+  /** reminders said this visit since money was last paid in: each waits twice as long as the one before */
+  private reminded = 0;
   /** seconds left of the arrow to the bank after a reminder */
   private remindArrow = 0;
   /** the way to the nearest bank was asked for (the money box, or the menu): the arrow, until the player is there */
   private bankWay = false;
   /** things that happen at the homes (`game/events.ts`) */
   private events: Events = loadEvents(this.homes.homes.length > 0);
+  /** a home was renovated on this visit after its walls wore down (`renovatedOnce`) */
+  private renovatedNow = false;
   /** seconds of play when this last put a card up, so that two do not follow at once */
   private cardAtS = -60;
   /** the home whose event the package on board is for */
   private carrying: string | null = null;
+  /** the deliveries when the court's order was carried out: the next one brings the new tenants */
+  private movingAfter = -1;
+  /** the home whose tenants were asked to talk, until the player walks away from its door, so the card comes once a visit */
+  private talked: Home | null = null;
+  /** the home whose door the player was told to walk to, until they drive off, so it is said once a stop */
+  private toldDoor: Home | null = null;
+  /** the home the player has just gone in at (`Game.goInside`): its card comes when they are out again */
+  private goneIn: Home | null = null;
+  /** a home's door, worked out once for the square loaded (`doorPoint`) */
+  private doorKept: { world: World; home: Home; at: { x: number; y: number } } | null = null;
   /** the bank the arrow points at, and the point it shows (kept, so the arrow can be told from others') */
   private bankTarget: HomesUi['banks'][number] | null = null;
   private bankGuide: { x: number; y: number } | null = null;
@@ -219,11 +249,16 @@ export class HomesUi {
   constructor(private readonly host: HomesHost) {
     host.game.ticks.push((dt) => this.tick(dt));
     host.game.onSpecialTaken = () => this.specialTaken();
-    host.game.onSpecialDone = () => this.specialDone();
+    host.game.onSpecialDone = (dented) => this.specialDone(dented);
+    host.game.onSpecialLost = (why) => this.specialLost(why);
+    // the court's order carried out: the next delivery brings the new tenants
+    host.game.events.push((e) => {
+      if (e.kind === 'delivered' && host.game.delivered > this.movingAfter) this.moveIn();
+    });
     addEventListener('keydown', (e) => {
       if (e.key.toLowerCase() !== 'b' || e.repeat || this.panel.hidden || this.host.blocked?.()) return;
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
-      this.panel.querySelector<HTMLButtonElement>('button:not(.swatch):not(.party)')?.click();
+      this.panel.querySelector<HTMLButtonElement>('button:not(.swatch):not(.party):not(.talk):not(.sell)')?.click();
     });
   }
 
@@ -308,13 +343,35 @@ export class HomesUi {
       this.host.game.special = { at: { lat: first.lat, lon: first.lon }, say: jobLines(r) };
       return;
     }
-    // a home with something to solve: one in the part of town being played first
+    // a home with something a package solves: one in the part of town being played first; with none here,
+    // the one the stations served last (the game keeps the way to its door a little beyond its part of
+    // town: a station across that line would hand its package to another home's name, as an ordinary job)
     const open = this.events.open.flatMap((e) => {
       const h = this.homeOfEvent(e);
-      return h ? [h] : [];
+      return h && (e.kind === 'renovate' || kindsFor(e.stage ?? 'talk')) ? [{ e, h }] : [];
     });
-    const h = [...open].reverse().find((o) => this.lotOf(o)) ?? open.at(-1);
-    this.host.game.special = h ? { at: { lat: h.lat, lon: h.lon }, say: renovateLines(this.nameOf(h)) } : null;
+    const was = this.host.game.special?.at;
+    const o = [...open].reverse().find((x) => this.lotOf(x.h)) ?? open.find((x) => was && x.h.lat === was.lat && x.h.lon === was.lon) ?? open.at(-1);
+    if (!o) {
+      this.host.game.special = null;
+      return;
+    }
+    const { e, h } = o;
+    const at = { lat: h.lat, lon: h.lon };
+    if (e.kind === 'renovate') {
+      this.host.game.special = { at, say: renovateLines(this.nameOf(h, 'acc')) };
+      return;
+    }
+    // a dispute: only the stations its stage takes, and an easier job for the choice that fits
+    const stage = e.stage ?? 'talk';
+    const fit = fits(e.mood ?? 'broken', stage);
+    this.host.game.special = {
+      at,
+      say: pickupLines(stage, e.mood ?? 'broken', (c) => this.nameOf(h, c), this.host.people?.officer() || T.twoOfficers),
+      kinds: kindsFor(stage) ?? undefined,
+      ...(fit && stage === 'insist' ? { clock: CLOCK_FITS } : {}),
+      ...(fit && stage === 'accept' ? { light: LIGHT_LOAD } : {}),
+    };
   }
 
   /** A home's building in the square being played, if it is in it. */
@@ -339,6 +396,19 @@ export class HomesUi {
     if (this.homeGuide && this.host.game.guide === this.homeGuide) this.host.game.guide = null;
     this.wayTo = null;
     this.homeGuide = null;
+  }
+
+  /**
+   * The way to the worn-down flats of the first-home mission, for the story's "Show the way": 'arrow' when
+   * the arrow leads there, 'here' once the player is among them, 'none' where this part of town has none.
+   */
+  flatsWay(): 'arrow' | 'here' | 'none' {
+    const a = this.area;
+    if (this.reno?.stage !== 'find' || !a) return 'none';
+    // there once, and driven off since: the arrow leads back
+    const [px, py] = this.host.game.pos();
+    if (a.here && Math.hypot(a.x - px, a.y - py) > 150) a.here = false;
+    return a.here ? 'here' : 'arrow';
   }
 
   /** Where the home town is: the first home's place, which the banks and the story go by. */
@@ -378,7 +448,21 @@ export class HomesUi {
 
   /** What a home pays on a day one comes back: the first home only the share that is repaired. */
   private rentOf(home: Home): number {
-    return home === this.homes.homes[0] ? Math.round(home.rent * rentShare(this.reno)) : home.rent;
+    const base = Math.round(home.rent * this.upkeep());
+    const rent = home === this.homes.homes[0] ? Math.round(base * rentShare(this.reno)) : base;
+    // a lower rent agreed in a dispute, for a week
+    return (this.events?.lower?.[homeKey(home)] ?? -1) >= dayNumber(Date.now()) ? lowered(rent) : rent;
+  }
+
+  /** The share of rent kept after upkeep (`upkeepShare`): fewer homes and a higher driving level keep more. */
+  private upkeep(): number {
+    return upkeepShare(this.homes.homes.length, drivingLevel(this.host.game.skill?.save?.total ?? 0));
+  }
+
+  /** What upkeep takes from a day's rent: the rent before it, less the rent after. */
+  private repairsPerVisit(): number {
+    const share = this.upkeep();
+    return share >= 1 ? 0 : Math.round(this.rentPerVisit() * (1 / share - 1));
   }
 
   private rentPerVisit(): number {
@@ -392,9 +476,9 @@ export class HomesUi {
   }
 
   /** A card over the game (`HomesHost.card`), counted for the time between cards (`AFTER_CARD_S`). */
-  private card(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string): void {
+  private card(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string, later?: string): void {
     this.cardAtS = this.playedS;
-    this.host.card?.(title, text, yes, no, answer, kicker);
+    this.host.card?.(title, text, yes, no, answer, kicker, later);
   }
 
   private say(text: string, kind: 'good' | 'info' = 'info', ms = 9000): void {
@@ -424,7 +508,7 @@ export class HomesUi {
       if (!a.here && Math.hypot(a.x - px, a.y - py) < 110) {
         a.here = true;
         game.guide = null;
-        this.host.toast(`Here: worn-down flats for ${money(this.fixerPrice(a.lots[0]))}. Stop beside a building with a green $ sign to buy one.`, 'info', 9000);
+        this.host.toast(T.fixersHere(money(this.fixerPrice(a.lots[0]))), 'info', 9000);
       }
       return;
     }
@@ -434,10 +518,21 @@ export class HomesUi {
       if (lot && !this.noted.has('rest') && this.budget() >= Math.max(0, lot.whole - first.paid)) {
         this.noted.add('rest');
         this.wayTo = first;
-        this.host.toast(`You have enough for the rest of your building: ${money(Math.max(0, lot.whole - first.paid))}. Follow the arrow and stop beside it.`, 'good', 9000);
+        this.host.toast(T.restAffordable(money(Math.max(0, lot.whole - first.paid))), 'good', 9000);
       }
     }
-    if (this.wayTo) {
+    // tenants who want to talk: their door shows as a small green ring, and a way asked for leads to it,
+    // not to the street in front (which in Paris can be a block away from a house in a courtyard)
+    const talking = this.talkingHome();
+    const door = talking ? this.doorOf(talking) : null;
+    game.visit = door;
+    if (this.wayTo && this.wayTo === talking && door) {
+      if (!game.job && !game.party) {
+        // kept the same, so that the story's arrow can tell it is the home's
+        if (!this.homeGuide || this.homeGuide.x !== door.x || this.homeGuide.y !== door.y) this.homeGuide = { ...door };
+        game.guide = this.homeGuide;
+      }
+    } else if (this.wayTo) {
       const lot = this.lotOf(this.wayTo);
       const n = lot && world.roads.nearest(lot.x, lot.y, 200, 'traffic');
       const [px, py] = game.pos();
@@ -460,24 +555,25 @@ export class HomesUi {
     const d = game.delivered;
     if (d === 1 && !this.noted.has('one')) {
       this.noted.add('one');
-      this.say('One more delivery, and you can buy yourself some property: your first flat.');
+      this.say(T.oneMoreForFlat);
     }
-    if (d < FIXER_AFTER || game.cash < FIXER_MIN || this.offered || !this.host.card) return;
+    if (d < FIXER_AFTER || game.cash < FIXER_MIN || this.offeredAt === d || !this.host.card) return;
     if (!game.run.over) {
       if (!this.noted.has('run')) {
         this.noted.add('run');
-        this.say('Enough for a first flat. Finish the run, and you will be shown where.');
+        this.say(T.enoughForFlat);
       }
       return;
     }
-    if (game.job || game.party) return;
-    this.offered = true;
+    // after a run, its result first: the card comes once it has been seen (and not over another card)
+    if (game.job || game.party || this.host.blocked?.()) return;
+    this.offeredAt = d;
     const price = Math.floor(game.cash / 10) * 10;
     this.card(
-      'Private mission: your first home',
-      `You have ${money(game.cash)}. Not far from here, a few buildings have flats with worn-down walls, and they sell cheap: one is yours for ${money(price)}. Drive there, stop beside a building with a green $ sign, and buy it.`,
-      'Show me the place',
-      'Later',
+      T.firstHomeMission,
+      T.firstHomeMissionText(money(game.cash), money(price)),
+      T.showPlace,
+      T.later,
       (yes) => {
         if (!yes) return;
         this.setReno({ stage: 'find', price });
@@ -537,22 +633,22 @@ export class HomesUi {
     this.setReno({ ...r, told: true });
     const others = Math.max(1, (r.units ?? 2) - 1);
     this.card(
-      'Mission: repair your building',
-      `This package goes to your building. ${r.stage === 'flat' ? 'Your flat’s walls are worn down, and it pays no rent until it is repaired: deliver this, and it is. ' : ''}Then the rest of the building is yours to buy: ${others} more ${others === 1 ? 'flat' : 'flats'}. Each package from a fuel, fire or police station repairs one flat, and each repaired flat adds rent. When every flat is done, the outside gets a fresh coat in the colour you choose. Between them, any other job pays as always.`,
-      'Let’s go',
+      T.repairMission,
+      T.repairMissionText(r.stage === 'flat', others),
+      T.letsGo,
       '',
       () => undefined,
     );
   }
 
-  /** A package reached the building: the next step. */
-  private specialDone(): void {
+  /** A package reached the building: the next step. `dented`: the car took harm on the way. */
+  private specialDone(dented = false): void {
     const r = this.reno;
     const first = this.homes.homes[0];
     if (this.carrying) {
       const key = this.carrying;
       this.carrying = null;
-      this.eventDone(key);
+      this.eventDone(key, dented);
       return;
     }
     if (!r || !first) return;
@@ -560,16 +656,16 @@ export class HomesUi {
     if (r.stage === 'flat') {
       this.setReno({ ...r, stage: 'buy' });
       const lot = this.renoLot();
-      const rest = lot ? ` Next, the rest of the building: ${units - 1} ${units - 1 === 1 ? 'flat' : 'flats'} for ${money(Math.max(0, lot.whole - first.paid))}. Stop beside it to buy.` : '';
-      this.say(`Your flat is repaired: from tomorrow it pays ${money(first.rent)} each day you come back.${rest}${this.host.party ? ' And it is ready for a party: stop beside it.' : ''}`, 'good', 10000);
+      const rest = lot ? T.flatRepairedRest(units - 1, money(Math.max(0, lot.whole - first.paid))) : '';
+      this.say(T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
     } else if (r.stage === 'rest') {
       const fixed = (r.fixed ?? 0) + 1;
       if (fixed >= units - 1) {
         this.setReno({ ...r, stage: 'paint', fixed });
-        this.say('Every flat is repaired. One more package from a station: paint for the outside.', 'good', 10000);
+        this.say(T.allFlatsRepaired, 'good', 10000);
       } else {
         this.setReno({ ...r, fixed });
-        this.say(`Flat ${fixed + 1} of ${units} is repaired: it adds ${money(first.rent / units)} rent from tomorrow. The stations’ rings flash green for the next.`, 'good', 9000);
+        this.say(T.flatNRepaired(fixed + 1, units, money(first.rent / units)), 'good', 9000);
       }
     } else if (r.stage === 'paint') {
       this.setReno({ stage: 'done' });
@@ -578,9 +674,9 @@ export class HomesUi {
       if (lot) this.world?.model.paintBuilding(lot.poly, first.colour ?? null);
       this.wayTo = first;
       this.card(
-        'Your building is done',
-        `All ${units} flats are repaired, and the building pays ${money(first.rent)} each day you come back. The paint is there: follow the arrow, stop beside your building, and choose its colour.`,
-        'Go on',
+        T.buildingDone,
+        T.buildingDoneText(units, money(first.rent)),
+        T.goOn,
         '',
         () => undefined,
       );
@@ -612,7 +708,7 @@ export class HomesUi {
     const first = this.homes.homes[0];
     const worn = this.reno && this.reno.stage !== 'done';
     for (const [lot, home] of this.owned) {
-      if ((worn && home === first) || this.eventOf(home)) world.model.paintBuilding(lot.poly, WORN);
+      if ((worn && home === first) || this.renovating(home)) world.model.paintBuilding(lot.poly, WORN);
       else if (home.colour) world.model.paintBuilding(lot.poly, home.colour);
     }
   }
@@ -631,9 +727,47 @@ export class HomesUi {
     }
   }
 
+  /**
+   * How near (m) the player has stopped to a home of theirs, as the panel counts it; null where to none. For
+   * the garage (`garageUi.ts`), which leaves the panel to a home that is nearer than itself.
+   */
+  homeBeside(): number | null {
+    const { game } = this.host;
+    if (!this.world || game.speed() >= 1.2 || game.held) return null;
+    const [px, py] = game.pos();
+    let best = BESIDE_M;
+    let found = false;
+    for (const lot of this.owned.keys()) {
+      if (Math.abs(lot.x - px) > 120 || Math.abs(lot.y - py) > 120) continue;
+      const d = distanceTo(lot, px, py);
+      if (d < best) {
+        best = d;
+        found = true;
+      }
+    }
+    return found ? best : null;
+  }
+
   /** What the player can spend here: the cash carried, and in the home plate the savings too. */
-  private budget(): number {
+  budget(): number {
     return this.host.game.cash + (this.atPlate ? this.saved : 0);
+  }
+
+  /**
+   * Pay a price in full, as a home is paid for: from the cash carried first, the rest from the savings in
+   * the home plate. False where it does not reach, and then nothing is taken. For the garage (`garageUi.ts`).
+   */
+  spend(price: number): boolean {
+    const { game } = this.host;
+    const pay = payFrom(price, game.cash, this.saved, this.atPlate);
+    if (!pay) return false;
+    game.cash -= pay.cash;
+    if (pay.saved) {
+      this.saved -= pay.saved;
+      storeSaved(this.saved);
+    }
+    this.host.save();
+    return true;
   }
 
   /** Pay cash in at a bank. */
@@ -647,6 +781,7 @@ export class HomesUi {
     this.host.save();
     this.remindArrow = 0;
     this.sinceRemind = 0;
+    this.reminded = 0;
     this.bankWay = false;
     this.guideBank(false);
     if (this.lesson.stage !== 'done') {
@@ -658,17 +793,17 @@ export class HomesUi {
         this.shown = '';
         this.look();
         this.card(
-          'Your money is safe',
-          `${money(amount)} is in the bank now, ${money(this.saved)} in all. Fines only take from the cash you carry. Whenever you carry a lot of it again, you'll be reminded, and the arrow shows the way to the nearest bank.`,
-          'Keep driving',
+          T.moneySafe,
+          T.moneySafeText(money(amount), money(this.saved)),
+          T.keepDriving,
           '',
           () => undefined,
-          'Good to know',
+          T.kickerKnow,
         );
         return amount;
       }
     }
-    this.host.toast(`${money(amount)} paid in. You have ${money(this.saved)} in the bank, safe from fines.`, 'good', 5000);
+    this.host.toast(T.paidIn(money(amount), money(this.saved)), 'good', 5000);
     this.shown = '';
     this.look();
     return amount;
@@ -714,16 +849,16 @@ export class HomesUi {
   wayToBank(toggle = true): void {
     const { toast } = this.host;
     if (!this.plate) {
-      toast('No bank yet: your first home makes its town your home town, with its banks.', 'info', 6000);
+      toast(T.noBankYet, 'info', 6000);
       return;
     }
     if (this.host.quiet?.() || !this.bankHere()) {
       toast(
         this.host.quiet?.()
-          ? 'Banks are only in your home town.'
+          ? T.banksHomeOnly
           : this.atPlate
-            ? 'No bank in this part of town: drive on, and the next one shows.'
-            : `Your banks are in ${this.plate.place || 'your home town'}: money there is safe from fines.`,
+            ? T.noBankHere
+            : T.banksIn(this.plate.place || T.yourHomeTown),
         'info',
         6000,
       );
@@ -734,7 +869,7 @@ export class HomesUi {
       const [px, py] = this.host.game.pos();
       const at = nearestBank(this.banks, px, py);
       if (at && Math.hypot(at.rx - px, at.ry - py) < BANK_ROAD_M * 2) {
-        toast('You are at a bank: stop beside it and pay in.', 'info', 4000);
+        toast(T.atBank, 'info', 4000);
         return;
       }
     }
@@ -743,7 +878,7 @@ export class HomesUi {
       this.bankWay = false;
       this.remindArrow = 0;
       this.guideBank(false);
-      toast('The way to the bank is off.', 'info', 3000);
+      toast(T.bankWayOff, 'info', 3000);
       return;
     }
     // asked for: it goes before the way to a home, whose arrow goes too
@@ -753,7 +888,7 @@ export class HomesUi {
     this.bankTarget = null;
     this.guideBank(true);
     const { game } = this.host;
-    toast(game.party ? 'After the party, the arrow shows the nearest bank.' : game.job ? 'After this delivery, the arrow shows the nearest bank.' : this.bankArrow() ? 'The arrow shows the nearest bank: stop beside it and pay in.' : 'Stop beside a bank and pay in: the arrow shows it as soon as it is free.', 'info', 5000);
+    toast(game.party ? T.bankAfterParty : game.job ? T.bankAfterJob : this.bankArrow() ? T.bankArrow : T.bankWhenFree, 'info', 5000);
   }
 
   /** Whether the player has banks: a home, and so a home town. */
@@ -786,7 +921,8 @@ export class HomesUi {
       cash: game.cash,
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       playedS: this.playedS,
-      busy: !!game.job || !!game.party || this.rentLine !== null,
+      // a run of three under way, or its result about to show, is no time for a card (no message interrupts a run)
+      busy: !!game.job || !!game.party || this.rentLine !== null || !game.run.over || !!this.host.blocked?.(),
     };
     const l = this.lesson;
     if (l.stage === 'go') {
@@ -800,19 +936,19 @@ export class HomesUi {
       this.guideBank(true);
       if (!this.lessonSaid) {
         this.lessonSaid = true;
-        this.host.toast(this.bankArrow() ? 'To the bank: the arrow shows the nearest one. Stop beside it and pay in.' : 'To the bank: stop beside one and pay in.', 'info', 7000);
+        this.host.toast(this.bankArrow() ? T.toBankArrow : T.toBank, 'info', 7000);
       }
       return;
     }
     if (this.host.card && lessonDue(l, n)) {
       this.lessonSaid = true;
       this.cardAtS = this.playedS;
-      const place = this.plate?.place || 'your home town';
+      const place = this.plate?.place || T.yourHomeTown;
       this.card(
-        'Keep your cash safe',
-        `You carry ${money(game.cash)} in cash. If the police catch you, they take ${money(caughtCost(game.cash))} of it, and a wreck costs a share too. Money in the bank is safe from fines, and it still pays for homes in ${place}. The arrow shows the nearest bank: stop beside it and pay in.`,
-        'Show me the bank',
-        'Later',
+        T.keepCashSafe,
+        T.keepCashSafeText(money(game.cash), money(caughtCost(game.cash)), place),
+        T.showBank,
+        T.later,
         (yes) => {
           if (!yes) {
             this.setLesson({ stage: 'offer', later: n.today, rent: true });
@@ -821,15 +957,16 @@ export class HomesUi {
           this.setLesson({ stage: 'go', rent: true });
           this.guideBank(true);
         },
-        this.host.kicker?.('bank') ?? 'Good to know',
+        this.host.kicker?.('bank') ?? T.kickerKnow,
       );
       return;
     }
-    if (remindDue(l, n, this.rentPerVisit(), this.sinceRemind)) {
+    if (remindDue(l, n, this.rentPerVisit(), this.sinceRemind, remindGap(this.reminded))) {
       this.sinceRemind = 0;
+      this.reminded++;
       this.remindArrow = REMIND_ARROW_S;
       this.guideBank(true);
-      this.host.toast(`You carry ${money(game.cash)}. Caught by the police, you'd lose ${money(caughtCost(game.cash))}: ${this.bankArrow() ? 'the arrow shows the nearest bank' : 'a bank keeps it safe'}.`, 'info', 9000);
+      this.host.toast(T.cashReminder(money(game.cash), money(caughtCost(game.cash)), this.bankArrow()), 'info', 9000);
     }
     // the reminder's arrow, for a while; a package on board has its own
     this.guideBank(this.bankWay || (this.remindArrow > 0 && n.bankHere && game.cash >= remindAt(this.rentPerVisit()) / 2));
@@ -857,13 +994,9 @@ export class HomesUi {
     if (arriving && got >= 1 && !this.lesson.rent) this.setLesson({ ...this.lesson, rent: true });
     // the homes that paid: those with nothing open
     const paying = this.homes.homes.length - this.events.open.filter((e) => this.homeOfEvent(e)).length;
-    const homes = paying === 1 ? 'your home' : `your ${paying} homes`;
     // worded when it is said: a city being guessed by then hides the street of a home
-    const text = () => {
-      const waits = held ? this.heldLine(held) : '';
-      const paid = got >= 1 ? `${homes} paid you ${money(got)} rent.${waits}` : waits.trim();
-      return arriving ? `Welcome back. ${got >= 1 ? 'Today ' : ''}${paid}` : `A new day: ${paid}`;
-    };
+    const repairs = got >= 1 ? this.repairsPerVisit() : 0;
+    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null);
     if (arriving) {
       // once the place's name has been read
       this.rentLine = text;
@@ -891,7 +1024,7 @@ export class HomesUi {
     } catch {
       /* as above */
     }
-    this.host.toast(`${text} ${toMenu()} to see your homes.`, 'good', 12000, open);
+    this.host.toast(T.seeHomes(text, toMenu()), 'good', 12000, open);
   }
 
   // ------------------------------------------------------------ things that happen at the homes
@@ -904,14 +1037,19 @@ export class HomesUi {
   }
 
   /** "your flat on Königstraße"; while a city is guessed, "your flat", as the street would give it away. */
-  private nameOf(h: Home): string {
-    return this.host.quiet?.() ? `your ${h.kind}` : homeName(h);
+  private nameOf(h: Home, c: Case = 'nom'): string {
+    return this.host.quiet?.() ? T.homeRef(h.kind, '', c) : homeName(h, c);
   }
 
   /** The event open at a home, if any. */
   private eventOf(home: Home): HomeEvent | undefined {
     const key = homeKey(home);
     return this.events.open.find((e) => e.home === key);
+  }
+
+  /** Whether a home waits for renovating: its walls are worn meanwhile. */
+  private renovating(home: Home): boolean {
+    return this.eventOf(home)?.kind === 'renovate';
   }
 
   private homeOfEvent(e: HomeEvent): Home | undefined {
@@ -922,7 +1060,9 @@ export class HomesUi {
   eventNote(home: Home): string {
     const e = this.eventOf(home);
     if (!e) return '';
-    return `Needs renovating: its rent waits until then${e.waiting ? ` (${money(e.waiting)} so far)` : ''}. A package from any station in its part of town renovates it`;
+    const so = e.waiting ? T.soFar(money(e.waiting)) : '';
+    if (e.kind === 'renovate') return T.needsRenovating(so);
+    return T.tenantsNote(e.stage === 'moving', so, T.disputeNote[e.stage ?? 'talk']);
   }
 
   /** A day's rent of the homes with nothing open: what comes in as cash each day now. */
@@ -946,9 +1086,11 @@ export class HomesUi {
 
   /** " $384 waits at your flat on Königstraße until it is renovated." */
   private heldLine(held: number): string {
-    const homes = this.events.open.flatMap((e) => this.homeOfEvent(e) ?? []);
-    const where = homes.length === 1 ? this.nameOf(homes[0]) : `${homes.length} of your homes`;
-    return ` ${money(held)} waits at ${where} until ${homes.length === 1 ? 'it is' : 'they are'} renovated.`;
+    const open = this.events.open.filter((e) => this.homeOfEvent(e));
+    const homes = open.map((e) => this.homeOfEvent(e)!);
+    const where = homes.length === 1 ? this.nameOf(homes[0], 'dat') : T.nOfYourHomes(homes.length, 'dat');
+    const done = open.every((e) => e.kind === 'renovate') ? 'renovate' : open.every((e) => e.kind === 'dispute') ? 'dispute' : 'mixed';
+    return T.heldLine(money(held), where, homes.length !== 1, done);
   }
 
   /** Whether something may happen at a home now, and if so, it does: for now, a home needs renovating. */
@@ -962,11 +1104,20 @@ export class HomesUi {
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       sinceCardS: this.playedS - this.cardAtS,
       // the first-home mission has the stations' packages while it wants one
-      busy: !!game.job || !!game.party || this.rentLine !== null || wantsJob(this.reno),
+      busy: !!game.job || !!game.party || !!game.find || this.rentLine !== null || wantsJob(this.reno),
     };
     if (!eventDue(this.events, n)) return;
-    const can = renovationCandidates(this.homes.homes, this.events, dayNumber(Date.now()), (h) => !!this.lotOf(h));
-    if (!can.length) return;
+    // one thing at a time in a part of town: the stations' packages go to one home, and a dispute takes only one kind
+    if (this.events.open.some((e) => this.lotOf(this.homeOfEvent(e)))) return;
+    const today = dayNumber(Date.now());
+    const can = renovationCandidates(this.homes.homes, this.events, today, (h) => !!this.lotOf(h));
+    // the tenants' dispute: once the story's chapter 8 has settled one, it comes as an event too
+    const argue = this.events.settled > 0 ? this.disputeCandidates(today) : [];
+    if (!can.length && !argue.length) return;
+    if (argue.length && (!can.length || Math.random() < 0.5)) {
+      this.beginDispute(argue[Math.floor(Math.random() * argue.length)], false);
+      return;
+    }
     const h = can[Math.floor(Math.random() * can.length)];
     this.setEvents({ ...this.events, open: [...this.events.open, { home: homeKey(h), kind: 'renovate', began: n.today, waiting: 0 }], last: n.today });
     const lot = this.lotOf(h);
@@ -974,19 +1125,62 @@ export class HomesUi {
     this.syncSpecial();
     this.cardAtS = this.playedS;
     this.card(
-      `Your ${h.kind} needs renovating`,
-      `The walls of ${homeName(h)} are worn down. Until it is renovated, its rent of ${money(this.rentOf(h))} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${game.run.over ? ': their rings flash green now' : ': once your run is over, their rings flash green'}. Deliver it to the building, and the rent that waited is yours.`,
-      'Got it',
+      T.needsRenovatingTitle(h.kind),
+      T.needsRenovatingText(homeName(h, 'gen'), money(this.rentOf(h)), game.run.over),
+      T.gotIt,
       '',
       () => undefined,
     );
   }
 
+  /**
+   * Money in: as cash, and at the most cash one can hold, the rest to the bank, as far as it holds. Says
+   * where it went, for the line that tells it.
+   */
+  private credit(amount: number): string {
+    const before = this.host.game.cash;
+    this.host.game.cash += amount;
+    const got = this.host.game.cash - before;
+    const banked = Math.min(amount - got, MAX_CASH - this.saved);
+    if (banked > 0) {
+      this.saved += banked;
+      storeSaved(this.saved);
+    }
+    this.host.save();
+    const lost = Math.max(0, amount - got - Math.max(0, banked));
+    return T.credited(banked > 0 ? money(banked) : null, lost > 0 ? money(lost) : null);
+  }
+
+  /** Money paid to the player by a scene of the story: as cash, the rest to the bank at the most cash one can hold. */
+  payOut(amount: number): void {
+    const extra = this.credit(amount);
+    if (extra) this.host.toast(extra.trim(), 'info', 7000);
+  }
+
+  /** A bill: from the cash first, then, in the home town, the bank; never below nothing. Returns what was paid. */
+  private charge(amount: number): number {
+    const game = this.host.game;
+    const cash = Math.min(Math.max(0, Math.floor(game.cash)), amount);
+    game.cash -= cash;
+    // the bank pays only where it can be used: in the home town
+    const bank = this.atPlate ? Math.min(this.saved, amount - cash) : 0;
+    if (bank > 0) {
+      this.saved -= bank;
+      storeSaved(this.saved);
+    }
+    this.host.save();
+    return cash + bank;
+  }
+
   /** A package reached a home with something to solve: it is solved, and the rent that waited is paid. */
-  private eventDone(key: string): void {
+  private eventDone(key: string, dented = false): void {
     const e = this.events.open.find((o) => o.home === key);
     const h = e && this.homeOfEvent(e);
     if (!e || !h) return;
+    if (e.kind === 'dispute') {
+      this.disputeStep(e, h, (e.stage ?? 'talk') === 'accept' ? !dented : true);
+      return;
+    }
     const tip = thanks(this.rentOf(h));
     const before = this.host.game.cash;
     this.host.game.cash += e.waiting + tip;
@@ -999,12 +1193,360 @@ export class HomesUi {
     }
     this.host.save();
     this.setEvents({ ...this.events, open: this.events.open.filter((o) => o !== e), renovated: { ...this.events.renovated, [key]: dayNumber(Date.now()) } });
+    this.renovatedNow = true;
     const lot = this.lotOf(h);
     if (lot) this.world?.model.paintBuilding(lot.poly, h.colour ?? null);
     this.syncSpecial();
     const lost = Math.max(0, e.waiting + tip - got - Math.max(0, banked));
-    const extra = (banked > 0 ? ` ${money(banked)} of it went to your bank: you hold the most cash there is.` : '') + (lost > 0 ? ` ${money(lost)} did not fit: your cash and your bank are full.` : '');
-    this.say(`${cap(this.nameOf(h))} is renovated.${e.waiting ? ` The ${money(e.waiting)} rent that waited there is yours,` : ''} ${e.waiting ? 'and the' : 'The'} tenants thank you with ${money(tip)}.${extra}`, 'good', 10000);
+    const extra = T.credited(banked > 0 ? money(banked) : null, lost > 0 ? money(lost) : null);
+    this.say(T.renovated(this.nameOf(h), e.waiting ? money(e.waiting) : null, money(tip), extra), 'good', 10000);
+  }
+
+  // ------------------------------------------------------------ the tenants' dispute (`game/dispute.ts`)
+
+  /** The home here whose tenants wait to talk, if there is one. */
+  private talkingHome(): Home | null {
+    const e = this.events.open.find((o) => o.kind === 'dispute' && (o.stage ?? 'talk') === 'talk' && this.lotOf(this.homeOfEvent(o)));
+    return (e && this.homeOfEvent(e)) || null;
+  }
+
+  /** Where one walks in to a home: its door (`doorPoint`), from the street the way to it leads to. */
+  private doorOf(h: Home): { x: number; y: number } | null {
+    const world = this.world;
+    const lot = this.lotOf(h);
+    if (!world || !lot) return null;
+    const kept = this.doorKept;
+    if (kept && kept.world === world && kept.home === h) return kept.at;
+    const n = world.roads.nearest(lot.x, lot.y, 200, 'traffic');
+    if (!n) return null;
+    const [x, y] = doorPoint(lot.poly.outer, world.roads.point(n.line, n.s), (fx, fy) => world.free(fx, fy, 0.4));
+    this.doorKept = { world, home: h, at: { x, y } };
+    return this.doorKept.at;
+  }
+
+  /**
+   * The tenants talk to the player who has got out and walked in: on foot at their door (the green ring) or
+   * beside their building. In the car, stopped near it, a word to get out; the card comes once a visit.
+   */
+  private doorTick(): void {
+    const { game } = this.host;
+    const h = this.talkingHome();
+    const door = h && this.doorOf(h);
+    const lot = h && this.lotOf(h);
+    if (!h || !door || !lot) {
+      this.talked = this.toldDoor = null;
+      return;
+    }
+    // in through the door: their voices, then out again where one went in, and the choice
+    if (this.goneIn) {
+      if (game.inside) return;
+      const was = this.goneIn;
+      this.goneIn = null;
+      if (was === h) {
+        game.onSound('door');
+        this.talk(h);
+        return;
+      }
+    }
+    const [px, py] = game.pos();
+    const toDoor = Math.hypot(door.x - px, door.y - py);
+    const ready = !!this.host.card && !this.host.blocked?.() && !this.host.quiet?.() && !game.job && !game.party && !game.find;
+    if (game.car) {
+      this.talked = null;
+      const near = toDoor < PARK_NEAR_DOOR_M || distanceTo(lot, px, py) < BESIDE_M;
+      if (!near || game.speed() >= 1.2) {
+        if (game.speed() >= 1.2) this.toldDoor = null;
+        return;
+      }
+      if (this.toldDoor !== h && ready) {
+        this.toldDoor = h;
+        this.host.toast(T.tenantsGetOut, 'info', 7000);
+      }
+      return;
+    }
+    const at = toDoor < DOOR_M || distanceTo(lot, px, py) < BESIDE_M;
+    if (!at) {
+      if (toDoor > DOOR_M * 3) this.talked = null;
+      return;
+    }
+    if (this.talked === h || !ready) return;
+    this.talked = h;
+    this.goneIn = h;
+    game.goInside(INSIDE_S);
+    game.onSound('door');
+    // the voices behind the door: cross over the cold flat, worried over the money
+    game.onSound(this.eventOf(h)?.mood === 'tight' ? 'mumbleSad' : 'mumbleAngry');
+  }
+
+  /** A home's tenants: the same until the court's order brings new ones. */
+  private tenantsAt(h: Home): Tenants {
+    const key = homeKey(h);
+    return tenantsOf({ key, lat: h.lat, lon: h.lon }, this.events.moved[key] ?? 0, this.host.people?.names() ?? []);
+  }
+
+  /** "Lena and Max · your flat on Königstraße": who a tenants' note is from. */
+  private tenantsFrom(h: Home, t = this.tenantsAt(h)): string {
+    return `${t.names} · ${this.nameOf(h)}`;
+  }
+
+  /** The homes where a dispute may begin now, as an event: in this part of town, with nothing open, bought a while ago, none there lately. */
+  private disputeCandidates(today: number): Home[] {
+    const open = new Set(this.events.open.map((e) => e.home));
+    const homes = this.homes.homes.map((h) => ({ h, at: h.at, key: homeKey(h) }));
+    return disputeCandidates(homes, open, this.events.disputed, today, (x) => !!this.lotOf(x.h)).map((x) => x.h);
+  }
+
+  /** The dispute open now, for the story: the chapter's first. */
+  dispute(): { stage: Stage; home: Home; chapter: boolean; here: boolean } | null {
+    const all = this.events.open.filter((e) => e.kind === 'dispute' && this.homeOfEvent(e));
+    const e = all.find((o) => o.chapter) ?? all[0];
+    if (!e) return null;
+    const home = this.homeOfEvent(e)!;
+    return { stage: e.stage ?? 'talk', home, chapter: !!e.chapter, here: !!this.lotOf(home) };
+  }
+
+  /** A home in this part of town that waits to be renovated: the story's dispute begins only once it is. */
+  renovatingHere(): Home | null {
+    return this.homes.homes.find((h) => this.lotOf(h) && this.renovating(h)) ?? null;
+  }
+
+  /**
+   * A home has been renovated after its walls wore down (for the trophies). The first building's day is
+   * also kept when its own repairs end, which is not that: for it, only one seen on this visit counts.
+   */
+  renovatedOnce(): boolean {
+    const first = this.homes.homes[0];
+    const own = first ? homeKey(first) : '';
+    return this.renovatedNow || Object.keys(this.events.renovated).some((k) => k !== own);
+  }
+
+  /** Disputes settled, in all: the story's chapter 8 is done with the first. */
+  settled(): number {
+    return this.events.settled;
+  }
+
+  /** Whether a court's order has brought new tenants to one of the homes: the story's last line says so. */
+  movedOut(): boolean {
+    return Object.values(this.events.moved).some((n) => n > 0);
+  }
+
+  /**
+   * The story's chapter 8 asks for its dispute: it begins at a home in the part of town being played, a
+   * whole building first, when nothing else is on. Returns whether it began.
+   */
+  startDispute(): boolean {
+    const { game } = this.host;
+    if (!this.world || !this.host.card || this.host.quiet?.() || this.host.blocked?.()) return false;
+    if (game.job || game.party || game.find || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
+    if (this.events.open.some((e) => e.kind === 'dispute' && e.chapter) || this.playedS - this.cardAtS < 8) return false;
+    // one thing at a time in a part of town: a renovation open here is done first
+    if (this.events.open.some((e) => this.lotOf(this.homeOfEvent(e)))) return false;
+    const here = this.homes.homes.filter((h) => this.lotOf(h));
+    const h = here.find((x) => x.kind === 'building') ?? here.find((x) => x.kind === 'house') ?? here[0];
+    if (!h) return false;
+    this.beginDispute(h, true);
+    return true;
+  }
+
+  /** The tenants stop paying and write: their rent waits at the building, and the way leads there. */
+  private beginDispute(h: Home, chapter: boolean): void {
+    const today = dayOf(Date.now());
+    const key = homeKey(h);
+    const mood = pickMood();
+    this.setEvents({
+      ...this.events,
+      open: [...this.events.open, { home: key, kind: 'dispute', began: today, waiting: 0, mood, stage: 'talk', ...(chapter ? { chapter: true } : {}) }],
+      last: today,
+      disputed: { ...this.events.disputed, [key]: dayNumber(Date.now()) },
+    });
+    this.syncSpecial();
+    const t = this.tenantsAt(h);
+    const words = note(mood, t, h.kind);
+    // the card says it: the note is kept with the messages
+    this.host.people?.note('tenants', this.tenantsFrom(h, t), words, false);
+    this.card(
+      T.noteTitle,
+      T.noteText(words, t.names, t.what, this.nameOf(h, 'dat'), money(this.rentOf(h))),
+      T.showWay,
+      T.later,
+      (yes) => {
+        if (yes) this.showWay(h);
+      },
+      this.host.kicker?.('dispute') ?? T.yourTenants,
+    );
+  }
+
+  /** Stopped beside a home whose tenants want to talk: their words, and the choice. */
+  private talk(h: Home): void {
+    const e = this.eventOf(h);
+    if (!e || e.kind !== 'dispute' || (e.stage ?? 'talk') !== 'talk') return;
+    const t = this.tenantsAt(h);
+    const mood = e.mood ?? 'broken';
+    this.card(
+      T.talkTitle,
+      choiceText(mood, t, h.kind),
+      T.insistAll,
+      T.acceptPart,
+      (insist) => this.choose(h, insist ? 'insist' : 'accept'),
+      this.host.kicker?.('dispute') ?? T.yourTenants,
+      T.notNow,
+    );
+  }
+
+  /** The choice is made: the job it asks for, from the stations whose rings now flash green. */
+  private choose(h: Home, stage: 'insist' | 'accept'): void {
+    const e = this.eventOf(h);
+    if (!e || e.kind !== 'dispute' || (e.stage ?? 'talk') !== 'talk') return;
+    this.setEvents({ ...this.events, open: this.events.open.map((o) => (o === e ? { ...o, stage } : o)) });
+    // the way to their door is done: the stations' rings are next
+    if (this.wayTo === h) this.dropWay();
+    this.syncSpecial();
+    const fit = fits(e.mood ?? 'broken', stage);
+    const when = T.ringsGreen(this.host.game.run.over);
+    this.say(
+      stage === 'insist' ? T.choseInsist(when, fit) : T.choseAccept(h.kind !== 'house', when, fit),
+      'info',
+      9000,
+    );
+  }
+
+  /**
+   * A dispute's package arrived (`ok`: in time and, for the load, with no new dent), or did not: what follows.
+   * `late`: it did not because the clock ran out, not because it was lost on the way.
+   */
+  private disputeStep(e: HomeEvent, h: Home, ok: boolean, late = true): void {
+    const stage = e.stage ?? 'talk';
+    const next = after(stage, ok);
+    const t = this.tenantsAt(h);
+    const from = this.tenantsFrom(h, t);
+    const kicker = this.host.kicker?.('dispute') ?? T.yourTenants;
+    const said = answer(stage, ok, e.mood ?? 'broken', h.kind);
+    if (said) this.host.people?.note('tenants', from, said, true);
+    const line = storyLine(stage, ok, h.street, late);
+    if (line) this.host.people?.record(line);
+    if (next === 'settled') {
+      this.settle(e, h, stage, ok);
+      return;
+    }
+    const rent = this.rentOf(h);
+    if (stage === 'court' && next === 'moving') {
+      // carried out: the bill now, from the rent that waited first; the new tenants with the next delivery
+      this.movingAfter = this.host.game.delivered;
+      const bill = courtBill(rent);
+      const fromRent = Math.min(e.waiting, bill);
+      const paid = fromRent + this.charge(bill - fromRent);
+      this.setEvents({ ...this.events, open: this.events.open.map((o) => (o === e ? { ...o, stage: next, waiting: o.waiting - fromRent } : o)) });
+      this.syncSpecial();
+      this.host.people?.note('shield', '', officerDone(), true);
+      const how = fromRent >= bill ? 'rent' : fromRent > 0 ? 'both' : 'money';
+      this.say(T.courtDone(t.names, this.nameOf(h, 'dat'), money(bill), how, paid < bill ? money(bill - paid) : null), 'info', 11000);
+      return;
+    }
+    this.setEvents({ ...this.events, open: this.events.open.map((o) => (o === e ? { ...o, stage: next } : o)) });
+    this.syncSpecial();
+    if (next === 'court' && stage === 'insist') {
+      const officer = this.host.people?.officer() || null;
+      this.host.people?.note('shield', '', officerOrder(h.kind), true);
+      this.card(
+        T.courtTitle,
+        T.courtText(t.names, this.nameOf(h, 'dat'), officer, money(courtBill(rent))),
+        T.gotIt,
+        '',
+        () => undefined,
+        kicker,
+      );
+      return;
+    }
+    if (next === 'replace' && stage === 'accept') {
+      this.card(
+        T.boilerTitle,
+        T.boilerText(this.nameOf(h, 'dat'), money(replaceCost(rent)), T.ringsGreen(this.host.game.run.over)),
+        T.gotIt,
+        '',
+        () => undefined,
+        kicker,
+      );
+      return;
+    }
+    // the court's order or the new boiler, not there: they wait
+    if (stage === 'court') this.say(T.officersWait, 'info', 7000);
+    else if (stage === 'replace') this.say(T.boilerWaits(this.nameOf(h, 'acc')), 'info', 7000);
+  }
+
+  /** A package for a home with something to solve did not get there. A dispute's choice turns on it; anything else waits. */
+  private specialLost(why: 'late' | 'caught' | 'offence' | 'dropped'): void {
+    const key = this.carrying;
+    this.carrying = null;
+    const e = key ? this.events.open.find((o) => o.home === key) : undefined;
+    const h = e && this.homeOfEvent(e);
+    if (!e || !h || e.kind !== 'dispute') return;
+    // put down by a new run or another place: nothing went wrong on the way, it can be fetched again
+    if (why === 'dropped') return;
+    this.disputeStep(e, h, false, why === 'late');
+  }
+
+  /** The dispute is settled: the rent that waited, with the tip or the cost of a new boiler; the lower rent agreed. */
+  private settle(e: HomeEvent, h: Home, stage: Stage, ok: boolean): void {
+    const key = homeKey(h);
+    const rent = this.rentOf(h);
+    const tip = stage === 'insist' ? thanks(rent) : 0;
+    const cost = stage === 'replace' ? replaceCost(rent) : 0;
+    const agreed = stage === 'accept' || stage === 'replace';
+    const today = dayNumber(Date.now());
+    this.setEvents({
+      ...this.events,
+      open: this.events.open.filter((o) => o !== e),
+      settled: this.events.settled + 1,
+      // the gap before the next dispute there counts from today, and nothing new begins today
+      disputed: { ...this.events.disputed, [key]: today },
+      last: dayOf(Date.now()),
+      ...(agreed ? { lower: { ...this.events.lower, [key]: today + LOWER_DAYS } } : {}),
+      // the tenants it went well with come to the next party there
+      ...(ok && stage !== 'replace' ? { glad: [...this.events.glad.filter((g) => g !== key), key] } : {}),
+    });
+    this.syncSpecial();
+    const net = e.waiting + tip - cost;
+    const extra = net > 0 ? this.credit(net) : '';
+    const paid = net < 0 ? this.charge(-net) : 0;
+    const waited = e.waiting ? money(e.waiting) : null;
+    const where = cap(this.nameOf(h));
+    let text: string;
+    if (stage === 'insist') text = T.settledInsist(where, waited, money(tip));
+    else if (stage === 'accept') text = T.settledAccept(where, waited, money(this.rentOf(h)));
+    else text = T.settledReplace(where, money(cost), waited, paid ? money(paid) : null);
+    this.say(text + extra, 'good', 11000);
+  }
+
+  /** The new tenants move in, with the delivery after the court's order: the rent that waited is paid. */
+  private moveIn(): void {
+    const e = this.events.open.find((o) => o.kind === 'dispute' && o.stage === 'moving');
+    const h = e && this.homeOfEvent(e);
+    if (!e || !h) return;
+    const key = homeKey(h);
+    this.setEvents({
+      ...this.events,
+      open: this.events.open.filter((o) => o !== e),
+      settled: this.events.settled + 1,
+      moved: { ...this.events.moved, [key]: (this.events.moved[key] ?? 0) + 1 },
+      // the gap before the next dispute there counts from today, and nothing new begins today
+      disputed: { ...this.events.disputed, [key]: dayNumber(Date.now()) },
+      last: dayOf(Date.now()),
+    });
+    this.syncSpecial();
+    const t = this.tenantsAt(h);
+    this.host.people?.note('tenants', this.tenantsFrom(h, t), welcome(), true);
+    const extra = e.waiting ? this.credit(e.waiting) : '';
+    this.say(T.newTenants(this.nameOf(h, 'dat'), t.names, t.what, e.waiting ? money(e.waiting) : null, extra), 'good', 10000);
+  }
+
+  /** The tenants it went well with at a home come to the party there, once: the line that says so, or ''. */
+  guests(key: string): string {
+    if (!this.events.glad.includes(key)) return '';
+    const h = this.homes.homes.find((x) => homeKey(x) === key);
+    this.setEvents({ ...this.events, glad: this.events.glad.filter((g) => g !== key) });
+    if (!h) return '';
+    const t = this.tenantsAt(h);
+    return T.guests(t.names, t.two);
   }
 
   // ------------------------------------------------------------ home points
@@ -1017,7 +1559,7 @@ export class HomesUi {
       /* as above */
     }
     this.host.toast(
-      `New: home points. Each delivery earns one; a flat takes ${FLAT_POINTS}, a house ${HOUSE_POINTS}. After your first delivery each day, one ${this.housesOpen() ? 'flat or house' : 'flat'} can be bought without a realtor. ${toMenu()} to see yours.`,
+      T.pointsNote(FLAT_POINTS, HOUSE_POINTS, this.housesOpen(), toMenu()),
       'info',
       14000,
       this.host.openHomes,
@@ -1065,10 +1607,10 @@ export class HomesUi {
   /** The line on the day's home without a realtor: there, after the first delivery, or bought. */
   dailyLine(): string {
     const d = this.dailyNow();
-    const what = this.housesOpen() ? 'flat or house' : 'flat';
-    if (d === 'ready') return `Today one ${what} can be bought without a realtor: no points needed.`;
-    if (d === 'later') return `After your first delivery today, one ${what} can be bought without a realtor: no points needed.`;
-    return `Today’s ${what} without a realtor is bought. Tomorrow there is another.`;
+    const houses = this.housesOpen();
+    if (d === 'ready') return T.dailyReady(houses);
+    if (d === 'later') return T.dailyLater(houses);
+    return T.dailyUsed(houses);
   }
 
   /** Points, and the day's free home, kept; `changed`: the day's free home changed even if the points did not. */
@@ -1138,6 +1680,8 @@ export class HomesUi {
     if (had) {
       had.kind = 'building';
       had.paid += price;
+      // the whole building is a new buy: it pays the rent of now, which is still more than the flat's old rent
+      delete had.old;
       had.rent = rentFor(had.paid);
     } else {
       const home: Home = { id: lot.id, lat: ll.lat, lon: ll.lon, kind: what, paid: price, rent: rentFor(price), street: lot.street, place: this.host.place(), at: Date.now() };
@@ -1170,12 +1714,12 @@ export class HomesUi {
       this.setReno({ ...this.reno!, stage: 'rest', fixed: 0 });
       this.wayTo = null;
       const others = lot.units - 1;
-      this.host.toast(`The whole building is yours.${pay.saved ? ` ${money(pay.saved)} of it came from the bank.` : ''} The other ${others} ${others === 1 ? 'flat needs' : 'flats need'} repairing: the stations’ rings flash green again, and each repaired flat adds rent.`, 'good', 10000);
+      this.host.toast(T.boughtBuilding(pay.saved ? money(pay.saved) : null, others), 'good', 10000);
     } else if (first && this.host.firstHome) {
       this.cardAtS = this.playedS;
       this.host.firstHome(describe(lot, what), money(mine.rent), worn);
     }
-    else this.host.toast(`It's yours: ${describe(lot, what)}.${pay.saved ? ` ${money(pay.saved)} of it came from the bank.` : ''} It pays ${money(mine.rent)} rent each day you come back.${this.host.party ? ' Throw a party there: stop beside it.' : ''}`, 'good', 8000);
+    else this.host.toast(T.bought(describe(lot, what), pay.saved ? money(pay.saved) : null, money(mine.rent), !!this.host.party), 'good', 8000);
     this.shown = '';
     this.look();
     return true;
@@ -1192,7 +1736,7 @@ export class HomesUi {
       bank = this.banks.some((b) => Math.hypot(b.rx - px, b.ry - py) < BANK_ROAD_M || Math.hypot(b.x - px, b.y - py) < BANK_M);
       let best = BESIDE_M;
       // on a job, only the job: nothing to buy until it is done (the owner, 23 November); a party alike
-      if (!game.job && !game.party) for (const lot of world.lots) {
+      if (!game.job && !game.party && !game.find) for (const lot of world.lots) {
         if (Math.abs(lot.x - px) > 120 || Math.abs(lot.y - py) > 120) continue;
         const d = distanceTo(lot, px, py);
         if (d < best) {
@@ -1201,21 +1745,26 @@ export class HomesUi {
         }
       }
     }
-    if (bank) found = null;
-    const shown = bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''}` : '';
+    // beside a garage the panel is the garage's (`garageUi.ts`): nothing of a building, and it is left alone.
+    // Not over a home of the player's that is nearer: the garage then says it is not here (`GarageHost.home`)
+    const garage = !bank && !!this.host.garage?.();
+    if (bank || garage) found = null;
+    this.doorTick();
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
+    if (garage) return;
     this.panel.hidden = !shown;
     if (!shown) return;
     this.panel.replaceChildren();
     if (bank) {
       const title = document.createElement('b');
-      title.textContent = 'Bank';
+      title.textContent = T.bank;
       const p = document.createElement('p');
-      p.textContent = `You have ${money(this.saved)} here. Money in the bank is safe from fines and pays for homes in ${(!this.host.quiet?.() && this.plate?.place) || 'your home town'}.`;
+      p.textContent = T.bankPanel(money(this.saved), (!this.host.quiet?.() && this.plate?.place) || T.yourHomeTown);
       const b = document.createElement('button');
       const amount = Math.min(Math.floor(game.cash), MAX_CASH - this.saved);
-      b.textContent = `Pay in ${money(Math.max(0, amount))}`;
+      b.textContent = T.payIn(money(Math.max(0, amount)));
       b.disabled = amount < 1;
       b.addEventListener('click', () => this.payIn());
       this.panel.append(title, p, b);
@@ -1235,12 +1784,12 @@ export class HomesUi {
       const wait = this.waitFor(found!, what);
       const day = this.daySpends(found!, what);
       b.textContent = !open
-        ? `${text}: opens ${opensAfter(what)}`
+        ? T.btnOpens(text, opensAfter(what))
         : need > POINTS_MAX && what === 'building'
-          ? `${text}: too big for now`
+          ? T.btnTooBig(text)
           : wait
-            ? `${text}  ${money(price)}: after ${deliveries(wait)}`
-            : `${text}  ${money(price)}${day ? ' · no realtor needed' : need ? ` · ${need} points` : ''}`;
+            ? T.btnAfter(text, money(price), wait)
+            : T.btnPrice(text, money(price), day, need);
       b.disabled = !open || wait > 0 || this.budget() < price;
       b.addEventListener('click', () => this.buy(found!, what));
       this.panel.append(b);
@@ -1257,54 +1806,63 @@ export class HomesUi {
     };
     const title = document.createElement('b');
     if (had) {
-      title.textContent = had.kind === 'building' ? 'Your building' : had.kind === 'house' ? 'Your house' : 'Your flat';
+      title.textContent = T.yourKind(had.kind);
       this.panel.append(title);
       const r = this.reno;
       if (had === this.homes.homes[0] && r && r.stage !== 'done' && r.stage !== 'find') {
         const units = r.units ?? found.units;
-        if (r.stage === 'flat') line('The walls are worn down: it pays no rent until it is repaired. Take a package from a fuel, fire or police station: their rings flash green.');
+        if (r.stage === 'flat') line(T.panelWorn);
         else if (r.stage === 'buy') {
-          line(`Repaired: pays ${money(had.rent)} rent each day you come back. The other ${units - 1 === 1 ? 'flat is' : `${units - 1} flats are`} for sale.`);
-          button('Buy the rest of the building', Math.max(0, found.whole - had.paid), 'building');
-        } else if (r.stage === 'rest') line(`${1 + (r.fixed ?? 0)} of ${units} flats repaired: pays ${money(this.rentOf(had))} rent each day you come back. A package from a station whose ring flashes green repairs the next.`);
-        else line(`Every flat is repaired: pays ${money(had.rent)} rent each day you come back. One more package from a station brings the paint for the outside.`);
+          line(T.panelRepaired(money(had.rent), units - 1));
+          button(T.buyRest, Math.max(0, found.whole - had.paid), 'building');
+        } else if (r.stage === 'rest') line(T.panelRest(1 + (r.fixed ?? 0), units, money(this.rentOf(had))));
+        else line(T.panelAllRepaired(money(had.rent)));
         partyButton(had);
         return;
       }
       const note = this.eventNote(had);
-      line(note ? `${note}. Then it pays ${money(had.rent)} rent each day you come back.` : `Pays ${money(had.rent)} rent each day you come back.`);
-      if (had.kind === 'flat') button('Buy the rest of the building', Math.max(0, found.whole - had.paid), 'building');
+      line(note ? T.panelNotePays(note, money(had.rent)) : T.panelPays(money(had.rent)));
+      const open = this.eventOf(had);
+      if (open?.kind === 'dispute' && (open.stage ?? 'talk') === 'talk' && game.car) line(T.tenantsGetOut);
+      else if (open?.kind === 'dispute' && (open.stage ?? 'talk') === 'talk') {
+        const b = document.createElement('button');
+        b.className = 'talk';
+        b.textContent = T.talkTenants;
+        b.addEventListener('click', () => this.talk(had));
+        this.panel.append(b);
+      }
+      if (had.kind === 'flat') button(T.buyRest, Math.max(0, found.whole - had.paid), 'building');
       else {
         this.paints(found, had);
-        if (note) line('The colour you choose goes on once it is renovated.');
+        if (this.renovating(had)) line(T.colourLater);
       }
       // after the buying and the paint, so those keep their look
       partyButton(had);
       return;
     }
-    title.textContent = 'For sale';
+    title.textContent = T.forSale;
     this.panel.append(title);
     if (this.worn(found)) {
       const price = this.fixerPrice(found);
-      title.textContent = 'For sale, worn down';
-      line(`A flat in ${floorsA(found.floors)} building${on(found.street)}, ${found.units} flats. The walls are worn down: it pays rent once it is repaired. ${money(price)}${price < found.price ? `, not ${money(found.price)}` : ''}.`);
-      button('Buy the worn-down flat', price, 'flat');
-      if (this.budget() < price) line(`You have ${money(game.cash)}: a delivery or two more.`);
+      title.textContent = T.forSaleWorn;
+      line(T.saleWorn(found.floors, found.street, found.units, money(price), price < found.price ? money(found.price) : null));
+      button(T.buyWorn, price, 'flat');
+      if (this.budget() < price) line(T.cashShort(money(game.cash)));
       return;
     }
     if (found.kind === 'house') {
-      line(`A house${on(found.street)}. Pays ${money(rentFor(found.price))} rent each day you come back.`);
-      button('Buy the house', found.price, 'house');
+      line(T.saleHouse(found.street, money(rentFor(found.price))));
+      button(T.buyHouse, found.price, 'house');
     } else {
-      line(`Flats in ${floorsA(found.floors)} ${found.inHouse ? 'house' : 'building'}${on(found.street)}. One pays ${money(rentFor(found.price))} rent each day you come back.`);
-      button('Buy a flat', found.price, 'flat');
-      button(`Buy all ${found.units}`, found.whole, 'building');
+      line(T.saleFlats(found.floors, !!found.inHouse, found.street, money(rentFor(found.price))));
+      button(T.buyFlat, found.price, 'flat');
+      button(T.buyAll(found.units), found.whole, 'building');
     }
-    if (this.budget() < found.price) line(`You have ${money(game.cash)}${this.atPlate && this.saved ? ` and ${money(this.saved)} in the bank` : ''}.`);
+    if (this.budget() < found.price) line(T.youHave(money(game.cash), this.atPlate && this.saved ? money(this.saved) : null));
     if (this.homes.homes.length) {
       const p = document.createElement('p');
       p.className = 'small';
-      p.textContent = `You have ${this.points} ${this.points === 1 ? 'point' : 'points'}: one for each delivery. A flat takes ${FLAT_POINTS}, a house ${HOUSE_POINTS}. ${this.dailyLine()}`;
+      p.textContent = T.pointsPanel(this.points, FLAT_POINTS, HOUSE_POINTS, this.dailyLine());
       this.panel.append(p);
     }
   }
@@ -1317,7 +1875,7 @@ export class HomesUi {
       const b = document.createElement('button');
       b.className = 'swatch';
       b.title = name;
-      b.setAttribute('aria-label', `Paint it ${name}`);
+      b.setAttribute('aria-label', T.paintIt(name));
       if (hex) b.style.background = hex;
       else b.textContent = '×';
       if ((home.colour ?? null) === hex) b.classList.add('on');
@@ -1325,7 +1883,7 @@ export class HomesUi {
         if (hex) home.colour = hex;
         else delete home.colour;
         // while it waits for renovating, its walls stay worn: the colour goes on once it is renovated
-        if (!this.eventOf(home)) this.world?.model.paintBuilding(lot.poly, hex);
+        if (!this.renovating(home)) this.world?.model.paintBuilding(lot.poly, hex);
         saveHomes(this.homes);
         this.host.save();
         this.shown = '';
@@ -1333,11 +1891,11 @@ export class HomesUi {
       });
       row.append(b);
     };
-    for (const p of PAINTS) swatch(p.hex, p.name);
-    swatch(null, 'its own colour again');
+    for (const p of PAINTS) swatch(p.hex, T.paints[p.name] ?? p.name);
+    swatch(null, T.ownColour);
     const p = document.createElement('p');
     p.className = 'small';
-    p.textContent = 'Paint it:';
+    p.textContent = T.paintLabel;
     this.panel.append(p, row);
   }
 
@@ -1366,7 +1924,7 @@ export class HomesUi {
       return el;
     };
     const owned = this.homes.homes.length;
-    if (owned) p(`Your ${owned === 1 ? 'home pays' : `${owned} homes pay`} ${money(this.rentPaying())} rent each day you come back${rent ? `. Paid today: ${money(rent)}` : ''}.`, 'small');
+    if (owned) p(T.offerRent(owned, money(this.rentPaying()), rent ? money(rent) : null), 'small');
     if (!free.length) {
       box.hidden = !owned;
       return;
@@ -1378,12 +1936,12 @@ export class HomesUi {
     const pick = affordable[0];
     if (pick) {
       const head = document.createElement('b');
-      head.textContent = `For sale near here: ${describe(pick, what(pick))}`;
+      head.textContent = T.saleNear(describe(pick, what(pick)));
       box.append(head);
-      p(`${money(pick.price)}. You have ${money(cash)}${this.atPlate && this.saved ? ', counting the bank' : ''}. It pays ${money(rentFor(pick.price))} rent each day you come back.`);
+      p(T.saleNearText(money(pick.price), money(cash), !!(this.atPlate && this.saved), money(rentFor(pick.price))));
       const b = document.createElement('button');
       b.className = 'buy';
-      b.textContent = `Buy it for ${money(pick.price)}`;
+      b.textContent = T.buyFor(money(pick.price));
       b.addEventListener('click', () => {
         if (this.buy(pick, what(pick))) this.offer(box);
       });
@@ -1393,14 +1951,14 @@ export class HomesUi {
       const cheap = paid ?? [...free].filter(open).sort((a, b) => a.price - b.price)[0];
       if (!cheap) return;
       const wait = this.waitFor(cheap, what(cheap));
-      if (cheap.price <= cash && wait) p(`For sale near here: ${describe(cheap, what(cheap))}, ${money(cheap.price)}. You can buy your next home after ${deliveries(wait)}.`);
-      else p(`The cheapest home near here is ${describe(cheap, what(cheap))}: ${money(cheap.price)}. ${money(cheap.price - cash)} more${wait ? ` and ${deliveries(wait)}` : ''}, and it's yours.`);
+      if (cheap.price <= cash && wait) p(T.saleNearWait(describe(cheap, what(cheap)), money(cheap.price), wait));
+      else p(T.cheapest(describe(cheap, what(cheap)), money(cheap.price), money(cheap.price - cash), wait));
     }
     // something bigger, to aim for: the nearest house or whole building that costs more
     const goal = free
       .filter((l) => canBuy(this.homes, l.kind === 'house' ? 'house' : 'building') && (l.kind === 'house' ? l.price : l.whole) > Math.max(cash, pick?.price ?? 0) * 1.5)
       .sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
-    if (goal) p(`Also near: ${describe(goal, goal.kind === 'house' ? 'house' : 'building')}, ${money(goal.kind === 'house' ? goal.price : goal.whole)}.`, 'small');
-    p('Stop beside any building to see its price.', 'small');
+    if (goal) p(T.alsoNear(describe(goal, goal.kind === 'house' ? 'house' : 'building'), money(goal.kind === 'house' ? goal.price : goal.whole)), 'small');
+    p(T.stopBeside, 'small');
   }
 }

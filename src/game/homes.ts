@@ -21,12 +21,27 @@
 
 import type { Pt, Polygon } from '../geo/polygon';
 import type { AreaFeature, LineFeature } from '../geo/osm';
+import { T } from '../i18n';
 
 /** what one flat of 70 m² costs where the spot is average */
 const FLAT_BASE = 900;
 const FLAT_M2 = 70;
-/** rent for each day one comes back, as a share of what was paid: a home pays for itself in about four visits */
-export const RENT_PER_VISIT = 0.24;
+/**
+ * Rent for each day one comes back, as a share of what was paid: a home pays for itself in about ten
+ * visits. Until 1 December 2026 it was 24 %, and homes bought before then keep that (`RENT_OLD`): nobody
+ * loses what they have. It was cut because rent outgrew driving within a week (the playthrough of
+ * 30 November: by day 16 a day's rent was $8,957, a day of jobs $1,500).
+ */
+export const RENT_PER_VISIT = 0.1;
+export const RENT_OLD = 0.24;
+/**
+ * Upkeep: all one's homes together keep rent × K ÷ (homes + K) of their rent, K = `UPKEEP_BASE` + the
+ * driving level. Each home still adds rent, a little less than the one before, and a higher level
+ * raises the ceiling (the plan of 1 December: without it rent snowballs, whatever else is done).
+ */
+export const UPKEEP_BASE = 3;
+/** Upkeep stops easing at this level, the same top as job pay (`PAY_LEVEL_TOP`). */
+export const UPKEEP_LEVEL_TOP = 10;
 const STORE = '3da-homes';
 
 export type LotKind = 'flats' | 'house';
@@ -320,8 +335,10 @@ export interface Home {
   kind: 'flat' | 'house' | 'building';
   /** what was paid, in all */
   paid: number;
-  /** rent per day the player returns, fixed when bought */
+  /** rent per day the player returns, fixed when bought (before upkeep) */
   rent: number;
+  /** bought before 1 December 2026: keeps the old rent (`RENT_OLD`) */
+  old?: true;
   street: string;
   place: string;
   /** when it was bought (ms) */
@@ -346,7 +363,7 @@ export function canBuy(h: Homes, what: Home['kind']): boolean {
 /** "after your 3rd home": what opens a kind of home */
 export function opensAfter(what: Home['kind']): string {
   const n: number = what === 'house' ? HOUSES_AFTER : BUILDINGS_AFTER;
-  return `after your ${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} ${what === 'house' ? 'flat' : 'home'}`;
+  return T.opensAfter(n, what === 'house');
 }
 
 /** Colours a whole house or building can be painted. */
@@ -379,7 +396,7 @@ export function dayOf(ms: number): string {
  * streets and places once each, a home as [map number, lat, lon, kind letter, paid, street, place, day
  * bought]. The rent is not kept: it follows from the price paid.
  */
-type Kept = { v: 2; d: string; s: string[]; p: string[]; h: Array<[string, number, number, string, number, number, number, number, string?]> };
+type Kept = { v: 2; d: string; s: string[]; p: string[]; h: Array<[string, number, number, string, number, number, number, number, string?]>; r?: 2; o?: number[] };
 const KINDS = { flat: 'f', house: 'h', building: 'b' } as const;
 const DAY_MS = 86400000;
 
@@ -396,27 +413,32 @@ export function packHomes(h: Homes): string {
     s: streets,
     p: places,
     h: h.homes.map((x) => [x.id, Math.round(x.lat * 1e5) / 1e5, Math.round(x.lon * 1e5) / 1e5, KINDS[x.kind], x.paid, index(streets, x.street), index(places, x.place), Math.floor(x.at / DAY_MS), ...(x.colour ? [x.colour] : [])] as Kept['h'][number]),
+    // the rent of 1 December: which homes keep the old one (a save without `r` has only old ones)
+    r: 2,
+    o: h.homes.flatMap((x, i) => (x.old ? [i] : [])),
   };
   return JSON.stringify(kept);
 }
 
 export function readHomes(raw: string | null, now = Date.now()): Homes {
-  const home = (value: unknown): Home | null => {
+  const home = (value: unknown, old: boolean): Home | null => {
     if (!value || typeof value !== 'object') return null;
     const x = value as Partial<Home>;
     if (typeof x.id !== 'string' || !['flat', 'house', 'building'].includes(x.kind ?? '')) return null;
     if (typeof x.lat !== 'number' || !Number.isFinite(x.lat) || Math.abs(x.lat) > 90 || typeof x.lon !== 'number' || !Number.isFinite(x.lon) || Math.abs(x.lon) > 180) return null;
     if (typeof x.paid !== 'number' || !Number.isSafeInteger(x.paid) || x.paid < 0 || typeof x.at !== 'number' || !Number.isFinite(x.at) || !Number.isFinite(new Date(x.at).getTime())) return null;
-    return { id: x.id, lat: x.lat, lon: x.lon, kind: x.kind as Home['kind'], paid: x.paid, rent: rentFor(x.paid), street: typeof x.street === 'string' ? x.street : '', place: typeof x.place === 'string' ? x.place : '', at: x.at, ...(typeof x.colour === 'string' && /^#[0-9a-f]{6}$/i.test(x.colour) ? { colour: x.colour } : {}) };
+    return { id: x.id, lat: x.lat, lon: x.lon, kind: x.kind as Home['kind'], paid: x.paid, rent: rentFor(x.paid, old), ...(old ? { old: true as const } : {}), street: typeof x.street === 'string' ? x.street : '', place: typeof x.place === 'string' ? x.place : '', at: x.at, ...(typeof x.colour === 'string' && /^#[0-9a-f]{6}$/i.test(x.colour) ? { colour: x.colour } : {}) };
   };
   try {
     const h = JSON.parse(raw ?? '') as (Homes & { paidUntil?: number }) | Kept;
     if (h && h.v === 2 && Array.isArray(h.h)) {
       const kinds: Record<string, Home['kind']> = { b: 'building', h: 'house', f: 'flat' };
-      const homes = h.h.flatMap((row) => {
+      // kept before the rent of 1 December: every home keeps the old rent
+      const olds = h.r === 2 ? new Set(Array.isArray(h.o) ? h.o : []) : null;
+      const homes = h.h.flatMap((row, i) => {
         if (!Array.isArray(row)) return [];
         const [id, lat, lon, k, paid, si, pi, day, colour] = row;
-        const x = home({ id, lat, lon, kind: kinds[k], paid, colour, street: Array.isArray(h.s) ? h.s[si] : '', place: Array.isArray(h.p) ? h.p[pi] : '', at: typeof day === 'number' ? day * DAY_MS : NaN });
+        const x = home({ id, lat, lon, kind: kinds[k], paid, colour, street: Array.isArray(h.s) ? h.s[si] : '', place: Array.isArray(h.p) ? h.p[pi] : '', at: typeof day === 'number' ? day * DAY_MS : NaN }, !olds || olds.has(i));
         return x ? [x] : [];
       });
       return { v: 1, homes, paidDay: typeof h.d === 'string' ? h.d : dayOf(now) };
@@ -424,7 +446,7 @@ export function readHomes(raw: string | null, now = Date.now()): Homes {
     if (h && h.v === 1 && Array.isArray(h.homes)) {
       // the first way of keeping them; the rent follows the price paid, whatever was kept
       const homes = h.homes.flatMap((x) => {
-        const valid = home(x);
+        const valid = home(x, true);
         return valid ? [valid] : [];
       });
       const paidDay = typeof h.paidDay === 'string' ? h.paidDay : dayOf(Number.isFinite(h.paidUntil) ? h.paidUntil! : now);
@@ -452,19 +474,26 @@ export function saveHomes(h: Homes): void {
   }
 }
 
-/** What all one's homes pay on a day one comes back. */
-export function rentPerVisit(h: Homes): number {
-  return h.homes.reduce((s, x) => s + x.rent, 0);
+/** The share of rent one keeps after upkeep, with `homes` homes at driving level `level` (from 1). */
+export function upkeepShare(homes: number, level: number): number {
+  const k = UPKEEP_BASE + Math.min(UPKEEP_LEVEL_TOP, Math.max(1, level));
+  return homes > 0 ? k / (homes + k) : 1;
+}
+
+/** What all one's homes pay on a day one comes back, after upkeep. */
+export function rentPerVisit(h: Homes, level = 1): number {
+  const share = upkeepShare(h.homes.length, level);
+  return Math.round(h.homes.reduce((s, x) => s + x.rent, 0) * share);
 }
 
 /** The rent due now: all of it on the first visit of a new day, nothing on a second visit that day. */
-export function rentDue(h: Homes, now: number): number {
-  return dayOf(now) === h.paidDay ? 0 : rentPerVisit(h);
+export function rentDue(h: Homes, now: number, level = 1): number {
+  return dayOf(now) === h.paidDay ? 0 : rentPerVisit(h, level);
 }
 
-/** Rent for a day one comes back, from the price paid: $168 for a $700 flat. */
-export function rentFor(paid: number): number {
-  return Math.max(1, Math.round(paid * RENT_PER_VISIT));
+/** Rent for a day one comes back, from the price paid: $70 for a $700 flat ($168 bought before 1 December). */
+export function rentFor(paid: number, old = false): number {
+  return Math.max(1, Math.round(paid * (old ? RENT_OLD : RENT_PER_VISIT)));
 }
 
 /**
@@ -497,4 +526,51 @@ export function homesIn<L extends { id: string; x: number; y: number }>(h: Homes
     if (lot) found.set(lot, home);
   }
   return found;
+}
+
+// ---------------------------------------------------------------- a home's door, on foot
+
+/** The nearest point of a building's outline to a point. */
+export function nearestOnRing(r: Pt[], x: number, y: number): Pt {
+  let best: Pt = r[0];
+  let bd = Infinity;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [ax, ay] = r[j];
+    const [bx, by] = r[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const px = ax + dx * t;
+    const py = ay + dy * t;
+    const d = Math.hypot(px - x, py - y);
+    if (d < bd) {
+      bd = d;
+      best = [px, py];
+    }
+  }
+  return best;
+}
+
+/** how far apart the steps are when walking from the street to a door (m) */
+const DOOR_STEP_M = 0.5;
+
+/**
+ * Where one walks in to a home (the owner, 28 November 2026: "for talking with the tenants you should get
+ * out of the car and enter the building"): from the street the way to it leads to, straight towards the
+ * nearest wall of the home, as far as one can walk. A home on the street: its own wall. A home in a
+ * courtyard behind the houses on the street (a Paris "house" is often one): the wall in front of it, where
+ * the way in through the house on the street is. `free`: whether someone on foot can stand there.
+ */
+export function doorPoint(outer: Pt[], street: Pt, free: (x: number, y: number) => boolean): Pt {
+  const [sx, sy] = street;
+  const [wx, wy] = nearestOnRing(outer, sx, sy);
+  const len = Math.hypot(wx - sx, wy - sy);
+  let door: Pt = [sx, sy];
+  for (let s = DOOR_STEP_M; s < len; s += DOOR_STEP_M) {
+    const x = sx + ((wx - sx) * s) / len;
+    const y = sy + ((wy - sy) * s) / len;
+    if (!free(x, y)) break;
+    door = [x, y];
+  }
+  return door;
 }

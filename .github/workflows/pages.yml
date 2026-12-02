@@ -1,9 +1,18 @@
-name: Deploy to GitHub Pages
+name: Deploy the game
 
-# Builds and publishes the game. Run it by hand from the Actions tab: the game is not public
-# yet, so nothing is published on a push.
-# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# To publish on every push to main later, add `push: { branches: [main] }` under `on`.
+# Builds the game and publishes it at https://mindmacher.com/3da/ (Hostinger, by FTP). Run it by hand
+# from the Actions tab: nothing is published on a push.
+#
+# The old address, https://yourplace3d.github.io/3dcity-games/, becomes a forwarder to the new one that
+# brings each browser's progress along (tools/site/forwarder.html, tools/carry-in.js). The previews of
+# pull requests stay on GitHub Pages: the `site` branch holds the forwarder at the root and each open
+# pull request's preview under preview/pr-<n>/ (see preview.yml and publish-preview.yml).
+#
+# One-time setup:
+# - Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# - Settings → Secrets and variables → Actions: FTP_SERVER, FTP_USERNAME and FTP_PASSWORD, an FTP
+#   either an FTP account in Hostinger's hPanel limited to public_html/3da, or the site's main login
+#   (FTP_SERVER may be pasted as hPanel shows it, with ftp://). Either way only the 3da folder is written.
 
 on:
   workflow_dispatch:
@@ -11,14 +20,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -35,22 +42,135 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
+      # Works with either login: one made for the game's folder only (it starts in public_html/3da), or
+      # the site's main login (it starts above public_html). It finds which, and uploads only into the
+      # 3da folder; anything else stops the run before a file is written.
+      - name: Find the game's folder on the server
+        id: ftp
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -o pipefail
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::Add FTP_SERVER, FTP_USERNAME and FTP_PASSWORD under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          # the hostname as hPanel shows it may start with ftp:// and end with /
+          host=${FTP_SERVER#ftp://}; host=${host#ftps://}; host=${host%%/*}; host=${host%%:*}
+          # Hostinger's FTP server shows a certificate for its own name (*.hstgr.io), not for mindmacher.com,
+          # so the connection is checked against that name, at the address the given host points to: only a
+          # server holding Hostinger's real certificate passes.
+          ip=$(getent ahostsv4 "$host" | awk '{print $1; exit}')
+          [ -n "$ip" ] || { echo "::error::$host does not resolve."; exit 1; }
+          echo "host=$ip" >> "$GITHUB_OUTPUT"
+          list() { curl -sS --ssl-reqd --connect-timeout 20 --max-time 90 --connect-to "hstgr.io:21:$ip:21" --list-only --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://hstgr.io/$1"; }
+          top=$(list "" | tr -d '\r') || { echo "::error::Could not sign in to the FTP server over TLS. Check the three secrets."; exit 1; }
+          if printf '%s\n' "$top" | grep -qx 'public_html'; then
+            inner=$(list "public_html/" | tr -d '\r')
+            if ! printf '%s\n' "$inner" | grep -qx '3da'; then
+              echo "::error::The main login has no public_html/3da folder. Make it in hPanel's file manager first."
+              exit 1
+            fi
+            echo "dir=public_html/3da/" >> "$GITHUB_OUTPUT"
+            echo "main login: uploading into public_html/3da/"
+          elif printf '%s\n' "$top" | grep -qxE 'index\.html|\.ftp-deploy-sync-state\.json'; then
+            # a login of its own: make sure its folder really is the game's (the old forwarder or an earlier upload)
+            page=$(curl -sS --ssl-reqd --connect-timeout 20 --max-time 90 --connect-to "hstgr.io:21:$ip:21" --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://hstgr.io/index.html" || true)
+            if printf '%s\n' "$top" | grep -qx '.ftp-deploy-sync-state.json' || printf '%s' "$page" | grep -q '3DA'; then
+              echo "dir=./" >> "$GITHUB_OUTPUT"
+              echo "login of its own: uploading into its folder"
+            else
+              echo "::error::This login's folder doesn't look like the 3da folder. Nothing was uploaded."
+              exit 1
+            fi
+          else
+            echo "::error::Couldn't tell where this login starts (no public_html, no 3da page). Nothing was uploaded."
+            exit 1
+          fi
+
+      # Uploads with curl, the same way the step above signed in (the FTP upload action broke off on
+      # Hostinger's server on 28 November: "read ECONNRESET (data socket)"). Each file goes up on its own,
+      # checked against Hostinger's certificate; the page itself last, so it never names a file that is not
+      # there yet. Files no longer in the build are left on the server: old assets/ files are harmless.
+      - name: Upload the game to mindmacher.com/3da/
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          IP: ${{ steps.ftp.outputs.host }}
+          DIR: ${{ steps.ftp.outputs.dir }}
+        run: |
+          set -o pipefail
+          dir=${DIR#./}
+          cd dist
+          files=$( (find . -type f ! -name index.html | sort; echo ./index.html) | sed 's#^\./##')
+          for f in $files; do
+            echo "up: $f"
+            curl -sS --ssl-reqd --connect-timeout 20 --max-time 300 --retry 3 --retry-all-errors \
+              --connect-to "hstgr.io:21:$IP:21" --ftp-create-dirs --user "$FTP_USERNAME:$FTP_PASSWORD" \
+              -T "$f" "ftp://hstgr.io/$dir$f"
+          done
+          echo "uploaded $(echo "$files" | wc -l) files"
+
+      # only once the game is up at the new address, so nobody is forwarded to an empty page
+      - name: Put the forwarder on the site branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p forwarder
+          cp tools/site/forwarder.html forwarder/index.html
+          cp tools/site/forwarder.html forwarder/404.html
+          tools/site/update.sh live forwarder
 
   deploy:
     name: Deploy
     needs: build
     runs-on: ubuntu-latest
+    # shared with the preview deploys: one at a time, each publishing the site branch as it is when it starts
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     permissions:
+      contents: read
       pages: write
       id-token: write
+      # to see the uploaded artifact listed (the wait below)
+      actions: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Checkout the site branch
+        uses: actions/checkout@v6
+        with:
+          ref: site
+          path: site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      # The artifact just uploaded can take a moment to be listed, and the deploy step looks only once: on
+      # 28 November it found none in the same second (runs 89 and 91; a fresh run went through each time).
+      # So wait until it is listed, a minute at most. A re-run of a failed deploy finds two and fails again:
+      # start a fresh run instead.
+      - name: Wait until the artifact is listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "github-pages")] | length' || echo 0)
+            if [ "${n:-0}" -ge 1 ]; then
+              echo "listed after about $((i * 2)) s"
+              sleep 3
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "not listed after 60 s: deploying anyway"
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

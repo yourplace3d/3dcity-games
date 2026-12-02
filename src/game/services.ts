@@ -28,6 +28,45 @@ export type JobKind = 'plain' | 'supply' | 'rush' | 'clean';
 export const JOB_OF: Record<ServiceKind, JobKind> = { fuel: 'supply', fire: 'rush', police: 'clean' };
 
 /**
+ * The most cash a job pays, with everything that comes on top (the owner, 28 November 2026: "Jobs should not
+ * pay more than 300 ever... with rents there's already too much money involved"). Open jobs had come to
+ * pay about a thousand dollars and more after fifty deliveries, and a clean run 70 % more than that.
+ */
+export const JOB_MAX = 300;
+/**
+ * The most an open job's own pay comes to, by kind: a little under `JOB_MAX`, so that what comes on top
+ * still shows (time left on any job, three times as much on a rush job, a fifth more for a supply run
+ * without a new dent) and a job done well reaches about `JOB_MAX`. The police's clean run still pays
+ * best. Estimates, to tune from play.
+ */
+export const PAY_TOP: Record<JobKind, number> = { plain: 260, supply: 230, rush: 220, clean: 280 };
+
+/** An open job's own pay, from what its way and its kind come to: never more than its kind's top. */
+export const openPay = (kind: JobKind, pay: number): number => Math.min(PAY_TOP[kind], pay);
+
+/**
+ * What a delivered job is worth: its pay, and on top $2 for each second left on the clock, three times as
+ * much on a rush job, and on a supply run a fifth more for a car that took no harm (`whole`). In tens.
+ * A run of three counts this as its score.
+ */
+export function jobWorth(kind: JobKind, pay: number, left: number, whole: boolean): number {
+  let bonus = Math.round((left * (kind === 'rush' ? 6 : 2)) / 10) * 10;
+  if (kind === 'supply' && whole) bonus += Math.round((pay * 0.2) / 10) * 10;
+  return pay + bonus;
+}
+
+/**
+ * Job pay grows with the driving level: 10 % a level from level 1, up to level 10 (1.9 times), and
+ * `JOB_MAX` with it (the plan of 1 December: with rent cut to 10 %, driving stays worth it as homes grow).
+ */
+export const PAY_PER_LEVEL = 0.1;
+export const PAY_LEVEL_TOP = 10;
+export const payFactor = (level: number): number => 1 + PAY_PER_LEVEL * (Math.min(PAY_LEVEL_TOP, Math.max(1, level)) - 1);
+
+/** The cash a delivered job pays at a driving level: what it is worth, never more than `JOB_MAX`, both grown by the level. */
+export const jobCash = (worth: number, level = 1): number => Math.round(Math.min(JOB_MAX, worth) * payFactor(level));
+
+/**
  * The colour of a package's ring, by who gives the job, in the colour of the giver's sign: orange at
  * the pump, red at the flame, blue at the badge, turquoise for a plain package from a street corner.
  * A party's food is pink, as its sign. While a home of yours waits for a package (a repair), the
@@ -135,6 +174,22 @@ export function readBanks(tiles: LoadedTile[], proj: Projector, half: number): B
   return readPoints(tiles, proj, half, { bank: 'bank' as const });
 }
 
+/**
+ * A garage: where cars are kept (`game/garage.ts`; the owner, 28 November 2026). From the map's car dealers
+ * and repair garages, and made up where a part of town has neither, as the stations are. Marked with a
+ * symbol, never named.
+ */
+export interface GaragePlace {
+  kind: 'garage';
+  x: number;
+  y: number;
+  invented?: boolean;
+}
+
+export function readGarages(tiles: LoadedTile[], proj: Projector, half: number): GaragePlace[] {
+  return readPoints(tiles, proj, half, { car: 'garage' as const, car_repair: 'garage' as const });
+}
+
 /** Where a party's food comes from: a restaurant (or fast food) for the pizza, a supermarket (or corner shop) for drinks and snacks. */
 export type FoodKind = 'restaurant' | 'shop';
 
@@ -189,9 +244,9 @@ function hash(a: number, b: number, c: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
-export type PlaceKind = ServiceKind | 'bank' | 'food';
+export type PlaceKind = ServiceKind | 'bank' | 'food' | 'garage';
 // a new kind goes at the end: each kind's made-up spots are worked out from its place in this list
-const ORDER: PlaceKind[] = ['fuel', 'fire', 'police', 'bank', 'food'];
+const ORDER: PlaceKind[] = ['fuel', 'fire', 'police', 'bank', 'food', 'garage'];
 
 /** A cell of the earth about 1.2 km across holds one made-up place of each kind, unless a real one is near. */
 const CELL_DEG = 0.011;
@@ -347,6 +402,44 @@ export function serviceIcon(kind: Exclude<PlaceKind, 'food'> | FoodKind, invente
     g.fillRect(32, 49, 64, 6);
     for (const cx of [38, 59, 80]) g.fillRect(cx, 58, 10, 28);
     g.fillRect(30, 89, 68, 9);
+  } else if (kind === 'garage') {
+    // a garage: a car under a roof, on steel grey, a colour no other sign has
+    disc('#b9c2cc');
+    g.fillStyle = '#16181c';
+    // the roof: a low gable on two posts
+    g.beginPath();
+    g.moveTo(64, 22);
+    g.lineTo(104, 44);
+    g.lineTo(98, 53);
+    g.lineTo(64, 34);
+    g.lineTo(30, 53);
+    g.lineTo(24, 44);
+    g.closePath();
+    g.fill();
+    g.fillRect(28, 48, 8, 46);
+    g.fillRect(92, 48, 8, 46);
+    // the car, from the front: a cab on a body, two lamps, two wheels
+    g.beginPath();
+    g.moveTo(50, 58);
+    g.lineTo(78, 58);
+    g.lineTo(84, 72);
+    g.lineTo(84, 90);
+    g.lineTo(44, 90);
+    g.lineTo(44, 72);
+    g.closePath();
+    g.fill();
+    g.fillRect(46, 88, 9, 10);
+    g.fillRect(73, 88, 9, 10);
+    g.fillStyle = '#b9c2cc';
+    g.beginPath();
+    g.moveTo(53, 62);
+    g.lineTo(75, 62);
+    g.lineTo(78, 70);
+    g.lineTo(50, 70);
+    g.closePath();
+    g.fill();
+    g.fillRect(48, 76, 8, 6);
+    g.fillRect(72, 76, 8, 6);
   } else {
     // a badge
     disc('#1f4fa8');

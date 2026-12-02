@@ -17,7 +17,7 @@ export interface Challenge {
 const E5 = 1e5;
 
 /** Where the game lives on the web. */
-export const WEB_HOME = 'https://yourplace3d.github.io/3dcity-games/';
+export const WEB_HOME = 'https://mindmacher.com/3da/';
 
 /**
  * The address a challenge link starts with. On the web that is the page itself, wherever it is

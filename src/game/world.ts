@@ -13,6 +13,7 @@ import { landCoverOn, PALETTE } from '../scene/overlay';
 import { reliefImage } from '../scene/relief';
 import { buildRoadMeshes, disposeRoadMeshes, showRelief } from './roadMesh';
 import { RoadNet } from './roads';
+import { Tunnels } from './tunnels';
 import { Solids, Streams, WaterMask } from './solids';
 import { basinMesh, takeBasins } from './basins';
 import { pitchMesh, takePitches } from './pitches';
@@ -31,7 +32,7 @@ import { kerbSpot, stopShapes, type StopSign, type StopSpot } from './stopShapes
 import { addWindows, styleWindows, windowsOn } from './windows';
 import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
 import { carvePassagesInSteps, keepPassages, Roofs } from './passages';
-import { inventServices, PointGrid, readBanks, readFood, readReserved, readServices, serviceIcon, type Bank, type FoodPlace, type Service } from './services';
+import { inventServices, PointGrid, readBanks, readFood, readGarages, readReserved, readServices, serviceIcon, type Bank, type FoodPlace, type GaragePlace, type Service } from './services';
 
 export const AREA_SIZE_M = 1500;
 const GRID_STEP_M = 750;
@@ -131,7 +132,7 @@ function buildingsOverRoads(buildings: Array<{ poly: Polygon }>, roads: RoadNet)
   for (let li = 0; li < roads.lines.length; li++) {
     const l = roads.lines[li];
     // a passage the tiles call a tunnel was left out before; kept out here, the homes stay the same
-    if (!l.traffic || l.passage) continue;
+    if (!l.traffic || l.passage || l.tunnel) continue;
     for (let sv = 0.5; sv < l.len; sv += 1.5) {
       const p = roads.point(li, sv);
       for (const i of cells.get(key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL))) ?? []) {
@@ -361,6 +362,7 @@ export class World {
   ) {
     this.proj = makeProjector(centre);
     this.sights = sightsIn(this.proj, AREA_SIZE_M / 2);
+    this.tunnels = new Tunnels(roads);
   }
 
   /** fuel, fire and police stations, marked with a symbol and not named */
@@ -368,6 +370,8 @@ export class World {
 
   /** banks, real and made up: not drawn here; the homes put their symbol up in the player's home town */
   readonly banks: Bank[] = [];
+  /** garages, real and made up: not drawn here; `garageUi.ts` puts their symbol up */
+  readonly garages: GaragePlace[] = [];
 
   /** restaurants and supermarkets, real and made up, where a party's food comes from: not drawn here; a party run puts up its own */
   readonly food: FoodPlace[] = [];
@@ -416,6 +420,9 @@ export class World {
   /** well-known sights in this square, to be named for the player */
   readonly sights: Sight[];
 
+  /** the tunnels for cars, and who is down in one */
+  readonly tunnels: Tunnels;
+
   static async load(centre: LngLat, texturePx: number): Promise<World> {
     const [grid, tiles, cover] = await Promise.all([
       loadHeightGrid(centre, AREA_SIZE_M, GRID_N),
@@ -425,6 +432,9 @@ export class World {
     // Building a square takes a few hundred milliseconds of work. Done in one go it froze the game
     // mid-drive each time the next square arrived, so it is done in steps with a frame in between.
     const data = parseTiles(tiles, centre, AREA_SIZE_M);
+    // tunnels for cars go to the road network alone: nothing on the ground is drawn or cut for them
+    const tunnels = data.features.lines.filter((l) => l.tunnel);
+    data.features.lines = data.features.lines.filter((l) => !l.tunnel);
     // the areas as the map has them, for the trees, before basins and pitches are taken out
     const treeAreas = data.features.areas.map((a) => ({ ...a, polys: a.polys.slice() }));
     // subway entrances that would stand on top of each other count as one
@@ -435,8 +445,8 @@ export class World {
     }
     await breathe();
     // a building with no recorded height takes its neighbours', before tall ones are squashed
-    const heightCounts = localHeights(data.buildings);
-    const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height }));
+    const heightCounts = localHeights(data.buildings, data.heights, makeProjector(centre));
+    const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
     calmGround(grid, buildings, data.features.sea);
     // small water becomes basins with a rim, taken out of what is painted on the ground
@@ -451,7 +461,11 @@ export class World {
     // ways through buildings: the map's "tunnels" that stay at ground level under a building are
     // kept, and every street or path through a building has a corridor cut out of it at ground level;
     // a bridge high over the ground there cuts away what it crosses (on the ground as it is laid)
-    data.features.lines = keepPassages(data.features.lines, buildings);
+    const kept = new Set(keepPassages(data.features.lines, buildings));
+    // a street the tiles call a tunnel at ground level that runs under no building is a tunnel after all
+    // (most tunnels have no layer on the map): one for cars, as the others
+    for (const l of data.features.lines) if (l.passage && !kept.has(l) && l.kind !== 'path') tunnels.push({ ...l, passage: false, tunnel: true });
+    data.features.lines = data.features.lines.filter((l) => kept.has(l));
     const { shapes } = await carvePassagesInSteps(buildings, data.features.lines, breathe, (x, y) => sampleGrid(grid, x, y), AREA_SIZE_M / 2);
     await breathe();
     const model = new CityModel(grid, texturePx, '#ffcc00');
@@ -487,11 +501,19 @@ export class World {
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
     const colours = localColours(data.colours, makeProjector(centre));
-    model.setBuildingTint((e, n, i) => colours.at(e, n, buildings[i]?.id));
+    // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
+    // number, and its outline as a whole; a guess is made for the whole building, from its own tile
+    model.setBuildingTint((e, n, b) => {
+      if (b.whole) {
+        const [x0, y0, x1, y1] = ringBounds(b.whole.outer);
+        return colours.at((x0 + x1) / 2, (y0 + y1) / 2, b.id, b.tile);
+      }
+      return colours.at(e, n, b.id, b.tile);
+    });
     (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;
     await breathe();
-    const roads = new RoadNet(data.features.lines, AREA_SIZE_M / 2);
+    const roads = new RoadNet([...data.features.lines, ...tunnels], AREA_SIZE_M / 2, keepsLeft(centre.lat, centre.lon));
     await breathe();
     const over = buildingsOverRoads(buildings, roads);
     // a basin stops a car as water does; a deck carries it
@@ -559,6 +581,12 @@ export class World {
     for (const b of [...realBanks.filter((r) => Math.abs(r.x) < reach && Math.abs(r.y) < reach), ...inventServices(realBanks, world.proj, reach, roads, ['bank'])]) {
       if (!world.banks.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < 250) && !world.services.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < 70)) world.banks.push(b);
     }
+    // garages: car dealers and repair garages stand in rows in places, so one within 400 m, and none on top of
+    // a station's or a bank's symbol
+    const realGarages = readGarages(tiles, world.proj, 1e9);
+    for (const g of [...realGarages.filter((r) => Math.abs(r.x) < reach && Math.abs(r.y) < reach), ...inventServices(realGarages, world.proj, reach, roads, ['garage'])]) {
+      if (!world.garages.some((o) => Math.hypot(o.x - g.x, o.y - g.y) < 400) && ![...world.services, ...world.banks].some((o) => Math.hypot(o.x - g.x, o.y - g.y) < 70)) world.garages.push(g);
+    }
     // restaurants and supermarkets for the parties: of several within 60 m only the first is kept, and one is
     // made up where the map has none near (a made-up one is a restaurant)
     const realFood = readFood(tiles, world.proj, 1e9);
@@ -579,7 +607,7 @@ export class World {
       {
         areas: data.features.areas,
         lines: data.features.lines,
-        keepClear: [...sightPts, ...world.services.map((s): [number, number] => [s.x, s.y]), ...world.banks.map((b): [number, number] => [b.x, b.y]), ...world.reserved.map((r): [number, number] => [r.x, r.y])],
+        keepClear: [...sightPts, ...world.services.map((s): [number, number] => [s.x, s.y]), ...world.banks.map((b): [number, number] => [b.x, b.y]), ...world.garages.map((b): [number, number] => [b.x, b.y]), ...world.reserved.map((r): [number, number] => [r.x, r.y])],
         sights: sightPts,
         streets: readNamedStreets(tiles, world.proj, AREA_SIZE_M / 2),
         half: AREA_SIZE_M / 2,
@@ -598,8 +626,9 @@ export class World {
    * it is an empty place to play in.
    */
   get thin(): boolean {
-    // streets with hardly a building along them are a place that is only half on the map
-    return this.buildingCount < 150 || this.roads.streetKm < 8 || this.buildingCount / this.roads.streetKm < 4;
+    // streets with hardly a building along them are a place that is only half on the map. Both are
+    // counted in the square itself: a city centre has some 30 to 65 km of streets in it, a village 5 or more
+    return this.buildingCount < 150 || this.roads.streetKm < 5 || this.buildingCount / this.roads.streetKm < 4;
   }
 
   /** Scene height of the ground at a point. */

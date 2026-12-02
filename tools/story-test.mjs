@@ -1,6 +1,6 @@
 // The story played through in a browser, on real map tiles (Nuremberg, then Berlin): a new player's first
 // visit to the first flat, then a chapter on each following day, the people's messages on their own papers,
-// a player who is further on, and the story waiting away from the home town.
+// a player who is further on, the story waiting away from the home town, and chapter 8's dispute.
 // Needs Playwright (see tools/ui-test.mjs). SHOTS=<folder> keeps a screenshot of each step.
 // node tools/story-test.mjs
 import assert from 'node:assert/strict';
@@ -55,6 +55,13 @@ try {
       const s = JSON.parse(localStorage.getItem('3da-story'));
       s.last = '2000-01-01';
       localStorage.setItem('3da-story', JSON.stringify(s));
+      // The page has the story in memory too and writes it whenever it moves on (a message shown, say). Such
+      // a write before the page is loaded again would put today's date back, and the next chapter would not
+      // open: so until then nothing more is written of the story.
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k !== '3da-story') set.call(this, k, v);
+      };
     });
   const reload = async (place = 'Nuremberg') => {
     await page.goto(`${base}?n=${Math.random()}#${place}`);
@@ -69,6 +76,13 @@ try {
   });
   await reload();
   await page.locator('#coach-skip').click();
+  // a first visit plays a run of three, whatever way to play was kept (the first minute for new players, 28
+  // November), and the first flat is offered once the run is over: here the open jobs follow at once, and
+  // "Do jobs" is the way to play kept for the days after, as picking it under "Other ways to play" keeps it
+  await page.evaluate(() => {
+    game.openPlay();
+    localStorage.setItem('3da-mode', 'jobs');
+  });
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('3da-story') ?? '{}').open === 1);
   await page.evaluate(() => (game.delivered = 1));
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('3da-story')).open === 2);
@@ -99,6 +113,9 @@ try {
   // delivered: the flat is repaired, and chapter 3 is done
   await page.evaluate(() => game.onSpecialDone());
   await message('game', 'Come back tomorrow for chapter 4');
+  // as in play, the repair is a supply run delivered; and a keen player does a job at the other stations too
+  for (const job of ['supply', 'rush', 'clean']) await page.evaluate((j) => game.events.forEach((f) => f({ kind: 'delivered', job: j, left: 20, special: j === 'supply' })), job);
+  assert.deepEqual((await story()).kinds.sort(), ['clean', 'rush', 'supply'], 'a job of each kind on the first day');
   await shot('04-chapter3-done');
   let s = await story();
   assert.deepEqual(Object.keys(s.done).map(Number), [1, 2, 3]);
@@ -120,7 +137,11 @@ try {
     game.cash = 800;
     homes.payIn();
   });
+  // chapter 5 is not ticked unseen, though a job of each kind is done: its people write on its day
   await message('game', 'Come back tomorrow for chapter 5');
+  s = await story();
+  assert.equal(s.open, 5, 'chapter 5 waits for its day');
+  assert.equal(s.done[5], undefined);
 
   console.log('The next day: chapter 5, the regulars');
   await nextDay();
@@ -130,16 +151,45 @@ try {
   await message('shield', 'by the book');
   await shot('08-notebook');
   assert.equal(await page.locator('#toasts .msg[data-who="pump"]').count(), 0, 'Mira has written before: she is not introduced again');
-  for (const job of ['rush', 'clean', 'supply']) await page.evaluate((j) => game.events.forEach((f) => f({ kind: 'delivered', job: j, left: 20, special: false })), job);
+  s = await story();
+  assert.deepEqual(s.kinds, ['supply'], 'the job for the one who has written counts; the others are still to do');
+  await page.keyboard.press('KeyP');
+  await page.locator('#tab-story').click();
+  assert.match(await page.locator('#pane-story .story-now p').textContent(), new RegExp(`^Do a job for ${names.flame} at the fire station and ${names.shield} at the police station\\.$`));
+  await page.keyboard.press('KeyP');
+  // another job for her is no part of the chapter: no thanks for it
+  await page.evaluate(() => game.events.forEach((f) => f({ kind: 'delivered', job: 'supply', left: 20, special: false })));
+  assert.equal((await story()).said.includes('thanks-supply'), false, 'no thanks from someone the chapter does not ask for');
+  for (const job of ['rush', 'clean']) await page.evaluate((j) => game.events.forEach((f) => f({ kind: 'delivered', job: j, left: 20, special: false })), job);
+  await message('flame', 'That was quick');
   await message('game', 'know you now');
   await shot('09-chapter5-done');
   s = await story();
   assert.deepEqual(s.kinds.sort(), ['clean', 'rush', 'supply']);
   assert.equal(s.open, 6);
 
-  console.log('The next day: chapter 6, housewarming');
+  console.log('The next day: chapter 6, housewarming, opened in another part of the home town');
   await nextDay();
-  await reload();
+  // 3 km north of the flat: still Nuremberg, but the flat is not in the part of town loaded
+  const flat = await page.evaluate(() => ({ lat: homes.homes.homes[0].lat, lon: homes.homes.homes[0].lon, street: homes.homes.homes[0].street }));
+  await reload(`${(flat.lat + 0.027).toFixed(5)},${flat.lon.toFixed(5)}`);
+  assert.equal(await page.evaluate(() => homes.atHomeTown()), true, 'the home town');
+  assert.equal(await page.evaluate(() => homes.isHere(homes.homes.homes[0])), false, 'the flat is in another part of it');
+  await message('game', 'in another part of town');
+  await shot('10a-another-part-of-town');
+  await page.keyboard.press('KeyP');
+  await page.locator('#tab-story').click();
+  const toFlat = page.locator('#pane-story button.primary');
+  assert.equal(await toFlat.textContent(), `Go to your flat${flat.street ? ` on ${flat.street}` : ''}`, 'the Story tab leads to the flat, not to an arrow that cannot show');
+  await shot('10b-go-to-flat');
+  await toFlat.click();
+  await playing();
+  assert.equal(await page.evaluate(() => homes.isHere(homes.homes.homes[0])), true, 'beside the flat');
+  await page.keyboard.press('KeyP');
+  await page.locator('#tab-story').click();
+  assert.equal(await page.locator('#pane-story button.primary').textContent(), 'Show the way');
+  assert.match(await page.locator('#pane-story .story-now p').textContent(), /^Throw a party at your home/);
+  await page.keyboard.press('KeyP');
   await message('friends', 'Nobody got food');
   await shot('10-friends');
   await page.evaluate(() => localStorage.setItem('3da-party', JSON.stringify({ paid: '', places: {}, best: { x: 300 }, warned: false })));
@@ -195,6 +245,99 @@ try {
   });
   await message('flame', 'Need someone quick');
   await shot('14-phone');
+
+  console.log('Chapter 8, the tenants: insisting, too late, the court\'s order and new tenants');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // chapter 7 done, as the mission would leave it: the whole building, every flat repaired
+  await page.evaluate(async () => {
+    const m = await import('/src/game/homes.ts');
+    homes.homes.homes[0].kind = 'building';
+    m.saveHomes(homes.homes);
+    homes.setReno({ stage: 'done' });
+  });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('3da-story')).done[7]);
+  await nextDay();
+  await reload();
+  await message('game', 'Your tenants have something to say');
+  await page.waitForFunction(() => !document.querySelector('#mission').hidden && document.querySelector('#mission-title').textContent === 'A note from your tenants', null, { timeout: 90000 });
+  assert.equal(await page.locator('#mission-kicker').textContent(), 'Chapter 8 of 8 · Landlord');
+  await shot('15-tenants-card');
+  await page.locator('#btn-mission-yes').click();
+  const d = await page.evaluate(() => ({ stage: homes.dispute().stage, way: !!game.guide || !!homes.wayTo }));
+  assert.equal(d.stage, 'talk');
+  // the mood is the one thing left to chance: this run, the heating
+  await page.evaluate(() => (homes.events.open.find((e) => e.kind === 'dispute').mood = 'broken'));
+  // stopped beside the building: the choice, with a third button to put it off
+  await page.evaluate(() => homes.talk(homes.dispute().home));
+  await page.waitForFunction(() => !document.querySelector('#mission').hidden);
+  assert.equal(await page.locator('#mission-title').textContent(), 'Your tenants want to talk');
+  assert.equal(await page.locator('#btn-mission-later').isVisible(), true, 'Not now');
+  await shot('16-choice');
+  await page.locator('#btn-mission-later').click();
+  assert.equal(await page.evaluate(() => homes.dispute().stage), 'talk', 'Not now changes nothing');
+  await page.evaluate(() => homes.talk(homes.dispute().home));
+  await page.waitForFunction(() => !document.querySelector('#mission').hidden);
+  await page.locator('#btn-mission-yes').click();
+  assert.deepEqual(await page.evaluate(() => game.special.kinds), ['rush'], 'insisting: the part from a fire station');
+  // the fire station may lie across the line where the next part of town loads (450 m from the middle of a
+  // square 1.5 km across): walk 600 m off, away from the building, and the part still goes to it
+  assert.equal(await page.evaluate(() => homes.isHere(homes.dispute().home) && game.specialHere()), true, 'the building is in this part of town');
+  await page.evaluate(() => {
+    const h = homes.dispute().home;
+    const [bx, by] = game.world.proj.toLocal(h.lon, h.lat);
+    const along = Math.abs(bx) >= Math.abs(by);
+    const off = (along ? bx : by) > 0 ? -600 : 600;
+    const n = game.world.roads.nearest(along ? off : 0, along ? 0 : off, 300, 'traffic');
+    const [x, y] = n ? game.world.roads.point(n.line, n.s) : [along ? off : 0, along ? 0 : off];
+    game.me.x = x;
+    game.me.y = y;
+  });
+  await page.waitForFunction(() => !homes.isHere(homes.dispute().home), null, { timeout: 180000 });
+  assert.equal(await page.evaluate(() => game.specialHere()), true, 'the next part of town has left the building behind: its door is kept, the rings still flash green');
+  await page.keyboard.press('KeyP');
+  await page.locator('#tab-story').click();
+  assert.equal(await page.locator('#pane-story button.primary').textContent(), 'Show the way', 'no trip back for a package that can be taken here');
+  await shot('16a-beyond-the-square');
+  await page.keyboard.press('KeyP');
+  // the part is taken, and comes too late
+  await page.evaluate(() => {
+    game.onSpecialTaken('rush');
+    game.onSpecialLost('late');
+  });
+  await page.waitForFunction(() => !document.querySelector('#mission').hidden && document.querySelector('#mission-title').textContent === 'The court’s order');
+  assert.match(await page.locator('#mission-text').textContent(), new RegExp(`${names.shield} and a colleague`));
+  await shot('17-court');
+  await page.locator('#btn-mission-yes').click();
+  await message('tenants', 'Still no heating');
+  await shot('18-tenants-note');
+  await message('shield', "court's order");
+  assert.deepEqual(await page.evaluate(() => game.special.kinds), ['clean'], 'the court’s order: a clean run');
+  // carried out by the book, then the next delivery brings new tenants
+  await page.evaluate(() => {
+    game.onSpecialTaken('clean');
+    game.delivered++;
+    game.onSpecialDone(false);
+  });
+  assert.equal(await page.evaluate(() => homes.dispute().stage), 'moving');
+  await page.evaluate(() => {
+    game.delivered++;
+    game.events.forEach((f) => f({ kind: 'delivered', job: 'plain', left: 10, special: false }));
+  });
+  await message('tenants', 'Thanks for having us');
+  await message('game', "That's the whole story so far");
+  // the court's order brought new tenants: the last line doesn't say they know you
+  await message('game', 'and new tenants.');
+  await message('game', 'have more for you');
+  s = await story();
+  assert.ok(s.done[8] && !s.done[8].silent, 'chapter 8 played');
+  assert.equal(s.sofar.length, 1);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('3da-trophies')).got.story > 0);
+  await page.keyboard.press('KeyP');
+  await page.locator('#tab-story').click();
+  assert.match(await page.locator('#pane-story').textContent(), /The whole story, played/);
+  assert.match(await page.locator('#pane-story .sofar').textContent(), /court ordered them out/);
+  await shot('19-story-tab-done');
+  await page.keyboard.press('KeyP');
 
   assert.deepEqual(errors, [], 'no errors on the page');
   console.log('Story checks passed');

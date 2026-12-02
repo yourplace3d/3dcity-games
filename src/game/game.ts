@@ -29,16 +29,21 @@ import {
 } from 'three';
 import type { Pt } from '../geo/polygon';
 import type { LngLat } from '../geo/projection';
-import { Car, collideCars, type CarKind } from './cars';
+import { Car, collideCars, type CarKind, type CarLook } from './cars';
+import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
 import type { Input } from './input';
-import { Strip, drawnOverGround } from './roadMesh';
+import { Strip, boreEdges, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
 import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
-import { DROP, JOB_OF, RING, ringAlong, type JobKind } from './services';
+import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
+import { money, T } from '../i18n';
+import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
+/** cars down in a tunnel, seen through the ground above it */
+const SHADOW_MAT = new MeshBasicMaterial({ color: '#2b2f36', transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
 /** A place opens seen from this high (m): about a kilometre of it, to show where you are. */
 const ARRIVE_M = 1100;
 /** It holds there a moment, then comes down to you in this many seconds. */
@@ -49,10 +54,25 @@ const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
 const MAX_HEAT = 4;
+/** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
+const FOLLOW_M = 18;
+const FOLLOW_STOP_M = 30;
+const FOLLOW_COOL_S = 6;
 
 /** What a vehicle keeps to: its rails, or the streets. */
 const railsOf = (kind: CarKind): 'tram' | 'train' | null => (kind === 'tram' || kind === 'train' ? kind : null);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** how many tyre marks lie on the road at once, and how long each stays (s) */
+const SKIDS = 160;
+const SKID_S = 7;
+/** on a touch screen, the brake held in a turn this sharp (radians off the nose) at this speed (m/s) is a slide */
+const TOUCH_SLIDE_ERR = 0.5;
+const TOUCH_SLIDE_SPEED = 9;
+/** a touch slide under way holds down to this speed (m/s), however the car is turned */
+const TOUCH_SLIDE_HOLD = 3;
+/** the slow moment after a run's last delivery: how long (real seconds) and how slow */
+const SLOW_S = 0.9;
+const SLOW = 0.3;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const pickOne = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -99,10 +119,19 @@ export interface Job {
   hp0: number;
   /** a mission's package, going to `Game.special` */
   special?: boolean;
+  /** a supply run's load is lighter: this share of a heavy load's slowing */
+  light?: number;
+  /** the car the package came on board in, if any: whether the load took a dent is judged on it */
+  car0?: Car | null;
   /** a party's food (`Game.party`): no pay, and the time from pickup to door is what counts */
   party?: boolean;
   /** the clock it started with (s) */
   clock0?: number;
+  /**
+   * a car delivery from a garage (`specials.ts`): the load is this car itself. It is handed over stopped at
+   * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
+   */
+  care?: Car;
 }
 
 /**
@@ -118,13 +147,35 @@ export interface PartyRun {
   walk?: number;
 }
 
+/**
+ * A car to find (`find.ts`): parked at `car`, somewhere in the circle around `zone`; once seen and taken, it
+ * goes to the ring at `to`. Kept as places on the earth, so a new square doesn't lose it.
+ */
+export interface FindRun {
+  car: LngLat;
+  th: number;
+  kind: CarKind;
+  colour: string;
+  zone: LngLat;
+  /** the circle's radius (m) */
+  r: number;
+  to: LngLat;
+  /** the ring is at a garage, not at the pump (the owner, 29 November) */
+  garage?: boolean;
+}
+
+/** What happens while a car is looked for: seen, got in, out again, the circle closed in, back at the ring, wrecked, or put off. */
+export type FindEvent = 'spotted' | 'in' | 'out' | 'closer' | 'done' | 'wrecked' | 'dropped';
+
 export interface Hud {
   cash: number;
   heat: number;
+  /** the heat is for the wrong way down a one-way street only: the police follow and never fine (`soft`) */
+  soft: boolean;
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
@@ -133,14 +184,26 @@ export interface Hud {
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
   /** the run of deliveries being scored: which one is next, and the score so far */
   run: { n: number; of: number; score: number } | null;
+  /**
+   * A car being looked for, so the task can be read while playing: `search` on the way to the orange circle,
+   * `look` inside it, `seen` once the car has been seen (get in), `back` driving it to the pump's ring;
+   * `metres` to where the arrow points, null inside the circle.
+   */
+  find: { stage: 'search' | 'look' | 'seen' | 'back'; metres: number | null } | null;
+  /** driving skill: the total kept, and the chain open (moves in it, points it holds), and a slide under way */
+  skill: { total: number; combo: number; pending: number; drifting: boolean };
 }
 
 /** What happened in play, for whoever listens (the trophies). */
 export type GameEvent =
-  | { kind: 'delivered'; job: JobKind; left: number; special: boolean }
+  | { kind: 'delivered'; job: JobKind; left: number; special: boolean; /** the car the load came on board in took harm on the way */ dented?: boolean }
   | { kind: 'fined' }
   | { kind: 'lost' }
-  | { kind: 'run'; fined: boolean };
+  | { kind: 'run'; fined: boolean }
+  /** the car looked for is back at its ring (`find.ts`) */
+  | { kind: 'found' }
+  /** a car delivered for a garage, without a dent (`specials.ts`) */
+  | { kind: 'carDelivered' };
 
 /** A run is this many deliveries; each asks a little more than the one before. A run someone sent keeps its own number. */
 export const RUN_JOBS = 3;
@@ -149,6 +212,13 @@ const OFFER_M = 14;
 const OFFER_SPEED = 1.5;
 /** how near a station, or the spot on the road beside it, counts as being at it (m) */
 const STATION_M = 35;
+/** how far from a mission's door a station's package still goes to it, once the next square has left its building behind (m, as the crow flies) */
+const DOOR_REACH_M = 2000;
+/**
+ * the way by road to a door beyond what the square shows, guessed from the straight line: more than a run's
+ * guess (1.35), as its clock is set by it, and a home's package that comes late can cost a court's order
+ */
+const DOOR_WAY = 1.6;
 /** the autopilot leaves a wedged car and walks when the drop-off is this much further by road than the party's walk (m) */
 const WALK_AUTO_M = 80;
 /** The most cash a player can hold, for now: above it, pay and rent are not added. */
@@ -209,6 +279,15 @@ function tintMarker(g: Group, colour: string): void {
   for (const c of g.children) ((c as Mesh).material as MeshBasicMaterial).color.set(colour);
 }
 
+/** A camera position for the developer console's recording mode: metres east and north, height, which way is up, lean. */
+export interface Shot {
+  x: number;
+  y: number;
+  h: number;
+  yaw: number;
+  tilt: number;
+}
+
 export class Game {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -229,13 +308,20 @@ export class Game {
   set cash(v: number) {
     const was = this.money;
     this.money = Math.min(MAX_CASH, Math.max(0, Number.isFinite(v) ? v : 0));
-    if (this.money === MAX_CASH && was < MAX_CASH && was > 0) this.onToast('$1,000,000: the most cash you can hold for now. Spend some on homes.', 'good');
+    if (this.money === MAX_CASH && was < MAX_CASH && was > 0) this.onToast(T.maxCash(money(MAX_CASH)), 'good');
   }
   delivered = 0;
   heat = 0;
+  /** the most stars the chase under way has reached: shaking it off is worth driving skill by them */
+  private heatTop = 0;
   job: Job | null = null;
   private pickups: Marker[] = [];
   private cam = { x: 0, y: 0, h: 90 };
+  /**
+   * The developer console's recording mode (`src/devConsole.ts`): while set, it places the camera each frame
+   * instead of the camera following the player. `tilt` (radians, 0 straight down) leans it back from the spot.
+   */
+  director: ((dt: number, follow: Shot) => Shot) | null = null;
   /** seconds left of the look from above that a place opens with */
   private descent = 0;
   /** the height it comes down from; 0 for the full look from above */
@@ -247,6 +333,13 @@ export class Game {
   private spawnT = 0;
   private copT = 0;
   private caughtT = 0;
+  /**
+   * The heat is for the wrong way down a one-way street and nothing else: the police follow, at a distance,
+   * and never catch for it (the owner, 27 November: "catching after only seeing wrong direction is too
+   * much"). It goes once the player drives the right way again, stops for them, or is out of their sight.
+   * Any other offence makes it a chase like any other.
+   */
+  private soft = false;
   /** how many places for a package in a row had no road leading to them */
   private noWay = 0;
   /** where tracks and a street cross at different heights, by the metre, worked out once a frame (`apart`) */
@@ -266,6 +359,10 @@ export class Game {
   /** the car you last drove, ringed while you're on foot so you can find it again */
   private mine: Car | null = null;
   /** you, drawn over a roof you are beneath (a passage through a building): the camera looks straight down */
+  /** the dashed edges of the tunnel you are driving in, and which one it is (`showBore`) */
+  private bore: { world: World; run: number[]; mesh: Mesh<BufferGeometry, MeshStandardMaterial> } | null = null;
+  /** other cars in a tunnel, drawn over the ground (`tunnelShadows`) */
+  private readonly shadows: Mesh[] = [];
   private readonly ghost = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#ffd400', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }));
   private readonly mineRing = new Mesh(new RingGeometry(3.3, 3.8, 40), new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide, transparent: true, opacity: 0.85, depthWrite: false }));
   autoSpeed = 16;
@@ -320,21 +417,99 @@ export class Game {
   held = false;
   /** A spot an add-on sends the player to (a mission's): the arrow points there, unless a package is on board. */
   guide: { x: number; y: number } | null = null;
+  /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
+  visit: { x: number; y: number } | null = null;
+  private readonly visitMesh = markerMesh(RING.home);
+  /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
+  private startCar: Car | null = null;
+  private readonly startMesh = markerMesh('#ffd400');
+  markStart = false;
+  /** seconds left inside a door (`goInside`): you and the door's ring are out of sight, and stand still */
+  private insideS = 0;
+  /** the way to `guide` as a marker, for the little map's line: made again when the guide changes */
+  private guideMark: { for: { x: number; y: number }; m: Marker } | null = null;
   /**
    * A mission's drop-off, such as the player's own building. While it is set, the packages at the
    * stations flash green in open play, and whichever is taken goes there, with the line for its kind.
+   * `kinds`: only the packages of these stations (a dispute's part comes from a fire station); `clock`:
+   * the clock is this much longer; `light`: a supply run's load slows the car this share of a heavy one's.
    */
-  special: { at: LngLat; say: Record<JobKind, string> } | null = null;
+  special: { at: LngLat; say: Record<JobKind, string>; kinds?: JobKind[]; clock?: number; light?: number } | null = null;
+  /**
+   * The spot on the street at the mission's place (`for`) where its packages are put down, as last found:
+   * kept as a place on the earth, so a package can still be taken for it once the next square has left the
+   * building behind. A square is 1.5 km across and the next one loads 450 m from its middle: without this,
+   * a station across that line handed out an ordinary job though its ring had just flashed green.
+   */
+  private door: { for: LngLat; at: LngLat } | null = null;
   /** A package for `special` has been picked up (its kind). */
   onSpecialTaken: (kind: JobKind) => void = () => undefined;
-  /** A package for `special` has been delivered. */
-  onSpecialDone: () => void = () => undefined;
+  /** A package for `special` has been delivered; `dented`: the car took harm on the way. */
+  onSpecialDone: (dented: boolean) => void = () => undefined;
+  /**
+   * A package for `special` did not get there: too late, the police caught the player or they were knocked
+   * out, a clean run was broken, or it was put down (a new run, or another place loaded).
+   */
+  onSpecialLost: (why: 'late' | 'caught' | 'offence' | 'dropped') => void = () => undefined;
   /** Something that makes a noise has happened; `strength` from 0 to 1 where it varies. */
   onSound: (what: Sfx, strength?: number) => void = () => undefined;
+  /** driving skill (`skill.ts`): fed each frame while you drive; what it says goes to `onSkill` */
+  readonly skill = new SkillTracker(loadSkill(), storeSkill);
+
+  /** The driving level that job pay goes by (`jobCash`): +10 % a level, up to level 10. */
+  payLevel(): number {
+    return drivingLevel(this.skill.save.total);
+  }
+  /** a driving move, a chain banked or lost, a crash's cost; `at`: where the car is on the screen (-1 … 1) */
+  onSkill: (e: SkillEvent, at: [number, number] | null) => void = () => undefined;
+  /** a word to float up from a place in the picture (the pay at the ring); `at` on the screen (-1 … 1) */
+  onPop: (text: string, at: [number, number]) => void = () => undefined;
+  /**
+   * The camera turns with the car, so the car's nose points up the screen (the player's switch, off by
+   * default). Only for keys: with the touch stick you point where to go on the screen, so the view stays
+   * north up while the stick is used.
+   */
+  turnView = false;
+  /** which way is up the screen (radians, east 0, north π/2) */
+  private yaw = Math.PI / 2;
+  /** the stick was used in the last frame */
+  private stickNow = false;
+  /** real seconds left of the slow moment after a run's last delivery */
+  private slowT = 0;
+  /** the car you drive was wrecked or went into water: one crash for the skill, however long it lasts */
+  private skillDown = false;
+  /** a slide on a touch screen is under way (`steerMine`) */
+  private touchSlide = false;
+  /** marks of tyres sliding on the road, fading */
+  private readonly skids: Array<{ mesh: Mesh<PlaneGeometry, MeshBasicMaterial>; life: number }> = [];
+  private skidNext = 0;
+  /** where each rear wheel left its last mark, while sliding */
+  private skidFrom: Array<[number, number]> | null = null;
   /** The last delivery of a run is in: what it scored and how long it took (s). */
   onRunEnd: (score: number, seconds: number) => void = () => undefined;
   /** The party run being played, if any. */
   party: PartyRun | null = null;
+  /** The car being looked for (`FindRun`): while it is on, no other jobs and no run. */
+  find: FindRun | null = null;
+  /** What happened with the car looked for; `metres`: for 'done', how far it was driven back. */
+  onFind: (e: FindEvent, metres: number) => void = () => undefined;
+  /**
+   * A car delivery is over: `done`, handed over without a dent, with the cash it paid; `dented`; or `lost`
+   * (wrecked, sunk, or put off by whatever else began). `car`: the car it was, which stays in the world
+   * unless it was handed over.
+   */
+  onCare: (e: 'done' | 'dented' | 'lost', car: Car, cash: number) => void = () => undefined;
+  private findStage: 'search' | 'seen' | 'back' = 'search';
+  private findCar: Car | null = null;
+  /** seconds of searching since the circle last closed in */
+  private findT = 0;
+  /** the ring around the car once seen, and the one it goes back to */
+  private findRing: Marker | null = null;
+  private findDrop: Marker | null = null;
+  /** "stop at the ring" has been said */
+  private findSlow = false;
+  /** where the car was when it was taken, on the earth: how far it was driven back */
+  private findFrom: LngLat | null = null;
   /**
    * A party run is over: the food got to the door (and how long it took from the pickup, s), it got cold
    * (the clock ran out), or it was lost (the player was caught or knocked out with it on board).
@@ -355,7 +530,7 @@ export class Game {
   private slowSaid = false;
   /** the player has got going since the start: no job's card at the very start, standing where the game put them */
   private moved = false;
-  /** Listeners to what happens in play: deliveries, fines, the police shaken off, runs finished. */
+  /** Listeners to what happens in play: deliveries, fines, the police shaken off, runs finished, a car found. */
   readonly events: Array<(e: GameEvent) => void> = [];
   private emit(e: GameEvent): void {
     for (const f of this.events) f(e);
@@ -386,8 +561,9 @@ export class Game {
     this.from = null;
     this.lastFrom = null;
     this.offerT = 0;
-    if (this.job) this.endJob(false);
+    if (this.job) this.endJob(false, 'dropped');
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+    this.stopFind('dropped');
   }
 
   /** Start counting a new run of deliveries; with a course, the run goes to its places. */
@@ -403,8 +579,9 @@ export class Game {
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
     this.from = null;
-    if (this.job) this.endJob(false);
+    if (this.job) this.endJob(false, 'dropped');
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+    this.stopFind('dropped');
   }
 
   /** A party run from here: no run and no other jobs, only the food from its place to the door. */
@@ -446,14 +623,28 @@ export class Game {
     this.ghost.visible = false;
     this.mineRing.rotation.x = -Math.PI / 2;
     this.mineRing.visible = false;
+    this.visitMesh.visible = false;
+    this.scene.add(this.visitMesh);
+    this.startMesh.visible = false;
+    this.scene.add(this.startMesh);
     this.routeLine.visible = false;
     this.camera.up.set(0, 0, -1);
     const geo = new SphereGeometry(0.6, 8, 6);
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 48; i++) {
       const mesh = new Mesh(geo, new MeshBasicMaterial({ color: '#3a3a3a', transparent: true, opacity: 0, depthWrite: false }));
       mesh.visible = false;
       this.scene.add(mesh);
       this.smoke.push({ mesh, life: 0 });
+    }
+    const mark = new PlaneGeometry(1, 0.32);
+    for (let i = 0; i < SKIDS; i++) {
+      const mesh = new Mesh(mark, new MeshBasicMaterial({ color: '#1d1d1f', transparent: true, opacity: 0, depthWrite: false }));
+      mesh.rotation.order = 'YXZ';
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 2;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.skids.push({ mesh, life: 0 });
     }
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement ?? canvas);
     this.resize();
@@ -553,6 +744,7 @@ export class Game {
     this.loadVersion++;
     this.loading = false;
     this.clear();
+    this.clearSkids();
     this.world = world;
     this.scene.add(world.model.group);
     const line = world.roads.lines[place.line];
@@ -560,6 +752,7 @@ export class Game {
     const [hx, hy] = world.roads.heading(place);
     const car = this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
     car.driver = 'none';
+    this.startCar = car;
     const [px, py] = this.standBeside(place);
     this.me.x = px;
     this.me.y = py;
@@ -578,7 +771,13 @@ export class Game {
     this.onSquare('ready');
   }
 
+  /** Whether the camera has come down to you after arriving, so that what is beside you can be seen. */
+  get landed(): boolean {
+    return this.descent <= 0 && !this.rising;
+  }
+
   private clear(): void {
+    this.startCar = null;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -589,6 +788,7 @@ export class Game {
     if (this.job) this.scene.remove(this.job.to.mesh);
     this.job = null;
     this.party = null;
+    this.stopFind('dropped');
     this.routeLine.visible = false;
     this.routePts = null;
     this.routeT = 0;
@@ -611,6 +811,9 @@ export class Game {
 
   /** The next square is ready: move everything near you over to it. */
   private swap(next: World): void {
+    // a home that waits for a package stays within reach across the edge of its square
+    this.keepDoor();
+    this.clearSkids();
     const old = this.world;
     const move = (o: { x: number; y: number }) => {
       const ll = old.proj.toLngLat(o.x, o.y);
@@ -683,9 +886,10 @@ export class Game {
    * The place on the network nearest to a point, facing the way `th` points, one-way or not (a car put
    * on a one-way street the wrong way leaves at the next street: `drive`).
    */
-  private attach(x: number, y: number, th: number, want: 'drive' | 'walk' | 'tram' | 'train'): PathState | null {
-    // a tram or train: its own track, the way it faces, and none too short to run on
-    const n = want === 'tram' || want === 'train' ? this.world.roads.nearestAlong(x, y, 60, want, Math.cos(th), Math.sin(th)) : this.world.roads.nearest(x, y, 60, want);
+  private attach(x: number, y: number, th: number, want: 'drive' | 'walk' | 'tram' | 'train', under = false): PathState | null {
+    // a tram or train: its own track, the way it faces, and none too short to run on. A car down in a
+    // tunnel: the tunnel, not the street over it.
+    const n = want === 'tram' || want === 'train' ? this.world.roads.nearestAlong(x, y, 60, want, Math.cos(th), Math.sin(th)) : (under && this.world.roads.nearest(x, y, 30, want, false, true)) || this.world.roads.nearest(x, y, 60, want);
     if (!n) return null;
     const p: PathState = { line: n.line, s: n.s, dir: 1 };
     const [hx, hy] = this.world.roads.heading(p);
@@ -699,8 +903,9 @@ export class Game {
    * For add-ons: stand a car in the world, with nobody in it. `make` gives it a colour, a top
    * speed (m/s), a pull (m/s²) and how much of a knock becomes damage.
    */
-  place(kind: 'sedan' | 'sport' | 'van', x: number, y: number, th: number, make: { colour?: string; top?: number; acc?: number; dent?: number } = {}): Car {
-    const c = new Car(kind, make.colour, make.top || make.acc ? { ...(make.top ? { top: make.top } : {}), ...(make.acc ? { acc: make.acc } : {}) } : undefined);
+  place(kind: 'sedan' | 'sport' | 'van' | 'police' | 'bus', x: number, y: number, th: number, make: { colour?: string; top?: number; acc?: number; dent?: number; len?: number; look?: CarLook } = {}): Car {
+    const tune = { ...(make.top ? { top: make.top } : {}), ...(make.acc ? { acc: make.acc } : {}), ...(make.len ? { len: make.len } : {}) };
+    const c = new Car(kind, make.colour, make.top || make.acc || make.len ? tune : undefined, make.look ?? '');
     if (make.dent) c.dent = make.dent;
     c.x = x;
     c.y = y;
@@ -723,9 +928,14 @@ export class Game {
     this.dropCar(c);
   }
 
-  /** For add-ons: sit in a car that stands in the world. */
+  /** For add-ons: sit in a car that stands in the world. A car you sat in stays where it is, let go of. */
   seat(c: Car): void {
-    if (this.car && this.car !== c) this.car.driver = 'none';
+    if (this.car && this.car !== c) {
+      this.car.driver = 'none';
+      this.car.controls.throttle = 0;
+      this.car.controls.steer = 0;
+      this.car.controls.handbrake = false;
+    }
     c.driver = 'player';
     this.car = c;
   }
@@ -739,8 +949,8 @@ export class Game {
     return { remove: () => void group.remove(mesh) };
   }
 
-  private addCar(kind: CarKind, x: number, y: number, th: number): Car {
-    const c = new Car(kind);
+  private addCar(kind: CarKind, x: number, y: number, th: number, colour?: string): Car {
+    const c = colour ? new Car(kind, colour) : new Car(kind);
     c.x = x;
     c.y = y;
     c.th = th;
@@ -796,7 +1006,7 @@ export class Game {
       this.me.vx = 0;
       this.me.vy = 0;
       this.frozen = 0.5;
-      this.onToast('The car sank. You swam back to the shore', 'bad');
+      this.onToast(T.carSank, 'bad');
     }
     this.dropCar(c);
   }
@@ -840,6 +1050,8 @@ export class Game {
     const line = w.roads.lines[p.line];
     // on a one-way street, the way it goes
     if (line.oneway) p.dir = line.oneway;
+    // a tram on double track: on the track of its side of the road, so the way that track is run
+    if (kind === 'tram') p.dir = w.roads.railWay(p.line, p.s) || p.dir;
     // buses keep to the bigger streets
     if (kind === 'bus' && (line.kind === 'minor' || line.kind === 'motorway')) return null;
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
@@ -870,6 +1082,8 @@ export class Game {
     const net = w.roads;
     const [px, py] = this.pos();
     const chase = this.chasing(c);
+    // only the wrong way: behind you at a distance and giving way like any driver, never at you
+    const follow = chase && this.soft;
     const toMe = Math.hypot(px - c.x, py - c.y);
     let tx: number;
     let ty: number;
@@ -877,17 +1091,17 @@ export class Game {
     const vf = c.forward;
     const want = railsOf(c.kind) ?? 'drive';
     const transit = want !== 'drive' || c.kind === 'bus';
-    if (chase && toMe < 110 && !w.solids.blocked(c.x, c.y, px, py)) {
+    if (chase && toMe < 110 && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py)) {
       // in sight: straight at where you'll be
       const [vx, vy] = this.vel();
       const lead = Math.min(1, toMe / 30);
       tx = px + vx * lead;
       ty = py + vy * lead;
-      limit = toMe < 14 ? 12 + this.speed() : 33;
-      c.path = this.attach(c.x, c.y, c.th, 'drive') ?? c.path;
+      limit = follow ? (toMe > 40 ? 33 : clamp(this.speed() + (toMe - FOLLOW_M) * 0.5, 0, 33)) : toMe < 14 ? 12 + this.speed() : 33;
+      c.path = this.attach(c.x, c.y, c.th, 'drive', c.under) ?? c.path;
     } else {
       if (!c.path) {
-        c.path = this.attach(c.x, c.y, c.th, want);
+        c.path = this.attach(c.x, c.y, c.th, want, c.under);
         c.ahead = c.path ? [c.path.line] : [];
       }
       if (!c.path) {
@@ -915,15 +1129,21 @@ export class Game {
           }
         : (options, from) => {
             if (want !== 'drive') {
-              // trams and trains mostly carry straight on
-              if (from && Math.random() > 0.08) return null;
+              // a tram keeps to the track of its side on double track (`RoadNet.railMay`); a train goes anywhere
+              const may = (o: PathState) => want !== 'tram' || net.railMay(o);
+              // trams and trains mostly carry straight on; a tram on the wrong track leaves it at the first points
+              if (from && may(from) && Math.random() > 0.08) return null;
               // by the look ahead's own direction there, which on a bend is not the body's
               const [lx, ly] = net.heading(p);
               const dot = (o: PathState) => net.heading(o)[0] * lx + net.heading(o)[1] * ly;
-              const best = options.reduce((a, b) => (dot(b) > dot(a) ? b : a));
               // points lead off at a slant; where two lines only cross, there is no turning (45° at most);
               // at the end of a line, on unless the only way on leads back
-              return dot(best) > (from ? 0.7 : RAIL_ON) ? best : null;
+              const can = options.filter((o) => dot(o) > (from ? 0.7 : RAIL_ON));
+              const right = can.filter(may);
+              // at points only onto a track it may run along; at the end of a line, onto the wrong one too
+              // where the map leaves no other
+              const pool = right.length || from ? right : can;
+              return pool.length ? pool.reduce((a, b) => (dot(b) > dot(a) ? b : a)) : null;
             }
             const ahead = options.filter((o) => {
               const [hx, hy] = net.heading(o);
@@ -968,11 +1188,24 @@ export class Game {
       }
       // at the end of a track a tram or train stops, waits a moment and sets off the other way
       if (want !== 'drive' && (tx - c.x) * fx + (ty - c.y) * fy < -2) {
+        // on double track a tram does not come back along the track it went out on: out of sight it goes
+        // (another sets off elsewhere); in sight it changes to the other track, where that is beside it
+        const here = c.kind === 'tram' && this.onRightTrack(c) ? net.nearestAlong(c.x, c.y, 8, 'tram', fx, fy) : null;
+        const other = here && net.otherTrack(here.line, here.s);
+        if (here && toMe > this.viewR) {
+          this.dropCar(c);
+          return;
+        }
+        if (other) {
+          [c.x, c.y] = net.point(other.line, other.s);
+          c.path = other;
+          c.rail = null;
+        }
         c.th = wrap(c.th + Math.PI);
         c.vx = 0;
         c.vy = 0;
         c.dwell = 2.5;
-        c.ahead = [p.line];
+        c.ahead = [other ? other.line : p.line];
       }
       const base = SPEED_LIMIT[net.lines[p.line].kind] ?? 8;
       limit = chase ? Math.min(31, base * 2.3) : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
@@ -993,7 +1226,19 @@ export class Game {
         }
       }
     }
-    this.pilot(c, tx, ty, limit, !chase, chase, dt);
+    this.pilot(c, tx, ty, limit, !chase || follow, chase && !follow, dt);
+  }
+
+  /** Whether a tram is on double track, on the track of its side of the road and going the way that is run. */
+  private onRightTrack(c: Car): boolean {
+    const net = this.world.roads;
+    const fx = Math.cos(c.th);
+    const fy = Math.sin(c.th);
+    const n = net.nearestAlong(c.x, c.y, 8, 'tram', fx, fy);
+    const way = n ? net.railWay(n.line, n.s) : 0;
+    if (!n || !way) return false;
+    const [hx, hy] = net.heading({ line: n.line, s: n.s, dir: way });
+    return hx * fx + hy * fy > 0;
   }
 
   /**
@@ -1223,7 +1468,8 @@ export class Game {
           return ahead > 0 && ahead < (c.spec.len + o.spec.len) * 0.7;
         });
       // from where it stands, not from the point ahead it was steering for; only where there is track to go back on
-      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && headOn()));
+      // (the tram on the track of its own side stays; the one that came the wrong way along it goes back)
+      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && !this.onRightTrack(c) && headOn()));
       const back = turn ? this.attach(c.x, c.y, wrap(c.th + Math.PI), railsOf(c.kind) ?? 'train') : null;
       // a train turns round even where no track is found behind it, as it always did; a tram only onto track
       if (back || (turn && c.kind === 'train')) {
@@ -1358,7 +1604,8 @@ export class Game {
   /** Cars against people and against you on foot. */
   private bumps(): void {
     for (const c of this.cars) {
-      if (c.gone) continue;
+      // no one walks in a tunnel
+      if (c.gone || c.under) continue;
       const fx = Math.cos(c.th);
       const fy = Math.sin(c.th);
       const reach = c.a + c.r + 0.5;
@@ -1389,7 +1636,7 @@ export class Game {
           p.t = 4.5;
           p.vx = c.vx * 0.7;
           p.vy = c.vy * 0.7;
-          if (c === this.car) this.offence(1, 'You knocked someone over');
+          if (c === this.car) this.offence(1, T.knockedOver);
         }
       }
       if (!this.car && this.frozen <= 0 && !apart(this.me)) {
@@ -1407,6 +1654,11 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ you
+
+  /** Whether you are down in a tunnel, in your car (on foot you never are). */
+  get under(): boolean {
+    return !!this.car?.under;
+  }
 
   pos(): [number, number] {
     return this.car ? [this.car.x, this.car.y] : [this.me.x, this.me.y];
@@ -1427,7 +1679,7 @@ export class Game {
     let bd = Infinity;
     for (const c of this.cars) {
       // trams and trains stay on their rails: you can't take one
-      if (c.gone || railsOf(c.kind)) continue;
+      if (c.gone || railsOf(c.kind) || c.under) continue;
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
       if (d < 2.2 && d < bd && c.speed < 9) {
         bd = d;
@@ -1439,6 +1691,7 @@ export class Game {
 
   /** Get into the car beside you, or out of the one you're in. */
   action(): void {
+    if (this.insideS > 0) return;
     if (this.frozen > 0) return;
     // an add-on may take the press for something of its own
     for (const take of this.actions) if (take()) return;
@@ -1446,7 +1699,12 @@ export class Game {
     if (this.car) {
       const c = this.car;
       if (c.speed > 4) {
-        this.onToast('Slow down to get out', 'info');
+        this.onToast(T.slowDown, 'info');
+        return;
+      }
+      // down in a tunnel there is nowhere to stand: the game has no inside to it
+      if (c.under) {
+        this.onToast(T.noRoom, 'info');
         return;
       }
       const fx = Math.cos(c.th);
@@ -1455,7 +1713,7 @@ export class Game {
       const spots: Array<[number, number]> = [[-fy * out, fx * out], [fy * out, -fx * out], [-fx * (c.a + out), -fy * (c.a + out)], [fx * (c.a + out), fy * (c.a + out)]];
       const s = spots.find(([dx, dy]) => w.free(c.x + dx, c.y + dy, 0.4));
       if (!s) {
-        this.onToast('No room to get out here', 'info');
+        this.onToast(T.noRoom, 'info');
         return;
       }
       this.me.x = c.x + s[0];
@@ -1480,7 +1738,7 @@ export class Game {
       this.scene.add(mesh);
       const side = c.r + 1;
       this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, mesh });
-      this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? 'You took a police car' : c.kind === 'bus' ? 'You took a bus' : 'You took someone’s car');
+      this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? T.tookPolice : c.kind === 'bus' ? T.tookBus : T.tookCar);
     }
     c.driver = 'player';
     c.path = null;
@@ -1514,13 +1772,13 @@ export class Game {
       }
     });
     if (best < 0) {
-      this.onToast('No other station near here', 'info');
+      this.onToast(T.noOtherStation, 'info');
       return;
     }
     const to = w.stops[best];
     // riding only pays when it brings you closer
     if (goal && bd > Math.hypot(this.me.x - gx, this.me.y - gy)) {
-      this.onToast('No station closer to where you’re going', 'info');
+      this.onToast(T.noCloserStation, 'info');
       return;
     }
     const spots: Array<[number, number]> = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]];
@@ -1532,7 +1790,7 @@ export class Game {
     this.frozen = 1.3;
     this.cam.x = this.me.x;
     this.cam.y = this.me.y;
-    this.onRide(to.name ? `Subway to ${to.name}` : 'Subway');
+    this.onRide(to.name ? T.subwayTo(to.name) : T.subway);
     this.onSound('subway');
   }
 
@@ -1540,6 +1798,25 @@ export class Game {
   reset(): void {
     if (this.frozen > 0) return;
     this.toRoad(0, 60);
+  }
+
+  /**
+   * The player, on foot, put at another place on a road, with the car they started beside parked next to them
+   * again: a guest who comes to a party from further off (`game/invite.ts`). Nothing happens while in a car.
+   */
+  moveStart(place: PathState): void {
+    const w = this.world;
+    if (!w || this.car) return;
+    const line = w.roads.lines[place.line];
+    const [cx, cy] = w.roads.lanePoint(place, line.w / 2 + 1);
+    const [hx, hy] = w.roads.heading(place);
+    const c = this.startCar;
+    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: cx, y: cy, th: Math.atan2(hy, hx), vx: 0, vy: 0 });
+    const [px, py] = this.standBeside(place);
+    this.me.x = px;
+    this.me.y = py;
+    this.me.vx = this.me.vy = 0;
+    this.cam = { ...this.cam, x: px, y: py };
   }
 
   /** Where to stand next to a car parked at the kerb there: on the pavement, or in the road where a wall is in the way. */
@@ -1597,6 +1874,19 @@ export class Game {
       const err = wrap(Math.atan2(input.moveY, input.moveX) - c.th);
       const m = Math.hypot(input.moveX, input.moveY);
       const vf = c.forward;
+      // a touch screen has no handbrake: the brake held in a hard turn at speed throws the car into a
+      // slide instead of stopping it (the owner plays on an iPad, and drifts earn driving skill)
+      // once sliding it holds while the brake does, as the car swings round and its speed along it runs out,
+      // nearly until it points where the stick does: so a 180 can be done with the stick pointed back
+      const held = this.touchSlide && c.speed > TOUCH_SLIDE_HOLD && Math.abs(err) > TOUCH_SLIDE_ERR / 5;
+      if (input.brake && ((vf > TOUCH_SLIDE_SPEED && Math.abs(err) > TOUCH_SLIDE_ERR) || held)) {
+        this.touchSlide = true;
+        k.handbrake = true;
+        k.steer = clamp(err * 2.4, -1, 1);
+        k.throttle = m;
+        return;
+      }
+      this.touchSlide = false;
       if (Math.abs(err) > 2.2 && vf < 4) {
         // pointing behind you: back up
         k.throttle = -m;
@@ -1619,33 +1909,45 @@ export class Game {
     // one crash is one offence, however many things it hit
     if (this.clock < this.offenceAt) return;
     this.offenceAt = this.clock + 1.2;
+    // whatever it is, it is more than the wrong way (`wrongWay` says so itself when that is all)
+    this.soft = false;
     const before = Math.ceil(this.heat);
     this.heat = Math.min(MAX_HEAT, this.heat + points);
     if (Math.ceil(this.heat) > before) this.onToast(text, 'bad');
     if (this.job?.kind === 'clean') {
-      this.onToast('That was a clean run: the job is gone', 'bad');
+      this.onToast(T.cleanGone, 'bad');
       this.onSound('late');
-      this.endJob(false);
+      this.endJob(false, 'offence');
     }
+  }
+
+  /** Whether the player is driving the wrong way down a one-way street now: along it, not across it at a junction. */
+  private againstOneWay(): boolean {
+    const c = this.car;
+    if (!c || c.speed < 3) return false;
+    const w = this.world;
+    const n = w.roads.nearest(c.x, c.y, 12, 'drive');
+    if (!n) return false;
+    const l = w.roads.lines[n.line];
+    if (!l.oneway || n.d > l.w / 2 + 1.5) return false;
+    // along the street, not across it: crossing a one-way street at a junction is no offence
+    const [hx, hy] = w.roads.heading({ line: n.line, s: n.s, dir: l.oneway });
+    return (c.vx * hx + c.vy * hy) / c.speed <= -0.7;
   }
 
   /**
    * Driving the wrong way down a one-way street costs nothing by itself; a police car that sees it
-   * follows you. Seen means as near and as clear a view as keeps a chase going (`law`).
+   * follows you (`soft`): at a distance, and without ever catching you for it. Seen means as near and as
+   * clear a view as keeps a chase going (`law`).
    */
   private wrongWay(cops: Car[]): void {
     const c = this.car;
-    if (!c || this.heat > 0 || c.speed < 3) return;
+    if (!c || this.heat > 0 || !this.againstOneWay()) return;
     const w = this.world;
-    const n = w.roads.nearest(c.x, c.y, 12, 'drive');
-    if (!n) return;
-    const l = w.roads.lines[n.line];
-    if (!l.oneway || n.d > l.w / 2 + 1.5) return;
-    // along the street, not across it: crossing a one-way street at a junction is no offence
-    const [hx, hy] = w.roads.heading({ line: n.line, s: n.s, dir: l.oneway });
-    if ((c.vx * hx + c.vy * hy) / c.speed > -0.7) return;
-    if (!cops.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 75 && !w.solids.blocked(o.x, o.y, c.x, c.y))) return;
-    this.offence(1, 'Wrong way down a one-way street: the police saw you');
+    if (!cops.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 75 && o.under === c.under && !w.solids.blocked(o.x, o.y, c.x, c.y))) return;
+    this.offence(1, T.wrongWay);
+    // only if it counted (one offence a moment): from no heat, this is all there is
+    if (this.heat > 0) this.soft = true;
   }
 
   private law(dt: number): void {
@@ -1655,8 +1957,11 @@ export class Game {
     this.wrongWay(cops);
     if (this.heat <= 0) {
       this.caughtT = 0;
+      this.soft = false;
+      this.heatTop = 0;
       return;
     }
+    if (!this.soft) this.heatTop = Math.max(this.heatTop, Math.ceil(this.heat));
     let seen = false;
     let close = false;
     for (const c of cops) {
@@ -1664,15 +1969,29 @@ export class Game {
       // a police car that can't get to you gives way to one that can
       c.stale = d > 90 && c.speed < 2 ? c.stale + dt : 0;
       if (c.stale > 4) this.dropCar(c);
-      if (d < 75 && !w.solids.blocked(c.x, c.y, px, py)) seen = true;
-      if (d < 8.5) close = true;
+      // down in a tunnel you are out of sight of the police up on the ground, and the other way round
+      const clear = d < 75 && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py);
+      if (clear) seen = true;
+      // one that only follows keeps its distance: stopping in its sight is stopping for it
+      if (this.soft ? clear && d < FOLLOW_STOP_M : d < 8.5) close = true;
     }
-    if (!seen) {
+    if (this.soft) {
+      // only the wrong way: the right way again for a moment, or out of their sight, and they let it go
+      if (!this.againstOneWay()) this.heat -= dt / FOLLOW_COOL_S;
+      if (!seen) this.heat -= dt / 13;
+      if (this.heat <= 0) {
+        this.letGo(T.letGo);
+        return;
+      }
+    } else if (!seen) {
       this.heat -= dt / 13;
       if (this.heat <= 0) {
         this.heat = 0;
-        this.onToast('You lost them', 'good');
+        this.onToast(T.lostThem, 'good');
         this.emit({ kind: 'lost' });
+        // shaking off the police is driving skill too (the owner, 28 November)
+        this.skillBonus('escape', this.heatTop);
+        this.heatTop = 0;
       }
     }
     // more heat, more police
@@ -1683,8 +2002,20 @@ export class Game {
     }
     if (close && this.speed() < 2.2) {
       this.caughtT += dt;
-      if (this.caughtT > 1.3) this.fine('Caught!', 0.25);
+      // stopped for the police: caught and fined in a chase; for the wrong way alone, a warning
+      if (this.caughtT > 1.3) {
+        if (this.soft) this.letGo(T.warning);
+        else this.fine(T.caught, 0.25);
+      }
     } else this.caughtT = Math.max(0, this.caughtT - dt);
+  }
+
+  /** The police who followed for the wrong way alone give it up: nothing is paid, nothing on board is lost. */
+  private letGo(text: string): void {
+    this.heat = 0;
+    this.caughtT = 0;
+    this.soft = false;
+    this.onToast(text, 'good');
   }
 
   /** Stopped by the police or knocked out: pay up and start again a few streets away. */
@@ -1696,13 +2027,14 @@ export class Game {
     this.emit({ kind: 'fined' });
     this.heat = 0;
     this.caughtT = 0;
+    this.soft = false;
     this.me.hp = 100;
     this.frozen = 1.6;
-    this.onFlash(cost > 0 ? `${title}  −$${cost}` : title);
+    this.onFlash(cost > 0 ? `${title}  −${money(cost)}` : title);
     this.onSound('fine');
     // a party's food on board is lost with it: the party says so, and offers to fetch it again
     const food = !!this.job?.party;
-    if (this.job) this.endJob(false);
+    if (this.job) this.endJob(false, 'caught');
     if (food) {
       this.party = null;
       this.onPartyEnd('lost', 0);
@@ -1776,6 +2108,10 @@ export class Game {
     if (this.job) {
       const j = this.job;
       const [x, y] = this.local(j.to);
+      if (j.care) {
+        this.careTick(j, x, y);
+        return;
+      }
       j.metres = Math.hypot(x - px, y - py);
       j.left -= dt;
 
@@ -1791,22 +2127,30 @@ export class Game {
       }
       if (j.metres < 6.5) {
         // what comes on top: time left over, three times as much on a rush job; on a supply run a
-        // fifth more for a car that took no harm
-        let bonus = Math.round((j.left * (j.kind === 'rush' ? 6 : 2)) / 10) * 10;
-        if (j.kind === 'supply' && this.car && this.car.hp >= j.hp0 - 1) bonus += Math.round((j.pay * 0.2) / 10) * 10;
-        this.cash += j.pay + bonus;
+        // fifth more for a car that took no harm. The cash is never more than a job's most; a run of
+        // three counts the whole worth as its score, so that runs compare with those made before
+        const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1);
+        const cash = jobCash(worth, this.payLevel());
+        this.cash += cash;
         this.delivered++;
+        // a new dent on the car the load came on board in; a load moved to another car counts as dented
+        const harmed = !!j.car0 && j.car0.hp < j.hp0 - 1;
+        const dented = harmed || (!!j.car0 && !!this.car && this.car !== j.car0);
         const r = this.run;
         if (!r.over) {
           r.done++;
-          r.score += j.pay + bonus;
+          r.score += worth;
           if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind });
-          this.onToast(`Delivery ${r.done} of ${r.of}  +$${j.pay + bonus}`, 'good');
-        } else this.onToast(`Delivered  +$${j.pay + bonus}`, 'good');
+          this.onToast(`${T.deliveryOf(r.done, r.of)}  ${cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`}`, 'good');
+        } else this.onToast(`${T.delivered}  +${money(cash)}`, 'good');
         this.onSound(!r.over && r.done >= r.of ? 'run' : 'deliver');
+        this.arrived(x, y, `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
-        if (j.special) this.onSpecialDone();
-        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special });
+        if (j.special) this.onSpecialDone(dented);
+        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed });
+        // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
+        // "certain missions with a perfect time")
+        if (!dented && j.clock0 && j.left >= PERFECT_LEFT * j.clock0) this.skillBonus('perfect', j.special ? 2 : j.kind === 'rush' ? 1.5 : 1);
         this.onSave();
         if (!r.over && r.done >= r.of) {
           r.over = true;
@@ -1815,15 +2159,20 @@ export class Game {
         }
       } else if (j.left <= 0) {
         this.onSound('late');
-        this.endJob(false);
+        this.endJob(false, 'late');
         if (j.party) {
           this.party = null;
           this.onPartyEnd('cold', 0);
-        } else this.onToast('Too late: the job is gone', 'bad');
+        } else this.onToast(T.tooLate, 'bad');
       }
       return;
     }
     if (!this.moved && this.speed() > 3) this.moved = true;
+    // a car to find: nothing else
+    if (this.find) {
+      this.findTick(dt);
+      return;
+    }
     // a party: one ring, at its food place, and nothing else
     if (this.party) {
       if (!this.pickups.length) this.pickups.push(this.markerAt(RING.party, this.party.pick));
@@ -1850,7 +2199,7 @@ export class Game {
           return;
         } else if (d < 6.5 && !this.slowSaid) {
           this.slowSaid = true;
-          this.onToast('Stop at the ring to see the job', 'info');
+          this.onToast(T.stopForJob, 'info');
         }
       } else if (d < 6.5) {
         if (this.take(m)) return;
@@ -1964,7 +2313,7 @@ export class Game {
 
   /** A package's colour this moment: its own, or green while a home waits for a station's package. */
   private ringNow(m: Marker): string {
-    return m.kind && this.flash ? RING.home : m.colour ?? RING[m.kind ?? 'plain'];
+    return this.flash && this.wanted(m) ? RING.home : m.colour ?? RING[m.kind ?? 'plain'];
   }
 
   /** Whether a package is a station's job, which is offered on a card before it is taken. */
@@ -1987,8 +2336,8 @@ export class Game {
     this.declined.add(m);
     const kind = m.kind!;
     // the mission's package goes to its place only when that is in the part of town loaded now (`take`)
-    const sp = this.special;
-    const there = sp && ((([sx, sy]) => Math.abs(sx) < this.world.half - 10 && Math.abs(sy) < this.world.half - 10)(this.world.proj.toLocal(sp.at.lon, sp.at.lat)));
+    const sp = this.special && (!this.special.kinds || this.special.kinds.includes(kind)) ? this.special : null;
+    const there = sp && (this.inSquare(sp.at) || !!this.doorOf(sp));
     this.onOffer!(kind, there ? sp!.say[kind] : null, (yes) => {
       if (!yes) {
         // no to one is no to every station's package here, until the player drives off
@@ -1998,12 +2347,12 @@ export class Game {
       }
       if (this.job || !this.pickups.includes(m)) return;
       if (!this.take(m)) {
-        this.onToast('No drop-off for this job from here: try another station', 'bad');
+        this.onToast(T.noDropOff, 'bad');
         return;
       }
       this.declined.delete(m);
       // `take` has set the job
-      if (there && !(this.job as Job | null)?.special) this.onToast('No road from here to your building: this one is an ordinary job', 'info');
+      if (there && !(this.job as Job | null)?.special) this.onToast(T.noRoadHome, 'info');
     });
   }
 
@@ -2027,22 +2376,12 @@ export class Game {
     }
     const kind: JobKind = leg ? leg.kind ?? 'plain' : m.kind ?? 'plain';
     // a mission's package from a station: it goes to the mission's place, where a road leads there
-    const special = !leg && this.run.over && m.kind ? this.special : null;
+    const special = !leg && this.run.over && m.kind && (!this.special?.kinds || this.special.kinds.includes(m.kind)) ? this.special : null;
     if (special) {
-      const [sx, sy] = w.proj.toLocal(special.at.lon, special.at.lat);
-      // the street at the door where a car may go (an old town's lanes too), else the nearest main
-      // road: the lane at the door can be a yard's driveway that no road leads to
-      const inside = Math.abs(sx) < w.half - 10 && Math.abs(sy) < w.half - 10;
-      for (const n of inside ? [w.roads.nearest(sx, sy, 60, 'drive'), w.roads.nearest(sx, sy, 200, 'traffic')] : []) {
-        const at = n && !marker ? this.standOn({ line: n.line, s: n.s, dir: 1 }) : null;
-        if (!at) continue;
-        const cand = this.newMarker(DROP, at);
-        const f = this.fieldOf(cand);
-        const r = f && w.roads.route(f, px, py);
-        if (r) {
-          marker = cand;
-          metres = r.metres;
-        } else this.scene.remove(cand.mesh);
+      const d = this.dropFor(special);
+      if (d) {
+        marker = d.marker;
+        metres = d.metres;
       }
     }
     const isSpecial = !!(special && marker);
@@ -2067,17 +2406,21 @@ export class Game {
       } else this.scene.remove(cand.mesh);
     }
     if (!marker) return false;
-    // open jobs pay more the more one has delivered, up to the 50th delivery: after that it no longer grows
+    // open jobs pay more the more one has delivered, up to the 50th delivery: after that it no longer grows.
+    // Since no job pays more than `JOB_MAX`, that shows on short ways only: a longer one is at its kind's top
     const base = Math.max(50, Math.round((metres * (0.5 + (this.run.over ? Math.min(this.delivered, OPEN_JOBS_GROW) : this.run.done) * 0.03)) / 10) * 10);
     // each kind of job has its own clock and its own pay
     const [clock, pay, say] = {
-      plain: [25 + metres / pace, base, 'Package on board: get it to the yellow ring'],
-      supply: [32 + metres / (pace * 0.8), Math.round((base * 1.25) / 10) * 10, 'Supply run: a heavy load, slow uphill and slow to stop. More pay for a car without a new dent'],
-      rush: [10 + metres / (pace * 1.3), Math.round((base * 0.9) / 10) * 10, 'Rush job: a short clock, and every second left over pays three times'],
-      clean: [28 + metres / (pace * 0.9), Math.round((base * 1.7) / 10) * 10, 'Clean run: pays well, but break the law on the way and the job is gone'],
+      plain: [25 + metres / pace, base, T.flashPlain],
+      supply: [32 + metres / (pace * 0.8), Math.round((base * 1.25) / 10) * 10, T.flashSupply],
+      rush: [10 + metres / (pace * 1.3), Math.round((base * 0.9) / 10) * 10, T.flashRush],
+      clean: [28 + metres / (pace * 0.9), Math.round((base * 1.7) / 10) * 10, T.flashClean],
     }[kind] as [number, number, string];
     // a mission's package: a little more time, for a drop-off that was not chosen to suit the clock
-    this.job = { to: marker, metres, left: isSpecial ? clock + 20 : clock, pay, kind, hp0: this.car ? this.car.hp : 100, ...(isSpecial ? { special: true } : {}) };
+    const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
+    // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
+    const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
+    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;
@@ -2121,6 +2464,16 @@ export class Game {
   /** Where you're headed: the drop-off, or else the nearest package. */
   private goal(): Marker | null {
     if (this.job) return this.job.to;
+    if (this.find) return this.findStage === 'back' ? this.findDrop : this.findRing;
+    // a way asked for (a home, the bank, a station): the little map shows it too, not the nearest package
+    // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead)
+    if (this.guide && !this.party) {
+      if (this.guideMark?.for !== this.guide) {
+        const at = this.world.proj.toLngLat(this.guide.x, this.guide.y);
+        this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: RING.home } };
+      }
+      return this.guideMark.m;
+    }
     const [px, py] = this.pos();
     let best: Marker | null = null;
     let bd = Infinity;
@@ -2138,7 +2491,7 @@ export class Game {
   private drawRoute(to: Marker | null, colour: string): void {
     const f = to && this.fieldOf(to);
     const [px, py] = this.pos();
-    const r = f ? this.world.roads.route(f, px, py, 600) : null;
+    const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
@@ -2244,33 +2597,412 @@ export class Game {
     this.pilot(c, tx, ty, this.autoSpeed, this.autoAvoid, false, dt);
   }
 
-  private endJob(_done: boolean): void {
+  // ------------------------------------------------------------------ a car to find (`find.ts`)
+
+  /**
+   * A car to find near you: parked on a smaller street `FIND_NEAR` to `FIND_FAR` metres away, well inside
+   * the square, with the circle around it. It goes to the road beside `garage` (the owner, 29 November:
+   * "the delivery of the car is the spot of the garage"); where none is given, or it has no street well
+   * inside the square, back to the road beside the fuel station nearest `back` (the story's pump), or the
+   * one nearest you. Null where there is no such place.
+   */
+  planFind(look: { kind: CarKind; colour: string }, back: LngLat | null, garage: LngLat | null = null): FindRun | null {
+    const w = this.world;
+    if (!w) return null;
+    const [px, py] = this.pos();
+    const [bx, by] = back ? w.proj.toLocal(back.lon, back.lat) : [px, py];
+    let pump: { x: number; y: number } | null = null;
+    let best = Infinity;
+    for (const s of w.services) {
+      const d = s.kind === 'fuel' ? Math.hypot(s.x - bx, s.y - by) : Infinity;
+      if (d < best) {
+        best = d;
+        pump = s;
+      }
+    }
+    const inside = (x: number, y: number, m: number) => Math.abs(x) < w.half - m && Math.abs(y) < w.half - m;
+    // the spot on the road beside a place, where it lies well inside the square
+    const roadBy = (p: { x: number; y: number } | null): [number, number] | null => {
+      const n = p && w.roads.nearest(p.x, p.y, 150, 'traffic');
+      if (!n) return null;
+      const [x, y] = w.roads.point(n.line, n.s);
+      return inside(x, y, 30) ? [x, y] : null;
+    };
+    const [gx, gy] = garage ? w.proj.toLocal(garage.lon, garage.lat) : [0, 0];
+    const atGarage = garage ? roadBy({ x: gx, y: gy }) : null;
+    const ring = atGarage ?? roadBy(pump);
+    if (!ring) return null;
+    const [tx, ty] = ring;
+    for (let k = 0; k < 80; k++) {
+      const p = w.roads.randomPlace('drive', px, py, FIND_NEAR, FIND_FAR);
+      if (!p) return null;
+      const line = w.roads.lines[p.line];
+      // parked on a street, not on a main road nor in a yard
+      if (!line.traffic || line.kind === 'motorway' || line.kind === 'primary') continue;
+      const [x, y] = w.roads.lanePoint(p, line.w / 2 + 1);
+      if (!inside(x, y, 170) || Math.hypot(x - tx, y - ty) < 120) continue;
+      const [hx, hy] = w.roads.heading(p);
+      if (!w.free(x, y, 1.3) || !w.free(x + hx * 1.6, y + hy * 1.6, 1.2) || !w.free(x - hx * 1.6, y - hy * 1.6, 1.2) || this.carNear(x, y, 7)) continue;
+      const z = zoneAround([x, y]);
+      return { car: w.proj.toLngLat(x, y), th: Math.atan2(hy, hx), kind: look.kind, colour: look.colour, zone: w.proj.toLngLat(z.x, z.y), r: z.r, to: w.proj.toLngLat(tx, ty), ...(atGarage ? { garage: true } : {}) };
+    }
+    return null;
+  }
+
+  /** Look for a car: whatever run or job was on ends, and nothing else is offered until it is back or put off. */
+  startFind(f: FindRun): void {
+    this.openPlay();
+    this.find = f;
+    this.findStage = 'search';
+    this.findT = 0;
+    this.findSlow = false;
+    this.findFrom = null;
+  }
+
+  /** The search is over: its rings go, and the car stays where it is. `why`: said to whoever listens. */
+  stopFind(why?: FindEvent): void {
+    if (!this.find) return;
+    this.find = null;
+    for (const m of [this.findRing, this.findDrop]) if (m) this.scene.remove(m.mesh);
+    this.findRing = null;
+    this.findDrop = null;
+    this.findCar = null;
+    if (why) this.onFind(why, 0);
+  }
+
+  /** Where the arrow points while a car is looked for: the circle until you are in it, the car once seen, then the ring. */
+  private findTarget(): { x: number; y: number; drop: boolean } | null {
+    const f = this.find;
+    if (!f) return null;
+    const c = this.findCar;
+    if (this.findStage === 'back' && this.findDrop) {
+      const [x, y] = this.local(this.findDrop);
+      return { x, y, drop: true };
+    }
+    if (this.findStage === 'seen' && c && !c.gone) return { x: c.x, y: c.y, drop: false };
+    const [zx, zy] = this.world.proj.toLocal(f.zone.lon, f.zone.lat);
+    const [px, py] = this.pos();
+    // inside the circle, no arrow: look around
+    return Math.hypot(zx - px, zy - py) > f.r * 0.85 ? { x: zx, y: zy, drop: false } : null;
+  }
+
+  /**
+   * On foot, in through a door for a moment (the owner, 28 November 2026: talking to the tenants, "the figure
+   * vanishes for a moment, then reappears in the spot it vanished"): out of sight for `seconds` of play.
+   */
+  goInside(seconds: number): void {
+    if (this.car) return;
+    this.insideS = seconds;
+    this.me.vx = this.me.vy = 0;
+  }
+
+  /** Whether you are inside a door just now (`goInside`). */
+  get inside(): boolean {
+    return this.insideS > 0;
+  }
+
+  /** The step of the search the player is at, for the line on the screen. */
+  private findHud(): Hud['find'] {
+    if (!this.find) return null;
+    const t = this.findTarget();
+    const [px, py] = this.pos();
+    const metres = t ? Math.hypot(t.x - px, t.y - py) : null;
+    if (this.findStage === 'search') return { stage: t ? 'search' : 'look', metres };
+    return { stage: this.findStage, metres };
+  }
+
+  private findTick(dt: number): void {
+    const f = this.find!;
+    const w = this.world;
+    const [px, py] = this.pos();
+    const [cx, cy] = w.proj.toLocal(f.car.lon, f.car.lat);
+    // the car where it was parked: put back when a new square left it behind
+    if ((!this.findCar || this.findCar.gone) && this.findStage !== 'back' && Math.abs(cx) < w.half - 8 && Math.abs(cy) < w.half - 8) {
+      this.findCar = this.addCar(f.kind, cx, cy, f.th, f.colour);
+    }
+    const c = this.findCar;
+    if (this.findStage === 'back' && (!c || c.gone)) {
+      // gone while it was being driven back: sunk in the water, say
+      this.endFind('wrecked');
+      return;
+    }
+    if (!c || c.gone) return;
+    if (c.hp <= 0) {
+      if (this.findStage === 'search') {
+        // knocked about by traffic before anyone saw it: it is found as it was parked
+        this.dropCar(c);
+        this.findCar = null;
+        return;
+      }
+      this.endFind('wrecked');
+      return;
+    }
+    if (this.car === c) {
+      if (this.findStage !== 'back') {
+        this.findStage = 'back';
+        if (this.findRing) this.scene.remove(this.findRing.mesh);
+        this.findRing = null;
+        this.findDrop ??= this.markerAt(DROP, f.to);
+        this.findFrom ??= w.proj.toLngLat(c.x, c.y);
+        this.onFind('in', 0);
+      }
+      const [dx, dy] = this.local(this.findDrop!);
+      const d = Math.hypot(dx - c.x, dy - c.y);
+      if (d < HAND_M && c.speed < HAND_SPEED) this.endFind('done');
+      else if (d < HAND_M && !this.findSlow) {
+        this.findSlow = true;
+        this.onToast(T.stopToHand, 'info');
+      }
+      return;
+    }
+    if (this.findStage === 'back') {
+      // out of it again: the ring at the car, until you are back in; parked where it was left
+      this.findStage = 'seen';
+      f.car = w.proj.toLngLat(c.x, c.y);
+      f.th = c.th;
+      this.onFind('out', 0);
+    }
+    if (this.findStage === 'seen') {
+      this.findRing ??= this.markerAt(RING.supply, w.proj.toLngLat(c.x, c.y));
+      this.findRing.at = w.proj.toLngLat(c.x, c.y);
+      return;
+    }
+    // looking: seen once near enough with a clear view; after a while the circle closes in on it
+    const d = Math.hypot(c.x - px, c.y - py);
+    if (seen(d, d < 45 && !c.under && !w.solids.blocked(px, py, c.x, c.y))) {
+      this.findStage = 'seen';
+      this.onSound('pickup');
+      this.onFind('spotted', 0);
+      return;
+    }
+    this.findT += dt;
+    if (this.findT > CLOSE_IN_S && f.r > ZONE_MIN) {
+      this.findT = 0;
+      const [zx, zy] = w.proj.toLocal(f.zone.lon, f.zone.lat);
+      const z = closeIn({ x: zx, y: zy, r: f.r }, [cx, cy]);
+      f.zone = w.proj.toLngLat(z.x, z.y);
+      f.r = z.r;
+      this.onFind('closer', 0);
+    }
+  }
+
+  /** Back at the ring, or wrecked on the way: the search is over, and how far it was driven back is said. */
+  private endFind(e: 'done' | 'wrecked'): void {
+    const c = this.findCar;
+    const from = this.findFrom && this.world.proj.toLocal(this.findFrom.lon, this.findFrom.lat);
+    const [ex, ey] = c && !c.gone ? [c.x, c.y] : this.pos();
+    const metres = from ? Math.hypot(ex - from[0], ey - from[1]) * 1.3 : 0;
+    this.stopFind();
+    this.onFind(e, metres);
+    if (e === 'done') this.emit({ kind: 'found' });
+    this.onSave();
+  }
+
+  private endJob(done: boolean, why?: 'late' | 'caught' | 'offence' | 'dropped' | 'dented' | 'wrecked'): void {
     this.routeLine.visible = false;
     // the way to the drop-off goes with it; the next is worked out at once
     this.routePts = null;
     this.routeT = 0;
     if (!this.job) return;
+    const special = !!this.job.special;
+    const care = this.job.care;
+    const pay = this.job.pay;
     this.scene.remove(this.job.to.mesh);
     this.job = null;
+    if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
+    // a car delivery: whoever handed it out hears how it went
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
-  /** Whether the mission's drop-off is in the square being played, where a package can be taken to it. */
+  // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
+
+  /**
+   * A car delivery from a garage: the car stands at `stand` and you sit in it; its owner waits `near` to
+   * `far` metres away, where a way leads there. Null where something else is on, or no such place is found.
+   * A run of three that is on ends with it, as it does when a car is looked for (`startFind`).
+   */
+  startCare(
+    make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
+    stand: { x: number; y: number; th: number },
+    near: number,
+    far: number,
+    pay: number,
+  ): Car | null {
+    if (this.job || this.party || this.find) return null;
+    const w = this.world;
+    let marker: Marker | null = null;
+    let metres = 0;
+    for (let k = 0; k < 12 && !marker; k++) {
+      // the last tries look nearer and further, where the town has little at the distance asked for
+      const place = w.roads.randomPlace('traffic', stand.x, stand.y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, stand.x, stand.y);
+      if (r && r.metres < 2400) {
+        marker = cand;
+        metres = r.metres;
+      } else this.scene.remove(cand.mesh);
+    }
+    if (!marker) return null;
+    // a run of three that was on is over: the garage's job is taken in its place
+    if (!this.run.over) this.openPlay();
+    const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
+    this.seat(c);
+    this.mine = c;
+    this.job = { to: marker, metres, left: 0, pay, kind: 'plain', hp0: c.hp, car0: c, care: c };
+    this.careSlow = false;
+    this.routeT = 0;
+    this.routePts = null;
+    for (const o of this.pickups.splice(0)) this.scene.remove(o.mesh);
+    this.onSound('pickup');
+    return c;
+  }
+
+  /** "Stop at the ring" has been said for this delivery */
+  private careSlow = false;
+
+  /** A car delivery, step by step: lost with the car, gone at a new dent, handed over stopped at the ring. */
+  private careTick(j: Job, x: number, y: number): void {
+    const c = j.care!;
+    // how far the car still has to go, wherever you are
+    j.metres = Math.hypot(x - c.x, y - c.y);
+    if (c.gone || c.hp <= 0) {
+      this.endJob(false, 'wrecked');
+      return;
+    }
+    if (c.hp < j.hp0 - 1) {
+      this.onSound('late');
+      this.endJob(false, 'dented');
+      return;
+    }
+    if (this.car !== c || j.metres >= HAND_M) return;
+    if (c.speed >= HAND_SPEED) {
+      if (!this.careSlow) {
+        this.careSlow = true;
+        this.onToast(T.stopToHand, 'info');
+      }
+      return;
+    }
+    this.cash += jobCash(j.pay, this.payLevel());
+    this.delivered++;
+    this.onSound('deliver');
+    this.arrived(x, y, `+${money(jobCash(j.pay, this.payLevel()))}`, false);
+    // handed over: the car is its owner's now, and you stand where it stood
+    const [hx, hy] = [Math.cos(c.th), Math.sin(c.th)];
+    this.remove(c);
+    this.endJob(true);
+    // an ordinary car at the kerb to go on with, where there is room for one
+    const w = this.world;
+    const n = w.roads.nearest(x, y, 30, 'drive');
+    if (n) {
+      const p: PathState = { line: n.line, s: n.s, dir: 1 };
+      const [kx, ky] = w.roads.lanePoint(p, w.roads.lines[n.line].w / 2 + 1);
+      if (w.free(kx, ky, 1.3) && !this.carNear(kx, ky, 5)) this.addCar('sedan', kx, ky, Math.atan2(hy, hx)).driver = 'none';
+    }
+    this.emit({ kind: 'delivered', job: 'plain', left: 0, special: false, dented: false });
+    this.emit({ kind: 'carDelivered' });
+    this.onSave();
+  }
+
+  /** Whether a station's package is one the mission's drop-off waits for: its ring flashes green. */
+  private wanted(m: Marker): boolean {
+    return !!m.kind && (!this.special?.kinds || this.special.kinds.includes(m.kind));
+  }
+
+  /**
+   * Whether a package can be taken to the mission's drop-off from here: it is in the square being played,
+   * or the next square has left it behind and its door is known and near (`door`).
+   */
   specialHere(): boolean {
-    if (!this.special) return false;
-    const [x, y] = this.world.proj.toLocal(this.special.at.lon, this.special.at.lat);
+    return !!this.special && (this.inSquare(this.special.at) || !!this.doorOf(this.special));
+  }
+
+  /** Whether a place lies in the square being played. */
+  private inSquare(at: LngLat): boolean {
+    const [x, y] = this.world.proj.toLocal(at.lon, at.lat);
     return Math.abs(x) < this.world.half - 10 && Math.abs(y) < this.world.half - 10;
+  }
+
+  /** The door kept for a mission's place, when the player is within `DOOR_REACH_M` of it; else null. */
+  private doorOf(sp: { at: LngLat }): LngLat | null {
+    const d = this.door;
+    if (!d || d.for.lat !== sp.at.lat || d.for.lon !== sp.at.lon) return null;
+    const [x, y] = this.world.proj.toLocal(d.at.lon, d.at.lat);
+    const [px, py] = this.pos();
+    return Math.hypot(x - px, y - py) < DOOR_REACH_M ? d.at : null;
+  }
+
+  /**
+   * The drop-off for a mission's package: a yellow ring where a road leads to it from the player, and how
+   * far that is. In the square of its place, the street at the door where a car may go (an old town's
+   * lanes too), else the nearest main road: the lane at the door can be a yard's driveway that no road
+   * leads to. Once the next square has left the place behind, or holds it at its rim with its street cut
+   * off there, the door as it was last found. Null where neither gives one: the package is then an
+   * ordinary job's.
+   */
+  private dropFor(sp: { at: LngLat }): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    const [px, py] = this.pos();
+    if (this.inSquare(sp.at)) {
+      const [sx, sy] = w.proj.toLocal(sp.at.lon, sp.at.lat);
+      for (const n of [w.roads.nearest(sx, sy, 60, 'drive'), w.roads.nearest(sx, sy, 200, 'traffic')]) {
+        const at = n ? this.standOn({ line: n.line, s: n.s, dir: 1 }) : null;
+        if (!at) continue;
+        const cand = this.newMarker(DROP, at);
+        const f = this.fieldOf(cand);
+        const r = f && w.roads.route(f, px, py);
+        if (r) {
+          this.door = { for: sp.at, at: cand.at };
+          return { marker: cand, metres: r.metres };
+        }
+        this.scene.remove(cand.mesh);
+      }
+      // no road to it in this square: squares overlap by half, so the place can lie at the rim of the next
+      // one, where its street is cut off. The door found before is still the way
+    }
+    const door = this.doorOf(sp);
+    if (!door) return null;
+    // the way by road is not known from here: a guess from the straight line (`DOOR_WAY`)
+    const marker = this.markerAt(DROP, door);
+    const [tx, ty] = this.local(marker);
+    return { marker, metres: Math.hypot(tx - px, ty - py) * DOOR_WAY };
+  }
+
+  /** Before the square goes: the door of a mission's place in it is found and kept, if it is not known yet. */
+  private keepDoor(): void {
+    const sp = this.special;
+    if (!sp || !this.inSquare(sp.at) || (this.door && this.door.for.lat === sp.at.lat && this.door.for.lon === sp.at.lon)) return;
+    const d = this.dropFor(sp);
+    // only the place is wanted: the ring is laid when a package is taken
+    if (d) this.scene.remove(d.marker.mesh);
   }
 
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
+    const v = this.visit;
+    // the car to get into, for someone who has never played: a ring that fits round it
+    const sc = this.startCar;
+    this.startMesh.visible = this.markStart && !!sc && !sc.gone && !this.car && this.cars.includes(sc);
+    if (sc && this.startMesh.visible) {
+      this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
+      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
+    }
+    this.visitMesh.visible = !!v && this.insideS <= 0;
+    if (v) {
+      this.visitMesh.position.set(v.x, this.world.groundY(v.x, v.y) + 0.05, -v.y);
+      // a door's ring: about a person wide, not a car's
+      this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
+    }
     // a home waits for a package from a station: those rings flash green, the colour of homes
     const blink = (this.flash = this.specialHere() && this.run.over && !this.job && Math.sin(this.clock * 7) < -0.35);
-    for (const m of [...this.pickups, ...(this.job ? [this.job.to] : [])]) {
+    for (const m of [...this.pickups, ...(this.job ? [this.job.to] : []), ...(this.findRing ? [this.findRing] : []), ...(this.findDrop ? [this.findDrop] : [])]) {
       const [x, y] = this.local(m);
       const inside = Math.abs(x) < this.world.half && Math.abs(y) < this.world.half;
       m.mesh.visible = inside;
       if (m.kind) {
-        const want = blink ? RING.home : m.colour ?? RING[m.kind];
+        const want = blink && this.wanted(m) ? RING.home : m.colour ?? RING[m.kind];
         if (m.shown !== want) {
           tintMarker(m.mesh, want);
           m.shown = want;
@@ -2281,15 +3013,20 @@ export class Game {
       // the ring lies flat: on a slope it is lifted over the highest ground under it, or the slope hides part of it
       m.mesh.position.set(x, this.world.groundY(x, y) + riseUnder((gx, gy) => this.world.groundY(gx, gy), x, y, 5 * pulse), -y);
       // flashing for a home it is a quarter bigger too, so it shows to those who can't tell red from green
-      const grow = blink && m.kind ? 1.25 : 1;
+      const grow = blink && this.wanted(m) ? 1.25 : 1;
       m.mesh.scale.set(pulse * grow, 1, pulse * grow);
     }
   }
 
   // ------------------------------------------------------------------ the frame
 
-  update(dtRaw: number, input: Input): void {
-    const dt = Math.max(0, Math.min(dtRaw, 0.05));
+  update(dtRaw: number, input0: Input): void {
+    const real = Math.max(0, Math.min(dtRaw, 0.05));
+    // the moment after a run's last delivery goes by slowly
+    const dt = this.slowT > 0 ? real * SLOW : real;
+    this.slowT = Math.max(0, this.slowT - real);
+    this.stickNow = input0.stick;
+    const input = this.turned(input0);
     if (this.held) {
       if (this.render) this.renderer.render(this.scene, this.camera);
       return;
@@ -2304,12 +3041,13 @@ export class Game {
     if (this.auto && live) this.autopilot(dt);
     else if (this.car && !this.sinking) this.steerMine(this.car, input, dt);
     else if (this.car) Object.assign(this.car.controls, { throttle: 0, steer: 0, handbrake: false });
+    else if (live && this.insideS > 0) this.insideS = Math.max(0, this.insideS - dt);
     else if (live) this.walk(input, dt);
     for (const c of this.cars) if (!c.gone && (c.driver === 'ai' || c.driver === 'cop')) this.drive(c, dt);
 
     let fastest = 0;
     for (const c of this.cars) {
-      c.heavy = c === this.car && this.job?.kind === 'supply';
+      c.heavy = c === this.car && this.job?.kind === 'supply' ? (this.job.light ?? 1) : 0;
       c.knock = 0;
       fastest = Math.max(fastest, c.speed);
     }
@@ -2323,6 +3061,8 @@ export class Game {
         for (let j = i + 1; j < this.cars.length; j++) {
           const q = this.cars[j];
           if (q.gone || (p.asleep && q.asleep)) continue;
+          // one down in a tunnel, the other up on the ground
+          if (p.under !== q.under) continue;
           if ((railsOf(p.kind) || railsOf(q.kind)) && Math.abs(p.x - q.x) < 80 && Math.abs(p.y - q.y) < 80 && this.apart(p, q)) continue;
           // whose fault a crash is: yours if you were driving into the other car
           const mine = p === this.car ? p : q === this.car ? q : null;
@@ -2335,8 +3075,8 @@ export class Game {
           const impact = collideCars(p, q);
           if (mine && impact > 5 && closing > 4) {
             const other = mine === p ? q : p;
-            if (other.driver === 'cop') this.offence(1, 'You rammed the police');
-            else if (other.driver === 'ai' && impact > 9) this.offence(1, 'That was a crash');
+            if (other.driver === 'cop') this.offence(1, T.rammedPolice);
+            else if (other.driver === 'ai' && impact > 9) this.offence(1, T.crash);
           }
         }
       }
@@ -2352,12 +3092,12 @@ export class Game {
     for (const c of this.cars) {
       if (c.gone) continue;
       const far = Math.hypot(c.x - px, c.y - py);
-      if (w.inWater(c.x, c.y)) {
+      if (!c.under && w.inWater(c.x, c.y)) {
         // your own car goes down slowly, with you in it, and you come up on the shore
         if (c === this.car) {
           if (!this.sinking) {
             this.sinking = { car: c, t: 0, shore: this.dry };
-            this.onToast('Splash!', 'bad');
+            this.onToast(T.splash, 'bad');
             this.onSound('splash');
           }
           continue;
@@ -2365,7 +3105,7 @@ export class Game {
         this.dropCar(c);
       } else if (c === this.car) {
         this.dry = [c.x, c.y];
-        if (c.speed > 1 && w.inStream(c.x, c.y)) this.ford(c, dt);
+        if (c.speed > 1 && !c.under && w.inStream(c.x, c.y)) this.ford(c, dt);
       } else if (c.driver === 'ai' || c.driver === 'cop') {
         const limit = this.chasing(c) ? 420 : this.viewR + 190;
         if (far > limit || Math.abs(c.x) > w.half - 8 || Math.abs(c.y) > w.half - 8 || (c.hp <= 0 && far > this.viewR + 20)) this.dropCar(c);
@@ -2378,11 +3118,11 @@ export class Game {
     if (this.sinking) this.sink(dt);
     this.sweep();
     if (!this.car && live && w.inWater(this.me.x, this.me.y)) {
-      this.onToast('Splash!', 'bad');
+      this.onToast(T.splash, 'bad');
       this.onSound('splash');
       this.toRoad(0, 0);
     }
-    if (this.me.hp <= 0) this.fine('Knocked out!', 0.15);
+    if (this.me.hp <= 0) this.fine(T.knockedOut, 0.15);
     // the car you sit in is wrecked: it blows up, and a moment later you start again as when caught
     if (this.blowT > 0) {
       this.blowT -= dt;
@@ -2390,7 +3130,7 @@ export class Game {
       if (c) for (let i = 0; i < 2; i++) this.cloud(c.x + (Math.random() - 0.5) * 5, c.y + (Math.random() - 0.5) * 5, 0.8 + Math.random() * 2.5, pickOne(BLAST));
       if (this.blowT <= 0) {
         this.blown = null;
-        this.fine('Wrecked!', 0.15);
+        this.fine(T.wrecked, 0.15);
       }
     } else if (this.car && this.car.hp <= 0 && live) {
       this.blown = this.car;
@@ -2401,6 +3141,9 @@ export class Game {
       this.car.vy *= 0.3;
       this.onSound('crash', 1);
     }
+
+    if (live) this.drivingSkill(dt);
+    this.skidMarks(dt);
 
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
@@ -2442,7 +3185,7 @@ export class Game {
         c.lights.forEach((l, i) => ((l.material as MeshStandardMaterial).emissiveIntensity = on < 0 ? 0.25 : on === i ? 3 : 0.1));
       }
     }
-    this.me.mesh.visible = !this.car;
+    this.me.mesh.visible = !this.car && this.insideS <= 0;
     const mine = this.mine;
     this.mineRing.visible = !this.car && !!mine && !mine.gone && mine.hp > 0;
     if (mine && this.mineRing.visible) this.mineRing.position.set(mine.x, w.groundY(mine.x, mine.y) + 0.6, -mine.y);
@@ -2469,7 +3212,7 @@ export class Game {
       driving: !!c && c.hp > 0,
       speed: c ? Math.abs(c.forward) : 0,
       throttle: c ? Math.min(1, Math.abs(c.controls.throttle)) : 0,
-      skid: !!c && c.controls.handbrake && c.speed > 7,
+      skid: !!c && c.hp > 0 && ((c.controls.handbrake && c.speed > 7) || (c.speed > 6 && slipOf(c) > 0.3)),
       siren: Math.max(0, siren),
       train: Math.max(0, train),
     };
@@ -2484,6 +3227,11 @@ export class Game {
   overview(): void {
     this.rising = true;
     this.descent = 0;
+  }
+
+  /** Where the camera is now, as the developer console's recording mode marks it. */
+  shot(): Shot {
+    return { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
   }
 
   /** Back down to the player from wherever the camera is. */
@@ -2520,22 +3268,33 @@ export class Game {
       this.cam.h = Math.exp(Math.log(from) + (Math.log(h) - Math.log(from)) * eased);
     } else this.cam.h += (h - this.cam.h) * (1 - Math.exp(-1.8 * dt));
     // under a roof, you are drawn over it
-    this.ghost.visible = !this.rising && w.roofs.over(px, py);
+    this.ghost.visible = !this.rising && (this.under || w.roofs.over(px, py));
+    this.tunnelShadows(w);
+    this.showBore(w);
     if (this.ghost.visible) {
       const c = this.car;
       this.ghost.scale.set(c ? c.spec.len : 0.9, 1, c ? c.spec.wid : 0.9);
       this.ghost.position.set(px, w.groundY(px, py) + 0.3, -py);
       this.ghost.rotation.y = c ? c.th : this.me.th;
     }
-    const gy = w.groundY(this.cam.x, this.cam.y);
-    this.camera.position.set(this.cam.x, gy + this.cam.h, -this.cam.y);
-    this.camera.lookAt(this.cam.x, gy, -this.cam.y);
-    const halfH = this.cam.h * Math.tan((FOV * Math.PI) / 360);
-    this.viewR = Math.hypot(halfH, halfH * this.camera.aspect);
+    // which way is up the screen: north, or the car's nose when the view turns with it (keys only)
+    const up = this.turnView && !this.stickNow && !this.rising ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
+    this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
+    // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
+    const follow: Shot = { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
+    const s = this.director?.(dt, follow) ?? follow;
+    this.camera.up.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
+    const gy = w.groundY(s.x, s.y);
+    // leaned back: the camera moves away from the spot, against the way up the screen, and still looks at it
+    const lean = Math.sin(s.tilt) * s.h;
+    this.camera.position.set(s.x - Math.cos(s.yaw) * lean, gy + Math.cos(s.tilt) * s.h, -(s.y - Math.sin(s.yaw) * lean));
+    this.camera.lookAt(s.x, gy, -s.y);
+    const halfH = s.h * Math.tan((FOV * Math.PI) / 360);
+    this.viewR = Math.hypot(halfH, halfH * this.camera.aspect) * (1 + 2 * Math.sin(s.tilt));
 
     const reach = Math.max(120, this.viewR * 1.15);
-    this.sun.target.position.set(this.cam.x, gy, -this.cam.y);
-    this.sun.position.set(this.cam.x - 0.55 * 500, gy + 0.78 * 500, -this.cam.y - 0.55 * 500);
+    this.sun.target.position.set(s.x, gy, -s.y);
+    this.sun.position.set(s.x - 0.55 * 500, gy + 0.78 * 500, -s.y - 0.55 * 500);
     const sc = this.sun.shadow.camera;
     if (sc.right !== reach) {
       sc.left = -reach;
@@ -2551,6 +3310,56 @@ export class Game {
       sc.updateProjectionMatrix();
     }
     if (this.render) this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */
+  private showBore(w: World): void {
+    // the piece of tunnel you are in, and the tunnel it is part of, straight on both ways
+    let line = -1;
+    if (this.under && !this.rising) {
+      const [px, py] = this.pos();
+      const n = w.roads.nearest(px, py, 25, 'drive', false, true);
+      if (n) line = n.line;
+    }
+    if (this.bore && (this.bore.world !== w || !this.bore.run.includes(line))) {
+      this.scene.remove(this.bore.mesh);
+      this.bore.mesh.geometry.dispose();
+      this.bore.mesh.material.dispose();
+      this.bore = null;
+    }
+    if (line >= 0 && !this.bore) {
+      const run = w.roads.tunnelRun(line);
+      const mesh = boreEdges(w.roads, run, (x, y) => w.groundY(x, y));
+      this.scene.add(mesh);
+      this.bore = { world: w, run, mesh };
+    }
+  }
+
+  /**
+   * Other cars down in a tunnel, as shadows over the ground: the one ahead of you in there is seen, so
+   * it isn't run into blind. Only those near enough to be in the picture.
+   */
+  private tunnelShadows(w: World): void {
+    let k = 0;
+    if (w.tunnels.any && !this.rising) {
+      const [px, py] = this.pos();
+      for (const c of this.cars) {
+        if (c.gone || !c.under || c === this.car || Math.hypot(c.x - px, c.y - py) > this.viewR + 20) continue;
+        let m = this.shadows[k];
+        if (!m) {
+          m = new Mesh(this.ghost.geometry, SHADOW_MAT);
+          m.renderOrder = 19;
+          this.scene.add(m);
+          this.shadows.push(m);
+        }
+        m.visible = true;
+        m.scale.set(c.spec.len, 1, c.spec.wid);
+        m.position.set(c.x, w.groundY(c.x, c.y) + 0.25, -c.y);
+        m.rotation.y = c.th;
+        if (++k >= 12) break;
+      }
+    }
+    for (let i = k; i < this.shadows.length; i++) this.shadows[i].visible = false;
   }
 
   /** One puff of smoke or spray that rises and fades; false when all of them are in the air. */
@@ -2586,15 +3395,33 @@ export class Game {
   }
 
   /** What the little map draws: you, the rings, the way there, and the police while they're after you. */
-  mapView(): { x: number; y: number; th: number; pickups: Array<{ at: Pt; colour: string }>; drop: Pt | null; cops: Pt[]; route: Pt[] | null; routeColour: string } {
+  mapView(): {
+    x: number;
+    y: number;
+    th: number;
+    pickups: Array<{ at: Pt; colour: string }>;
+    drop: Pt | null;
+    cops: Pt[];
+    route: Pt[] | null;
+    routeColour: string;
+    /** the circle to search for a car, and the car once seen */
+    zone: { x: number; y: number; r: number } | null;
+    sought: { at: Pt; colour: string } | null;
+  } {
     const [x, y] = this.pos();
+    const f = this.find;
+    const zone = f && this.findStage === 'search' ? (([zx, zy]) => ({ x: zx, y: zy, r: f.r }))(this.world.proj.toLocal(f.zone.lon, f.zone.lat)) : null;
+    const car = this.findCar;
+    const sought = f && car && !car.gone && this.findStage !== 'search' && this.car !== car ? { at: [car.x, car.y] as Pt, colour: f.colour } : null;
     return {
       x,
       y,
       // backing up, the arrowhead shows the way you are going, not the way the bonnet points
       th: this.car ? (this.car.forward < -0.5 ? this.car.th + Math.PI : this.car.th) : this.me.th,
       pickups: this.job ? [] : this.pickups.map((m) => ({ at: this.local(m), colour: this.ringNow(m) })),
-      drop: this.job ? this.local(this.job.to) : null,
+      drop: this.job ? this.local(this.job.to) : this.findDrop ? this.local(this.findDrop) : null,
+      zone,
+      sought,
       cops: this.heat > 0 ? this.cars.filter((c) => c.driver === 'cop' && !c.gone).map((c): Pt => [c.x, c.y]) : [],
       route: this.routePts,
       routeColour: this.routeColour(),
@@ -2609,6 +3436,9 @@ export class Game {
     if (this.job) {
       const [x, y] = this.local(this.job.to);
       best = { x, y, d: Math.hypot(x - px, y - py), kind: 'drop', colour: DROP };
+    } else if (this.find) {
+      const t = this.findTarget();
+      if (t) best = { x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), kind: t.drop ? 'drop' : 'guide', colour: t.drop ? DROP : RING.supply };
     } else if (this.guide && !this.party) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
@@ -2625,8 +3455,8 @@ export class Game {
     let hint = '';
     if (!this.car) {
       const c = this.carInReach();
-      if (c) hint = c.driver === 'none' ? 'get in' : c.kind === 'bus' ? 'take this bus' : 'take this car';
-      else if (this.subwayHere() >= 0) hint = 'take the subway';
+      if (c) hint = c.driver === 'none' ? T.hintGetIn : c.kind === 'bus' ? T.hintTakeBus : T.hintTakeCar;
+      else if (this.subwayHere() >= 0) hint = T.hintSubway;
     } else if (this.car.hp <= 0) hint = 'wrecked';
     // an add-on's hint for what the press would do here comes before the game's own
     for (const say of this.hints) {
@@ -2639,10 +3469,11 @@ export class Game {
     return {
       cash: this.cash,
       heat: Math.ceil(this.heat),
+      soft: this.soft,
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care } : null,
       hint,
       target,
       delivered: this.delivered,
@@ -2657,6 +3488,101 @@ export class Game {
         return [{ name: s.name, ndcX: v.x / over, ndcY: v.y / over, metres: d }];
       }),
       run: this.run.over ? null : { n: this.run.done + 1, of: this.run.of, score: this.run.score },
+      find: this.findHud(),
+      skill: { total: this.skill.save.total, combo: this.skill.combo, pending: this.skill.pending, drifting: this.skill.driftS > 0.3 },
     };
+  }
+
+  // ------------------------------------------------------------------ driving feel
+
+  /** A direction on the screen (keys on foot, the stick) as a direction on the map, the view being turned by `yaw`. */
+  private turned(input: Input): Input {
+    if (Math.abs(this.yaw - Math.PI / 2) < 1e-4) return input;
+    const c = Math.cos(this.yaw);
+    const s = Math.sin(this.yaw);
+    return { ...input, moveX: input.moveY * c + input.moveX * s, moveY: input.moveY * s - input.moveX * c };
+  }
+
+  /** Where a place on the map is on the screen (-1 … 1 each way). */
+  private onScreen(x: number, y: number, up = 0): [number, number] {
+    const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + up, -y).project(this.camera);
+    return [v.x, v.y];
+  }
+
+  /** Feeds the driving skill: the car you drive and the moving traffic around it. */
+  private drivingSkill(dt: number): void {
+    const c = this.car;
+    const down = !!c && (c.hp <= 0 || !!this.sinking);
+    const crash = down && !this.skillDown;
+    this.skillDown = down;
+    const me = c && !this.auto && (!down || crash) ? c : null;
+    const others: Array<[object, Car]> = [];
+    if (me) for (const o of this.cars) if (o !== me && !o.gone && o.hp > 0 && (o.driver === 'ai' || o.driver === 'cop') && o.speed > 1.5 && Math.abs(o.x - me.x) < 20 && Math.abs(o.y - me.y) < 20) others.push([o, o]);
+    this.skill.step(dt, me, others, (e) => this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null), crash);
+  }
+
+  /** Driving skill that comes on its own (`SkillTracker.bonus`): from the car you drive, or from you on foot. */
+  skillBonus(what: Bonus, times = 1): void {
+    const [x, y] = this.pos();
+    this.skill.bonus(what, (e) => this.onSkill(e, this.onScreen(x, y, 2)), times);
+  }
+
+  /** A delivery at the ring at (x, y): a burst of colour, the pay floating up, and after a run's last a slow moment. */
+  private arrived(x: number, y: number, pay: string, last: boolean): void {
+    const colours = ['#ffd400', '#fff3a6', '#5fd08a', '#ffffff'];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 2 + Math.random() * 3;
+      if (!this.cloud(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.6 + Math.random() * 2.5, colours[i % colours.length])) break;
+    }
+    this.onPop(pay, this.onScreen(x, y, 3));
+    if (last) this.slowT = SLOW_S;
+  }
+
+  /** The tyre marks go: a new place, or the next square (whose metres are counted from elsewhere). */
+  private clearSkids(): void {
+    for (const s of this.skids) {
+      s.life = 0;
+      s.mesh.visible = false;
+    }
+    this.skidFrom = null;
+  }
+
+  /** Tyre marks where the car you drive slides, left on the road for a while: one strip from each rear wheel's last mark. */
+  private skidMarks(dt: number): void {
+    const c = this.car;
+    const sliding = !!c && c.hp > 0 && !this.sinking && c.speed > 6 && (slipOf(c) > 0.3 || (c.controls.handbrake && c.speed > 7));
+    if (!c || !sliding) this.skidFrom = null;
+    else {
+      const fx = Math.cos(c.th);
+      const fy = Math.sin(c.th);
+      const back = c.spec.len / 2 - 0.85;
+      const side = c.spec.wid / 2 - 0.15;
+      const now: Array<[number, number]> = [-1, 1].map((z) => [c.x - fx * back + fy * side * z, c.y - fy * back - fx * side * z]);
+      const from = this.skidFrom ?? now;
+      if (!this.skidFrom || Math.hypot(now[0][0] - from[0][0], now[0][1] - from[0][1]) > 0.5) {
+        for (let i = 0; i < 2; i++) {
+          const [x0, y0] = from[i];
+          const [x1, y1] = now[i];
+          const len = Math.min(4, Math.hypot(x1 - x0, y1 - y0));
+          const x = (x0 + x1) / 2;
+          const y = (y0 + y1) / 2;
+          const s = this.skids[this.skidNext];
+          this.skidNext = (this.skidNext + 1) % this.skids.length;
+          s.life = 1;
+          s.mesh.visible = true;
+          s.mesh.scale.set(Math.max(0.4, len + 0.15), 1, 1);
+          s.mesh.position.set(x, this.world.groundY(x, y) + 0.1, -y);
+          s.mesh.rotation.y = len > 0.05 ? Math.atan2(y1 - y0, x1 - x0) : c.th;
+        }
+        this.skidFrom = now;
+      }
+    }
+    for (const s of this.skids) {
+      if (s.life <= 0) continue;
+      s.life -= dt / SKID_S;
+      s.mesh.material.opacity = Math.max(0, s.life) * 0.45;
+      if (s.life <= 0) s.mesh.visible = false;
+    }
   }
 }

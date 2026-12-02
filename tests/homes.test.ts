@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, findLots, packHomes, homesIn, lotKind, readHomes, rentDue, rentFor, roundPrice, type LotBuilding } from '../src/game/homes';
+import { dayOf, findLots, packHomes, homesIn, lotKind, readHomes, rentDue, rentFor, rentPerVisit, roundPrice, upkeepShare, type Home, type LotBuilding } from '../src/game/homes';
 
 const box = (x: number, y: number, w: number, h: number, height: number, id: string): LotBuilding => ({
   poly: { outer: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], holes: [] },
@@ -44,11 +44,12 @@ describe('homes', () => {
   it('pays rent once for each day one comes back, however long one was away', () => {
     const monday = new Date(2026, 10, 16, 9).getTime();
     const h = readHomes(JSON.stringify({ v: 1, homes: [{ id: '1', lat: 0, lon: 0, kind: 'flat', paid: 700, rent: 0, street: '', place: '', at: 0 }], paidDay: dayOf(monday) }));
-    expect(rentFor(700)).toBe(168);
-    expect(h.homes[0].rent).toBe(168); // from the price, whatever was kept
+    expect(rentFor(700, true)).toBe(168);
+    expect(h.homes[0].rent).toBe(168); // from the price, whatever was kept (an old save: the old rent)
+    // one home at driving level 1 keeps 4/5 of its rent after upkeep
     expect(rentDue(h, monday + 6 * 3600 * 1000)).toBe(0); // the same day
-    expect(rentDue(h, new Date(2026, 10, 17, 0, 5).getTime())).toBe(168); // just after midnight
-    expect(rentDue(h, new Date(2026, 10, 30).getTime())).toBe(168); // two weeks away: still one day
+    expect(rentDue(h, new Date(2026, 10, 17, 0, 5).getTime())).toBe(134); // just after midnight
+    expect(rentDue(h, new Date(2026, 10, 30).getTime())).toBe(134); // two weeks away: still one day
   });
 
   it('reads what an earlier version kept', () => {
@@ -59,8 +60,8 @@ describe('homes', () => {
   it('keeps valid old homes when other saved entries are corrupt', () => {
     const valid = { id: '7', lat: 49, lon: 11, kind: 'flat', paid: 700, street: '', place: '', at: 0 };
     const h = readHomes(JSON.stringify({ v: 1, homes: [null, {}, valid, { ...valid, paid: '700' }, { ...valid, lat: null }, { ...valid, kind: 'shed' }], paidDay: '2026-11-16' }));
-    expect(h.homes).toEqual([{ ...valid, rent: 168 }]);
-    expect(rentDue(h, new Date(2026, 10, 17).getTime())).toBe(168);
+    expect(h.homes).toEqual([{ ...valid, rent: 168, old: true }]);
+    expect(rentDue(h, new Date(2026, 10, 17).getTime())).toBe(134);
   });
 
   it('skips corrupt packed homes without discarding the rest or accepting non-numeric rent', () => {
@@ -97,5 +98,46 @@ describe('homes', () => {
     expect(back.homes).toHaveLength(1000);
     expect(back.homes[1]).toMatchObject({ id: '2980179963', kind: 'house', paid: 701, rent: rentFor(701), street: 'Street 1', place: 'Nuremberg' });
     expect(Math.abs(back.homes[1].lat - homes[1].lat)).toBeLessThan(1e-5);
+  });
+
+  describe('the rent of 1 December', () => {
+    const at = 1794854100829;
+    const home = (paid: number, old = false): Home => ({ id: String(paid), lat: 49, lon: 11, kind: 'flat', paid, rent: rentFor(paid, old), ...(old ? { old: true as const } : {}), street: '', place: '', at });
+
+    it('pays 10 % for a home bought now, and 24 % for one bought before', () => {
+      expect(rentFor(700)).toBe(70);
+      expect(rentFor(4700)).toBe(470);
+      expect(rentFor(700, true)).toBe(168);
+    });
+
+    it('keeps the old rent for every home of a save made before it', () => {
+      const h = readHomes(JSON.stringify({ v: 2, h: [['7', 49, 11, 'f', 700, 0, 0, 20000], ['8', 49, 11, 'h', 4700, 0, 0, 20000]], d: '2026-11-16' }));
+      expect(h.homes.map((x) => [x.old, x.rent])).toEqual([[true, 168], [true, 1128]]);
+    });
+
+    it('keeps which homes have the old rent through a save, and new ones get the new rent', () => {
+      const back = readHomes(packHomes({ v: 1, homes: [home(700, true), home(4700)], paidDay: '2026-12-01' }));
+      expect(back.homes.map((x) => [x.old ?? false, x.rent])).toEqual([[true, 168], [false, 470]]);
+      // and once more: nothing drifts
+      expect(readHomes(packHomes(back)).homes.map((x) => x.rent)).toEqual([168, 470]);
+    });
+
+    it('takes upkeep from all homes together: each one adds less, a higher level keeps more', () => {
+      expect(upkeepShare(0, 1)).toBe(1);
+      expect(upkeepShare(1, 1)).toBeCloseTo(4 / 5);
+      expect(upkeepShare(4, 1)).toBeCloseTo(1 / 2);
+      expect(upkeepShare(4, 5)).toBeCloseTo(8 / 12);
+      expect(upkeepShare(30, 5)).toBeCloseTo(8 / 38);
+      // level 10 is the top, like job pay
+      expect(upkeepShare(10, 25)).toBeCloseTo(13 / 23);
+      expect(upkeepShare(10, 25)).toBe(upkeepShare(10, 10));
+      // more homes always bring more rent, never less
+      let last = 0;
+      for (let n = 1; n <= 60; n++) {
+        const r = rentPerVisit({ v: 1, homes: Array.from({ length: n }, () => home(4700)), paidDay: '' }, 5);
+        expect(r).toBeGreaterThan(last);
+        last = r;
+      }
+    });
   });
 });

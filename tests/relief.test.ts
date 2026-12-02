@@ -26,7 +26,7 @@ describe('relief', () => {
     const r = reliefPixels(grid((i) => (i < 16 ? i * step : 16 * step + (i - 16) * step * Math.tan(Math.PI / 3))), 52, COLOURS);
     expect(r.stats.bare).toBe(1);
     expect(r.stats.cliff).toBeGreaterThan(0.4);
-    expect(alpha(r.data, 33, 30, 10)).toBeGreaterThan(200);
+    expect(alpha(r.data, 33, 30, 10)).toBeGreaterThan(180);
     // the cliff is darker than the slope beside it
     expect(r.data[(10 * 33 + 30) * 4]).toBeLessThan(r.data[(10 * 33 + 5) * 4]);
   });

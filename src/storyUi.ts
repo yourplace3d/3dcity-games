@@ -29,6 +29,7 @@ import {
   addPending,
   advance,
   ALL,
+  baseOf,
   begin,
   BUILT,
   CHAPTERS,
@@ -46,6 +47,9 @@ import {
   noteJob,
   offer,
   PERSON_OF,
+  pick,
+  pickable,
+  playedIt,
   playedOn,
   record,
   REGULARS,
@@ -145,6 +149,18 @@ export class StoryUi {
       this.specialTaken(kind);
     };
     game.onFind = (e, metres) => this.found(e, metres);
+    // a party thrown at a home of the player's, for chapter 6: counted by the story, as played from its start
+    const ended = game.onPartyEnd;
+    game.onPartyEnd = (end, seconds) => {
+      ended(end, seconds);
+      if (end === 'done' && !this.host.quiet()) this.set({ ...this.story, tally: { ...this.story.tally, parties: this.story.tally.parties + 1 } });
+    };
+  }
+
+  /** Money was paid in at a bank (`HomesUi.payIn`): for chapter 4. */
+  paidIn(): void {
+    if (this.host.quiet()) return;
+    this.set({ ...this.story, tally: { ...this.story.tally, paidIn: this.story.tally.paidIn + 1 } });
   }
 
   /**
@@ -246,6 +262,9 @@ export class StoryUi {
       settled: h?.settled() ?? 0,
       dispute: h?.dispute()?.stage ?? null,
       moved: h?.movedOut() ?? false,
+      buildings: homes.filter((x) => x.kind === 'building').length,
+      paidIn: this.story.tally.paidIn,
+      parties: this.story.tally.parties,
     };
   }
 
@@ -521,6 +540,8 @@ export class StoryUi {
       this.push(lines);
     }
     this.homesBefore = s.homes;
+    // a chapter counts from what the player had as it came: one open in a story kept from before, from now
+    if (story.open >= 1 && story.open <= BUILT && !story.base) story = { ...story, base: baseOf(s) };
     const r = advance(story, s, today);
     // written only when something changed: `advance` hands back the same story when nothing moved
     if (r.story !== this.story) this.set(r.story);
@@ -584,7 +605,7 @@ export class StoryUi {
     this.line(heading(n), this.goalOf(n).text, true);
   }
 
-  private goalOf(n: number) {
+  private goalOf(n: number, story: Story = this.story) {
     const h = this.host.homes();
     const d = h?.dispute();
     const { game } = this.host;
@@ -595,8 +616,43 @@ export class StoryUi {
     return goal(
       n,
       { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
-      this.story,
+      story,
     );
+  }
+
+  /**
+   * A chapter tapped on the Story tab (the owner, 2 December 2026: "the stories down there should be also
+   * selectable"): a card says what it asks, and on yes it opens now, to play or to play again. The chapter
+   * open before comes back once it is done.
+   */
+  offerPick(c: number): void {
+    if (!pickable(this.story, c) || this.host.quiet()) return;
+    const again = playedIt(this.story, c);
+    const picked = pick(this.story, c, this.snapshot(), this.today());
+    const back = picked.resume?.n ?? 0;
+    this.host.closeMenu();
+    this.host.card(
+      CHAPTERS[c - 1],
+      T.pickText(this.goalOf(c, picked).text, back ? CHAPTERS[back - 1] : ''),
+      again ? T.playAgain : T.playNow,
+      T.notNow,
+      (yes) => {
+        if (yes) this.startPick(c);
+      },
+      T.chapterOf(c, ALL),
+    );
+  }
+
+  /** The chapter picked opens now: its line, and its people's scenes as when it first came. */
+  startPick(c: number): void {
+    if (!pickable(this.story, c)) return;
+    const s = this.snapshot();
+    this.set(pick(this.story, c, s, this.today()));
+    this.clearGuide();
+    // the line of the chapter open before is not said again meanwhile
+    this.queue = this.queue.filter((q) => !q.again);
+    if (c >= 4) this.opened(c, s);
+    else this.goalLine(c);
   }
 
   /** "Chapter 8 of 8 · Landlord: waits in Nuremberg", or, within the home town, at the home it happens at. */
@@ -890,13 +946,16 @@ export class StoryUi {
     list.className = 'chapters';
     for (let c = 1; c <= ALL; c++) {
       const li = document.createElement('li');
-      const state = story.done[c] ? 'done' : c === n && story.opened ? 'open' : c > BUILT ? 'later' : 'ahead';
+      // done means played (the owner, 2 December 2026): a chapter only ticked from what the player had says so
+      const state = c === n && story.opened ? 'open' : playedIt(story, c) ? 'done' : story.done[c] ? 'unplayed' : c > BUILT ? 'later' : 'ahead';
       li.dataset.state = state;
       if (state === 'open' && act) tappable(li, act);
+      // any other chapter reached: tap to play it now, or to play it again
+      else if (state !== 'open' && pickable(story, c)) tappable(li, () => this.offerPick(c));
       const name = document.createElement('span');
       name.textContent = CHAPTERS[c - 1];
       const note = document.createElement('small');
-      note.textContent = state === 'done' ? T.stateDone : state === 'open' ? T.stateNow : state === 'later' ? T.stateComing : '';
+      note.textContent = state === 'done' ? T.stateDone : state === 'unplayed' ? T.stateUnplayed : state === 'open' ? T.stateNow : state === 'later' ? T.stateComing : '';
       li.append(name, note);
       list.append(li);
     }

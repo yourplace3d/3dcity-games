@@ -12,8 +12,13 @@
  * - Chapter 5 is the one that cannot be done before it opens: it is where the people at the stations are
  *   met, and they write on its day. A job counts for someone who has written; the others' count from
  *   the day they write.
- * - A player who is further on starts where they are: what the browser already holds ticks chapters at
- *   once, silently (they are not counted as played).
+ * - A chapter is done only when it is played (the owner, 2 December 2026: "they read as done but I never
+ *   actively played them"): what it asks counts from the moment it became the next chapter, never from what
+ *   the player had before (`Base`). A player who is further on still has what they hold ticked at once,
+ *   silently, so nothing the story unlocks is taken away; but those chapters show as not played, and the
+ *   story starts them at chapter 1 like anyone else.
+ * - Any chapter reached can be picked on the Story tab and played now, or played again (`pick`): the
+ *   chapter open before it comes back once it is done.
  * - Chapter 8 is the tenants' dispute (`dispute.ts`): it happens in the home town, at a home there, and is
  *   done once it is settled, whichever way.
  *
@@ -75,9 +80,32 @@ export interface Message {
   day: string;
 }
 
+/**
+ * What the player had when a chapter became the next one: what it asks counts from there (the owner, 2 December
+ * 2026), so nothing done before, and nothing the player simply holds, plays it for them.
+ */
+export interface Base {
+  delivered: number;
+  homes: number;
+  buildings: number;
+  settled: number;
+  /** times money was paid in at a bank (`Story.tally`) */
+  paidIn: number;
+  /** parties thrown at a home of the player's (`Story.tally`) */
+  parties: number;
+  /** the first-home mission's stage then: a mission under way counts as played on */
+  reno: Snapshot['reno'];
+}
+
 export interface Story {
   /** the chapter open now, or the next one waiting for its day; `BUILT + 1` once every chapter built is done */
   open: number;
+  /** what the player had as `open` became the next chapter; none in a story kept before this was */
+  base?: Base;
+  /** a chapter picked on the Story tab interrupted this one, open since `opened`: it comes back when the picked one is done */
+  resume?: { n: number; opened: string; base?: Base };
+  /** what the game doesn't keep a count of itself, counted by the story */
+  tally: { paidIn: number; parties: number };
   /** the day `open` opened; '' while it waits for a new day */
   opened: string;
   /** the day the last chapter opened */
@@ -130,6 +158,11 @@ export interface Snapshot {
   dispute: Stage | null;
   /** a court's order has brought new tenants to a home */
   moved?: boolean;
+  /** whole buildings owned */
+  buildings?: number;
+  /** times paid in at a bank, and parties thrown, as `Story.tally` counts them */
+  paidIn?: number;
+  parties?: number;
 }
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -138,7 +171,7 @@ const JOBS: JobKind[] = ['plain', 'supply', 'rush', 'clean'];
 
 /** A story that has not begun. */
 export function none(): Story {
-  return { open: 0, opened: '', last: '', done: {}, first: '', kinds: [], said: [], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: {} };
+  return { open: 0, opened: '', last: '', done: {}, tally: { paidIn: 0, parties: 0 }, first: '', kinds: [], said: [], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: {} };
 }
 
 export function readStory(raw: string | null): Story {
@@ -171,8 +204,16 @@ export function readStory(raw: string | null): Story {
     if (k.played && typeof k.played === 'object') for (const [key, d] of Object.entries(k.played)) if (isDay(d)) played[key] = d;
     const sofar = Array.isArray(k.sofar) ? k.sofar.flatMap((l) => (l && isDay(l.day) && typeof l.text === 'string' ? [{ day: l.day, text: l.text.slice(0, 200) }] : [])).slice(-SOFAR_MAX) : [];
     const names = readNames(k.names);
-    return {
+    const base = readBase(k.base);
+    const r = k.resume as Story['resume'] | undefined;
+    const resume = r && typeof r === 'object' && Number.isInteger(r.n) && r.n >= 1 && r.n <= BUILT && isDay(r.opened) ? { n: r.n, opened: r.opened, ...(readBase(r.base) ? { base: readBase(r.base)! } : {}) } : null;
+    const t = (k.tally ?? {}) as Partial<Story['tally']>;
+    const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+    const story: Story = {
       open,
+      ...(base ? { base } : {}),
+      ...(resume ? { resume } : {}),
+      tally: { paidIn: count(t.paidIn), parties: count(t.parties) },
       opened: isDay(k.opened) ? k.opened : '',
       last: isDay(k.last) ? k.last : '',
       done,
@@ -188,9 +229,47 @@ export function readStory(raw: string | null): Story {
       offered,
       played,
     };
+    return (k as { v?: unknown }).v === VERSION ? story : fromV1(story);
   } catch {
     return none();
   }
+}
+
+/** the story's format: 2 since chapters count only when played */
+const VERSION = 2;
+
+/**
+ * A story kept before chapters had to be played (version 1). There, what a player held ticked chapters as
+ * they came up, not only as the story began: a chapter from 4 on done the same day as the one before it was
+ * most likely ticked that way, so it shows as not played and can be played. Being wrong that way costs a
+ * chapter played again; the other way is what the owner saw. A story that was through starts again at the
+ * first chapter not played.
+ */
+function fromV1(story: Story): Story {
+  const done = { ...story.done };
+  for (let n = FREE + 1; n <= BUILT; n++) {
+    const d = done[n];
+    if (d && !d.silent && done[n - 1] && done[n - 1].day === d.day) done[n] = { day: d.day, silent: true };
+  }
+  const next: Story = { ...story, done };
+  if (story.open > BUILT) {
+    next.open = nextOf(next);
+    if (next.open <= BUILT) next.opened = '';
+  }
+  return next;
+}
+
+function readBase(v: unknown): Base | null {
+  const b = v as Partial<Base> | null;
+  if (!b || typeof b !== 'object') return null;
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
+  const reno = (['find', 'flat', 'buy', 'rest', 'paint', 'done'] as const).find((r) => r === b.reno) ?? null;
+  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno };
+}
+
+/** What a chapter counts from: what the player has now. */
+export function baseOf(s: Snapshot): Base {
+  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno };
 }
 
 function readNames(v: unknown): Names | null {
@@ -210,14 +289,19 @@ export function loadStory(): Story {
 
 export function storeStory(s: Story): void {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ v: 1, ...s }));
+    localStorage.setItem(STORE, JSON.stringify({ v: VERSION, ...s }));
   } catch {
     /* private window: for this visit only */
   }
 }
 
-/** Whether what chapter `n` asks is done. */
+/**
+ * Whether what chapter `n` asks is done: since the chapter became the next one (`Story.base`). Without a base,
+ * as in a story kept before there was one, by what the player has; `StoryUi` gives every open chapter one.
+ */
 export function finished(n: number, s: Snapshot, story: Story): boolean {
+  const b = story.base;
+  if (b) return played(n, s, story, b);
   switch (n) {
     case 1:
       return s.delivered >= 1;
@@ -243,10 +327,58 @@ export function finished(n: number, s: Snapshot, story: Story): boolean {
   }
 }
 
-/** The first chapter not done, or `BUILT + 1`. */
+/** What chapter `n` asks, done since `b`: played, not held. */
+function played(n: number, s: Snapshot, story: Story, b: Base): boolean {
+  const mid = (r: Base['reno'], ...stages: Array<Base['reno']>) => stages.includes(r);
+  switch (n) {
+    case 1:
+    case 2:
+      return s.delivered > b.delivered;
+    case 3:
+      // a home bought (or the first flat, bought as the chapter came), and the first flat repaired
+      return (s.homes > b.homes || mid(b.reno, 'find', 'flat')) && s.homes >= 1 && !mid(s.reno, 'find', 'flat');
+    case 4:
+      return (s.paidIn ?? 0) > b.paidIn;
+    case 5:
+      return STATION_JOBS.every((k) => story.kinds.includes(k));
+    case 6:
+      return (s.parties ?? 0) > b.parties;
+    case 7:
+      // a whole building bought (or the first one under way as the chapter came), with nothing left to repair
+      return ((s.buildings ?? 0) > b.buildings || mid(b.reno, 'buy', 'rest', 'paint')) && s.building && (s.reno === null || s.reno === 'done');
+    case 8:
+      return s.settled > b.settled;
+    default:
+      return false;
+  }
+}
+
+/** Whether chapter `n` has been played: done, and not only ticked from what the player had. */
+export const playedIt = (story: Story, n: number): boolean => !!story.done[n] && !story.done[n].silent;
+
+/** The first chapter not played, or `BUILT + 1`. */
 function nextOf(story: Story): number {
-  for (let n = 1; n <= BUILT; n++) if (!story.done[n]) return n;
+  for (let n = 1; n <= BUILT; n++) if (!playedIt(story, n)) return n;
   return BUILT + 1;
+}
+
+/** Whether chapter `n` can be picked on the Story tab: built, and reached: done itself, or the one before it (played or ticked). */
+export const pickable = (story: Story, n: number): boolean => n >= 1 && n <= BUILT && (n === 1 || !!story.done[n] || !!story.done[n - 1]);
+
+/**
+ * Chapter `n` is picked on the Story tab: it opens now, to play or play again, whatever day it is; what it
+ * asks counts from here. The chapter open before comes back once it is done (`advance`).
+ */
+export function pick(before: Story, n: number, s: Snapshot, today: string): Story {
+  if (!pickable(before, n)) return before;
+  const story: Story = { ...before, open: n, opened: today, base: baseOf(s) };
+  // the one it interrupts, if it was open; a second pick keeps the first one's
+  if (!before.resume && before.open !== n && before.open >= 1 && before.open <= BUILT && before.opened) story.resume = { n: before.open, opened: before.opened, ...(before.base ? { base: before.base } : {}) };
+  if (before.resume?.n === n) delete story.resume;
+  // the people at the stations: a job for each, from now
+  if (n === MEET) story.kinds = [];
+  if (!story.first) story.first = today;
+  return story;
 }
 
 /**
@@ -257,7 +389,9 @@ export function begin(s: Snapshot, today: string): Story {
   const story = none();
   story.first = today;
   for (let n = 1; n <= BUILT; n++) if (finished(n, s, story)) story.done[n] = { day: today, silent: true };
+  // ticked, not played: the story starts at the first chapter all the same, counting from now
   story.open = nextOf(story);
+  story.base = baseOf(s);
   if (story.open <= BUILT) {
     story.opened = today;
     story.last = today;
@@ -292,6 +426,14 @@ export function advance(before: Story, s: Snapshot, today: string): Step {
       if (!story.opened) early.push(n);
       story.open = nextOf(story);
       story.opened = '';
+      story.base = baseOf(s);
+      // a chapter picked on the Story tab is done: the one it interrupted comes back as it was
+      const back = story.resume;
+      delete story.resume;
+      if (back && back.n === story.open) {
+        story.opened = back.opened;
+        if (back.base) story.base = back.base;
+      }
       changed = true;
       continue;
     }
@@ -303,7 +445,8 @@ export function advance(before: Story, s: Snapshot, today: string): Step {
       opened = n;
       changed = true;
       // the people met so far keep the job done for them; the others write now, and theirs is still to do
-      if (n === MEET) story.kinds = metKinds(story);
+      // (once played or ticked, the chapter is played again: every job from now)
+      if (n === MEET) story.kinds = story.done[MEET] ? [] : metKinds(story);
     }
     break;
   }
@@ -415,6 +558,8 @@ export function goal(n: number, s: GoalState, story: Story): Goal {
     case 2:
       return { text: T.goal2, way: null };
     case 3:
+      // played again, or after it was ticked: another home to buy, once the first flat is repaired
+      if (s.homes && story.done[3] && s.reno !== 'flat') return { text: T.goal3More, way: null };
       if (s.homes) return { text: T.goal3Repair, way: 'station' };
       // shown where already: the arrow leads there
       if (s.reno === 'find') return { text: T.goal3Find, way: 'flats' };
@@ -438,6 +583,8 @@ export function goal(n: number, s: GoalState, story: Story): Goal {
       if (s.reno === 'buy') return { text: T.goal7Buy, way: 'home' };
       if (s.reno === 'rest') return { text: T.goal7Rest, way: 'station' };
       if (s.reno === 'paint') return { text: T.goal7Paint, way: 'station' };
+      // played again, or after it was ticked: another whole building
+      if (s.building && story.done[7]) return { text: T.goal7More, way: null };
       return s.homes >= s.buildingsAfter
         ? { text: T.goal7Own, way: null }
         : { text: T.goal7Wait(s.buildingsAfter), way: null };

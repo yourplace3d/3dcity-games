@@ -153,6 +153,8 @@ export interface HomesHost {
   party?: { can: (home: Home) => boolean; label: (home: Home) => string; tag: () => string; offer: (home: Home) => void };
   /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's, the tenants' dispute's */
   kicker?: (what: 'home' | 'bank' | 'dispute') => string | undefined;
+  /** money was paid in at a bank: the story counts it, for chapter 4 */
+  paidIn?: () => void;
   /**
    * The story's people (`storyUi.ts`): a note from the tenants or the officer, kept with the messages
    * (`strip`: shown over the game too, else only kept); a line for "The story so far"; the officer's name;
@@ -779,6 +781,7 @@ export class HomesUi {
     this.saved += amount;
     storeSaved(this.saved);
     this.host.save();
+    this.host.paidIn?.();
     this.remindArrow = 0;
     this.sinceRemind = 0;
     this.reminded = 0;

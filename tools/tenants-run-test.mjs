@@ -86,6 +86,9 @@ try {
   assert.equal(flash, true);
   assert.equal(await page.evaluate(() => game.run.over), false);
   assert.deepEqual(await page.evaluate(() => game.pickups.filter((m) => m.kind).map((m) => m.kind)), ['rush'], 'only the station the part comes from');
+  // the arrow leads there, not to the run's nearer packages (the owner, 2 December 2026)
+  assert.equal(await page.evaluate(() => { const m = game.pickups.find((p) => p.kind === 'rush'); const [x, y] = game.local(m); const [px, py] = game.pos(); return Math.round(game.hud().target.metres) === Math.round(Math.hypot(x - px, y - py)); }), true, 'the arrow points at the fire station');
+  await shot('arrow-on-run');
   await page.evaluate(() => { const m = game.pickups.find((p) => p.kind === 'rush'); const [x, y] = game.local(m); game.me.x = x + 1; game.me.y = y; game.moved = true; });
   await step(5);
   const offer = await card();

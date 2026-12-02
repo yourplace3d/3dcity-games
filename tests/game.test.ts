@@ -312,6 +312,19 @@ describe("a station's job on a card", () => {
     expect(g.job).toBeNull();
   });
 
+  it("while a home waits for a station's package, the way leads to its ring, not to a nearer one", async () => {
+    // the owner, 2 December 2026: the arrow kept to another package after the tenants' task was taken
+    const { g } = await atStation();
+    const { pickups } = g as unknown as { pickups: Pickup[] };
+    pickups.splice(0);
+    pickups.push({ at: { lon: 0.0005, lat: 0 }, mesh: new Group(), kind: 'supply' }, { at: { lon: 0.003, lat: 0 }, mesh: new Group(), kind: 'rush' });
+    const goal = () => (g as unknown as { goal: () => Pickup | null }).goal.call(g)?.kind;
+    expect(goal()).toBe('supply');
+    g.special = { at: { lon: 0, lat: 0 }, say: { plain: '', supply: '', rush: 'The part', clean: '' }, kinds: ['rush'] };
+    expect(goal()).toBe('rush');
+    expect(g.hud().target?.metres).toBeGreaterThan(0.002);
+  });
+
   it('on a run of three with no home waiting, a station has no job and no ring', async () => {
     const { g, offer, jobs } = await atStation();
     onRun(g);

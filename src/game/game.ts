@@ -2524,7 +2524,7 @@ export class Game {
     const [px, py] = this.pos();
     let best: Marker | null = null;
     let bd = Infinity;
-    for (const m of this.pickups) {
+    for (const m of this.aimed()) {
       const [x, y] = this.local(m);
       const d = Math.hypot(x - px, y - py);
       if (d < bd) {
@@ -2533,6 +2533,17 @@ export class Game {
       }
     }
     return best;
+  }
+
+  /**
+   * The packages the arrow and the way may lead to: while a home waits for a station's package, only the
+   * rings flashing green for it, so that the nearest other package does not lead the player off (the owner,
+   * 2 December 2026: "the navigation still shows a different mission after accepting the tenants' task").
+   */
+  private aimed(): Marker[] {
+    const waits = !this.job && this.specialHere() && (this.run.over || this.missionInRun());
+    const wanted = waits ? this.pickups.filter((m) => this.wanted(m)) : [];
+    return wanted.length ? wanted : this.pickups;
   }
 
   private drawRoute(to: Marker | null, colour: string): void {
@@ -3479,7 +3490,7 @@ export class Game {
     } else if (this.guide && !this.party) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
-      for (const m of this.pickups) {
+      for (const m of this.aimed()) {
         const [x, y] = this.local(m);
         const d = Math.hypot(x - px, y - py);
         if (!best || d < best.d) best = { x, y, d, kind: 'job', colour: this.ringNow(m) };

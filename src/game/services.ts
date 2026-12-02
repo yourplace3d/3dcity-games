@@ -120,7 +120,7 @@ export class PointGrid<T extends { x: number; y: number }> {
 }
 
 /** Points of interest of the map tiles, by the map's sub-kind, as metres from the square's middle. */
-function readPoints<K extends string>(tiles: LoadedTile[], proj: Projector, half: number, pick: Record<string, K>): Array<{ kind: K; x: number; y: number }> {
+export function readPoints<K extends string>(tiles: LoadedTile[], proj: Projector, half: number, pick: Record<string, K>): Array<{ kind: K; x: number; y: number }> {
   const out: Array<{ kind: K; x: number; y: number }> = [];
   const kept = new PointGrid<{ kind: K; x: number; y: number }>(40);
   for (const t of tiles) {

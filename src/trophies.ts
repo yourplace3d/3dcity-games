@@ -6,7 +6,7 @@
  * Their own look: a flat disc in the colour of their group with a plain sign on it, grey until earned.
  * Kept in the browser under `3da-trophies`, so saving online carries them along.
  *
- * 30 since 28 November 2026 (the owner, with all but one of the 18 earned: "We can now add some more of
+ * 31 since 2 December 2026 ("Moved in fast", for the first flat's clock, `game/moveIn.ts`); 30 since 28 November 2026 (the owner, with all but one of the 18 earned: "We can now add some more of
  * these maybe?"). The list is the usual one of consoles and phones, on purpose (the owner: "We should not
  * need to reinvent it too much"): a badge grey until earned, a count at the top, and for a trophy that
  * counts something how far along it is. "Not a dent" is for the garage's car delivery, where it is the
@@ -34,7 +34,7 @@ export const FAR_KM = 5000;
 export const SIGHT_POINTS = 800;
 
 export type TrophyId =
-  | 'car' | 'delivery' | 'run' | 'home' | 'bank'
+  | 'car' | 'delivery' | 'run' | 'home' | 'movein' | 'bank'
   | 'homes5' | 'homes10' | 'building' | 'painted' | 'renovated' | 'towns2' | 'towns5' | 'rent1000' | 'party' | 'story'
   | 'lost' | 'clean' | 'rush' | 'care' | 'book' | 'found' | 'bus' | 'deliveries100' | 'deliveries500'
   | 'places5' | 'places20' | 'far' | 'equator' | 'guessed' | 'sight';
@@ -66,6 +66,8 @@ export const GROUPS: Group[] = [
       { id: 'delivery', name: T.trophyText.delivery[0], how: T.trophyText.delivery[1], sign: '<path d="M16 24l16-7 16 7v18l-16 7-16-7z"/><path d="M32 31v18M16 24l16 7 16-7" fill="none" stroke="#5fd08a" stroke-width="2.5"/>' },
       { id: 'run', name: T.trophyText.run[0], how: T.trophyText.run[1], sign: '<path d="M21 14h4v38h-4z"/><path d="M25 15h20l-5 8 5 8H25z"/>' },
       { id: 'home', name: T.trophyText.home[0], how: T.trophyText.home[1], sign: house(32, 34, 1.2) },
+      // given by the first flat's clock (`game/moveIn.ts`), not by the rules here: a house and a clock
+      { id: 'movein', name: T.trophyText.movein[0], how: T.trophyText.movein[1], sign: `${house(26, 36, 0.95)}<circle cx="45" cy="22" r="9" fill="#16181c"/><path d="M44 16h2.4v6.4l4 2.6-1.3 2-5.1-3.4z" fill="#5fd08a"/>` },
       { id: 'bank', name: T.trophyText.bank[0], how: T.trophyText.bank[1], sign: '<path d="M14 26l18-10 18 10z"/><path d="M18 28h5v14h-5zM29.5 28h5v14h-5zM41 28h5v14h-5zM14 44h36v5H14z"/>' },
     ],
   },

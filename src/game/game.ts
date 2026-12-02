@@ -38,6 +38,7 @@ import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
 import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
+import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
 import { loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
@@ -101,6 +102,20 @@ interface Marker {
   /** driving distances to it, in the square they were worked out for */
   field?: RouteField | null;
   fieldIn?: World;
+  /**
+   * a package's drop-off, chosen when the ring is laid, so that its pay can be shown over it (the owner, 2
+   * December 2026, after Svrljig Auto Theft: the pay floats over each job there). Not for a mission's package,
+   * whose drop-off is the mission's, nor for a run a friend sent. Null where none was found: then as before.
+   */
+  plan?: Plan | null;
+}
+
+/** A drop-off chosen ahead: its ring (not yet put up), the way there, the cash it pays, and the square it was worked out in. */
+interface Plan {
+  to: Marker;
+  metres: number;
+  pay: number;
+  in: World;
 }
 
 /** The places of a run: where it began, and each delivery's package and drop-off. */
@@ -127,6 +142,8 @@ export interface Job {
   party?: boolean;
   /** the clock it started with (s) */
   clock0?: number;
+  /** what the package is, where it goes to a place of a kind (`cargo.ts`): "Flour for the bakery" */
+  cargo?: Cargo;
   /**
    * a car delivery from a garage (`specials.ts`): the load is this car itself. It is handed over stopped at
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
@@ -175,13 +192,15 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
+  /** the cash each package in the picture pays, to write over its ring (`Marker.plan`), with the ring's colour */
+  tags: Array<{ pay: number; ndcX: number; ndcY: number; colour: string }>;
   /** the run of deliveries being scored: which one is next, and the score so far */
   run: { n: number; of: number; score: number } | null;
   /**
@@ -500,7 +519,7 @@ export class Game {
    * A station's job is offered on a card before it is taken (the owner, 23 November): `special` is the
    * line of a mission's package, when it goes to one. Without it, a package is taken by driving onto it.
    */
-  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void) => void) | null = null;
+  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void, pay?: number) => void) | null = null;
   /** the stations' packages the player said no to, each until they drive off */
   private declined = new Set<Marker>();
   /** the station spot where moving a package there found no way, so it is not tried again while there */
@@ -2057,6 +2076,7 @@ export class Game {
     const f = this.fieldOf(m);
     if ((f && this.world.roads.route(f, px, py)) || this.noWay >= 40) {
       this.noWay = 0;
+      m.plan = this.plan(m);
       return m;
     }
     this.noWay++;
@@ -2334,7 +2354,7 @@ export class Game {
       this.declined.delete(m);
       // `take` has set the job
       if (there && !(this.job as Job | null)?.special) this.onToast(T.noRoadHome, 'info');
-    });
+    }, sp ? undefined : m.plan?.pay);
   }
 
   /** A package taken: the job it brings, to a drop-off the roads lead to. False when none was found. */
@@ -2366,42 +2386,29 @@ export class Game {
       }
     }
     const isSpecial = !!(special && marker);
-    // a sight or public place at a fitting distance makes the drop-off, where there is one
-    const sights = leg || marker ? [] : w.sights.filter((s) => {
-      const d2 = Math.hypot(s.x - px, s.y - py);
-      return d2 > near * 0.8 && d2 < far * 1.5;
-    });
-    // otherwise a drop-off on a real street that the roads actually lead to
-    for (let k = 0; k < 10 && !marker; k++) {
-      const sight = k < 2 && sights.length ? pickOne(sights) : null;
-      const at = sight && w.roads.nearest(sight.x, sight.y, 160, 'traffic');
-      const place: PathState | null = at ? { line: at.line, s: at.s, dir: 1 } : w.roads.randomPlace('traffic', px, py, k < 6 ? near : 150, k < 6 ? far : 3000);
-      const to = place && this.standOn(place);
-      if (!to) continue;
-      const cand = this.newMarker(DROP, to);
-      const f = this.fieldOf(cand);
-      const r = f && w.roads.route(f, px, py);
-      if (r && r.metres < 2400) {
-        marker = cand;
-        metres = r.metres;
-      } else this.scene.remove(cand.mesh);
+    // the drop-off chosen when the ring was laid, whose pay was shown over it
+    const planned = !leg && !marker && m.plan && m.plan.in === w ? m.plan : null;
+    if (planned) {
+      marker = planned.to;
+      metres = planned.metres;
+      this.scene.add(marker.mesh);
+    }
+    if (!marker) {
+      const d = this.dropFrom(px, py, near, far);
+      if (d) [marker, metres] = [d.marker, d.metres];
     }
     if (!marker) return false;
-    // open jobs pay more the more one has delivered, up to the 50th delivery: after that it no longer grows.
-    // Since no job pays more than `JOB_MAX`, that shows on short ways only: a longer one is at its kind's top
-    const base = Math.max(50, Math.round((metres * (0.5 + (this.run.over ? Math.min(this.delivered, OPEN_JOBS_GROW) : this.run.done) * 0.03)) / 10) * 10);
-    // each kind of job has its own clock and its own pay
-    const [clock, pay, say] = {
-      plain: [25 + metres / pace, base, T.flashPlain],
-      supply: [32 + metres / (pace * 0.8), Math.round((base * 1.25) / 10) * 10, T.flashSupply],
-      rush: [10 + metres / (pace * 1.3), Math.round((base * 0.9) / 10) * 10, T.flashRush],
-      clean: [28 + metres / (pace * 0.9), Math.round((base * 1.7) / 10) * 10, T.flashClean],
-    }[kind] as [number, number, string];
+    const [clock, pay, plainSay] = this.terms(kind, metres, pace);
+    // a package for a place of a kind is what such a place waits for (`cargo.ts`); a mission's is the mission's
+    const [tx, ty] = this.local(marker);
+    const at = isSpecial ? null : placeAt(w.places ?? [], tx, ty);
+    const cargo = at ? cargoFor(at) : null;
+    const say = cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
     // a mission's package: a little more time, for a drop-off that was not chosen to suit the clock
     const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
     // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
     const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
-    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light };
+    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}) };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;
@@ -2411,6 +2418,72 @@ export class Game {
     this.onSound('pickup');
     if (isSpecial) this.onSpecialTaken(kind);
     return true;
+  }
+
+  /**
+   * A drop-off between `near` and `far` from (px, py) that the roads lead to, and the way there (m). A shop
+   * or public place of a kind a package can be for (`cargo.ts`), or a well-known sight, makes it where one
+   * lies at a fitting distance; otherwise a real street. Null when none was found.
+   */
+  private dropFrom(px: number, py: number, near: number, far: number): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    const fits = (s: { x: number; y: number }) => {
+      const d = Math.hypot(s.x - px, s.y - py);
+      return d > near * 0.8 && d < far * 1.5;
+    };
+    const sights = w.sights.filter(fits);
+    // a stand-in world in the tests may have none
+    const places = (w.places ?? []).filter(fits);
+    for (let k = 0; k < 10; k++) {
+      // the first tries at a place or sight, a sight now and then where both are near
+      const toPlace = places.length > 0 && !(k === 0 && sights.length && Math.random() < 0.4);
+      const pool: Array<{ x: number; y: number }> = k >= 3 ? [] : toPlace ? places : sights;
+      const spot = pool.length ? pickOne(pool) : null;
+      // a place's package goes to the street in front of it (`PLACE_M`), a sight's may be a little further off
+      const at = spot && w.roads.nearest(spot.x, spot.y, toPlace ? PLACE_M - 5 : 160, 'traffic');
+      const place: PathState | null = at ? { line: at.line, s: at.s, dir: 1 } : w.roads.randomPlace('traffic', px, py, k < 6 ? near : 150, k < 6 ? far : 3000);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, px, py);
+      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      this.scene.remove(cand.mesh);
+    }
+    return null;
+  }
+
+  /**
+   * A job's clock, pay and the line said at pickup, by its kind and its way (m). Open jobs pay more the more
+   * one has delivered, up to the 50th delivery: after that it no longer grows. Since no job pays more than
+   * `JOB_MAX`, that shows on short ways only: a longer one is at its kind's top.
+   */
+  private terms(kind: JobKind, metres: number, pace: number): [number, number, string] {
+    const base = Math.max(50, Math.round((metres * (0.5 + (this.run.over ? Math.min(this.delivered, OPEN_JOBS_GROW) : this.run.done) * 0.03)) / 10) * 10);
+    return {
+      plain: [25 + metres / pace, base, T.flashPlain],
+      supply: [32 + metres / (pace * 0.8), Math.round((base * 1.25) / 10) * 10, T.flashSupply],
+      rush: [10 + metres / (pace * 1.3), Math.round((base * 0.9) / 10) * 10, T.flashRush],
+      clean: [28 + metres / (pace * 0.9), Math.round((base * 1.7) / 10) * 10, T.flashClean],
+    }[kind] as [number, number, string];
+  }
+
+  /**
+   * A package's drop-off, chosen as its ring is laid, and the cash it will pay (before the time left on top):
+   * as `take` would choose it from there. None for a mission's package or in a run a friend sent.
+   */
+  private plan(m: Marker): Plan | null {
+    const kind = m.kind ?? 'plain';
+    if (!this.run.over && this.set) return null;
+    if (this.run.over && m.kind && this.special && (!this.special.kinds || this.special.kinds.includes(m.kind))) return null;
+    const [near, far, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
+    const [mx, my] = this.local(m);
+    const d = this.dropFrom(mx, my, near, far);
+    if (!d) return null;
+    // put up only once the package is taken
+    this.scene.remove(d.marker.mesh);
+    const pay = this.terms(kind, d.metres, pace)[1];
+    return { to: d.marker, metres: d.metres, pay: jobCash(this.run.over ? openPay(kind, pay) : pay), in: this.world };
   }
 
   /**
@@ -3444,10 +3517,20 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null } : null,
       hint,
       target,
       delivered: this.delivered,
+      // the pay over each package's ring, high enough to clear the arrow on it, while no job is on board and the ring is in the picture
+      tags: this.job
+        ? []
+        : this.pickups.flatMap((m): Hud['tags'] => {
+            if (!m.plan) return [];
+            const [x, y] = this.local(m);
+            const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + 14, -y).project(this.camera);
+            if (Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.9 || v.z > 1) return [];
+            return [{ pay: m.plan.pay, ndcX: v.x, ndcY: v.y, colour: this.ringNow(m) }];
+          }),
       sights: this.world.sights.flatMap((s): Hud['sights'] => {
         const v = new Vector3(s.x, this.world.groundY(s.x, s.y) + 12, -s.y).project(this.camera);
         if (Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.82) return [{ name: s.name, ndcX: v.x, ndcY: v.y, metres: null }];

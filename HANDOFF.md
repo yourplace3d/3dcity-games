@@ -4,6 +4,22 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Three things taken from Svrljig Auto Theft (2 December 2026)
+
+- **Branch `claude/project-thread-nvmlsa`, a pull request, not merged.** The owner looked at Svrljig Auto Theft
+  (github.com/comanjoni/svrljig-auto-theft, MIT, a one-town game on OpenStreetMap and Sentinel-2) and chose
+  what to take: not starting in the car ("I still would leave the get in car part out"), not starting phones on low
+  quality (the game already adapts, `Game.tune`). Ideas only: no code of theirs was copied.
+- **Built:** the pay over each package's ring (the drop-off is chosen as the ring is laid, `Marker.plan`, `dropFrom`,
+  `terms` in `game.ts`); a package for a shop of a kind says what it is (`game/cargo.ts`, words in `T.places`);
+  ten minutes of play to own the first flat, with the trophy "Moved in fast" (`game/moveIn.ts`, the line `#movein`).
+  Tests: `tests/cargo.test.ts`, `tests/moveIn.test.ts`, two in `tests/rings.test.ts`; in a browser
+  `tools/takeaways-test.mjs` (stand-in map, desktop and phone, English and German) and `tools/preview-steps.mjs`.
+- **With #67 (money plan, open):** it gives `jobCash` a driving level. Once both are in, `plan()` in `game.ts`
+  should pass `this.payLevel()` too, or the pay over a ring is the level-1 amount. No lines of the two overlap.
+- **To tune from play:** `MOVE_IN_S` (600 s, a guess: a run of three and the walk to the flat), and how often a
+  drop-off is a shop rather than a sight (`dropFrom`: the first three tries, a sight 40 % of the first).
+
 ## Houses keep their colour and height at a change of square: built (30 November 2026, late)
 
 - **Branch `claude/houses-color-shape-square-ccnjms`:** steps 1 to 4 of the plan below, one commit each, with the

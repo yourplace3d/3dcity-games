@@ -8,7 +8,8 @@ import { linkHome, packChallenge, readChallenge, type Challenge } from './challe
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
 import { loadHomes, type Home } from './game/homes';
-import { loadReno, type Reno } from './game/renovation';
+import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
+import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
 import { wireCloud } from './cloudUi';
@@ -361,12 +362,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
       game.onSave = () => save();
       // a station's job: a card, and the player takes it or not
-      game.onOffer = (kind, special, answer) => {
+      game.onOffer = (kind, special, answer, pay) => {
         const job = JOB_CARDS[kind as keyof typeof JOB_CARDS];
         if (!job) return answer(true);
         missionCard(
           job.title,
-          `${special ? `${special}. ${job.rule}` : job.text} ${T.jobOnly}`,
+          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}`,
           T.takeJob,
           T.notNow,
           answer,
@@ -506,6 +507,36 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             // from the home town: the first home's place
             fromHome: mine.homes[0] ? trophies.furthest(mine.homes[0].lat, mine.homes[0].lon) : 0,
           });
+        });
+      }
+      // the first flat against the clock (`game/moveIn.ts`): ten minutes of play, shown under the cash
+      {
+        const g = game;
+        let m = loadMoveIn();
+        let keep = 0;
+        g.ticks.push((dt) => {
+          const el = $('movein');
+          if (!homes || m.end) {
+            el.hidden = true;
+            return;
+          }
+          // only in a city of the story, and only while it is played
+          if (!playing || menuOpen || mapOpen || storyQuiet()) return;
+          const [next, step] = stepMoveIn(m, dt, homes.mine().homes.length);
+          m = next;
+          keep -= dt;
+          if (step !== 'on' || keep <= 0) {
+            keep = 2;
+            storeMoveIn(m);
+          }
+          if (step === 'made') {
+            trophies.give(['movein']);
+            toast(T.moveInMade(fmtTime(m.s)), 'good');
+          } else if (step === 'missed') toast(T.moveInMissed, 'info');
+          el.hidden = step !== 'on';
+          if (step !== 'on') return;
+          const clock = fmtTime(moveInLeft(m));
+          put('movein', g.cash >= FIXER_MIN ? T.moveInReady(clock) : T.moveInLine(clock, fmtMoney(g.cash), fmtMoney(FIXER_MIN)));
         });
       }
       addonHost({ game, toast, api: 2 });
@@ -1364,7 +1395,8 @@ function paint(h: Hud): void {
     if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
     else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
     else {
-      const what = { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
+      // a package for a place says what it is ("Flour"); a station's job keeps the name of its kind
+      const what = h.job.kind === 'plain' && h.job.cargo ? h.job.cargo : { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
       // the money on the line is the cash the job pays, which stops at a job's most: in a run a delivery
       // can be worth more to the score, and the line at the door says both
       put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay))}</b>`);
@@ -1387,6 +1419,20 @@ function paint(h: Hud): void {
     if (el.textContent !== text) el.textContent = text;
     el.classList.toggle('far', s.metres !== null);
     el.style.transform = `translate(${((s.ndcX + 1) / 2) * innerWidth}px, ${((1 - s.ndcY) / 2) * innerHeight}px) translate(-50%, ${s.metres === null ? -100 : -50}%)`;
+  }
+
+  // the pay over each package's ring (Svrljig Auto Theft has it over each job, 2 December 2026)
+  const tags = $('tags');
+  while (tags.children.length < h.tags.length) tags.append(document.createElement('div'));
+  for (let i = 0; i < tags.children.length; i++) {
+    const el = tags.children[i] as HTMLElement;
+    const t = h.tags[i];
+    el.hidden = !t;
+    if (!t) continue;
+    const text = fmtMoney(t.pay);
+    if (el.textContent !== text) el.textContent = text;
+    el.style.borderColor = t.colour;
+    el.style.transform = `translate(${((t.ndcX + 1) / 2) * innerWidth}px, ${((1 - t.ndcY) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 
   // the arrow: on the ring while it's in view, else at the edge of the screen pointing to it

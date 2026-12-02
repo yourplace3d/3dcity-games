@@ -12,9 +12,9 @@ const fresh = (): Trophies => {
 
 describe('the trophies there are', () => {
   it('thirty, each once, each with a name, a way to earn it and a sign', () => {
-    expect(ALL).toHaveLength(30);
-    expect(new Set(ALL.map((t) => t.id)).size).toBe(30);
-    expect(new Set(ALL.map((t) => t.name)).size).toBe(30);
+    expect(ALL).toHaveLength(31);
+    expect(new Set(ALL.map((t) => t.id)).size).toBe(31);
+    expect(new Set(ALL.map((t) => t.name)).size).toBe(31);
     // "Not a dent" is the garage's car delivery, not a supply run
     expect(ALL.find((t) => t.name === 'Not a dent')?.how).toBe('Deliver a car for a garage: not a dent on the way');
     for (const t of ALL) {

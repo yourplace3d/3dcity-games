@@ -323,7 +323,7 @@ the streets, buildings, water and hills come from the same map squares as
   On a touch screen, which has no handbrake, holding the brake in a hard turn at speed slides the car. Every
   number is one line in `src/game/skill.ts`, to tune from play. Also new: tyre marks while sliding, a burst
   and the pay floating up at each delivery, a slow moment after a run's last, and a camera that can turn with
-  the car (keys only, off by default: `C`, kept as `3da-turnview`).
+  the car (off by default: `C` or the menu, kept as `3da-turnview`, and on a touch screen apart as `3da-turnview-touch`).
 - The map loads one 1.5 km square at a time on a fixed grid, and the next square loads as you near the
   edge, so you can keep driving.
 

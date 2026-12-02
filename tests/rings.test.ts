@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Group, Mesh, type MeshBasicMaterial } from 'three';
 import { Game } from '../src/game/game';
-import { RING } from '../src/game/services';
+import { jobCash, RING } from '../src/game/services';
 import { RoadNet } from '../src/game/roads';
 import { World } from '../src/game/world';
 
@@ -149,5 +149,37 @@ describe('the rings in the game', () => {
     inside.clock = Math.PI / 2 / 7;
     inside.placeMarkers();
     expect(colourOf(ring.mesh)).toBe(RING.supply);
+  });
+  it('a package knows its drop-off and the cash it pays as it is laid, and taking it keeps both', async () => {
+    const { g, inside } = await playing();
+    g.newRun();
+    for (let i = 0; i < 20 && !inside.pickups.length; i++) inside.jobs(0.1);
+    const m = inside.pickups[0] as unknown as { at: { lon: number; lat: number }; plan: { to: unknown; pay: number } | null };
+    expect(m.plan).toBeTruthy();
+    expect(m.plan!.pay).toBeGreaterThanOrEqual(50);
+    // the drop-off's ring is put up only once the package is on board
+    expect(g.scene.children).not.toContain((m.plan!.to as { mesh: Group }).mesh);
+    g.me.x = m.at.lon;
+    g.me.y = m.at.lat;
+    inside.jobs(0.1);
+    expect(g.job?.to).toBe(m.plan!.to);
+    expect(jobCash(g.job!.pay, g.payLevel())).toBe(m.plan!.pay);
+    expect(g.scene.children).toContain(g.job!.to.mesh);
+  });
+
+  it('a package to a shop of a kind is what such a shop waits for, on its line and as it is taken', async () => {
+    const { g, inside } = await playing();
+    // a bakery every 40 m along the street: wherever the drop-off is, it is in front of one
+    (g.world as unknown as { places: unknown[] }).places = Array.from({ length: 31 }, (_, i) => ({ kind: 'bakery', x: -600 + i * 40, y: 8 }));
+    const said: string[] = [];
+    g.onToast = (t: string) => void said.push(t);
+    g.newRun();
+    for (let i = 0; i < 20 && !inside.pickups.length; i++) inside.jobs(0.1);
+    const m = inside.pickups[0] as unknown as { at: { lon: number; lat: number } };
+    g.me.x = m.at.lon;
+    g.me.y = m.at.lat;
+    inside.jobs(0.1);
+    expect(['Flour', 'Yeast', 'Butter']).toContain(g.hud().job?.cargo);
+    expect(said.some((t) => / for the bakery on board/.test(t))).toBe(true);
   });
 });

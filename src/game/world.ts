@@ -32,6 +32,7 @@ import { kerbSpot, stopShapes, type StopSign, type StopSpot } from './stopShapes
 import { addWindows, styleWindows, windowsOn } from './windows';
 import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
 import { carvePassagesInSteps, keepPassages, Roofs } from './passages';
+import { readPlaces, type CargoPlace } from './cargo';
 import { inventServices, PointGrid, readBanks, readFood, readGarages, readReserved, readServices, serviceIcon, type Bank, type FoodPlace, type GaragePlace, type Service } from './services';
 
 export const AREA_SIZE_M = 1500;
@@ -359,6 +360,9 @@ export class World {
   /** restaurants and supermarkets, real and made up, where a party's food comes from: not drawn here; a party run puts up its own */
   readonly food: FoodPlace[] = [];
 
+  /** shops and public places of the kinds a package can be for (`cargo.ts`): not drawn, and never named */
+  readonly places: CargoPlace[] = [];
+
   /** the buildings that are walls here: outline in metres from the middle of the square, and height */
   buildings: Array<{ poly: Polygon; height: number; id?: string }> = [];
 
@@ -568,6 +572,7 @@ export class World {
     }
     // restaurants and supermarkets for the parties: of several within 60 m only the first is kept, and one is
     // made up where the map has none near (a made-up one is a restaurant)
+    world.places.push(...readPlaces(tiles, world.proj, reach));
     const realFood = readFood(tiles, world.proj, 1e9);
     const madeUp = inventServices(realFood.map((f) => ({ ...f, kind: 'food' as const })), world.proj, reach, roads, ['food']).map((f): FoodPlace => ({ ...f, food: 'restaurant' }));
     const foodKept = new PointGrid<FoodPlace>(60);

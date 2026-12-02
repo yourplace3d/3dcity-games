@@ -4,6 +4,7 @@
  */
 
 import type { KeptKind } from '../game/garage';
+import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
 import type { Case, Kind, Texts } from './en';
 
@@ -319,6 +320,31 @@ export const de: Texts = {
   noDropOff: 'Von hier gibt es kein Ziel für diesen Auftrag: versuch eine andere Wache',
   noRoadHome: 'Von hier führt keine Straße zu deinem Haus: Das hier ist ein gewöhnlicher Auftrag',
   flashPlain: 'Paket an Bord: Bring es zum gelben Ring',
+  flashCargo: (line: string) => `${line} an Bord: Bring es zum gelben Ring`,
+  cargoLine: (what: string, to: string) => `${what} ${to}`,
+  places: {
+    pharmacy: { to: 'für die Apotheke', cargo: ['Medikamente', 'Verbandszeug', 'Hustensaft'] },
+    bakery: { to: 'für die Bäckerei', cargo: ['Mehl', 'Hefe', 'Butter'] },
+    cafe: { to: 'für das Café', cargo: ['Kaffeebohnen', 'Milch', 'Pappbecher'] },
+    restaurant: { to: 'für das Restaurant', cargo: ['Gemüse', 'Speiseöl', 'Gewürze'] },
+    bar: { to: 'für die Kneipe', cargo: ['Bierkisten', 'Eis', 'Zitronen'] },
+    supermarket: { to: 'für den Laden', cargo: ['Eier', 'Obst', 'Mineralwasser'] },
+    florist: { to: 'für den Blumenladen', cargo: ['Blumen', 'Setzlinge', 'Blumentöpfe'] },
+    hardware: { to: 'für den Baumarkt', cargo: ['Farbe', 'Schrauben', 'Zement'] },
+    school: { to: 'für die Schule', cargo: ['Schulhefte', 'Fußbälle', 'Kreide'] },
+    clinic: { to: 'für die Klinik', cargo: ['Medikamente', 'Laborproben', 'Decken'] },
+    dentist: { to: 'für die Zahnarztpraxis', cargo: ['Zahnprothesen', 'Zahnbürsten'] },
+    butcher: { to: 'für die Metzgerei', cargo: ['Ein halbes Schwein', 'Wurstdärme'] },
+    books: { to: 'für die Buchhandlung', cargo: ['Bücher', 'Zeitungen'] },
+    hairdresser: { to: 'für den Friseur', cargo: ['Shampoo', 'Handtücher'] },
+    post: { to: 'für die Post', cargo: ['Pakete', 'Briefe'] },
+    bikes: { to: 'für den Fahrradladen', cargo: ['Fahrradreifen', 'Ein Fahrrad'] },
+  } as Record<PlaceKind, { to: string; cargo: string[] }>,
+  offerPays: (pay: string) => `Bringt <b>${pay}</b>, mehr für übrige Zeit.`,
+  moveInLine: (clock: string, have: string, need: string) => `Eigene Wohnung in <b class="time">${clock}</b> · ${have} von ${need}`,
+  moveInReady: (clock: string) => `Eigene Wohnung in <b class="time">${clock}</b> · das Geld hast du`,
+  moveInMade: (time: string) => `Deine eigene Wohnung, in ${time}!`,
+  moveInMissed: 'Die zehn Minuten sind um. Die Wohnung wartet trotzdem auf dich.',
   flashSupply: 'Versorgungsfahrt: schwere Ladung, bergauf langsam und langer Bremsweg. Mehr Lohn ohne neue Delle am Auto',
   flashRush: 'Eilauftrag: knappe Zeit, und jede übrige Sekunde zählt dreifach',
   flashClean: 'Saubere Fahrt: gut bezahlt, aber brichst du unterwegs ein Gesetz, ist der Auftrag weg',
@@ -969,5 +995,6 @@ export const de: Texts = {
     equator: ['Über den Äquator', 'Spiel an einem Ort nördlich des Äquators und an einem südlich davon'],
     guessed: ['Stadt erraten', 'Errate eine Stadt richtig bei Wo bin ich?'],
     sight: ['Auf den ersten Blick', 'Hol 800 Punkte oder mehr bei Wo bin ich?'],
+    movein: ['Schnell eingezogen', 'Kauf deine erste Wohnung in den ersten 10 Minuten Spielzeit'],
   },
 };

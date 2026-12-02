@@ -5,6 +5,7 @@
  */
 
 import type { KeptKind } from '../game/garage';
+import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
 import type { TrophyId } from '../trophies';
 
@@ -297,6 +298,35 @@ export const en = {
   noDropOff: 'No drop-off for this job from here: try another station',
   noRoadHome: 'No road from here to your building: this one is an ordinary job',
   flashPlain: 'Package on board: get it to the yellow ring',
+  /** a package for a place of a kind (`game/cargo.ts`): "Flour for the bakery" */
+  flashCargo: (line: string) => `${line} on board: get it to the yellow ring`,
+  cargoLine: (what: string, to: string) => `${what} for ${to}`,
+  /** what each kind of place waits for, and how it is named after "for" */
+  places: {
+    pharmacy: { to: 'the pharmacy', cargo: ['Medicine', 'Bandages', 'Cough syrup'] },
+    bakery: { to: 'the bakery', cargo: ['Flour', 'Yeast', 'Butter'] },
+    cafe: { to: 'the café', cargo: ['Coffee beans', 'Milk', 'Paper cups'] },
+    restaurant: { to: 'the restaurant', cargo: ['Vegetables', 'Cooking oil', 'Spices'] },
+    bar: { to: 'the bar', cargo: ['Beer crates', 'Ice', 'Lemons'] },
+    supermarket: { to: 'the shop', cargo: ['Eggs', 'Fruit', 'Bottled water'] },
+    florist: { to: 'the florist', cargo: ['Flowers', 'Seedlings', 'Flower pots'] },
+    hardware: { to: 'the hardware store', cargo: ['Paint', 'Screws', 'Cement'] },
+    school: { to: 'the school', cargo: ['Exercise books', 'Footballs', 'Chalk'] },
+    clinic: { to: 'the clinic', cargo: ['Medicine', 'Test samples', 'Blankets'] },
+    dentist: { to: 'the dentist', cargo: ['Dentures', 'Toothbrushes'] },
+    butcher: { to: 'the butcher', cargo: ['Half a pig', 'Sausage skins'] },
+    books: { to: 'the bookshop', cargo: ['Books', 'Newspapers'] },
+    hairdresser: { to: 'the hairdresser', cargo: ['Shampoo', 'Towels'] },
+    post: { to: 'the post office', cargo: ['Parcels', 'Letters'] },
+    bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
+  } as Record<PlaceKind, { to: string; cargo: string[] }>,
+  /** a station's card: what the job pays, before the time left on top */
+  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
+  moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
+  moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,
+  moveInMade: (time: string) => `Your own flat, in ${time}!`,
+  moveInMissed: 'The ten minutes are up. The flat still waits for you.',
   flashSupply: 'Supply run: a heavy load, slow uphill and slow to stop. More pay for a car without a new dent',
   flashRush: 'Rush job: a short clock, and every second left over pays three times',
   flashClean: 'Clean run: pays well, but break the law on the way and the job is gone',
@@ -963,6 +993,7 @@ export const en = {
     equator: ['Across the equator', 'Play a place north of the equator and one south of it'],
     guessed: ['City guessed', 'Guess a city right in Where am I?'],
     sight: ['At first sight', 'Make 800 points or more in Where am I?'],
+    movein: ['Moved in fast', 'Buy your first flat within 10 minutes of play'],
   } as Record<TrophyId, [string, string]>,
 };
 

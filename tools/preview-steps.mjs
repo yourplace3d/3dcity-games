@@ -3,41 +3,52 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: the camera on a touch screen (2 December). A turned view chosen with keys no longer carries over to
-// the touch screen; the touch screen has its own switch in the ☰ menu. Pictures: north up, then turning
-// with the car after the stick is held to one side, each by the nearest fuel, fire or police sign.
-
-const deg = (r) => Math.round(((r * 180) / Math.PI + 360) % 360);
+// Now: what was taken from Svrljig Auto Theft (2 December 2026). The first flat's clock under the cash, the
+// pay over each package's ring, and a package for a shop of a kind ("Flour for the bakery") on real map tiles.
 
 export default async function steps(page, { size, out, note }) {
-  const shot = (what) => page.screenshot({ path: `${out}/${size}-camera-${what}.png`, timeout: 90000 });
-  // a turned view chosen on a computer, brought here by saving online
-  await page.evaluate(() => localStorage.setItem('3da-turnview', '1'));
-  await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })));
-  const place = () => page.evaluate(() => {
+  const shot = (what) => page.screenshot({ path: `${out}/${size}-svrljig-${what}.png`, timeout: 90000 });
+  if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
+  await page.evaluate(() => {
     const g = window.game;
-    if (!g.car) {
-      const c = g.cars.filter((c) => (c.driver === 'none' || c.driver === 'ai') && ['sedan', 'sport', 'van'].includes(c.kind))
-        .sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
-      g.seat(c);
-    }
-    const s = [...g.world.services].sort((a, b) => Math.hypot(a.x - g.car.x, a.y - g.car.y) - Math.hypot(b.x - g.car.x, b.y - g.car.y))[0];
-    if (s) Object.assign(g.car, { x: s.x - 12, y: s.y - 8 });
-    Object.assign(g.car, { th: 0.5, vx: 0, vy: 0 });
-    for (let i = 0; i < 250; i++) g.update(0.02, { moveX: 0, moveY: 0, stick: false, throttle: 0, steer: 0, brake: false, handbrake: false });
-    return { sign: s?.kind ?? 'none', turnView: g.turnView, up: g.yaw };
+    const c = g.cars.filter((c) => c.driver === 'none' || c.driver === 'ai').sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
+    if (c) g.seat(c);
   });
-  const a = await place();
+  await page.waitForFunction(() => window.game.pickups.length >= 1, null, { timeout: 30000 }).catch(() => {});
+  note(`shops of a kind in this square: ${await page.evaluate(() => window.game.world.places.length)}`);
+  note(`clock: ${await page.textContent('#movein')}`);
+  note(`packages and their pay: ${JSON.stringify(await page.evaluate(() => window.game.pickups.map((m) => m.plan?.pay ?? null)))}`);
+  // a little way short of the nearest package, so its ring and pay are in the picture
+  const near = () => page.evaluate((off) => {
+    const g = window.game;
+    const ms = g.pickups.slice().sort((a, b) => {
+      const [ax, ay] = g.world.proj.toLocal(a.at.lon, a.at.lat);
+      const [bx, by] = g.world.proj.toLocal(b.at.lon, b.at.lat);
+      return Math.hypot(ax - g.car.x, ay - g.car.y) - Math.hypot(bx - g.car.x, by - g.car.y);
+    });
+    const m = ms[0];
+    if (!m) return null;
+    const [x, y] = g.world.proj.toLocal(m.at.lon, m.at.lat);
+    Object.assign(g.car, { x: x - off, y, vx: 0, vy: 0 });
+    return m.plan?.pay ?? null;
+  }, 12);
+  note(`near a package paying ${await near()}`);
   await page.waitForTimeout(2500);
-  note(`north up: kept turn view from keys ignored = ${!a.turnView}, up ${deg(a.up)}° (90 is north), by ${a.sign}`);
-  await shot('1-north-up');
-  await page.tap('#btn-menu');
-  await page.tap('#btn-camera');
-  note(`the switch on the touch screen: ${await page.textContent('#btn-camera')}`);
-  await shot('2-switch');
-  await page.tap('#btn-continue');
-  const b = await place();
-  await page.waitForTimeout(2500);
-  note(`turning: up ${deg(b.up)}° (the car's nose at 29°), by ${b.sign}`);
-  await shot('3-turning');
+  note(`pay over rings: ${JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#tags div')].filter((d) => !d.hidden).map((d) => d.textContent)))}`);
+  await shot('1-pay');
+  // through it: the job line says what the package is where it goes to a shop
+  await page.evaluate(() => {
+    const g = window.game;
+    const m = g.pickups.slice().sort((a, b) => {
+      const [ax, ay] = g.world.proj.toLocal(a.at.lon, a.at.lat);
+      const [bx, by] = g.world.proj.toLocal(b.at.lon, b.at.lat);
+      return Math.hypot(ax - g.car.x, ay - g.car.y) - Math.hypot(bx - g.car.x, by - g.car.y);
+    })[0];
+    if (!m) return;
+    const [x, y] = g.world.proj.toLocal(m.at.lon, m.at.lat);
+    Object.assign(g.car, { x, y, vx: 0, vy: 0 });
+  });
+  await page.waitForTimeout(1200);
+  note(`on board: ${await page.textContent('#job')} · said: ${await page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '))}`);
+  await shot('2-on-board');
 }

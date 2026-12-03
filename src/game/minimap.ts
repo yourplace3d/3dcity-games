@@ -235,6 +235,11 @@ export class Minimap {
       const [sx, sy] = pinned(view.drop[0], view.drop[1]);
       dot(sx, sy, 5.5, '#ffd400', '#2a2400');
     }
+    // the player's drivers at work: a small dot in their car's paint, ringed white
+    for (const s of view.staff ?? []) {
+      const [sx, sy, far] = pinned(s.at[0], s.at[1]);
+      if (!far) dot(sx, sy, 3.5, s.colour, '#fff');
+    }
     if (view.cops.length && Math.floor(performance.now() / 300) % 2 === 0) {
       for (const [x, y] of view.cops) {
         const [sx, sy, far] = pinned(x, y);

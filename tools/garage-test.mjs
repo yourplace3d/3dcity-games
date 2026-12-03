@@ -3,7 +3,7 @@
 // car is handed over; "Not now" and its warning; bought from its panel, and the one garage of
 // its city; a car driven up is parked and kept; three spots, and the fourth car finds none; a kept car taken
 // out, left somewhere and taken out again; one sold, which frees its spot; all of it still there after the
-// page is loaded again; the day's fee, taken, and the cars kept in while it is not paid; and another city
+// page is loaded again; no day's fee for now (it was $100 a car); and another city
 // with a garage of its own to buy. The player is moved by hand: the test browser runs too slowly to drive.
 // Needs Playwright (see tools/ui-test.mjs). SHOTS=<folder> keeps screenshots.
 // node tools/garage-test.mjs
@@ -117,7 +117,7 @@ try {
   assert.deepEqual(await owned(), []);
   await driveUp();
   let p = await panel(0);
-  const FOR_SALE = 'A repair and paint shop with room for three cars of yours. $5,000, then $100 a day for each car kept.';
+  const FOR_SALE = 'A repair and paint shop with room for three cars of yours. $5,000.';
   assert.deepEqual(p.lines, [FOR_SALE, 'Not for sale yet. Bring a customer’s car back here first.']);
   assert.deepEqual(p.buttons, ['Find a customer’s car'], 'nothing to buy yet and nothing to park: the job that leads to it');
   assert.equal(p.job, false, 'its own job is for its owner');
@@ -232,7 +232,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('#toasts > *')].some((e) => e.textContent.startsWith('Parked.')), null, { timeout: 60000 });
   // on foot: what is kept, and nothing to park
   p = await panel(1);
-  assert.deepEqual(p.lines, ['Your cars here: 1 of 3 spots taken. Each costs $100 a day.', 'A kept car is never lost: left anywhere, or wrecked, it is here again.']);
+  assert.deepEqual(p.lines, ['Your cars here: 1 of 3 spots taken.', 'A kept car is never lost: left anywhere, or wrecked, it is here again.']);
   assert.deepEqual(p.buttons, []);
   assert.deepEqual(p.rows, [`${Word(first.kind)}: Take it | Sell ${money(price(first.kind))}`]);
 
@@ -250,7 +250,7 @@ try {
   const fourth = await driveUp();
   await page.waitForFunction(() => document.querySelector('#forsale > button:not(.care)')?.disabled === true);
   p = await panel(3);
-  assert.deepEqual(p.lines[0], 'Your cars here: 3 of 3 spots taken. Each costs $100 a day.');
+  assert.deepEqual(p.lines[0], 'Your cars here: 3 of 3 spots taken.');
   assert.deepEqual(p.buttons, ['Full: sell a car to make room (off)']);
   assert.equal(p.rows.length, 3);
   await shot('03-full', page.locator('#forsale'));
@@ -351,38 +351,24 @@ try {
     Object.assign(game.me, { x: garage.spots[window.at].rx, y: garage.spots[window.at].ry, vx: 0, vy: 0 });
   });
   p = await panel(3);
-  assert.equal(p.lines[0], 'Your cars here: 3 of 3 spots taken. Each costs $100 a day.');
+  assert.equal(p.lines[0], 'Your cars here: 3 of 3 spots taken.');
   assert.deepEqual(p.buttons, []);
   assert.deepEqual(p.rows.map((r) => r.split(':')[0]), [Word(second.kind), Word(third.kind), Word(fifth.kind)]);
   assert.equal(await page.evaluate(() => garage.spots.length), 1, 'still the one garage of the city');
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('#forsale .kept button:not(.sell)')].every((b) => !b.disabled)), true, 'parked today: nothing to pay today');
 
-  console.log('The next day: $100 for each car, and until it is paid the cars stay in');
-  // as if the cars had been parked yesterday and nothing paid since, with too little money for the three
-  const before = await page.evaluate(() => {
+  console.log('The next day: no fee for now (the owner, 3 December 2026), so the cars can be taken out at once');
+  // as if the cars had been parked yesterday and nothing paid since, with little money
+  await page.evaluate(() => {
     game.cash = 120;
     garage.garage = { ...garage.garage, owned: garage.garage.owned.map((o) => ({ ...o, paid: '' })), cars: garage.garage.cars.map((c) => ({ ...c, at: c.at - 86400000 })) };
     garage.shown = '';
-    return window.homes?.budget() ?? game.cash;
   });
-  await page.waitForFunction(() => !!document.querySelector('#forsale > p.due'));
-  p = await panel(3);
-  assert.equal(p.lines[1], 'Today’s fee is $300 ($100 a car). Your cars stay in until it is paid.');
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('#forsale .kept button:not(.sell)')].every((b) => b.disabled)), true, 'no car is taken out');
-  await said('Your garage: today’s fee is $300.');
-  await page.locator('#forsale .kept').nth(0).getByText('Take it').click({ force: true });
-  assert.equal(await page.evaluate(() => game.car), null, 'a press on the button that is off takes nothing out');
-  assert.equal((await kept()).length, 3, 'unpaid, the cars are all still there');
-  assert.ok(before < 300, `too little to pay with: ${before}`);
-  await shot('05b-fee-due', page.locator('#forsale'));
-  // with the money for it, the fee is taken, once, and the cars can be taken out
-  await page.evaluate(() => (game.cash = 1000));
-  await said('Your garage: $300 for 3 cars today.');
-  await page.waitForFunction(() => !document.querySelector('#forsale > p.due'));
-  assert.equal(await page.evaluate(() => game.cash), 700);
-  assert.equal((await owned())[0].paid, ymd);
   await page.waitForTimeout(3000);
-  assert.equal(await page.evaluate(() => game.cash), 700, 'taken once for the day');
+  p = await panel(3);
+  assert.equal(await page.evaluate(() => !!document.querySelector('#forsale > p.due')), false, 'nothing due');
+  assert.equal(await page.evaluate(() => game.cash), 120, 'nothing taken');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('#forsale .kept button:not(.sell)')].every((b) => !b.disabled)), true, 'every car can be taken out');
   // on foot, a car taken out: in it at once
   await page.locator('#forsale .kept').nth(0).getByText('Take it').click();
   assert.equal(await page.evaluate(() => game.car?.driver), 'player');
@@ -422,13 +408,12 @@ try {
   assert.equal(cars[3].kind, munich.kind);
   assert.equal(new Set(cars.map((c) => `${c.lat},${c.lon}`)).size, 2, 'two cities');
   p = await panel(1);
-  assert.equal(p.lines[0], 'Your cars here: 1 of 3 spots taken. Each costs $100 a day.');
+  assert.equal(p.lines[0], 'Your cars here: 1 of 3 spots taken.');
 
   console.log('A police car is not sold, only given up; a bus is sold once it has new paint');
   await page.goto(base);
   await page.evaluate(() => {
-    // nothing to pay the day's fee with on arrival: it is paid at the garage, further down
-    localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 0, delivered: 40 }));
+        localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 0, delivered: 40 }));
     localStorage.setItem(
       '3da-garage',
       // kept as before garages were bought: the garage those cars stand in is the player's, for nothing
@@ -441,10 +426,10 @@ try {
     const [px, py] = game.pos();
     window.at = garage.spots.map((s, i) => [i, s.line < 0 ? Infinity : Math.hypot(s.rx - px, s.ry - py)]).sort((a, b) => a[1] - b[1])[0][0];
     Object.assign(game.me, { x: garage.spots[window.at].rx, y: garage.spots[window.at].ry, vx: 0, vy: 0 });
-    // today's fee for the two is paid from this
-    game.cash = 700;
+    // no fee for now: the cash stays as it is
+    game.cash = 500;
   });
-  await said('Your garage: $200 for 2 cars today.');
+  await page.waitForTimeout(3000);
   assert.equal(await page.evaluate(() => game.cash), 500);
   assert.equal((await owned()).length, 1, 'the garage of the cars kept before is the player’s');
   // someone on foot in the road is pushed about by traffic: back to the garage, and the panel as it is now

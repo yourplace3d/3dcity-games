@@ -4,6 +4,39 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Staff, step 1: chapter 11 and hired drivers (3 December 2026)
+
+- **Branch `claude/project-thread-to4gis`, a pull request, not merged, nothing live.** The plan, with the owner's
+  answers: the Claude Doc "Plan: hired drivers and house staff". The owner's favourite part: "drive it first
+  yourself one time": a driver only works a route the player has delivered.
+- **Built:** `game/staff.ts` (rules, kept under `3da-staff`): the last 10 deliveries in the home town are routes
+  (the `delivered` event now carries `route`: from, to, the job's own pay). At the player's garage in the home
+  town a kept car (not a police car) can be given to a tenant of one of their homes (one per home,
+  `HomesUi.staffPeople`), on one of those routes. The car is "out with" them: no "Take it", no sale, no fee
+  (`feeDue`'s `working`), "Bring back" frees it. Pay comes once a day with the rent (`HomesUi.payRent` asks
+  `GarageUi.payStaff`): each trip the route's pay less a 40 % wage, a van or bus two trips, at most $600 a day
+  in all; a driver hired today brings from tomorrow; a driver whose car was sold is let go.
+  Chapter 11 "Your first hire" (`BUILT` 11): a tenant writes as it opens; its goal goes car, route, then a car
+  given; done when a driver is hired. The pump's car-find comes round again after chapter 10 as before
+  (`FIND_AGAIN_AFTER`), not only after the new last chapter.
+- **Tests:** `tests/staff.test.ts`, chapter 11 in `tests/story.test.ts`, the story's end in `tests/storyUi.test.ts`;
+  in a browser `tools/staff-test.mjs` (stand-in map; `STAND_IN=0` for real tiles).
+- **Answered:** when drivers pay: "both" (the owner, 3 December, evening). **Asked, not answered:** whether to
+  drop the $100 garage fee altogether (the owner: "maybe ...
+  obsolete" with payroll). Numbers to tune: `WAGE` 0.4, `DAY_MAX` 600, two trips for a van or bus.
+- **Step 2, built the same evening (the owner chose "both" for when drivers pay):** `src/crewUi.ts`. In the
+  home town, a driver whose whole route lies in the part of town being played drives it in the kept car's
+  paint (`Driver` 'staff': steered by `Game.pilotTo`, cannot be taken), out and back, with a dot on the little
+  map (`mapView().staff`). Each arrival at the drop-off pays the trip at once (`GarageUi.trip`, `tripDone`),
+  "Julia delivered: +$140". Trips and the day's pay on return share one cap of $600 a day (`Staff.earned`).
+  A car stuck 12 s is put a little further along. Untried on real tiles: how well the cars take real corners.
+- **Also fixed:** the job offer's card showed "Bringt <b>392 $</b>" (`offerPays` had tags; the card is text).
+- **The garage fee is out for now** (the owner, 3 December 2026, evening: "100$ per car take it out for now"):
+  `FEE` is 0, so nothing is due and the texts leave the fee out; the rules stay (`feeDue` takes a fee, tested
+  with the $100 it was), so setting `FEE` again brings it back. `tools/garage-test.mjs` follows (not run here:
+  it needs real tiles).
+- **Next:** step 3, caretakers.
+
 ## Three things taken from Svrljig Auto Theft (2 December 2026)
 
 - **Branch `claude/project-thread-nvmlsa`, a pull request, not merged.** The owner looked at Svrljig Auto Theft

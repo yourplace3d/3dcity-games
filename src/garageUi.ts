@@ -31,15 +31,19 @@
 
 import { Color } from 'three';
 import { SPECS, type Car } from './game/cars';
-import type { Game } from './game/game';
-import { buy, buyGarage, canKeep, carsOf, delivered, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
+import { MAX_CASH, type Game } from './game/game';
+import { buy, buyGarage, canKeep, CITY_KM, carsOf, delivered, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
 import type { LngLat } from './geo/projection';
 import { dayOf } from './game/homes';
-import { serviceIcon } from './game/services';
+import { serviceIcon, type JobKind } from './game/services';
 import { careCar, careLevel, carePay, careWay, isSpecial, special, type SpecialId } from './game/specials';
+import { canDrive, driverDay, driverOf, hire, loadStaff, noteRoute, payDay, release, tripDone, routeKm, routesNear, storeStaff, type At, type Route, type Staff } from './game/staff';
 import type { World } from './game/world';
-import { money, T } from './i18n';
+import { metres, money, T } from './i18n';
+import { kmBetween } from './game/bank';
 
+/** the day's fee for each car, in words: '' while there is none (`FEE`) */
+const feeText = (): string => (FEE > 0 ? money(FEE) : '');
 /** how near its spot on the road, or its symbol, one has to stop for a garage's panel (m): as at a bank */
 const ROAD_M = 9;
 const NEAR_M = 14;
@@ -80,6 +84,12 @@ export interface GarageHost {
    * at `at`
    */
   job?: { open: () => boolean; start: (at: LngLat) => boolean };
+  /** the home town: the first home's place; drivers work there, for now (`staff.ts`) */
+  homeTown?: () => At | null;
+  /** who can be hired: one person from each home of the player's in the home town, by `homeKey` */
+  people?: () => Array<{ home: string; name: string }>;
+  /** a driver was hired: for the story */
+  hired?: () => void;
 }
 
 interface Spot {
@@ -99,6 +109,10 @@ interface Spot {
 export class GarageUi {
   private readonly panel = document.getElementById('forsale')!;
   private garage: Garage = loadGarage();
+  /** the drivers, and the routes the player has driven (`staff.ts`) */
+  private staff: Staff = loadStaff();
+  /** the kept car whose "Driver" has been pressed: the routes to pick from are shown under it */
+  private picking = 0;
   private world: World | null = null;
   private spots: Spot[] = [];
   /** kept cars taken out on this page, each with the car that stands for it in the world */
@@ -131,6 +145,8 @@ export class GarageUi {
     // the car found for the pump is handed over at a garage: one that is not the player's is offered there
     host.game.events.push((e) => {
       if (e.kind === 'found') this.foundHere();
+      // a delivery in the home town: a route a driver can work
+      if (e.kind === 'delivered' && e.route && !host.quiet?.()) this.noteRoute(e.route, e.job);
     });
   }
 
@@ -230,7 +246,7 @@ export class GarageUi {
    */
   private settle(own: Own): void {
     const now = Date.now();
-    const due = feeDue(this.garage, own, now);
+    const due = feeDue(this.garage, own, now, this.working);
     if (!due) return;
     if (this.budget() >= due && this.spend(due)) {
       this.keep(payFee(this.garage, own, now));
@@ -282,7 +298,7 @@ export class GarageUi {
     const can = have >= GARAGE_PRICE;
     card(
       T.garageOfferTitle,
-      T.garageOfferText(money(GARAGE_PRICE), money(FEE), can ? null : money(have)),
+      T.garageOfferText(money(GARAGE_PRICE), feeText(), can ? null : money(have)),
       can ? T.garageOfferYes(money(GARAGE_PRICE)) : T.garageOfferOk,
       can ? T.notNow : '',
       (yes) => {
@@ -368,10 +384,10 @@ export class GarageUi {
     // as it is now: a fee just paid has put a new day on it
     const mine = ownAt(this.garage, spot.lat, spot.lon) ?? own;
     const cars = carsOf(this.garage, mine);
-    const due = feeDue(this.garage, mine, Date.now());
+    const due = feeDue(this.garage, mine, Date.now(), this.working);
     const car = game.car;
     // what the panel says depends on: the car driven up, the cars kept, the day's fee, a press on "Sell", and whether a bus's paint can be paid
-    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${!!this.host.job?.open()} ${game.run.over} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')}`;
+    const shown = `garage ${this.spots.indexOf(spot)} ${car ? `${car.kind}${car.colour}${car.look}` : 'foot'} ${this.mine()} ${cars.map((c) => `${c.id}${c.painted ? 'p' : ''}`).join(',')} ${due} ${this.sure} ${!!this.host.job?.open()} ${game.run.over} ${game.cash >= PAINT_COST} ${this.garage.done} ${this.garage.shown.map((id) => `${id}${game.cash >= special(id).price}`).join(',')} ${this.picking} ${this.staff.hires.map((h) => h.car).join(',')} ${this.staff.routes.length} ${this.free().map((f) => f.name).join(',')}`;
     if (shown === this.shown) return;
     this.shown = shown;
     this.draw(spot, cars, due);
@@ -399,7 +415,7 @@ export class GarageUi {
   /** A garage that is not the player's: what it is and what it costs, and the way to buy it once it is for sale. */
   private drawSale(spot: Spot, met: boolean): void {
     const line = this.head();
-    line(T.garageForSale(money(GARAGE_PRICE), money(FEE)));
+    line(T.garageForSale(money(GARAGE_PRICE), feeText()));
     if (!met) {
       line(T.garageNotYet, true);
       if (this.host.job?.open()) this.runNote();
@@ -453,9 +469,9 @@ export class GarageUi {
     const { game } = this.host;
     const panel = this.panel;
     const line = this.head();
-    line(cars.length ? T.garageCars(cars.length, SPOTS, money(FEE)) : T.garageEmpty(SPOTS, money(FEE)));
+    line(cars.length ? T.garageCars(cars.length, SPOTS, feeText()) : T.garageEmpty(SPOTS, feeText()));
     // the day's fee is not paid: the cars stay in
-    if (due) line(T.garageFeeDue(money(due), money(FEE)), true).classList.add('due');
+    if (due) line(T.garageFeeDue(money(due), feeText()), true).classList.add('due');
 
     // the car driven up: park it, or, if it is a kept one, leave it here
     const car = game.car;
@@ -487,6 +503,19 @@ export class GarageUi {
       dot.style.background = c.kind === 'police' ? '#f2f2ee' : c.kind === 'bus' && !c.painted ? '#e8b923' : c.colour;
       const name = document.createElement('span');
       name.textContent = T.garageCar(this.nameOf(c));
+      // out on a route with a driver: only brought back
+      const driver = driverOf(this.staff, c.id);
+      if (driver) {
+        name.textContent = T.staffWith(T.garageCar(this.nameOf(c)), driver.name);
+        const back = document.createElement('button');
+        back.className = 'sell';
+        back.textContent = T.staffBack;
+        back.addEventListener('click', () => this.bringBack(c.id));
+        row.classList.add('driven');
+        row.append(dot, name, back);
+        panel.append(row);
+        continue;
+      }
       const take = document.createElement('button');
       take.textContent = T.garageTake;
       take.disabled = due > 0;
@@ -505,7 +534,9 @@ export class GarageUi {
       }
       row.append(dot, name, take, sellB);
       panel.append(row);
+      this.driverRow(c);
     }
+    this.staffLines(cars);
     const others = cars.filter((c) => c.id !== mine);
     if (others.some((c) => sellable(c) === 'no')) line(T.garagePoliceNote, true);
     if (others.some((c) => sellable(c) === 'paint')) line(T.garageBusNote, true);
@@ -546,6 +577,143 @@ export class GarageUi {
       row.append(dot, name, b);
       panel.append(row);
     }
+  }
+
+  // ------------------------------------------------------------ staff: drivers (`staff.ts`)
+
+  /** a kept car out on a route with a driver: it costs no fee */
+  private readonly working = (id: number): boolean => !!driverOf(this.staff, id);
+
+  /** The drivers at work, for tests and add-ons. */
+  drivers(): Staff {
+    return this.staff;
+  }
+
+  /** The routes driven in the home town, newest first: what a driver can work. */
+  routes(): Route[] {
+    const town = this.host.homeTown?.();
+    return town ? routesNear(this.staff, town, CITY_KM) : [];
+  }
+
+  private keepStaff(s: Staff): void {
+    this.staff = s;
+    storeStaff(s);
+    this.host.stored?.();
+    this.shown = '';
+  }
+
+  /** A delivery was made: in the home town, it is kept as a route a driver can work. */
+  private noteRoute(r: { from: LngLat; to: LngLat; pay: number }, kind: JobKind): void {
+    const town = this.host.homeTown?.();
+    if (!town) return;
+    const near = (a: LngLat) => kmBetween(a.lat, a.lon, town.lat, town.lon) <= CITY_KM;
+    if (!near(r.from) || !near(r.to)) return;
+    this.keepStaff(noteRoute(this.staff, { from: { lat: r.from.lat, lon: r.from.lon }, to: { lat: r.to.lat, lon: r.to.lon }, kind, pay: r.pay, at: Date.now() }));
+  }
+
+  /** Whether a garage of the player's is in the home town: drivers work there, for now. */
+  private homeTownGarage(c: KeptCar): boolean {
+    const town = this.host.homeTown?.();
+    return !!town && kmBetween(c.lat, c.lon, town.lat, town.lon) <= CITY_KM;
+  }
+
+  /** Who is free to drive: one from each home in the home town, not at work already. */
+  private free(): Array<{ home: string; name: string }> {
+    return (this.host.people?.() ?? []).filter((p) => !this.staff.hires.some((h) => h.home === p.home));
+  }
+
+  /** Under a kept car: "Give it to a driver", and once pressed, the routes to pick from. */
+  private driverRow(c: KeptCar): void {
+    if (!canDrive(c.kind) || !this.homeTownGarage(c) || this.mine() === c.id) return;
+    const who = this.free()[0];
+    const routes = this.routes();
+    if (!who || !routes.length) return;
+    const panel = this.panel;
+    if (this.picking !== c.id) {
+      const b = document.createElement('button');
+      b.className = 'staff';
+      b.textContent = T.staffGive(who.name);
+      b.addEventListener('click', () => {
+        this.picking = c.id;
+        this.shown = '';
+      });
+      panel.append(b);
+      return;
+    }
+    const p = document.createElement('p');
+    p.className = 'small';
+    p.textContent = T.staffPick(who.name);
+    panel.append(p);
+    for (const r of routes.slice(0, 5)) {
+      const b = document.createElement('button');
+      b.className = 'staff route';
+      const what = { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[r.kind];
+      b.textContent = T.staffRoute(what, metres(routeKm(r) * 1000), money(driverDay({ car: c.id, home: '', name: '', route: r, since: '' }, c.kind)));
+      b.addEventListener('click', () => this.hireOn(c, who, r));
+      panel.append(b);
+    }
+  }
+
+  /** What the panel says of drivers, under the cars: why none can be hired, or what one brings. */
+  private staffLines(cars: KeptCar[]): void {
+    const drivable = cars.filter((c) => canDrive(c.kind) && this.homeTownGarage(c) && !this.working(c.id));
+    const anyHere = cars.some((c) => this.homeTownGarage(c));
+    if (!anyHere) return;
+    // before any route is driven in town, nothing: chapter 11's line says what to do (and a garage looks as it did)
+    if (!this.routes().length) return;
+    const p = document.createElement('p');
+    p.className = 'small staff-note';
+    if (drivable.length && !this.free().length) p.textContent = T.staffNoOne;
+    else if (drivable.length || this.staff.hires.length) p.textContent = T.staffHow;
+    else return;
+    this.panel.append(p);
+  }
+
+  /** A driver is hired: the car leaves its spot for the route, from now; they bring from tomorrow. */
+  private hireOn(c: KeptCar, who: { home: string; name: string }, r: Route): void {
+    const next = hire(this.staff, c, who.home, who.name, r, dayOf(Date.now()));
+    if (!next) return;
+    // a car of this one taken out and left about is back in the garage, then on its way
+    this.fetch(c.id);
+    this.picking = 0;
+    this.keepStaff(next);
+    this.host.toast(T.staffHired(who.name, money(driverDay(next.hires[next.hires.length - 1], c.kind))), 'good', 7000);
+    this.host.hired?.();
+  }
+
+  /** A driver is taken off the route: the car is in its spot again. */
+  private bringBack(id: number): void {
+    const h = driverOf(this.staff, id);
+    if (!h) return;
+    this.keepStaff(release(this.staff, id));
+    this.host.toast(T.staffBackSaid(h.name), 'info', 5000);
+  }
+
+  /**
+   * A driver's car has got to the end of its route while the player plays (`crewUi.ts`): the trip's pay, at
+   * once, as far as the day's most allows. What came in.
+   */
+  trip(car: number): number {
+    const { game } = this.host;
+    const r = tripDone(this.staff, car, dayOf(Date.now()));
+    const got = Math.min(r.amount, Math.max(0, MAX_CASH - game.cash));
+    if (r.staff !== this.staff) this.keepStaff(r.staff);
+    if (got >= 1) {
+      game.cash += got;
+      game.onSave();
+    }
+    return got;
+  }
+
+  /**
+   * The drivers' pay for a new day, once (`HomesUi.payRent` asks, with the rent): what they bring, and how
+   * many brought it. Drivers whose car was sold or given up are let go.
+   */
+  payStaff(): { amount: number; drivers: number } {
+    const kindOf = (id: number) => this.garage.cars.find((c) => c.id === id)?.kind ?? null;
+    const r = payDay(this.staff, kindOf, dayOf(Date.now()));
+    if (r.staff !== this.staff) this.keepStaff(r.staff);
+    return { amount: r.amount, drivers: r.drivers };
   }
 
   private keep(g: Garage): void {
@@ -673,7 +841,7 @@ export class GarageUi {
     const kept = this.garage.cars.find((c) => c.id === id);
     const own = ownAt(this.garage, spot.lat, spot.lon);
     // the day's fee comes first: until it is paid, the cars stay in
-    if (!kept || !own || this.spotHere() !== spot || feeDue(this.garage, own, Date.now())) return;
+    if (!kept || !own || this.spotHere() !== spot || feeDue(this.garage, own, Date.now(), this.working) || driverOf(this.staff, id)) return;
     // wherever it was left, it is here again
     const was = this.mine();
     if (id !== was) this.fetch(id);

@@ -321,7 +321,7 @@ export const en = {
     bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
   } as Record<PlaceKind, { to: string; cargo: string[] }>,
   /** a station's card: what the job pays, before the time left on top */
-  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  offerPays: (pay: string) => `Pays ${pay}, more for time left.`,
   /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
   moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
   moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,
@@ -661,7 +661,7 @@ export const en = {
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)
-  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage'] as string[],
+  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage', 'Your first hire'] as string[],
   heading: (n: number, of: number, name: string) => `Chapter ${n} of ${of} · ${name}`,
   chapterOf: (n: number, of: number) => `Chapter ${n} of ${of}`,
   chapterDone: (n: number, of: number) => `Chapter ${n} of ${of}: done`,
@@ -717,6 +717,14 @@ export const en = {
   goal9: 'The pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back.',
   goal10Buy: 'The garage you brought the car to is for sale: buy it, then park a car there. It’s yours to keep.',
   goal10Park: 'Park a car at your garage: stop beside it in any car, and it’s yours to keep.',
+  /** chapter 11 (`staff.ts`): a tenant asks to drive; `name`, theirs, where one is free */
+  goal11: (name: string) =>
+    name ? `${name}, one of your tenants, would like to drive for you. At your garage, give ${name} a car and a route you have delivered.` : 'One of your tenants would like to drive for you. At your garage, give them a car and a route you have delivered.',
+  goal11Route: (town: string) => `Drivers work routes you have driven: deliver a job in ${town}, then give a car to a driver at your garage.`,
+  goal11Car: 'A driver needs a car: park one at your garage first.',
+  /** the tenant's message as chapter 11 opens */
+  staffAsk: 'I saw your car at the garage. I drive well and I’m free in the daytime. Could I take a route for you?',
+  staffEnd: 'Your first driver works for you now. Each of your homes in town can give you one more.',
   wayGarage: 'The arrow shows the way to the garage.',
   noGarage: 'No garage in this part of town: drive on, or try another part of town.',
   goalLater: 'Comes in a later update.',
@@ -872,10 +880,11 @@ export const en = {
 
   // ---------------------------------------------------------------- the garage (garageUi.ts)
   garage: 'Garage',
-  garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken. Each costs ${fee} a day.`,
-  garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots, ${fee} a day for each car.`,
+  /** `fee`: '' while there is none (`FEE`) */
+  garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken.${fee ? ` Each costs ${fee} a day.` : ''}`,
+  garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots${fee ? `, ${fee} a day for each car` : ''}.`,
   /** a garage that is not the player's: what it is, what it costs, and the day's fee for each car */
-  garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}, then ${fee} a day for each car kept.`,
+  garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}${fee ? `, then ${fee} a day for each car kept` : ''}.`,
   garageNotYet: 'Not for sale yet. Bring a customer’s car back here first.',
   /** the car to find, begun at a garage: its button, and what the garage says as it begins */
   findAtGarage: 'Find a customer’s car',
@@ -894,7 +903,7 @@ export const en = {
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>
-    `A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. ${price}, then ${fee} a day for each car kept.${have ? ` You have ${have}.` : ''}`,
+    `A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. ${price}${fee ? `, then ${fee} a day for each car kept` : ''}.${have ? ` You have ${have}.` : ''}`,
   garageOfferYes: (price: string) => `Buy  ${price}`,
   garageOfferOk: 'OK',
   garageNotNow: 'Not now. Without a garage of your own you cannot take its jobs. It will be offered again.',
@@ -917,6 +926,22 @@ export const en = {
   garageNeverLost: 'A kept car is never lost: left anywhere, or wrecked, it is here again.',
   garageParked: (kind: KeptKind | SpecialId) => `Parked. This ${CAR[kind]} is yours now: take it out here whenever you like.`,
   garageNoRoom: 'No room on the street here for it just now. Try a few metres on.',
+  // ---------------------------------------------------------------- staff: drivers (garageUi.ts, staff.ts)
+  staffGive: (name: string) => `Give it to ${name} to drive`,
+  staffPick: (name: string) => `Which route should ${name} drive? One you have delivered:`,
+  /** a route to pick: what kind of job, how far, what it brings in a day */
+  staffRoute: (what: string, far: string, pay: string) => `${what} · ${far} · ${pay} a day`,
+  staffWith: (car: string, name: string) => `${car} · out with ${name}`,
+  staffBack: 'Bring back',
+  staffBackSaid: (name: string) => `${name} has brought the car back. It is in its spot again.`,
+  staffNoOne: 'Each of your homes here gives one driver, and all of them are at work. Another home brings another.',
+  staffHow: 'A driver from one of your homes works a route you have delivered. Each trip pays, less a wage, as it is done while you play here, and a day of trips comes with the rent when you are back (a van or a bus goes twice). At most $600 a day.',
+  staffHired: (name: string, pay: string) => `${name} is on the way: each trip pays as it is done, and about ${pay} comes with the rent on a day you are back.`,
+  /** after the rent line: what the drivers brought */
+  staffPaid: (amount: string, n: number) => ` Your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
+  /** a driver's trip done while one plays */
+  staffTrip: (name: string, amount: string) => `${name} delivered: +${amount}`,
+  staffPaidAlone: (amount: string, n: number) => `A new day: your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
   garageSold: (price: string) => `Sold: ${price}. Its spot is free.`,
   garagePoliceNote: 'A police car cannot be sold. Give it up to free its spot.',
   garageGiveUp: 'Give it up',

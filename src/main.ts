@@ -20,6 +20,7 @@ import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
+import { CrewUi } from './crewUi';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
@@ -423,6 +424,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       const p = party;
       homes = new HomesUi({
         game,
+        // the drivers' pay, with the rent (`staff.ts`)
+        staffPay: () => garage?.payStaff() ?? { amount: 0, drivers: 0 },
         track: (h) => story?.followTenants(h),
         toast,
         save: () => save(),
@@ -467,8 +470,17 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
+        // staff (`staff.ts`): drivers from the homes in the home town, on routes driven there
+        homeTown: () => homes?.homeTownAt() ?? null,
+        people: () => homes?.staffPeople() ?? [],
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
+      {
+        const g = garage;
+        const crew = new CrewUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        (window as unknown as { crew: CrewUi }).crew = crew;
+      }
       story = new StoryUi({
         game,
         homes: () => homes,

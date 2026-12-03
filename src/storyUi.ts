@@ -13,7 +13,8 @@ import { homeName, type HomesUi } from './homesUi';
 import { BUILDINGS_AFTER, dayOf, type Home } from './game/homes';
 import { isCoords } from './homesList';
 import { loadParties } from './game/party';
-import { loadGarage } from './game/garage';
+import { CITY_KM, loadGarage } from './game/garage';
+import { loadStaff, routesNear } from './game/staff';
 import { namesFor } from './game/names';
 import { countPlay } from './linkCount';
 import { cardDue, inviteCard, loadSeen } from './discord';
@@ -269,7 +270,27 @@ export class StoryUi {
       parties: this.story.tally.parties,
       finds: this.story.tally.finds ?? 0,
       ...this.garageCount(),
+      ...this.staffCount(),
     };
+  }
+
+  /** drivers ever hired, and routes driven in the home town, read from what is stored at most once a second */
+  private staffAt = -Infinity;
+  private staffN = { hired: 0, routes: 0 };
+  private staffCount(): { hired: number; routes: number } {
+    if (performance.now() - this.staffAt > 1000) {
+      this.staffAt = performance.now();
+      const s = loadStaff();
+      const town = this.host.homes()?.homeTownAt();
+      this.staffN = { hired: s.hired, routes: town ? routesNear(s, town, CITY_KM).length : 0 };
+    }
+    return this.staffN;
+  }
+
+  /** The tenant free to drive (chapter 11): one from a home in the home town, not at work already. */
+  private driverFree(): { name: string; from: string } | null {
+    const hires = loadStaff().hires;
+    return this.host.homes()?.staffPeople().find((p) => !hires.some((h) => h.home === p.home)) ?? null;
   }
 
   /** garages owned and cars kept, read from what is stored at most once a second */
@@ -601,8 +622,8 @@ export class StoryUi {
       n === 5 && !early
         ? T.knowYou(this.three())
         : n === BUILT
-          ? // after a court's order the tenants are new: they don't know the player yet
-            T.storyEnd(!!s.building, town, !!s.moved)
+          ? // the first driver at work; and, after a court's order, the tenants are new: they don't know the player yet
+            `${n === 11 ? `${T.staffEnd} ` : ''}${T.storyEnd(!!s.building, town, !!s.moved)}`
           : '';
     if (body || after) this.line(T.chapterDone(n, ALL), [body, after].filter(Boolean).join(' '));
   }
@@ -617,6 +638,11 @@ export class StoryUi {
     this.visitSaid = true;
     if (n === 6) this.enqueue(SCENES.housewarming());
     if (n === 7) this.enqueue(SCENES.building(s));
+    // a tenant asks to drive: their message, from their home
+    if (n === 11) {
+      const who = this.driverFree();
+      if (who) this.note('tenants', who.from, T.staffAsk, true);
+    }
     if (this.waitsHome(n)) this.awayLine(n);
     else this.goalLine(n);
   }
@@ -636,7 +662,7 @@ export class StoryUi {
     const worn = n === 8 && !d && this.atHome() ? h?.renovatingHere() : null;
     return goal(
       n,
-      { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
+      { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined, driver: n === 11 ? (this.driverFree()?.name ?? '') : undefined },
       story,
     );
   }

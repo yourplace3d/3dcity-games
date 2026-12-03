@@ -38,4 +38,12 @@ describe('languages', () => {
     expect(keys.length).toBeGreaterThan(80);
     for (const k of keys) expect(typeof (en as Record<string, unknown>)[k], k).toBe('string');
   });
+
+  it('puts no tags in what a card shows as plain text: the job offer\'s pay (the owner saw "Bringt <b>392 $</b>")', () => {
+    for (const t of [en, de]) {
+      expect(t.offerPays('$392')).not.toMatch(/[<>]/);
+      expect(t.staffTrip('Lena', '$140')).not.toMatch(/[<>]/);
+      expect(t.goal11('Lena')).not.toMatch(/[<>]/);
+    }
+  });
 });

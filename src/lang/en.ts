@@ -321,7 +321,7 @@ export const en = {
     bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
   } as Record<PlaceKind, { to: string; cargo: string[] }>,
   /** a station's card: what the job pays, before the time left on top */
-  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  offerPays: (pay: string) => `Pays ${pay}, more for time left.`,
   /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
   moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
   moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,
@@ -938,6 +938,8 @@ export const en = {
   staffHired: (name: string, pay: string) => `${name} starts tomorrow: about ${pay} a day, with the rent.`,
   /** after the rent line: what the drivers brought */
   staffPaid: (amount: string, n: number) => ` Your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
+  /** a driver's trip done while one plays */
+  staffTrip: (name: string, amount: string) => `${name} delivered: +${amount}`,
   staffPaidAlone: (amount: string, n: number) => `A new day: your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
   garageSold: (price: string) => `Sold: ${price}. Its spot is free.`,
   garagePoliceNote: 'A police car cannot be sold. Give it up to free its spot.',

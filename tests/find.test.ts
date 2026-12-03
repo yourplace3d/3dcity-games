@@ -53,33 +53,31 @@ describe('the pump\'s scene', () => {
   const D2 = '2026-11-27';
   const after5 = (o: Partial<Story> = {}): Story => ({ ...none(), done: { 1: { day: D0 }, 2: { day: D0 }, 3: { day: D0 }, 4: { day: D0 }, 5: { day: D1 } }, open: 6, opened: D1, last: D1, said: [REGULARS], ...o });
 
-  it('comes once chapter 5 is done, from the next day on', () => {
+  // chapter 9 open, and a story that is through (the owner, 3 December 2026: no day to wait for)
+  const at9 = (o: Partial<Story> = {}): Story => after5({ open: 9, opened: D1, ...o });
+  const through = (o: Partial<Story> = {}): Story => after5({ open: 11, opened: '', ...o });
+
+  it('is chapter 9: asked as the chapter opens, the same day, and not before', () => {
     expect(findDue(none(), D2)).toBe(false);
     expect(findDue(after5(), D1)).toBe(false);
-    expect(findDue(after5(), D2)).toBe(true);
+    expect(findDue(at9(), D1)).toBe(true);
     // not from a stranger: only once the people at the stations have said hello
-    expect(findDue(after5({ said: [] }), D2)).toBe(false);
-  });
-
-  it('waits while a chapter that opened today is still to do; one left from another day doesn\'t hold it', () => {
-    expect(findDue(after5({ opened: D2, last: D2 }), D2)).toBe(false);
-    expect(findDue(after5({ opened: D1 }), D2)).toBe(true);
-    // the next chapter waiting for its day
-    expect(findDue(after5({ opened: '' }), D2)).toBe(true);
+    expect(findDue(at9({ said: [] }), D1)).toBe(false);
+    // chapter 9 waiting to open is not yet asked
+    expect(findDue(at9({ opened: '' }), D1)).toBe(false);
   });
 
   it('is offered once a day until it is played, and kept', () => {
-    const s = offer(after5(), FIND_SCENE, D2);
+    const s = offer(at9(), FIND_SCENE, D2);
     expect(findDue(s, D2)).toBe(false);
     expect(findDue(s, '2026-11-28')).toBe(true);
-    expect(findDue(playedOn(s, FIND_SCENE, D2), '2026-11-28')).toBe(false);
     expect(readStory(JSON.stringify(s)).offered).toEqual({ [FIND_SCENE]: D2 });
     expect(readStory('{"offered": {"x": "nope", "y": 3}}').offered).toEqual({});
   });
 
-  it('comes round again five days after it was played (the owner: "once per 5 days")', () => {
+  it('comes round again five days after it was played, once the story is through (the owner: "once per 5 days")', () => {
     expect(FIND_EVERY_DAYS).toBe(5);
-    const s = playedOn(offer(after5(), FIND_SCENE, D2), FIND_SCENE, D2);
+    const s = playedOn(offer(through(), FIND_SCENE, D2), FIND_SCENE, D2);
     expect(s.said).toContain(FIND_SCENE);
     expect(s.played).toEqual({ [FIND_SCENE]: D2 });
     for (const day of ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01']) expect(findDue(s, day)).toBe(false);
@@ -96,10 +94,12 @@ describe('the pump\'s scene', () => {
     // the day it was played is kept in the browser; nonsense is not
     expect(readStory(JSON.stringify(again)).played).toEqual({ [FIND_SCENE]: '2026-12-03' });
     expect(readStory('{"played": {"x": "nope", "y": 3}}').played).toEqual({});
+    // while a chapter before 9 is still on, it is not asked
+    expect(findDue(after5(), '2026-12-20')).toBe(false);
   });
 
   it('a story that played it before it came round again holds no day for it: it is due at once', () => {
-    expect(findDue(say(after5(), FIND_SCENE), D2)).toBe(true);
+    expect(findDue(say(through(), FIND_SCENE), D2)).toBe(true);
   });
 
   it('can be begun at a garage too, by anyone: until it is played, and again five days after each time', () => {

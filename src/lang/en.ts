@@ -5,6 +5,7 @@
  */
 
 import type { KeptKind } from '../game/garage';
+import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
 import type { TrophyId } from '../trophies';
 
@@ -297,6 +298,35 @@ export const en = {
   noDropOff: 'No drop-off for this job from here: try another station',
   noRoadHome: 'No road from here to your building: this one is an ordinary job',
   flashPlain: 'Package on board: get it to the yellow ring',
+  /** a package for a place of a kind (`game/cargo.ts`): "Flour for the bakery" */
+  flashCargo: (line: string) => `${line} on board: get it to the yellow ring`,
+  cargoLine: (what: string, to: string) => `${what} for ${to}`,
+  /** what each kind of place waits for, and how it is named after "for" */
+  places: {
+    pharmacy: { to: 'the pharmacy', cargo: ['Medicine', 'Bandages', 'Cough syrup'] },
+    bakery: { to: 'the bakery', cargo: ['Flour', 'Yeast', 'Butter'] },
+    cafe: { to: 'the café', cargo: ['Coffee beans', 'Milk', 'Paper cups'] },
+    restaurant: { to: 'the restaurant', cargo: ['Vegetables', 'Cooking oil', 'Spices'] },
+    bar: { to: 'the bar', cargo: ['Beer crates', 'Ice', 'Lemons'] },
+    supermarket: { to: 'the shop', cargo: ['Eggs', 'Fruit', 'Bottled water'] },
+    florist: { to: 'the florist', cargo: ['Flowers', 'Seedlings', 'Flower pots'] },
+    hardware: { to: 'the hardware store', cargo: ['Paint', 'Screws', 'Cement'] },
+    school: { to: 'the school', cargo: ['Exercise books', 'Footballs', 'Chalk'] },
+    clinic: { to: 'the clinic', cargo: ['Medicine', 'Test samples', 'Blankets'] },
+    dentist: { to: 'the dentist', cargo: ['Dentures', 'Toothbrushes'] },
+    butcher: { to: 'the butcher', cargo: ['Half a pig', 'Sausage skins'] },
+    books: { to: 'the bookshop', cargo: ['Books', 'Newspapers'] },
+    hairdresser: { to: 'the hairdresser', cargo: ['Shampoo', 'Towels'] },
+    post: { to: 'the post office', cargo: ['Parcels', 'Letters'] },
+    bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
+  } as Record<PlaceKind, { to: string; cargo: string[] }>,
+  /** a station's card: what the job pays, before the time left on top */
+  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
+  moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
+  moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,
+  moveInMade: (time: string) => `Your own flat, in ${time}!`,
+  moveInMissed: 'The ten minutes are up. The flat still waits for you.',
   flashSupply: 'Supply run: a heavy load, slow uphill and slow to stop. More pay for a car without a new dent',
   flashRush: 'Rush job: a short clock, and every second left over pays three times',
   flashClean: 'Clean run: pays well, but break the law on the way and the job is gone',
@@ -374,6 +404,9 @@ export const en = {
   firstHomeMissionText: (cash: string, price: string) =>
     `You have ${cash}. Not far from here, a few buildings have flats with worn-down walls, and they sell cheap: one is yours for ${price}. Drive there, stop beside a building with a green $ sign, and buy it.`,
   showPlace: 'Show me the place',
+  nextFirstHome: 'Next: your first home',
+  nextFirstHomeText: 'A cheap flat not far from here is waiting for you. Close this, and the story shows you the way.',
+  continueStory: 'Go on with the story',
   repairMission: 'Mission: repair your building',
   repairMissionText: (flatWorn: boolean, others: number) =>
     `This package goes to your building. ${flatWorn ? 'Your flat’s walls are worn down, and it pays no rent until it is repaired: deliver this, and it is. ' : ''}Then the rest of the building is yours to buy: ${others} more ${others === 1 ? 'flat' : 'flats'}. Each package from a fuel, fire or police station repairs one flat, and each repaired flat adds rent. When every flat is done, the outside gets a fresh coat in the colour you choose. Between them, any other job pays as always.`,
@@ -421,7 +454,7 @@ export const en = {
   nOfYourHomes: (n: number, _c: Case = 'nom') => `${n} of your homes`,
   needsRenovatingTitle: (kind: Kind) => `Your ${kind} needs renovating`,
   needsRenovatingText: (home: string, rent: string, over: boolean) =>
-    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': once your run is over, their rings flash green'}. Deliver it to the building, and the rent that waited is yours.`,
+    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green now, and a job from one ends your run of three'}. Deliver it to the building, and the rent that waited is yours.`,
   /** the lines as a package for the first-home mission is picked up: `n` the flat it repairs, of `units` */
   repairLines: (stage: 'flat' | 'rest' | 'paint', n: number, units: number): Record<'plain' | 'supply' | 'rush' | 'clean', string> => {
     if (stage === 'paint') {
@@ -628,7 +661,7 @@ export const en = {
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)
-  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord'] as string[],
+  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage'] as string[],
   heading: (n: number, of: number, name: string) => `Chapter ${n} of ${of} · ${name}`,
   chapterOf: (n: number, of: number) => `Chapter ${n} of ${of}`,
   chapterDone: (n: number, of: number) => `Chapter ${n} of ${of}: done`,
@@ -655,6 +688,8 @@ export const en = {
   goal3Cash: (min: string) => `Buy a worn-down flat. One is offered once you carry ${min}: a delivery or two more.`,
   goal3Run: 'Buy a worn-down flat. Finish your run, and the game shows you where.',
   goal3Next: 'Buy a worn-down flat. After your next delivery, the game shows you where.',
+  goal3More: 'Buy another home: stop beside a building that is for sale.',
+  goal7More: 'Buy another whole building: stop beside one to see its price.',
   goal4: (town: string) => `Keep your cash safe from fines: pay it in at a bank in ${town}.`,
   goal5Done: 'Done: they all know you now.',
   goal5Away: (stations: string) => `Do a job at ${stations}: they count wherever you are.`,
@@ -679,6 +714,11 @@ export const en = {
     (first
       ? `Your tenants have something to say. First ${first} needs renovating: a package from any station brings what it needs.`
       : `Your tenants have something to say: drive to one of your homes in ${town}.`),
+  goal9: 'The pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back.',
+  goal10Buy: 'The garage you brought the car to is for sale: buy it, then park a car there. It’s yours to keep.',
+  goal10Park: 'Park a car at your garage: stop beside it in any car, and it’s yours to keep.',
+  wayGarage: 'The arrow shows the way to the garage.',
+  noGarage: 'No garage in this part of town: drive on, or try another part of town.',
   goalLater: 'Comes in a later update.',
   hello: {
     supply: "Heard you're new around here. I always have loads that need a careful driver. Come by the pump.",
@@ -752,6 +792,10 @@ export const en = {
   lineTenantsDrive: 'drive to their door',
   lineTenantsWalk: 'get out, walk into the <b class="home">green ring</b>',
   /** a message that belongs to what is on now */
+  msgWay: 'Tap for the way',
+  followingChapter: (name: string) => `Followed: ${name}. The arrow comes back to it after every other job.`,
+  followingTenants: 'Followed: your tenants. The arrow comes back to them after every other job.',
+  stopFollowing: 'Stop following',
   msgNow: 'Now',
   wayHome: 'The arrow shows the way to your home.',
   wayStation: 'The arrow shows the nearest station.',
@@ -766,9 +810,14 @@ export const en = {
   stateDone: 'Done',
   stateNow: 'Now',
   stateComing: 'Coming',
+  stateUnplayed: 'Not played',
+  playNow: 'Play now',
+  playAgain: 'Play again',
+  /** the card of a chapter picked on the Story tab: what it asks, and that the open one comes back */
+  pickText: (goal: string, back: string) => `${goal}${back ? ` Then you go on with ${back}.` : ''}`,
   storySoFar: 'The story so far',
   messages: 'Messages',
-  storyFoot: 'One new chapter on each new day you play. Nothing is lost on a day you miss: the chapter waits.',
+  storyFoot: 'Each chapter opens as soon as the one before is done. Tap a chapter you have reached to play it, or to play it again.',
 
   // ---------------------------------------------------------------- the tenants' dispute (dispute.ts, homesUi.ts)
   tenantWhat: ['a student', 'a couple with a baby', 'a retired teacher', 'a nurse on night shifts', 'a musician', 'two flatmates', 'a bus driver', 'a cook', 'a young family', 'a carpenter'] as string[],
@@ -801,7 +850,7 @@ export const en = {
   talkTitle: 'Your tenants want to talk',
   insistAll: 'Insist on all of it',
   acceptPart: 'Accept part of it',
-  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'once your run is over, their rings flash green'),
+  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green, and a job from one ends your run of three'),
   choseInsist: (when: string, fit: boolean) => `You insist on all of it. The part comes from a fire station, on a rush job: ${when}.${fit ? ' It’s what they need most: a little more time on the clock.' : ''}`,
   choseAccept: (flat: boolean, when: string, fit: boolean) => `You accept part of it. What the ${flat ? 'flat' : 'house'} needs comes from a fuel station, on a supply run: ${when}.${fit ? ' It’s what they need most: a lighter load.' : ''}`,
   courtDone: (names: string, home: string, bill: string, how: 'rent' | 'both' | 'money', unpaid: string | null) =>
@@ -839,6 +888,9 @@ export const en = {
   /** on a run of three, above the garage's jobs; and said as one is taken */
   garageEndsRun: 'A job from here ends your run of three.',
   garageRunOff: 'Your run of three is off: the garage’s job comes first.',
+  /** a home waits for a station's package while a run of three is on: its card, and said as one is taken */
+  missionEndsRun: 'Taking it ends your run of three.',
+  missionRunOff: 'Your run of three is off: your home comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>
@@ -956,6 +1008,7 @@ export const en = {
     equator: ['Across the equator', 'Play a place north of the equator and one south of it'],
     guessed: ['City guessed', 'Guess a city right in Where am I?'],
     sight: ['At first sight', 'Make 800 points or more in Where am I?'],
+    movein: ['Moved in fast', 'Buy your first flat within 10 minutes of play'],
   } as Record<TrophyId, [string, string]>,
 };
 

@@ -4,6 +4,7 @@
  */
 
 import type { KeptKind } from '../game/garage';
+import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
 import type { Case, Kind, Texts } from './en';
 
@@ -319,6 +320,31 @@ export const de: Texts = {
   noDropOff: 'Von hier gibt es kein Ziel für diesen Auftrag: versuch eine andere Wache',
   noRoadHome: 'Von hier führt keine Straße zu deinem Haus: Das hier ist ein gewöhnlicher Auftrag',
   flashPlain: 'Paket an Bord: Bring es zum gelben Ring',
+  flashCargo: (line: string) => `${line} an Bord: Bring es zum gelben Ring`,
+  cargoLine: (what: string, to: string) => `${what} ${to}`,
+  places: {
+    pharmacy: { to: 'für die Apotheke', cargo: ['Medikamente', 'Verbandszeug', 'Hustensaft'] },
+    bakery: { to: 'für die Bäckerei', cargo: ['Mehl', 'Hefe', 'Butter'] },
+    cafe: { to: 'für das Café', cargo: ['Kaffeebohnen', 'Milch', 'Pappbecher'] },
+    restaurant: { to: 'für das Restaurant', cargo: ['Gemüse', 'Speiseöl', 'Gewürze'] },
+    bar: { to: 'für die Kneipe', cargo: ['Bierkisten', 'Eis', 'Zitronen'] },
+    supermarket: { to: 'für den Laden', cargo: ['Eier', 'Obst', 'Mineralwasser'] },
+    florist: { to: 'für den Blumenladen', cargo: ['Blumen', 'Setzlinge', 'Blumentöpfe'] },
+    hardware: { to: 'für den Baumarkt', cargo: ['Farbe', 'Schrauben', 'Zement'] },
+    school: { to: 'für die Schule', cargo: ['Schulhefte', 'Fußbälle', 'Kreide'] },
+    clinic: { to: 'für die Klinik', cargo: ['Medikamente', 'Laborproben', 'Decken'] },
+    dentist: { to: 'für die Zahnarztpraxis', cargo: ['Zahnprothesen', 'Zahnbürsten'] },
+    butcher: { to: 'für die Metzgerei', cargo: ['Ein halbes Schwein', 'Wurstdärme'] },
+    books: { to: 'für die Buchhandlung', cargo: ['Bücher', 'Zeitungen'] },
+    hairdresser: { to: 'für den Friseur', cargo: ['Shampoo', 'Handtücher'] },
+    post: { to: 'für die Post', cargo: ['Pakete', 'Briefe'] },
+    bikes: { to: 'für den Fahrradladen', cargo: ['Fahrradreifen', 'Ein Fahrrad'] },
+  } as Record<PlaceKind, { to: string; cargo: string[] }>,
+  offerPays: (pay: string) => `Bringt <b>${pay}</b>, mehr für übrige Zeit.`,
+  moveInLine: (clock: string, have: string, need: string) => `Eigene Wohnung in <b class="time">${clock}</b> · ${have} von ${need}`,
+  moveInReady: (clock: string) => `Eigene Wohnung in <b class="time">${clock}</b> · das Geld hast du`,
+  moveInMade: (time: string) => `Deine eigene Wohnung, in ${time}!`,
+  moveInMissed: 'Die zehn Minuten sind um. Die Wohnung wartet trotzdem auf dich.',
   flashSupply: 'Versorgungsfahrt: schwere Ladung, bergauf langsam und langer Bremsweg. Mehr Lohn ohne neue Delle am Auto',
   flashRush: 'Eilauftrag: knappe Zeit, und jede übrige Sekunde zählt dreifach',
   flashClean: 'Saubere Fahrt: gut bezahlt, aber brichst du unterwegs ein Gesetz, ist der Auftrag weg',
@@ -389,6 +415,9 @@ export const de: Texts = {
   firstHomeMissionText: (cash, price) =>
     `Du hast ${cash}. Nicht weit von hier haben ein paar Gebäude Wohnungen mit abgewohnten Wänden, und die sind günstig: Eine gehört dir für ${price}. Fahr hin, halt neben einem Gebäude mit grünem $-Zeichen und kauf sie.`,
   showPlace: 'Zeig mir den Ort',
+  nextFirstHome: 'Als Nächstes: dein erstes Zuhause',
+  nextFirstHomeText: 'Eine günstige Wohnung nicht weit von hier wartet auf dich. Schließ das hier, und die Geschichte zeigt dir den Weg.',
+  continueStory: 'Weiter mit der Geschichte',
   repairMission: 'Auftrag: Renovier dein Gebäude',
   repairMissionText: (flatWorn, others) =>
     `Dieses Paket geht an dein Gebäude. ${flatWorn ? 'Die Wände deiner Wohnung sind abgewohnt, und bis zur Renovierung bringt sie keine Miete: Liefere das hier, dann ist sie fertig. ' : ''}Danach kannst du den Rest des Gebäudes kaufen: ${others === 1 ? 'eine weitere Wohnung' : `${others} weitere Wohnungen`}. Jedes Paket von einer Tankstelle, Feuerwache oder der Polizei renoviert eine Wohnung, und jede renovierte Wohnung bringt mehr Miete. Ist jede Wohnung fertig, bekommt die Fassade einen frischen Anstrich in der Farbe deiner Wahl. Dazwischen zahlt jeder andere Auftrag wie immer.`,
@@ -439,7 +468,7 @@ export const de: Texts = {
   nOfYourHomes: (n, c = 'nom') => `${n} ${c === 'dat' ? 'deiner' : c === 'gen' ? 'deiner' : 'deiner'} Immobilien`,
   needsRenovatingTitle: (kind) => `${cap(POSS[kind].nom)} muss renoviert werden`,
   needsRenovatingText: (home, rent, over) =>
-    `Die Wände ${home} sind abgewohnt. Bis zur Renovierung wartet die Miete von ${rent} am Tag beim Gebäude: Sie geht nicht verloren. Ein Paket von irgendeiner Tankstelle, Feuerwache oder der Polizei bringt, was fehlt${over ? ': Ihre Ringe blinken jetzt grün' : ': Sobald deine Runde vorbei ist, blinken ihre Ringe grün'}. Liefere es ans Gebäude, und die Miete, die gewartet hat, gehört dir.`,
+    `Die Wände ${home} sind abgewohnt. Bis zur Renovierung wartet die Miete von ${rent} am Tag beim Gebäude: Sie geht nicht verloren. Ein Paket von irgendeiner Tankstelle, Feuerwache oder der Polizei bringt, was fehlt${over ? ': Ihre Ringe blinken jetzt grün' : ': Ihre Ringe blinken jetzt grün, und ein Auftrag von dort beendet deine Runde'}. Liefere es ans Gebäude, und die Miete, die gewartet hat, gehört dir.`,
   repairLines: (stage, n, units) => {
     if (stage === 'paint') {
       const line = 'Farbe für die Fassade deines Gebäudes: Bring sie hin und wähl dann die Farbe';
@@ -648,7 +677,7 @@ export const de: Texts = {
   gapSeconds: (s) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- die Geschichte (story.ts, storyUi.ts, find.ts)
-  chapters: ['Ankunft', 'Die Miete verdienen', 'Ein Dach über dem Kopf', 'Sicheres Geld', 'Die Stammkunden', 'Einweihung', 'Das ganze Haus', 'Vermieter'],
+  chapters: ['Ankunft', 'Die Miete verdienen', 'Ein Dach über dem Kopf', 'Sicheres Geld', 'Die Stammkunden', 'Einweihung', 'Das ganze Haus', 'Vermieter', 'Ein gestohlenes Auto', 'Deine eigene Garage'],
   heading: (n, of, name) => `Kapitel ${n} von ${of} · ${name}`,
   chapterOf: (n, of) => `Kapitel ${n} von ${of}`,
   chapterDone: (n, of) => `Kapitel ${n} von ${of}: geschafft`,
@@ -673,6 +702,8 @@ export const de: Texts = {
   goal3Cash: (min) => `Kauf eine abgewohnte Wohnung. Eine wird dir angeboten, sobald du ${min} dabeihast: noch ein, zwei Lieferungen.`,
   goal3Run: 'Kauf eine abgewohnte Wohnung. Beende deine Runde, dann zeigt dir das Spiel, wo.',
   goal3Next: 'Kauf eine abgewohnte Wohnung. Nach deiner nächsten Lieferung zeigt dir das Spiel, wo.',
+  goal3More: 'Kauf noch eine Immobilie: Halt neben einem Gebäude, das zu verkaufen ist.',
+  goal7More: 'Kauf noch ein ganzes Gebäude: Halt neben einem, um seinen Preis zu sehen.',
   goal4: (town) => `Bring dein Geld vor Strafen in Sicherheit: Zahl es bei einer Bank in ${town} ein.`,
   goal5Done: 'Geschafft: Jetzt kennen dich alle.',
   goal5Away: (stations) => `Erledige einen Auftrag an ${stations}: Er zählt, egal wo du bist.`,
@@ -696,6 +727,11 @@ export const de: Texts = {
     (first
       ? `Deine Mieter haben dir etwas zu sagen. Zuerst muss ${first} renoviert werden: Ein Paket von irgendeiner Wache bringt, was fehlt.`
       : `Deine Mieter haben dir etwas zu sagen: Fahr zu einer deiner Immobilien in ${town}.`),
+  goal9: 'An der Tankstelle braucht man deine Hilfe: Einer Kundin wurde beim Bezahlen das Auto gestohlen. Finde es und bring es zurück.',
+  goal10Buy: 'Die Garage, zu der du das Auto gebracht hast, steht zum Verkauf: Kauf sie und stell ein Auto dort ab. Es gehört dann dir.',
+  goal10Park: 'Stell ein Auto in deiner Garage ab: Halt in einem beliebigen Auto neben ihr, dann gehört es dir.',
+  wayGarage: 'Der Pfeil zeigt den Weg zur Garage.',
+  noGarage: 'Keine Garage in diesem Stadtteil: Fahr weiter oder versuch es in einem anderen Stadtteil.',
   goalLater: 'Kommt in einem späteren Update.',
   hello: {
     supply: 'Hab gehört, du bist neu hier. Ich hab immer Ladungen, die einen vorsichtigen Fahrer brauchen. Komm an der Tankstelle vorbei.',
@@ -768,6 +804,10 @@ export const de: Texts = {
   storyLine: (chapter, step, far) => `${chapter}${step ? ` · ${step}` : ''}${far}`,
   lineTenantsDrive: 'fahr zu ihrer Tür',
   lineTenantsWalk: 'steig aus, geh in den <b class="home">grünen Ring</b>',
+  msgWay: 'Tippen für den Weg',
+  followingChapter: (name) => `Verfolgt: ${name}. Der Pfeil kehrt nach jedem anderen Auftrag dorthin zurück.`,
+  followingTenants: 'Verfolgt: deine Mieter. Der Pfeil kehrt nach jedem anderen Auftrag zu ihnen zurück.',
+  stopFollowing: 'Nicht mehr verfolgen',
   msgNow: 'Jetzt',
   wayHome: 'Der Pfeil zeigt den Weg zu deinem Zuhause.',
   wayStation: 'Der Pfeil zeigt die nächste Wache.',
@@ -782,9 +822,13 @@ export const de: Texts = {
   stateDone: 'Geschafft',
   stateNow: 'Jetzt',
   stateComing: 'Kommt noch',
+  stateUnplayed: 'Nicht gespielt',
+  playNow: 'Jetzt spielen',
+  playAgain: 'Nochmal spielen',
+  pickText: (goal, back) => `${goal}${back ? ` Danach geht es mit ${back} weiter.` : ''}`,
   storySoFar: 'Die Geschichte bis jetzt',
   messages: 'Nachrichten',
-  storyFoot: 'An jedem neuen Spieltag ein neues Kapitel. An einem Tag ohne Spiel geht nichts verloren: Das Kapitel wartet.',
+  storyFoot: 'Jedes Kapitel beginnt, sobald das vorige geschafft ist. Tipp auf ein Kapitel, das du erreicht hast, um es zu spielen oder nochmal zu spielen.',
 
   // ---------------------------------------------------------------- der Streit mit den Mietern (dispute.ts, homesUi.ts)
   tenantWhat: ['im Studium', 'ein Paar mit Baby', 'früher im Schuldienst', 'in der Pflege, im Nachtdienst', 'aus der Musikszene', 'eine WG', 'bei den Verkehrsbetrieben', 'aus der Gastronomie', 'eine junge Familie', 'im Handwerk'],
@@ -817,7 +861,7 @@ export const de: Texts = {
   talkTitle: 'Deine Mieter wollen reden',
   insistAll: 'Auf allem bestehen',
   acceptPart: 'Einen Teil annehmen',
-  ringsGreen: (over) => (over ? 'Ihre Ringe blinken grün' : 'Sobald deine Runde vorbei ist, blinken ihre Ringe grün'),
+  ringsGreen: (over) => (over ? 'Ihre Ringe blinken grün' : 'Ihre Ringe blinken grün, und ein Auftrag von dort beendet deine Runde'),
   choseInsist: (when, fit) => `Du bestehst auf allem. Das Ersatzteil kommt von einer Feuerwache, als Eilauftrag: ${when}.${fit ? ' Das brauchen sie am meisten: etwas mehr Zeit auf der Uhr.' : ''}`,
   choseAccept: (flat, when, fit) => `Du nimmst einen Teil an. Was ${flat ? 'die Wohnung' : 'das Haus'} braucht, kommt von einer Tankstelle, als Versorgungsfahrt: ${when}.${fit ? ' Das brauchen sie am meisten: eine leichtere Ladung.' : ''}`,
   courtDone: (names, home, bill, how, unpaid) =>
@@ -852,6 +896,8 @@ export const de: Texts = {
   garageNoJobs: 'Ohne eigene Garage kannst du ihre Aufträge nicht annehmen.',
   garageEndsRun: 'Ein Auftrag von hier beendet deine Runde aus drei Lieferungen.',
   garageRunOff: 'Deine Runde ist beendet: Der Auftrag der Garage geht vor.',
+  missionEndsRun: 'Wenn du ihn annimmst, endet deine Runde aus drei Lieferungen.',
+  missionRunOff: 'Deine Runde ist beendet: Dein Zuhause geht vor.',
   garageOfferTitle: 'Diese Garage steht zum Verkauf',
   garageOfferText: (price, fee, have) =>
     `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos: Stell ein Auto hier ab, und es gehört dir. Ihre Aufträge sind für den Besitzer. ${price}, dann ${fee} am Tag für jedes abgestellte Auto.${have ? ` Du hast ${have}.` : ''}`,
@@ -963,5 +1009,6 @@ export const de: Texts = {
     equator: ['Über den Äquator', 'Spiel an einem Ort nördlich des Äquators und an einem südlich davon'],
     guessed: ['Stadt erraten', 'Errate eine Stadt richtig bei Wo bin ich?'],
     sight: ['Auf den ersten Blick', 'Hol 800 Punkte oder mehr bei Wo bin ich?'],
+    movein: ['Schnell eingezogen', 'Kauf deine erste Wohnung in den ersten 10 Minuten Spielzeit'],
   },
 };

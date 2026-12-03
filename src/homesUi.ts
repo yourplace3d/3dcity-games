@@ -131,6 +131,8 @@ function describe(lot: Lot, what: 'flat' | 'house' | 'building'): string {
 
 export interface HomesHost {
   game: Game;
+  /** a tenants' task taken on: it becomes the mission followed, until it is done or another is picked */
+  track?: (h: Home) => void;
   /** a line over the game; with `tap`, tapping it does that */
   toast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number, tap?: () => void) => void;
   /** keep the cash (and say that something changed, for saving online) */
@@ -153,6 +155,8 @@ export interface HomesHost {
   party?: { can: (home: Home) => boolean; label: (home: Home) => string; tag: () => string; offer: (home: Home) => void };
   /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's, the tenants' dispute's */
   kicker?: (what: 'home' | 'bank' | 'dispute') => string | undefined;
+  /** money was paid in at a bank: the story counts it, for chapter 4 */
+  paidIn?: () => void;
   /**
    * The story's people (`storyUi.ts`): a note from the tenants or the officer, kept with the messages
    * (`strip`: shown over the game too, else only kept); a line for "The story so far"; the officer's name;
@@ -470,6 +474,9 @@ export class HomesUi {
   }
 
   /** What a worn-down flat sells for: what the player had when it was offered, never more than the flat. */
+  /** the arrow's spot by the nearest worn-down flat for sale, once the player is among them */
+  private fixGuide: { x: number; y: number } | null = null;
+
   private fixerPrice(lot: Lot): number {
     const offered = this.reno?.price ?? Math.floor(this.host.game.cash / 10) * 10;
     return Math.max(10, Math.min(lot.price, offered));
@@ -509,6 +516,18 @@ export class HomesUi {
         a.here = true;
         game.guide = null;
         this.host.toast(T.fixersHere(money(this.fixerPrice(a.lots[0]))), 'info', 9000);
+      }
+      if (a.here) {
+        // there: the arrow goes on to the nearest of the green $ buildings, so it does not fall back to a
+        // station's ring and lead the player off before the flat is bought (seen in the launch playthrough)
+        const lots = a.lots.filter((l) => !this.owned.has(l)).sort((l, m) => Math.hypot(l.x - px, l.y - py) - Math.hypot(m.x - px, m.y - py));
+        const n = lots[0] && world.roads.nearest(lots[0].x, lots[0].y, 200, 'traffic');
+        const at = n ? world.roads.point(n.line, n.s) : null;
+        // on the street in front of it, the arrow points at the building itself; the same object while the
+        // spot stays, so the way is not worked out again each frame
+        const spot: [number, number] | null = !lots[0] ? null : at && Math.hypot(at[0] - px, at[1] - py) > 18 ? at : [lots[0].x, lots[0].y];
+        if (spot && (!this.fixGuide || this.fixGuide.x !== spot[0] || this.fixGuide.y !== spot[1])) this.fixGuide = { x: spot[0], y: spot[1] };
+        game.guide = spot ? this.fixGuide : null;
       }
       return;
     }
@@ -568,7 +587,7 @@ export class HomesUi {
     // after a run, its result first: the card comes once it has been seen (and not over another card)
     if (game.job || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
-    const price = Math.floor(game.cash / 10) * 10;
+    const price = this.cheapPrice();
     this.card(
       T.firstHomeMission,
       T.firstHomeMissionText(money(game.cash), money(price)),
@@ -581,6 +600,20 @@ export class HomesUi {
       },
       this.host.kicker?.('home'),
     );
+  }
+
+  /**
+   * What the worn-down first flat costs: cheap, as the card says. Before, it was all the cash the player had,
+   * and the flat a run's result offered next to it was cheaper and needed no repair (the playthrough of 30
+   * November). Now about 60 % of the cheapest flat near here, never more than the cash, never under `FIXER_MIN`.
+   */
+  private cheapPrice(): number {
+    const { game } = this.host;
+    const cash = Math.floor(game.cash / 10) * 10;
+    const [px, py] = game.pos();
+    const near = (this.world?.lots ?? []).filter((l) => l.kind === 'flats' && Math.hypot(l.x - px, l.y - py) < 800).map((l) => l.price);
+    if (!near.length) return cash;
+    return Math.max(FIXER_MIN, Math.min(cash, Math.round((Math.min(...near) * 0.6) / 10) * 10));
   }
 
   /** A part of town near the player with cheap flats in buildings of a few flats: up to six marked, and a spot on the street to drive to. */
@@ -779,6 +812,7 @@ export class HomesUi {
     this.saved += amount;
     storeSaved(this.saved);
     this.host.save();
+    this.host.paidIn?.();
     this.remindArrow = 0;
     this.sinceRemind = 0;
     this.reminded = 0;
@@ -1370,7 +1404,9 @@ export class HomesUi {
       T.showWay,
       T.later,
       (yes) => {
-        if (yes) this.showWay(h);
+        if (!yes) return;
+        this.showWay(h);
+        this.host.track?.(h);
       },
       this.host.kicker?.('dispute') ?? T.yourTenants,
     );
@@ -1401,6 +1437,7 @@ export class HomesUi {
     // the way to their door is done: the stations' rings are next
     if (this.wayTo === h) this.dropWay();
     this.syncSpecial();
+    this.host.track?.(h);
     const fit = fits(e.mood ?? 'broken', stage);
     const when = T.ringsGreen(this.host.game.run.over);
     this.say(
@@ -1924,6 +1961,16 @@ export class HomesUi {
       return el;
     };
     const owned = this.homes.homes.length;
+    // a first visit: the story's own first home (a cheap worn-down flat) comes next, so no other flat is
+    // offered here to compete with it (the owner, 2 December 2026: the run leads straight into the story)
+    if (!owned && !this.reno && game.delivered >= FIXER_AFTER && game.cash >= FIXER_MIN && this.host.card && !this.host.quiet?.()) {
+      box.hidden = false;
+      const head = document.createElement('b');
+      head.textContent = T.nextFirstHome;
+      box.append(head);
+      p(T.nextFirstHomeText);
+      return;
+    }
     if (owned) p(T.offerRent(owned, money(this.rentPaying()), rent ? money(rent) : null), 'small');
     if (!free.length) {
       box.hidden = !owned;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Group, Mesh, type MeshBasicMaterial } from 'three';
 import { Game } from '../src/game/game';
-import { RING } from '../src/game/services';
+import { jobCash, RING } from '../src/game/services';
 import { RoadNet } from '../src/game/roads';
 import { World } from '../src/game/world';
 
@@ -131,23 +131,55 @@ describe('the rings in the game', () => {
     expect(g.hud().target?.colour).toBe(RING.party);
   });
 
-  it('while a home waits for a station’s package, the station’s ring flashes green instead of vanishing', async () => {
+  it('while a home waits for a station’s package, the station’s ring is green and flashes as the one the arrow points to', async () => {
     const { g, inside } = await playing([{ kind: 'fuel', x: 300, y: 8 }]);
     g.run.over = true;
     inside.jobs(1);
     const ring = inside.pickups[0];
     g.special = { at: { lon: -300, lat: 0 }, say: { plain: '', supply: '', rush: '', clean: '' } };
-    // the flash: the sine of the clock is low
+    // the flash: the sine of the clock is low, and the chosen ring is white
     inside.clock = (3 * Math.PI) / 2 / 7;
     inside.placeMarkers();
     expect(ring.mesh.visible).toBe(true);
-    expect(colourOf(ring.mesh)).toBe(RING.home);
-    // and so do its dot on the maps and the arrow
+    expect(colourOf(ring.mesh)).toBe('#ffffff');
+    expect(ring.mesh.scale.x).toBeGreaterThan(1.1);
+    // its dot on the maps is a steady green, and the arrow is always yellow (it is drawn so, whatever this says)
     expect(g.mapView().pickups[0].colour).toBe(RING.home);
-    expect(g.hud().target?.colour).toBe(RING.home);
-    // and back to its own colour
+    // and back to green, the colour of homes, not its own
     inside.clock = Math.PI / 2 / 7;
     inside.placeMarkers();
-    expect(colourOf(ring.mesh)).toBe(RING.supply);
+    expect(colourOf(ring.mesh)).toBe(RING.home);
+  });
+  it('a package knows its drop-off and the cash it pays as it is laid, and taking it keeps both', async () => {
+    const { g, inside } = await playing();
+    g.newRun();
+    for (let i = 0; i < 20 && !inside.pickups.length; i++) inside.jobs(0.1);
+    const m = inside.pickups[0] as unknown as { at: { lon: number; lat: number }; plan: { to: unknown; pay: number } | null };
+    expect(m.plan).toBeTruthy();
+    expect(m.plan!.pay).toBeGreaterThanOrEqual(50);
+    // the drop-off's ring is put up only once the package is on board
+    expect(g.scene.children).not.toContain((m.plan!.to as { mesh: Group }).mesh);
+    g.me.x = m.at.lon;
+    g.me.y = m.at.lat;
+    inside.jobs(0.1);
+    expect(g.job?.to).toBe(m.plan!.to);
+    expect(jobCash(g.job!.pay, g.payLevel())).toBe(m.plan!.pay);
+    expect(g.scene.children).toContain(g.job!.to.mesh);
+  });
+
+  it('a package to a shop of a kind is what such a shop waits for, on its line and as it is taken', async () => {
+    const { g, inside } = await playing();
+    // a bakery every 40 m along the street: wherever the drop-off is, it is in front of one
+    (g.world as unknown as { places: unknown[] }).places = Array.from({ length: 31 }, (_, i) => ({ kind: 'bakery', x: -600 + i * 40, y: 8 }));
+    const said: string[] = [];
+    g.onToast = (t: string) => void said.push(t);
+    g.newRun();
+    for (let i = 0; i < 20 && !inside.pickups.length; i++) inside.jobs(0.1);
+    const m = inside.pickups[0] as unknown as { at: { lon: number; lat: number } };
+    g.me.x = m.at.lon;
+    g.me.y = m.at.lat;
+    inside.jobs(0.1);
+    expect(['Flour', 'Yeast', 'Butter']).toContain(g.hud().job?.cargo);
+    expect(said.some((t) => / for the bakery on board/.test(t))).toBe(true);
   });
 });

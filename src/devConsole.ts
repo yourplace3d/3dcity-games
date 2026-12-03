@@ -113,7 +113,7 @@ const lang = (): Record<string, string> => {
 };
 const storyDone = (upTo: number, open: number): string =>
   JSON.stringify({
-    v: 1,
+    v: 2,
     open,
     opened: today(),
     last: today(),
@@ -126,7 +126,7 @@ const storyDone = (upTo: number, open: number): string =>
     sofar: [],
     offered: {},
     played: {},
-    done: Object.fromEntries(Array.from({ length: upTo }, (_, i) => [i + 1, { day: today(), silent: true }])),
+    done: Object.fromEntries(Array.from({ length: upTo }, (_, i) => [i + 1, { day: today() }])),
   });
 
 /** A player who is on the way: the tour, the first cards and the story behind them, at driving level `level`. */

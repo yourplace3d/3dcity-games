@@ -787,6 +787,7 @@ export const en = {
   lineTenantsDrive: 'drive to their door',
   lineTenantsWalk: 'get out, walk into the <b class="home">green ring</b>',
   /** a message that belongs to what is on now */
+  msgWay: 'Tap for the way',
   msgNow: 'Now',
   wayHome: 'The arrow shows the way to your home.',
   wayStation: 'The arrow shows the nearest station.',

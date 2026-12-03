@@ -799,6 +799,7 @@ export const de: Texts = {
   storyLine: (chapter, step, far) => `${chapter}${step ? ` · ${step}` : ''}${far}`,
   lineTenantsDrive: 'fahr zu ihrer Tür',
   lineTenantsWalk: 'steig aus, geh in den <b class="home">grünen Ring</b>',
+  msgWay: 'Tippen für den Weg',
   msgNow: 'Jetzt',
   wayHome: 'Der Pfeil zeigt den Weg zu deinem Zuhause.',
   wayStation: 'Der Pfeil zeigt die nächste Wache.',

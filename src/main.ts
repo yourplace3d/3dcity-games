@@ -2007,6 +2007,8 @@ function drawEstate(): void {
     show: (h) => {
       setPause(false);
       setScreen('play');
+      // a task open at this home that leads elsewhere (the tenants' part from a station): that way
+      if (story?.homeTask(h)) return;
       // the big map, with the home blinking; the arrow points the way once it is closed
       const at = homes?.spotOf(h);
       if (!homes?.showWay(h) || !at) return;

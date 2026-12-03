@@ -872,6 +872,46 @@ export class StoryUi {
     }
   }
 
+  /**
+   * What tapping a message does, when the task it gave is still open: the way to it. The tenants' note while
+   * their dispute is open (their door, or the station their choice needs); a person at a station whose first
+   * job is still to do in chapter 5; the open chapter's own people. Null for a task done, or none.
+   */
+  private noteWay(m: Message): (() => void) | null {
+    const homes = this.host.homes();
+    const close = (run: () => boolean, ok: string) => () => {
+      this.host.closeMenu();
+      this.host.show(messageEl('game', '', run() ? ok : T.noStation), 4500);
+    };
+    if (m.who === 'tenants') {
+      const d = homes?.dispute();
+      if (!d) return null;
+      if (d.stage === 'talk' || d.stage === 'moving') return close(() => !!homes?.showWay(d.home), T.wayTenants);
+      const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
+      return close(() => this.toStation(kinds), T.wayStation);
+    }
+    const kind = STATION_JOBS.find((k) => PERSON_OF[k] === m.who);
+    if (kind && this.story.open === MEET && this.story.opened && !this.story.kinds.includes(kind)) return close(() => this.toStation([kind]), T.wayStation);
+    // the open chapter's people (the neighbour, the friends): the chapter's own way
+    const n = this.story.open;
+    if (n >= 1 && n <= BUILT && this.story.opened && this.goalOf(n).way && m.day === this.story.opened && m.who !== 'game') return () => this.showWay();
+    return null;
+  }
+
+  /**
+   * A home tapped in the real estate list: when its tenants' dispute waits for a station's package (after the
+   * choice), the way leads to that station, as the mission does. False when nothing of the kind is open
+   * there, and the home itself is shown.
+   */
+  homeTask(h: Home): boolean {
+    const d = this.host.homes()?.dispute();
+    if (!d || d.home.lat !== h.lat || d.home.lon !== h.lon || d.stage === 'talk' || d.stage === 'moving') return false;
+    const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
+    this.host.closeMenu();
+    this.host.show(messageEl('game', '', this.toStation(kinds) ? T.wayStation : T.noStation), 4500);
+    return true;
+  }
+
   // ------------------------------------------------------------ the Story tab
 
   /** The menu's Story tab: the chapter open now and what it asks, every chapter, and the messages. */
@@ -985,8 +1025,18 @@ export class StoryUi {
       const now = this.activeMessage(inbox, playing);
       for (const m of now ? [now, ...inbox.filter((x) => x !== now)] : inbox) {
         const el = messageEl(m.who, m.from, m.text);
-        el.classList.add(m === now ? 'now' : 'old');
-        if (m === now && act) tappable(el, act);
+        // a note whose task is still open leads to it when tapped: the way, on the arrow and the maps (the
+        // owner, 2 December 2026: "if selected should show the mission or make it selectable as mission and
+        // therefore GPS. Not if solved already")
+        const lead = m === now ? act : playing ? this.noteWay(m) : null;
+        el.classList.add(m === now ? 'now' : lead ? 'open' : 'old');
+        if (lead) tappable(el, lead);
+        if (lead && m !== now) {
+          const tag = document.createElement('small');
+          tag.className = 'now-tag';
+          tag.textContent = T.msgWay;
+          el.prepend(tag);
+        }
         if (m === now) {
           const tag = document.createElement('small');
           tag.className = 'now-tag';

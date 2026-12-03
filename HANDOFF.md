@@ -4,6 +4,38 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Hidden gems: special cars opened by driving skill (3 December 2026)
+
+- **Pull request #62 (`claude/special-cars`), going live on the owner's word of 3 December** ("Review if it
+  works and put it on"). **The deploy's run and its time are in the Actions tab ("Deploy the game",
+  `pages.yml`): the first run after #62 was merged.** Drafted with the owner in rounds; their words are in
+  `docs/brainstorm-story.md`, section 24.
+- **What it is:** a hidden gem is a special car that is not bought and not sold. A level of driving skill
+  opens its mission in the panel of one's own garage ("Hidden gems"); the mission is driven in the gem and is
+  the work that car is made for, never with a dent; passed, the car is won, once. Three are built (`GEMS` in
+  `src/game/specials.ts`): a small round old car (level 3: 5 near misses), a rubbish truck (level 6: a round
+  of five stops), a light roadster that breaks easily (level 9: against a clock). The ladder agreed has seven;
+  next are the ice-cream van (a party delivery), a rally car, a getaway car, a racer.
+- **One mission at a time:** won at its ring, the same job leads the car home; the ring moves to the player's
+  garage, and stopped there the game parks it. Nothing else begins on the way. A dent on the way home does
+  not count. Wrecked or left behind on the way, the gem is gone for good (the owner: "lost is lost for now").
+  It is written down as won (`Garage.won`) only once parked or lost, so a page closed on the way home starts
+  the mission again.
+- **Also in it:** the garage's delivery hands out a car not yet delivered first (`careCar`); a customer's car
+  handed over without a dent earns "Perfect delivery"; the park button names a special car.
+- **Previews only:** `?try=round`, `?try=truck`, `?try=roadster` begin that gem's mission at once at the
+  nearest garage (`TRY` in `src/garageUi.ts`). The live game takes no such link.
+- **Tested before going live:** 540 unit tests, `tsc`, the build; in a browser on real tiles `gem-test`
+  (all three missions, home, parked, wrecked on the way), `try-link-test`, `gem-jobs-test` (each gem used
+  for the stations' jobs), `care-test`, `garage-test`. A script played the owner's place in Paris
+  (48.8738, 2.2950) as a player at chapter 9.
+- **Two browser tests fail, and fail the same way on `main` at `a1cfb3f`:** `trophies-test` (31 trophies
+  where it expects 30) and `find-test` (times out at "Laura asks"). Not touched by this branch.
+- **Not checked by play:** nobody has driven the missions. 5 near misses, 5 stops and the roadster's pace of
+  12 m/s are guesses. The German is this session's.
+- **Open, for the owner:** jobs of their own for the cars (ideas in section 24); the delivery's pay of
+  $215/$245/$275; how fast the racer may be (the map loads 400 m ahead at most, enough to 50 m/s).
+
 ## Three things taken from Svrljig Auto Theft (2 December 2026)
 
 - **Branch `claude/project-thread-nvmlsa`, a pull request, not merged.** The owner looked at Svrljig Auto Theft

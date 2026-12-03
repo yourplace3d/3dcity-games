@@ -19,12 +19,18 @@ const CAR: Record<KeptKind | SpecialId, { name: string; this: string; thisAcc: s
   convertible: { name: 'Cabrio', this: 'Dieses Cabrio', thisAcc: 'Dieses Cabrio' },
   limo: { name: 'Limousine', this: 'Diese Limousine', thisAcc: 'Diese Limousine' },
   coupe: { name: 'Coupé', this: 'Dieses Coupé', thisAcc: 'Dieses Coupé' },
+  round: { name: 'Kleines rundes Auto', this: 'Dieses kleine runde Auto', thisAcc: 'Dieses kleine runde Auto' },
+  truck: { name: 'Müllwagen', this: 'Dieser Müllwagen', thisAcc: 'Diesen Müllwagen' },
+  roadster: { name: 'Roadster', this: 'Dieser Roadster', thisAcc: 'Diesen Roadster' },
 };
 /** ein besonderes Auto, wie zuerst von ihm die Rede ist, und mit „das“ oder „die“: schlichte Worte, keine Marken */
 const SPECIAL: Record<SpecialId, { a: string; the: string }> = {
   convertible: { a: 'ein altes cremefarbenes Cabrio', the: 'Das Cabrio' },
   limo: { a: 'eine lange schwarze Limousine', the: 'Die Limousine' },
   coupe: { a: 'ein dunkelgrünes Coupé', the: 'Das Coupé' },
+  round: { a: 'ein kleines rundes altes Auto', the: 'Das kleine runde Auto' },
+  truck: { a: 'ein Müllwagen', the: 'Der Müllwagen' },
+  roadster: { a: 'ein leichter gelber Roadster', the: 'Der Roadster' },
 };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -943,6 +949,26 @@ export const de: Texts = {
   saleHead: 'Zu verkaufen',
   saleBuy: (price) => `Kaufen ${price}`,
   saleBought: (id) => `Deins: ${SPECIAL[id].a}. Der Wagen steht hier in der Garage.`,
+  gemHead: 'Versteckte Schätze',
+  gemHidden: (level) => `Ein Auto unter einer Plane. Fahrkönnen Stufe ${level} öffnet es.`,
+  gemAsk: (what, n) => (what === 'near' ? `auf dem Weg zum Ring ${n}-mal knapp vorbei` : what === 'stops' ? `eine Runde mit ${n} Halten, an jedem eine Tonne` : 'quer durch die Stadt zum Ring, bevor die Uhr abläuft'),
+  gemText: (id, what, n) => `${cap(SPECIAL[id].a)}. Der Auftrag: ${de.gemAsk(what, n)}, und keine Delle. Dann gehört der Wagen dir.`,
+  gemOffer: 'Versuchen',
+  gemFull: 'Erst einen Platz frei machen',
+  gemStart: (id, what, n) => `${cap(SPECIAL[id].a)}: ${de.gemAsk(what, n)}, und keine Delle. ${what === 'stops' ? 'Halt an jedem gelben Ring an. ' : ''}Dann gehört der Wagen dir.`,
+  gemLine: (what, got, need) => (what === 'clock' ? 'Gegen die Uhr, ohne Delle' : `${what === 'near' ? 'Knapp vorbei' : 'Tonnen'} ${got}/${need}, ohne Delle`),
+  gemSlow: (what) => (what === 'stops' ? 'Halt am Ring an, um die Tonne zu leeren' : 'Halt am Ring an, dann gehört der Wagen dir'),
+  gemStop: (got, need) => `Tonne ${got} von ${need}. Weiter zum nächsten Ring.`,
+  gemNotYet: (n) => (n === 1 ? 'Erst noch einmal knapp vorbei.' : `Erst noch ${n}-mal knapp vorbei.`),
+  gemWon: (id) => `Deins: ${SPECIAL[id].a}. Bring den Wagen jetzt in deine Garage: Halt dort am gelben Ring an, dann bleibt er dir. Kommt er nicht an, ist er weg.`,
+  gemHomeLine: 'Deins: zu deiner Garage',
+  gemSlowHome: 'Halt am Ring an, um den Wagen abzustellen',
+  gemGone: 'Der Wagen hat deine Garage nicht erreicht. Er ist weg.',
+  gemNoSpot: 'Kein Platz frei in deiner Garage. Mach einen frei und stell den Wagen dann selbst hier ab.',
+  gemDented: 'Eine Delle. Der Wagen kommt wieder unter die Plane: Versuch es noch einmal an deiner Garage.',
+  gemLost: 'Der Auftrag ist geplatzt. Versuch es noch einmal an deiner Garage.',
+  gemLate: 'Zu spät. Der Wagen kommt wieder unter die Plane: Versuch es noch einmal an deiner Garage.',
+  garageGemNote: 'Ein versteckter Schatz lässt sich nicht verkaufen. Gib ihn ab, um den Platz frei zu machen: Dann ist er für immer weg.',
 
   // ---------------------------------------------------------------- Fahrkönnen (skill.ts, main.ts)
   skillLabel: 'Fahrkönnen',

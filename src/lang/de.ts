@@ -822,13 +822,16 @@ export const de: Texts = {
   stateDone: 'Geschafft',
   stateNow: 'Jetzt',
   stateComing: 'Kommt noch',
+  stateNext: 'Als Nächstes',
+  playFirst: (n, name) => `Erst kommt Kapitel ${n}, ${name}: Die Geschichte wird der Reihe nach gespielt.`,
+  thisCity: 'dieser Stadt',
   stateUnplayed: 'Nicht gespielt',
   playNow: 'Jetzt spielen',
   playAgain: 'Nochmal spielen',
   pickText: (goal, back) => `${goal}${back ? ` Danach geht es mit ${back} weiter.` : ''}`,
   storySoFar: 'Die Geschichte bis jetzt',
   messages: 'Nachrichten',
-  storyFoot: 'Jedes Kapitel beginnt, sobald das vorige geschafft ist. Tipp auf ein Kapitel, das du erreicht hast, um es zu spielen oder nochmal zu spielen.',
+  storyFoot: 'Die Geschichte wird der Reihe nach gespielt: Jedes Kapitel beginnt, sobald das vorige gespielt ist. Tipp auf ein gespieltes Kapitel, um es nochmal zu spielen.',
 
   // ---------------------------------------------------------------- der Streit mit den Mietern (dispute.ts, homesUi.ts)
   tenantWhat: ['im Studium', 'ein Paar mit Baby', 'früher im Schuldienst', 'in der Pflege, im Nachtdienst', 'aus der Musikszene', 'eine WG', 'bei den Verkehrsbetrieben', 'aus der Gastronomie', 'eine junge Familie', 'im Handwerk'],

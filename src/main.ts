@@ -515,7 +515,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             painted: mine.homes.some((h) => !!h.colour),
             towns: towns.length,
             rentPerDay: towns.reduce((n, t) => n + t.rent, 0),
-            story: !!story?.done(8),
+            story: !!story?.done(10),
             partied: !!party?.thrown(),
             renovated: homes.renovatedOnce(),
             // from the home town: the first home's place

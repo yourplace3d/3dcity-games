@@ -20,7 +20,7 @@ describe('the story', () => {
     expect(s.done).toEqual({});
   });
 
-  it('plays straight through to the first flat on the first visit', () => {
+  it('plays straight through the chapters on the first visit, with no day to wait for', () => {
     let s = begin(snap(), D1);
     let r = play(s, snap({ delivered: 1 }), D1);
     expect(r.finished).toEqual([1]);
@@ -34,28 +34,20 @@ describe('the story', () => {
     r = play(s, snap({ delivered: 2, homes: 1, reno: 'flat' }), D1);
     expect(r.finished).toEqual([]);
     s = r.story;
-    // repaired: chapter 3 is done, and chapter 4 waits for another day
+    // repaired: chapter 3 is done, and chapter 4 opens at once, the same day (the owner, 3 December 2026)
     r = play(s, snap({ delivered: 3, homes: 1, reno: 'buy' }), D1);
     expect(r.finished).toEqual([3]);
-    expect(r.opened).toBeNull();
-    expect(r.story.open).toBe(4);
-    expect(r.story.opened).toBe('');
-    // the next day it opens
-    r = play(r.story, snap({ delivered: 3, homes: 1, reno: 'buy' }), D2);
     expect(r.opened).toBe(4);
-    expect(r.story.opened).toBe(D2);
+    expect(r.story.open).toBe(4);
+    expect(r.story.opened).toBe(D1);
   });
 
-  it('opens one chapter a day from chapter 4 on, and none twice on a day', () => {
-    let s: Story = { ...none(), open: 4, opened: D2, last: D2, first: D1, done: { 1: { day: D1 }, 2: { day: D1 }, 3: { day: D1 } } };
-    const banked = snap({ delivered: 5, homes: 1, reno: 'buy', saved: 500 });
-    let r = play(s, banked, D2);
+  it('opens the next chapter as soon as one is done, on the same day', () => {
+    const s: Story = { ...none(), open: 4, opened: D2, last: D2, first: D1, base: { delivered: 5, homes: 1, buildings: 0, settled: 0, paidIn: 0, parties: 0, reno: 'buy' }, done: { 1: { day: D1 }, 2: { day: D1 }, 3: { day: D1 } } };
+    const r = play(s, snap({ delivered: 5, homes: 1, reno: 'buy', saved: 500, paidIn: 1 }), D2);
     expect(r.finished).toEqual([4]);
-    expect(r.opened).toBeNull();
-    s = r.story;
-    expect(play(s, banked, D2).opened).toBeNull();
-    r = play(s, banked, D3);
     expect(r.opened).toBe(5);
+    expect(r.story.opened).toBe(D2);
   });
 
   it('opens a waiting chapter on the day the one before is done, if that one opened on an earlier day', () => {
@@ -70,8 +62,8 @@ describe('the story', () => {
     const s: Story = { ...none(), open: 4, opened: '', last: D1, first: D1, done: { 1: { day: D1 }, 2: { day: D1 }, 3: { day: D1 } } };
     const r = play(s, snap({ delivered: 5, homes: 1, reno: 'buy', saved: 100 }), D1);
     expect(r.finished).toEqual([4]);
-    // chapter 5 still waits: it is the same day
-    expect(r.opened).toBeNull();
+    // and chapter 5 opens at once
+    expect(r.opened).toBe(5);
     expect(r.story.open).toBe(5);
   });
 
@@ -100,6 +92,21 @@ describe('the story', () => {
     expect(finished(6, { ...had, parties: 1 }, at(6))).toBe(true);
     expect(finished(7, { ...had, buildings: 2 }, at(7))).toBe(true);
     expect(finished(8, { ...had, settled: 3 }, at(8))).toBe(true);
+  });
+
+  it('has ten chapters: 9 is a customer\'s car found, 10 a car kept in a garage of your own, each counted from when it came', () => {
+    expect(BUILT).toBe(10);
+    const base = { delivered: 50, homes: 7, buildings: 1, settled: 1, paidIn: 1, parties: 1, reno: 'done' as const, finds: 0, garages: 0, kept: 0 };
+    const at = (n: number): Story => ({ ...none(), open: n, opened: D1, last: D1, first: D1, base });
+    const had = snap({ delivered: 50, homes: 7, finds: 0, garages: 0, kept: 0 });
+    expect(finished(9, had, at(9))).toBe(false);
+    expect(finished(9, { ...had, finds: 1 }, at(9))).toBe(true);
+    expect(finished(10, had, at(10))).toBe(false);
+    // a garage bought, nothing parked yet
+    expect(finished(10, { ...had, garages: 1 }, at(10))).toBe(false);
+    expect(finished(10, { ...had, garages: 1, kept: 1 }, at(10))).toBe(true);
+    expect(goal(9, { ...had, town: 'Nuremberg', buildingsAfter: 6 }, at(9)).way).toBe('find');
+    expect(goal(10, { ...had, town: 'Nuremberg', buildingsAfter: 6 }, at(10)).way).toBe('garage');
   });
 
   it('opens a chapter picked on the Story tab now, and brings back the one it interrupted once it is done', () => {
@@ -256,24 +263,20 @@ describe('the story', () => {
     s = play(s, repaired, D1).story;
     expect(s.open).toBe(4);
     s = play(s, repaired, D2).story;
-    // the bank: chapter 4 is done, and chapter 5 waits for its day though a job of each kind is done
+    // the bank: chapter 4 is done, and chapter 5 opens at once, though a job of each kind is done: it is not
+    // done with them; the two who have not written do now, and the chapter asks for a job for each of them
     const banked = { ...repaired, saved: 100, paidIn: 1 };
-    let r = play(s, banked, D2);
+    const r = play(s, banked, D2);
     expect(r.finished).toEqual([4]);
     expect(r.early).toEqual([]);
-    expect(r.story.open).toBe(5);
-    expect(r.story.opened).toBe('');
-    expect(play(r.story, banked, D2).story).toBe(r.story);
-    // its day: the two who have not written do, and the chapter asks for a job for each of them
-    r = play(r.story, banked, D3);
     expect(r.opened).toBe(5);
-    expect(r.finished).toEqual([]);
+    expect(r.story.open).toBe(5);
     expect(r.story.kinds).toEqual(['supply']);
     expect(SCENES.regulars(r.story).map(([w]) => w)).toEqual(['flame', 'shield']);
     expect(goal(5, { ...banked, town: 'Nuremberg', buildingsAfter: 6 }, r.story).text).toBe('Do a job for the fire station and the police station.');
     // one job for each, and it is done
     s = noteJob(noteJob(r.story, 'rush'), 'clean');
-    expect(play(s, banked, D3).finished).toEqual([5]);
+    expect(play(s, banked, D2).finished).toEqual([5]);
   });
 
   it('counts a job for someone who has not written only from the day they write', () => {

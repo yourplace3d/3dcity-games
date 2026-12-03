@@ -11,7 +11,7 @@ the streets, buildings, water and hills come from the same map squares as
 - **Two ways to play, chosen on the start screen** and remembered. *Compare with friends*: a run of three
   deliveries against the clock, to send to a friend to beat. *Do jobs*: the open jobs from the stations in
   town, as many as you like. The menu (☰) switches between them. A run a friend sent is always a run.
-- **A story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
+- **A story in ten chapters** (chapters 9, A stolen car, and 10, Your own garage, added 3 December 2026: the pump's scene and the garage, as chapters; and since then each chapter opens as soon as the one before is done, on any day, so the story plays through in one sitting. Only rent, the daily home point and the scenes that come round again stay tied to days. Below, where it says "one new chapter on each new day", that is no longer so.) Before that, **a story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
   has in order: Arrival, Making rent, A roof over your head (the worn-down flat), Safe money (the bank), The
   regulars (a job at each kind of station), Housewarming (a party), The whole building, and Landlord (the
   tenants' dispute). The first visit plays straight through to the first flat; after that,

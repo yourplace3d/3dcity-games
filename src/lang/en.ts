@@ -661,7 +661,7 @@ export const en = {
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)
-  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord'] as string[],
+  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage'] as string[],
   heading: (n: number, of: number, name: string) => `Chapter ${n} of ${of} · ${name}`,
   chapterOf: (n: number, of: number) => `Chapter ${n} of ${of}`,
   chapterDone: (n: number, of: number) => `Chapter ${n} of ${of}: done`,
@@ -714,6 +714,11 @@ export const en = {
     (first
       ? `Your tenants have something to say. First ${first} needs renovating: a package from any station brings what it needs.`
       : `Your tenants have something to say: drive to one of your homes in ${town}.`),
+  goal9: 'The pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back.',
+  goal10Buy: 'The garage you brought the car to is for sale: buy it, then park a car there. It’s yours to keep.',
+  goal10Park: 'Park a car at your garage: stop beside it in any car, and it’s yours to keep.',
+  wayGarage: 'The arrow shows the way to the garage.',
+  noGarage: 'No garage in this part of town: drive on, or try another part of town.',
   goalLater: 'Comes in a later update.',
   hello: {
     supply: "Heard you're new around here. I always have loads that need a careful driver. Come by the pump.",
@@ -809,7 +814,7 @@ export const en = {
   pickText: (goal: string, back: string) => `${goal}${back ? ` Then you go on with ${back}.` : ''}`,
   storySoFar: 'The story so far',
   messages: 'Messages',
-  storyFoot: 'One new chapter on each new day you play. Nothing is lost on a day you miss: the chapter waits. Tap a chapter you have reached to play it, or to play it again.',
+  storyFoot: 'Each chapter opens as soon as the one before is done. Tap a chapter you have reached to play it, or to play it again.',
 
   // ---------------------------------------------------------------- the tenants' dispute (dispute.ts, homesUi.ts)
   tenantWhat: ['a student', 'a couple with a baby', 'a retired teacher', 'a nurse on night shifts', 'a musician', 'two flatmates', 'a bus driver', 'a cook', 'a young family', 'a carpenter'] as string[],

@@ -677,7 +677,7 @@ export const de: Texts = {
   gapSeconds: (s) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- die Geschichte (story.ts, storyUi.ts, find.ts)
-  chapters: ['Ankunft', 'Die Miete verdienen', 'Ein Dach über dem Kopf', 'Sicheres Geld', 'Die Stammkunden', 'Einweihung', 'Das ganze Haus', 'Vermieter'],
+  chapters: ['Ankunft', 'Die Miete verdienen', 'Ein Dach über dem Kopf', 'Sicheres Geld', 'Die Stammkunden', 'Einweihung', 'Das ganze Haus', 'Vermieter', 'Ein gestohlenes Auto', 'Deine eigene Garage'],
   heading: (n, of, name) => `Kapitel ${n} von ${of} · ${name}`,
   chapterOf: (n, of) => `Kapitel ${n} von ${of}`,
   chapterDone: (n, of) => `Kapitel ${n} von ${of}: geschafft`,
@@ -727,6 +727,11 @@ export const de: Texts = {
     (first
       ? `Deine Mieter haben dir etwas zu sagen. Zuerst muss ${first} renoviert werden: Ein Paket von irgendeiner Wache bringt, was fehlt.`
       : `Deine Mieter haben dir etwas zu sagen: Fahr zu einer deiner Immobilien in ${town}.`),
+  goal9: 'An der Tankstelle braucht man deine Hilfe: Einer Kundin wurde beim Bezahlen das Auto gestohlen. Finde es und bring es zurück.',
+  goal10Buy: 'Die Garage, zu der du das Auto gebracht hast, steht zum Verkauf: Kauf sie und stell ein Auto dort ab. Es gehört dann dir.',
+  goal10Park: 'Stell ein Auto in deiner Garage ab: Halt in einem beliebigen Auto neben ihr, dann gehört es dir.',
+  wayGarage: 'Der Pfeil zeigt den Weg zur Garage.',
+  noGarage: 'Keine Garage in diesem Stadtteil: Fahr weiter oder versuch es in einem anderen Stadtteil.',
   goalLater: 'Kommt in einem späteren Update.',
   hello: {
     supply: 'Hab gehört, du bist neu hier. Ich hab immer Ladungen, die einen vorsichtigen Fahrer brauchen. Komm an der Tankstelle vorbei.',
@@ -820,7 +825,7 @@ export const de: Texts = {
   pickText: (goal, back) => `${goal}${back ? ` Danach geht es mit ${back} weiter.` : ''}`,
   storySoFar: 'Die Geschichte bis jetzt',
   messages: 'Nachrichten',
-  storyFoot: 'An jedem neuen Spieltag ein neues Kapitel. An einem Tag ohne Spiel geht nichts verloren: Das Kapitel wartet. Tipp auf ein Kapitel, das du erreicht hast, um es zu spielen oder nochmal zu spielen.',
+  storyFoot: 'Jedes Kapitel beginnt, sobald das vorige geschafft ist. Tipp auf ein Kapitel, das du erreicht hast, um es zu spielen oder nochmal zu spielen.',
 
   // ---------------------------------------------------------------- der Streit mit den Mietern (dispute.ts, homesUi.ts)
   tenantWhat: ['im Studium', 'ein Paar mit Baby', 'früher im Schuldienst', 'in der Pflege, im Nachtdienst', 'aus der Musikszene', 'eine WG', 'bei den Verkehrsbetrieben', 'aus der Gastronomie', 'eine junge Familie', 'im Handwerk'],

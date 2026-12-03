@@ -13,6 +13,7 @@ import { homeName, type HomesUi } from './homesUi';
 import { BUILDINGS_AFTER, dayOf, type Home } from './game/homes';
 import { isCoords } from './homesList';
 import { loadParties } from './game/party';
+import { loadGarage } from './game/garage';
 import { namesFor } from './game/names';
 import { countPlay } from './linkCount';
 import { cardDue, inviteCard, loadSeen } from './discord';
@@ -34,6 +35,7 @@ import {
   BUILT,
   CHAPTERS,
   FIND_SCENE,
+  FIND_CHAPTER,
   findDue,
   findOpen,
   friendFor,
@@ -265,7 +267,21 @@ export class StoryUi {
       buildings: homes.filter((x) => x.kind === 'building').length,
       paidIn: this.story.tally.paidIn,
       parties: this.story.tally.parties,
+      finds: this.story.tally.finds ?? 0,
+      ...this.garageCount(),
     };
+  }
+
+  /** garages owned and cars kept, read from what is stored at most once a second */
+  private garageAt = -Infinity;
+  private garageN = { garages: 0, kept: 0 };
+  private garageCount(): { garages: number; kept: number } {
+    if (performance.now() - this.garageAt > 1000) {
+      this.garageAt = performance.now();
+      const g = loadGarage();
+      this.garageN = { garages: g.owned.length, kept: g.cars.length };
+    }
+    return this.garageN;
   }
 
   private set(s: Story): void {
@@ -446,13 +462,15 @@ export class StoryUi {
   }
 
   /** Mira asks: a customer's car is gone. In the home town, when nothing else is on, once a day until played. */
-  private offerFind(): void {
+  private offerFind(asked = false): boolean {
     const { game } = this.host;
     const today = this.today();
-    if (!findDue(this.story, today) || !this.atHome() || game.job || game.party || game.find || !game.run.over || !game.world || game.auto) return;
+    // asked for from the Story tab in chapter 9: again, even after "Not now" today
+    const due = asked ? this.story.open === FIND_CHAPTER && !!this.story.opened : findDue(this.story, today);
+    if (!due || !this.atHome() || game.job || game.party || game.find || !game.run.over || !game.world || game.auto) return false;
     // one card at a time (the tenants' may have opened this moment), and one thing at a time: not while a
     // home waits for a station's package here
-    if (this.host.blocked() || (game.special && game.specialHere())) return;
+    if ((!asked && this.host.blocked()) || (game.special && game.specialHere())) return false;
     const homes = this.host.homes();
     this.set(offer(this.story, FIND_SCENE, today));
     const lookAt = Math.floor(Math.random() * LOOKS.length);
@@ -486,6 +504,7 @@ export class StoryUi {
       },
       names ? sender('pump', names) : T.thePump,
     );
+    return true;
   }
 
   /** What happens while the car is looked for. */
@@ -511,7 +530,8 @@ export class StoryUi {
       const played = playedOn(this.story, FIND_SCENE, this.today());
       const byGarage = this.findBy === 'garage';
       const line = e !== 'done' ? T.findSoFarWrecked : byGarage ? T.findSoFarGarage : T.findSoFar(who);
-      this.set(first ? record(played, line, this.today()) : played);
+      const counted = { ...played, tally: { ...played.tally, finds: (played.tally.finds ?? 0) + 1 } };
+      this.set(first ? record(counted, line, this.today()) : counted);
       // her thanks, where she asked
       if (!byGarage) this.enqueue(e === 'done' ? SCENES.findThanks() : SCENES.findWrecked());
       this.toast(T.findPaid(e === 'done', money(pay)));
@@ -579,7 +599,7 @@ export class StoryUi {
     const body =
       n === 5 && !early
         ? T.knowYou(this.three())
-        : n === 8
+        : n === BUILT
           ? // after a court's order the tenants are new: they don't know the player yet
             T.storyEnd(!!s.building, town, !!s.moved)
           : '';
@@ -812,6 +832,21 @@ export class StoryUi {
     return true;
   }
 
+  /** The arrow to the nearest garage in this part of town (the player's own, where it stands here). */
+  private toGarage(): boolean {
+    const { game } = this.host;
+    const w = game.world;
+    const at = this.host.garage?.(null);
+    if (!w || !at) return false;
+    const [x, y] = w.proj.toLocal(at.lon, at.lat);
+    const n = w.roads.nearest(x, y, 150, 'traffic');
+    const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
+    this.host.homes()?.dropWay();
+    this.guide = { x: rx, y: ry };
+    game.guide = this.guide;
+    return true;
+  }
+
   private clearGuide(): void {
     if (this.guide && this.host.game.guide === this.guide) this.host.game.guide = null;
     this.guide = null;
@@ -842,6 +877,15 @@ export class StoryUi {
     if (g.way === 'bank') {
       // asked from the story, the way is shown, never turned off
       homes?.wayToBank(false);
+      return;
+    }
+    if (g.way === 'find') {
+      // chapter 9: the pump's ask, now (a card put off with "Not now" comes back from here)
+      if (!this.offerFind(true)) toast(T.wayElsewhere(this.waitsAt(null)));
+      return;
+    }
+    if (g.way === 'garage') {
+      toast(this.toGarage() ? T.wayGarage : T.noGarage);
       return;
     }
     if (g.way === 'flats') {

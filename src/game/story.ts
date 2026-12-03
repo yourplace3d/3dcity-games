@@ -38,9 +38,13 @@ export const CHAPTERS: readonly string[] = T.chapters;
 /** chapters there are */
 export const ALL = CHAPTERS.length;
 /** chapters built so far: the rest come in an update */
-export const BUILT = 8;
-/** chapters that open as soon as the one before is done, on any day */
-export const FREE = 3;
+export const BUILT = 10;
+/**
+ * chapters that open as soon as the one before is done, on any day: all of them (the owner, 3 December 2026:
+ * "the whole per day thing must be rethought": the story plays through in one sitting, held back only by
+ * what each chapter asks; only rent, the daily home point and the scenes that come round stay tied to days)
+ */
+export const FREE = BUILT;
 /** the chapter where the people at the stations are met: it cannot be done before it opens */
 export const MEET = 5;
 /** messages kept for the menu */
@@ -95,6 +99,10 @@ export interface Base {
   parties: number;
   /** the first-home mission's stage then: a mission under way counts as played on */
   reno: Snapshot['reno'];
+  /** customers' cars found, garages owned and cars kept in them (chapters 9 and 10); none in a base kept before */
+  finds?: number;
+  garages?: number;
+  kept?: number;
 }
 
 export interface Story {
@@ -105,7 +113,7 @@ export interface Story {
   /** a chapter picked on the Story tab interrupted this one, open since `opened`: it comes back when the picked one is done */
   resume?: { n: number; opened: string; base?: Base };
   /** what the game doesn't keep a count of itself, counted by the story */
-  tally: { paidIn: number; parties: number };
+  tally: { paidIn: number; parties: number; finds?: number };
   /** the day `open` opened; '' while it waits for a new day */
   opened: string;
   /** the day the last chapter opened */
@@ -163,6 +171,11 @@ export interface Snapshot {
   /** times paid in at a bank, and parties thrown, as `Story.tally` counts them */
   paidIn?: number;
   parties?: number;
+  /** customers' cars found and handed over (or wrecked on the way), as `Story.tally` counts them */
+  finds?: number;
+  /** garages owned, and cars kept in them */
+  garages?: number;
+  kept?: number;
 }
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -171,7 +184,7 @@ const JOBS: JobKind[] = ['plain', 'supply', 'rush', 'clean'];
 
 /** A story that has not begun. */
 export function none(): Story {
-  return { open: 0, opened: '', last: '', done: {}, tally: { paidIn: 0, parties: 0 }, first: '', kinds: [], said: [], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: {} };
+  return { open: 0, opened: '', last: '', done: {}, tally: { paidIn: 0, parties: 0, finds: 0 }, first: '', kinds: [], said: [], inbox: [], pending: [], turn: 0, sofar: [], offered: {}, played: {} };
 }
 
 export function readStory(raw: string | null): Story {
@@ -213,7 +226,7 @@ export function readStory(raw: string | null): Story {
       open,
       ...(base ? { base } : {}),
       ...(resume ? { resume } : {}),
-      tally: { paidIn: count(t.paidIn), parties: count(t.parties) },
+      tally: { paidIn: count(t.paidIn), parties: count(t.parties), finds: count(t.finds) },
       opened: isDay(k.opened) ? k.opened : '',
       last: isDay(k.last) ? k.last : '',
       done,
@@ -247,7 +260,8 @@ const VERSION = 2;
  */
 function fromV1(story: Story): Story {
   const done = { ...story.done };
-  for (let n = FREE + 1; n <= BUILT; n++) {
+  // a version 1 story opened chapters 4 to 8 one a day
+  for (let n = 4; n <= 8; n++) {
     const d = done[n];
     if (d && !d.silent && done[n - 1] && done[n - 1].day === d.day) done[n] = { day: d.day, silent: true };
   }
@@ -264,12 +278,12 @@ function readBase(v: unknown): Base | null {
   if (!b || typeof b !== 'object') return null;
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
   const reno = (['find', 'flat', 'buy', 'rest', 'paint', 'done'] as const).find((r) => r === b.reno) ?? null;
-  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno };
+  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno, finds: n(b.finds), garages: n(b.garages), kept: n(b.kept) };
 }
 
 /** What a chapter counts from: what the player has now. */
 export function baseOf(s: Snapshot): Base {
-  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno };
+  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno, finds: s.finds ?? 0, garages: s.garages ?? 0, kept: s.kept ?? 0 };
 }
 
 function readNames(v: unknown): Names | null {
@@ -322,6 +336,10 @@ export function finished(n: number, s: Snapshot, story: Story): boolean {
     case 8:
       // a dispute settled, whichever way it went
       return s.settled >= 1;
+    case 9:
+      return (s.finds ?? 0) >= 1;
+    case 10:
+      return (s.garages ?? 0) >= 1 && (s.kept ?? 0) >= 1;
     default:
       return false;
   }
@@ -348,6 +366,11 @@ function played(n: number, s: Snapshot, story: Story, b: Base): boolean {
       return ((s.buildings ?? 0) > b.buildings || mid(b.reno, 'buy', 'rest', 'paint')) && s.building && (s.reno === null || s.reno === 'done');
     case 8:
       return s.settled > b.settled;
+    case 9:
+      return (s.finds ?? 0) > (b.finds ?? 0);
+    case 10:
+      // a car kept in a garage of the player's: one more than as the chapter came, or the first garage bought with one in it
+      return (s.garages ?? 0) >= 1 && ((s.kept ?? 0) > (b.kept ?? 0) || ((s.garages ?? 0) > (b.garages ?? 0) && (s.kept ?? 0) >= 1));
     default:
       return false;
   }
@@ -532,7 +555,7 @@ export interface Goal {
   /** what to do, in a line */
   text: string;
   /** where the arrow can lead, if anywhere: `flats` is the part of town with the worn-down flats */
-  way: 'bank' | 'station' | 'home' | 'flats' | null;
+  way: 'bank' | 'station' | 'home' | 'flats' | 'find' | 'garage' | null;
 }
 
 export interface GoalState extends Snapshot {
@@ -606,6 +629,10 @@ export function goal(n: number, s: GoalState, story: Story): Goal {
           return { text, way: s.renovateFirst ? 'station' : 'home' };
       }
     }
+    case 9:
+      return { text: T.goal9, way: 'find' };
+    case 10:
+      return (s.garages ?? 0) >= 1 ? { text: T.goal10Park, way: 'garage' } : { text: T.goal10Buy, way: 'garage' };
     default:
       return { text: T.goalLater, way: null };
   }
@@ -699,12 +726,17 @@ export function daysFrom(from: string, to: string): number {
  * before it came round holds no day for it: there it is due at once.
  */
 export function findDue(story: Story, today: string): boolean {
-  const met5 = story.done[MEET];
-  if (!met5 || met5.day === today || !said(story, REGULARS) || story.offered[FIND_SCENE] === today) return false;
+  if (!story.done[MEET] || !said(story, REGULARS) || story.offered[FIND_SCENE] === today) return false;
+  // chapter 9 is the scene itself: asked as it opens (the owner, 3 December 2026: no day to wait for)
+  if (story.open === FIND_CHAPTER && story.opened) return true;
+  // otherwise only once the story is through, and again `FIND_EVERY_DAYS` after it was played
+  if (story.open <= BUILT) return false;
   const last = story.played[FIND_SCENE];
-  if (said(story, FIND_SCENE) && last && daysFrom(last, today) < FIND_EVERY_DAYS) return false;
-  return !(story.open <= BUILT && story.opened === today);
+  return !(said(story, FIND_SCENE) && last && daysFrom(last, today) < FIND_EVERY_DAYS);
 }
+
+/** the chapter that is the pump's scene: a customer's car to find */
+export const FIND_CHAPTER = 9;
 
 /**
  * Whether the car to find can be started at a garage today (the owner, 29 November: "the job would also start

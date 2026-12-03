@@ -6,9 +6,13 @@ lives.
 
 ## Hidden gems: special cars opened by driving skill (3 December 2026)
 
-- **Pull request #62 (`claude/special-cars`), going live on the owner's word of 3 December** ("Review if it
-  works and put it on"). **The deploy's run and its time are in the Actions tab ("Deploy the game",
-  `pages.yml`): the first run after #62 was merged.** Drafted with the owner in rounds; their words are in
+- **Live: pull request #62 (`claude/special-cars`), on the owner's word of 3 December** ("Review if it
+  works and put it on"). Merged as `06cbf97`; **deploy run 110 ("Deploy the game", `pages.yml`), 3 December,
+  21:48 to 21:49 UTC.** The live site (https://mindmacher.com/3da/) was played after it in a throwaway
+  browser: the panel of a garage of one's own shows "Hidden gems" with the three cars at driving skill
+  level 9, the round car's mission begins ("Near misses 0/5, no dent"), and `?try=truck` in the address
+  begins nothing there. (This line was written after the merge, on the branch: `main`'s copy of this note
+  still says "going live" until the branch's next pull request.) Drafted with the owner in rounds; their words are in
   `docs/brainstorm-story.md`, section 24.
 - **What it is:** a hidden gem is a special car that is not bought and not sold. A level of driving skill
   opens its mission in the panel of one's own garage ("Hidden gems"); the mission is driven in the gem and is

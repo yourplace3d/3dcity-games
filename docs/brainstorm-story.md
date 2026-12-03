@@ -1814,3 +1814,10 @@ car's drifting, the getaway car and the police, the racer against a rival's time
 truck and **the time trial** for the roadster. Then the wedding car, which ties the cars to the homes.
 **Open, for the owner:** whether that is the shape (one job of its own for a car, once a day, in the
 garage's panel); which to build first; and what such a job pays.
+
+**Live** (3 December): pull request #62 merged as `06cbf97`, deploy run 110, 21:48 to 21:49 UTC. Before it:
+540 unit tests, `tsc`, the build, and in a browser `gem-test`, `try-link-test`, `gem-jobs-test`, `care-test`
+and `garage-test`. `trophies-test` and `find-test` fail, and fail the same way on `main` before the merge
+(31 trophies where 30 are expected; a timeout at "Laura asks"): not this branch's. After it, the live site was
+played in a throwaway browser: the three gems stand in the panel of a garage of one's own, the round car's
+mission begins, and a try link does nothing there.

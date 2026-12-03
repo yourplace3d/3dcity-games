@@ -216,7 +216,16 @@ export interface Hud {
 
 /** What happened in play, for whoever listens (the trophies). */
 export type GameEvent =
-  | { kind: 'delivered'; job: JobKind; left: number; special: boolean; /** the car the load came on board in took harm on the way */ dented?: boolean }
+  | {
+      kind: 'delivered';
+      job: JobKind;
+      left: number;
+      special: boolean;
+      /** the car the load came on board in took harm on the way */
+      dented?: boolean;
+      /** where an ordinary job's package came from and went, and its own pay: a route a driver can work (`staff.ts`) */
+      route?: { from: LngLat; to: LngLat; pay: number };
+    }
   | { kind: 'fined' }
   | { kind: 'lost' }
   | { kind: 'run'; fined: boolean }
@@ -2159,6 +2168,8 @@ export class Game {
         const harmed = !!j.car0 && j.car0.hp < j.hp0 - 1;
         const dented = harmed || (!!j.car0 && !!this.car && this.car !== j.car0);
         const r = this.run;
+        // an ordinary job, from a place to a place: a route a driver can work later (`staff.ts`)
+        const route = this.from && !j.special ? { from: this.from, to: j.to.at, pay: openPay(j.kind, j.pay) } : undefined;
         if (!r.over) {
           r.done++;
           r.score += worth;
@@ -2169,7 +2180,7 @@ export class Game {
         this.arrived(x, y, `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
-        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed });
+        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}) });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")
         if (!dented && j.clock0 && j.left >= PERFECT_LEFT * j.clock0) this.skillBonus('perfect', j.special ? 2 : j.kind === 'rush' ? 1.5 : 1);

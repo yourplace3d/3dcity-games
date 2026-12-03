@@ -423,6 +423,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       const p = party;
       homes = new HomesUi({
         game,
+        // the drivers' pay, with the rent (`staff.ts`)
+        staffPay: () => garage?.payStaff() ?? { amount: 0, drivers: 0 },
         track: (h) => story?.followTenants(h),
         toast,
         save: () => save(),
@@ -467,6 +469,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
+        // staff (`staff.ts`): drivers from the homes in the home town, on routes driven there
+        homeTown: () => homes?.homeTownAt() ?? null,
+        people: () => homes?.staffPeople() ?? [],
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
       story = new StoryUi({

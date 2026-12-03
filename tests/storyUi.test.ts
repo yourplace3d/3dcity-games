@@ -396,17 +396,19 @@ describe('how the story ends', () => {
   const lastLine = (inner: { queue: Array<{ text: string }> }) => inner.queue.at(-1)!.text;
 
   it('with tenants who know the player, or after a court\'s order with new ones', () => {
-    const settled = setup(at(10, { open: 11, opened: '' }), { homes: [flat, building], here: [building] });
-    settled.inner.finished(10, settled.inner.story, true, false);
+    const settled = setup(at(11, { open: 12, opened: '' }), { homes: [flat, building], here: [building] });
+    settled.inner.finished(11, settled.inner.story, true, false);
     expect(lastLine(settled.inner)).toContain('Your own building in Nuremberg, and tenants who know you.');
-    const court = setup(at(10, { open: 11, opened: '' }), { moved: true });
-    court.inner.finished(10, court.inner.story, true, false);
+    // chapter 11, the last: the first driver at work
+    expect(lastLine(settled.inner)).toContain('Your first driver works for you now.');
+    const court = setup(at(11, { open: 12, opened: '' }), { moved: true });
+    court.inner.finished(11, court.inner.story, true, false);
     expect(lastLine(court.inner)).toContain('Your own homes in Nuremberg, and new tenants.');
   });
 
   it('promises more of the people\'s stories without denying the one already played', () => {
-    const { inner, tab } = setup(at(10, { open: 11, opened: '', said: [REGULARS, 'find-car'] }));
-    inner.finished(10, inner.story, true, false);
+    const { inner, tab } = setup(at(11, { open: 12, opened: '', said: [REGULARS, 'find-car'] }));
+    inner.finished(11, inner.story, true, false);
     const more = `${names.pump}, ${names.flame} and ${names.shield} have more for you: their own stories go on in later updates.`;
     expect(lastLine(inner)).toContain(more);
     expect(lastLine(inner)).not.toContain('come in a later update');

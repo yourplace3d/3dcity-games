@@ -3160,7 +3160,7 @@ export class Game {
       const [x, y] = this.local(m);
       const inside = Math.abs(x) < this.world.half && Math.abs(y) < this.world.half;
       m.mesh.visible = inside;
-      const sel = m === chosen && this.pickups.length > 1;
+      const sel = m === chosen;
       if (this.pickups.includes(m)) {
         const own = this.ringNow(m);
         const want = sel && on ? CHOSEN : own;

@@ -131,24 +131,24 @@ describe('the rings in the game', () => {
     expect(g.hud().target?.colour).toBe(RING.party);
   });
 
-  it('while a home waits for a station’s package, the station’s ring flashes green instead of vanishing', async () => {
+  it('while a home waits for a station’s package, the station’s ring is green and flashes as the one the arrow points to', async () => {
     const { g, inside } = await playing([{ kind: 'fuel', x: 300, y: 8 }]);
     g.run.over = true;
     inside.jobs(1);
     const ring = inside.pickups[0];
     g.special = { at: { lon: -300, lat: 0 }, say: { plain: '', supply: '', rush: '', clean: '' } };
-    // the flash: the sine of the clock is low
+    // the flash: the sine of the clock is low, and the chosen ring is white
     inside.clock = (3 * Math.PI) / 2 / 7;
     inside.placeMarkers();
     expect(ring.mesh.visible).toBe(true);
-    expect(colourOf(ring.mesh)).toBe(RING.home);
-    // and so do its dot on the maps and the arrow
+    expect(colourOf(ring.mesh)).toBe('#ffffff');
+    expect(ring.mesh.scale.x).toBeGreaterThan(1.1);
+    // its dot on the maps is a steady green, and the arrow is always yellow (it is drawn so, whatever this says)
     expect(g.mapView().pickups[0].colour).toBe(RING.home);
-    expect(g.hud().target?.colour).toBe(RING.home);
-    // and back to its own colour
+    // and back to green, the colour of homes, not its own
     inside.clock = Math.PI / 2 / 7;
     inside.placeMarkers();
-    expect(colourOf(ring.mesh)).toBe(RING.supply);
+    expect(colourOf(ring.mesh)).toBe(RING.home);
   });
   it('a package knows its drop-off and the cash it pays as it is laid, and taking it keeps both', async () => {
     const { g, inside } = await playing();

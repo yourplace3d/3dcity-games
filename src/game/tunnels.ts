@@ -47,6 +47,8 @@ interface Portal {
   hx: number;
   hy: number;
   half: number;
+  /** the whole tunnel it is a mouth of (`RoadLine.bore`) */
+  bore: number;
 }
 
 export class Tunnels {
@@ -63,7 +65,7 @@ export class Tunnels {
         const at = e ? l.len - l.mouth[1] : l.mouth[0];
         const [x, y] = net.point(i, at);
         const [hx, hy] = net.heading({ line: i, s: at, dir: e ? -1 : 1 });
-        this.portals.push({ x, y, hx, hy, half: wide(l.w) });
+        this.portals.push({ x, y, hx, hy, half: wide(l.w), bore: l.bore });
       }
     });
     this.any = this.portals.length > 0;
@@ -79,10 +81,18 @@ export class Tunnels {
       return;
     }
     // the portal nearest the car, in its own terms: how far in past it (negative: still out in front),
-    // and how far to the side
+    // and how far to the side. Down in a tunnel, only its own: the other tube of a twin tunnel often has its mouth
+    // a few metres beside this one, further in (Munich's Altstadtring, Hamburg's Wallring), and a car passing it
+    // was taken for one leaving sideways and put up on the street, over the tunnel (into the Eisbach in Munich).
+    let own = -1;
+    if (c.under) {
+      const n = this.net.nearest(c.x, c.y, 25, 'drive', false, true);
+      if (n) own = this.net.lines[n.line].bore;
+    }
     let p: Portal | null = null;
     let best = 14;
     for (const q of this.portals) {
+      if (own >= 0 && q.bore !== own) continue;
       const d = Math.abs(q.x - c.x) + Math.abs(q.y - c.y);
       if (d < best) {
         best = d;

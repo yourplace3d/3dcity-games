@@ -15,7 +15,7 @@ import { cacheGet, cacheSet } from './cache';
 import { BAKED, mapFetch } from './mapCache';
 import type { AreaFeature, AreaKind, FeatureSet, LineFeature, LineKind, Settlement, SettlementKind } from './osm';
 import { clipBuildingToRect, joinPieces } from './clip';
-import { clipPolygonToRect, ringBounds, signedArea, withOrientation, type Polygon, type Pt, type Ring } from './polygon';
+import { centroid, clipPolygonToRect, ringBounds, signedArea, withOrientation, type Polygon, type Pt, type Ring } from './polygon';
 import { lngLatToTile, makeProjector, type LngLat, type Projector } from './projection';
 
 export const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
@@ -40,6 +40,18 @@ export interface TileBuilding {
   heightKnown: boolean;
   /** the map's own number for the building (OpenStreetMap's, as the tiles give it): the same in every tile and on every visit */
   id?: string;
+  /**
+   * The tile it stands in (`tileKey`): what is guessed for it (colour, height) is guessed from that
+   * tile's recorded buildings alone, which every square that draws it whole has read. A building in
+   * one tile is read from that tile; one across an edge between two, by where its middle is.
+   */
+  tile: string;
+  /**
+   * The building's outline as the tile has it, before it was cut to the square (the same object as
+   * `poly` where it was not cut): a guess for it is made for the whole building, so a piece cut off at
+   * a square's edge comes out as the whole building does in the next square.
+   */
+  whole: Polygon;
 }
 
 /** A building whose colour (or material) a mapper recorded: where it stands, the colour, its height. */
@@ -50,12 +62,27 @@ export interface MappedColour {
   height: number;
   /** the map's own number for the building, so it finds its colour again whatever square it is drawn in */
   id?: string;
+  /** the tile it was read from (`tileKey`), whose middle it is in */
+  tile?: string;
+}
+
+/** A building whose height a mapper recorded: its middle, height and footprint, and the tile it is in. */
+export interface MappedHeight {
+  x: number;
+  y: number;
+  height: number;
+  /** of the footprint (m²), measured in its tile's own metres (`tileMetres`): the same from every square */
+  area: number;
+  /** the tile it was read from (`tileKey`), whose middle it is in */
+  tile: string;
 }
 
 export interface TileData {
   buildings: TileBuilding[];
-  /** the colours mappers recorded, for the game's local colours */
+  /** the colours mappers recorded, for the game's local colours: of every building of the tiles read, not only the square's */
   colours: MappedColour[];
+  /** the heights mappers recorded, for buildings with none: of every building of the tiles read, as the colours */
+  heights: MappedHeight[];
   features: FeatureSet;
   settlements: Settlement[];
 }
@@ -148,6 +175,42 @@ function tileProjector(t: TileRef, extent: number, proj: Projector): (px: number
     const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180) / Math.PI;
     return proj.toLocal(lon, lat);
   };
+}
+
+/** A tile's name, the same from every square: zoom, column (wrapped at the date line) and row. */
+export function tileKey(t: TileRef): string {
+  const n = 2 ** t.z;
+  return `${t.z}/${((t.x % n) + n) % n}/${t.y}`;
+}
+
+/** A square's metres in a tile's own (`tileMetres`). */
+export interface TileFrame {
+  /** a spot */
+  at(x: number, y: number): Pt;
+  /** what one square metre of the square's is in the tile's: a footprint's area times this */
+  area: number;
+}
+
+/**
+ * Metres in a frame fixed to a tile (`tileKey`; centred on its middle), from a square's metres: the
+ * same for a spot on the earth from every square. A square's own metres are scaled at its own middle,
+ * so they differ from the next square's by a hair (0.01 % for squares 750 m apart): enough to change
+ * a size rounded for a nudge, or which of two nearly as far neighbours is the nearer. Both are
+ * scaled by longitude and latitude alone (`makeProjector`), so one is the other stretched and moved.
+ * No tile ('') keeps the square's metres.
+ */
+export function tileMetres(proj: Projector, key: string): TileFrame {
+  if (!key) return { at: (x, y) => [x, y], area: 1 };
+  const [z, tx, ty] = key.split('/').map(Number);
+  const n = 2 ** z;
+  const lon = ((tx + 0.5) / n) * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (ty + 0.5)) / n))) * 180) / Math.PI;
+  const own = makeProjector({ lat, lon });
+  const sx = own.mPerDegLon / proj.mPerDegLon;
+  const sy = own.mPerDegLat / proj.mPerDegLat;
+  const ox = (proj.center.lon - lon) * own.mPerDegLon;
+  const oy = (proj.center.lat - lat) * own.mPerDegLat;
+  return { at: (x, y) => [ox + x * sx, oy + y * sy], area: sx * sy };
 }
 
 /** The tile's own square (without the buffer) in metres: west, south, east, north. */
@@ -249,6 +312,9 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   const h = sizeM / 2;
   const buildings: TileBuilding[] = [];
   const colours: MappedColour[] = [];
+  const heights: MappedHeight[] = [];
+  // each tile's own square, for a building joined across an edge between two
+  const boxes: Array<{ key: string; box: [number, number, number, number] }> = [];
   const areas: AreaFeature[] = [];
   const lines: LineFeature[] = [];
   const sea: Polygon[] = [];
@@ -258,6 +324,10 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
 
   for (const t of tiles) {
     const [w, s, e, n] = tileBounds(t, proj);
+    const tile = tileKey(t);
+    const toTile = tileMetres(proj, tile);
+    boxes.push({ key: tile, box: [w, s, e, n] });
+    const inTile = (x: number, y: number) => x >= w && x < e && y >= s && y < n;
     // square ∩ tile, for buildings
     const bw = Math.max(w, -h);
     const bs = Math.max(s, -h);
@@ -277,20 +347,25 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
         const colour = /^#[0-9a-f]{6}$/i.test(str(f.properties.colour)) ? str(f.properties.colour) : '';
         const id = f.id != null ? String(f.id) : '';
         for (const p of polygonsOf(f, toLocal)) {
+          // every recorded colour and height in the tile, also outside the square: a building is
+          // guessed from its own tile's, the same from whichever square it is drawn in. A building in
+          // the tile's buffer is the next tile's, read there.
           if (colour) {
-            // every recorded colour in the tile, also outside the square: buildings near its edge
-            // then see the same neighbours from whichever square they are drawn in
             const [x0, y0, x1, y1] = ringBounds(p.outer);
             const x = (x0 + x1) / 2;
             const y = (y0 + y1) / 2;
-            if (x >= w && x < e && y >= s && y < n) colours.push({ x, y, colour, height, id: id || undefined });
+            if (inTile(x, y)) colours.push({ x, y, colour, height, id: id || undefined, tile });
+          }
+          if (heightKnown) {
+            const [x, y] = centroid(p.outer);
+            if (inTile(x, y)) heights.push({ x, y, height, area: Math.abs(signedArea(p.outer)) * toTile.area, tile });
           }
           for (const c of clipBuildingToRect(p, bw, bs, be, bn, 2)) {
             const [x0, y0, x1, y1] = ringBounds(c.outer);
             const eps = 1e-6;
             const onSeam = (bw > -h && x0 <= bw + eps) || (be < h && x1 >= be - eps) || (bs > -h && y0 <= bs + eps) || (bn < h && y1 >= bn - eps);
             if (!onSeam) {
-              buildings.push({ poly: c, height, minHeight, heightKnown, id });
+              buildings.push({ poly: c, height, minHeight, heightKnown, id, tile, whole: p });
               continue;
             }
             // the pieces of one building are joined again, and only with each other
@@ -392,10 +467,16 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   for (const [key, pieces] of seamPieces) {
     const [h0, m0, k0, id] = key.split('|');
     const [height, minHeight, known] = [h0, m0, k0].map(Number);
-    for (const poly of joinPieces(pieces)) buildings.push({ poly, height, minHeight, heightKnown: known === 1, id });
+    for (const poly of joinPieces(pieces)) {
+      const [x0, y0, x1, y1] = ringBounds(poly.outer);
+      const x = (x0 + x1) / 2;
+      const y = (y0 + y1) / 2;
+      const tile = (boxes.find(({ box: [w, s, e, n] }) => x >= w && x < e && y >= s && y < n) ?? boxes[0]).key;
+      buildings.push({ poly, height, minHeight, heightKnown: known === 1, id, tile, whole: poly });
+    }
   }
 
-  return { buildings, colours, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
+  return { buildings, colours, heights, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
 }
 
 function collectPlaces(t: LoadedTile, proj: Projector, into: Map<string, Settlement>): void {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { caughtCost, LESSON_AFTER_S, lessonDue, nearestBank, readLesson, remindAt, remindDue, REMIND_GAP_S, type LessonNow } from '../src/game/bankMission';
+import { caughtCost, LESSON_AFTER_S, lessonDue, nearestBank, readLesson, remindAt, remindDue, remindGap, REMIND_GAP_S, type LessonNow } from '../src/game/bankMission';
 import { HomesUi } from '../src/homesUi';
 import type { Home } from '../src/game/homes';
 
@@ -62,6 +62,13 @@ describe('the reminder', () => {
     expect(remindDue({ stage: 'offer' }, now({ cash: 1200 }), 300, REMIND_GAP_S)).toBe(false);
   });
 
+  it('backs off within a visit: 4, 8, 16, then every 32 minutes while the cash stays out of the bank', () => {
+    expect([0, 1, 2, 3, 4, 5, 9].map(remindGap)).toEqual([240, 240, 480, 960, 1920, 1920, 1920]);
+    const l = { stage: 'done' as const };
+    expect(remindDue(l, now({ cash: 1200 }), 300, 600, remindGap(2))).toBe(true);
+    expect(remindDue(l, now({ cash: 1200 }), 300, 600, remindGap(3))).toBe(false);
+  });
+
   it('says what a fine would take, as the game takes it', () => {
     expect(caughtCost(1000)).toBe(250);
     expect(caughtCost(30)).toBe(30);
@@ -116,7 +123,7 @@ describe('the arrow and the card', () => {
   const ui = (o: Record<string, unknown>) => {
     vi.stubGlobal('navigator', { webdriver: true });
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
-    const game = { cash: 1200, guide: null as null | { x: number; y: number }, job: null, delivered: 3, pos: () => [0, 0] };
+    const game = { cash: 1200, guide: null as null | { x: number; y: number }, job: null, delivered: 3, pos: () => [0, 0], run: { over: true } };
     const card = vi.fn();
     const u: HomesUi = Object.assign(Object.create(HomesUi.prototype), {
       host: { game, save: vi.fn(), toast: vi.fn(), card, quiet: () => false },
@@ -157,6 +164,20 @@ describe('the arrow and the card', () => {
     // asked again, it is off
     u.wayToBank();
     expect(game.guide).toBeNull();
+  });
+
+  it('asks nothing during a run of three, nor before its result has shown: it waits for the run to be over', () => {
+    const { u, card, game } = ui({ lesson: { stage: 'offer', rent: true }, playedS: 120 });
+    game.run.over = false;
+    (u as unknown as { bankTick: () => void }).bankTick();
+    expect(card).not.toHaveBeenCalled();
+    game.run.over = true;
+    (u as unknown as { host: { blocked: () => boolean } }).host.blocked = () => true;
+    (u as unknown as { bankTick: () => void }).bankTick();
+    expect(card).not.toHaveBeenCalled();
+    (u as unknown as { host: { blocked: () => boolean } }).host.blocked = () => false;
+    (u as unknown as { bankTick: () => void }).bankTick();
+    expect(card).toHaveBeenCalledOnce();
   });
 
   it('asks nothing while a city is being guessed: the card would name the home town', () => {

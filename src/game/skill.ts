@@ -136,6 +136,11 @@ export function levelOf(total: number): { level: number; from: number; next: num
   return { level, from: LEVELS[level], next: LEVELS[level + 1] ?? null };
 }
 
+/** The driving level as players see it, from 1: what upkeep and job pay go by. */
+export function drivingLevel(total: number): number {
+  return levelOf(total).level + 1;
+}
+
 /** The total after a crash: `CRASH_COST` less, never below the start of the level reached. */
 export function afterCrash(total: number): number {
   return Math.max(levelOf(total).from, total - CRASH_COST);

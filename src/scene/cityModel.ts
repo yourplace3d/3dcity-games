@@ -83,7 +83,7 @@ export class CityModel implements ModelSurface {
   /** data layers on the model (a route): ground paint and 3D objects */
   private readonly overlays: ModelOverlay[] = [];
   /** a data layer colouring the buildings (values per area), or null */
-  private tint: ((e: number, n: number, building: number) => Color | null) | null = null;
+  private tint: ((e: number, n: number, building: BuildingSpec) => Color | null) | null = null;
 
   constructor(
     readonly grid: HeightGrid,
@@ -287,7 +287,7 @@ export class CityModel implements ModelSurface {
   private paint(): void {
     if (!this.buildings) return;
     applyBuildingStyle(this.buildings.build, this.style);
-    if (this.tint) tintBuildings(this.buildings.build, this.tint);
+    if (this.tint) tintBuildings(this.buildings.build, this.specs, this.tint);
     if (this.painted.size) this.specs.forEach((spec, i) => {
       const c = this.painted.get(spec.poly);
       if (c) paintBuildings(this.buildings!.build, [i], c);
@@ -374,9 +374,10 @@ export class CityModel implements ModelSurface {
 
   /**
    * Colour the buildings by a data layer: `colourAt` gets the middle of each footprint (metres E,
-   * N) and gives its colour, or null to keep the style's. null takes the layer off.
+   * N) and the building as drawn, and gives its colour, or null to keep the style's. null takes the
+   * layer off.
    */
-  setBuildingTint(colourAt: ((e: number, n: number, building: number) => Color | null) | null): void {
+  setBuildingTint(colourAt: ((e: number, n: number, building: BuildingSpec) => Color | null) | null): void {
     this.tint = colourAt;
     this.paint();
   }

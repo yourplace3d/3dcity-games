@@ -366,7 +366,7 @@ describe('the people at the stations', () => {
     let legacy = at(6, { opened: '', said: [], kinds: ['supply', 'rush', 'clean'] });
     legacy = keep(legacy, { who: 'pump', from: 'Mira · the pump', text: 'Here is your plaster', day: BEFORE });
     const { inner } = setup(legacy);
-    const hellos = () => inner.queue.filter((q) => q.who !== 'game').map((q) => q.text);
+    const hellos = () => inner.queue.filter((q) => ['pump', 'flame', 'shield'].includes(q.who)).map((q) => q.text);
     inner.look();
     expect(hellos()).toEqual([HELLO.rush, HELLO.clean]);
     expect(inner.story.said).toContain(REGULARS);
@@ -375,7 +375,7 @@ describe('the people at the stations', () => {
   });
 
   it('the pump\'s ask is kept with the messages only once it is taken on', () => {
-    const { inner, host, game } = setup(at(6, { opened: '', last: BEFORE }));
+    const { inner, host, game } = setup(at(9));
     vi.spyOn(Math, 'random').mockReturnValue(0);
     inner.offerFind();
     expect(host.card).toHaveBeenCalledTimes(1);
@@ -396,17 +396,17 @@ describe('how the story ends', () => {
   const lastLine = (inner: { queue: Array<{ text: string }> }) => inner.queue.at(-1)!.text;
 
   it('with tenants who know the player, or after a court\'s order with new ones', () => {
-    const settled = setup(at(8, { open: 9, opened: '' }), { homes: [flat, building], here: [building] });
-    settled.inner.finished(8, settled.inner.story, true, false);
+    const settled = setup(at(10, { open: 11, opened: '' }), { homes: [flat, building], here: [building] });
+    settled.inner.finished(10, settled.inner.story, true, false);
     expect(lastLine(settled.inner)).toContain('Your own building in Nuremberg, and tenants who know you.');
-    const court = setup(at(8, { open: 9, opened: '' }), { moved: true });
-    court.inner.finished(8, court.inner.story, true, false);
+    const court = setup(at(10, { open: 11, opened: '' }), { moved: true });
+    court.inner.finished(10, court.inner.story, true, false);
     expect(lastLine(court.inner)).toContain('Your own homes in Nuremberg, and new tenants.');
   });
 
   it('promises more of the people\'s stories without denying the one already played', () => {
-    const { inner, tab } = setup(at(8, { open: 9, opened: '', said: [REGULARS, 'find-car'] }));
-    inner.finished(8, inner.story, true, false);
+    const { inner, tab } = setup(at(10, { open: 11, opened: '', said: [REGULARS, 'find-car'] }));
+    inner.finished(10, inner.story, true, false);
     const more = `${names.pump}, ${names.flame} and ${names.shield} have more for you: their own stories go on in later updates.`;
     expect(lastLine(inner)).toContain(more);
     expect(lastLine(inner)).not.toContain('come in a later update');
@@ -467,5 +467,32 @@ describe('the first flat, put off', () => {
     game.delivered = 3;
     ui.missionTick();
     expect(card).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the mission followed', () => {
+  it('a tenants\' task taken on comes back on the arrow after another job, until it is stopped', () => {
+    const { ui, game, t } = setup(at(8), { dispute: { stage: 'insist', home: flat } });
+    const inner = ui as unknown as { followTick: (dt: number) => void; followAt: unknown; followT: number };
+    ui.followTenants(flat);
+    expect(ui.followed).toBe(true);
+    // a package of a run of three on board: the arrow is its own
+    (game as { job: unknown }).job = {};
+    inner.followTick(2);
+    expect(game.guide).toBeNull();
+    // delivered: the arrow leads to the tenants' station again (insisting: the fire station, for the part)
+    (game as { job: unknown }).job = null;
+    inner.followTick(2);
+    expect(game.guide).toEqual({ x: 300, y: 0 });
+    // stopped in the menu: nothing comes back
+    ui.stopFollowing();
+    expect(game.guide).toBeNull();
+    inner.followTick(2);
+    expect(game.guide).toBeNull();
+    // and once the dispute is settled, following ends by itself
+    ui.followTenants(flat);
+    t.dispute = null;
+    inner.followTick(2);
+    expect(ui.followed).toBe(false);
   });
 });

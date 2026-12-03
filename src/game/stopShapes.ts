@@ -13,6 +13,7 @@
  */
 
 import { BoxGeometry, CanvasTexture, CircleGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { upright } from './upright';
 
 export type StopSign = 'H' | 'picture';
 
@@ -124,7 +125,7 @@ function discMat(kind: 'bus' | 'tram', sign: StopSign): MeshBasicMaterial {
   const key = kind + sign;
   let m = discMats.get(key);
   if (!m) {
-    const map = new CanvasTexture(stopIcon(kind, sign));
+    const map = upright(new CanvasTexture(stopIcon(kind, sign)));
     map.colorSpace = SRGBColorSpace;
     discMats.set(key, (m = new MeshBasicMaterial({ map, transparent: true, side: DoubleSide })));
   }

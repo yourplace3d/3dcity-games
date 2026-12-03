@@ -5,6 +5,7 @@
  */
 
 import type { KeptKind } from '../game/garage';
+import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
 import type { TrophyId } from '../trophies';
 
@@ -297,6 +298,35 @@ export const en = {
   noDropOff: 'No drop-off for this job from here: try another station',
   noRoadHome: 'No road from here to your building: this one is an ordinary job',
   flashPlain: 'Package on board: get it to the yellow ring',
+  /** a package for a place of a kind (`game/cargo.ts`): "Flour for the bakery" */
+  flashCargo: (line: string) => `${line} on board: get it to the yellow ring`,
+  cargoLine: (what: string, to: string) => `${what} for ${to}`,
+  /** what each kind of place waits for, and how it is named after "for" */
+  places: {
+    pharmacy: { to: 'the pharmacy', cargo: ['Medicine', 'Bandages', 'Cough syrup'] },
+    bakery: { to: 'the bakery', cargo: ['Flour', 'Yeast', 'Butter'] },
+    cafe: { to: 'the café', cargo: ['Coffee beans', 'Milk', 'Paper cups'] },
+    restaurant: { to: 'the restaurant', cargo: ['Vegetables', 'Cooking oil', 'Spices'] },
+    bar: { to: 'the bar', cargo: ['Beer crates', 'Ice', 'Lemons'] },
+    supermarket: { to: 'the shop', cargo: ['Eggs', 'Fruit', 'Bottled water'] },
+    florist: { to: 'the florist', cargo: ['Flowers', 'Seedlings', 'Flower pots'] },
+    hardware: { to: 'the hardware store', cargo: ['Paint', 'Screws', 'Cement'] },
+    school: { to: 'the school', cargo: ['Exercise books', 'Footballs', 'Chalk'] },
+    clinic: { to: 'the clinic', cargo: ['Medicine', 'Test samples', 'Blankets'] },
+    dentist: { to: 'the dentist', cargo: ['Dentures', 'Toothbrushes'] },
+    butcher: { to: 'the butcher', cargo: ['Half a pig', 'Sausage skins'] },
+    books: { to: 'the bookshop', cargo: ['Books', 'Newspapers'] },
+    hairdresser: { to: 'the hairdresser', cargo: ['Shampoo', 'Towels'] },
+    post: { to: 'the post office', cargo: ['Parcels', 'Letters'] },
+    bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
+  } as Record<PlaceKind, { to: string; cargo: string[] }>,
+  /** a station's card: what the job pays, before the time left on top */
+  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
+  moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
+  moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,
+  moveInMade: (time: string) => `Your own flat, in ${time}!`,
+  moveInMissed: 'The ten minutes are up. The flat still waits for you.',
   flashSupply: 'Supply run: a heavy load, slow uphill and slow to stop. More pay for a car without a new dent',
   flashRush: 'Rush job: a short clock, and every second left over pays three times',
   flashClean: 'Clean run: pays well, but break the law on the way and the job is gone',
@@ -374,6 +404,9 @@ export const en = {
   firstHomeMissionText: (cash: string, price: string) =>
     `You have ${cash}. Not far from here, a few buildings have flats with worn-down walls, and they sell cheap: one is yours for ${price}. Drive there, stop beside a building with a green $ sign, and buy it.`,
   showPlace: 'Show me the place',
+  nextFirstHome: 'Next: your first home',
+  nextFirstHomeText: 'A cheap flat not far from here is waiting for you. Close this, and the story shows you the way.',
+  continueStory: 'Go on with the story',
   repairMission: 'Mission: repair your building',
   repairMissionText: (flatWorn: boolean, others: number) =>
     `This package goes to your building. ${flatWorn ? 'Your flat’s walls are worn down, and it pays no rent until it is repaired: deliver this, and it is. ' : ''}Then the rest of the building is yours to buy: ${others} more ${others === 1 ? 'flat' : 'flats'}. Each package from a fuel, fire or police station repairs one flat, and each repaired flat adds rent. When every flat is done, the outside gets a fresh coat in the colour you choose. Between them, any other job pays as always.`,
@@ -406,8 +439,9 @@ export const en = {
     `You carry ${cash} in cash. If the police catch you, they take ${cost} of it, and a wreck costs a share too. Money in the bank is safe from fines, and it still pays for homes in ${place}. The arrow shows the nearest bank: stop beside it and pay in.`,
   showBank: 'Show me the bank',
   cashReminder: (cash: string, cost: string, arrow: boolean) => `You carry ${cash}. Caught by the police, you'd lose ${cost}: ${arrow ? 'the arrow shows the nearest bank' : 'a bank keeps it safe'}.`,
-  rentLine: (arriving: boolean, paying: number, got: string | null, waits: string) => {
-    const paid = got ? `${paying === 1 ? 'your home' : `your ${paying} homes`} paid you ${got} rent.${waits}` : waits.trim();
+  rentLine: (arriving: boolean, paying: number, got: string | null, waits: string, repairs: string | null = null) => {
+    const kept = repairs ? ` Repairs and upkeep took ${repairs}.` : '';
+    const paid = got ? `${paying === 1 ? 'your home' : `your ${paying} homes`} paid you ${got} rent.${kept}${waits}` : waits.trim();
     return arriving ? `Welcome back. ${got ? 'Today ' : ''}${paid}` : `A new day: ${paid}`;
   },
   seeHomes: (text: string, how: string) => `${text} ${how} to see your homes.`,
@@ -420,7 +454,7 @@ export const en = {
   nOfYourHomes: (n: number, _c: Case = 'nom') => `${n} of your homes`,
   needsRenovatingTitle: (kind: Kind) => `Your ${kind} needs renovating`,
   needsRenovatingText: (home: string, rent: string, over: boolean) =>
-    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': once your run is over, their rings flash green'}. Deliver it to the building, and the rent that waited is yours.`,
+    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green now, and a job from one ends your run of three'}. Deliver it to the building, and the rent that waited is yours.`,
   /** the lines as a package for the first-home mission is picked up: `n` the flat it repairs, of `units` */
   repairLines: (stage: 'flat' | 'rest' | 'paint', n: number, units: number): Record<'plain' | 'supply' | 'rush' | 'clean', string> => {
     if (stage === 'paint') {
@@ -572,10 +606,62 @@ export const en = {
   partyAgainHost: 'Send it to someone else',
   partyAgainGuest: 'Send it again',
   partyDoneHost: 'That’s everyone',
+  // ---------------------------------------------------------------- birthday invitations (game/invite.ts, inviteUi.ts)
+  inviteNoRoute: 'No way by road from here to a restaurant: this invitation can’t start here. Try an address on a street.',
+  inviteWhere: (name: string) => (name ? `${name}’s birthday party` : 'the birthday party'),
+  inviteTitle: (name: string) => (name ? `${name}’s birthday 🎂` : 'A birthday party 🎂'),
+  inviteText: (name: string, from: string, invented: boolean, lane: string) =>
+    `${from ? `${from} invites you!` : 'You are invited!'} ${name ? `It’s ${name}’s birthday` : 'It’s a birthday'}, the guests are here, and the pizza is still missing. Take a car, fetch it from the restaurant${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring it back here before it gets cold. The car radio knows what to play.${lane}`,
+  inviteDone: (name: string, time: string) => `The pizza got there in ${time} from the pickup, still warm. Happy birthday${name ? `, ${name}` : ''}! 🎉`,
+  inviteSong: (name: string) => `♪ Happy Birthday${name ? `, ${name}` : ''}`,
+  inviteArrive: (name: string) => `${name ? `${name}’s birthday party` : 'A birthday party'}: you are invited`,
+  makerTitle: 'Birthday invitation',
+  makerIntro: 'Whoever opens the link starts at the party’s address and drives to fetch the pizza, with Happy Birthday on the car radio.',
+  makerName: 'Whose birthday?',
+  makerFrom: 'Your name',
+  makerAddress: 'Address of the party',
+  makerAddressHint: 'Street, number, town',
+  makerMake: 'Make the link',
+  makerLooking: 'Looking up the address…',
+  makerFound: (place: string) => `Found: ${place}`,
+  makerNone: 'That address wasn’t found. Try it with the town’s name.',
+  makerSilent: 'The address search didn’t answer. Try again in a moment.',
+  makerEmpty: 'Write the address of the party first.',
+  makerShare: 'Send the link',
+  makerTry: 'Try it yourself',
+  makerCopied: 'Link copied.',
+  makerShareText: (name: string) => `You’re invited to ${name ? `${name}’s` : 'a'} birthday party! Fetch the pizza:`,
+  makerBack: 'To the game',
+  inviteToRuns: 'Play on: a run of three deliveries',
+  partyInviteWhere: (from: string) => (from ? `${from}’s party` : 'the party'),
+  partyInviteTitle: (from: string) => (from ? `${from}’s party 🎉` : 'A party 🎉'),
+  partyInviteText: (from: string, plan: string, shop: boolean, invented: boolean, lane: string, bring: string) =>
+    `${from ? `${from} invites you to a party!` : 'You are invited to a party!'}${plan ? ` What’s planned: ${plan}.` : ''} ` +
+    (bring
+      ? `You’re bringing: ${bring}. On your way there, pick it up at the ${shop ? 'supermarket' : 'shop'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and get it to the party in time.`
+      : `On your way there, fetch ${shop ? 'drinks and snacks from the supermarket' : 'the pizza from the restaurant'}${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring ${shop ? 'them' : 'it'} to the party before ${shop ? 'the drinks get warm' : 'it gets cold'}.`) +
+    ` A car is right beside you.${lane}`,
+  partyInviteDone: (_from: string, plan: string, shop: boolean, time: string, bring: string) =>
+    `You made it, with ${bring || (shop ? 'the drinks and snacks' : 'the pizza')}, ${time} after the pickup.${plan ? ` Now: ${plan}.` : ''} Have fun! 🎉`,
+  bringOnBoard: (bring: string, where: string, lane: string) => `${bring} is on board: get it to ${where} before the time runs out${lane}`,
+  bringPause: (bring: string, where: string) => `You are bringing ${bring} to ${where}.`,
+  bringFailTitle: (lost: boolean, bring: string) => (lost ? `Lost: ${bring}` : `Too late with ${bring}`),
+  bringFailText: (lost: boolean, bring: string, where: string) =>
+    `${lost ? `${bring} didn’t make it through that` : `The clock ran out before ${bring} got to ${where}`}. The guests are still waiting: the same shop, the same way.`,
+  bringTitle: (bring: string, where: string) => `You brought ${bring} to ${where}`,
+  partyInviteArrive: (from: string) => `${from ? `${from}’s party` : 'A party'}: you are invited`,
+  makerTitleParty: 'Party invitation',
+  makerIntroParty: 'Whoever opens the link starts a little way off, picks up drinks and snacks on the way, and drives to your party.',
+  makerPlan: 'What’s planned?',
+  makerPlanHint: 'e.g. barbecue in the garden, from 6 pm',
+  makerBring: 'What should they bring? (optional)',
+  makerBringHint: 'e.g. potato salad, crisps, juice',
+  makerBringNote: 'One link per guest: change this field and make a new link for the next one.',
+  makerShareTextParty: (from: string) => `${from ? `${from} invites you` : 'You’re invited'} to a party! Drive over:`,
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)
-  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord'] as string[],
+  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage'] as string[],
   heading: (n: number, of: number, name: string) => `Chapter ${n} of ${of} · ${name}`,
   chapterOf: (n: number, of: number) => `Chapter ${n} of ${of}`,
   chapterDone: (n: number, of: number) => `Chapter ${n} of ${of}: done`,
@@ -602,6 +688,8 @@ export const en = {
   goal3Cash: (min: string) => `Buy a worn-down flat. One is offered once you carry ${min}: a delivery or two more.`,
   goal3Run: 'Buy a worn-down flat. Finish your run, and the game shows you where.',
   goal3Next: 'Buy a worn-down flat. After your next delivery, the game shows you where.',
+  goal3More: 'Buy another home: stop beside a building that is for sale.',
+  goal7More: 'Buy another whole building: stop beside one to see its price.',
   goal4: (town: string) => `Keep your cash safe from fines: pay it in at a bank in ${town}.`,
   goal5Done: 'Done: they all know you now.',
   goal5Away: (stations: string) => `Do a job at ${stations}: they count wherever you are.`,
@@ -626,6 +714,11 @@ export const en = {
     (first
       ? `Your tenants have something to say. First ${first} needs renovating: a package from any station brings what it needs.`
       : `Your tenants have something to say: drive to one of your homes in ${town}.`),
+  goal9: 'The pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back.',
+  goal10Buy: 'The garage you brought the car to is for sale: buy it, then park a car there. It’s yours to keep.',
+  goal10Park: 'Park a car at your garage: stop beside it in any car, and it’s yours to keep.',
+  wayGarage: 'The arrow shows the way to the garage.',
+  noGarage: 'No garage in this part of town: drive on, or try another part of town.',
   goalLater: 'Comes in a later update.',
   hello: {
     supply: "Heard you're new around here. I always have loads that need a careful driver. Come by the pump.",
@@ -699,6 +792,10 @@ export const en = {
   lineTenantsDrive: 'drive to their door',
   lineTenantsWalk: 'get out, walk into the <b class="home">green ring</b>',
   /** a message that belongs to what is on now */
+  msgWay: 'Tap for the way',
+  followingChapter: (name: string) => `Followed: ${name}. The arrow comes back to it after every other job.`,
+  followingTenants: 'Followed: your tenants. The arrow comes back to them after every other job.',
+  stopFollowing: 'Stop following',
   msgNow: 'Now',
   wayHome: 'The arrow shows the way to your home.',
   wayStation: 'The arrow shows the nearest station.',
@@ -713,9 +810,14 @@ export const en = {
   stateDone: 'Done',
   stateNow: 'Now',
   stateComing: 'Coming',
+  stateUnplayed: 'Not played',
+  playNow: 'Play now',
+  playAgain: 'Play again',
+  /** the card of a chapter picked on the Story tab: what it asks, and that the open one comes back */
+  pickText: (goal: string, back: string) => `${goal}${back ? ` Then you go on with ${back}.` : ''}`,
   storySoFar: 'The story so far',
   messages: 'Messages',
-  storyFoot: 'One new chapter on each new day you play. Nothing is lost on a day you miss: the chapter waits.',
+  storyFoot: 'Each chapter opens as soon as the one before is done. Tap a chapter you have reached to play it, or to play it again.',
 
   // ---------------------------------------------------------------- the tenants' dispute (dispute.ts, homesUi.ts)
   tenantWhat: ['a student', 'a couple with a baby', 'a retired teacher', 'a nurse on night shifts', 'a musician', 'two flatmates', 'a bus driver', 'a cook', 'a young family', 'a carpenter'] as string[],
@@ -748,7 +850,7 @@ export const en = {
   talkTitle: 'Your tenants want to talk',
   insistAll: 'Insist on all of it',
   acceptPart: 'Accept part of it',
-  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'once your run is over, their rings flash green'),
+  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green, and a job from one ends your run of three'),
   choseInsist: (when: string, fit: boolean) => `You insist on all of it. The part comes from a fire station, on a rush job: ${when}.${fit ? ' It’s what they need most: a little more time on the clock.' : ''}`,
   choseAccept: (flat: boolean, when: string, fit: boolean) => `You accept part of it. What the ${flat ? 'flat' : 'house'} needs comes from a fuel station, on a supply run: ${when}.${fit ? ' It’s what they need most: a lighter load.' : ''}`,
   courtDone: (names: string, home: string, bill: string, how: 'rent' | 'both' | 'money', unpaid: string | null) =>
@@ -786,6 +888,9 @@ export const en = {
   /** on a run of three, above the garage's jobs; and said as one is taken */
   garageEndsRun: 'A job from here ends your run of three.',
   garageRunOff: 'Your run of three is off: the garage’s job comes first.',
+  /** a home waits for a station's package while a run of three is on: its card, and said as one is taken */
+  missionEndsRun: 'Taking it ends your run of three.',
+  missionRunOff: 'Your run of three is off: your home comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>
@@ -881,8 +986,9 @@ export const en = {
   skillHow: 'Earn it by driving: scrape past moving traffic at speed, or drift through a bend (Space, or hold the brake in a hard turn on a touch screen). Moves in quick succession build a combo that multiplies. A crash loses the combo and costs a few points, but never a level. There are 30 levels, each taking longer than the one before, and levels will open up new vehicles and hidden places.',
   cameraNorth: 'Camera: north up',
   cameraTurns: 'Camera: turns with the car',
-  cameraTitle: 'Keys only. With the touch stick the view stays north up. C switches it while you drive.',
+  cameraTitle: 'C switches it while you drive. On a touch screen, with the view turning, hold the stick to one side to steer that way.',
   cameraTurnsToast: 'The camera turns with the car (C to switch back)',
+  cameraTurnsToastTouch: 'The camera turns with the car (☰ to switch back)',
   cameraNorthToast: 'The camera keeps north up',
 
   // ---------------------------------------------------------------- trophies (trophies.ts)
@@ -922,6 +1028,7 @@ export const en = {
     equator: ['Across the equator', 'Play a place north of the equator and one south of it'],
     guessed: ['City guessed', 'Guess a city right in Where am I?'],
     sight: ['At first sight', 'Make 800 points or more in Where am I?'],
+    movein: ['Moved in fast', 'Buy your first flat within 10 minutes of play'],
   } as Record<TrophyId, [string, string]>,
 };
 

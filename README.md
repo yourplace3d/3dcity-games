@@ -11,7 +11,7 @@ the streets, buildings, water and hills come from the same map squares as
 - **Two ways to play, chosen on the start screen** and remembered. *Compare with friends*: a run of three
   deliveries against the clock, to send to a friend to beat. *Do jobs*: the open jobs from the stations in
   town, as many as you like. The menu (☰) switches between them. A run a friend sent is always a run.
-- **A story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
+- **A story in ten chapters** (chapters 9, A stolen car, and 10, Your own garage, added 3 December 2026: the pump's scene and the garage, as chapters; and since then each chapter opens as soon as the one before is done, on any day, so the story plays through in one sitting. Only rent, the daily home point and the scenes that come round again stay tied to days. Below, where it says "one new chapter on each new day", that is no longer so.) Before that, **a story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
   has in order: Arrival, Making rent, A roof over your head (the worn-down flat), Safe money (the bank), The
   regulars (a job at each kind of station), Housewarming (a party), The whole building, and Landlord (the
   tenants' dispute). The first visit plays straight through to the first flat; after that,
@@ -71,6 +71,23 @@ the streets, buildings, water and hills come from the same map squares as
   card says how to walk back (`tour` and `firstStep` in `src/main.ts`).
 - You start on foot beside a parked car. Walk up to any car and get in: parked ones are free, taking one
   with a driver in it is an offence.
+- **The pay floats over each package's ring** (since 2 December 2026, after a look at Svrljig Auto Theft,
+  a one-town game on the same map: there the pay floats over every job). A package's drop-off is chosen as its
+  ring is laid (`Marker.plan` in `src/game/game.ts`), so the amount is the one the job pays, before the bonus
+  for time left; a station's card says it too. Not over a mission's package (its drop-off is the mission's)
+  nor in a run a friend sent.
+- **A package for a shop says what it is.** A drop-off is laid in front of a shop or public place of a kind
+  the map records where one lies at a fitting distance (16 kinds: pharmacy, bakery, café, restaurant, bar,
+  shop, florist, hardware store, school, clinic, dentist, butcher, bookshop, hairdresser, post office, bike
+  shop; `src/game/cargo.ts`), and the package is then what such a place waits for: "Flour for the bakery" on
+  pickup, "Flour" on the job's line. The place is never named, only its kind; the same place always waits
+  for the same thing. Elsewhere it stays a package. Station jobs keep their own line.
+- **Own a flat in ten minutes.** A player without a home sees under the cash how long is left of ten
+  minutes of play to own one, and how much of the flat's price they carry ("Own flat in 7:41 · $120 of
+  $200"). Made in time it earns the trophy "Moved in fast"; when the time is up the line goes and the flat
+  still waits, with nothing lost and no money either way. Only play in a city of the story counts, and it is
+  kept as `3da-movein`, so a page opened again goes on (`src/game/moveIn.ts`; `MOVE_IN_S`, an estimate to
+  tune from play). A player who owned a home before is not shown it.
 - **Turquoise rings** are packages. Drive through one and a **yellow ring** appears somewhere a few hundred
   metres away: get there before the clock runs out for cash, with a bonus for time left. **No job pays
   more than $300**, with everything that comes on top (`JOB_MAX` in `src/game/services.ts`): rent is
@@ -86,7 +103,8 @@ the streets, buildings, water and hills come from the same map squares as
   - **Clean run** (police station): pays best, but any offence on the way and the job is gone.
   An open job's own pay stops a little under $300, by kind (`PAY_TOP`: a package $260, a supply run $230, a
   rush job $220, a clean run $280), so that what comes on top still shows and a job done well reaches $300.
-  The drop-off is a sight or public place where one lies at a fitting distance, otherwise a street.
+  The drop-off is a shop of a kind above, a sight or a public place where one lies at a fitting distance,
+  otherwise a street.
 - **Where a part of town has no such station on the map, one is made up**, at a spot worked out from its
   position on the earth: the same on every visit and for every player. Its symbol has a dashed ring.
 - **A garage is bought, and keeps your cars** (the owner, 29 November). A garage has a car under a roof on
@@ -152,7 +170,7 @@ the streets, buildings, water and hills come from the same map squares as
   the roof and on both maps. **Real estate**, a tab of the menu (☰, or the house button beside it, whose ring
   fills with home points), lists them by town with what each pays: *Go there* starts beside one, and in the
   town you are in, *On the map* shows it blinking on the big map and then points the arrow at it. Each
-  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 30 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500").
+  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 31 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500").
   Now and then something happens at a home (it needs renovating, or, after the story's chapter 8, the
   tenants stop paying); its rent waits at the building until it is solved. A station's package for a home can
   be taken up to 2 km from it: the spot at its door is kept as a place on the earth, so the next part of town
@@ -173,6 +191,17 @@ the streets, buildings, water and hills come from the same map squares as
   we're a full house". Whoever opens the link (`?p=…`) starts at that home and fetches the same food, against
   the time in it, and can send their time back. Nothing is paid for sending, and party links are not
   counted (`src/game/party.ts`, `src/partyUi.ts`, kept as `3da-party`).
+- **Birthday invitations** (`src/game/invite.ts`, `src/inviteUi.ts`). A link such as
+  `…/3da/?bday=Mia&from=Sam#53.55030,9.99350` (or `#Jungfernstieg 1, Hamburg`, looked up like a search)
+  starts at that address with a card: "Sam invites you! It's Mia's birthday… the pizza is still missing."
+  Fetch the pizza from a restaurant near it and bring it back to the door before it gets cold; while it is
+  on, the car radio plays Happy Birthday, made by the game's own synthesizer (`Sound.song`; the tune is in the
+  public domain). Such a link is made without code: the game's address with `?invite=birthday` (or the
+  German `?einladen=geburtstag`) shows a card for the name, who invites, and the address. Nothing is paid; only how many are made, opened and finished is counted.
+  The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, made with a card
+  of its own at `?invite=party`): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
+  and brings them to the party; the card at the end says what is planned. With `bring=Kartoffelsalat` (the card's "What should they
+  bring?") the guest fetches that instead; the host makes one link per guest. Neither has any button in the game.
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
   has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.
@@ -312,7 +341,7 @@ the streets, buildings, water and hills come from the same map squares as
   On a touch screen, which has no handbrake, holding the brake in a hard turn at speed slides the car. Every
   number is one line in `src/game/skill.ts`, to tune from play. Also new: tyre marks while sliding, a burst
   and the pay floating up at each delivery, a slow moment after a run's last, and a camera that can turn with
-  the car (keys only, off by default: `C`, kept as `3da-turnview`).
+  the car (off by default: `C` or the menu, kept as `3da-turnview`, and on a touch screen apart as `3da-turnview-touch`).
 - The map loads one 1.5 km square at a time on a fixed grid, and the next square loads as you near the
   edge, so you can keep driving.
 
@@ -322,7 +351,7 @@ the streets, buildings, water and hills come from the same map squares as
 | In and out of cars | `E` | **In / out** |
 | Brake, reverse | `S` | **Brake** |
 | Handbrake, to drift | `Space` | hold **Brake** in a hard turn at speed |
-| Camera turns with the car, or north up | `C`, or the button in the menu | (north up always) |
+| Camera turns with the car, or north up | `C`, or the button in the menu | the button in the ☰ menu (chosen apart from keys; the stick, held to one side, then steers that way) |
 | Big map of the loaded streets | `M` | tap the little map |
 | Menu: pause, real estate, trophies | `P` or `Esc` | **☰** at the top; the house button opens real estate |
 | Route line on the road | `G` | the button on the big map |
@@ -362,6 +391,26 @@ The checks workflow runs tests and the production build without deploying. See
 [the bugfix verification notes](docs/bugfix-verification.md) for reproduced cases and test limits.
 
 Add a place to the link to start there: `#52.5163,13.3777`, or a name: `#Hamburg`, `#Freiburg_im_Breisgau`.
+
+**The developer console** (`src/devConsole.ts`), for testing and filming, hidden from players: on in every pull request's
+preview; elsewhere add `?dev` to the address once (`?dev=off` turns it off, in a preview too) and that browser shows a small 🛠 at the left edge; on a keyboard the key
+left of 1 opens it too. It is only downloaded when on. Three tabs:
+
+- *States*: ready-made test scenarios (a new player; Paris at level 6 with 30 homes bought at the new rent, or
+  30 from before 1 December, rent due; level 1 and level 10 for job pay; the tenants' dispute waiting, or with
+  "insist" chosen; all the cash there is), game states saved by hand and loaded again (and copied to another
+  device as text), and **Back to my own game**: the game as it was before the first state was loaded. A state is
+  the game's `3da-…` keys and where the player stood; loading one starts the page again in it (`devEarly.ts`
+  puts the keys in place before anything reads them). Saving online is left out of every state, so a test
+  state never reaches an online save. Homes in a scenario are bought on the buildings for sale nearest the
+  start, once the place has loaded.
+- *Quick start*: straight into a city, with the tour skipped, keeping the game as it is.
+- *Send to Claude*: the game as it is (its keys, where the player stands, the lines on screen, the page's errors
+  since the console opened, a note) as a `.json` file and a picture of the map view as a `.jpg`, handed to the
+  share sheet (or downloaded). Nothing is sent by itself. A report file opened in *States* becomes a state to load,
+  so whoever reads it can play from the same spot.
+- *Record*: hide all the buttons, and move the camera smoothly from a start to an end (each with its own
+  height, lean and turn), for clips. Keys: 1 start, 2 end, 3 play, H hide the buttons.
 
 **How a device copes.** Add `?fps` before the place (`…/?fps#Hamburg`) for a readout at the top: frames a
 second, the slowest frame, the size the picture is drawn at, and how much is drawn. It stays on until
@@ -468,7 +517,11 @@ bridge pass the cars on it.
   again and handed over, paid, "Not a dent" earned, a level up, the car for sale, bought, kept and taken out.
   `SHOTS=<folder>` keeps screenshots.
 - `tools/preview-steps.mjs`: steps the preview check (`tools/preview-check.mjs`) runs once the city is up, to
-  play the change being looked at and take its own pictures; each change replaces them (now: the tour's first step, getting into the car).
+  play the change being looked at and take its own pictures; each change replaces them (now: the pay over the
+  rings, a package for a shop on board, and the first flat's clock).
+- `tools/takeaways-test.mjs`: the same three on the stand-in map (`node tools/takeaways-test.mjs`; `PHONE=1`,
+  `LANG2=de`, `SHOTS=<folder>`): a row of bakeries put in by hand, the clock shown and kept, the pay over a
+  ring in the picture, and the job paying what its ring said.
 - `tools/stand-in-map.mjs`: a stand-in map (flat ground, a grid of streets and blocks) answered to a
   Playwright page in place of the map servers, for trying the game where those can't be reached (the cloud
   sessions). `tools/skill-test.mjs` uses it to play a drift and a near miss and check what is kept; it runs

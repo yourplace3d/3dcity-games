@@ -1737,3 +1737,12 @@ car delivery's ("Stop at the ring to hand it over"), and in a gem's mission noth
 a gem's mission has its own (`gemSlow`): on the truck's round "Halt am Ring an, um die Tonne zu leeren" ("Stop
 at the ring for the bin"), in the other missions "Halt am Ring an, dann gehört der Wagen dir" ("Stop at the
 ring, and the car is yours"). The German is this session's, for the owner to check.
+
+### `main` merged in again (3 December)
+
+The owner, 30 November: "Are the live yet?" No: pull request #62 is a draft, and nothing of it is live. The
+preview had also stopped at the commit before the new words for "stop at the ring": the branch had come to
+conflict with `main` (53 commits on, among them pay by level and a package's cargo), and while a pull request
+conflicts GitHub does not put up a new preview. `main` at `a1cfb3f` is merged in; the two met in
+`src/game/game.ts` alone, both kept. 540 unit tests, `tsc`, the build and `tools/gem-test.mjs` pass on the
+merged state. A customer's car is paid by level as on `main`; a gem's mission still pays nothing.

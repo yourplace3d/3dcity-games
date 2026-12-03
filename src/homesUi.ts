@@ -570,7 +570,7 @@ export class HomesUi {
     // after a run, its result first: the card comes once it has been seen (and not over another card)
     if (game.job || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
-    const price = Math.floor(game.cash / 10) * 10;
+    const price = this.cheapPrice();
     this.card(
       T.firstHomeMission,
       T.firstHomeMissionText(money(game.cash), money(price)),
@@ -583,6 +583,20 @@ export class HomesUi {
       },
       this.host.kicker?.('home'),
     );
+  }
+
+  /**
+   * What the worn-down first flat costs: cheap, as the card says. Before, it was all the cash the player had,
+   * and the flat a run's result offered next to it was cheaper and needed no repair (the playthrough of 30
+   * November). Now about 60 % of the cheapest flat near here, never more than the cash, never under `FIXER_MIN`.
+   */
+  private cheapPrice(): number {
+    const { game } = this.host;
+    const cash = Math.floor(game.cash / 10) * 10;
+    const [px, py] = game.pos();
+    const near = (this.world?.lots ?? []).filter((l) => l.kind === 'flats' && Math.hypot(l.x - px, l.y - py) < 800).map((l) => l.price);
+    if (!near.length) return cash;
+    return Math.max(FIXER_MIN, Math.min(cash, Math.round((Math.min(...near) * 0.6) / 10) * 10));
   }
 
   /** A part of town near the player with cheap flats in buildings of a few flats: up to six marked, and a spot on the street to drive to. */
@@ -1927,6 +1941,16 @@ export class HomesUi {
       return el;
     };
     const owned = this.homes.homes.length;
+    // a first visit: the story's own first home (a cheap worn-down flat) comes next, so no other flat is
+    // offered here to compete with it (the owner, 2 December 2026: the run leads straight into the story)
+    if (!owned && !this.reno && game.delivered >= FIXER_AFTER && game.cash >= FIXER_MIN && this.host.card && !this.host.quiet?.()) {
+      box.hidden = false;
+      const head = document.createElement('b');
+      head.textContent = T.nextFirstHome;
+      box.append(head);
+      p(T.nextFirstHomeText);
+      return;
+    }
     if (owned) p(T.offerRent(owned, money(this.rentPaying()), rent ? money(rent) : null), 'small');
     if (!free.length) {
       box.hidden = !owned;

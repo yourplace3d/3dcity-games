@@ -404,6 +404,9 @@ export const en = {
   firstHomeMissionText: (cash: string, price: string) =>
     `You have ${cash}. Not far from here, a few buildings have flats with worn-down walls, and they sell cheap: one is yours for ${price}. Drive there, stop beside a building with a green $ sign, and buy it.`,
   showPlace: 'Show me the place',
+  nextFirstHome: 'Next: your first home',
+  nextFirstHomeText: 'A cheap flat not far from here is waiting for you. Close this, and the story shows you the way.',
+  continueStory: 'Go on with the story',
   repairMission: 'Mission: repair your building',
   repairMissionText: (flatWorn: boolean, others: number) =>
     `This package goes to your building. ${flatWorn ? 'Your flat’s walls are worn down, and it pays no rent until it is repaired: deliver this, and it is. ' : ''}Then the rest of the building is yours to buy: ${others} more ${others === 1 ? 'flat' : 'flats'}. Each package from a fuel, fire or police station repairs one flat, and each repaired flat adds rent. When every flat is done, the outside gets a fresh coat in the colour you choose. Between them, any other job pays as always.`,

@@ -415,6 +415,9 @@ export const de: Texts = {
   firstHomeMissionText: (cash, price) =>
     `Du hast ${cash}. Nicht weit von hier haben ein paar Gebäude Wohnungen mit abgewohnten Wänden, und die sind günstig: Eine gehört dir für ${price}. Fahr hin, halt neben einem Gebäude mit grünem $-Zeichen und kauf sie.`,
   showPlace: 'Zeig mir den Ort',
+  nextFirstHome: 'Als Nächstes: dein erstes Zuhause',
+  nextFirstHomeText: 'Eine günstige Wohnung nicht weit von hier wartet auf dich. Schließ das hier, und die Geschichte zeigt dir den Weg.',
+  continueStory: 'Weiter mit der Geschichte',
   repairMission: 'Auftrag: Renovier dein Gebäude',
   repairMissionText: (flatWorn, others) =>
     `Dieses Paket geht an dein Gebäude. ${flatWorn ? 'Die Wände deiner Wohnung sind abgewohnt, und bis zur Renovierung bringt sie keine Miete: Liefere das hier, dann ist sie fertig. ' : ''}Danach kannst du den Rest des Gebäudes kaufen: ${others === 1 ? 'eine weitere Wohnung' : `${others} weitere Wohnungen`}. Jedes Paket von einer Tankstelle, Feuerwache oder der Polizei renoviert eine Wohnung, und jede renovierte Wohnung bringt mehr Miete. Ist jede Wohnung fertig, bekommt die Fassade einen frischen Anstrich in der Farbe deiner Wahl. Dazwischen zahlt jeder andere Auftrag wie immer.`,

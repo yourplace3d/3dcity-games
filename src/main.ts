@@ -1232,7 +1232,10 @@ function showBoard(run: Score | null): void {
     $<HTMLInputElement>('result-name').value = lastName();
   }
   $('btn-newrun').hidden = !game?.world;
-  $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? T.continueJobs : T.keepDriving;
+  // after a run, the story goes on where it is open: the way out of the result says so (not on a friend's run)
+  const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= 8;
+  $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
+  $('btn-close').classList.toggle('primary', storyOn);
   drawBoard();
   $('result').hidden = false;
   playing = false;
@@ -1253,7 +1256,8 @@ $('btn-openjobs').addEventListener('click', () => openJobs(false));
 function closeBoard(): void {
   game?.comeDown();
   // from a run's result on into the open jobs: say where they are
-  if (fresh && document.body.dataset.screen === 'play') openJobs(true);
+  // (not while the story goes on: its next step leads, and the stations wait until later)
+  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary')) openJobs(true);
   $('result').hidden = true;
   fresh = null;
   setScreen(document.body.dataset.screen === 'play' ? 'play' : 'start');

@@ -263,7 +263,8 @@ function stopSigns(stops: Stop[], groundY: (x: number, y: number) => number, roa
 }
 
 const serviceMats = new Map<string, MeshBasicMaterial>();
-const serviceDisc = new CircleGeometry(4.6, 28); // SIGN_R
+// smaller and a little see-through (the owner, 2 December 2026: the badges stay, but less in focus)
+const serviceDisc = new CircleGeometry(3.4, 28); // SIGN_R
 const markMats = new WeakMap<HTMLCanvasElement, MeshBasicMaterial>();
 
 /** The symbol of a fuel, fire or police station, flat on the ground where the map has it. */
@@ -273,7 +274,7 @@ function serviceSign(s: Service, groundY: (x: number, y: number) => number, surf
   if (!mat) {
     const map = upright(new CanvasTexture(serviceIcon(s.kind, !!s.invented)));
     map.colorSpace = SRGBColorSpace;
-    serviceMats.set(key, (mat = new MeshBasicMaterial({ map, transparent: true, side: DoubleSide })));
+    serviceMats.set(key, (mat = new MeshBasicMaterial({ map, transparent: true, opacity: 0.75, side: DoubleSide })));
   }
   // its own copy of the disc, so that taking a square away can dispose of every sign alike
   const m = new Mesh(serviceDisc.clone(), mat);
@@ -283,7 +284,7 @@ function serviceSign(s: Service, groundY: (x: number, y: number) => number, surf
   return m;
 }
 
-const SIGN_R = 4.6;
+const SIGN_R = 3.4;
 
 /** How far the ground rises above its height at (x, y) within r metres of it: what a flat disc laid there must clear. */
 export function riseUnder(surface: (x: number, y: number) => number, x: number, y: number, r: number): number {
@@ -385,7 +386,7 @@ export class World {
     if (!mat) {
       const map = upright(new CanvasTexture(icon));
       map.colorSpace = SRGBColorSpace;
-      markMats.set(icon, (mat = new MeshBasicMaterial({ map, transparent: true, side: DoubleSide })));
+      markMats.set(icon, (mat = new MeshBasicMaterial({ map, transparent: true, opacity: 0.75, side: DoubleSide })));
     }
     const m = new Mesh(serviceDisc.clone(), mat);
     m.rotation.x = -Math.PI / 2;

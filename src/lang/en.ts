@@ -793,6 +793,9 @@ export const en = {
   lineTenantsWalk: 'get out, walk into the <b class="home">green ring</b>',
   /** a message that belongs to what is on now */
   msgWay: 'Tap for the way',
+  followingChapter: (name: string) => `Followed: ${name}. The arrow comes back to it after every other job.`,
+  followingTenants: 'Followed: your tenants. The arrow comes back to them after every other job.',
+  stopFollowing: 'Stop following',
   msgNow: 'Now',
   wayHome: 'The arrow shows the way to your home.',
   wayStation: 'The arrow shows the nearest station.',

@@ -395,6 +395,7 @@ export class StoryUi {
       this.look();
     }
     this.guideTick();
+    this.followTick(dt);
     if (covered || !this.host.game.run.over) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
@@ -669,6 +670,9 @@ export class StoryUi {
     const s = this.snapshot();
     this.set(pick(this.story, c, s, this.today()));
     this.clearGuide();
+    // picked in the menu: the mission followed from now
+    this.following = { chapter: c };
+    this.followAt = null;
     // the line of the chapter open before is not said again meanwhile
     this.queue = this.queue.filter((q) => !q.again);
     if (c >= 4) this.opened(c, s);
@@ -862,18 +866,24 @@ export class StoryUi {
     }
     const [px, py] = game.pos();
     if (Math.hypot(this.guide.x - px, this.guide.y - py) < 40) {
+      this.followAt = { x: px, y: py };
       game.guide = null;
       this.guide = null;
     }
   }
 
   /** "Show the way", from the Story tab: where the open chapter leads. The menu is closed first. */
-  showWay(): void {
+  showWay(quiet = false): void {
     const n = this.story.open;
     const g = this.goalOf(n);
     const homes = this.host.homes();
-    this.host.closeMenu();
-    const toast = (t: string) => this.host.show(messageEl('game', '', t), 4500);
+    if (!quiet) {
+      this.host.closeMenu();
+      // asked for: the open chapter is the mission followed from now (`followTick`)
+      this.following = { chapter: n };
+    }
+    const toast = (t: string) => (quiet ? undefined : this.host.show(messageEl('game', '', t), 4500));
+    if (quiet && (g.way === 'find' || g.way === 'flats')) return;
     if (g.way === 'bank') {
       // asked from the story, the way is shown, never turned off
       homes?.wayToBank(false);
@@ -916,6 +926,66 @@ export class StoryUi {
     }
   }
 
+  // ------------------------------------------------------------ the mission followed
+
+  /**
+   * The mission followed (the owner, 3 December 2026: "when a mission was accepted, for the time being only
+   * ... show this one mission. Only actively looking for a different one in the menu or cancelling it should
+   * lead you to a different task"), as open-world games track one quest at a time: the open chapter once its
+   * way was asked for, or a home's tenants once their task was taken on. Whenever nothing else leads the arrow
+   * (no package on board, no party, no car looked for), it leads to the mission's next step again: after each
+   * delivery of a run of three too. It ends when the task is done, or with another picked, or "Stop following".
+   */
+  private following: { chapter: number } | { tenants: Home } | null = null;
+  private followT = 0;
+  /** where the arrow last ran out because the player got there: not pointed again until they drive off */
+  private followAt: { x: number; y: number } | null = null;
+
+  /** A home's tenants' task taken on: followed from now. */
+  followTenants(h: Home): void {
+    this.following = { tenants: h };
+    this.followAt = null;
+  }
+
+  /** Whether a mission is followed now: the Story tab offers to stop. */
+  get followed(): boolean {
+    return !!this.following;
+  }
+
+  stopFollowing(): void {
+    this.following = null;
+    this.clearGuide();
+  }
+
+  private followTick(dt: number): void {
+    const f = this.following;
+    if (!f) return;
+    this.followT -= dt;
+    if (this.followT > 0) return;
+    this.followT = 1;
+    const { game } = this.host;
+    const homes = this.host.homes();
+    // done: the chapter moved on, or the tenants' dispute is settled
+    if ('chapter' in f && (this.story.open !== f.chapter || !this.story.opened)) {
+      this.following = null;
+      return;
+    }
+    const d = 'tenants' in f ? homes?.dispute() : null;
+    if ('tenants' in f && (!d || d.home.lat !== f.tenants.lat || d.home.lon !== f.tenants.lon)) {
+      this.following = null;
+      return;
+    }
+    if (game.job || game.party || game.find || game.guide || !game.world) return;
+    const [px, py] = game.pos();
+    if (this.followAt && Math.hypot(this.followAt.x - px, this.followAt.y - py) < 80) return;
+    this.followAt = null;
+    if ('chapter' in f) this.showWay(true);
+    else if (d) {
+      if (d.stage === 'talk' || d.stage === 'moving') homes?.showWay(d.home);
+      else this.toStation((kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain'));
+    }
+  }
+
   /**
    * What tapping a message does, when the task it gave is still open: the way to it. The tenants' note while
    * their dispute is open (their door, or the station their choice needs); a person at a station whose first
@@ -930,12 +1000,13 @@ export class StoryUi {
     if (m.who === 'tenants') {
       const d = homes?.dispute();
       if (!d) return null;
-      if (d.stage === 'talk' || d.stage === 'moving') return close(() => !!homes?.showWay(d.home), T.wayTenants);
+      const follow = () => this.followTenants(d.home);
+      if (d.stage === 'talk' || d.stage === 'moving') return close(() => (follow(), !!homes?.showWay(d.home)), T.wayTenants);
       const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
-      return close(() => this.toStation(kinds), T.wayStation);
+      return close(() => (follow(), this.toStation(kinds)), T.wayStation);
     }
     const kind = STATION_JOBS.find((k) => PERSON_OF[k] === m.who);
-    if (kind && this.story.open === MEET && this.story.opened && !this.story.kinds.includes(kind)) return close(() => this.toStation([kind]), T.wayStation);
+    if (kind && this.story.open === MEET && this.story.opened && !this.story.kinds.includes(kind)) return close(() => ((this.following = { chapter: MEET }), this.toStation([kind])), T.wayStation);
     // the open chapter's people (the neighbour, the friends): the chapter's own way
     const n = this.story.open;
     if (n >= 1 && n <= BUILT && this.story.opened && this.goalOf(n).way && m.day === this.story.opened && m.who !== 'game') return () => this.showWay();
@@ -949,9 +1020,15 @@ export class StoryUi {
    */
   homeTask(h: Home): boolean {
     const d = this.host.homes()?.dispute();
-    if (!d || d.home.lat !== h.lat || d.home.lon !== h.lon || d.stage === 'talk' || d.stage === 'moving') return false;
+    const theirs = !!d && d.home.lat === h.lat && d.home.lon === h.lon;
+    // another home picked in the menu: the mission followed until now gives way to it; the tenants' own home
+    // is their mission, followed
+    if (!theirs) this.stopFollowing();
+    else if (d.stage !== 'moving') this.followTenants(d.home);
+    if (!d || !theirs || d.stage === 'talk' || d.stage === 'moving') return false;
     const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
     this.host.closeMenu();
+    this.followTenants(d.home);
     this.host.show(messageEl('game', '', this.toStation(kinds) ? T.wayStation : T.noStation), 4500);
     return true;
   }
@@ -1025,6 +1102,22 @@ export class StoryUi {
       const text = document.createElement('p');
       text.textContent = T.storyBegins;
       now.append(text);
+    }
+    // the mission followed: the arrow comes back to it after every other job, until stopped here
+    if (this.following && playing) {
+      const f = document.createElement('div');
+      f.className = 'following';
+      const what = document.createElement('small');
+      what.textContent = 'chapter' in this.following ? T.followingChapter(CHAPTERS[this.following.chapter - 1] ?? '') : T.followingTenants;
+      const stop = document.createElement('button');
+      stop.type = 'button';
+      stop.textContent = T.stopFollowing;
+      stop.addEventListener('click', () => {
+        this.stopFollowing();
+        this.draw(box, playing);
+      });
+      f.append(what, stop);
+      now.append(f);
     }
     const list = document.createElement('ol');
     list.className = 'chapters';

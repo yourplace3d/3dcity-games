@@ -469,3 +469,30 @@ describe('the first flat, put off', () => {
     expect(card).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('the mission followed', () => {
+  it('a tenants\' task taken on comes back on the arrow after another job, until it is stopped', () => {
+    const { ui, game, t } = setup(at(8), { dispute: { stage: 'insist', home: flat } });
+    const inner = ui as unknown as { followTick: (dt: number) => void; followAt: unknown; followT: number };
+    ui.followTenants(flat);
+    expect(ui.followed).toBe(true);
+    // a package of a run of three on board: the arrow is its own
+    (game as { job: unknown }).job = {};
+    inner.followTick(2);
+    expect(game.guide).toBeNull();
+    // delivered: the arrow leads to the tenants' station again (insisting: the fire station, for the part)
+    (game as { job: unknown }).job = null;
+    inner.followTick(2);
+    expect(game.guide).toEqual({ x: 300, y: 0 });
+    // stopped in the menu: nothing comes back
+    ui.stopFollowing();
+    expect(game.guide).toBeNull();
+    inner.followTick(2);
+    expect(game.guide).toBeNull();
+    // and once the dispute is settled, following ends by itself
+    ui.followTenants(flat);
+    t.dispute = null;
+    inner.followTick(2);
+    expect(ui.followed).toBe(false);
+  });
+});

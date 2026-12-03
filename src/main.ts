@@ -423,6 +423,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       const p = party;
       homes = new HomesUi({
         game,
+        track: (h) => story?.followTenants(h),
         toast,
         save: () => save(),
         place: () => placeName,

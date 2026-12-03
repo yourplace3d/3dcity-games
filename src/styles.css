@@ -610,6 +610,8 @@ html body.touch.song-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-
 /* what is on now: first, marked; what was said before: dimmed */
 #pane-story .inbox .msg.now { box-shadow: 0 0 0 2px var(--yellow); }
 #pane-story .inbox .msg.old { opacity: 0.55; }
+#pane-story .following { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+#pane-story .following small { flex: 1; opacity: 0.85; }
 #pane-story .inbox .msg.open { box-shadow: 0 0 0 2px rgba(95, 208, 138, 0.8); }
 #pane-story .inbox .now-tag { justify-self: start; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #1c1c1c; background: var(--yellow); border-radius: 4px; padding: 1px 6px; }
 #pane-story .sofar { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 4px; color: var(--ink); }

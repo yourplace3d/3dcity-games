@@ -131,6 +131,8 @@ function describe(lot: Lot, what: 'flat' | 'house' | 'building'): string {
 
 export interface HomesHost {
   game: Game;
+  /** a tenants' task taken on: it becomes the mission followed, until it is done or another is picked */
+  track?: (h: Home) => void;
   /** a line over the game; with `tap`, tapping it does that */
   toast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number, tap?: () => void) => void;
   /** keep the cash (and say that something changed, for saving online) */
@@ -1402,7 +1404,9 @@ export class HomesUi {
       T.showWay,
       T.later,
       (yes) => {
-        if (yes) this.showWay(h);
+        if (!yes) return;
+        this.showWay(h);
+        this.host.track?.(h);
       },
       this.host.kicker?.('dispute') ?? T.yourTenants,
     );
@@ -1433,6 +1437,7 @@ export class HomesUi {
     // the way to their door is done: the stations' rings are next
     if (this.wayTo === h) this.dropWay();
     this.syncSpecial();
+    this.host.track?.(h);
     const fit = fits(e.mood ?? 'broken', stage);
     const when = T.ringsGreen(this.host.game.run.over);
     this.say(

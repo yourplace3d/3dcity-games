@@ -472,6 +472,9 @@ export class HomesUi {
   }
 
   /** What a worn-down flat sells for: what the player had when it was offered, never more than the flat. */
+  /** the arrow's spot by the nearest worn-down flat for sale, once the player is among them */
+  private fixGuide: { x: number; y: number } | null = null;
+
   private fixerPrice(lot: Lot): number {
     const offered = this.reno?.price ?? Math.floor(this.host.game.cash / 10) * 10;
     return Math.max(10, Math.min(lot.price, offered));
@@ -511,6 +514,16 @@ export class HomesUi {
         a.here = true;
         game.guide = null;
         this.host.toast(T.fixersHere(money(this.fixerPrice(a.lots[0]))), 'info', 9000);
+      }
+      if (a.here) {
+        // there: the arrow goes on to the nearest of the green $ buildings, so it does not fall back to a
+        // station's ring and lead the player off before the flat is bought (seen in the launch playthrough)
+        const lots = a.lots.filter((l) => !this.owned.has(l)).sort((l, m) => Math.hypot(l.x - px, l.y - py) - Math.hypot(m.x - px, m.y - py));
+        const n = lots[0] && world.roads.nearest(lots[0].x, lots[0].y, 200, 'traffic');
+        const at = n ? world.roads.point(n.line, n.s) : null;
+        // the same object while the spot stays, so the way is not worked out again each frame
+        if (at && (!this.fixGuide || this.fixGuide.x !== at[0] || this.fixGuide.y !== at[1])) this.fixGuide = { x: at[0], y: at[1] };
+        game.guide = at && this.fixGuide && Math.hypot(at[0] - px, at[1] - py) > 18 ? this.fixGuide : null;
       }
       return;
     }

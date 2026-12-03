@@ -646,13 +646,14 @@ export class GarageUi {
       return false;
     }
     const was = this.mine();
-    const c = game.startCare({ kind: g.kind, colour: g.colour, top: g.top, acc: g.acc, dent: g.dent, len: g.len, look: g.look }, stand, g.way[0], g.way[1], 0, g.task);
+    const c = game.startCare({ kind: g.kind, colour: g.colour, top: g.top, acc: g.acc, dent: g.dent, len: g.len, look: g.look }, stand, g.way[0], g.way[1], 0, { ...g.task, home: this.world!.proj.toLngLat(spot.rx, spot.ry) });
     if (!c) {
       this.host.toast(T.careNone, 'info', 5000);
       return false;
     }
     if (was) this.fetch(was);
     this.caring = id;
+    this.gemAt = { lat: spot.lat, lon: spot.lon };
     this.customers.add(c);
     this.shown = '';
     this.sure = 0;
@@ -702,19 +703,40 @@ export class GarageUi {
     if (run) this.host.toast(T.garageRunOff, 'info', 6000);
   }
 
-  /** A car delivery is over: done well, it is one level up and that car is for sale; else nothing is lost. */
-  private careOver(e: 'done' | 'dented' | 'lost' | 'late', car: Car, cash: number): void {
+  /** the garage a gem's mission was begun at: won, the car is brought back there and kept */
+  private gemAt: { lat: number; lon: number } | null = null;
+
+  /**
+   * A car delivery is over: done well, it is one level up and that car is for sale; else nothing is lost.
+   * A gem's mission has two ends. `won`, at its ring: the car is the player's, won once, and the same job leads
+   * it home. `done`, stopped at the garage: it is parked there and kept. A failed mission can be tried again;
+   * a car that was won and did not reach the garage is gone ("lost is lost for now").
+   */
+  private careOver(e: 'done' | 'dented' | 'lost' | 'late' | 'won', car: Car, cash: number): void {
     const id = this.caring;
-    this.caring = null;
     if (isGem(id)) {
-      // a gem's mission: passed, the car is the player's to park, and is won once; failed, it can be tried again
-      if (e === 'done') {
+      if (e === 'won') {
         this.customers.delete(car);
         this.keep(wonGem(this.garage, id));
         this.host.toast(T.gemWon(id), 'good', 12000);
-      } else this.host.toast(e === 'dented' ? T.gemDented : e === 'late' ? T.gemLate : T.gemLost, 'bad', 7000);
+        return;
+      }
+      this.caring = null;
+      const at = this.gemAt;
+      this.gemAt = null;
+      if (e === 'done') {
+        const make = this.makeOf(car);
+        const r = at && make ? park(this.garage, make, at.lat, at.lon, Date.now()) : null;
+        if (r) {
+          this.host.game.remove(car);
+          this.keep(r.garage);
+          this.host.toast(T.garageParked(id), 'good', 8000);
+        } else this.host.toast(T.gemNoSpot, 'info', 9000);
+      } else if (this.garage.won.includes(id)) this.host.toast(T.gemGone, 'bad', 8000);
+      else this.host.toast(e === 'dented' ? T.gemDented : e === 'late' ? T.gemLate : T.gemLost, 'bad', 7000);
       return;
     }
+    this.caring = null;
     if (e === 'done' && id) {
       const first = !this.garage.shown.includes(id);
       this.customers.delete(car);

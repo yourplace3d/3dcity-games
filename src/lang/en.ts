@@ -955,7 +955,12 @@ export const en = {
   gemSlow: (what: 'near' | 'stops' | 'clock') => (what === 'stops' ? 'Stop at the ring for the bin' : 'Stop at the ring, and the car is yours'),
   gemStop: (got: number, need: number) => `Bin ${got} of ${need}. On to the next ring.`,
   gemNotYet: (n: number) => (n === 1 ? 'One more near miss first.' : `${n} more near misses first.`),
-  gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage and park it there, or it is gone.`,
+  gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage: stop at the yellow ring there and it is kept. If it does not get there, it is gone.`,
+  /** the line on the screen on the way home with a gem that is won, and "too fast" at the garage's ring */
+  gemHomeLine: 'Yours: to your garage',
+  gemSlowHome: 'Stop at the ring to park it',
+  gemGone: 'It did not reach your garage. This one is gone.',
+  gemNoSpot: 'No free spot at your garage. Free one, then park the car here yourself.',
   gemDented: 'A dent. The car goes back under its cover: try again at your garage.',
   gemLost: 'The mission is off. Try again at your garage.',
   gemLate: 'Too late. The car goes back under its cover: try again at your garage.',

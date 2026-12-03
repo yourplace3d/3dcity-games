@@ -1746,3 +1746,33 @@ conflict with `main` (53 commits on, among them pay by level and a package's car
 conflicts GitHub does not put up a new preview. `main` at `a1cfb3f` is merged in; the two met in
 `src/game/game.ts` alone, both kept. 540 unit tests, `tsc`, the build and `tools/gem-test.mjs` pass on the
 merged state. A customer's car is paid by level as on `main`; a gem's mission still pays nothing.
+
+### The owner plays in Paris: missions on top of each other (3 December)
+
+The owner, from the preview at `#48.87380,2.29500`: "i had now three missions interlocking each other with this
+one i thought we already merged only one mission at a time? The stolen car was over the beetle like car was over
+gasoline stop was over check your garage... start it yourself from this link and see what pops up when driving
+to the garage in paris".
+
+**Played here** as a player like the owner (story at chapter 9, $37,668, driving skill level 3), on Paris's
+tiles at that place, by a script that logs every line, card and ring: the stolen car begun at the garage 99 m
+off, brought back, the garage bought, the round car's mission begun and won.
+
+- **Found:** while a mission is on, nothing else begins, as on `main`. But a gem that was **won** was no
+  mission any more: the way back to the garage, which the gem has to make to be kept, was free play. The
+  moment the car was won, the packages came back at the stations (three rings at once, the pump's among
+  them), and the story's line for chapter 10 ("Park a car at your garage") with them. A package driven
+  through on the way home began a job, and with a job on the garage's panel does not open, so the gem could
+  not be parked.
+- **Changed:** the way home is the same mission (`Job.gem.home`, `back`). Won at the ring, the ring moves to
+  the player's garage, and the line reads "Yours: to your garage · 720 m". No package waits and nothing else
+  begins until the car stands there. **Stopped at the garage's ring, the car is parked by the game** and
+  kept: "Parked. This little round car is yours now". No button to press. On the way home a dent does not
+  count (the garage makes it whole) and the roadster's clock has stopped. A car that is wrecked or left behind
+  on the way is gone, as the owner said ("lost is lost for now"): "It did not reach your garage. This one is
+  gone."
+- **Played again after the change:** on the way home `pickups` stays 0 and only the mission's own line is on
+  the screen. After parking, the story ticks chapter 10 ("Chapter 10 of 10: done", "Trophy: The whole
+  story"), one after the other, and then the packages return.
+- **Not played here:** the owner's own saved game, which this session cannot see. If lines still pile up
+  there, "Send to Claude" in the developer console gives the state it happens in.

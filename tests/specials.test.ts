@@ -285,11 +285,15 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(de.gemSlow('near')).toBe('Halt am Ring an, dann gehört der Wagen dir');
     for (const w of ['near', 'stops', 'clock'] as const) expect(de.gemSlow(w)).not.toMatch(/übergeben/);
     expect(de.gemStop(2, 5)).toBe('Tonne 2 von 5. Weiter zum nächsten Ring.');
-    expect(de.gemWon('truck')).toBe('Deins: ein Müllwagen. Bring den Wagen jetzt in deine Garage und stell ihn dort ab, sonst ist er weg.');
+    expect(de.gemWon('truck')).toBe('Deins: ein Müllwagen. Bring den Wagen jetzt in deine Garage: Halt dort am gelben Ring an, dann bleibt er dir. Kommt er nicht an, ist er weg.');
     expect(en.gemNotYet(1)).toBe('One more near miss first.');
     expect(en.gemNotYet(3)).toBe('3 more near misses first.');
-    expect(en.gemWon('round')).toMatch(/^Yours: a small round old car\. .*park it there, or it is gone\.$/);
-    expect(de.gemWon('round')).toMatch(/^Deins: ein kleines rundes altes Auto\. .*sonst ist er weg\.$/);
+    expect(en.gemWon('round')).toBe('Yours: a small round old car. Now bring it to your garage: stop at the yellow ring there and it is kept. If it does not get there, it is gone.');
+    expect(de.gemWon('round')).toMatch(/^Deins: ein kleines rundes altes Auto\. .*Kommt er nicht an, ist er weg\.$/);
+    // the way home is the same mission: its own line, and its own words at the garage's ring
+    expect(en.gemHomeLine).toBe('Yours: to your garage');
+    expect(de.gemHomeLine).toBe('Deins: zu deiner Garage');
+    for (const t of [en, de]) for (const k of ['gemSlowHome', 'gemGone', 'gemNoSpot'] as const) expect(t[k].length).toBeGreaterThan(10);
     for (const t of [en, de]) for (const k of ['gemHead', 'gemOffer', 'gemFull', 'gemDented', 'gemLost', 'garageGemNote'] as const) expect(t[k].length).toBeGreaterThan(3);
   });
 });

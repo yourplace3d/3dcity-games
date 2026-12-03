@@ -152,7 +152,7 @@ try {
   console.log('Taken: the gem, the player in it, a ring across town, nothing paid');
   const cash = await page.evaluate(() => game.cash);
   await page.locator('#forsale button.gem').click();
-  let job = await page.evaluate(() => game.job && { care: game.job.care === game.car, pay: game.job.pay, gem: game.job.gem, look: game.car.look, top: game.car.spec.top, len: game.car.spec.len });
+  let job = await page.evaluate(() => game.job && { care: game.job.care === game.car, pay: game.job.pay, gem: { what: game.job.gem.what, need: game.job.gem.need, got: game.job.gem.got }, look: game.car.look, top: game.car.spec.top, len: game.car.spec.len });
   assert.deepEqual(job, { care: true, pay: 0, gem: { what: 'near', need: 5, got: 0 }, look: 'round', top: 21, len: 3.7 });
   assert.match(await line('A small round old car: 5 near misses'), /and not a dent\. Then it is yours\.$/);
   await page.waitForFunction(() => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith('Near misses'));
@@ -180,46 +180,45 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('#forsale > p')].some((e) => e.textContent === 'This car is a customer’s: it cannot be kept.'));
   assert.equal(await page.locator('#forsale button.gem').textContent(), 'Try it');
 
-  console.log('Again, with the near misses done, stopped at the ring: the car is won, and stays');
+  console.log('Again, with the near misses done, stopped at the ring: the car is won, and the same mission leads it home');
   await page.locator('#forsale button.gem').click();
   await page.waitForFunction(() => game.job?.gem && game.car === game.job.care && game.car !== window.first);
   await page.evaluate(() => (game.job.gem.got = 5));
-  await toRing(() => !game.job);
-  assert.equal(await line('Yours: a small round old car'), 'Yours: a small round old car. Now bring it to your garage and park it there, or it is gone.');
+  const WON = ' Now bring it to your garage: stop at the yellow ring there and it is kept. If it does not get there, it is gone.';
+  await toRing(() => game.job?.gem?.back === true);
+  assert.equal(await line('Yours: a small round old car'), `Yours: a small round old car.${WON}`);
   assert.deepEqual(await page.evaluate(() => ({ look: game.car?.look, gone: game.car?.gone, cash: game.cash })), { look: 'round', gone: false, cash });
   let kept = await stored();
   assert.deepEqual(kept.won, ['round']);
   assert.deepEqual(kept.cars, []);
+  // one mission at a time: the way home is the same job, so no package waits anywhere and the ring is at the garage
+  await page.waitForFunction(() => /^Yours: to your garage · /.test(document.querySelector('#job').textContent));
+  await page.waitForTimeout(3000);
+  const home = await page.evaluate(() => {
+    const [x, y] = game.local(game.job.to);
+    const spot = garage.spots.find((s) => Math.hypot(s.rx - x, s.ry - y) < 2);
+    return { job: !!game.job, pickups: game.pickups.length, atGarage: !!spot || garage.world !== game.world };
+  });
+  assert.deepEqual(home, { job: true, pickups: 0, atGarage: true });
+  // a dent on the way home does not undo it
+  await page.evaluate(() => (game.car.hp -= 6));
+  await page.waitForTimeout(1000);
+  assert.equal(await page.evaluate(() => game.job?.gem?.back), true);
   await shot('04-won');
 
-  console.log('Back at the garage: parked, it is kept; never sold, only given up; and its mission is gone');
+  console.log('Stopped at the garage: parked and kept; never sold, only given up; and its mission is gone');
   // the car of the failed try still stands at the garage: out of the way, as the won one is stood there by hand
   await page.evaluate(() => game.remove(window.first));
-  await toGarage();
-  await page.waitForFunction(() => document.querySelector('#forsale > button:not(.care)')?.textContent === 'Park this little round car here');
-  // traffic knocks a car standing in the lane aside: stood there again, read and pressed in one go, until it is parked
-  for (let k = 0; k < 20 && !(await stored()).cars.length; k++) {
-    await toGarage();
-    await page
-      .waitForFunction(() => {
-        const b = document.querySelector('#forsale > button:not(.care)');
-        if (b?.textContent !== 'Park this little round car here') return false;
-        window.heads = [...document.querySelectorAll('#forsale > b')].map((e) => e.textContent);
-        b.click();
-        return true;
-      }, null, { timeout: 3000 })
-      .catch(() => null);
-    await page.waitForTimeout(300);
-  }
-  // the next gem is still under its cover
-  assert.deepEqual(await page.evaluate(() => window.heads), ['Garage', 'Car delivery', 'Hidden gems']);
-  // (its line "Parked. This little round car is yours now" may be gone by now: what is kept says it)
+  await toRing(() => !game.job);
+  assert.equal(await page.evaluate(() => game.car), null, 'on foot: the car is in the garage');
   kept = await stored();
   assert.equal(kept.cars.length, 1);
   assert.equal(kept.cars[0].special, 'round');
   // on foot in the road now, and traffic knocks one aside: back to the garage
   p = await panel();
   assert.deepEqual(p.rows, ['Little round car: Take it | Give it up']);
+  // the next gem is still under its cover
+  assert.deepEqual(p.heads, ['Garage', 'Car delivery', 'Hidden gems']);
   assert.ok(p.lines.includes('A hidden gem cannot be sold. Give it up to free its spot, and it is gone for good.'));
   await shot('05-kept', page.locator('#forsale'));
 
@@ -246,7 +245,7 @@ try {
   }
   assert.ok((await page.evaluate(() => window.gemLines)).includes('A rubbish truck. Its mission: a round of 5 stops, a bin at each, and not a dent. Then it is yours.'));
   await page.waitForFunction(() => game.job?.gem?.what === 'stops' && game.car === game.job.care);
-  assert.deepEqual(await page.evaluate(() => ({ gem: game.job.gem, look: game.car.look, kind: game.car.kind, top: game.car.spec.top, len: game.car.spec.len })), { gem: { what: 'stops', need: 5, got: 0 }, look: 'truck', kind: 'van', top: 16, len: 6.9 });
+  assert.deepEqual(await page.evaluate(() => ({ gem: { what: game.job.gem.what, need: game.job.gem.need, got: game.job.gem.got }, look: game.car.look, kind: game.car.kind, top: game.car.spec.top, len: game.car.spec.len })), { gem: { what: 'stops', need: 5, got: 0 }, look: 'truck', kind: 'van', top: 16, len: 6.9 });
   await page.waitForFunction(() => document.querySelector('#job').textContent.startsWith('Bins 0/5, no dent'));
   await shot('06-truck');
   for (let k = 1; k < 5; k++) {
@@ -259,11 +258,14 @@ try {
     });
     assert.ok(d < 600, `the next stop is a little further on: ${Math.round(d)} m`);
   }
-  await toRing(() => !game.job);
-  await page.waitForFunction(() => !game.job);
-  assert.equal(await line('Yours: a rubbish truck'), 'Yours: a rubbish truck. Now bring it to your garage and park it there, or it is gone.');
+  await toRing(() => game.job?.gem?.back === true);
+  assert.equal(await line('Yours: a rubbish truck'), `Yours: a rubbish truck.${WON}`);
   assert.deepEqual((await stored()).won, ['round', 'truck']);
   assert.equal(await page.evaluate(() => game.car?.look), 'truck');
+  // the round car taken out before stands at the garage: back in, so the truck can be stood there by hand
+  await page.evaluate(() => { for (const c of garage.out.values()) game.remove(c); garage.out.clear(); });
+  await toRing(() => !game.job);
+  assert.deepEqual((await stored()).cars.map((c) => c.special), ['round', 'truck']);
 
   console.log('Driving skill level 9: the roadster, against a clock; too late once, then won');
   await page.evaluate(() => (game.skill.save.total = 8160));
@@ -290,9 +292,15 @@ try {
   await line('Too late. The car goes back under its cover');
   assert.equal((await stored()).won.includes('roadster'), false);
   await begin();
-  await toRing(() => !game.job);
-  assert.equal(await line('Yours: a light yellow roadster'), 'Yours: a light yellow roadster. Now bring it to your garage and park it there, or it is gone.');
+  await toRing(() => game.job?.gem?.back === true);
+  assert.equal(await line('Yours: a light yellow roadster'), `Yours: a light yellow roadster.${WON}`);
   assert.deepEqual((await stored()).won, ['round', 'truck', 'roadster']);
+  // the clock has stopped: the way home takes as long as it takes
+  const left = await page.evaluate(() => game.job.left);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => game.job.left), left);
+  await toRing(() => !game.job);
+  assert.deepEqual((await stored()).cars.map((c) => c.special), ['round', 'truck', 'roadster']);
 
   assert.deepEqual(errors, [], 'no errors on the page');
   console.log('Hidden gem checks passed');

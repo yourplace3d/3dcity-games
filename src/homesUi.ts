@@ -521,9 +521,11 @@ export class HomesUi {
         const lots = a.lots.filter((l) => !this.owned.has(l)).sort((l, m) => Math.hypot(l.x - px, l.y - py) - Math.hypot(m.x - px, m.y - py));
         const n = lots[0] && world.roads.nearest(lots[0].x, lots[0].y, 200, 'traffic');
         const at = n ? world.roads.point(n.line, n.s) : null;
-        // the same object while the spot stays, so the way is not worked out again each frame
-        if (at && (!this.fixGuide || this.fixGuide.x !== at[0] || this.fixGuide.y !== at[1])) this.fixGuide = { x: at[0], y: at[1] };
-        game.guide = at && this.fixGuide && Math.hypot(at[0] - px, at[1] - py) > 18 ? this.fixGuide : null;
+        // on the street in front of it, the arrow points at the building itself; the same object while the
+        // spot stays, so the way is not worked out again each frame
+        const spot: [number, number] | null = !lots[0] ? null : at && Math.hypot(at[0] - px, at[1] - py) > 18 ? at : [lots[0].x, lots[0].y];
+        if (spot && (!this.fixGuide || this.fixGuide.x !== spot[0] || this.fixGuide.y !== spot[1])) this.fixGuide = { x: spot[0], y: spot[1] };
+        game.guide = spot ? this.fixGuide : null;
       }
       return;
     }

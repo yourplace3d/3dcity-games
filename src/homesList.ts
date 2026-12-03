@@ -100,7 +100,19 @@ export function drawHomes(
       const go = document.createElement('button');
       go.type = 'button';
       go.textContent = here ? T.onTheMap : T.goThere;
-      go.addEventListener('click', () => (here ? act.show(l.home) : act.go(t, l.home)));
+      const lead = () => (here ? act.show(l.home) : act.go(t, l.home));
+      go.addEventListener('click', lead);
+      // the home itself can be tapped too, and leads to what waits there (the tenants' task, say): the owner,
+      // 2 December 2026, "the tenants missions should be found as well when clicking on the house or flat"
+      text.classList.add('tap');
+      text.setAttribute('role', 'button');
+      text.tabIndex = 0;
+      text.addEventListener('click', lead);
+      text.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        lead();
+      });
       li.append(text);
       // a party, where one can be thrown at this home now
       const party = act.party?.(l.home);

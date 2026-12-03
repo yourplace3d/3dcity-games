@@ -59,9 +59,8 @@ body.touch .hint kbd { display: none; }
    dark streaks that stayed on the screen. */
 #arrow { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; will-change: transform; pointer-events: none; }
 #arrow svg { position: absolute; width: 48px; height: 48px; left: 36px; top: 36px; transform: rotate(var(--rot, 0deg)); overflow: visible; }
-#arrow path { fill: var(--ring, var(--cyan)); stroke: #10242a; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
-#arrow.drop path { fill: var(--yellow); stroke: #2a2400; }
-#arrow.guide path { fill: #5fd08a; stroke: #0f2a1a; }
+/* one steady yellow arrow for every target (the owner, 2 December 2026): the rings carry the colours */
+#arrow path { fill: var(--yellow); stroke: #2a2400; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
 #arrow span { position: absolute; left: calc(60px + var(--lx, -24px)); top: calc(60px + var(--ly, 20px)); width: 60px; margin-left: -6px; white-space: nowrap; text-align: center; font: 700 14px/1 inherit; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 
 #toasts { position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; }
@@ -166,11 +165,14 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 #minimap { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); width: 176px; height: 176px; border-radius: 16px; border: 2px solid rgba(255, 255, 255, 0.28); background: #20242a; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); pointer-events: auto; cursor: pointer; }
 /* the big map: the whole loaded square, over the game while it waits */
 #bigmap { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(10, 12, 15, 0.55); padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
-#bigmap-card { position: static; display: grid; gap: 10px; padding: 12px; --side: min(calc(100vw - 48px), calc(100vh - 190px), 720px); width: calc(var(--side) + 26px); box-sizing: border-box; }
+/* the key scrolls inside the card, so the map and the buttons always fit on the screen (the key grew past it on an iPad, 2 December) */
+#bigmap { --vh: 100vh; }
+@supports (height: 100dvh) { #bigmap { --vh: 100dvh; } }
+#bigmap-card { position: static; display: grid; gap: 10px; padding: 12px; --side: min(calc(100vw - 48px), calc(var(--vh) - 300px), 720px); width: calc(var(--side) + 26px); box-sizing: border-box; max-height: 100%; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
 #bigmap-top { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; justify-content: space-between; }
 #bigmap-top small { color: var(--dim); font-size: 12px; }
 #bigmap-canvas { width: var(--side); height: var(--side); border-radius: 10px; background: #20242a; cursor: pointer; display: block; }
-#bigmap-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--dim); }
+#bigmap-key { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 14px; font-size: 13px; color: var(--dim); min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 #bigmap-key span { display: inline-flex; align-items: center; gap: 6px; }
 #bigmap-key .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; }
 #bigmap-key .dot.me { background: #fff; border: 0; }
@@ -191,9 +193,9 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 @media (max-width: 420px) {
   #bigmap-buttons button { font-size: 14px; }
 }
-/* a phone held sideways: the map on the left as tall as the screen, the rest beside it */
-@media (max-height: 520px) and (orientation: landscape) {
-  #bigmap-card { --side: min(calc(100vh - 46px), calc(100vw - 250px)); width: auto; grid-template-columns: var(--side) minmax(150px, 190px); grid-template-rows: auto 1fr auto; grid-template-areas: 'map top' 'map key' 'map buttons'; }
+/* a screen held sideways (a phone or an iPad): the map on the left as tall as the screen, the rest beside it */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
+  #bigmap-card { --side: min(calc(var(--vh) - 46px), calc(100vw - 270px), 900px); width: auto; grid-template-columns: var(--side) minmax(150px, 210px); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'map top' 'map key' 'map buttons'; }
   #bigmap-canvas { grid-area: map; }
   #bigmap-top { grid-area: top; display: grid; }
   #bigmap-key { grid-area: key; display: grid; align-content: start; }
@@ -239,6 +241,9 @@ body.touch #minimap { left: calc(12px + env(safe-area-inset-left)); bottom: auto
 
 /* the run and the scoreboard */
 #run { color: var(--dim); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* the first flat against the clock (`game/moveIn.ts`) */
+#movein { color: #5fd08a; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#movein b { color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
 #result { position: fixed; inset: 0; z-index: 30; display: grid; place-items: start center; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); background: rgba(12, 14, 17, 0.72); overflow: auto; -webkit-user-select: text; user-select: text; touch-action: auto; }
 #result .card { width: min(440px, 100%); }
@@ -285,6 +290,9 @@ body.touch #coach p { font-size: 14px; }
 #sights div[hidden] { display: none; }
 #bigmap-key .star { color: var(--yellow); font-size: 15px; line-height: 1; }
 #sights div.far { font-size: 13px; opacity: 0.9; }
+/* the pay over a package's ring, in a frame of the ring's colour */
+#tags div { position: absolute; left: 0; top: 0; padding: 3px 8px 4px; border-radius: 8px; background: rgba(20, 22, 27, 0.86); border: 2px solid var(--yellow); color: #fff; font: 800 15px/1.1 inherit; white-space: nowrap; pointer-events: none; will-change: transform; }
+#tags div[hidden] { display: none; }
 #btn-sound { pointer-events: auto; position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(62px + env(safe-area-inset-right)); color: var(--ink); font-size: 18px; line-height: 1; padding: 9px 12px; cursor: pointer; }
 #btn-sound.off { color: var(--dim); text-decoration: line-through; }
 body.touch #btn-sound { font-size: 22px; padding: 12px 15px; right: calc(72px + env(safe-area-inset-right)); }
@@ -444,6 +452,7 @@ body.secret #toasts { top: calc(80px + env(safe-area-inset-top)); }
 #pause .points b { display: block; font-size: 18px; }
 #pause .points small { display: block; color: var(--dim); font-size: 12px; line-height: 1.35; margin-top: 2px; }
 #homes-list { display: grid; gap: 14px; margin: 12px 0 6px; }
+#homes-list li > span.tap { cursor: pointer; }
 .trophy-group { margin: 14px 0 4px; }
 ul.trophies { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 /* each trophy packs from the top, so the names of a row stand level whatever is under them */
@@ -584,10 +593,13 @@ html body.touch.song-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-
 #pane-story .chapters li[data-state='done']::before { content: '✓'; color: var(--green); }
 #pane-story .chapters li[data-state='open'] { color: var(--yellow); font-weight: 700; }
 #pane-story .chapters li[data-state='later'] { opacity: 0.6; }
+#pane-story .chapters li[data-state='unplayed'] { color: var(--ink); }
+#pane-story .chapters li[data-state='unplayed'] small { color: var(--dim); }
 #pane-story .chapters small { font-size: 12px; }
 /* what is on now can be tapped: it does what the "now" button does */
 #pane-story .tap { cursor: pointer; }
 #pane-story .chapters li.tap { border-radius: 8px; background: rgba(255, 212, 0, 0.08); }
+#pane-story .chapters li.tap:not([data-state='open']) { background: none; }
 #pane-story .chapters li.tap small::after { content: ' ›'; }
 #pane-story .inbox .msg.tap .now-tag::after { content: ' ›'; }
 @media (hover: hover) { #pane-story .tap:hover { filter: brightness(1.08); } }
@@ -598,6 +610,9 @@ html body.touch.song-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-
 /* what is on now: first, marked; what was said before: dimmed */
 #pane-story .inbox .msg.now { box-shadow: 0 0 0 2px var(--yellow); }
 #pane-story .inbox .msg.old { opacity: 0.55; }
+#pane-story .following { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+#pane-story .following small { flex: 1; opacity: 0.85; }
+#pane-story .inbox .msg.open { box-shadow: 0 0 0 2px rgba(95, 208, 138, 0.8); }
 #pane-story .inbox .now-tag { justify-self: start; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #1c1c1c; background: var(--yellow); border-radius: 4px; padding: 1px 6px; }
 #pane-story .sofar { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 4px; color: var(--ink); }
 
@@ -631,7 +646,6 @@ body.touch .pop { font-size: 20px; }
 body.touch .pop.cash { font-size: 26px; }
 @keyframes pop { 0% { opacity: 0; translate: -50% 0; scale: 0.7; } 12% { opacity: 1; scale: 1.1; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -60px; } }
 #btn-camera { display: block; margin: 10px 0 2px; }
-body.touch #btn-camera { display: none; }
 .skill-card { border: 1px solid rgba(255, 179, 71, 0.45); border-radius: 12px; padding: 10px 12px; margin: 2px 0 12px; background: rgba(255, 179, 71, 0.07); }
 .skill-card b { color: #ffb347; }
 .skill-card .meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin: 7px 0 5px; }

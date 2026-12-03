@@ -35,12 +35,13 @@ import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zon
 import type { Input } from './input';
 import { Strip, boreEdges, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
-import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
+import { areaCentre, areaKey, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
 import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
+import { gemClock, STOP_WAY } from './specials';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -52,6 +53,17 @@ const ARRIVE_M = 1100;
 const ARRIVE_HOLD_S = 0.9;
 const DESCENT_S = 3.4;
 const TRAFFIC = 13;
+/** The next square is asked for this many seconds of driving before it is needed, */
+const AHEAD_S = 8;
+/** but no less than this far before (on foot, or standing), and no more than this (m). */
+const AHEAD_MIN_M = 150;
+const AHEAD_MAX_M = 400;
+/** Looks at where the drive points (four a second) before a square built ahead is given up for another. */
+const AHEAD_TURN = 6;
+/** Looks with nowhere to go (standing, or turned back) before a square built ahead is let go: a minute. */
+const AHEAD_KEEP = 240;
+/** Faster than this between two looks is no drive but a jump (a ride on the underground): m/s. */
+const AHEAD_JUMP = 80;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
@@ -150,6 +162,11 @@ export interface Job {
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
    */
   care?: Car;
+  /**
+   * a hidden gem's mission (`specials.ts`): a car delivery whose car is won, not handed over. `need` near
+   * misses on the way, or `need` stops of a round, are asked for, and `got` are done; nothing is paid.
+   */
+  gem?: { what: 'near' | 'stops' | 'clock'; need: number; got: number };
 }
 
 /**
@@ -193,7 +210,7 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
@@ -398,9 +415,14 @@ export class Game {
   /** seconds left of backing up, where there was no room to get out */
   private autoBack = 0;
   private offenceAt = 0;
-  private loading = false;
-  /** A city change makes any pending neighbouring square obsolete. */
-  private loadVersion = 0;
+  /**
+   * The next square, asked for and built before it is needed: `world` once it is ready, `needed` once the
+   * drive got to where it is wanted while it was still on its way (the wait is then shown), `dropped` when
+   * it was given up, `other` for how long the drive has pointed at another square, `idle` at none.
+   */
+  private ahead: { key: string; world: World | null; needed: boolean; dropped: boolean; other: number; idle: number } | null = null;
+  /** where you were when the square ahead was last looked for */
+  private aheadFrom: { world: World; x: number; y: number; t: number } | null = null;
   private retryAt = 0;
   private frozen = 0;
   private readonly smoke: Array<{ mesh: Mesh<SphereGeometry, MeshBasicMaterial>; life: number }> = [];
@@ -519,7 +541,7 @@ export class Game {
    * (wrecked, sunk, or put off by whatever else began). `car`: the car it was, which stays in the world
    * unless it was handed over.
    */
-  onCare: (e: 'done' | 'dented' | 'lost', car: Car, cash: number) => void = () => undefined;
+  onCare: (e: 'done' | 'dented' | 'lost' | 'late', car: Car, cash: number) => void = () => undefined;
   private findStage: 'search' | 'seen' | 'back' = 'search';
   private findCar: Car | null = null;
   /** seconds of searching since the circle last closed in */
@@ -697,7 +719,7 @@ export class Game {
     const p = this.pace;
     if (!this.adaptive || !this.render || p.useless >= 2 || dt <= 0) return;
     // a pause, another tab or the next square arriving says nothing about the device
-    if (dt > 0.25 || this.loading) {
+    if (dt > 0.25 || (this.ahead && !this.ahead.world)) {
       p.t = p.n = 0;
       return;
     }
@@ -762,8 +784,8 @@ export class Game {
       world.dispose();
       throw new Error('no roads here');
     }
-    this.loadVersion++;
-    this.loading = false;
+    // a city change makes any pending neighbouring square obsolete
+    this.dropAhead();
     this.clear();
     this.clearSkids();
     this.world = world;
@@ -875,31 +897,86 @@ export class Game {
     this.pace.hold = 2;
   }
 
+  /** Give up the square built ahead, ready or not. Says whether a wait for it was being shown. */
+  private dropAhead(): boolean {
+    const a = this.ahead;
+    if (!a) return false;
+    this.ahead = null;
+    a.dropped = true;
+    a.world?.dispose();
+    return a.needed && !a.world;
+  }
+
+  /**
+   * Two zones around you. The small one is the square you play in: past `RECENTRE_M` from its middle the
+   * next one takes its place. The large one reaches ahead of that, further the faster you go: the square
+   * the drive points at is fetched and built in the background, so that it is there when it is needed and
+   * the change takes no waiting. Only one is built at a time; a turn towards another square changes the
+   * plan once it has held for a moment, or at once when that other square is the one needed now.
+   */
   private maybeLoadNext(): void {
-    if (this.loading || this.clock < this.retryAt) return;
     const [x, y] = this.pos();
-    const next = this.world.needsRecentre(x, y);
-    if (!next) return;
-    this.loading = true;
-    const version = this.loadVersion;
-    this.onSquare('loading');
-    World.load(next, this.texturePx)
+    const need = this.world.needsRecentre(x, y);
+    const a = this.ahead;
+    const from = this.aheadFrom;
+    this.aheadFrom = { world: this.world, x, y, t: this.clock };
+    if (need && a?.world && a.key === areaKey(need)) {
+      this.ahead = null;
+      this.swap(a.world);
+      return;
+    }
+    let want = need;
+    if (!want) {
+      // which way you are going, by where you were last time: in a car, on foot or on a tram alike
+      let [vx, vy] = this.vel();
+      if (from && from.world === this.world && this.clock > from.t) {
+        const jx = (x - from.x) / (this.clock - from.t);
+        const jy = (y - from.y) / (this.clock - from.t);
+        if (Math.hypot(jx, jy) < AHEAD_JUMP) [vx, vy] = [jx, jy];
+      }
+      const v = Math.hypot(vx, vy);
+      // the square wanted first on the way from here; standing still, none
+      const reach = v > 1 ? clamp(v * AHEAD_S, AHEAD_MIN_M, AHEAD_MAX_M) : 0;
+      for (let d = 25; d <= reach && !want; d += 25) want = this.world.needsRecentre(x + (vx / v) * d, y + (vy / v) * d);
+    }
+    if (a) {
+      if (!want || a.key === areaKey(want)) {
+        a.other = 0;
+        a.idle = want ? 0 : a.idle + 1;
+        // built and going nowhere: two squares are a lot to hold on a small device
+        if (a.world && a.idle >= AHEAD_KEEP) this.dropAhead();
+        else if (need && !a.world && !a.needed) {
+          a.needed = true;
+          this.onSquare('loading');
+        }
+        return;
+      }
+      // pointing at another square: a bend in the street is not a change of plan
+      if (!need && ++a.other < AHEAD_TURN) return;
+      // a wait shown for it ends here, unless the other square is waited for just the same
+      if (this.dropAhead() && !(need && this.clock >= this.retryAt)) this.onSquare('ready');
+    }
+    if (!want || this.clock < this.retryAt) return;
+    const mine = { key: areaKey(want), world: null as World | null, needed: !!need, dropped: false, other: 0, idle: 0 };
+    this.ahead = mine;
+    if (need) this.onSquare('loading');
+    World.load(want, this.texturePx, () => mine.dropped)
       .then((w) => {
-        if (version !== this.loadVersion) {
+        if (mine.dropped) {
           w.dispose();
           return;
         }
-        this.swap(w);
-        this.onSquare('ready');
+        mine.world = w;
+        if (mine.needed) this.onSquare('ready');
+        // where it is wanted already, it goes in now
+        this.maybeLoadNext();
       })
       .catch((err) => {
-        if (version !== this.loadVersion) return;
+        if (mine.dropped) return;
         console.warn('next square failed', err);
+        this.ahead = null;
         this.retryAt = this.clock + 6;
-        this.onSquare('ready');
-      })
-      .finally(() => {
-        if (version === this.loadVersion) this.loading = false;
+        if (mine.needed) this.onSquare('ready');
       });
   }
 
@@ -2131,7 +2208,7 @@ export class Game {
       const j = this.job;
       const [x, y] = this.local(j.to);
       if (j.care) {
-        this.careTick(j, x, y);
+        this.careTick(j, x, y, dt);
         return;
       }
       j.metres = Math.hypot(x - px, y - py);
@@ -2965,7 +3042,7 @@ export class Game {
     this.job = null;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -2976,36 +3053,29 @@ export class Game {
    * A run of three that is on ends with it, as it does when a car is looked for (`startFind`).
    */
   startCare(
-    make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
+    make: { kind: 'sedan' | 'sport' | 'van'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
     stand: { x: number; y: number; th: number },
     near: number,
     far: number,
     pay: number,
+    /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
+    task?: { what: 'near' | 'stops' | 'clock'; n: number },
   ): Car | null {
     if (this.job || this.party || this.find) return null;
-    const w = this.world;
-    let marker: Marker | null = null;
-    let metres = 0;
-    for (let k = 0; k < 12 && !marker; k++) {
-      // the last tries look nearer and further, where the town has little at the distance asked for
-      const place = w.roads.randomPlace('traffic', stand.x, stand.y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
-      const to = place && this.standOn(place);
-      if (!to) continue;
-      const cand = this.newMarker(DROP, to);
-      const f = this.fieldOf(cand);
-      const r = f && w.roads.route(f, stand.x, stand.y);
-      if (r && r.metres < 2400) {
-        marker = cand;
-        metres = r.metres;
-      } else this.scene.remove(cand.mesh);
-    }
-    if (!marker) return null;
+    const ring = this.careRing(stand.x, stand.y, near, far);
+    if (!ring) return null;
+    const { marker, metres } = ring;
     // a run of three that was on is over: the garage's job is taken in its place
     if (!this.run.over) this.openPlay();
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;
-    this.job = { to: marker, metres, left: 0, pay, kind: 'plain', hp0: c.hp, car0: c, care: c };
+    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0 } } : {}) };
+    if (task?.what === 'clock') {
+      // the clock goes by the way by road, at the pace the mission asks
+      this.job.left = gemClock(metres, task.n);
+      this.job.gem!.need = this.job.left;
+    }
     this.careSlow = false;
     this.routeT = 0;
     this.routePts = null;
@@ -3014,11 +3084,28 @@ export class Game {
     return c;
   }
 
+  /** A ring for a car delivery, `near` to `far` metres from (x, y) where a way by road leads there; null where there is none. */
+  private careRing(x: number, y: number, near: number, far: number): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    for (let k = 0; k < 12; k++) {
+      // the last tries look nearer and further, where the town has little at the distance asked for
+      const place = w.roads.randomPlace('traffic', x, y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, x, y);
+      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      this.scene.remove(cand.mesh);
+    }
+    return null;
+  }
+
   /** "Stop at the ring" has been said for this delivery */
   private careSlow = false;
 
   /** A car delivery, step by step: lost with the car, gone at a new dent, handed over stopped at the ring. */
-  private careTick(j: Job, x: number, y: number): void {
+  private careTick(j: Job, x: number, y: number, dt: number): void {
     const c = j.care!;
     // how far the car still has to go, wherever you are
     j.metres = Math.hypot(x - c.x, y - c.y);
@@ -3031,14 +3118,59 @@ export class Game {
       this.endJob(false, 'dented');
       return;
     }
+    // a gem's mission against a clock: it runs from the start, and at nought the mission is off
+    if (j.gem?.what === 'clock') {
+      j.left -= dt;
+      if (j.left <= 0) {
+        j.left = 0;
+        this.onSound('late');
+        this.endJob(false, 'late');
+        return;
+      }
+    }
     if (this.car !== c || j.metres >= HAND_M) return;
-    if (c.speed >= HAND_SPEED) {
+    // a gem's mission: its near misses come first
+    if (j.gem?.what === 'near' && j.gem.got < j.gem.need) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(T.stopToHand, 'info');
+        this.onToast(T.gemNotYet(j.gem.need - j.gem.got), 'info');
       }
       return;
     }
+    if (c.speed >= HAND_SPEED) {
+      if (!this.careSlow) {
+        this.careSlow = true;
+        this.onToast(j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
+      }
+      return;
+    }
+    if (j.gem?.what === 'stops') {
+      // a round: this stop is done, and the next ring is a little further on; after the last, the car is won
+      j.gem.got++;
+      const next = j.gem.got < j.gem.need ? this.careRing(c.x, c.y, STOP_WAY[0], STOP_WAY[1]) : null;
+      if (next) {
+        this.scene.remove(j.to.mesh);
+        j.to = next.marker;
+        this.routePts = null;
+        this.routeT = 0;
+        this.careSlow = false;
+        this.onSound('pickup');
+        this.onToast(T.gemStop(j.gem.got, j.gem.need), 'good');
+        return;
+      }
+      // (where the town has no further place for a ring, the round ends here)
+      j.gem.got = j.gem.need;
+    }
+    if (j.gem) {
+      // won: the car stays, and is the player's to bring to their garage
+      this.onSound('deliver');
+      this.arrived(x, y, '★', false);
+      this.endJob(true);
+      this.onSave();
+      return;
+    }
+    // a customer's car handed over without a dent is a perfect delivery (the owner, 29 November: "Yes")
+    this.skillBonus('perfect');
     this.cash += jobCash(j.pay, this.payLevel());
     this.delivered++;
     this.onSound('deliver');
@@ -3634,7 +3766,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,
@@ -3689,7 +3821,21 @@ export class Game {
     const me = c && !this.auto && (!down || crash) ? c : null;
     const others: Array<[object, Car]> = [];
     if (me) for (const o of this.cars) if (o !== me && !o.gone && o.hp > 0 && (o.driver === 'ai' || o.driver === 'cop') && o.speed > 1.5 && Math.abs(o.x - me.x) < 20 && Math.abs(o.y - me.y) < 20) others.push([o, o]);
-    this.skill.step(dt, me, others, (e) => this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null), crash);
+    this.skill.step(
+      dt,
+      me,
+      others,
+      (e) => {
+        // a gem's mission counts the near misses done in that car
+        const g = this.job?.gem;
+        if (g?.what === 'near' && e.kind === 'move' && e.move === 'near' && c === this.job?.care && g.got < g.need) {
+          g.got++;
+          this.careSlow = false;
+        }
+        this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null);
+      },
+      crash,
+    );
   }
 
   /** Driving skill that comes on its own (`SkillTracker.bonus`): from the car you drive, or from you on foot. */

@@ -41,6 +41,7 @@ import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
+import { gemClock, STOP_WAY } from './specials';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -161,6 +162,11 @@ export interface Job {
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
    */
   care?: Car;
+  /**
+   * a hidden gem's mission (`specials.ts`): a car delivery whose car is won, not handed over. `need` near
+   * misses on the way, or `need` stops of a round, are asked for, and `got` are done; nothing is paid.
+   */
+  gem?: { what: 'near' | 'stops' | 'clock'; need: number; got: number };
 }
 
 /**
@@ -204,7 +210,7 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
@@ -535,7 +541,7 @@ export class Game {
    * (wrecked, sunk, or put off by whatever else began). `car`: the car it was, which stays in the world
    * unless it was handed over.
    */
-  onCare: (e: 'done' | 'dented' | 'lost', car: Car, cash: number) => void = () => undefined;
+  onCare: (e: 'done' | 'dented' | 'lost' | 'late', car: Car, cash: number) => void = () => undefined;
   private findStage: 'search' | 'seen' | 'back' = 'search';
   private findCar: Car | null = null;
   /** seconds of searching since the circle last closed in */
@@ -2202,7 +2208,7 @@ export class Game {
       const j = this.job;
       const [x, y] = this.local(j.to);
       if (j.care) {
-        this.careTick(j, x, y);
+        this.careTick(j, x, y, dt);
         return;
       }
       j.metres = Math.hypot(x - px, y - py);
@@ -3036,7 +3042,7 @@ export class Game {
     this.job = null;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -3047,36 +3053,29 @@ export class Game {
    * A run of three that is on ends with it, as it does when a car is looked for (`startFind`).
    */
   startCare(
-    make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
+    make: { kind: 'sedan' | 'sport' | 'van'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
     stand: { x: number; y: number; th: number },
     near: number,
     far: number,
     pay: number,
+    /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
+    task?: { what: 'near' | 'stops' | 'clock'; n: number },
   ): Car | null {
     if (this.job || this.party || this.find) return null;
-    const w = this.world;
-    let marker: Marker | null = null;
-    let metres = 0;
-    for (let k = 0; k < 12 && !marker; k++) {
-      // the last tries look nearer and further, where the town has little at the distance asked for
-      const place = w.roads.randomPlace('traffic', stand.x, stand.y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
-      const to = place && this.standOn(place);
-      if (!to) continue;
-      const cand = this.newMarker(DROP, to);
-      const f = this.fieldOf(cand);
-      const r = f && w.roads.route(f, stand.x, stand.y);
-      if (r && r.metres < 2400) {
-        marker = cand;
-        metres = r.metres;
-      } else this.scene.remove(cand.mesh);
-    }
-    if (!marker) return null;
+    const ring = this.careRing(stand.x, stand.y, near, far);
+    if (!ring) return null;
+    const { marker, metres } = ring;
     // a run of three that was on is over: the garage's job is taken in its place
     if (!this.run.over) this.openPlay();
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;
-    this.job = { to: marker, metres, left: 0, pay, kind: 'plain', hp0: c.hp, car0: c, care: c };
+    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0 } } : {}) };
+    if (task?.what === 'clock') {
+      // the clock goes by the way by road, at the pace the mission asks
+      this.job.left = gemClock(metres, task.n);
+      this.job.gem!.need = this.job.left;
+    }
     this.careSlow = false;
     this.routeT = 0;
     this.routePts = null;
@@ -3085,11 +3084,28 @@ export class Game {
     return c;
   }
 
+  /** A ring for a car delivery, `near` to `far` metres from (x, y) where a way by road leads there; null where there is none. */
+  private careRing(x: number, y: number, near: number, far: number): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    for (let k = 0; k < 12; k++) {
+      // the last tries look nearer and further, where the town has little at the distance asked for
+      const place = w.roads.randomPlace('traffic', x, y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, x, y);
+      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      this.scene.remove(cand.mesh);
+    }
+    return null;
+  }
+
   /** "Stop at the ring" has been said for this delivery */
   private careSlow = false;
 
   /** A car delivery, step by step: lost with the car, gone at a new dent, handed over stopped at the ring. */
-  private careTick(j: Job, x: number, y: number): void {
+  private careTick(j: Job, x: number, y: number, dt: number): void {
     const c = j.care!;
     // how far the car still has to go, wherever you are
     j.metres = Math.hypot(x - c.x, y - c.y);
@@ -3102,14 +3118,59 @@ export class Game {
       this.endJob(false, 'dented');
       return;
     }
+    // a gem's mission against a clock: it runs from the start, and at nought the mission is off
+    if (j.gem?.what === 'clock') {
+      j.left -= dt;
+      if (j.left <= 0) {
+        j.left = 0;
+        this.onSound('late');
+        this.endJob(false, 'late');
+        return;
+      }
+    }
     if (this.car !== c || j.metres >= HAND_M) return;
-    if (c.speed >= HAND_SPEED) {
+    // a gem's mission: its near misses come first
+    if (j.gem?.what === 'near' && j.gem.got < j.gem.need) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(T.stopToHand, 'info');
+        this.onToast(T.gemNotYet(j.gem.need - j.gem.got), 'info');
       }
       return;
     }
+    if (c.speed >= HAND_SPEED) {
+      if (!this.careSlow) {
+        this.careSlow = true;
+        this.onToast(j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
+      }
+      return;
+    }
+    if (j.gem?.what === 'stops') {
+      // a round: this stop is done, and the next ring is a little further on; after the last, the car is won
+      j.gem.got++;
+      const next = j.gem.got < j.gem.need ? this.careRing(c.x, c.y, STOP_WAY[0], STOP_WAY[1]) : null;
+      if (next) {
+        this.scene.remove(j.to.mesh);
+        j.to = next.marker;
+        this.routePts = null;
+        this.routeT = 0;
+        this.careSlow = false;
+        this.onSound('pickup');
+        this.onToast(T.gemStop(j.gem.got, j.gem.need), 'good');
+        return;
+      }
+      // (where the town has no further place for a ring, the round ends here)
+      j.gem.got = j.gem.need;
+    }
+    if (j.gem) {
+      // won: the car stays, and is the player's to bring to their garage
+      this.onSound('deliver');
+      this.arrived(x, y, '★', false);
+      this.endJob(true);
+      this.onSave();
+      return;
+    }
+    // a customer's car handed over without a dent is a perfect delivery (the owner, 29 November: "Yes")
+    this.skillBonus('perfect');
     this.cash += jobCash(j.pay, this.payLevel());
     this.delivered++;
     this.onSound('deliver');
@@ -3705,7 +3766,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,
@@ -3760,7 +3821,21 @@ export class Game {
     const me = c && !this.auto && (!down || crash) ? c : null;
     const others: Array<[object, Car]> = [];
     if (me) for (const o of this.cars) if (o !== me && !o.gone && o.hp > 0 && (o.driver === 'ai' || o.driver === 'cop') && o.speed > 1.5 && Math.abs(o.x - me.x) < 20 && Math.abs(o.y - me.y) < 20) others.push([o, o]);
-    this.skill.step(dt, me, others, (e) => this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null), crash);
+    this.skill.step(
+      dt,
+      me,
+      others,
+      (e) => {
+        // a gem's mission counts the near misses done in that car
+        const g = this.job?.gem;
+        if (g?.what === 'near' && e.kind === 'move' && e.move === 'near' && c === this.job?.care && g.got < g.need) {
+          g.got++;
+          this.careSlow = false;
+        }
+        this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null);
+      },
+      crash,
+    );
   }
 
   /** Driving skill that comes on its own (`SkillTracker.bonus`): from the car you drive, or from you on foot. */

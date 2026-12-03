@@ -724,7 +724,7 @@ let missionAnswer: ((yes: boolean) => void) | null = null;
 function missionCard(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker: string = T.missionKicker, later = ''): void {
   welcoming = true;
   $('mission-kicker').textContent = kicker;
-  $('mission').dataset.kind = kicker === T.party || kicker === T.invitation ? 'party' : '';
+  $('mission').dataset.kind = kicker === T.party || kicker === T.invitation || kicker === T.birthdayWish ? 'party' : '';
   controls.enabled = false;
   // the game waits while the card is read: a package's clock too
   if (game) game.held = true;
@@ -2208,13 +2208,14 @@ if (sentRun) countOpened(sentRun.course.start);
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');
 const sentInvite = BAKED || sentRun || sentParty ? null : readInvite(new URLSearchParams(location.search));
 if (sentInvite) linkInvite = { inv: sentInvite };
-// the card that makes a birthday invitation, for whoever asks for it with `?invite=birthday` or `?invite=party` (`?einladen` too)
+// the card that makes a birthday invitation, for whoever asks for it with `?wish=birthday` (a birthday wish) or `?invite=party` (`?invite=birthday` and `?einladen` too)
 const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
 if (makerKind)
   openMaker(makerKind, () => {
     const q = new URLSearchParams(location.search);
     q.delete('einladen');
     q.delete('invite');
+    q.delete('wish');
     const text = q.toString().replace(/=(?=&|$)/g, '');
     history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
   });

@@ -45,6 +45,9 @@ describe('invitations', () => {
     expect(wantsMaker(new URLSearchParams('invite'))).toBe('bday');
     expect(wantsMaker(new URLSearchParams('invite=birthday'))).toBe('bday');
     expect(wantsMaker(new URLSearchParams('invite=party'))).toBe('party');
+    expect(wantsMaker(new URLSearchParams('wish=birthday'))).toBe('bday');
+    expect(wantsMaker(new URLSearchParams('wish'))).toBe('bday');
+    expect(wantsMaker(new URLSearchParams('wish=Birthday'))).toBe('bday');
     expect(wantsMaker(new URLSearchParams('einladen=party'))).toBe('party');
     expect(wantsMaker(new URLSearchParams('invite=Party'))).toBe('party');
     expect(wantsMaker(new URLSearchParams('bday=x'))).toBeNull();

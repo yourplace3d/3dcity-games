@@ -31,7 +31,11 @@ lives.
   "Julia delivered: +$140". Trips and the day's pay on return share one cap of $600 a day (`Staff.earned`).
   A car stuck 12 s is put a little further along. Untried on real tiles: how well the cars take real corners.
 - **Also fixed:** the job offer's card showed "Bringt <b>392 $</b>" (`offerPays` had tags; the card is text).
-- **Next:** step 3, caretakers. Asked, not answered: dropping the $100 garage fee altogether.
+- **The garage fee is out for now** (the owner, 3 December 2026, evening: "100$ per car take it out for now"):
+  `FEE` is 0, so nothing is due and the texts leave the fee out; the rules stay (`feeDue` takes a fee, tested
+  with the $100 it was), so setting `FEE` again brings it back. `tools/garage-test.mjs` follows (not run here:
+  it needs real tiles).
+- **Next:** step 3, caretakers.
 
 ## Three things taken from Svrljig Auto Theft (2 December 2026)
 

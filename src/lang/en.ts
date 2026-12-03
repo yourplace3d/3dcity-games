@@ -880,10 +880,11 @@ export const en = {
 
   // ---------------------------------------------------------------- the garage (garageUi.ts)
   garage: 'Garage',
-  garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken. Each costs ${fee} a day.`,
-  garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots, ${fee} a day for each car.`,
+  /** `fee`: '' while there is none (`FEE`) */
+  garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken.${fee ? ` Each costs ${fee} a day.` : ''}`,
+  garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots${fee ? `, ${fee} a day for each car` : ''}.`,
   /** a garage that is not the player's: what it is, what it costs, and the day's fee for each car */
-  garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}, then ${fee} a day for each car kept.`,
+  garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}${fee ? `, then ${fee} a day for each car kept` : ''}.`,
   garageNotYet: 'Not for sale yet. Bring a customer’s car back here first.',
   /** the car to find, begun at a garage: its button, and what the garage says as it begins */
   findAtGarage: 'Find a customer’s car',
@@ -902,7 +903,7 @@ export const en = {
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>
-    `A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. ${price}, then ${fee} a day for each car kept.${have ? ` You have ${have}.` : ''}`,
+    `A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. ${price}${fee ? `, then ${fee} a day for each car kept` : ''}.${have ? ` You have ${have}.` : ''}`,
   garageOfferYes: (price: string) => `Buy  ${price}`,
   garageOfferOk: 'OK',
   garageNotNow: 'Not now. Without a garage of your own you cannot take its jobs. It will be offered again.',
@@ -934,7 +935,7 @@ export const en = {
   staffBack: 'Bring back',
   staffBackSaid: (name: string) => `${name} has brought the car back. It is in its spot again.`,
   staffNoOne: 'Each of your homes here gives one driver, and all of them are at work. Another home brings another.',
-  staffHow: 'A driver from one of your homes works a route you have delivered. Each trip pays, less a wage, as it is done while you play here, and a day of trips comes with the rent when you are back (a van or a bus goes twice). At most $600 a day. A car out on a route costs no fee.',
+  staffHow: 'A driver from one of your homes works a route you have delivered. Each trip pays, less a wage, as it is done while you play here, and a day of trips comes with the rent when you are back (a van or a bus goes twice). At most $600 a day.',
   staffHired: (name: string, pay: string) => `${name} is on the way: each trip pays as it is done, and about ${pay} comes with the rent on a day you are back.`,
   /** after the rent line: what the drivers brought */
   staffPaid: (amount: string, n: number) => ` Your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,

@@ -889,9 +889,9 @@ export const de: Texts = {
 
   // ---------------------------------------------------------------- die Garage (garageUi.ts)
   garage: 'Garage',
-  garageCars: (n, spots, fee) => `Deine Autos hier: ${n} von ${spots} Plätzen belegt. Jedes kostet ${fee} am Tag.`,
-  garageEmpty: (spots, fee) => `Deine Garage. Stell hier ein Auto ab, und es gehört dir: ${spots} Plätze, ${fee} am Tag für jedes Auto.`,
-  garageForSale: (price, fee) => `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos. ${price}, dann ${fee} am Tag für jedes abgestellte Auto.`,
+  garageCars: (n, spots, fee) => `Deine Autos hier: ${n} von ${spots} Plätzen belegt.${fee ? ` Jedes kostet ${fee} am Tag.` : ''}`,
+  garageEmpty: (spots, fee) => `Deine Garage. Stell hier ein Auto ab, und es gehört dir: ${spots} Plätze${fee ? `, ${fee} am Tag für jedes Auto` : ''}.`,
+  garageForSale: (price, fee) => `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos. ${price}${fee ? `, dann ${fee} am Tag für jedes abgestellte Auto` : ''}.`,
   garageNotYet: 'Noch nicht zu kaufen. Bring zuerst das Auto einer Kundin hierher zurück.',
   findAtGarage: 'Auto einer Kundin suchen',
   findGarageGo: (car) => `Jemand ist mit dem Auto einer Kundin weggefahren: ${car}. Es steht bestimmt irgendwo in der Nähe. Schau im orangen Kreis auf der kleinen Karte, steig ein und bring es hierher zurück.`,
@@ -906,7 +906,7 @@ export const de: Texts = {
   missionRunOff: 'Deine Runde ist beendet: Dein Zuhause geht vor.',
   garageOfferTitle: 'Diese Garage steht zum Verkauf',
   garageOfferText: (price, fee, have) =>
-    `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos: Stell ein Auto hier ab, und es gehört dir. Ihre Aufträge sind für den Besitzer. ${price}, dann ${fee} am Tag für jedes abgestellte Auto.${have ? ` Du hast ${have}.` : ''}`,
+    `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos: Stell ein Auto hier ab, und es gehört dir. Ihre Aufträge sind für den Besitzer. ${price}${fee ? `, dann ${fee} am Tag für jedes abgestellte Auto` : ''}.${have ? ` Du hast ${have}.` : ''}`,
   garageOfferYes: (price) => `Kaufen  ${price}`,
   garageOfferOk: 'OK',
   garageNotNow: 'Jetzt nicht. Ohne eigene Garage kannst du ihre Aufträge nicht annehmen. Sie wird dir wieder angeboten.',
@@ -935,7 +935,7 @@ export const de: Texts = {
   staffBack: 'Zurückholen',
   staffBackSaid: (name) => `${name} hat das Auto zurückgebracht. Es steht wieder auf seinem Platz.`,
   staffNoOne: 'Jede deiner Immobilien hier stellt einen Fahrer, und alle sind unterwegs. Eine weitere Immobilie bringt einen weiteren.',
-  staffHow: 'Jemand aus einer deiner Immobilien fährt eine Strecke, die du geliefert hast. Jede Fahrt zahlt, abzüglich Lohn, sobald sie erledigt ist, während du hier spielst, und ein Tag voller Fahrten kommt mit der Miete, wenn du zurück bist (ein Transporter oder ein Bus fährt zweimal). Höchstens 600 $ am Tag. Ein Auto auf seiner Strecke kostet keine Gebühr.',
+  staffHow: 'Jemand aus einer deiner Immobilien fährt eine Strecke, die du geliefert hast. Jede Fahrt zahlt, abzüglich Lohn, sobald sie erledigt ist, während du hier spielst, und ein Tag voller Fahrten kommt mit der Miete, wenn du zurück bist (ein Transporter oder ein Bus fährt zweimal). Höchstens 600 $ am Tag.',
   staffHired: (name, pay) => `${name} ist unterwegs: Jede Fahrt zahlt, sobald sie erledigt ist, und etwa ${pay} kommen mit der Miete an einem Tag, an dem du zurück bist.`,
   staffPaid: (amount, n) => ` ${n === 1 ? 'Dein Fahrer hat' : `Deine ${n} Fahrer haben`} ${amount} eingebracht.`,
   staffTrip: (name, amount) => `${name} hat geliefert: +${amount}`,

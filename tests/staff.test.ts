@@ -141,8 +141,9 @@ describe('staff: the garage', () => {
     g = park(g, { kind: 'sedan', colour: '#c8362e' }, NUE.lat, NUE.lon, 0)!.garage;
     g = park(g, { kind: 'van', colour: '#e8e6df' }, NUE.lat, NUE.lon, 0)!.garage;
     const own = g.owned[0];
-    expect(feeDue(g, own, now)).toBe(2 * FEE);
-    expect(feeDue(g, own, now, (id) => id === g.cars[1].id)).toBe(FEE);
+    expect(feeDue(g, own, now, undefined, 100)).toBe(200);
+    expect(FEE).toBe(0);
+    expect(feeDue(g, own, now, (id) => id === g.cars[1].id, 100)).toBe(100);
   });
 });
 

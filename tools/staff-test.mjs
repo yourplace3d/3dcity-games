@@ -210,7 +210,7 @@ try {
   await page.waitForFunction(() => !!story.story.done[11], null, { timeout: 30000 });
   await said('Your first driver works for you now');
 
-  console.log('A new day: the drivers bring their pay with the rent; the van costs no fee');
+  console.log('A new day: the drivers bring their pay with the rent');
   await page.goto(base);
   await page.evaluate(
     ([y, t]) => {
@@ -243,10 +243,11 @@ try {
   assert.match(line, /Your driver brought \$280\./);
   s = await staff();
   assert.equal(s.paid, today);
-  // the garage's fee is taken on the way through town: the sedan and the police car, not the van on its route
+  // no garage fee for now (the owner, 3 December 2026)
   const rent = Number(line.match(/paid you \$(\d+) rent/)[1]);
-  await page.waitForFunction((c) => game.cash === c, 1000 + rent + 280 - 200, { timeout: 60000 });
-  console.log(`  cash: 1000 + ${rent} rent + 280 from the driver - 200 fee for 2 cars`);
+  await page.waitForTimeout(3000);
+  assert.equal(await page.evaluate(() => game.cash), 1000 + rent + 280);
+  console.log(`  cash: 1000 + ${rent} rent + 280 from the driver, no garage fee`);
   await atGarage();
 
   console.log('The driver is brought back');

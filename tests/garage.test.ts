@@ -133,50 +133,55 @@ describe('a garage is bought, one for a city', () => {
   });
 });
 
+/** the fee as it was, before the owner took it out for now */
+const FEE_WAS = 100;
+
 describe('the day’s fee', () => {
-  it('is $100 for each car kept, once for a day, and nothing on the day a car is parked', () => {
-    expect(FEE).toBe(100);
+  it('is none for now; as it was, $100 for each car kept, once for a day, and nothing on the day a car is parked', () => {
+    // the rules stand, with no fee for now (the owner, 3 December 2026): tried with the $100 it was
+    expect(FEE).toBe(0);
+    expect(feeDue(parked(none(), [red], NUE, D0), ownAt(parked(none(), [red], NUE, D0), NUE[0], NUE[1])!, D0 + DAY)).toBe(0);
     let g = parked(none(), [red, quick], NUE, D0);
     const own = () => ownAt(g, NUE[0], NUE[1])!;
     // the day it is bought and the cars are parked: nothing
-    expect(feeDue(g, own(), D0)).toBe(0);
-    expect(feeDue(g, own(), D0 + 3600000)).toBe(0);
+    expect(feeDue(g, own(), D0, undefined, FEE_WAS)).toBe(0);
+    expect(feeDue(g, own(), D0 + 3600000, undefined, FEE_WAS)).toBe(0);
     // the next day: both cars
-    expect(feeDue(g, own(), D0 + DAY)).toBe(2 * FEE);
+    expect(feeDue(g, own(), D0 + DAY, undefined, FEE_WAS)).toBe(2 * FEE_WAS);
     // a third car parked that day costs from the day after
     g = park(g, van, NUE[0], NUE[1], D0 + DAY)!.garage;
-    expect(feeDue(g, own(), D0 + DAY)).toBe(2 * FEE);
+    expect(feeDue(g, own(), D0 + DAY, undefined, FEE_WAS)).toBe(2 * FEE_WAS);
     g = payFee(g, own(), D0 + DAY);
-    expect(feeDue(g, own(), D0 + DAY)).toBe(0);
-    expect(feeDue(g, own(), D0 + 2 * DAY)).toBe(3 * FEE);
+    expect(feeDue(g, own(), D0 + DAY, undefined, FEE_WAS)).toBe(0);
+    expect(feeDue(g, own(), D0 + 2 * DAY, undefined, FEE_WAS)).toBe(3 * FEE_WAS);
   });
 
   it('is counted by the days one comes back, like rent: nothing piles up over days away', () => {
     let g = parked(none(), [red, quick, van], NUE, D0);
     const own = ownAt(g, NUE[0], NUE[1])!;
-    expect(feeDue(g, own, D0 + 14 * DAY)).toBe(3 * FEE);
+    expect(feeDue(g, own, D0 + 14 * DAY, undefined, FEE_WAS)).toBe(3 * FEE_WAS);
     g = payFee(g, own, D0 + 14 * DAY);
-    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + 14 * DAY)).toBe(0);
+    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + 14 * DAY, undefined, FEE_WAS)).toBe(0);
   });
 
   it('is each garage’s own, and none where no car is kept', () => {
     let g = parked(none(), [red], NUE, D0);
     g = owning(g, MUC, D0);
-    expect(feeDue(g, ownAt(g, MUC[0], MUC[1])!, D0 + DAY)).toBe(0);
-    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + DAY)).toBe(FEE);
+    expect(feeDue(g, ownAt(g, MUC[0], MUC[1])!, D0 + DAY, undefined, FEE_WAS)).toBe(0);
+    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + DAY, undefined, FEE_WAS)).toBe(FEE_WAS);
     // paid in Nuremberg, Munich's day is untouched
     g = payFee(g, ownAt(g, NUE[0], NUE[1])!, D0 + DAY);
     g = parked(g, [van], MUC, D0);
-    expect(feeDue(g, ownAt(g, MUC[0], MUC[1])!, D0 + DAY)).toBe(FEE);
+    expect(feeDue(g, ownAt(g, MUC[0], MUC[1])!, D0 + DAY, undefined, FEE_WAS)).toBe(FEE_WAS);
     // a car sold is a car less to pay for
     g = sell(g, 1)!.garage;
-    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + 2 * DAY)).toBe(0);
+    expect(feeDue(g, ownAt(g, NUE[0], NUE[1])!, D0 + 2 * DAY, undefined, FEE_WAS)).toBe(0);
   });
 
   it('never costs a car: unpaid, they are all still there', () => {
     const g = parked(none(), [red, quick, van], NUE, D0);
     const own = ownAt(g, NUE[0], NUE[1])!;
-    expect(feeDue(g, own, D0 + DAY)).toBeGreaterThan(0);
+    expect(feeDue(g, own, D0 + DAY, undefined, FEE_WAS)).toBeGreaterThan(0);
     expect(carsOf(g, own)).toHaveLength(3);
   });
 });

@@ -42,6 +42,8 @@ import type { World } from './game/world';
 import { metres, money, T } from './i18n';
 import { kmBetween } from './game/bank';
 
+/** the day's fee for each car, in words: '' while there is none (`FEE`) */
+const feeText = (): string => (FEE > 0 ? money(FEE) : '');
 /** how near its spot on the road, or its symbol, one has to stop for a garage's panel (m): as at a bank */
 const ROAD_M = 9;
 const NEAR_M = 14;
@@ -296,7 +298,7 @@ export class GarageUi {
     const can = have >= GARAGE_PRICE;
     card(
       T.garageOfferTitle,
-      T.garageOfferText(money(GARAGE_PRICE), money(FEE), can ? null : money(have)),
+      T.garageOfferText(money(GARAGE_PRICE), feeText(), can ? null : money(have)),
       can ? T.garageOfferYes(money(GARAGE_PRICE)) : T.garageOfferOk,
       can ? T.notNow : '',
       (yes) => {
@@ -413,7 +415,7 @@ export class GarageUi {
   /** A garage that is not the player's: what it is and what it costs, and the way to buy it once it is for sale. */
   private drawSale(spot: Spot, met: boolean): void {
     const line = this.head();
-    line(T.garageForSale(money(GARAGE_PRICE), money(FEE)));
+    line(T.garageForSale(money(GARAGE_PRICE), feeText()));
     if (!met) {
       line(T.garageNotYet, true);
       if (this.host.job?.open()) this.runNote();
@@ -467,9 +469,9 @@ export class GarageUi {
     const { game } = this.host;
     const panel = this.panel;
     const line = this.head();
-    line(cars.length ? T.garageCars(cars.length, SPOTS, money(FEE)) : T.garageEmpty(SPOTS, money(FEE)));
+    line(cars.length ? T.garageCars(cars.length, SPOTS, feeText()) : T.garageEmpty(SPOTS, feeText()));
     // the day's fee is not paid: the cars stay in
-    if (due) line(T.garageFeeDue(money(due), money(FEE)), true).classList.add('due');
+    if (due) line(T.garageFeeDue(money(due), feeText()), true).classList.add('due');
 
     // the car driven up: park it, or, if it is a kept one, leave it here
     const car = game.car;

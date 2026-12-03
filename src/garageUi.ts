@@ -31,13 +31,13 @@
 
 import { Color } from 'three';
 import { SPECS, type Car } from './game/cars';
-import type { Game } from './game/game';
+import { MAX_CASH, type Game } from './game/game';
 import { buy, buyGarage, canKeep, CITY_KM, carsOf, delivered, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
 import type { LngLat } from './geo/projection';
 import { dayOf } from './game/homes';
 import { serviceIcon, type JobKind } from './game/services';
 import { careCar, careLevel, carePay, careWay, isSpecial, special, type SpecialId } from './game/specials';
-import { canDrive, driverDay, driverOf, hire, loadStaff, noteRoute, payDay, release, routeKm, routesNear, storeStaff, type At, type Route, type Staff } from './game/staff';
+import { canDrive, driverDay, driverOf, hire, loadStaff, noteRoute, payDay, release, tripDone, routeKm, routesNear, storeStaff, type At, type Route, type Staff } from './game/staff';
 import type { World } from './game/world';
 import { metres, money, T } from './i18n';
 import { kmBetween } from './game/bank';
@@ -685,6 +685,22 @@ export class GarageUi {
     if (!h) return;
     this.keepStaff(release(this.staff, id));
     this.host.toast(T.staffBackSaid(h.name), 'info', 5000);
+  }
+
+  /**
+   * A driver's car has got to the end of its route while the player plays (`crewUi.ts`): the trip's pay, at
+   * once, as far as the day's most allows. What came in.
+   */
+  trip(car: number): number {
+    const { game } = this.host;
+    const r = tripDone(this.staff, car, dayOf(Date.now()));
+    const got = Math.min(r.amount, Math.max(0, MAX_CASH - game.cash));
+    if (r.staff !== this.staff) this.keepStaff(r.staff);
+    if (got >= 1) {
+      game.cash += got;
+      game.onSave();
+    }
+    return got;
   }
 
   /**

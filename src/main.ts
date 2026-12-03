@@ -20,6 +20,7 @@ import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
+import { CrewUi } from './crewUi';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
@@ -474,6 +475,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         people: () => homes?.staffPeople() ?? [],
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
+      {
+        const g = garage;
+        const crew = new CrewUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        (window as unknown as { crew: CrewUi }).crew = crew;
+      }
       story = new StoryUi({
         game,
         homes: () => homes,

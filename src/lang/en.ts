@@ -934,8 +934,8 @@ export const en = {
   staffBack: 'Bring back',
   staffBackSaid: (name: string) => `${name} has brought the car back. It is in its spot again.`,
   staffNoOne: 'Each of your homes here gives one driver, and all of them are at work. Another home brings another.',
-  staffHow: 'A driver from one of your homes works a route you have delivered and brings its pay, less a wage, once a day. A van or a bus goes twice. A car out on a route costs no fee.',
-  staffHired: (name: string, pay: string) => `${name} starts tomorrow: about ${pay} a day, with the rent.`,
+  staffHow: 'A driver from one of your homes works a route you have delivered. Each trip pays, less a wage, as it is done while you play here, and a day of trips comes with the rent when you are back (a van or a bus goes twice). At most $600 a day. A car out on a route costs no fee.',
+  staffHired: (name: string, pay: string) => `${name} is on the way: each trip pays as it is done, and about ${pay} comes with the rent on a day you are back.`,
   /** after the rent line: what the drivers brought */
   staffPaid: (amount: string, n: number) => ` Your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
   /** a driver's trip done while one plays */

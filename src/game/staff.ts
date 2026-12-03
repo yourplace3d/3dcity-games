@@ -11,9 +11,10 @@
  *   and cannot be taken meanwhile (the owner: "start with no"), and costs no garage fee (the owner: "guess so").
  *   A police car stays the player's alone.
  * - The drivers are the tenants of the player's homes: one from each home, the first name of its tenants.
- * - What they bring comes once a day, with the rent: each trip the route's pay less the driver's wage, a van
- *   or a bus two trips a day, all the drivers together at most `DAY_MAX`. A driver hired today brings from
- *   tomorrow. Whether trips should pay while one plays as well is for the owner to decide (step 2).
+ * - What they bring (the owner chose "both", 3 December 2026): each trip the route's pay less the driver's
+ *   wage. While one plays in the home town, their cars drive their routes, and each trip done pays at once
+ *   (`tripDone`). On a day one comes back, a day's trips come with the rent, a van or a bus two (`payDay`),
+ *   for a driver hired before that day. All the drivers together bring at most `DAY_MAX` a day, both ways.
  * - Home town only, for now (the owner: "start with home town but long run anywhere").
  *
  * Kept in the browser under `3da-staff`, so saving online carries it along.
@@ -72,9 +73,11 @@ export interface Staff {
   paid: string;
   /** drivers ever hired: for the story */
   hired: number;
+  /** what the drivers have brought on a day (YYYY-MM-DD), against `DAY_MAX` */
+  earned: { day: string; amount: number };
 }
 
-export const none = (): Staff => ({ routes: [], hires: [], paid: '', hired: 0 });
+export const none = (): Staff => ({ routes: [], hires: [], paid: '', hired: 0, earned: { day: '', amount: 0 } });
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -108,7 +111,9 @@ export function readStaff(raw: string | null): Staff {
       hires.push({ car: Math.floor(h.car), home: h.home.slice(0, 120), name: h.name.slice(0, 40), route, since: h.since });
     }
     const hired = num(k.hired) && k.hired >= 0 ? Math.max(Math.floor(k.hired), hires.length) : hires.length;
-    return { routes, hires, paid: isDay(k.paid) ? k.paid : '', hired };
+    const e = (k.earned ?? {}) as Partial<Staff['earned']>;
+    const earned = isDay(e.day) && num(e.amount) && e.amount >= 0 ? { day: e.day, amount: Math.min(DAY_MAX, Math.round(e.amount)) } : { day: '', amount: 0 };
+    return { routes, hires, paid: isDay(k.paid) ? k.paid : '', hired, earned };
   } catch {
     return none();
   }
@@ -177,10 +182,29 @@ export function release(s: Staff, car: number): Staff {
   return driverOf(s, car) ? { ...s, hires: s.hires.filter((h) => h.car !== car) } : s;
 }
 
+/** What the drivers may still bring today, under `DAY_MAX`. */
+export const leftToday = (s: Staff, today: string): number => DAY_MAX - (s.earned.day === today ? s.earned.amount : 0);
+
+/** `amount` more brought today, as far as the day's most allows: what is kept, and what was brought. */
+function bring(s: Staff, amount: number, today: string): { staff: Staff; amount: number } {
+  const got = Math.max(0, Math.min(amount, leftToday(s, today)));
+  const before = s.earned.day === today ? s.earned.amount : 0;
+  return { staff: { ...s, earned: { day: today, amount: before + got } }, amount: got };
+}
+
 /**
- * The drivers' pay for today, once: each driver hired before today, with a car that is still kept (`kindOf`
- * names it, or null where it was sold or given up: that driver is let go), at most `DAY_MAX` in all. Nothing
- * where today's has come already.
+ * A driver has done a trip on their route while the player plays: its pay, at once, as far as the day's most
+ * allows. Nothing for a car with no driver.
+ */
+export function tripDone(s: Staff, car: number, today: string): { staff: Staff; amount: number } {
+  const h = driverOf(s, car);
+  return h ? bring(s, tripPay(h.route), today) : { staff: s, amount: 0 };
+}
+
+/**
+ * The drivers' pay for a day one comes back, once: a day's trips for each driver hired before today, with a car
+ * that is still kept (`kindOf` names it, or null where it was sold or given up: that driver is let go), at most
+ * what is left of `DAY_MAX`. Nothing where today's has come already.
  */
 export function payDay(s: Staff, kindOf: (car: number) => KeptKind | null, today: string): { staff: Staff; amount: number; drivers: number } {
   if (s.paid === today) return { staff: s, amount: 0, drivers: 0 };
@@ -192,5 +216,6 @@ export function payDay(s: Staff, kindOf: (car: number) => KeptKind | null, today
     sum += driverDay(h, kindOf(h.car)!);
     drivers++;
   }
-  return { staff: { ...s, hires, paid: today }, amount: Math.min(DAY_MAX, sum), drivers };
+  const r = bring({ ...s, hires, paid: today }, sum, today);
+  return { staff: r.staff, amount: r.amount, drivers };
 }

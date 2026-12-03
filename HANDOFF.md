@@ -21,10 +21,17 @@ lives.
   (`FIND_AGAIN_AFTER`), not only after the new last chapter.
 - **Tests:** `tests/staff.test.ts`, chapter 11 in `tests/story.test.ts`, the story's end in `tests/storyUi.test.ts`;
   in a browser `tools/staff-test.mjs` (stand-in map; `STAND_IN=0` for real tiles).
-- **Asked, not answered:** when drivers pay (once a day, each trip live, or both: recommended both, which step 2
-  would add with the cars on the road); whether to drop the $100 garage fee altogether (the owner: "maybe ...
+- **Answered:** when drivers pay: "both" (the owner, 3 December, evening). **Asked, not answered:** whether to
+  drop the $100 garage fee altogether (the owner: "maybe ...
   obsolete" with payroll). Numbers to tune: `WAGE` 0.4, `DAY_MAX` 600, two trips for a van or bus.
-- **Next:** step 2, the drivers' cars on their routes in town and on the little map; step 3, caretakers.
+- **Step 2, built the same evening (the owner chose "both" for when drivers pay):** `src/crewUi.ts`. In the
+  home town, a driver whose whole route lies in the part of town being played drives it in the kept car's
+  paint (`Driver` 'staff': steered by `Game.pilotTo`, cannot be taken), out and back, with a dot on the little
+  map (`mapView().staff`). Each arrival at the drop-off pays the trip at once (`GarageUi.trip`, `tripDone`),
+  "Julia delivered: +$140". Trips and the day's pay on return share one cap of $600 a day (`Staff.earned`).
+  A car stuck 12 s is put a little further along. Untried on real tiles: how well the cars take real corners.
+- **Also fixed:** the job offer's card showed "Bringt <b>392 $</b>" (`offerPays` had tags; the card is text).
+- **Next:** step 3, caretakers. Asked, not answered: dropping the $100 garage fee altogether.
 
 ## Three things taken from Svrljig Auto Theft (2 December 2026)
 

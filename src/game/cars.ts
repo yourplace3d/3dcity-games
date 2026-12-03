@@ -8,7 +8,8 @@ import type { PathState } from './roads';
 import type { World } from './world';
 
 export type CarKind = 'sedan' | 'sport' | 'van' | 'police' | 'bus' | 'tram' | 'train';
-export type Driver = 'none' | 'ai' | 'cop' | 'player';
+/** `staff`: one of the player's drivers, on a route (`staff.ts`): steered by `Game.pilotTo`, and not to be taken */
+export type Driver = 'none' | 'ai' | 'cop' | 'player' | 'staff';
 /**
  * A look of its own: `painted`, a bus in its own paint, not the yellow of the town's buses (`game/garage.ts`);
  * the others are the special cars a garage has delivered (`game/specials.ts`), which no car in traffic looks like.

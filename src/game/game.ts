@@ -970,6 +970,15 @@ export class Game {
     this.car = c;
   }
 
+  /**
+   * One of the player's drivers (`staff.ts`) steers `c` towards a point (local metres), at no more than `limit`
+   * (m/s), slowing for what is ahead as the town's drivers do.
+   */
+  pilotTo(c: Car, tx: number, ty: number, limit: number, dt: number): void {
+    c.controls.handbrake = false;
+    this.pilot(c, tx, ty, limit, true, false, dt);
+  }
+
   /** For add-ons: a ring on the ground of the loaded square, like the ring of a package. It goes when the square goes. */
   ring(colour: string, x: number, y: number): { remove: () => void } {
     const group = this.world.model.group;
@@ -1708,8 +1717,8 @@ export class Game {
     let best: Car | null = null;
     let bd = Infinity;
     for (const c of this.cars) {
-      // trams and trains stay on their rails: you can't take one
-      if (c.gone || railsOf(c.kind) || c.under) continue;
+      // trams and trains stay on their rails: you can't take one; nor one of your drivers' cars, at work
+      if (c.gone || railsOf(c.kind) || c.under || c.driver === 'staff') continue;
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
       if (d < 2.2 && d < bd && c.speed < 9) {
         bd = d;
@@ -3574,6 +3583,8 @@ export class Game {
     pickups: Array<{ at: Pt; colour: string }>;
     drop: Pt | null;
     cops: Pt[];
+    /** the player's drivers at work (`staff.ts`), each in its car's paint */
+    staff: Array<{ at: Pt; colour: string }>;
     route: Pt[] | null;
     routeColour: string;
     /** the circle to search for a car, and the car once seen */
@@ -3595,6 +3606,7 @@ export class Game {
       zone,
       sought,
       cops: this.heat > 0 ? this.cars.filter((c) => c.driver === 'cop' && !c.gone).map((c): Pt => [c.x, c.y]) : [],
+      staff: this.cars.filter((c) => c.driver === 'staff' && !c.gone).map((c) => ({ at: [c.x, c.y] as Pt, colour: c.colour })),
       route: this.routePts,
       routeColour: this.routeColour(),
     };

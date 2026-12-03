@@ -75,7 +75,7 @@ try {
   const yesterday = ymd(new Date(Date.now() - 86400000));
   const NUE = { lat: 49.4521, lon: 11.0767 };
   const routes = [
-    { from: NUE, to: { lat: 49.4601, lon: 11.0817 }, kind: 'supply', pay: 230, at: 1 },
+    { from: NUE, to: { lat: 49.4575, lon: 11.0817 }, kind: 'supply', pay: 230, at: 1 },
     { from: { lat: 49.4488, lon: 11.0801 }, to: { lat: 49.4542, lon: 11.0699 }, kind: 'rush', pay: 220, at: 2 },
   ];
   const seed = {
@@ -139,7 +139,7 @@ try {
   assert.match(picks[1], /· \$280 a day$/);
   await shot('02-routes', page.locator('#forsale'));
   await page.locator('#forsale > button.staff.route').nth(1).click();
-  await said('starts tomorrow: about $280 a day, with the rent.');
+  await said('is on the way: each trip pays as it is done, and about $280 comes with the rent');
   let s = await staff();
   assert.equal(s.hires.length, 1);
   assert.equal(s.hires[0].car, 2);
@@ -152,10 +152,63 @@ try {
   assert.match(vanRow, /^Van · out with .+: Bring back$/, 'only brought back: not taken, not sold');
   await shot('03-out-with', page.locator('#forsale'));
 
+  console.log('On the road: the van drives its route, and a trip pays at once');
+  await page.waitForFunction(() => crew.onRoad().length === 1, null, { timeout: 30000 }).catch(async (e) => {
+    console.log(await page.evaluate(() => {
+      const h = garage.drivers().hires[0];
+      const w = game.world;
+      const f = w.proj.toLocal(h.route.from.lon, h.route.from.lat);
+      const t = w.proj.toLocal(h.route.to.lon, h.route.to.lat);
+      return { half: w.half, from: f, to: t, noWay: [...crew.noWay], kept: garage.kept().map((c) => c.id), field: !!w.roads.field(t[0], t[1]) };
+    }));
+    throw e;
+  });
+  // the player steps off its way
+  await page.evaluate(() => {
+    if (game.car) game.action();
+    const r = [...crew.road.values()][0];
+    Object.assign(game.me, { x: r.car.x + 60, y: r.car.y + 60, vx: 0, vy: 0 });
+  });
+  const road0 = await page.evaluate(() => ({ ...crew.onRoad()[0], clock: game.clock }));
+  assert.equal(road0.leg, 'out');
+  await page.waitForTimeout(20000);
+  const moved = await page.evaluate((r) => {
+    const n = crew.onRoad()[0];
+    return Math.hypot(n.x - r.x, n.y - r.y);
+  }, road0);
+  console.log(`  ${road0.name}'s van drove ${Math.round(moved)} m (the test browser runs slow)`);
+  assert.ok(moved > 3, 'the van moves along its route');
+  assert.equal(await page.evaluate(() => game.mapView().staff.length), 1, 'a dot on the little map');
+  // the player stands by the van, to see it
+  await page.evaluate(() => {
+    const r = [...crew.road.values()][0];
+    Object.assign(game.me, { x: r.car.x - 12, y: r.car.y - 12, vx: 0, vy: 0 });
+  });
+  await page.waitForTimeout(1500);
+  await shot('04-van-on-route');
+  // at the drop-off, by hand: the trip pays ($230 less 40 %)
+  const cash0 = await page.evaluate(() => game.cash);
+  await page.evaluate(() => {
+    const r = [...crew.road.values()][0];
+    const e = r.out[r.out.length - 1];
+    Object.assign(r.car, { x: e[0], y: e[1], vx: 0, vy: 0 });
+  });
+  await said('delivered: +$140');
+  assert.equal(await page.evaluate(() => game.cash), cash0 + 140);
+  assert.equal(await page.evaluate(() => crew.onRoad()[0].leg), 'back');
+  assert.deepEqual((await staff()).earned, { day: today, amount: 140 });
+  // a car at work can't be taken
+  await page.evaluate(() => {
+    const r = [...crew.road.values()][0];
+    if (game.car) game.action();
+    Object.assign(game.me, { x: r.car.x + r.car.r + 1, y: r.car.y, vx: 0, vy: 0 });
+    game.action();
+  });
+  assert.equal(await page.evaluate(() => game.car?.driver === 'player' && [...crew.road.values()][0].car === game.car), false, 'not taken');
+
   console.log('Chapter 11 is done');
   await page.waitForFunction(() => !!story.story.done[11], null, { timeout: 30000 });
-  const end = await page.evaluate(() => story.queue.map((q) => q.text).join(' / '));
-  assert.match(end, /Your first driver works for you now/);
+  await said('Your first driver works for you now');
 
   console.log('A new day: the drivers bring their pay with the rent; the van costs no fee');
   await page.goto(base);

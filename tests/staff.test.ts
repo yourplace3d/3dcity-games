@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDrive, DAY_MAX, driverDay, driverOf, hire, none, noteRoute, payDay, readStaff, release, ROUTES_MAX, routeKm, routesNear, tripPay, tripsOf, WAGE, type Route, type Staff } from '../src/game/staff';
+import { canDrive, DAY_MAX, leftToday, tripDone, driverDay, driverOf, hire, none, noteRoute, payDay, readStaff, release, ROUTES_MAX, routeKm, routesNear, tripPay, tripsOf, WAGE, type Route, type Staff } from '../src/game/staff';
 import { buyGarage, FEE, feeDue, park, type Garage, none as noGarage } from '../src/game/garage';
 import { JOB_MAX } from '../src/game/services';
 import { en } from '../src/lang/en';
@@ -89,6 +89,27 @@ describe('staff: drivers', () => {
     let many = none();
     for (let i = 1; i <= 3; i++) many = hire(many, { id: i, kind: 'van' }, `home-${i}`, `P${i}`, route({ pay: 300 }), D1)!;
     expect(payDay(many, () => 'van', D2).amount).toBe(DAY_MAX);
+  });
+
+  it('a trip done while one plays pays at once, and with the day\'s pay at most $600 a day in all (the owner: "both")', () => {
+    let s = twoDrivers();
+    // hired today: their trips pay from now, while the day's pay waits for tomorrow
+    let r = tripDone(s, 1, D1);
+    expect(r.amount).toBe(140);
+    s = r.staff;
+    expect(s.earned).toEqual({ day: D1, amount: 140 });
+    expect(tripDone(s, 9, D1).amount).toBe(0);
+    for (let i = 0; i < 6; i++) s = tripDone(s, 2, D1).staff;
+    // 140 + 160 × 6 would be 1,100: the day stops at 600
+    expect(s.earned.amount).toBe(DAY_MAX);
+    expect(leftToday(s, D1)).toBe(0);
+    expect(tripDone(s, 1, D1).amount).toBe(0);
+    // the next day starts again: the day's pay first (140 + 2 × 160), then trips up to 600
+    const day = payDay(s, (id) => (id === 1 ? 'sedan' : 'van'), D2);
+    expect(day.amount).toBe(460);
+    r = tripDone(day.staff, 2, D2);
+    expect(r.amount).toBe(140);
+    expect(leftToday(r.staff, D2)).toBe(0);
   });
 
   it('lets a driver go whose car was sold or given up', () => {

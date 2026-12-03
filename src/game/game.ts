@@ -295,6 +295,9 @@ function markerMesh(colour: string): Group {
 }
 
 /** Colour a ring made by `markerMesh` anew. */
+/** the colour the chosen ring flashes to, between its own: white, as yellow is the drop-off's */
+const CHOSEN = '#ffffff';
+
 function tintMarker(g: Group, colour: string): void {
   for (const c of g.children) ((c as Mesh).material as MeshBasicMaterial).color.set(colour);
 }
@@ -2376,13 +2379,13 @@ export class Game {
     this.onSound('pickup');
   }
 
-  /** The colour of the way drawn: of the ring it leads to, flashing with it; yellow to the drop-off. */
+  /** The colour of the way drawn: of the ring it leads to, steady; yellow to the drop-off. */
   private routeColour(): string {
     if (this.job || !this.routeTo) return DROP;
     return this.pickups.includes(this.routeTo) ? this.ringNow(this.routeTo) : this.routeTo.colour ?? RING.plain;
   }
 
-  /** A package's colour this moment: its own, or green while a home waits for a station's package. */
+  /** A package's colour: its own, or green while a home waits for a station's package. Steady, never flashing. */
   private ringNow(m: Marker): string {
     return this.flash && this.wanted(m) ? RING.home : m.colour ?? RING[m.kind ?? 'plain'];
   }
@@ -3146,14 +3149,21 @@ export class Game {
       // a door's ring: about a person wide, not a car's
       this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
     }
-    // a home waits for a package from a station: those rings flash green, the colour of homes
-    const blink = (this.flash = this.specialHere() && (this.run.over || this.missionInRun()) && !this.job && Math.sin(this.clock * 7) < -0.35);
+    // a home waits for a package from a station: those rings are green, the colour of homes (steady: the
+    // arrow and the way no longer flash with them)
+    this.flash = this.specialHere() && (this.run.over || this.missionInRun()) && !this.job;
+    // the ring the arrow points to, chosen: it flashes white and is bigger, the others stay as they are (the
+    // owner, 2 December 2026: "sometimes it's not quite clear which mission or side mission is selected")
+    const chosen = this.job || this.find ? null : this.goal();
+    const on = Math.sin(this.clock * 7) < -0.2;
     for (const m of [...this.pickups, ...(this.job ? [this.job.to] : []), ...(this.findRing ? [this.findRing] : []), ...(this.findDrop ? [this.findDrop] : [])]) {
       const [x, y] = this.local(m);
       const inside = Math.abs(x) < this.world.half && Math.abs(y) < this.world.half;
       m.mesh.visible = inside;
-      if (m.kind) {
-        const want = blink && this.wanted(m) ? RING.home : m.colour ?? RING[m.kind];
+      const sel = m === chosen && this.pickups.length > 1;
+      if (this.pickups.includes(m)) {
+        const own = this.ringNow(m);
+        const want = sel && on ? CHOSEN : own;
         if (m.shown !== want) {
           tintMarker(m.mesh, want);
           m.shown = want;
@@ -3163,8 +3173,8 @@ export class Game {
       if (!inside) continue;
       // the ring lies flat: on a slope it is lifted over the highest ground under it, or the slope hides part of it
       m.mesh.position.set(x, this.world.groundY(x, y) + riseUnder((gx, gy) => this.world.groundY(gx, gy), x, y, 5 * pulse), -y);
-      // flashing for a home it is a quarter bigger too, so it shows to those who can't tell red from green
-      const grow = blink && this.wanted(m) ? 1.25 : 1;
+      // the chosen one is a third bigger and beats harder, so it shows to those who can't tell the colours apart
+      const grow = sel ? 1.3 + 0.12 * Math.sin(this.clock * 7) : 1;
       m.mesh.scale.set(pulse * grow, 1, pulse * grow);
     }
   }

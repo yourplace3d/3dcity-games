@@ -59,9 +59,8 @@ body.touch .hint kbd { display: none; }
    dark streaks that stayed on the screen. */
 #arrow { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; will-change: transform; pointer-events: none; }
 #arrow svg { position: absolute; width: 48px; height: 48px; left: 36px; top: 36px; transform: rotate(var(--rot, 0deg)); overflow: visible; }
-#arrow path { fill: var(--ring, var(--cyan)); stroke: #10242a; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
-#arrow.drop path { fill: var(--yellow); stroke: #2a2400; }
-#arrow.guide path { fill: #5fd08a; stroke: #0f2a1a; }
+/* one steady yellow arrow for every target (the owner, 2 December 2026): the rings carry the colours */
+#arrow path { fill: var(--yellow); stroke: #2a2400; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
 #arrow span { position: absolute; left: calc(60px + var(--lx, -24px)); top: calc(60px + var(--ly, 20px)); width: 60px; margin-left: -6px; white-space: nowrap; text-align: center; font: 700 14px/1 inherit; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 
 #toasts { position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; }

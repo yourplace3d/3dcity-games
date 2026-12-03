@@ -1463,12 +1463,9 @@ function paint(h: Hud): void {
     const hh = innerHeight;
     const { ndcX, ndcY } = h.target;
     const off = Math.max(Math.abs(ndcX), Math.abs(ndcY));
-    arrow.className = h.target.kind;
-    // in the colour of the ring it points to: each station its own, a plain package turquoise
-    if (arrow.dataset.ring !== h.target.colour) {
-      arrow.dataset.ring = h.target.colour;
-      arrow.style.setProperty('--ring', h.target.colour);
-    }
+    // always the same steady yellow, whatever it points to (the owner, 2 December 2026: "the blinking arrow,
+    // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
+    if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
     const margin = 46;
     if (off < 0.86) {
       arrow.style.transform = `translate(${((ndcX + 1) / 2) * w}px, ${((1 - ndcY) / 2) * hh - 46}px)`;

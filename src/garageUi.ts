@@ -654,6 +654,7 @@ export class GarageUi {
     if (was) this.fetch(was);
     this.caring = id;
     this.gemAt = { lat: spot.lat, lon: spot.lon };
+    this.gemBack = false;
     this.customers.add(c);
     this.shown = '';
     this.sure = 0;
@@ -705,6 +706,8 @@ export class GarageUi {
 
   /** the garage a gem's mission was begun at: won, the car is brought back there and kept */
   private gemAt: { lat: number; lon: number } | null = null;
+  /** the gem of the mission that is on has been won, and is on its way home */
+  private gemBack = false;
 
   /**
    * A car delivery is over: done well, it is one level up and that car is for sale; else nothing is lost.
@@ -716,24 +719,35 @@ export class GarageUi {
     const id = this.caring;
     if (isGem(id)) {
       if (e === 'won') {
+        // the car is the player's from here. It is written down as won only once it is parked, or lost on
+        // the way: a page that is closed or put to sleep on the way home must not cost a gem for good
         this.customers.delete(car);
-        this.keep(wonGem(this.garage, id));
+        this.gemBack = true;
         this.host.toast(T.gemWon(id), 'good', 12000);
         return;
       }
       this.caring = null;
       const at = this.gemAt;
+      const back = this.gemBack;
       this.gemAt = null;
+      this.gemBack = false;
       if (e === 'done') {
+        const g = wonGem(this.garage, id);
         const make = this.makeOf(car);
-        const r = at && make ? park(this.garage, make, at.lat, at.lon, Date.now()) : null;
+        const r = at && make ? park(g, make, at.lat, at.lon, Date.now()) : null;
         if (r) {
           this.host.game.remove(car);
           this.keep(r.garage);
           this.host.toast(T.garageParked(id), 'good', 8000);
-        } else this.host.toast(T.gemNoSpot, 'info', 9000);
-      } else if (this.garage.won.includes(id)) this.host.toast(T.gemGone, 'bad', 8000);
-      else this.host.toast(e === 'dented' ? T.gemDented : e === 'late' ? T.gemLate : T.gemLost, 'bad', 7000);
+        } else {
+          this.keep(g);
+          this.host.toast(T.gemNoSpot, 'info', 9000);
+        }
+      } else if (back) {
+        // won, and wrecked or left behind on the way home: gone for good ("lost is lost for now")
+        this.keep(wonGem(this.garage, id));
+        this.host.toast(T.gemGone, 'bad', 8000);
+      } else this.host.toast(e === 'dented' ? T.gemDented : e === 'late' ? T.gemLate : T.gemLost, 'bad', 7000);
       return;
     }
     this.caring = null;

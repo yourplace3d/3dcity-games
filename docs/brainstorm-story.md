@@ -1776,3 +1776,41 @@ off, brought back, the garage bought, the round car's mission begun and won.
   story"), one after the other, and then the packages return.
 - **Not played here:** the owner's own saved game, which this session cannot see. If lines still pile up
   there, "Send to Claude" in the developer console gives the state it happens in.
+
+### "Review if it works and put it on" (3 December): the review, and jobs of their own for the cars
+
+The owner: "Review if it works and put it on.play missions with them and think which missions can be built
+specially for these cars".
+
+**Reviewed, and one thing changed for it.** The change to the game's code was read again line by line against
+`main`. Found: a gem was written down as won at its ring, so a page closed or put to sleep by a phone on the
+way home would have cost the car for good, with no fault of the player's. **Changed:** a gem is written down
+as won only once it is parked, or once it is lost on the road (wrecked, sunk, left behind): the owner's "lost
+is lost" stays for a car that is lost, and a page that went away starts the mission again.
+
+**Played with them** (`node tools/gem-jobs-test.mjs`, on Nuremberg's tiles): each of the three, kept in the
+player's garage, is taken out and used for the stations' ordinary jobs, a package of each kind that waits. The
+car is stood on the rings by hand; nobody has driven them.
+
+**Jobs of their own for the cars: ideas, nothing decided.** In round 1 the owner left "what a special car is
+for once owned" at driving it. These would give each car a reason to be taken out again. One shape for all
+of them, so that it stays small: **a car taken out of the garage offers one job of its own**, in the garage's
+panel under that car, once a day; paid like a job, never above what a job pays; built from what the game has.
+
+| The car | Its own job | Made from |
+|---|---|---|
+| The small round old car | **The wedding car.** Bring a couple to a party at one of your homes: slowly, not a dent, and the guests are glad of it. | the party at a home, the car delivery's "no dent" |
+| The rubbish truck | **Bin day.** The round as paid work for the town: five stops in one quarter, a different quarter each day. | the round of stops, as built |
+| | **Rubble.** A building of yours that is being renovated has rubble to clear: one heavy load from its door to the edge of town, and the work there is done a day sooner. | the renovation's steps, a heavy load |
+| The roadster | **The time trial.** The same way across town each day, against your own best time; the time can be sent to a friend to beat. | the gem's clock, the run sent to a friend |
+| The convertible | **The Sunday drive.** A guest wants to see the town: three landmarks, one after the other, no clock, no dent. | the landmarks of the tour, a round of stops |
+| The limousine | **The chauffeur.** A guest to a party, smoothly: a hard bend or hard braking spoils it. | the party, the ice-cream van's "gently" |
+| The coupé | **The getaway.** Something for the pump's woman, fast: the police take an interest on the way, and have to be shaken off before the ring. | the chase, a rush job |
+
+For the gems still to come the job is the mission's own kind again: the ice-cream van at a party, the rally
+car's drifting, the getaway car and the police, the racer against a rival's time.
+
+**This session's suggestion:** build two first, both made almost wholly of what is there: **bin day** for the
+truck and **the time trial** for the roadster. Then the wedding car, which ties the cars to the homes.
+**Open, for the owner:** whether that is the shape (one job of its own for a car, once a day, in the
+garage's panel); which to build first; and what such a job pays.

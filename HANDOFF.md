@@ -4,6 +4,26 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Who arrives by `?wish=birthday` is counted (owner, 4 December 2026)
+
+- **Asked:** "Add who comes via https://mindmacher.com/3da/?wish=birthday", the address that opens the birthday-wish
+  card (#78, #79). A count, not a who: a visit (once a day for each browser, once the page is touched) is stored
+  as `new` or `back` with the source `wish` when its address has `wish` (`visitSource`, `src/linkCount.ts`),
+  whoever sent the link and wherever the click came from. The video's `?ref=youtube` and a challenge link (`?c=`)
+  still come first. Not counted by it, as not asked for: `?invite=party`, `?einladen`, and the `?bday=` link a
+  birthday person opens (that one is already counted as `invite`, `bday-opened`).
+- **Database:** migration "play_counts_wish" (`docs/supabase/play_counts_wish.sql`) adds `wish` to the words a
+  visit's source may be: one list item, the rest of `count_play` unchanged. Tried on the project inside a
+  transaction that was rolled back: the live function and the file's are identical apart from that word; before
+  it `wish` was stored as `other`, after it as `wish`, and an unknown word is still `other`.
+  **Not applied and not live: both wait for the owner's word.** If the game goes live first nothing is lost:
+  the visits are stored as `other` (nothing else sends an unknown source) and can be read from there.
+  `tests/visitSource.test.ts` reads the file and fails if the game can send a source word that its line lacks.
+- **Read it:** `select day, sum(n) filter (where kind = 'new') as new_browsers, sum(n) filter (where kind = 'back') as back_visits from play_counts where kind in ('new', 'back') and detail = 'wish' group by day order by day desc;`
+  Visits by the link before the game sends the word can't be told from `direct` or `link`.
+- **Branch `claude/count-wish-visits`:** 543 tests pass, typecheck clean; the README's line on what is counted
+  names the new word.
+
 ## Hidden gems: special cars opened by driving skill (3 December 2026)
 
 - **Pull request #62 (`claude/special-cars`), going live on the owner's word of 3 December** ("Review if it

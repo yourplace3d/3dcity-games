@@ -248,7 +248,8 @@ the streets, buildings, water and hills come from the same map squares as
   (`?ref=youtube`), each with the region of the map being played (a square of one degree, about
   100 km). It also counts how it is played, per day: a visit, once a day for each browser and only once
   the page is touched, as "new" (first time) or "back", with where it came from in one word (direct,
-  youtube, search, challenge, link); a run begun, and a run of three finished; a home bought; rent
+  youtube, search, challenge, link, or wish for the address that opens the birthday-wish card,
+  `?wish=birthday`); a run begun, and a run of three finished; a home bought; rent
   collected on a return; a Where am I? round; how long a visit played, as one of four spans; each step
   of the first-time tour (1 a city loaded, 2 in a car once the camera has landed, 3 a package on board,
   4 the first delivery; once a page for each), the tour skipped with the step it was at, and the page

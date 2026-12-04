@@ -1887,6 +1887,11 @@ is to be applied). The car at the door, with the owner's own explanation: one ca
 car; it goes where the player goes and stands at the door of whichever home a visit begins at, for nothing;
 cars that are left standing are what a garage is for.
 
+**Which car is the daily one** (the owner, 4 December, to "any one car you choose, or only the round car?"
+and "does it stand at your door again next time if it was whole?"): "1. Like now, the random car you get or
+steal 2. Yes". **Read as:** no car is chosen and none is special: the car the player has, got or stolen, is
+their car, as now; whole when the visit ended, it stands at the door of the home the next visit begins at.
+
 **Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
 to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
 counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,

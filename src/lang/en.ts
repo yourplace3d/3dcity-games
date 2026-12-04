@@ -813,6 +813,11 @@ export const en = {
   stateDone: 'Done',
   stateNow: 'Now',
   stateComing: 'Coming',
+  stateNext: 'Next',
+  /** a chapter ahead tapped: the story is played in order */
+  playFirst: (n: number, name: string) => `Chapter ${n}, ${name}, comes first: the story is played in order.`,
+  /** chapter 8 at a home of the player's away from the home town */
+  thisCity: 'this city',
   stateUnplayed: 'Not played',
   playNow: 'Play now',
   playAgain: 'Play again',
@@ -820,7 +825,7 @@ export const en = {
   pickText: (goal: string, back: string) => `${goal}${back ? ` Then you go on with ${back}.` : ''}`,
   storySoFar: 'The story so far',
   messages: 'Messages',
-  storyFoot: 'Each chapter opens as soon as the one before is done. Tap a chapter you have reached to play it, or to play it again.',
+  storyFoot: 'The story is played in order: each chapter opens as soon as the one before is played. Tap a chapter you have played to play it again.',
 
   // ---------------------------------------------------------------- the tenants' dispute (dispute.ts, homesUi.ts)
   tenantWhat: ['a student', 'a couple with a baby', 'a retired teacher', 'a nurse on night shifts', 'a musician', 'two flatmates', 'a bus driver', 'a cook', 'a young family', 'a carpenter'] as string[],

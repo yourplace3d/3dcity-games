@@ -3478,6 +3478,23 @@ export class Game {
     return { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
   }
 
+  /**
+   * The 3D view as it is now, for the developer console's report: drawn afresh and copied in the same task.
+   * The renderer keeps no drawing buffer between frames (`preserveDrawingBuffer` costs phones), so Safari
+   * hands back a black picture when the canvas is read later, or while a card holds the game. `width` and
+   * `height`: the size of the copy, in pixels.
+   */
+  snapshot(width: number, height: number): HTMLCanvasElement | null {
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(width));
+    out.height = Math.max(1, Math.round(height));
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    this.renderer.render(this.scene, this.camera);
+    ctx.drawImage(this.renderer.domElement, 0, 0, out.width, out.height);
+    return out;
+  }
+
   /** Back down to the player from wherever the camera is. */
   comeDown(): void {
     if (!this.rising) return;

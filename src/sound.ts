@@ -73,8 +73,8 @@ export class Sound {
       if (!this.ctx) return;
       if (document.hidden) {
         this.away = true;
-        void this.ctx.suspend();
-      } else if (this.on) void this.ctx.resume();
+        this.ctx.suspend().catch(() => undefined);
+      } else if (this.on) this.resume();
     });
   }
 
@@ -91,6 +91,14 @@ export class Sound {
     return this.on;
   }
 
+  /**
+   * Start the sound again. Safari refuses ("Failed to start the audio device") until the player has tapped,
+   * or while another app holds the speakers: the refusal is quiet, and the next tap or key tries again.
+   */
+  private resume(): void {
+    this.ctx?.resume().catch(() => undefined);
+  }
+
   /** The first touch or key: from now on the browser lets the page be heard. */
   private wake(): void {
     if (!this.on) return;
@@ -98,7 +106,7 @@ export class Sound {
       // An iPhone back from the Home Screen says its sound is running and plays nothing. The first
       // touch after a time out of sight starts the sound afresh instead of trusting what is there.
       if (this.away && this.ctx) {
-        void this.ctx.close();
+        this.ctx.close().catch(() => undefined);
         this.ctx = this.out = this.engine = this.skid = this.siren = this.noise = this.songOut = null;
         this.songNotes = [];
         this.songEnd = 0;
@@ -109,7 +117,7 @@ export class Sound {
       // says they are what it is for, as a game's are
       const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
       if (session && session.type !== 'playback') session.type = 'playback';
-      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+      if (this.ctx && this.ctx.state !== 'running') this.resume();
       if (this.ctx && this.out) this.out.gain.setTargetAtTime(0.55, this.ctx.currentTime, 0.05);
     } catch (err) {
       // a browser without sound: the game goes on silent

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -25,7 +26,21 @@ function previewStorage(): Plugin {
   };
 }
 
+/**
+ * The commit built from, for the developer console's report: `VITE_COMMIT` where the build is told it (a
+ * pull request's preview is built from a merge, not from its own commit), else the checkout's own.
+ */
+function commit(): string {
+  if (process.env.VITE_COMMIT) return process.env.VITE_COMMIT.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 export default defineConfig({
+  define: { __COMMIT__: JSON.stringify(commit()) },
   // relative base: the build works from any static host path
   base: './',
   plugins: [previewStorage()],

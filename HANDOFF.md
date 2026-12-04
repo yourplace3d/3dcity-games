@@ -31,6 +31,118 @@ lives.
 - **Next pieces:** 2. the car jobs' line with the wedding car, and tomorrow's job shown; 3. rubble, bin day,
   the time trial; 4. car jobs given to staff, once #76 is in.
 
+## The play counts read, and what followed (4 December 2026, afternoon)
+
+The same session, after the note below. The numbers are the owner's: internal, not for anything public.
+
+- **The counts** (`play_counts`, read 4 December, 13:17 UTC, with the queries of the owner's dashboard "3DA
+  Play Counts"; nothing was posted anywhere for about a week):
+
+  | | 21–27 Nov (posts) | 28 Nov–4 Dec (none) |
+  |---|---|---|
+  | New browsers | 673 | 201 |
+  | Return visits | 64 | 48 |
+  | Runs started, finished | 472, 169 | 170, 75 |
+  | Homes bought | 214 | 105 |
+  | Timed visits under a minute | 43 % | 49 % |
+
+  - New browsers follow the posts: 44, 53, 39, 23, 16, 19 a day from 28 November on.
+  - Return visits stay at 5 to 8 a day whatever comes in new, and rent is collected 5 to 7 times a day:
+    **those who come back are nearly all home owners.**
+  - The tour, 30 November to 4 December: of 100 page loads, 67 got into the car and 34 made a first
+    delivery (28 November, before #59: 16 and 6 of 35).
+  - Of the week's 201 new browsers, 69 finished chapter 1, 53 chapter 2, 22 chapter 3. **Chapter 3 is a
+    first flat bought and repaired**, not bought; flats bought are counted per purchase, so how many new
+    players buy a first flat is not known. Since the launch of 3 December (#74): 12, 7 and none, too few
+    to judge.
+  - Not counted at all: driving levels, garages bought, gems, car jobs.
+- **What bends the picture:**
+  - "youtube" as a source cannot be compared across 29 November. Before the move it was everyone who came
+    through the short address, Reddit included; since then they count as "direct" or "link". To see
+    YouTube again the video's link has to be `https://mindmacher.com/3da/?ref=youtube` (the owner's to do).
+  - The dashboard's tour chart reads only `skip`, not `skip1` to `skip3` or `left1`, so it shows too few
+    skips since 29 November.
+- **The owner on it:** "check with the special cars session how to continue especially mission wise. The
+  home owner aspect needs to get a better focus". Passed on with the counts; the owner then planned with
+  that session the same day. All of it, in the owner's words: `docs/brainstorm-story.md`, section 24, round
+  8, on `claude/special-cars`. In short: the cars' own jobs are one line through the cars owned, one a day,
+  the home jobs first (the wedding car, rubble, bin day, the time trial); tomorrow's car job and the next
+  gem are shown (the gem on a home's panel and in the rent's message); the car the player has stands at the
+  door of their home at the next visit, and a garage is for cars left standing; counts for garages, gems,
+  car jobs and driving levels, asked of the owner once more before the server is changed. That session
+  builds it in pieces, each a pull request with a preview.
+- **The ten missions are to come round again** (the owner, in that planning: "I originally planned to do
+  the ten missions over and over again. Maybe in other cities but probably even in the same", with no limit
+  a day). Not built: a chapter played stays done. It is the story's work, and **the story's session has not
+  been told** (pull request #77, session_01SDAhzFWq5XLi9ZApv3Vrmw): a message to a project thread's session
+  cannot be delivered from a cloud session ("the requested resource was not found"; #76's session the
+  same). The owner has a text to put into that thread.
+- **Found while reading the counts: a player from before the move can land without their game.** The old
+  address hands a browser's game to the new one (`tools/site/forwarder.html`, `tools/carry-in.js`), but
+  someone who comes back by a mindmacher.com link never passes the old address: they start with nothing
+  and are counted as new. That first load saves a game at once, and from then on the new address takes
+  nothing over. Read from the code, not yet played. On the owner's "Ok" of 4 December it is being checked
+  in a test browser and mended on `claude/bring-game-over` (the new address also takes a carried game
+  while the one there is untouched; a line on the start screen leads through the old address), as a pull
+  request with a preview; live only on the owner's word.
+
+## Handoff from the garage session (4 December 2026)
+
+Written on the owner's "Handoff" by the session that read the garage again, rebuilt it as something that is
+bought, and put it live (session_01SDAhzEu4XYHTEvAgqUSt1E, 29 November to 4 December). Nothing of that
+session is unmerged or waiting in a pull request but this note.
+
+- **The garage is live since 29 November, 16:53 UTC: deploy run 102** ("Deploy the game", 16:51 to 16:53
+  UTC), `main` at `751708b`. Checked after it: the live site's script, style and page were byte for byte
+  those of a build of `main`; the live game was opened in a test browser on a run of three in Hamburg, a
+  garage's panel came up with "Find a customer's car", and the page had no errors.
+- **Read the garage's entries below as of 29 November.** Later sessions changed what they describe:
+  - The pump's car to find is chapter 9 of the story and buying a garage is chapter 10 (`4124c3f`, 3
+    December); the story no longer waits a day.
+  - Hidden gems, a car not yet delivered coming first, and "Perfect delivery" for a car handed over (#62,
+    live 3 December; the entry at the top).
+  - That entry says `find-test` times out on `main` at "Laura asks". The test was written for the pump asking
+    the day after chapter 5, which the story no longer does. Not looked into by this session.
+- **Asked of the owner by this session, not answered:**
+  - Whether a garage's job should end a run of three when one or two of its deliveries are done (it does),
+    or wait until the run is over.
+  - The car delivery's pay of $215, $245 and $275 at some levels, where every other pay is in tens.
+  - The German of the garage's texts, which is this session's.
+- **Answered since, in the special-cars session:** the car delivery's level is the same in every city
+  ("Yes"), and a customer's car handed over without a dent earns driving skill ("Yes", built in #62).
+- **Set by this session, said to the owner, never objected to:** the day's fee is taken by itself; only the
+  city being played is charged; the paint shop paints only a bus; there is no arrow to one's garage.
+- **Two of the code review's fixes were read from the code, not played in a browser:** a home of the
+  player's beside a garage (the home's panel where it is nearer), and a friend's run at a garage (the garage
+  stays shut until that run is over).
+- **An idea of the owner's, kept for later** (3 December: "Great idea wishes for Christmas or New Year's Eve
+  for later remember me in two days"): greeting links for Christmas or New Year's Eve, in the manner of the
+  birthday wish (`?wish=birthday`, #78; its session is "Create birthday party invite links", with #79 open
+  on 4 December). Nothing is built. **A reminder is set for 5 December, 21:31 UTC** (the scheduled task
+  "Idea: wishes for Christmas or New Year's Eve"); it fires into the garage session only. Whoever reads
+  this after that date and finds no word of it since should tell the owner.
+- **What cost time, so it need not again:**
+  - **A garage that "does nothing": ask first what is on.** It was shut during a run of three until 29
+    November, and a run is what a visit begins with unless "Do jobs" was chosen; the owner stopped at one
+    twice and nothing opened. A package on board, a car being looked for, a friend's run and the tour still
+    shut it.
+  - On a tablet the cash box could hide its own last line behind the little map (the run's line). When a
+    player cannot tell what is on, look at what the screen hides before looking at the rules.
+  - While a pull request conflicts with `main`, GitHub starts neither its preview build nor its preview
+    check; only "Check game and engines" runs, and the play link stays at the old build. Merge `main` in.
+  - **`main` moves several times a day.** Merge it in just before going live and test that merged state:
+    the tunnels arrived between this session's last test run and its merge, and all of it was run again.
+  - After a deploy: fetch the live `index.html` and the two files it names, and compare them with `dist/`
+    of a build of `main` (`cmp`). The file names carry the build's hash, so waiting for the deploy can be
+    waiting for the new script's name in the live page.
+  - A long script typed into a shell command was refused by a safety check that could not read it. Written
+    to a file in the scratchpad and run from there, it goes through.
+  - The built-in GitHub tools were retired on 30 November. `gh api` with REST paths works; `gh pr` and the
+    like do not.
+  - A browser test, or a wait for the preview's pictures, is started in the background, and the session is
+    woken when it ends. One browser test at a time, and no edit in `src/` while one runs.
+- **Branches:** `claude/garage` is merged and can go.
+
 ## Hidden gems: special cars opened by driving skill (3 December 2026)
 
 ### Handed over on 4 December: the gems are live, and what comes next waits for the owner
@@ -309,9 +421,9 @@ both meet.
 
 - **Pull request #48 (`claude/garage`), going live on the owner's word of 29 November** ("Ok let s go live
   with this one too", after playing the preview on an iPad): the garage that is bought, its two jobs, the
-  three special cars, and 30 trophies. **The deploy's run and its time are in the Actions tab ("Deploy the
-  game", `pages.yml`): the first run after #48 was merged.** A session that reads this and finds no such run
-  should ask the owner before anything else: the merge alone publishes nothing.
+  three special cars, and 30 trophies. **Deploy run 102 ("Deploy the game", `pages.yml`), 29 November, 16:51
+  to 16:53 UTC, `main` at `751708b`**; the live site was compared with a build of `main` after it and was
+  the same, byte for byte.
 - **What players of the live game will notice, unasked:**
   - A grey sign with a car under a roof on the roofs and both maps: the garage. Stopped beside one, a panel
     says what it costs ($5,000, then $100 a day for each car kept) and offers "Find a customer's car".

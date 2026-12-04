@@ -17,8 +17,11 @@
  *   the player had before (`Base`). A player who is further on still has what they hold ticked at once,
  *   silently, so nothing the story unlocks is taken away; but those chapters show as not played, and the
  *   story starts them at chapter 1 like anyone else.
- * - Any chapter reached can be picked on the Story tab and played now, or played again (`pick`): the
- *   chapter open before it comes back once it is done.
+ * - The story is played in order (the owner, 3 December 2026: "if I try to play the story in the row it
+ *   doesn't work"): the chapter open is always the first one not played (`current`), worked out again
+ *   each time the story is read and moved on, never kept apart from what was played. A played chapter can
+ *   be picked on the Story tab and played again (`pick`): the current one comes back once it is done.
+ *   Chapters ahead of the current one wait for it, whatever the player holds.
  * - Chapter 8 is the tenants' dispute (`dispute.ts`): it happens in the home town, at a home there, and is
  *   done once it is settled, whichever way.
  *
@@ -103,6 +106,24 @@ export interface Base {
   finds?: number;
   garages?: number;
   kept?: number;
+  /** runs of three finished in a city new to the player, and runs that scored the round's sum (missions 1 and 2 in a round) */
+  newRuns?: number;
+  bigRuns?: number;
+}
+
+/**
+ * A round of the missions that come round again (the owner, 4 December 2026: "the ten main missions come round
+ * again, over and over"): once the story is played through, each mission of `MISSIONS` once, in an order drawn
+ * by chance, any of them pickable instead. `n` is 2 for the first round after the story.
+ */
+export interface Round {
+  n: number;
+  /** the missions still to play this round, the next one first */
+  deck: number[];
+  /** the missions played this round, in order */
+  done: number[];
+  /** the cities played in before the open mission opened: mission 1 asks for a new one */
+  seen: string[];
 }
 
 export interface Story {
@@ -110,10 +131,14 @@ export interface Story {
   open: number;
   /** what the player had as `open` became the next chapter; none in a story kept before this was */
   base?: Base;
-  /** a chapter picked on the Story tab interrupted this one, open since `opened`: it comes back when the picked one is done */
+  /** the round of missions under way, once the story is played through */
+  round?: Round;
+  /** the cities played in, by name (`nearCity`), for mission 1 in a round; the newest last */
+  cities?: string[];
+  /** a played chapter picked on the Story tab interrupted the current one, open since `opened` ('' if it never opened): it comes back when the picked one is done */
   resume?: { n: number; opened: string; base?: Base };
   /** what the game doesn't keep a count of itself, counted by the story */
-  tally: { paidIn: number; parties: number; finds?: number };
+  tally: { paidIn: number; parties: number; finds?: number; newRuns?: number; bigRuns?: number };
   /** the day `open` opened; '' while it waits for a new day */
   opened: string;
   /** the day the last chapter opened */
@@ -176,6 +201,9 @@ export interface Snapshot {
   /** garages owned, and cars kept in them */
   garages?: number;
   kept?: number;
+  /** as `Story.tally` counts them: runs of three in a new city, and runs that scored the round's sum */
+  newRuns?: number;
+  bigRuns?: number;
 }
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -219,14 +247,18 @@ export function readStory(raw: string | null): Story {
     const names = readNames(k.names);
     const base = readBase(k.base);
     const r = k.resume as Story['resume'] | undefined;
-    const resume = r && typeof r === 'object' && Number.isInteger(r.n) && r.n >= 1 && r.n <= BUILT && isDay(r.opened) ? { n: r.n, opened: r.opened, ...(readBase(r.base) ? { base: readBase(r.base)! } : {}) } : null;
+    const resume = r && typeof r === 'object' && Number.isInteger(r.n) && r.n >= 1 && r.n <= BUILT ? { n: r.n, opened: isDay(r.opened) ? r.opened : '', ...(readBase(r.base) ? { base: readBase(r.base)! } : {}) } : null;
     const t = (k.tally ?? {}) as Partial<Story['tally']>;
     const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+    const round = readRound(k.round);
+    const cities = Array.isArray(k.cities) ? [...new Set(k.cities.filter((c): c is string => typeof c === 'string' && c.length > 0 && c.length < 80))].slice(-CITIES_MAX) : [];
     const story: Story = {
       open,
       ...(base ? { base } : {}),
       ...(resume ? { resume } : {}),
-      tally: { paidIn: count(t.paidIn), parties: count(t.parties), finds: count(t.finds) },
+      ...(round ? { round } : {}),
+      ...(cities.length ? { cities } : {}),
+      tally: { paidIn: count(t.paidIn), parties: count(t.parties), finds: count(t.finds), ...(count(t.newRuns) ? { newRuns: count(t.newRuns) } : {}), ...(count(t.bigRuns) ? { bigRuns: count(t.bigRuns) } : {}) },
       opened: isDay(k.opened) ? k.opened : '',
       last: isDay(k.last) ? k.last : '',
       done,
@@ -242,7 +274,7 @@ export function readStory(raw: string | null): Story {
       offered,
       played,
     };
-    return (k as { v?: unknown }).v === VERSION ? story : fromV1(story);
+    return settle((k as { v?: unknown }).v === VERSION ? story : fromV1(story));
   } catch {
     return none();
   }
@@ -267,7 +299,7 @@ function fromV1(story: Story): Story {
   }
   const next: Story = { ...story, done };
   if (story.open > BUILT) {
-    next.open = nextOf(next);
+    next.open = current(next);
     if (next.open <= BUILT) next.opened = '';
   }
   return next;
@@ -278,12 +310,24 @@ function readBase(v: unknown): Base | null {
   if (!b || typeof b !== 'object') return null;
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
   const reno = (['find', 'flat', 'buy', 'rest', 'paint', 'done'] as const).find((r) => r === b.reno) ?? null;
-  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno, finds: n(b.finds), garages: n(b.garages), kept: n(b.kept) };
+  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno, finds: n(b.finds), garages: n(b.garages), kept: n(b.kept), newRuns: n(b.newRuns), bigRuns: n(b.bigRuns) };
+}
+
+function readRound(v: unknown): Round | null {
+  const r = v as Partial<Round> | null;
+  if (!r || typeof r !== 'object' || typeof r.n !== 'number' || !Number.isInteger(r.n) || r.n < 2) return null;
+  const list = (x: unknown) => (Array.isArray(x) ? [...new Set(x.filter((m): m is number => MISSIONS.includes(m as number)))] : []);
+  const done = list(r.done);
+  const deck = list(r.deck).filter((m) => !done.includes(m));
+  // a mission built since the round was dealt joins it
+  for (const m of MISSIONS) if (!deck.includes(m) && !done.includes(m)) deck.push(m);
+  const seen = Array.isArray(r.seen) ? r.seen.filter((c): c is string => typeof c === 'string').slice(-CITIES_MAX) : [];
+  return { n: Math.min(r.n, 9999), deck, done, seen };
 }
 
 /** What a chapter counts from: what the player has now. */
 export function baseOf(s: Snapshot): Base {
-  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno, finds: s.finds ?? 0, garages: s.garages ?? 0, kept: s.kept ?? 0 };
+  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno, finds: s.finds ?? 0, garages: s.garages ?? 0, kept: s.kept ?? 0, newRuns: s.newRuns ?? 0, bigRuns: s.bigRuns ?? 0 };
 }
 
 function readNames(v: unknown): Names | null {
@@ -315,6 +359,7 @@ export function storeStory(s: Story): void {
  */
 export function finished(n: number, s: Snapshot, story: Story): boolean {
   const b = story.base;
+  if (inRound(story)) return roundPlayed(n, s, b ?? baseOf(s), story);
   if (b) return played(n, s, story, b);
   switch (n) {
     case 1:
@@ -379,29 +424,84 @@ function played(n: number, s: Snapshot, story: Story, b: Base): boolean {
 /** Whether chapter `n` has been played: done, and not only ticked from what the player had. */
 export const playedIt = (story: Story, n: number): boolean => !!story.done[n] && !story.done[n].silent;
 
-/** The first chapter not played, or `BUILT + 1`. */
-function nextOf(story: Story): number {
+/** The first chapter not played, or `BUILT + 1`: the story's current chapter. */
+export function current(story: Story): number {
   for (let n = 1; n <= BUILT; n++) if (!playedIt(story, n)) return n;
   return BUILT + 1;
 }
 
-/** Whether chapter `n` can be picked on the Story tab: built, and reached: done itself, or the one before it (played or ticked). */
-export const pickable = (story: Story, n: number): boolean => n >= 1 && n <= BUILT && (n === 1 || !!story.done[n] || !!story.done[n - 1]);
+/**
+ * The one rule that keeps the story in order: the chapter open is the current one (`current`), or a played
+ * chapter picked to play again, with the current one to come back to. Anything else, such as a story kept
+ * when it was through and more chapters have come since, or a chapter ahead reached by what the player held,
+ * goes back to the current chapter, which opens afresh: what it asks counts from then (`StoryUi` gives it a
+ * base). A story not begun is left as it is.
+ */
+export function settle(story: Story): Story {
+  if (story.open === 0) return story;
+  const now = current(story);
+  // in a round: the mission open is one of the round's still to play, else the next one drawn
+  if (story.round && now > BUILT) {
+    const deck = story.round.deck;
+    if (deck.includes(story.open) && !story.resume) return story;
+    const next: Story = { ...story, open: deck[0] ?? BUILT + 1, opened: '' };
+    delete next.resume;
+    delete next.base;
+    return next;
+  }
+  // a chapter built since the rounds began comes first: the round waits where it was
+  if (story.round && story.open !== now) {
+    const next: Story = { ...story, open: now, opened: '' };
+    delete next.resume;
+    delete next.base;
+    return next;
+  }
+  if (story.open !== now && story.open <= BUILT && playedIt(story, story.open)) {
+    // played again: the current chapter comes back after it
+    if (story.resume?.n === now) return story;
+    return { ...story, resume: { n: now, opened: '' } };
+  }
+  if (story.open === now && !story.resume) return story;
+  const next: Story = { ...story, open: now };
+  delete next.resume;
+  if (story.open !== now) {
+    next.opened = '';
+    delete next.base;
+  }
+  return next;
+}
+
+/**
+ * Whether chapter `n` can be picked on the Story tab: the current chapter, or one played, to play again.
+ * Chapters ahead wait for the current one (the owner, 3 December 2026: the story in order).
+ */
+export const pickable = (story: Story, n: number): boolean =>
+  inRound(story) ? story.round!.deck.includes(n) : n >= 1 && n <= BUILT && (n === current(story) || playedIt(story, n));
 
 /**
  * Chapter `n` is picked on the Story tab: it opens now, to play or play again, whatever day it is; what it
  * asks counts from here. The chapter open before comes back once it is done (`advance`).
  */
 export function pick(before: Story, n: number, s: Snapshot, today: string): Story {
-  if (!pickable(before, n)) return before;
-  const story: Story = { ...before, open: n, opened: today, base: baseOf(s) };
-  // the one it interrupts, if it was open; a second pick keeps the first one's
-  if (!before.resume && before.open !== n && before.open >= 1 && before.open <= BUILT && before.opened) story.resume = { n: before.open, opened: before.opened, ...(before.base ? { base: before.base } : {}) };
-  if (before.resume?.n === n) delete story.resume;
+  if (!pickable(before, n) || (n === before.open && before.opened)) return before;
+  // in a round: the one picked comes first, and the one drawn goes back among the rest
+  if (inRound(before)) {
+    const r = before.round!;
+    const story: Story = { ...before, open: n, opened: today, last: today, base: baseOf(s), round: { ...r, deck: [n, ...r.deck.filter((m) => m !== n)], seen: before.cities ?? [] } };
+    if (n === MEET) story.kinds = [];
+    return story;
+  }
+  // back to the current chapter from one played again: as it was when it was left
+  const back = before.resume?.n === n ? before.resume : null;
+  const story: Story = { ...before, open: n, opened: back?.opened || today, base: back?.base ?? baseOf(s) };
+  delete story.resume;
+  // the current one it interrupts, as it stands; a second pick keeps the first one's
+  const now = current(before);
+  if (n !== now) story.resume = before.resume ?? (before.open === now ? { n: now, opened: before.opened, ...(before.base ? { base: before.base } : {}) } : { n: now, opened: '' });
   // the people at the stations: a job for each, from now
-  if (n === MEET) story.kinds = [];
+  if (n === MEET && !back) story.kinds = [];
   if (!story.first) story.first = today;
-  return story;
+  return settle(story);
 }
 
 /**
@@ -413,7 +513,7 @@ export function begin(s: Snapshot, today: string): Story {
   story.first = today;
   for (let n = 1; n <= BUILT; n++) if (finished(n, s, story)) story.done[n] = { day: today, silent: true };
   // ticked, not played: the story starts at the first chapter all the same, counting from now
-  story.open = nextOf(story);
+  story.open = current(story);
   story.base = baseOf(s);
   if (story.open <= BUILT) {
     story.opened = today;
@@ -430,24 +530,56 @@ export interface Step {
   early: number[];
   /** the chapter that opened just now, if one did */
   opened: number | null;
+  /** for each of `finished`: the round it was played in, or 0 for a chapter of the story */
+  rounds?: number[];
 }
 
 /** Move the story on: chapters done, and the next one opened when its day has come. */
-export function advance(before: Story, s: Snapshot, today: string): Step {
-  const story: Story = { ...before, done: { ...before.done } };
+export function advance(before: Story, s: Snapshot, today: string, rand: () => number = Math.random): Step {
+  let story: Story = { ...before, done: { ...before.done } };
   const done: number[] = [];
   const early: number[] = [];
   let opened: number | null = null;
   let changed = false;
+  const rounds: number[] = [];
+  // the story played through: the first round of the missions begins (the owner, 4 December 2026)
+  if (story.open > 0 && !story.round && current(story) > BUILT && MISSIONS.length) {
+    story = deal(story, 2, 0, rand);
+    changed = true;
+  }
   for (let guard = 0; guard < ALL + 2 && story.open >= 1 && story.open <= BUILT; guard++) {
     const n = story.open;
+    // a mission of a round: done, the next one drawn opens at once; the last of a round deals the next round
+    if (inRound(story)) {
+      if (story.opened && finished(n, s, story)) {
+        const r = story.round!;
+        done.push(n);
+        rounds.push(r.n);
+        const deck = r.deck.filter((m) => m !== n);
+        story = deck.length ? { ...story, round: { ...r, deck, done: [...r.done, n] } } : deal(story, r.n + 1, n, rand);
+        story.open = story.round!.deck[0];
+        story.opened = '';
+        changed = true;
+        continue;
+      }
+      if (story.opened) break;
+      story.opened = today;
+      story.last = today;
+      story.base = baseOf(s);
+      story.round = { ...story.round!, seen: story.cities ?? [] };
+      if (n === MEET) story.kinds = [];
+      opened = n;
+      changed = true;
+      break;
+    }
     // the chapter where the people are met waits for its day: they write then, and their jobs count from there
     if ((n !== MEET || story.opened) && finished(n, s, story)) {
       // done, whether it had opened or was waiting for its day: what a chapter asks may be done before it opens
       story.done[n] = { day: today };
       done.push(n);
+      rounds.push(0);
       if (!story.opened) early.push(n);
-      story.open = nextOf(story);
+      story.open = current(story);
       story.opened = '';
       story.base = baseOf(s);
       // a chapter picked on the Story tab is done: the one it interrupted comes back as it was
@@ -458,6 +590,8 @@ export function advance(before: Story, s: Snapshot, today: string): Step {
         if (back.base) story.base = back.base;
       }
       changed = true;
+      // the last chapter of the story: the first round begins with the next look
+      if (story.open > BUILT && !story.round && MISSIONS.length) story = deal(story, 2, 0, rand);
       continue;
     }
     if (story.opened) break;
@@ -474,8 +608,92 @@ export function advance(before: Story, s: Snapshot, today: string): Step {
     break;
   }
   // nothing moved: the same story, so nothing is written again
-  return { story: changed ? story : before, finished: done, early, opened };
+  return { story: changed ? settle(story) : before, finished: done, early, opened, rounds };
 }
+
+// ---------------------------------------------------------------- the rounds
+
+/**
+ * The missions that come round in each round, by chapter (the owner, 4 December 2026; the proposal "Story
+ * missions that come round again"). 3, 4, 7 and 10 join as their round versions are built. Chapter 11 and any
+ * later one is played once, in the story.
+ */
+export const MISSIONS: readonly number[] = [1, 2, 5, 6, 8, 9];
+/** the round from which a mission gets no harder: only the place, the car and the words change */
+export const STEP_TOP = 5;
+/** cities kept for mission 1 */
+export const CITIES_MAX = 100;
+/** what a mission of a round pays when it is done, in round 2; 10 % more each round up to `STEP_TOP` */
+export const ROUND_PAY = 150;
+/** what a run of three must score for mission 2 in a round, and how much more each step */
+export const RUN_SUM = 1200;
+export const RUN_SUM_STEP = 200;
+
+/** Whether a round is under way: the story is played through, and every chapter built has been. */
+export const inRound = (story: Story): boolean => !!story.round && current(story) > BUILT;
+
+/** How much harder than the story a mission is: 0 in the story, 1 in round 2, up to `STEP_TOP - 1`. */
+export const stepOf = (story: Story): number => (story.round ? Math.min(story.round.n, STEP_TOP) - 1 : 0);
+
+/** What a mission of the round pays when done. */
+export const roundPay = (n: number): number => Math.round((ROUND_PAY * (1 + 0.1 * (Math.min(n, STEP_TOP) - 1))) / 10) * 10;
+
+/** What a run of three must score for mission 2, at a step. */
+export const runSum = (step: number): number => RUN_SUM + RUN_SUM_STEP * Math.max(0, step - 1);
+
+/** How much further a car to find is parked (mission 9), at a step: a factor on its distance. */
+export const findStretch = (step: number): number => 1 + 0.08 * step;
+
+/** How much longer the legs of a run of three are (mission 1), at a step. */
+export const runStretch = (step: number): number => 1 + 0.1 * step;
+
+/** How much shorter a party's clock is (mission 6), at a step. */
+export const partyClockOf = (step: number): number => Math.max(0.75, 1 - 0.05 * step);
+
+/** A round is dealt: every mission once, by chance, not beginning with `last`, the one just played. */
+function deal(story: Story, n: number, last: number, rand: () => number): Story {
+  const deck = [...MISSIONS];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  if (deck.length > 1 && deck[0] === last) [deck[0], deck[1]] = [deck[1], deck[0]];
+  const next: Story = { ...story, round: { n, deck, done: [], seen: story.cities ?? [] }, open: deck[0], opened: '' };
+  delete next.resume;
+  delete next.base;
+  return next;
+}
+
+/** What a mission asks in a round, done since `b`. */
+function roundPlayed(n: number, s: Snapshot, b: Base, story: Story): boolean {
+  switch (n) {
+    case 1:
+      return (s.newRuns ?? 0) > (b.newRuns ?? 0);
+    case 2:
+      return (s.bigRuns ?? 0) > (b.bigRuns ?? 0);
+    case 5:
+      // one job for each of the three again: the kinds count from the mission's opening
+      return STATION_JOBS.every((k) => story.kinds.includes(k));
+    case 6:
+      return (s.parties ?? 0) > b.parties;
+    case 8:
+      return s.settled > b.settled;
+    case 9:
+      return (s.finds ?? 0) > (b.finds ?? 0);
+    default:
+      return false;
+  }
+}
+
+/** A city was played in: kept for mission 1, newest last. */
+export function sawCity(story: Story, city: string): Story {
+  const had = story.cities ?? [];
+  if (had[had.length - 1] === city) return story;
+  return { ...story, cities: [...had.filter((c) => c !== city), city].slice(-CITIES_MAX) };
+}
+
+/** Whether a city is new for the open mission 1: not played in before it opened. */
+export const newCity = (story: Story, city: string): boolean => !(story.round?.seen ?? story.cities ?? []).includes(city);
 
 /** The kinds of station job done for someone who has written: what chapter 5 counts as it opens. */
 function metKinds(story: Story): JobKind[] {
@@ -561,6 +779,9 @@ export interface Goal {
 export interface GoalState extends Snapshot {
   /** the home town's name, once there is a first home */
   town: string;
+  /** mission 1 in a round: a city not played yet, to suggest; and whether the one played now is new */
+  newCity?: string;
+  cityNew?: boolean;
   /** played away from the home town: the people of the stations are at home */
   away?: boolean;
   /** homes it takes before whole buildings are for sale */
@@ -575,6 +796,14 @@ export interface GoalState extends Snapshot {
 
 /** What the open chapter asks, as it stands. */
 export function goal(n: number, s: GoalState, story: Story): Goal {
+  // a mission of a round: what it asks this time, where that differs from the story's
+  if (inRound(story)) {
+    const step = stepOf(story);
+    if (n === 1) return { text: s.cityNew ? T.roundGoal1Here : T.roundGoal1(s.newCity ?? ''), way: null };
+    if (n === 2) return { text: T.roundGoal2(money(runSum(step))), way: null };
+    if (n === 6) return { text: T.roundGoal6(s.homes > 1), way: 'home' };
+    if (n === 9) return { text: T.roundGoal9, way: 'find' };
+  }
   switch (n) {
     case 1:
       return { text: T.goal1, way: null };

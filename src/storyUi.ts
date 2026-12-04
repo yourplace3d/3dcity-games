@@ -24,6 +24,7 @@ import { findPay, KINDS, LOOKS } from './game/find';
 import type { FindEvent } from './game/game';
 import type { LngLat } from './geo/projection';
 import { money, T } from './i18n';
+import { CITY_LIST, nearCity } from './places';
 import type { Case } from './lang/en';
 import {
   addNote,
@@ -38,7 +39,17 @@ import {
   FIND_CHAPTER,
   findDue,
   findOpen,
+  findStretch,
   friendFor,
+  inRound,
+  MISSIONS,
+  newCity,
+  partyClockOf,
+  roundPay,
+  runStretch,
+  runSum,
+  sawCity,
+  stepOf,
   goal,
   heading,
   HELLO,
@@ -92,6 +103,13 @@ export interface StoryHost {
    * nearest `back`; null where none stands on a street here, and the car goes back to the pump
    */
   garage?: (back: LngLat | null) => LngLat | null;
+  /** close the menu, and load the city `name` at `at` (mission 1 of a round: a city new to the player) */
+  goTo?: (at: LngLat, name: string) => void;
+}
+
+/** The city a place belongs to, for mission 1 of a round: a well-known one by name, else a square of about 10 km. */
+export function cityKey(at: LngLat): string {
+  return nearCity(at) ?? `${at.lat.toFixed(1)},${at.lon.toFixed(1)}`;
 }
 
 /** seconds a person's message shows, and the game's line */
@@ -136,11 +154,15 @@ export class StoryUi {
   private homesBefore = -1;
   /** the arrow to a station, set by "Show the way" */
   private guide: { x: number; y: number } | null = null;
+  /** the city being played in (`cityKey`), for mission 1 of a round; '' before a place is loaded */
+  private city = '';
 
   constructor(private readonly host: StoryHost) {
     const { game } = host;
     game.ticks.push((dt) => this.tick(dt));
     game.events.push((e) => {
+      // a run of three is over: for missions 1 and 2 of a round
+      if (e.kind === 'run' && !this.host.quiet()) this.runEnded(game.run.score);
       if (e.kind !== 'delivered' || e.job === 'plain' || this.host.quiet()) return;
       this.job(e.job, !!e.dented);
     });
@@ -151,6 +173,7 @@ export class StoryUi {
       this.specialTaken(kind);
     };
     game.onFind = (e, metres) => this.found(e, metres);
+
     // a party thrown at a home of the player's, for chapter 6: counted by the story, as played from its start
     const ended = game.onPartyEnd;
     game.onPartyEnd = (end, seconds) => {
@@ -169,10 +192,36 @@ export class StoryUi {
    * A place has been loaded (`go()` in `main.ts`): a visit to it begins. Its first seconds are for the place's
    * name and the rent, the open chapter is said again, and the last place's lines are not.
    */
-  arrived(): void {
+  arrived(at?: LngLat): void {
+    if (at && !this.host.quiet()) {
+      this.city = cityKey(at);
+      const seen = sawCity(this.story, this.city);
+      if (seen !== this.story) this.set(seen);
+    }
     this.playedS = 0;
     this.visitSaid = false;
     this.queue = this.queue.filter((q) => !q.again);
+  }
+
+  /** A run of three is over: in a round, it may be mission 1 (in a new city) or 2 (the round's sum). */
+  private runEnded(score: number): void {
+    const story = this.story;
+    if (!inRound(story) || !story.opened) return;
+    const t = story.tally;
+    if (story.open === 1 && this.city && newCity(story, this.city)) this.set({ ...story, tally: { ...t, newRuns: (t.newRuns ?? 0) + 1 } });
+    else if (story.open === 2 && score >= runSum(stepOf(story))) this.set({ ...story, tally: { ...t, bigRuns: (t.bigRuns ?? 0) + 1 } });
+  }
+
+  /** "Round 2 · A stolen car" in a round, else "Chapter 9 of 10 · A stolen car". */
+  private head(n: number): string {
+    return inRound(this.story) ? T.roundHeading(this.story.round!.n, CHAPTERS[n - 1]) : heading(n);
+  }
+
+  /** For mission 1 of a round: a well-known city not played in yet, the same one all round. '' when none is left. */
+  private suggestCity(): { name: string; at: LngLat } | null {
+    const seen = new Set(this.story.cities ?? []);
+    const left = CITY_LIST.filter((c) => !seen.has(c.name));
+    return left.length ? left[((this.story.round?.n ?? 0) * 7) % left.length] : null;
   }
 
   /** Whether chapter `n` is done. */
@@ -225,11 +274,11 @@ export class StoryUi {
   kicker(what: 'home' | 'bank' | 'dispute'): string | undefined {
     if (!this.story.open || this.host.quiet()) return undefined;
     // a dispute before chapter 8 is done is chapter 8's: they come as events only after it
-    if (what === 'dispute') return this.story.open === 8 && this.story.opened ? heading(8) : undefined;
+    if (what === 'dispute') return this.story.open === 8 && this.story.opened ? this.head(8) : undefined;
     // the first home's card comes only to a player with no home: it is always chapter 3's, even in the
     // moment before the story has seen the delivery that brought it
     if (what === 'home' && !this.story.done[3]) return heading(3);
-    if (what === 'bank' && this.story.open === 4 && this.story.opened) return heading(4);
+    if (what === 'bank' && this.story.open === 4 && this.story.opened) return this.head(4);
     return undefined;
   }
 
@@ -268,6 +317,8 @@ export class StoryUi {
       paidIn: this.story.tally.paidIn,
       parties: this.story.tally.parties,
       finds: this.story.tally.finds ?? 0,
+      newRuns: this.story.tally.newRuns ?? 0,
+      bigRuns: this.story.tally.bigRuns ?? 0,
       ...this.garageCount(),
     };
   }
@@ -349,7 +400,8 @@ export class StoryUi {
   private elsewhere(n: number): Home | null {
     const h = this.host.homes();
     if (!h) return null;
-    if ((n === 4 || (n === 8 && !h.dispute())) && !this.atHome()) return this.first();
+    // the bank is the home town's alone; the tenants write at any home of the player's in the part of town played
+    if ((n === 4 || (n === 8 && !h.dispute() && !this.homeHere())) && !this.atHome()) return this.first();
     const home = this.homeOf(n);
     if (!home || h.isHere(home)) return null;
     // a package for it can still be taken a little beyond its part of town: the game keeps the way to its door
@@ -396,6 +448,18 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
+    // a mission of a round is a little harder (the owner, 4 December 2026): its own number, set while it is open
+    {
+      const st = this.story;
+      const on = inRound(st) && !!st.opened ? st.open : 0;
+      const step = stepOf(st);
+      const h = this.host.game.hard;
+      if (h) {
+        h.run = on === 1 ? runStretch(step) : 1;
+        h.find = on === 9 ? findStretch(step) : 1;
+        h.party = on === 6 ? partyClockOf(step) : 1;
+      }
+    }
     if (covered || !this.host.game.run.over) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
@@ -569,8 +633,11 @@ export class StoryUi {
     // the arrow to a station was for the chapter that is done
     if (r.finished.length) this.clearGuide();
     r.finished.forEach((n, i) => {
+      const round = r.rounds?.[i] ?? 0;
+      const last = i === r.finished.length - 1;
+      if (round) return this.missionDone(n, round, r.story, last);
       countPlay('chapter', String(n));
-      this.finished(n, r.story, i === r.finished.length - 1, r.early.includes(n));
+      this.finished(n, r.story, last, r.early.includes(n));
     });
     if (r.opened) this.opened(r.opened, s);
     else if (began && r.story.opened && !r.finished.length) this.opened(r.story.open, s);
@@ -595,7 +662,17 @@ export class StoryUi {
     if (n < 3) return;
     const next = story.open;
     // the next one waits for another day, or for an update; one that opens at once says so itself
-    const after = !last ? '' : next > BUILT ? (next <= ALL ? T.laterUpdate(next, CHAPTERS[next - 1]) : this.later()) : !story.opened ? T.tomorrow(next, CHAPTERS[next - 1]) : '';
+    const after = !last
+      ? ''
+      : inRound(story)
+        ? `${T.roundNew(story.round!.n)} ${T.roundNext(CHAPTERS[next - 1])}`
+        : next > BUILT
+          ? next <= ALL
+            ? T.laterUpdate(next, CHAPTERS[next - 1])
+            : this.later()
+          : !story.opened
+            ? T.tomorrow(next, CHAPTERS[next - 1])
+            : '';
     const town = this.town();
     const body =
       n === 5 && !early
@@ -608,10 +685,36 @@ export class StoryUi {
   }
 
   /**
+   * A mission of a round is done: it pays (`roundPay`), and the line says so, and what is next: the next one
+   * drawn, or a new round. `last`: the last of those done at once.
+   */
+  private missionDone(n: number, round: number, story: Story, last: boolean): void {
+    if (n === 6) this.enqueue(SCENES.partyThanks());
+    const pay = roundPay(round);
+    const homes = this.host.homes();
+    if (homes) homes.payOut(pay);
+    else {
+      this.host.game.cash += pay;
+      this.host.game.onSave();
+    }
+    if (!last) return;
+    const next = story.open;
+    const after = story.round && story.round.n > round ? `${T.roundNew(story.round.n)} ${T.roundNext(CHAPTERS[next - 1])}` : next >= 1 && next <= BUILT ? T.roundNext(CHAPTERS[next - 1]) : '';
+    this.line(T.roundDone(round, CHAPTERS[n - 1], money(pay)), after);
+  }
+
+  /**
    * A chapter opens: its line, and the people who come in with it. Away from the home town the line says
    * where it waits, and the people's messages wait for the home town (kept, so a later visit brings them).
    */
   private opened(n: number, s: Snapshot): void {
+    // a mission of a round: its line, here or where it waits; the people's scenes were said the first time
+    if (inRound(this.story)) {
+      this.visitSaid = true;
+      if (this.waitsHome(n)) this.awayLine(n);
+      else this.goalLine(n);
+      return;
+    }
     // chapters 1 to 3 are the tour, the first deliveries and the first flat: their own lines and cards say it
     if (n < 4) return;
     this.visitSaid = true;
@@ -623,7 +726,7 @@ export class StoryUi {
 
   /** "Chapter 5 of 8 · The regulars": what it asks. */
   private goalLine(n: number): void {
-    this.line(heading(n), this.goalOf(n).text, true);
+    this.line(this.head(n), this.goalOf(n).text, true);
   }
 
   private goalOf(n: number, story: Story = this.story) {
@@ -636,7 +739,7 @@ export class StoryUi {
     const worn = n === 8 && !d && this.atHome() ? h?.renovatingHere() : null;
     return goal(
       n,
-      { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
+      { ...this.snapshot(), newCity: this.suggestCity()?.name ?? '', cityNew: !!this.city && newCity(story, this.city), town: n === 8 && !d && !this.atHome() && this.homeHere() ? T.thisCity : this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
       story,
     );
   }
@@ -648,19 +751,26 @@ export class StoryUi {
    */
   offerPick(c: number): void {
     if (!pickable(this.story, c) || this.host.quiet()) return;
-    const again = playedIt(this.story, c);
+    const round = inRound(this.story);
+    const again = !round && playedIt(this.story, c) && c !== this.story.resume?.n;
     const picked = pick(this.story, c, this.snapshot(), this.today());
     const back = picked.resume?.n ?? 0;
+    // where it happens, if not here: the card says so, and its button goes there (the owner, 3 December 2026:
+    // the Story tab said Paris, the card did not)
+    const to = this.elsewhere(c);
+    const goal = this.goalOf(c, picked).text;
     this.host.closeMenu();
     this.host.card(
       CHAPTERS[c - 1],
-      T.pickText(this.goalOf(c, picked).text, back ? CHAPTERS[back - 1] : ''),
-      again ? T.playAgain : T.playNow,
+      T.pickText(to ? T.happensAt(this.waitsAt(to), goal) : goal, back && back <= BUILT ? CHAPTERS[back - 1] : ''),
+      to ? T.goTo(this.whereOf(to)) : again ? T.playAgain : T.playNow,
       T.notNow,
       (yes) => {
-        if (yes) this.startPick(c);
+        if (!yes) return;
+        this.startPick(c);
+        if (to) this.host.goHome(to);
       },
-      T.chapterOf(c, ALL),
+      round ? T.roundOf(this.story.round!.n, this.story.round!.done.length, MISSIONS.length) : T.chapterOf(c, ALL),
     );
   }
 
@@ -675,20 +785,20 @@ export class StoryUi {
     this.followAt = null;
     // the line of the chapter open before is not said again meanwhile
     this.queue = this.queue.filter((q) => !q.again);
-    if (c >= 4) this.opened(c, s);
+    if (c >= 4 || inRound(this.story)) this.opened(c, s);
     else this.goalLine(c);
   }
 
   /** "Chapter 8 of 8 · Landlord: waits in Nuremberg", or, within the home town, at the home it happens at. */
   private awayLine(n: number): void {
-    this.line(heading(n), T.waitsLine(this.waitsAt(this.elsewhere(n))), true);
+    this.line(this.head(n), T.waitsLine(this.waitsAt(this.elsewhere(n))), true);
   }
 
   /** At the start of a visit, once: the chapter open now, or where it waits. */
   private sayVisit(): void {
     this.visitSaid = true;
     const n = this.story.open;
-    if (n < 4 || n > BUILT || !this.story.opened) return;
+    if ((n < 4 && !inRound(this.story)) || n > BUILT || !this.story.opened) return;
     if (this.waitsHome(n)) this.awayLine(n);
     else this.goalLine(n);
   }
@@ -1066,18 +1176,28 @@ export class StoryUi {
     } else if (n >= 1 && n <= BUILT) {
       const g = this.goalOf(n);
       const head = document.createElement('small');
-      head.textContent = T.chapterOf(n, ALL);
+      const r = inRound(story) ? story.round! : null;
+      head.textContent = r ? T.roundOf(r.n, r.done.length, MISSIONS.length) : T.chapterOf(n, ALL);
       const title = document.createElement('b');
       title.textContent = CHAPTERS[n - 1];
       const text = document.createElement('p');
       // where it waits, if not here: the home town, or within it the home it happens at
       const to = this.elsewhere(n);
       const where = to ? this.whereOf(to) : '';
-      text.textContent = !story.opened ? T.opensNext(n - 1) : to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
+      text.textContent = to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
       now.append(head, title, text);
       // the way there: to the town or part of town it happens in, from anywhere (the start screen too, where
       // it was missing); or, playing where it happens, the way shown
-      const go = !story.opened ? null : to ? { label: T.goTo(where), run: () => this.host.goHome(to) } : playing && g.way ? { label: T.showWay, run: () => this.showWay() } : null;
+      // mission 1 of a round, played in a city that isn't new: the way to one that is
+      const city = r && n === 1 && !(this.city && newCity(story, this.city)) ? this.suggestCity() : null;
+      const goTo = this.host.goTo;
+      const go = to
+        ? { label: T.goTo(where), run: () => this.host.goHome(to) }
+        : city && goTo
+          ? { label: T.goTo(city.name), run: () => goTo(city.at, city.name) }
+          : playing && g.way
+            ? { label: T.showWay, run: () => this.showWay() }
+            : null;
       if (go) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -1121,22 +1241,50 @@ export class StoryUi {
     }
     const list = document.createElement('ol');
     list.className = 'chapters';
-    for (let c = 1; c <= ALL; c++) {
+    // in a round: its missions, the one open first, then those still to play (any can be picked), then those played
+    if (inRound(story)) {
+      const r = story.round!;
+      for (const c of [...r.deck, ...r.done]) {
+        const li = document.createElement('li');
+        const state = c === n ? 'open' : r.done.includes(c) ? 'done' : 'ahead';
+        li.dataset.state = state;
+        if (state === 'open' && act) tappable(li, act);
+        else if (state === 'ahead') tappable(li, () => this.offerPick(c));
+        const name = document.createElement('span');
+        name.textContent = CHAPTERS[c - 1];
+        const note = document.createElement('small');
+        note.textContent = state === 'done' ? T.statePlayed : state === 'open' ? T.stateNow : T.stateToPlay;
+        li.append(name, note);
+        list.append(li);
+      }
+      const told = document.createElement('p');
+      told.className = 'small';
+      told.textContent = T.storyPlayed(BUILT);
+      box.append(now, list, told);
+    }
+    for (let c = 1; c <= ALL && !inRound(story); c++) {
       const li = document.createElement('li');
       // done means played (the owner, 2 December 2026): a chapter only ticked from what the player had says so
-      const state = c === n && story.opened ? 'open' : playedIt(story, c) ? 'done' : story.done[c] ? 'unplayed' : c > BUILT ? 'later' : 'ahead';
+      // one order (the owner, 3 December 2026): the chapter open now, those played, and those ahead, which
+      // wait for the current one; what the player held before ticks nothing here
+      const state = c === n ? 'open' : playedIt(story, c) ? 'done' : c > BUILT ? 'later' : c === story.resume?.n ? 'back' : 'ahead';
       li.dataset.state = state;
       if (state === 'open' && act) tappable(li, act);
-      // any other chapter reached: tap to play it now, or to play it again
+      // the current chapter, after one played again, and the played ones: tap to play them
       else if (state !== 'open' && pickable(story, c)) tappable(li, () => this.offerPick(c));
+      // ahead: tapped, it says which comes first
+      else if (state === 'ahead') {
+        const first = story.resume?.n ?? n;
+        tappable(li, () => this.toast(T.playFirst(first, CHAPTERS[first - 1] ?? '')));
+      }
       const name = document.createElement('span');
       name.textContent = CHAPTERS[c - 1];
       const note = document.createElement('small');
-      note.textContent = state === 'done' ? T.stateDone : state === 'unplayed' ? T.stateUnplayed : state === 'open' ? T.stateNow : state === 'later' ? T.stateComing : '';
+      note.textContent = state === 'done' ? T.stateDone : state === 'open' ? T.stateNow : state === 'back' ? T.stateNext : state === 'later' ? T.stateComing : '';
       li.append(name, note);
       list.append(li);
     }
-    box.append(now, list);
+    if (!inRound(story)) box.append(now, list);
     // each choice made, and how it went
     if (story.sofar.length) {
       const h = document.createElement('h3');
@@ -1186,7 +1334,7 @@ export class StoryUi {
     }
     const foot = document.createElement('p');
     foot.className = 'small';
-    foot.textContent = T.storyFoot;
+    foot.textContent = inRound(story) ? T.roundFoot : T.storyFoot;
     box.append(foot);
   }
 }

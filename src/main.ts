@@ -485,6 +485,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         stored: () => changed(),
         card: missionCard,
         garage: (back) => garage?.handOver(back) ?? null,
+        goTo: (at, name) => goHome({ lat: at.lat, lon: at.lon, place: name }),
       });
       (window as unknown as { story: StoryUi }).story = story;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
@@ -562,7 +563,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     }
     await game.start(at);
     // a new place: the story's visit begins again (its first seconds, its line)
-    story?.arrived();
+    story?.arrived(at);
     // a place played, for the trophies of places; not one a Where am I? round put the player in
     if (!dropping) trophies.visit(at.lat, at.lon);
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found

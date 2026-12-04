@@ -630,6 +630,7 @@ export const de: Texts = {
   partyDoneHost: 'Das sind alle',
   // ---------------------------------------------------------------- Geburtstagsgrüße (game/invite.ts, inviteUi.ts)
   birthdayWish: 'Geburtstagsgruß',
+  wishNoteBack: 'Der Link führt wieder zu deiner Geburtstagsparty, mit deiner Zeit.',
   inviteNoRoute: 'Von hier führt keine Straße zu einem Restaurant: Dieser Link kann hier nicht starten. Versuch eine Adresse an einer Straße.',
   inviteWhere: () => 'deiner Geburtstagsparty',
   inviteTitle: (name) => (name ? `${genitive(name)} Geburtstag 🎂` : 'Eine Geburtstagsparty 🎂'),

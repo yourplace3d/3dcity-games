@@ -608,6 +608,7 @@ export const en = {
   partyDoneHost: 'That’s everyone',
   // ---------------------------------------------------------------- birthday wishes (game/invite.ts, inviteUi.ts)
   birthdayWish: 'Birthday wish',
+  wishNoteBack: 'The link is your birthday party again, with your time.',
   inviteNoRoute: 'No way by road from here to a restaurant: this link can’t start here. Try an address on a street.',
   inviteWhere: (_name: string) => 'your birthday party',
   inviteTitle: (name: string) => (name ? `${name}’s birthday 🎂` : 'A birthday party 🎂'),

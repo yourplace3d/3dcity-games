@@ -359,7 +359,14 @@ async function picture(): Promise<{ blob: Blob | null; state: PictureState }> {
   const out = g.snapshot(innerWidth * k, innerHeight * k);
   const ctx = out?.getContext('2d');
   if (!out || !ctx) return { blob: null, state: 'none' };
-  const black = isBlack(ctx.getImageData(0, 0, out.width, out.height).data, out.width, out.height);
+  // the black check on a small copy: reading back the whole picture is slow on an iPad, and the share sheet
+  // must open soon after the tap
+  const small = document.createElement('canvas');
+  small.width = 48;
+  small.height = 36;
+  const sc = small.getContext('2d');
+  sc?.drawImage(out, 0, 0, small.width, small.height);
+  const black = !sc || isBlack(sc.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
   drawOver(ctx, k);
   const blob = await new Promise<Blob | null>((done) => out.toBlob((b) => done(b), 'image/jpeg', 0.85));
   return { blob, state: !blob ? 'none' : black ? 'black' : 'ok' };

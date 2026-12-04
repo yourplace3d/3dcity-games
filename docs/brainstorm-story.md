@@ -1869,6 +1869,11 @@ to a member of staff or played oneself. Staff is pull request #76 (another sessi
 the player has driven once, for the route's pay less a 40 % wage, $600 a day at most; the garage's fee is
 taken out there for now).
 
+**Car jobs and staff, decided** (the owner, 4 December, "1. Yes 2.yes" to both): a car's job can be given to
+staff only once the player has played it; staff get the job's pay less the wage and do not raise its level.
+Proposed with them and not objected to: a gem out with staff is never lost; the day's limit is on the car
+(its job once a day, by the player or its driver); the staff's day pay stays under #76's cap.
+
 **Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
 to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
 counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,

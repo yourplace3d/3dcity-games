@@ -1821,3 +1821,19 @@ and `garage-test`. `trophies-test` and `find-test` fail, and fail the same way o
 (31 trophies where 30 are expected; a timeout at "Laura asks"): not this branch's. After it, the live site was
 played in a throwaway browser: the three gems stand in the panel of a garage of one's own, the round car's
 mission begins, and a try link does nothing there.
+
+### Round 8: the cars' own jobs come one after the other (the owner, 4 December)
+
+The owner, to "one job of its own for a car, once a day": "I don t think daily each car should have a job
+every day maybe one car having after the other the next job. As we ruled out(not really but we made it opener
+the daily task part, maybe the jobs should also just open one after the others? They are most likely the most
+repetitive ones as they are bound to the cars, so maybe people stop playing after a while) but only one should
+be playable at a time anyways".
+
+**Read as** (this session's reading, put back to the owner, not yet confirmed): not a job a day for every
+car. One line of car jobs for all the cars together; one is open at a time; when it is done the next car's
+job opens. No day's deadline, as with the people's jobs (section 19: "they do not need to be solved each day
+but they are there"). The owner's worry is repetition, as these jobs are tied to a car.
+
+**Open:** whether the next job opens at once or on the next day played; what keeps a job from being the same
+the second time round; which first; what it pays. **Nothing built.**

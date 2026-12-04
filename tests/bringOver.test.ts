@@ -18,10 +18,13 @@ function store(start: Record<string, string> = {}) {
 const carried = (game: Record<string, string>): string =>
   `!carry:${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(game)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 
-/** Arrive at the new address: what is in its store, the query and the link's end. */
-function arrive(here: Record<string, string>, search: string, hash: string) {
+/**
+ * Arrive at the new address: what is in its store, the query and the link's end. A `?bring=1` comes with
+ * the note the start screen leaves in the tab, unless `byLink` says the address is all there is.
+ */
+function arrive(here: Record<string, string>, search: string, hash: string, byLink = false) {
   const local = store(here);
-  const session = store();
+  const session = store(search.includes('bring=1') && !byLink ? { '3da-bring-ask': '1' } : {});
   let address = `/3da/${search}${hash}`;
   new Function('location', 'history', 'window', script)(
     { hash, search, pathname: '/3da/' },
@@ -76,6 +79,15 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
     expect(r.here['drive-it-3d']).toBe(earlier['drive-it-3d']);
     expect(r.here['3da-homes']).toBe(earlier['3da-homes']);
     expect(r.said).toBe('yes');
+    expect(r.address).toBe('/3da/');
+  });
+
+  it('replaces no game with deliveries for a link alone: only the start screen here can ask', () => {
+    const mine = { 'drive-it-3d': save(2, 640) };
+    const r = arrive(mine, '?bring=1', carried(earlier), true);
+    expect(r.here).toEqual(mine);
+    expect(r.said).toBeNull();
+    // the address is tidied all the same
     expect(r.address).toBe('/3da/');
   });
 

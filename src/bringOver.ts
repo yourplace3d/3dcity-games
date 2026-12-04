@@ -9,7 +9,8 @@
  *
  * So the start screen says where the game is, to a browser with no home here and no game saved online:
  * one small line, whose link goes to the old address with `?bring=1` and comes back with the game. It
- * asks first where deliveries were made here, as the earlier game takes their place. What came of it is
+ * asks first where deliveries were made here, as the earlier game takes their place, and leaves a note in
+ * the tab that it was asked for here: a link alone replaces no game that was played. What came of it is
  * said once in the same place; a browser that has been through it is not offered it again (`3da-bring`,
  * written by `carry-in.js`). The line goes at the end of January 2027: whoever comes back has by then.
  */
@@ -24,6 +25,8 @@ const UNTIL = Date.UTC(2027, 1, 1);
 const TRIED = '3da-bring';
 /** what `tools/carry-in.js` leaves for this tab to say about a game that was asked for */
 const SAID = '3da-brought';
+/** left in this tab when the link is taken: `tools/carry-in.js` replaces a game with deliveries only with it */
+const ASK = '3da-bring-ask';
 
 export interface Here {
   /** homes owned in this browser */
@@ -74,7 +77,16 @@ export function wireBring(box: HTMLElement, here: () => { homes: number; deliver
     box.innerHTML = `${esc(T.bringLine)} <a href="${OLD_HOME}?bring=1">${esc(T.bringLink)}</a>`;
     box.querySelector('a')!.addEventListener('click', (e) => {
       // the earlier game takes the place of the one here: asked where there is something to lose
-      if (here().delivered > 0 && !confirm(T.bringAsk)) e.preventDefault();
+      if (here().delivered > 0 && !confirm(T.bringAsk)) {
+        e.preventDefault();
+        return;
+      }
+      // the proof, for `carry-in.js` on the way back, that it was asked for here and not by a link
+      try {
+        sessionStorage.setItem(ASK, '1');
+      } catch {
+        /* without it a game with deliveries stays as it is */
+      }
     });
   };
   draw();

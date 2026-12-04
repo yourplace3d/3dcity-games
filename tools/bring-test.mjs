@@ -207,7 +207,24 @@ try {
     await page.context().close();
   }
 
-  console.log('8. In German');
+  console.log('8. A link someone posts, made up to look like the way back: it replaces no game that was played');
+  {
+    const page = await fresh();
+    await page.goto(NEW);
+    await landed(page);
+    await page.evaluate(() => localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 640, delivered: 2 })));
+    const made = Buffer.from(JSON.stringify(earlier)).toString('base64url');
+    await page.goto(`${NEW}?bring=1#!carry:${made}`);
+    await page.reload();
+    await landed(page);
+    const s = await here(page);
+    assert.equal(JSON.parse(s.save).delivered, 2, 'the game here is as it was');
+    assert.equal(s.homes, 0, 'and nothing of the link in it');
+    assert.ok(!/bring|carry/.test(s.at), 'the address is tidied all the same');
+    await page.context().close();
+  }
+
+  console.log('9. In German');
   {
     const page = await fresh('de-DE');
     await playedBefore(page);

@@ -8,9 +8,11 @@
 // - No game here, or one that is untouched (no home, no delivery, not saved online): yes. Someone who
 //   came back by a mindmacher.com link and began to play before opening the old address still gets
 //   their game.
-// - The player asked for it from the start screen (`?bring=1`, src/bringOver.ts, which asks first when
-//   there are deliveries here): yes, unless there is a home here or the game is saved online, or the
-//   carried game is no further on than the one here.
+// - The player asked for it from the start screen (src/bringOver.ts, which asks first when there are
+//   deliveries here): yes, unless there is a home here or the game is saved online, or the carried game
+//   is no further on than the one here. Asked means `?bring=1` in the address and the note the start
+//   screen left in this tab before it sent the player to the old address (`3da-bring-ask`): the address
+//   alone is not enough, or a link someone posts could replace the game of whoever opens it.
 // - Otherwise the game here stays as it is: a game played here is never replaced unasked.
 // A carried game comes as a whole, in place of what is here; only today's visit and the language picked
 // here are kept. What happened to an asked-for game is left for the start screen to say (`3da-brought`,
@@ -20,8 +22,16 @@
   var h = location.hash;
   var at = h.lastIndexOf(MARK);
   var query = location.search.replace(/^\?/, '').split('&').filter(Boolean);
-  var asked = query.indexOf('bring=1') >= 0;
-  if (at < 0 && !asked) return;
+  var back = query.indexOf('bring=1') >= 0;
+  if (at < 0 && !back) return;
+  // the note is read once: it is this tab's, so only the start screen here can have left it
+  var asked = false;
+  try {
+    asked = back && window.sessionStorage.getItem('3da-bring-ask') === '1';
+    window.sessionStorage.removeItem('3da-bring-ask');
+  } catch (e) {
+    /* no store for the tab: nobody asked */
+  }
   var data = at < 0 ? '' : h.slice(at + MARK.length);
   var rest = at < 0 ? h : h.slice(0, at);
   if (rest === '#') rest = '';

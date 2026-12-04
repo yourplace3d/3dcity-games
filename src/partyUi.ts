@@ -189,7 +189,8 @@ export class PartyUi {
   pauseLine(): string {
     const p = this.playing;
     if (p?.invite?.bring) return T.bringPause(p.invite.bring, p.where);
-    return p ? T.partyPause(p.spot.food === 'shop', p.occasion, p.host) : '';
+    // a birthday wish: the one driving is the birthday person, so it is their own party
+    return p ? T.partyPause(p.spot.food === 'shop', p.occasion, p.invite?.kind === 'bday' ? null : p.host) : '';
   }
 
   /** The card that starts a party at a home: what it asks, and what it pays. */
@@ -637,7 +638,7 @@ export class PartyUi {
     const them = p.invite?.from || p.sent?.name || p.invite?.name || T.yourFriend;
     const guest = !p.key;
     const shop = p.spot.food === 'shop';
-    $('party-title').textContent = p.invite?.bring ? T.bringTitle(p.invite.bring, p.where) : guest ? T.partyGuestTitle(shop, p.occasion, p.host) : T.partyCanStart(p.occasion);
+    $('party-title').textContent = p.invite?.bring ? T.bringTitle(p.invite.bring, p.where) : guest ? T.partyGuestTitle(shop, p.occasion, p.invite?.kind === 'bday' ? null : p.host) : T.partyCanStart(p.occasion);
     $('party-text').textContent = text;
     $('party-ask').textContent = guest ? T.partyAskGuest(them) : T.partyAskHost(p.occasion);
     $('btn-party-send').textContent = guest ? T.partySendGuest(them) : T.partySendHost;
@@ -645,7 +646,9 @@ export class PartyUi {
     this.toRuns = !!p.invite && !!this.host.playRuns;
     $('btn-party-no').textContent = this.toRuns ? T.inviteToRuns : guest ? T.partyNoGuest : T.partyNoHost;
     $<HTMLInputElement>('party-name').value = this.host.name();
-    $('party-note').textContent = guest
+    $('party-note').textContent = p.invite?.kind === 'bday'
+      ? T.wishNoteBack
+      : guest
       ? T.partyNoteGuest(p.invite ? p.host || T.yourFriend : them, p.occasion)
       : T.partyNoteHost(p.kind, shop, clockText(this.finished?.seconds ?? 0), !this.store.warned);
     $('party-link').hidden = true;

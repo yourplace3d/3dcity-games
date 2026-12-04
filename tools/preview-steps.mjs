@@ -3,19 +3,19 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: the first play for the launch (3 December 2026). The run's three rings with the chosen one flashing
-// white and bigger, one steady yellow arrow, and the smaller station badges.
+// Now: the way back to a game from before the move to mindmacher.com (4 December 2026). Back on the start
+// screen, the line for a browser with no home here ("Played before 29 November? …") in view. What its link
+// does is played in tools/bring-test.mjs: a preview has a store of its own and takes no game over.
 
 export default async function steps(page, { size, out, note }) {
-  const shot = (what) => page.screenshot({ path: `${out}/${size}-launch-${what}.png`, timeout: 90000 });
   if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
-  await page.evaluate(() => {
-    const g = window.game;
-    const c = g.cars.filter((c) => c.driver === 'none' || c.driver === 'ai').sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
-    if (c) g.seat(c);
-  });
-  await page.waitForFunction(() => window.game.pickups.length >= 1, null, { timeout: 30000 }).catch(() => {});
-  note(`rings: ${await page.evaluate(() => window.game.pickups.length)}, arrow: ${await page.evaluate(() => getComputedStyle(document.querySelector('#arrow path')).fill)}`);
-  await page.waitForTimeout(2000);
-  await shot('1-rings');
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-city').click();
+  await page.waitForFunction(() => document.body.dataset.screen === 'start', null, { timeout: 30000 });
+  const line = page.locator('#bring');
+  const hidden = await line.isHidden();
+  note(`the line: ${hidden ? 'not shown' : (await line.textContent()).trim()}`);
+  if (!hidden) await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/${size}-bring-line.png`, timeout: 90000 });
 }

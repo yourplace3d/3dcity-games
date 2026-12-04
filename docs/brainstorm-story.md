@@ -1892,6 +1892,14 @@ and "does it stand at your door again next time if it was whole?"): "1. Like now
 steal 2. Yes". **Read as:** no car is chosen and none is special: the car the player has, got or stolen, is
 their car, as now; whole when the visit ended, it stands at the door of the home the next visit begins at.
 
+**A gem left in the street** (the owner, 4 December, to a warning before a gem is left behind without a
+garage): "No warning". "Lost is lost" stays as it is. **Planning done.** Build order: 1. the car at the door,
+the round car's mission opening at a home, the next gem on the home's panel and in the rent's message, with
+the counts; 2. the car jobs' line with the wedding car and tomorrow's job shown; 3. rubble, bin day, the time
+trial; 4. car jobs given to staff, once #76 is in. Told: the session "3DA: what brings players back", asked
+to pass the ten missions coming round on to the story's session (#77), whose id this session does not have;
+a message to #76's session by the id in its pull request could not be delivered.
+
 **Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
 to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
 counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,

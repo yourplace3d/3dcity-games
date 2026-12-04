@@ -1,12 +1,12 @@
--- Who arrives by the birthday wish link (4 December 2026, "play_counts_wish"; the owner: "add who comes via
--- https://mindmacher.com/3da/?wish=birthday"). A visit's source ('new' or 'back', once a day for each browser,
+-- Who arrives by the birthday wish link (4 December 2026, "play_counts_wish", applied 16:49 UTC on the owner's
+-- word; the owner: "add who comes via https://mindmacher.com/3da/?wish=birthday"). A visit's source ('new' or 'back', once a day for each browser,
 -- once the page is touched) gets one more word, 'wish': the address that opens the birthday-wish card
 -- (?wish=birthday, or ?wish alone), whoever sent it and wherever the click came from. The game sends it from
 -- visitSource() in src/linkCount.ts. A count, not a who: a word and a number for the day, as for every source.
 --
--- Until this is applied, a visit that the game calls 'wish' is stored as 'other' (nothing else sends an unknown
--- source), so nothing is lost by the game going live first; those 'other' rows can then be read as the wish link.
--- Rows already written, under 'direct', 'link' or any other source, stay as they are.
+-- The database knows the word before the game that sends it is live. (Had the game gone live first, its 'wish'
+-- visits would have been stored as 'other', since nothing else sends an unknown source.) Rows already written,
+-- under 'direct', 'link' or any other source, stay as they are.
 --
 -- Read it per day, the browsers that came by the link (new = first time, back = seen before):
 --   select day, sum(n) filter (where kind = 'new') as new_browsers, sum(n) filter (where kind = 'back') as back_visits

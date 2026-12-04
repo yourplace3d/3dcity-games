@@ -16,8 +16,11 @@ lives.
   visit's source may be: one list item, the rest of `count_play` unchanged. Tried on the project inside a
   transaction that was rolled back: the live function and the file's are identical apart from that word; before
   it `wish` was stored as `other`, after it as `wish`, and an unknown word is still `other`.
-  **Not applied and not live: both wait for the owner's word.** If the game goes live first nothing is lost:
-  the visits are stored as `other` (nothing else sends an unknown source) and can be read from there.
+  **Applied on 4 December 2026 (16:49 UTC, migration version 20261204164953) on the owner's word ("Apply").**
+  Checked afterwards: the live function's text matches the file's, and a call inside a rolled-back transaction
+  stored `wish` as its own source and an unknown word as `other`. **The game that sends it is not live: that
+  waits for the owner's word.** Had it gone live first nothing would have been lost: its visits would have been
+  stored as `other` (nothing else sends an unknown source).
   `tests/visitSource.test.ts` reads the file and fails if the game can send a source word that its line lacks.
 - **Read it:** `select day, sum(n) filter (where kind = 'new') as new_browsers, sum(n) filter (where kind = 'back') as back_visits from play_counts where kind in ('new', 'back') and detail = 'wish' group by day order by day desc;`
   Visits by the link before the game sends the word can't be told from `direct` or `link`.

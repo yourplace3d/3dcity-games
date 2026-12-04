@@ -1372,6 +1372,9 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   bottom of the main menu (detail `start`, counted as `other` until the server knows it). All
   stay hidden until `INVITE` holds a real invite; nothing on the first screen, nothing in a baked build.
   A click is counted as `discord` with the chapter or `menu`, once a browser for each place.
+  Since 4 December 2026 (owner, PR #84): the card keeps away from the first home: with a home, after a minute
+  of play since the last card closed; without one, three minutes into the visit. Shorter text, 14 s on screen.
+  The first home's card says the online save as a one-line tip. Story lines can be tapped on touch screens too.
 - **Discord: not yet (owner, 17 November 2026).** An empty server puts the first people off and needs
   looking after. The owner reserves a server and its name now, with no link in the game. Open it, and add
   an invite button to the menu (a plain link, nothing counted), once a handful of players come back daily

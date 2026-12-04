@@ -117,7 +117,14 @@ type Queued = { who: Who; text: string; heading?: string; again?: boolean; from?
 const DISPUTE_AFTER_S = 16;
 /** seconds into a visit before the Discord's card, and how long it shows */
 const DISCORD_AFTER_S = 12;
-const DISCORD_CARD_S = 20;
+const DISCORD_CARD_S = 14;
+/**
+ * The Discord's card keeps away from the first home (the owner, 4 December 2026: the card, the first home and
+ * "save your game online" came too close together). With a home: a minute of play after the last card closed.
+ * Without one: three minutes into the visit, so a player who does not buy yet still gets it.
+ */
+const DISCORD_CALM_S = 60;
+const DISCORD_NO_HOME_S = 180;
 /** seconds into a visit before a person's scene is offered: after the day's chapter has had its turn */
 const SCENE_AFTER_S = 30;
 
@@ -131,6 +138,8 @@ export class StoryUi {
   private everyT = 0;
   /** seconds played on this visit while nothing covered the game */
   private playedS = 0;
+  /** seconds of play since something last covered the game (a card, the menu) */
+  private calmS = 0;
   /** the open chapter has been said on this visit */
   private visitSaid = false;
   /** homes the player had at the last look, to see the first one bought */
@@ -395,6 +404,7 @@ export class StoryUi {
     if (this.host.quiet()) return;
     const covered = this.host.blocked();
     if (!covered) this.playedS += dt;
+    this.calmS = covered ? 0 : this.calmS + dt;
     this.everyT -= dt;
     if (this.everyT <= 0) {
       this.everyT = 0.5;
@@ -412,9 +422,15 @@ export class StoryUi {
       if (h && !h.dispute()) h.startDispute();
     }
     // the Discord's card, once, after its chapter: when nothing else is said, and before any scene's card
-    if (next < 0 && this.visitSaid && this.playedS >= DISCORD_AFTER_S && performance.now() - this.shownAt > LINE_S * 1000 && cardDue((n) => this.done(n), loadSeen())) this.inviteDiscord();
+    if (next < 0 && this.visitSaid && this.playedS >= DISCORD_AFTER_S && this.discordCalm() && performance.now() - this.shownAt > LINE_S * 1000 && cardDue((n) => this.done(n), loadSeen())) this.inviteDiscord();
     // the pump's scene: a car to find, once the day's chapter has had its turn (and not as the tenants' card opens)
     if (next < 0 && !this.host.blocked() && this.visitSaid && this.playedS >= SCENE_AFTER_S && performance.now() - this.shownAt > LINE_S * 1000) this.offerFind();
+  }
+
+  /** Whether the Discord's card can come now: well after the first home's card, or late on a visit without a home. */
+  private discordCalm(): boolean {
+    const owns = (this.host.homes()?.mine()?.homes.length ?? 0) > 0;
+    return owns ? this.calmS >= DISCORD_CALM_S : this.playedS >= DISCORD_NO_HOME_S;
   }
 
   /** The Discord's card (`discord.ts`): small, over the game, and it waits for nobody. */

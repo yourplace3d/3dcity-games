@@ -484,6 +484,7 @@ body.touch #btn-estate svg { width: 36px; height: 36px; }
 /* a line over the game that does something when clicked: not on touch screens, where it lies over the steering pad */
 .toast.tap { pointer-events: auto; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(95, 208, 138, 0.5); text-underline-offset: 3px; }
 body.touch .toast.tap { pointer-events: none; text-decoration: none; }
+body.touch .toast.msg.tap { pointer-events: auto; }
 .town-head { display: grid; gap: 1px; margin-bottom: 6px; }
 .town-head b { font-size: 17px; }
 .town.plate .town-head b { color: var(--yellow); }

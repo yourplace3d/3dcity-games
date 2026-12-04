@@ -474,8 +474,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       story = new StoryUi({
         game,
         homes: () => homes,
-        // on a touch screen the lines take no taps, and the house button keeps leading to the real estate
-        show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
+        // a tap on a line opens the Story tab, where it can be read again: on a touch screen too (the owner,
+        // 4 December 2026: a first message went by too fast to read); the house button still leads to the real estate
+        show: (el, ms, tap) => showEl(el, ms, tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
         blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,

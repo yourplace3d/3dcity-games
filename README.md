@@ -191,13 +191,13 @@ the streets, buildings, water and hills come from the same map squares as
   we're a full house". Whoever opens the link (`?p=…`) starts at that home and fetches the same food, against
   the time in it, and can send their time back. Nothing is paid for sending, and party links are not
   counted (`src/game/party.ts`, `src/partyUi.ts`, kept as `3da-party`).
-- **Birthday invitations** (`src/game/invite.ts`, `src/inviteUi.ts`). A link such as
+- **Birthday wishes** (`src/game/invite.ts`, `src/inviteUi.ts`). Sent to the one whose birthday it is: a link such as
   `…/3da/?bday=Mia&from=Sam#53.55030,9.99350` (or `#Jungfernstieg 1, Hamburg`, looked up like a search)
-  starts at that address with a card: "Sam invites you! It's Mia's birthday… the pizza is still missing."
-  Fetch the pizza from a restaurant near it and bring it back to the door before it gets cold; while it is
+  starts at that address with a card: "Sam wishes you a happy birthday, Mia! Your guests are here, and the pizza
+  is still missing." Fetch the pizza from a restaurant near it and bring it back to your own party before it gets cold; while it is
   on, the car radio plays Happy Birthday, made by the game's own synthesizer (`Sound.song`; the tune is in the
-  public domain). Such a link is made without code: the game's address with `?invite=birthday` (or the
-  German `?einladen=geburtstag`) shows a card for the name, who invites, and the address. Nothing is paid; only how many are made, opened and finished is counted.
+  public domain). Such a link is made without code: the game's address with `?wish=birthday` (the older
+  `?invite=birthday` and `?einladen=geburtstag` too) shows a card for the name, who wishes, and the address. Nothing is paid; only how many are made, opened and finished is counted.
   The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, made with a card
   of its own at `?invite=party`): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
   and brings them to the party; the card at the end says what is planned. With `bring=Kartoffelsalat` (the card's "What should they

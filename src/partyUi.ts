@@ -294,7 +294,7 @@ export class PartyUi {
     const p: Playing = {
       key: null,
       where: party ? T.partyInviteWhere(inv.from) : T.inviteWhere(inv.name),
-      whose: host ? `${host}’s` : 'the',
+      whose: party ? (host ? `${host}’s` : 'the') : 'your',
       host,
       kind: '',
       occasion: party ? 0 : BIRTHDAY,
@@ -306,10 +306,10 @@ export class PartyUi {
       sent: null,
       invite: inv,
     };
-    const lane = laneWords(door.walk, door.corner, host ? 'their' : 'the');
+    const lane = laneWords(door.walk, door.corner, party ? (host ? 'their' : 'the') : 'your');
     countPlay('invite', `${inv.kind}-opened`);
     if (party) this.host.card(T.partyInviteTitle(inv.from), T.partyInviteText(inv.from, inv.plan, spot.food === 'shop', !!spot.invented, lane.card, inv.bring ?? ''), T.letsGo, '', () => this.begin(p), T.invitation);
-    else this.host.card(T.inviteTitle(inv.name), T.inviteText(inv.name, inv.from, !!spot.invented, lane.card), T.letsGo, '', () => this.begin(p), T.invitation);
+    else this.host.card(T.inviteTitle(inv.name), T.inviteText(inv.name, inv.from, !!spot.invented, lane.card), T.letsGo, '', () => this.begin(p), T.birthdayWish);
     return true;
   }
 

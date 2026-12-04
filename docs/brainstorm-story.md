@@ -1898,11 +1898,13 @@ the round car's mission opening at a home, the next gem on the home's panel and 
 the counts; 2. the car jobs' line with the wedding car and tomorrow's job shown; 3. rubble, bin day, the time
 trial; 4. car jobs given to staff, once #76 is in. Told: the session "3DA: what brings players back", asked
 to pass the ten missions coming round on to the story's session (#77), whose id this session does not have;
-a message to #76's session by the id in its pull request could not be delivered.
+a message to #76's session by the id in its pull request could not be delivered. **Later the same day:** that session's message to the story's session could not be delivered either, so the
+story's session has not been told that the ten missions are to come round again; the owner is given a text
+to put into that thread themselves. A count of the first home per browser would belong with the counts.
 
 **Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
 to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
-counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,
+counts (those who come back are nearly all home owners; 22 of 201 new browsers finished chapter 3, a first flat bought and repaired (corrected by that session later: how many bought a first flat is not counted per browser); garages,
 gems and car jobs are not counted). Proposed back, nothing decided: the wedding car and rubble before bin day
 and the time trial; home jobs paid at the home; counts for garages, gems, car jobs and driving levels (a
 migration, the owner's yes); the next gem shown on the home's panel; one parking space at the first home, as

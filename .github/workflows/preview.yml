@@ -40,6 +40,7 @@ jobs:
         if: github.event.action != 'closed'
         env:
           VITE_PREVIEW: pr-${{ github.event.pull_request.number }}
+          VITE_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: npm run build
 
       - name: Say what to publish

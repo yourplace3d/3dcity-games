@@ -23,7 +23,11 @@ const STORE = '3da-party';
 const E5 = 1e5;
 
 /** What the evening is: one is picked for each party, and the link carries it. */
-export const OCCASIONS = ['party', 'games night', 'film night', 'birthday party'] as const;
+export const OCCASIONS = ['party', 'games night', 'film night', 'birthday party', 'housewarming'] as const;
+/** the occasions a party at a home is picked from at random: not the housewarming, which is the story's (chapter 6) */
+export const RANDOM_OCCASIONS = 4;
+/** the story's housewarming party (chapter 6) */
+export const HOUSEWARMING = OCCASIONS.indexOf('housewarming');
 /** home points a party pays, once a day */
 export const PARTY_POINTS = 2;
 /** how far by road from the door the food place may be (m); the one nearest `PARTY_AIM` within is picked */

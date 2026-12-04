@@ -4,6 +4,23 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The developer console: "Send to Claude" repaired (4 December 2026, evening)
+
+- **The picture came out black** on the owner's Mac (Safari, DuckDuckGo). The renderer keeps no drawing buffer
+  between frames, and the console read the canvas a frame later, after it had been cleared; with a card up the
+  game is held and draws nothing. Now `Game.snapshot()` draws the view and copies it in the same moment.
+- **The picture shows what the player sees:** the 3D view, then each line, card and button on screen as a dark
+  box with its words, and the minimap as it is (`drawOver` in `src/devConsole.ts`, no library). The console
+  itself is left out.
+- **The report (version 2):** `"picture": "ok" | "black" | "none"`, so a black picture shows in the report;
+  `"version"`, the commit built from (`__COMMIT__`, `vite.config.ts`; a preview is told its own commit in
+  `preview.yml`); Record's points as `camera: { start, end }`, left out when none is set. Old reports with
+  `shots` still load, and their camera points now come along to Record.
+- **"Failed to start the audio device"** in `problems`: Safari refusing the sound before a tap. The refusal is
+  now caught (`src/sound.ts`), and the next tap or key tries again.
+- Tried in Chromium on the stand-in map with the first home's card up (`tools/report-test.mjs`). WebKit is not
+  installed in the cloud session, so **not yet tried in Safari**.
+
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
 The same session, after the note below. The numbers are the owner's: internal, not for anything public.
@@ -1372,6 +1389,9 @@ called `3DA` on the desktop (`~/Desktop/3DA`) and were too large to send to the 
   bottom of the main menu (detail `start`, counted as `other` until the server knows it). All
   stay hidden until `INVITE` holds a real invite; nothing on the first screen, nothing in a baked build.
   A click is counted as `discord` with the chapter or `menu`, once a browser for each place.
+  Since 4 December 2026 (owner, PR #84): the card keeps away from the first home: with a home, after a minute
+  of play since the last card closed; without one, three minutes into the visit. Shorter text, 14 s on screen.
+  The first home's card says the online save as a one-line tip. Story lines can be tapped on touch screens too.
 - **Discord: not yet (owner, 17 November 2026).** An empty server puts the first people off and needs
   looking after. The owner reserves a server and its name now, with no link in the game. Open it, and add
   an invite button to the menu (a plain link, nothing counted), once a handful of players come back daily

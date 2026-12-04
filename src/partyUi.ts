@@ -11,7 +11,7 @@ import { linkHome } from './challenge';
 import { homeKey } from './game/events';
 import type { Game } from './game/game';
 import { dayOf, type Home } from './game/homes';
-import { loadParties, narrowWalk, OCCASIONS, packParty, PARTY_MIN, PARTY_POINTS, pickFood, pointsDue, storeParties, WALK_MAX, type FoodSpot, type SentParty } from './game/party';
+import { HOUSEWARMING, loadParties, narrowWalk, OCCASIONS, packParty, RANDOM_OCCASIONS, PARTY_MIN, PARTY_POINTS, pickFood, pointsDue, storeParties, WALK_MAX, type FoodSpot, type SentParty } from './game/party';
 import type { Invite } from './game/invite';
 import type { FoodKind } from './game/services';
 import { RING_CLEAR_M, ringAlong, serviceIcon } from './game/services';
@@ -69,6 +69,8 @@ export interface PartyHost {
   started?: () => void;
   /** an invitation's end card closed: on into the game as usual, with a run of three */
   playRuns?: () => void;
+  /** the story's housewarming (chapter 6) is the chapter open now: a party at a home is that one */
+  housewarming?: () => boolean;
 }
 
 /** Where the food goes at a home: the door or the corner, the walk up a narrow lane, and whether the whole way could be seen. */
@@ -206,7 +208,8 @@ export class PartyUi {
       return;
     }
     const { door, spot } = plan;
-    const occ = Math.floor(Math.random() * OCCASIONS.length);
+    const story = !!this.host.housewarming?.();
+    const occ = story ? HOUSEWARMING : Math.floor(Math.random() * RANDOM_OCCASIONS);
     const due = pointsDue(this.store, this.today());
     const pays = this.pays();
     const best = this.store.best[key];
@@ -218,7 +221,7 @@ export class PartyUi {
     const it = spot;
     this.host.card(
       T.partyAtHome(occ, home.kind),
-      T.partyOffer(spot.food === 'shop', !!spot.invented, lane.card, pays, PARTY_POINTS, !!due, best ? clockText(best) : null, run),
+      T.partyOffer(spot.food === 'shop', !!spot.invented, lane.card, pays, PARTY_POINTS, !!due, best ? clockText(best) : null, run, story),
       T.letsGo,
       T.notNow,
       (yes) => {

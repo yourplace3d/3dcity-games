@@ -22,6 +22,7 @@ import { homeKey } from './game/events';
 import { CITY_LIST } from './places';
 import { CLOUD_KEYS, DEV_APPLY, gameKey } from './devEarly';
 import { previewName } from './preview';
+import { cameraIn, cameraOf, isBlack, wrapLines, type PictureState } from './devReport';
 import { drivingLevel, loadSkill } from './game/skill';
 
 const STATES = 'dev-console-states';
@@ -37,6 +38,8 @@ interface Saved {
   place: string;
   keys: Record<string, string>;
   when: string;
+  /** Record's camera points, from a report read back in */
+  camera?: { start: Shot | null; end: Shot | null };
 }
 
 interface After {
@@ -262,36 +265,124 @@ function listen(): void {
 
 interface Report {
   kind: '3da-dev-report';
-  v: 1;
+  /** 2 since 4 December 2026: `camera` for Record's points (was `shots`), `picture` and `version` */
+  v: 2;
   when: string;
   note: string;
   build: string;
+  /** the commit the game was built from */
+  version: string;
   address: string;
   place: string;
   device: { agent: string; width: number; height: number; ratio: number; touch: boolean };
   now: Record<string, unknown>;
   keys: Record<string, string>;
-  shots: { a: Shot | null; b: Shot | null };
+  /** Record's camera points: left out when none is set */
+  camera?: { start: Shot | null; end: Shot | null };
+  /** how the picture came out: `black` says the 3D view could not be read */
+  picture: PictureState;
   problems: string[];
 }
 
-/** The picture of the 3D view as it was last drawn (the buttons over it are not in it), as a JPEG. */
-function picture(): Promise<Blob | null> {
-  const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
-  if (!canvas || !game()?.world) return Promise.resolve(null);
-  // in the frame after the game's own drawing, while what it drew is still there
-  return new Promise((done) => requestAnimationFrame(() => canvas.toBlob((b) => done(b), 'image/jpeg', 0.85)));
+/** The cards, lines and buttons on screen, as the player sees them: not the 3D view, not the console. */
+function onScreen(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('body > *:not(#dev-root):not(#stage)')].filter(
+    (e) => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none',
+  );
 }
 
-function report(note: string): Report {
+/**
+ * The boxes to draw over the picture: each element on screen, or where one covers most of the screen (a card's
+ * dark backdrop, the HUD's frame), the boxes inside it, a few levels down.
+ */
+function boxesOf(list: HTMLElement[], depth = 0): HTMLElement[] {
+  const screen = innerWidth * innerHeight;
+  const out: HTMLElement[] = [];
+  for (const e of list) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || getComputedStyle(e).visibility === 'hidden' || Number(getComputedStyle(e).opacity) < 0.05) continue;
+    if (r.width * r.height > screen * 0.5 && depth < 3) {
+      out.push(...boxesOf([...e.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.hidden), depth + 1));
+    } else out.push(e);
+  }
+  return out;
+}
+
+/** Each box drawn as a dark rounded box with its words, where it is on screen. */
+function drawOver(ctx: CanvasRenderingContext2D, k: number): void {
+  // a card over the game darkens it, as on screen
+  if (onScreen().some((e) => e.classList.contains('over'))) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  }
+  for (const e of boxesOf(onScreen())) {
+    const r = e.getBoundingClientRect();
+    const [x, y, w, h] = [r.left * k, r.top * k, r.width * k, r.height * k];
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, Math.min(12 * k, h / 2));
+    ctx.fillStyle = 'rgba(28, 32, 40, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = k;
+    ctx.stroke();
+    ctx.clip();
+    const size = Math.max(10, Math.min(20, parseFloat(getComputedStyle(e).fontSize) || 14)) * k;
+    ctx.font = `${size}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = '#eef';
+    ctx.textBaseline = 'top';
+    const pad = Math.min(10 * k, w / 6);
+    const lines = wrapLines(e.innerText || '', w - pad * 2, (t) => ctx.measureText(t).width, Math.max(1, Math.floor((h - pad) / (size * 1.25))));
+    lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + i * size * 1.25));
+    // a drawn picture inside it (the minimap) as it is
+    for (const c of e instanceof HTMLCanvasElement ? [e] : [...e.querySelectorAll('canvas')]) {
+      const cr = c.getBoundingClientRect();
+      try {
+        if (cr.width > 0 && cr.height > 0) ctx.drawImage(c, cr.left * k, cr.top * k, cr.width * k, cr.height * k);
+      } catch {
+        /* a canvas that can't be read: its box stays */
+      }
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * The picture of the game as the player sees it, as a JPEG: the 3D view drawn afresh (`Game.snapshot`), and over
+ * it the HUD, lines, cards and buttons on screen, each as a box with its words. `black`: the 3D view came out
+ * black, so the report says so.
+ */
+async function picture(): Promise<{ blob: Blob | null; state: PictureState }> {
+  const g = game();
+  if (!g?.world) return { blob: null, state: 'none' };
+  const k = Math.min(devicePixelRatio || 1, 2);
+  const out = g.snapshot(innerWidth * k, innerHeight * k);
+  const ctx = out?.getContext('2d');
+  if (!out || !ctx) return { blob: null, state: 'none' };
+  // the black check on a small copy: reading back the whole picture is slow on an iPad, and the share sheet
+  // must open soon after the tap
+  const small = document.createElement('canvas');
+  small.width = 48;
+  small.height = 36;
+  const sc = small.getContext('2d');
+  sc?.drawImage(out, 0, 0, small.width, small.height);
+  const black = !sc || isBlack(sc.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
+  drawOver(ctx, k);
+  const blob = await new Promise<Blob | null>((done) => out.toBlob((b) => done(b), 'image/jpeg', 0.85));
+  return { blob, state: !blob ? 'none' : black ? 'black' : 'ok' };
+}
+
+function report(note: string, pic: PictureState): Report {
   const g = game();
   const [x, y] = g?.world ? g.pos() : [0, 0];
+  const camera = cameraOf(rec.a, rec.b);
   return {
     kind: '3da-dev-report',
-    v: 1,
+    v: 2,
     when: new Date().toISOString(),
     note,
     build: previewName() || 'live',
+    version: __COMMIT__,
     address: location.href,
     place: hereNow(),
     device: { agent: navigator.userAgent, width: innerWidth, height: innerHeight, ratio: devicePixelRatio, touch: document.body.classList.contains('touch') },
@@ -306,14 +397,15 @@ function report(note: string): Report {
           job: g.job ? String((g.job as { kind?: string }).kind ?? 'yes') : null,
           runOver: g.run.over,
           // the lines and cards on screen, as the player reads them
-          showing: [...document.querySelectorAll<HTMLElement>('body > *:not(#dev-root):not(#stage)')]
-            .filter((e) => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && e.innerText.trim())
+          showing: onScreen()
+            .filter((e) => e.innerText.trim())
             .map((e) => `${e.id ? `#${e.id}: ` : ''}${e.innerText.replace(/\s+/g, ' ').trim().slice(0, 300)}`)
             .slice(0, 12),
         }
       : { screen: document.body.dataset.screen },
     keys: gameKeys(false),
-    shots: { a: rec.a, b: rec.b },
+    ...(camera ? { camera } : {}),
+    picture: pic,
     problems: [...problems],
   };
 }
@@ -322,9 +414,10 @@ function report(note: string): Report {
 async function sendReport(note: string): Promise<void> {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
   const name = `3da-report-${stamp}`;
-  const files = [new File([JSON.stringify(report(note), null, 1)], `${name}.json`, { type: 'application/json' })];
+  // the picture first: the report says how it came out
   const pic = await picture();
-  if (pic) files.push(new File([pic], `${name}.jpg`, { type: 'image/jpeg' }));
+  const files = [new File([JSON.stringify(report(note, pic.state), null, 1)], `${name}.json`, { type: 'application/json' })];
+  if (pic.blob) files.push(new File([pic.blob], `${name}.jpg`, { type: 'image/jpeg' }));
   if (navigator.canShare?.({ files })) {
     try {
       await navigator.share({ files, title: name, text: note || 'A report from the developer console' });
@@ -348,9 +441,12 @@ function reportSaid(text: string): void {
 }
 
 /** A report read back in: its game and place become a state that can be loaded. */
-function fromReport(r: Partial<Report>): Saved | null {
+function fromReport(r: Partial<Report> & { shots?: { a?: Shot | null; b?: Shot | null } }): Saved | null {
   if (r?.kind !== '3da-dev-report' || !r.keys || typeof r.place !== 'string') return null;
-  return { name: `Report ${r.when?.slice(0, 16).replace('T', ' ') ?? ''}${r.note ? `: ${r.note.slice(0, 40)}` : ''}`, place: r.place, keys: r.keys, when: r.when ?? new Date().toISOString() };
+  // Record's points: `camera` now, `shots` in reports before version 2
+  const cam = cameraIn(r);
+  const camera = cameraOf(cam.start, cam.end);
+  return { name: `Report ${r.when?.slice(0, 16).replace('T', ' ') ?? ''}${r.note ? `: ${r.note.slice(0, 40)}` : ''}`, place: r.place, keys: r.keys, when: r.when ?? new Date().toISOString(), ...(camera ? { camera } : {}) };
 }
 
 // ------------------------------------------------------------------ recording
@@ -561,7 +657,11 @@ function statesTab(): void {
   const states = savedStates();
   if (!states.length) panel.append(el('div', { className: 'dev-hint', textContent: 'None yet. A saved state keeps the whole game and where you stand.' }));
   for (const s of states) {
-    panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: s.name }), el('small', { textContent: `${new Date(s.when).toLocaleString()} · ${s.place}` }), el('div', { className: 'dev-acts' }, btn('Load', () => restart(s.place, s.keys)), btn('✕', () => {
+    panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: s.name }), el('small', { textContent: `${new Date(s.when).toLocaleString()} · ${s.place}` }), el('div', { className: 'dev-acts' }, btn('Load', () => {
+      // a report's camera points come along to Record
+      if (s.camera) localStorage.setItem(SHOTS, JSON.stringify({ a: s.camera.start, b: s.camera.end, place: `#${s.place.replace(/ /g, '_')}` }));
+      restart(s.place, s.keys);
+    }), btn('✕', () => {
       storeStates(savedStates().filter((x) => x.name !== s.name));
       refresh();
     }, { title: 'Delete' }))));
@@ -613,7 +713,7 @@ function fileInput(): HTMLInputElement {
 function sendTab(): void {
   panel.append(
     el('h3', { textContent: 'Send to Claude' }),
-    el('div', { className: 'dev-hint', textContent: 'Packs the game as it is now (everything saved, where you stand, what is on screen, any errors) and a picture of the map view into two files. On the iPad the share sheet opens: pick Claude, or save to Files and attach them in the project thread. Claude can load the same state and see what you see. Nothing is sent anywhere by itself.' }),
+    el('div', { className: 'dev-hint', textContent: 'Packs the game as it is now (everything saved, where you stand, what is on screen, any errors) and a picture of what you see (the 3D view, with the cards and lines drawn over it as boxes) into two files. On the iPad the share sheet opens: pick Claude, or save to Files and attach them in the project thread. Claude can load the same state and see what you see. Nothing is sent anywhere by itself.' }),
   );
   const box = el('textarea', { placeholder: 'What happened, or what should change? (optional)' });
   box.value = draft;

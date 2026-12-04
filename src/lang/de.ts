@@ -45,7 +45,7 @@ const POSS: Record<Kind, Record<Case, string>> = {
   building: { nom: 'dein Gebäude', acc: 'dein Gebäude', dat: 'deinem Gebäude', gen: 'deines Gebäudes' },
 };
 /** was eine Party ist, nach ihrer Nummer im Link; `m`: männlich (der Spieleabend) */
-const OCC = [{ w: 'Party', m: false }, { w: 'Spieleabend', m: true }, { w: 'Filmabend', m: true }, { w: 'Geburtstagsparty', m: false }];
+const OCC = [{ w: 'Party', m: false }, { w: 'Spieleabend', m: true }, { w: 'Filmabend', m: true }, { w: 'Geburtstagsparty', m: false }, { w: 'Einweihungsparty', m: false }];
 /** "Lenas", "Jonas’" */
 const genitive = (name: string) => (/[sßxz]$/i.test(name) ? `${name}’` : `${name}s`);
 /** " in der Lindenstraße", " am Kaiserdamm", else the street's own name in brackets, which needs no article */
@@ -212,7 +212,7 @@ export const de: Texts = {
     `Es gehört dir: ${what}. Aber die Farbe an den Wänden ist abgenutzt, und bis zur Renovierung bringt es keine Miete: danach ${rent} an jedem Tag, an dem du wieder spielst. Halt Ausschau nach Tankstellen, Feuerwachen und der Polizei: Ihre Ringe blinken jetzt grün, und jeder ihrer Aufträge bringt die Renovierung voran.`,
   firstHomeRent: (what, rent) => `Es gehört dir: ${what}. Es bringt ${rent} Miete an jedem Tag, an dem du wieder spielst.`,
   firstHomeSaved: (name) => `Dein Spiel ist online als ${name} gespeichert, und dein Zuhause mit dazu.`,
-  firstHomeCanSave: 'Ab jetzt kannst du dein Spiel online speichern: Gib ihm einen Namen und spiel auf einem anderen Gerät weiter. Dein Zuhause bleibt deins.',
+  firstHomeCanSave: 'Tipp: Du kannst dein Spiel jetzt auch online speichern und auf einem anderen Gerät weiterspielen.',
   goOn: 'Weiter',
   later: 'Später',
   linkCityFailed: 'Die Stadt in diesem Link hat nicht geladen. Öffne den Link gleich noch einmal.',
@@ -261,6 +261,7 @@ export const de: Texts = {
   runBeat: (name) => `Du hast ${name || 'die geschickte Runde'} geschlagen`,
   runBehind: (them) => `${them} bleibt vorn`,
   runLine: (legs, time, place) => `${cap(deliveries(legs))} in ${time} · ${place}`,
+  runCash: (cash) => `davon ${cash} bar`,
   runRival: (them, score, time) => `${them}: ${score} in ${time}`,
   runSendBack: (name) => `Deine Runde an ${name || 'sie'} zurückschicken`,
   runNote: (legs) => `Erstellt einen Link zum Verschicken: die gleichen ${deliveries(legs)}, mit deiner Punktzahl als Vorgabe.`,
@@ -390,7 +391,7 @@ export const de: Texts = {
   cloudSureNote: 'Das Spiel auf diesem Gerät bleibt. Die Online-Kopie wird gelöscht.',
   cloudDeleted: 'Die Online-Kopie ist gelöscht.',
   discordName: '3DA auf Discord',
-  discordCard: 'Hängst du in einem Kapitel fest oder hast einen Fehler gefunden? Ein kleiner Discord für Hilfe zur Geschichte und für das, was du ändern würdest.',
+  discordCard: 'Irgendwo festgehangen oder einen Fehler gefunden? Sag es uns auf Discord.',
   discordJoin: 'Dem Discord beitreten',
   discordLineBefore: 'Hilfe zur Geschichte, Fehler, Ideen: ',
   discordLineAfter: ' (öffnet einen neuen Tab).',
@@ -510,6 +511,7 @@ export const de: Texts = {
   bank: 'Bank',
   bankPanel: (saved, place) => `Du hast hier ${saved}. Geld auf der Bank ist sicher vor Strafen und bezahlt Immobilien in ${place}.`,
   payIn: (amount) => `${amount} einzahlen`,
+  nothingToPayIn: 'Kein Bargeld zum Einzahlen',
   btnOpens: (text, after) => `${text}: möglich ${after}`,
   btnTooBig: (text) => `${text}: noch zu groß`,
   btnAfter: (text, price, wait) => `${text}  ${price}: nach ${de.moreDeliveries(wait)}`,
@@ -580,9 +582,9 @@ export const de: Texts = {
   partyPause: (shop, occ, host) => `Du holst ${shop ? 'die Getränke und Snacks' : 'die Pizza'} für ${de.partyOf(occ, host, 'acc')}.`,
   partyNoRoute: 'Von hier führt keine Straße zu einem Ort mit Essen: Versuch eine andere deiner Immobilien.',
   partyAtHome: (occ, kind) => `${(OCC[occ] ?? OCC[0]).w} in ${POSS[kind].dat}`,
-  partyOffer: (shop, invented, lane, pays, max, due, best, run) =>
+  partyOffer: (shop, invented, lane, pays, max, due, best, run, story = false) =>
     `Heute Abend kommen Freunde, und keiner hat ans Essen gedacht. Hol ${shop ? 'die Getränke und Snacks' : 'die Pizza'} aus ${shop ? 'dem Supermarkt' : 'dem Restaurant'}${invented ? ' um die Ecke' : ''}: das pinke Schild, der Pfeil zeigt den Weg. Dann bring sie zu deiner Tür, bevor ${shop ? 'die Getränke warm werden' : 'sie kalt wird'}: Die Uhr läuft ab dem Abholen.${lane}` +
-    (pays === max ? ` Eine Party bringt ${max} Wohnpunkte, einmal am Tag.` : pays ? ` Heute bringt sie ${pays} ${pays === 1 ? 'Wohnpunkt' : 'Wohnpunkte'}: Deine Punkte sind fast voll.` : due ? ' Deine Wohnpunkte sind voll, diese hier ist also zum Spaß: Gib welche für eine Immobilie aus, dann bringt eine Party wieder Punkte.' : ` Die ${max} Partypunkte von heute hast du schon: Diese hier ist zum Spaß.`) +
+    (pays === max ? ` Eine Party bringt ${max} Wohnpunkte, einmal am Tag.` : pays ? ` Heute bringt sie ${pays} ${pays === 1 ? 'Wohnpunkt' : 'Wohnpunkte'}: Deine Punkte sind fast voll.` : story ? ' Deine Freunde wollen endlich dein neues Zuhause sehen.' : due ? ' Deine Wohnpunkte sind voll, diese hier ist also zum Spaß: Gib welche für eine Immobilie aus, dann bringt eine Party wieder Punkte.' : ` Die ${max} Partypunkte von heute hast du schon: Diese hier ist zum Spaß.`) +
     (best ? ` Deine Bestzeit: ${best} vom Abholen bis zur Tür.` : '') +
     (run ? ' Die Runde, die du gerade fährst, endet hier.' : ''),
   partyFriendTitle: (occ, host) => cap(de.partyOf(occ, host)),
@@ -740,6 +742,7 @@ export const de: Texts = {
   goal10Buy: 'Die Garage, zu der du das Auto gebracht hast, steht zum Verkauf: Kauf sie und stell ein Auto dort ab. Es gehört dann dir.',
   goal10Park: 'Stell ein Auto in deiner Garage ab: Halt in einem beliebigen Auto neben ihr, dann gehört es dir.',
   wayGarage: 'Der Pfeil zeigt den Weg zur Garage.',
+  findAfterThis: 'Bring erst zu Ende, was du gerade machst: Dann frag hier noch mal, und die Tankstelle erzählt dir von dem Auto.',
   noGarage: 'Keine Garage in diesem Stadtteil: Fahr weiter oder versuch es in einem anderen Stadtteil.',
   goalLater: 'Kommt in einem späteren Update.',
   hello: {

@@ -1854,6 +1854,21 @@ the next day played, nothing lost by staying away. And something is wanted that 
 the code today the chapters do not come round by themselves** (a chapter can be picked and played again on
 the Story tab; only the car search returns, every five days): that is the story's, not this branch's.
 
+**The teaser, and the staff** (the owner, 4 December). Put to the owner: two teasers, tomorrow's car job
+shown when the day's is done, and the next gem shown on a home's panel and in the rent's message. The owner:
+"Both sound good. The recurring missions we will let the other session know as soon as we are done here with
+planing. Again this is what i wanted you to research other typical feemimum games style like. We can t forget
+about the staff as well. I thought when recurring jos come into play from housekeeping etc. you can hand
+those over to the staff but the ten main missions stay yours to play always along with managing the staff and
+the car missions can be both assigned to certain staff and always played by self. Wdys?"
+
+**Read as:** both teasers, decided. The story's session is told of the ten missions coming round only once
+the planning here is done. Three kinds of work: the ten main missions, always the player's own; recurring
+jobs of the homes (housekeeping and the like), which can be handed to staff; the car jobs, which can be given
+to a member of staff or played oneself. Staff is pull request #76 (another session's: a tenant drives a route
+the player has driven once, for the route's pay less a 40 % wage, $600 a day at most; the garage's fee is
+taken out there for now).
+
 **Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
 to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
 counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,

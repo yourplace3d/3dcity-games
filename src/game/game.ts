@@ -158,7 +158,7 @@ export interface Job {
    * the same job, so that nothing else begins before the car is parked (the owner, 3 December: "only one
    * mission at a time").
    */
-  gem?: { what: 'near' | 'stops' | 'clock'; need: number; got: number; home?: LngLat; back?: boolean };
+  gem?: { what: 'near' | 'stops' | 'clock'; need: number; got: number; home?: LngLat; back?: boolean; /** `home` is a home of the player's, not their garage */ door?: boolean };
 }
 
 /**
@@ -202,7 +202,7 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean; door?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
@@ -454,6 +454,16 @@ export class Game {
   private readonly visitMesh = markerMesh(RING.home);
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
+  /** the car to start beside, where it is not a plain one: the player's own (`myCar.ts`), set before `start` */
+  startMake: { kind: 'sedan' | 'sport' | 'van' | 'police' | 'bus'; colour?: string; top?: number; acc?: number; dent?: number; len?: number; look?: CarLook } | null = null;
+  /** The car the visit began beside, while it stands in the world. */
+  get beganBeside(): Car | null {
+    return this.startCar && !this.startCar.gone ? this.startCar : null;
+  }
+  /** Whether this car is going down in water with the player in it. */
+  sinks(c: Car): boolean {
+    return this.sinking?.car === c;
+  }
   private readonly startMesh = markerMesh('#ffd400');
   markStart = false;
   /** seconds left inside a door (`goInside`): you and the door's ring are out of sight, and stand still */
@@ -780,7 +790,9 @@ export class Game {
     const line = world.roads.lines[place.line];
     const [cx, cy] = world.roads.lanePoint(place, line.w / 2 + 1);
     const [hx, hy] = world.roads.heading(place);
-    const car = this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
+    // the player's own car, where they have one (`myCar.ts`): else a plain car, as on a first visit
+    const own = this.startMake;
+    const car = own ? this.place(own.kind, cx, cy, Math.atan2(hy, hx), own) : this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
     car.driver = 'none';
     this.startCar = car;
     const [px, py] = this.standBeside(place);
@@ -2991,7 +3003,7 @@ export class Game {
     far: number,
     pay: number,
     /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
-    task?: { what: 'near' | 'stops' | 'clock'; n: number; /** the player's garage, where the car won is brought */ home?: LngLat },
+    task?: { what: 'near' | 'stops' | 'clock'; n: number; /** the player's garage, where the car won is brought; with `door`, a home of theirs */ home?: LngLat; door?: boolean },
   ): Car | null {
     if (this.job || this.party || this.find) return null;
     const ring = this.careRing(stand.x, stand.y, near, far);
@@ -3002,7 +3014,7 @@ export class Game {
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;
-    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0, ...(task.home ? { home: task.home } : {}) } } : {}) };
+    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0, ...(task.home ? { home: task.home } : {}), ...(task.door ? { door: true } : {}) } } : {}) };
     if (task?.what === 'clock') {
       // the clock goes by the way by road, at the pace the mission asks
       this.job.left = gemClock(metres, task.n);
@@ -3073,7 +3085,7 @@ export class Game {
     if (c.speed >= HAND_SPEED) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(j.gem?.back ? T.gemSlowHome : j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
+        this.onToast(j.gem?.back ? (j.gem.door ? T.gemSlowDoor : T.gemSlowHome) : j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
       }
       return;
     }

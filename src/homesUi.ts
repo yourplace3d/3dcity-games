@@ -151,6 +151,12 @@ export interface HomesHost {
   blocked?: () => boolean;
   /** the player has stopped beside a garage (`garageUi.ts`): the panel is the garage's meanwhile */
   garage?: () => boolean;
+  /**
+   * the hidden gems at a home of the player's (`garageUi.ts`): `tag`, what its part of the panel shows, so the
+   * panel is drawn again when that changes; `draw`, that part, for the home at (x, y); `line`, a sentence on
+   * the next gem for the rent's message, '' where there is nothing to say
+   */
+  gems?: { tag: () => string; draw: (panel: HTMLElement, at: { x: number; y: number }) => void; line: () => string };
   /** parties at the homes (`partyUi.ts`): whether one can be thrown at a home now, its button, and the card that starts it */
   party?: { can: (home: Home) => boolean; label: (home: Home) => string; tag: () => string; offer: (home: Home) => void };
   /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's, the tenants' dispute's */
@@ -1030,7 +1036,9 @@ export class HomesUi {
     const paying = this.homes.homes.length - this.events.open.filter((e) => this.homeOfEvent(e)).length;
     // worded when it is said: a city being guessed by then hides the street of a home
     const repairs = got >= 1 ? this.repairsPerVisit() : 0;
-    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null);
+    // on arriving, the next hidden gem and how far driving skill is from it: something to come back for
+    const gems = arriving && !this.host.quiet?.() ? (this.host.gems?.line() ?? '') : '';
+    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null) + (gems ? ` ${gems}` : '');
     if (arriving) {
       // once the place's name has been read
       this.rentLine = text;
@@ -1787,7 +1795,7 @@ export class HomesUi {
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();
-    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''}` : '';
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.host.gems?.tag() ?? ''}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
@@ -1855,6 +1863,7 @@ export class HomesUi {
         } else if (r.stage === 'rest') line(T.panelRest(1 + (r.fixed ?? 0), units, money(this.rentOf(had))));
         else line(T.panelAllRepaired(money(had.rent)));
         partyButton(had);
+        this.host.gems?.draw(this.panel, found);
         return;
       }
       const note = this.eventNote(had);
@@ -1875,6 +1884,7 @@ export class HomesUi {
       }
       // after the buying and the paint, so those keep their look
       partyButton(had);
+      this.host.gems?.draw(this.panel, found);
       return;
     }
     title.textContent = T.forSale;

@@ -4,6 +4,30 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The player's own car, and the gems at a home (4 December 2026)
+
+- **Branch `claude/car-at-the-door`, a pull request, not merged, nothing live.** Planned with the owner on
+  4 December; their words are in `docs/brainstorm-story.md`, section 24, round 8. This is piece 1 of four.
+- **What it is:** the car the player last drove, got or stolen, is their own (`src/game/myCar.ts`, kept under
+  `3da-car`): whole when the visit ended, it is the car they start beside on the next. Wrecked or sunk, it is
+  gone and the visit begins beside a plain car. Not their own: a kept car taken out of a garage, a customer's
+  car, a mission's car before the mission is over. A car parked in a garage is no longer the one that goes
+  with them. A visit that begins alike for everyone (a friend's run or party, a city to guess) shows a plain
+  car and leaves their own as it was (`plainVisit` in `src/main.ts`). `GarageUi.ownCar` watches the cars.
+- **Gems at a home:** the panel of a home of the player's has "Hidden gems": the next gem and how far driving
+  skill is from it; once open, its mission, begun and ended at the home (`GarageUi.gemsAt`, `tryGemAt`; the
+  job's `gem.door`). Won there, the gem is the player's own car and needs no garage. Left for another car it
+  is gone, with no warning (the owner: "No warning"). The rent's message on arriving names the next gem too.
+- **Tests:** `tsc`, 552 unit tests (`tests/myCar.test.ts`), the build; in a browser on real tiles
+  `tools/door-test.mjs` (new), `gem-test`, `garage-test`, `try-link-test`, all passed.
+- **Known:** the visit begins where it always did (the city's place, or beside the home picked in the list of
+  homes), so "at the door" is true only for a visit begun at a home. The German of the new lines is this
+  session's. A gem won at a home is not seen in the garage's panel as won anywhere but by its absence.
+- **Not in it, waiting for the owner's yes at the time:** the counts (garage bought, gem begun and won, car
+  job played, driving level 3, 6, 9): a change on the server.
+- **Next pieces:** 2. the car jobs' line with the wedding car, and tomorrow's job shown; 3. rubble, bin day,
+  the time trial; 4. car jobs given to staff, once #76 is in.
+
 ## Hidden gems: special cars opened by driving skill (3 December 2026)
 
 ### Handed over on 4 December: the gems are live, and what comes next waits for the owner

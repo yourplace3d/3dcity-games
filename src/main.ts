@@ -8,6 +8,7 @@ import { devOn } from './devEarly';
 
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
+import { loadMyCar, standAs } from './game/myCar';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
 import { loadHomes, type Home } from './game/homes';
@@ -339,6 +340,9 @@ function setScreen(screen: 'start' | 'play'): void {
 }
 
 /** Load a place and start playing in it. `here`: the place is where the visitor is ("Where I am"), which is never counted. */
+/** this visit began beside a plain car on purpose: the player's own car is neither shown nor changed by it */
+let plainVisit = false;
+
 async function go(at: LngLat, name?: string, sent: Challenge | null = null, here = false): Promise<void> {
   if (busy) return;
   busy = true;
@@ -433,6 +437,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => !!secret,
         blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
         garage: () => !!garage?.here(),
+        // the hidden gems at a home of the player's: the next one, and its mission once driving skill opens it
+        gems: { tag: () => garage?.gemTag() ?? '', draw: (panel, at) => garage?.gemsAt(panel, at), line: () => garage?.gemLine() ?? '' },
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
         paidIn: () => story?.paidIn(),
@@ -467,6 +473,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         // hidden gems open by the level of driving skill, as the player reads it
         skillLevel: () => levelOf(game!.skill.save.total).level + 1,
         home: () => homes?.homeBeside() ?? null,
+        plainVisit: () => plainVisit,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
       });
@@ -560,6 +567,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       // a tester's key was in play: say how it went
       void fullNote.then((n) => n && toast(n.text, n.kind));
     }
+    // the player's own car stands beside them (`game/myCar.ts`); a plain one in a friend's run or party and in
+    // a city to guess, where everyone starts alike, and such a visit leaves their own car as it was
+    plainVisit = !!sent || dropping || !!linkParty || !!linkInvite;
+    const mine = plainVisit ? null : loadMyCar();
+    game.startMake = mine ? standAs(mine) : null;
     await game.start(at);
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -1419,7 +1431,7 @@ function paint(h: Hud): void {
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.gem?.back) put('job', `${T.gemHomeLine} · ${fmtM(h.job.metres)}`);
+    if (h.job.gem?.back) put('job', `${h.job.gem.door ? T.gemDoorLine : T.gemHomeLine} · ${fmtM(h.job.metres)}`);
     else if (h.job.gem?.what === 'clock') put('job', `${T.gemLine('clock', 0, 0)} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
     else if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${fmtM(h.job.metres)}`);
     else if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);

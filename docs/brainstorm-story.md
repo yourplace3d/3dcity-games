@@ -1814,3 +1814,96 @@ car's drifting, the getaway car and the police, the racer against a rival's time
 truck and **the time trial** for the roadster. Then the wedding car, which ties the cars to the homes.
 **Open, for the owner:** whether that is the shape (one job of its own for a car, once a day, in the
 garage's panel); which to build first; and what such a job pays.
+
+**Live** (3 December): pull request #62 merged as `06cbf97`, deploy run 110, 21:48 to 21:49 UTC. Before it:
+540 unit tests, `tsc`, the build, and in a browser `gem-test`, `try-link-test`, `gem-jobs-test`, `care-test`
+and `garage-test`. `trophies-test` and `find-test` fail, and fail the same way on `main` before the merge
+(31 trophies where 30 are expected; a timeout at "Laura asks"): not this branch's. After it, the live site was
+played in a throwaway browser: the three gems stand in the panel of a garage of one's own, the round car's
+mission begins, and a try link does nothing there.
+
+### Round 8: the cars' own jobs come one after the other (the owner, 4 December)
+
+The owner, to "one job of its own for a car, once a day": "I don t think daily each car should have a job
+every day maybe one car having after the other the next job. As we ruled out(not really but we made it opener
+the daily task part, maybe the jobs should also just open one after the others? They are most likely the most
+repetitive ones as they are bound to the cars, so maybe people stop playing after a while) but only one should
+be playable at a time anyways".
+
+**Read as** (this session's reading, put back to the owner, not yet confirmed): not a job a day for every
+car. One line of car jobs for all the cars together; one is open at a time; when it is done the next car's
+job opens. No day's deadline, as with the people's jobs (section 19: "they do not need to be solved each day
+but they are there"). The owner's worry is repetition, as these jobs are tied to a car.
+
+**Open:** whether the next job opens at once or on the next day played; what keeps a job from being the same
+the second time round; which first; what it pays. **Nothing built.**
+
+**The owner's answers the same day:** the reading, "Yes oc that s what i meant"; the line going round and each
+round differing, "Exactly"; two jobs for a car, "genuinely depending on the car but yes"; the order (bin day,
+the time trial, the wedding car), "order is ok"; the pay, "needs to be balanced with the rest of the game".
+
+**Where the confusion came from** (the owner, later the same day, after this session had first advised a
+day's wait, then taken it back on reading that the story's days were dropped on 3 December): "See this is
+where the confusion cam from. I originally planned to do the ten missions over and over again. Maybe in other
+cities but probably even in the same. Therefore cars or these need a limit per day but not both. The missions
+shouldn t be limited to one per day we decided that already. Somehow we need a teaser".
+
+**Read as** (this session's, put back to the owner): the ten chapters are meant to come round again and
+again, without a day's limit; so the limit a day falls to the car jobs: one car job a day, the next car's on
+the next day played, nothing lost by staying away. And something is wanted that shows what comes next. **In
+the code today the chapters do not come round by themselves** (a chapter can be picked and played again on
+the Story tab; only the car search returns, every five days): that is the story's, not this branch's.
+
+**The teaser, and the staff** (the owner, 4 December). Put to the owner: two teasers, tomorrow's car job
+shown when the day's is done, and the next gem shown on a home's panel and in the rent's message. The owner:
+"Both sound good. The recurring missions we will let the other session know as soon as we are done here with
+planing. Again this is what i wanted you to research other typical feemimum games style like. We can t forget
+about the staff as well. I thought when recurring jos come into play from housekeeping etc. you can hand
+those over to the staff but the ten main missions stay yours to play always along with managing the staff and
+the car missions can be both assigned to certain staff and always played by self. Wdys?"
+
+**Read as:** both teasers, decided. The story's session is told of the ten missions coming round only once
+the planning here is done. Three kinds of work: the ten main missions, always the player's own; recurring
+jobs of the homes (housekeeping and the like), which can be handed to staff; the car jobs, which can be given
+to a member of staff or played oneself. Staff is pull request #76 (another session's: a tenant drives a route
+the player has driven once, for the route's pay less a 40 % wage, $600 a day at most; the garage's fee is
+taken out there for now).
+
+**Car jobs and staff, decided** (the owner, 4 December, "1. Yes 2.yes" to both): a car's job can be given to
+staff only once the player has played it; staff get the job's pay less the wage and do not raise its level.
+Proposed with them and not objected to: a gem out with staff is never lost; the day's limit is on the car
+(its job once a day, by the player or its driver); the staff's day pay stays under #76's cap.
+
+**The order, the pay, the counts, and a car at the door** (the owner, 4 December). Put to the owner: the
+home jobs first (the wedding car, rubble, bin day, the time trial); pay of $250 to $280 before the driving
+level, capped as every job, the home jobs paid at the home as well; counts for garages, gems, car jobs and
+driving levels 3, 6, 9 (a change on the server); one parking space at the first home. The owner: "I like
+everything just with the car in front of the first home i need something to explain it. The first car is
+free it travels with you so it can actually stay with you always which ever home (like in the real worl if
+you would move it the next day) whereas the cars you need to park longer it s where the garage steps in?"
+
+**Read as:** the order, the pay and the counts, yes (the change on the server is asked for once more when it
+is to be applied). The car at the door, with the owner's own explanation: one car is the player's own daily
+car; it goes where the player goes and stands at the door of whichever home a visit begins at, for nothing;
+cars that are left standing are what a garage is for.
+
+**Which car is the daily one** (the owner, 4 December, to "any one car you choose, or only the round car?"
+and "does it stand at your door again next time if it was whole?"): "1. Like now, the random car you get or
+steal 2. Yes". **Read as:** no car is chosen and none is special: the car the player has, got or stolen, is
+their car, as now; whole when the visit ended, it stands at the door of the home the next visit begins at.
+
+**A gem left in the street** (the owner, 4 December, to a warning before a gem is left behind without a
+garage): "No warning". "Lost is lost" stays as it is. **Planning done.** Build order: 1. the car at the door,
+the round car's mission opening at a home, the next gem on the home's panel and in the rent's message, with
+the counts; 2. the car jobs' line with the wedding car and tomorrow's job shown; 3. rubble, bin day, the time
+trial; 4. car jobs given to staff, once #76 is in. Told: the session "3DA: what brings players back", asked
+to pass the ten missions coming round on to the story's session (#77), whose id this session does not have;
+a message to #76's session by the id in its pull request could not be delivered.
+
+**Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
+to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
+counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,
+gems and car jobs are not counted). Proposed back, nothing decided: the wedding car and rubble before bin day
+and the time trial; home jobs paid at the home; counts for garages, gems, car jobs and driving levels (a
+migration, the owner's yes); the next gem shown on the home's panel; one parking space at the first home, as
+a question.

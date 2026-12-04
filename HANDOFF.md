@@ -6,9 +6,64 @@ lives.
 
 ## Hidden gems: special cars opened by driving skill (3 December 2026)
 
-- **Pull request #62 (`claude/special-cars`), going live on the owner's word of 3 December** ("Review if it
-  works and put it on"). **The deploy's run and its time are in the Actions tab ("Deploy the game",
-  `pages.yml`): the first run after #62 was merged.** Drafted with the owner in rounds; their words are in
+### Handed over on 4 December: the gems are live, and what comes next waits for the owner
+
+Written by the session that drafted and built them, on the owner's "Handoff". **This part, and the line
+"Live: pull request #62" below, are on the branch `claude/special-cars` only; `main`'s copy of this file still
+says "going live". There is no open pull request for the branch: nothing but these notes is on it that `main`
+has not.**
+
+- **Where things stand:** the three gems are live (deploy run 110, 3 December, 21:48 to 21:49 UTC) and were
+  played on the live site afterwards. `claude/special-cars` is level with `main` plus the notes. Cut new work
+  from `main`, or go on with this branch; either way a new pull request, as #62 is merged.
+- **Read first:** `docs/brainstorm-story.md`, section 24, from round 1 to its end: every decision with the
+  owner's words, and what was read from them. Then `src/game/specials.ts` (`GEMS`, `GemTask`), the gem's part
+  of `careTick` in `src/game/game.ts`, and `tryGem`, `startGem`, `careOver` in `src/garageUi.ts`.
+- **Asked of the owner, not answered** (3 December, after going live): jobs of their own for the cars. The
+  shape put to them: a car taken out of the garage offers one job of its own, once a day, paid like a job.
+  The table of seven is at the end of section 24. This session's suggestion: bin day for the truck and the
+  time trial for the roadster first, then the wedding car. Open with it: which first, and what such a job
+  pays. **Build none of it before the owner has said.**
+- **Decided, not built:** four more gems of the ladder of seven, one at a time: the ice-cream van (level 12,
+  its mission a party delivery, the owner's "Ok": ice to a party against a clock, the pink ring, a hard bend
+  or a knock spoils it), an old rally car (15, drifting), a getaway car (18, the police), a racer (21, the
+  fastest, a hard clock). Levels and numbers are estimates. A new gem needs: an entry in `GEMS`, a look in
+  `buildMesh` (`src/game/cars.ts`), its words in `CAR` and `SPECIAL`/`SPECIAL_A` in both language tables,
+  and, where its mission is a new kind, a `what` in `GemTask` with its part in `careTick`, `gemAsk`,
+  `gemLine` and `gemSlow`. German says "der Wagen" in those sentences, so one fits every gender.
+- **The racer's speed:** the session of `claude/next-square-ahead` (pull request #64) loads the map 400 m
+  ahead at most, enough to 50 m/s. It was told the racer would be 46 to 48 m/s and no faster than 50 unless
+  the owner asks. The coupé is 42, the roadster 40. Tell that session if it changes.
+- **Guesses to tune once someone has driven them:** 5 near misses over 700 to 1,100 m in the round car; five
+  stops, 150 to 350 m apart, in the truck; the roadster's pace of 12 m/s (`gemClock`). The owner played the
+  truck's round and the round car in the preview and said nothing of the measures. **The German is this
+  session's** ("Tonnen 4/5, ohne Delle", "Halt am Ring an, um die Tonne zu leeren", "Deins: zu deiner
+  Garage"), put to the owner twice, not answered.
+- **Not built, known:** no bins are seen at the truck's stops; the truck is as wide as a van (a car's width
+  cannot be set); a mission left by getting out stays on until the car is gone; the developer console has no
+  ready-made state for the gems (offered to the owner, not answered; the try links do that in a preview).
+- **The owner's own game was not seen.** Their report of lines on top of each other in Paris (3 December)
+  was played here as a stand-in at chapter 9, and the cause found there is mended (the way home is part of
+  the mission). If it happens again, ask for "Send to Claude" from the developer console at that moment.
+- **Raised by the garage's session, put to the owner, not answered:** the car delivery's pay of $215, $245
+  and $275 at some levels, where every other pay is a round ten. Since then `main` pays by driving level.
+- **Browser tests:** run one at a time. `gem-test`, `try-link-test`, `gem-jobs-test`, `care-test` and
+  `garage-test` passed before going live. **`trophies-test` (31 trophies, 30 expected) and `find-test` (a
+  timeout at "Laura asks") fail on `main` itself, from before #62**; nobody has looked into why. The gem
+  tests stand the car at a ring or the garage again and again, as traffic knocks it aside and a far ring
+  moves the game on to the next part of town; `care-test` does not, and fails on some runs for that alone.
+- **Try links** (`?try=round`, `truck`, `roadster`) work in a preview of a pull request and on a developer's
+  machine only. A preview is rebuilt only while its pull request does not conflict with `main`: merge `main`
+  in when the preview's "Built from" stays behind.
+
+
+- **Live: pull request #62 (`claude/special-cars`), on the owner's word of 3 December** ("Review if it
+  works and put it on"). Merged as `06cbf97`; **deploy run 110 ("Deploy the game", `pages.yml`), 3 December,
+  21:48 to 21:49 UTC.** The live site (https://mindmacher.com/3da/) was played after it in a throwaway
+  browser: the panel of a garage of one's own shows "Hidden gems" with the three cars at driving skill
+  level 9, the round car's mission begins ("Near misses 0/5, no dent"), and `?try=truck` in the address
+  begins nothing there. (This line was written after the merge, on the branch: `main`'s copy of this note
+  still says "going live" until the branch's next pull request.) Drafted with the owner in rounds; their words are in
   `docs/brainstorm-story.md`, section 24.
 - **What it is:** a hidden gem is a special car that is not bought and not sold. A level of driving skill
   opens its mission in the panel of one's own garage ("Hidden gems"); the mission is driven in the gem and is

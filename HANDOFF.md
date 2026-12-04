@@ -4,6 +4,61 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The play counts read, and what followed (4 December 2026, afternoon)
+
+The same session, after the note below. The numbers are the owner's: internal, not for anything public.
+
+- **The counts** (`play_counts`, read 4 December, 13:17 UTC, with the queries of the owner's dashboard "3DA
+  Play Counts"; nothing was posted anywhere for about a week):
+
+  | | 21–27 Nov (posts) | 28 Nov–4 Dec (none) |
+  |---|---|---|
+  | New browsers | 673 | 201 |
+  | Return visits | 64 | 48 |
+  | Runs started, finished | 472, 169 | 170, 75 |
+  | Homes bought | 214 | 105 |
+  | Timed visits under a minute | 43 % | 49 % |
+
+  - New browsers follow the posts: 44, 53, 39, 23, 16, 19 a day from 28 November on.
+  - Return visits stay at 5 to 8 a day whatever comes in new, and rent is collected 5 to 7 times a day:
+    **those who come back are nearly all home owners.**
+  - The tour, 30 November to 4 December: of 100 page loads, 67 got into the car and 34 made a first
+    delivery (28 November, before #59: 16 and 6 of 35).
+  - Of the week's 201 new browsers, 69 finished chapter 1, 53 chapter 2, 22 chapter 3. **Chapter 3 is a
+    first flat bought and repaired**, not bought; flats bought are counted per purchase, so how many new
+    players buy a first flat is not known. Since the launch of 3 December (#74): 12, 7 and none, too few
+    to judge.
+  - Not counted at all: driving levels, garages bought, gems, car jobs.
+- **What bends the picture:**
+  - "youtube" as a source cannot be compared across 29 November. Before the move it was everyone who came
+    through the short address, Reddit included; since then they count as "direct" or "link". To see
+    YouTube again the video's link has to be `https://mindmacher.com/3da/?ref=youtube` (the owner's to do).
+  - The dashboard's tour chart reads only `skip`, not `skip1` to `skip3` or `left1`, so it shows too few
+    skips since 29 November.
+- **The owner on it:** "check with the special cars session how to continue especially mission wise. The
+  home owner aspect needs to get a better focus". Passed on with the counts; the owner then planned with
+  that session the same day. All of it, in the owner's words: `docs/brainstorm-story.md`, section 24, round
+  8, on `claude/special-cars`. In short: the cars' own jobs are one line through the cars owned, one a day,
+  the home jobs first (the wedding car, rubble, bin day, the time trial); tomorrow's car job and the next
+  gem are shown (the gem on a home's panel and in the rent's message); the car the player has stands at the
+  door of their home at the next visit, and a garage is for cars left standing; counts for garages, gems,
+  car jobs and driving levels, asked of the owner once more before the server is changed. That session
+  builds it in pieces, each a pull request with a preview.
+- **The ten missions are to come round again** (the owner, in that planning: "I originally planned to do
+  the ten missions over and over again. Maybe in other cities but probably even in the same", with no limit
+  a day). Not built: a chapter played stays done. It is the story's work, and **the story's session has not
+  been told** (pull request #77, session_01SDAhzFWq5XLi9ZApv3Vrmw): a message to a project thread's session
+  cannot be delivered from a cloud session ("the requested resource was not found"; #76's session the
+  same). The owner has a text to put into that thread.
+- **Found while reading the counts: a player from before the move can land without their game.** The old
+  address hands a browser's game to the new one (`tools/site/forwarder.html`, `tools/carry-in.js`), but
+  someone who comes back by a mindmacher.com link never passes the old address: they start with nothing
+  and are counted as new. That first load saves a game at once, and from then on the new address takes
+  nothing over. Read from the code, not yet played. On the owner's "Ok" of 4 December it is being checked
+  in a test browser and mended on `claude/bring-game-over` (the new address also takes a carried game
+  while the one there is untouched; a line on the start screen leads through the old address), as a pull
+  request with a preview; live only on the owner's word.
+
 ## Handoff from the garage session (4 December 2026)
 
 Written on the owner's "Handoff" by the session that read the garage again, rebuilt it as something that is

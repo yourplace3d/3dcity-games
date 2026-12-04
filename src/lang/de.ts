@@ -841,6 +841,21 @@ export const de: Texts = {
   storySoFar: 'Die Geschichte bis jetzt',
   messages: 'Nachrichten',
   storyFoot: 'Die Geschichte wird der Reihe nach gespielt: Jedes Kapitel beginnt, sobald das vorige gespielt ist. Tipp auf ein gespieltes Kapitel, um es nochmal zu spielen.',
+  // „Runde“ ist im Spiel schon die Runde aus drei Lieferungen: die Durchgänge der Missionen heißen Durchgang
+  roundHeading: (round, name) => `Durchgang ${round} · ${name}`,
+  roundOf: (round, played, of) => `Durchgang ${round} · ${played} von ${of} gespielt`,
+  roundGoal1: (city) => `Spiel eine Runde in einer Stadt, in der du noch nicht gespielt hast${city ? `, zum Beispiel ${city}` : ''}. Die Wege werden mit jedem Durchgang etwas länger.`,
+  roundGoal1Here: 'Diese Stadt ist neu für dich: Spiel hier eine Runde. Die Wege werden mit jedem Durchgang etwas länger.',
+  roundGoal2: (sum) => `Hol ${sum} oder mehr in einer Runde.`,
+  roundGoal6: (many) => `Feier eine Party ${many ? 'in einem deiner Zuhause' : 'bei dir zu Hause'}: Halt daneben an. Deine Freunde sind mit jedem Durchgang hungriger, die Zeit wird knapper.`,
+  roundGoal9: 'An der Tankstelle braucht man wieder deine Hilfe: Wieder ist ein Kundenauto weg. Finde es und bring es zurück. Es steht mit jedem Durchgang etwas weiter weg.',
+  roundDone: (round, name, pay) => `Durchgang ${round} · ${name}: geschafft. +${pay}`,
+  roundNew: (round) => `Durchgang ${round} beginnt: jede Mission noch einmal, etwas schwerer.`,
+  roundNext: (name) => `Als Nächstes: ${name}.`,
+  statePlayed: 'Gespielt',
+  stateToPlay: 'Offen',
+  roundFoot: 'Jeder Durchgang hat jede Mission einmal, etwas schwerer als der letzte. Die nächste wird ausgelost; tipp auf eine andere, um stattdessen sie zu spielen.',
+  storyPlayed: (n) => `Die Geschichte: alle ${n} Kapitel gespielt.`,
 
   // ---------------------------------------------------------------- der Streit mit den Mietern (dispute.ts, homesUi.ts)
   tenantWhat: ['im Studium', 'ein Paar mit Baby', 'früher im Schuldienst', 'in der Pflege, im Nachtdienst', 'aus der Musikszene', 'eine WG', 'bei den Verkehrsbetrieben', 'aus der Gastronomie', 'eine junge Familie', 'im Handwerk'],

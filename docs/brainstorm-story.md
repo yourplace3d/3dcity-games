@@ -1837,3 +1837,27 @@ but they are there"). The owner's worry is repetition, as these jobs are tied to
 
 **Open:** whether the next job opens at once or on the next day played; what keeps a job from being the same
 the second time round; which first; what it pays. **Nothing built.**
+
+**The owner's answers the same day:** the reading, "Yes oc that s what i meant"; the line going round and each
+round differing, "Exactly"; two jobs for a car, "genuinely depending on the car but yes"; the order (bin day,
+the time trial, the wedding car), "order is ok"; the pay, "needs to be balanced with the rest of the game".
+
+**Where the confusion came from** (the owner, later the same day, after this session had first advised a
+day's wait, then taken it back on reading that the story's days were dropped on 3 December): "See this is
+where the confusion cam from. I originally planned to do the ten missions over and over again. Maybe in other
+cities but probably even in the same. Therefore cars or these need a limit per day but not both. The missions
+shouldn t be limited to one per day we decided that already. Somehow we need a teaser".
+
+**Read as** (this session's, put back to the owner): the ten chapters are meant to come round again and
+again, without a day's limit; so the limit a day falls to the car jobs: one car job a day, the next car's on
+the next day played, nothing lost by staying away. And something is wanted that shows what comes next. **In
+the code today the chapters do not come round by themselves** (a chapter can be picked and played again on
+the Story tab; only the car search returns, every five days): that is the story's, not this branch's.
+
+**Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
+to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
+counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,
+gems and car jobs are not counted). Proposed back, nothing decided: the wedding car and rubble before bin day
+and the time trial; home jobs paid at the home; counts for garages, gems, car jobs and driving levels (a
+migration, the owner's yes); the next gem shown on the home's panel; one parking space at the first home, as
+a question.

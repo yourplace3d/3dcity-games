@@ -568,7 +568,8 @@ export class Game {
   /** the run in which the last fine came */
   private finedIn: unknown = null;
   /** The run being scored: deliveries done, what they earned less fines, and the time played. */
-  run = { done: 0, score: 0, seconds: 0, over: false, of: RUN_JOBS };
+  /** a run of three: `score` counts each delivery's whole worth, `cash` what of it came as cash (capped by the driving level) */
+  run = { done: 0, score: 0, cash: 0, seconds: 0, over: false, of: RUN_JOBS };
   /** Where the run being scored has led so far, so that someone else can be sent the same run. */
   course: Course = { start: { lon: 0, lat: 0 }, legs: [] };
   /** A run someone sent: its packages and drop-offs are used instead of new ones. */
@@ -586,7 +587,7 @@ export class Game {
     this.declined.clear();
     this.slowSaid = false;
     this.moved = false;
-    this.run = { done: 0, score: 0, seconds: 0, over: true, of: RUN_JOBS };
+    this.run = { done: 0, score: 0, cash: 0, seconds: 0, over: true, of: RUN_JOBS };
     this.set = null;
     this.from = null;
     this.lastFrom = null;
@@ -605,7 +606,7 @@ export class Game {
     this.moved = false;
     this.lastFrom = null;
     this.set = course && course.legs.length >= 1 && course.legs.length <= RUN_STEPS.length ? course : null;
-    this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
+    this.run = { done: 0, score: 0, cash: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
     this.from = null;
@@ -2052,7 +2053,10 @@ export class Game {
   private fine(title: string, share: number): void {
     const cost = Math.min(this.cash, Math.max(50, Math.round((this.cash * share) / 10) * 10));
     this.cash -= cost;
-    if (!this.run.over) this.run.score = Math.max(0, this.run.score - cost);
+    if (!this.run.over) {
+      this.run.score = Math.max(0, this.run.score - cost);
+      this.run.cash = Math.max(0, this.run.cash - cost);
+    }
     this.finedIn = this.run;
     this.emit({ kind: 'fined' });
     this.heat = 0;
@@ -2171,6 +2175,7 @@ export class Game {
         if (!r.over) {
           r.done++;
           r.score += worth;
+          r.cash += cash;
           if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind });
           this.onToast(`${T.deliveryOf(r.done, r.of)}  ${cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`}`, 'good');
         } else this.onToast(`${T.delivered}  +${money(cash)}`, 'good');

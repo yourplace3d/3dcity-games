@@ -36,6 +36,7 @@ import {
   CHAPTERS,
   FIND_SCENE,
   FIND_CHAPTER,
+  PARTY_CHAPTER,
   findDue,
   findOpen,
   friendFor,
@@ -214,6 +215,11 @@ export class StoryUi {
   /** Whether the pump's car to find has been played, once at least: garages are for sale from then on (`garageUi.ts`). */
   played(): boolean {
     return said(this.story, FIND_SCENE);
+  }
+
+  /** Whether the open chapter is the housewarming (chapter 6), and not played yet: a party at a home is that one. */
+  housewarming(): boolean {
+    return !this.host.quiet() && this.story.open === PARTY_CHAPTER && !this.done(PARTY_CHAPTER);
   }
 
   /** The chapter open now, or the next one waiting; 0 before the story begins. */
@@ -891,7 +897,8 @@ export class StoryUi {
     }
     if (g.way === 'find') {
       // chapter 9: the pump's ask, now (a card put off with "Not now" comes back from here)
-      if (!this.offerFind(true)) toast(T.wayElsewhere(this.waitsAt(null)));
+      // in the home town but busy (a job, a party, a run of three): she asks once it is over, not "that is in Berlin" while in Berlin
+      if (!this.offerFind(true)) toast(this.atHome() ? T.findAfterThis : T.wayElsewhere(this.waitsAt(null)));
       return;
     }
     if (g.way === 'garage') {

@@ -418,7 +418,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       controls.onCamera = () => setTurnView(!game!.turnView, true);
       game.showRoute = routeLine();
       (window as unknown as { game: Game }).game = game;
-      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
+      party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns, housewarming: () => !!story?.housewarming() });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
       homes = new HomesUi({
@@ -657,27 +657,53 @@ function withoutChallenge(): string {
   return location.pathname + (text ? `?${text}` : '');
 }
 
+/** Once the camera has come down after arriving (or a few seconds at most), and only on the same place. */
+function whenLanded(then: () => void): void {
+  const here = game?.world;
+  const t0 = performance.now();
+  const wait = (): void => {
+    if (!game || game.world !== here) return;
+    if (game.landed || performance.now() - t0 > 12000) then();
+    else window.setTimeout(wait, 100);
+  };
+  wait();
+}
+
 function begin(): void {
   $('thin').hidden = true;
   setScreen('play');
   if (placeKnown) arrive();
   // a friend's party from the link: its card, then the party. Not the tour of the deliveries, which says
   // nothing true of a party: a new player is told how to take a car once the party starts (`runOver`)
+  // Their cards wait for the camera to come down, so the town is seen behind them (not the dark sky the
+  // arrival starts in); the link is kept meanwhile, so the story stays quiet.
   if (linkParty && party) {
-    const s = linkParty;
-    linkParty = null;
-    party.startSent(s);
-    carHint = !coached();
+    whenLanded(() => {
+      const s = linkParty;
+      linkParty = null;
+      if (!s || !party) return;
+      party.startSent(s);
+      carHint = !coached();
+    });
     return;
   }
   // a birthday invitation from the link: its card, then the pizza run, at the address it is for
   if (linkInvite?.at && party) {
-    const { inv, at } = linkInvite;
-    linkInvite = null;
-    if (party.startInvite(inv, at)) {
-      carHint = !coached();
-      return;
-    }
+    whenLanded(() => {
+      const inv = linkInvite?.inv;
+      const at = linkInvite?.at;
+      linkInvite = null;
+      if (!inv || !at || !party) return;
+      if (party.startInvite(inv, at)) {
+        carHint = !coached();
+        return;
+      }
+      // no way to the party here: on as on any first visit
+      if (!coached()) {
+        if (step < 0) step = 0;
+      } else if (game?.run.over) openJobs(true);
+    });
+    return;
   }
   if (rival && coached()) return;
   if (secret) {
@@ -783,6 +809,12 @@ function inviteToRuns(): void {
   setMode('run');
   openJobs(false);
   game.newRun();
+  // someone who came by the link and never played: the tour of the deliveries, as on a first visit
+  // (it moves on by itself past what they did at the party, such as getting into a car)
+  if (!coached() && step < 0) {
+    step = 0;
+    return;
+  }
   toast(T.newRunToast(RUN_JOBS), 'info');
 }
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
@@ -1268,6 +1300,8 @@ function closeBoard(): void {
 
 function runEnded(score: number, seconds: number): void {
   const ended = game?.run;
+  // what of the score came as cash: less when the driving level caps the pay, said on the result
+  const cash = ended ? Math.round(ended.cash) : score;
   // the run's result comes first: no card or message of the homes or the story before it is shown
   resultDue = true;
   const run: Score = { name: '', score, seconds, place: placeName, at: Date.now(), jobs: game?.run.of ?? RUN_JOBS };
@@ -1290,6 +1324,7 @@ function runEnded(score: number, seconds: number): void {
     resultDue = false;
     freshCourse = course;
     showBoard(run);
+    if (cash < score) $('result-line').textContent += ` · ${T.runCash(fmtMoney(cash))}`;
     homes?.offer($('result-home'));
   };
   setTimeout(showResult, 1400);

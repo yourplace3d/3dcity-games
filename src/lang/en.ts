@@ -24,7 +24,7 @@ const secs = (s: number) => (s < 60 ? `${Math.round(s)} seconds` : fmtTime(s));
 const floorsA = (n: number) => `${/^(8|11|18)$|^8\d$/.test(String(n)) ? 'an' : 'a'} ${n}-floor`;
 const on = (street: string) => (street ? ` on ${street}` : '');
 /** what a party is, by its number in the link */
-const OCC = ['party', 'games night', 'film night', 'birthday party'];
+const OCC = ['party', 'games night', 'film night', 'birthday party', 'housewarming party'];
 
 /** the kinds of home */
 export type Kind = 'flat' | 'house' | 'building';
@@ -232,6 +232,8 @@ export const en = {
   runBeat: (name: string) => `You beat ${name || 'the run you were sent'}`,
   runBehind: (them: string) => `${them} stays ahead`,
   runLine: (legs: number, time: string, place: string) => `${cap(deliveries(legs))} in ${time} · ${place}`,
+  /** after a run's line, when the score is more than the cash it brought: the score counts the whole worth */
+  runCash: (cash: string) => `${cash} of it as cash`,
   runRival: (them: string, score: string, time: string) => `${them}: ${score} in ${time}`,
   runSendBack: (name: string) => `Send your run back to ${name || 'them'}`,
   runNote: (legs: number) => `Makes a link to send: the same ${deliveries(legs)}, with your score to beat.`,
@@ -490,6 +492,7 @@ export const en = {
   bank: 'Bank',
   bankPanel: (saved: string, place: string) => `You have ${saved} here. Money in the bank is safe from fines and pays for homes in ${place}.`,
   payIn: (amount: string) => `Pay in ${amount}`,
+  nothingToPayIn: 'No cash on hand to pay in',
   btnOpens: (text: string, after: string) => `${text}: opens ${after}`,
   btnTooBig: (text: string) => `${text}: too big for now`,
   btnAfter: (text: string, price: string, wait: number) => `${text}  ${price}: after ${en.moreDeliveries(wait)}`,
@@ -556,9 +559,9 @@ export const en = {
   partyPause: (shop: boolean, occ: number, host: string | null) => `You are fetching ${shop ? 'the drinks and snacks' : 'the pizza'} for ${en.partyOf(occ, host)}.`,
   partyNoRoute: 'No way by road from here to a place for food: try another of your homes.',
   partyAtHome: (occ: number, kind: Kind) => `${cap(OCC[occ] ?? OCC[0])} at your ${kind}`,
-  partyOffer: (shop: boolean, invented: boolean, lane: string, pays: number, max: number, due: boolean, best: string | null, run: boolean) =>
+  partyOffer: (shop: boolean, invented: boolean, lane: string, pays: number, max: number, due: boolean, best: string | null, run: boolean, story = false) =>
     `Friends are coming over tonight, and nobody got the food. Fetch ${shop ? 'the drinks and snacks' : 'the pizza'} from ${shop ? 'the supermarket' : 'the restaurant'}${invented ? ' around the corner' : ''}: the pink sign, and the arrow shows the way. Then bring ${shop ? 'them' : 'it'} to your door before ${shop ? 'the drinks get warm' : 'it gets cold'}: the clock starts when you pick ${shop ? 'them' : 'it'} up.${lane}` +
-    (pays === max ? ` A party is worth ${max} home points, once a day.` : pays ? ` Today it is worth ${pays} home ${pays === 1 ? 'point' : 'points'}: your points are nearly full.` : due ? ' Your home points are full, so this one is for fun: spend some on a home, and a party pays again.' : ` Today’s ${max} party points are yours already: this one is for fun.`) +
+    (pays === max ? ` A party is worth ${max} home points, once a day.` : pays ? ` Today it is worth ${pays} home ${pays === 1 ? 'point' : 'points'}: your points are nearly full.` : story ? ' Your friends have waited long enough to see your new place.' : due ? ' Your home points are full, so this one is for fun: spend some on a home, and a party pays again.' : ` Today’s ${max} party points are yours already: this one is for fun.`) +
     (best ? ` Your best: ${best} from pickup to door.` : '') +
     (run ? ' The run you are on stops here.' : ''),
   partyFriendTitle: (occ: number, host: string) => cap(en.partyOf(occ, host)),
@@ -721,6 +724,7 @@ export const en = {
   goal10Buy: 'The garage you brought the car to is for sale: buy it, then park a car there. It’s yours to keep.',
   goal10Park: 'Park a car at your garage: stop beside it in any car, and it’s yours to keep.',
   wayGarage: 'The arrow shows the way to the garage.',
+  findAfterThis: 'Finish what you are on first: then ask here again, and the pump tells you about the car.',
   noGarage: 'No garage in this part of town: drive on, or try another part of town.',
   goalLater: 'Comes in a later update.',
   hello: {

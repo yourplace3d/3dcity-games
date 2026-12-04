@@ -737,6 +737,8 @@ export function findDue(story: Story, today: string): boolean {
 
 /** the chapter that is the pump's scene: a customer's car to find */
 export const FIND_CHAPTER = 9;
+/** the chapter of the housewarming party */
+export const PARTY_CHAPTER = 6;
 
 /**
  * Whether the car to find can be started at a garage today (the owner, 29 November: "the job would also start

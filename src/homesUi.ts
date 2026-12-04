@@ -1801,7 +1801,8 @@ export class HomesUi {
       p.textContent = T.bankPanel(money(this.saved), (!this.host.quiet?.() && this.plate?.place) || T.yourHomeTown);
       const b = document.createElement('button');
       const amount = Math.min(Math.floor(game.cash), MAX_CASH - this.saved);
-      b.textContent = T.payIn(money(Math.max(0, amount)));
+      // nothing on hand (just paid in): say so, not "Pay in $0"
+      b.textContent = amount < 1 ? T.nothingToPayIn : T.payIn(money(amount));
       b.disabled = amount < 1;
       b.addEventListener('click', () => this.payIn());
       this.panel.append(title, p, b);

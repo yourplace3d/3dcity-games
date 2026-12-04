@@ -1874,6 +1874,19 @@ staff only once the player has played it; staff get the job's pay less the wage 
 Proposed with them and not objected to: a gem out with staff is never lost; the day's limit is on the car
 (its job once a day, by the player or its driver); the staff's day pay stays under #76's cap.
 
+**The order, the pay, the counts, and a car at the door** (the owner, 4 December). Put to the owner: the
+home jobs first (the wedding car, rubble, bin day, the time trial); pay of $250 to $280 before the driving
+level, capped as every job, the home jobs paid at the home as well; counts for garages, gems, car jobs and
+driving levels 3, 6, 9 (a change on the server); one parking space at the first home. The owner: "I like
+everything just with the car in front of the first home i need something to explain it. The first car is
+free it travels with you so it can actually stay with you always which ever home (like in the real worl if
+you would move it the next day) whereas the cars you need to park longer it s where the garage steps in?"
+
+**Read as:** the order, the pay and the counts, yes (the change on the server is asked for once more when it
+is to be applied). The car at the door, with the owner's own explanation: one car is the player's own daily
+car; it goes where the player goes and stands at the door of whichever home a visit begins at, for nothing;
+cars that are left standing are what a garage is for.
+
 **Also on 4 December:** the garage's session passed on the owner's "check with the special cars session how
 to continue especially mission wise. The home owner aspect needs to get a better focus", with the play
 counts (those who come back are nearly all home owners; 22 of 201 new browsers reached a first flat; garages,

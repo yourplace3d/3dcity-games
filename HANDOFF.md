@@ -23,8 +23,11 @@ lives.
 - **Known:** the visit begins where it always did (the city's place, or beside the home picked in the list of
   homes), so "at the door" is true only for a visit begun at a home. The German of the new lines is this
   session's. A gem won at a home is not seen in the garage's panel as won anywhere but by its absence.
-- **Not in it, waiting for the owner's yes at the time:** the counts (garage bought, gem begun and won, car
-  job played, driving level 3, 6, 9): a change on the server.
+- **The counts are in the code; the server's part is NOT applied** (`docs/supabase/play_counts_cars.sql`,
+  waiting for the owner's yes): `home`/`first`, `garage`, `gem` (`round-begun`, `-won`, `-lost`), `level`
+  (3, 6, 9), each once a browser (`countOnce` in `src/linkCount.ts`, kept under `3da-counted`), and chapters
+  9 to 12, which the server drops today. **The migration must be on the server before this code goes live:**
+  a count sent before it is dropped, and is not sent a second time. Car jobs get their count with piece 2.
 - **Next pieces:** 2. the car jobs' line with the wedding car, and tomorrow's job shown; 3. rubble, bin day,
   the time trial; 4. car jobs given to staff, once #76 is in.
 

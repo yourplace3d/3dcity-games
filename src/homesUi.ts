@@ -17,7 +17,7 @@ import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, load
 import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
-import { countPlay } from './linkCount';
+import { countOnce, countPlay } from './linkCount';
 import { money, T } from './i18n';
 import type { Case } from './lang/en';
 
@@ -1737,6 +1737,8 @@ export class HomesUi {
     saveHomes(this.homes);
     this.host.save();
     countPlay('home', what);
+    // how many players get to a first home: once a browser
+    if (first) countOnce('home', 'first');
     if (first) {
       // the day of the first home: nothing happens at it until the next day, or a long first visit
       if (!this.events.first) this.setEvents({ ...this.events, first: dayOf(Date.now()) });

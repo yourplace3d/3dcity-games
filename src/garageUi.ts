@@ -35,6 +35,7 @@ import type { Game } from './game/game';
 import { buy, buyGarage, canKeep, carsOf, delivered, wonGem, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
 import { loadMyCar, myCarNow, sameMake, storeMyCar } from './game/myCar';
 import type { LngLat } from './geo/projection';
+import { countOnce } from './linkCount';
 import { dayOf } from './game/homes';
 import { serviceIcon } from './game/services';
 import { careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, special, type Gem, type GemId, type SpecialId } from './game/specials';
@@ -360,6 +361,7 @@ export class GarageUi {
     // the city's other garages are no longer shown
     this.place();
     this.host.toast(T.garageBought, 'good', 9000);
+    countOnce('garage');
     return true;
   }
 
@@ -651,6 +653,7 @@ export class GarageUi {
       this.driven = c;
       this.drivenLost = false;
     }
+    this.countLevels();
     const d = this.driven;
     if (!d) return;
     if (d.hp <= 0 || game.sinks(d)) this.drivenLost = true;
@@ -663,6 +666,17 @@ export class GarageUi {
     this.myCar = now;
     storeMyCar(now);
     this.host.stored?.();
+  }
+
+  /** the highest level of driving skill looked at for the counts */
+  private levelSeen = 0;
+
+  /** A level of driving skill that opens a hidden gem was reached: counted once a browser, in play. */
+  private countLevels(): void {
+    const now = this.skillLevel();
+    if (now <= this.levelSeen || this.host.quiet?.()) return;
+    this.levelSeen = now;
+    for (const g of GEMS) if (now >= g.level) countOnce('level', String(g.level));
   }
 
   /** The car driven was put into a garage: it is kept there, and no longer the one that goes with the player. */
@@ -770,6 +784,7 @@ export class GarageUi {
     this.shown = '';
     this.sure = 0;
     this.host.toast(T.gemStart(id, g.task.what, g.task.n), 'info', 10000);
+    countOnce('gem', `${id}-begun`);
     return true;
   }
 
@@ -846,6 +861,8 @@ export class GarageUi {
       this.gemAt = null;
       this.gemBack = false;
       this.gemDoor = false;
+      if (e === 'done') countOnce('gem', `${id}-won`);
+      else if (back) countOnce('gem', `${id}-lost`);
       if (e === 'done' && door) {
         // home: the car is the player's own from here (`ownCar`), and stays where it stands
         this.keep(wonGem(this.garage, id));

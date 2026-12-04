@@ -349,7 +349,8 @@ export class StoryUi {
   private elsewhere(n: number): Home | null {
     const h = this.host.homes();
     if (!h) return null;
-    if ((n === 4 || (n === 8 && !h.dispute())) && !this.atHome()) return this.first();
+    // the bank is the home town's alone; the tenants write at any home of the player's in the part of town played
+    if ((n === 4 || (n === 8 && !h.dispute() && !this.homeHere())) && !this.atHome()) return this.first();
     const home = this.homeOf(n);
     if (!home || h.isHere(home)) return null;
     // a package for it can still be taken a little beyond its part of town: the game keeps the way to its door
@@ -636,7 +637,7 @@ export class StoryUi {
     const worn = n === 8 && !d && this.atHome() ? h?.renovatingHere() : null;
     return goal(
       n,
-      { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
+      { ...this.snapshot(), town: n === 8 && !d && !this.atHome() && this.homeHere() ? T.thisCity : this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
       story,
     );
   }
@@ -648,17 +649,23 @@ export class StoryUi {
    */
   offerPick(c: number): void {
     if (!pickable(this.story, c) || this.host.quiet()) return;
-    const again = playedIt(this.story, c);
+    const again = playedIt(this.story, c) && c !== this.story.resume?.n;
     const picked = pick(this.story, c, this.snapshot(), this.today());
     const back = picked.resume?.n ?? 0;
+    // where it happens, if not here: the card says so, and its button goes there (the owner, 3 December 2026:
+    // the Story tab said Paris, the card did not)
+    const to = this.elsewhere(c);
+    const goal = this.goalOf(c, picked).text;
     this.host.closeMenu();
     this.host.card(
       CHAPTERS[c - 1],
-      T.pickText(this.goalOf(c, picked).text, back ? CHAPTERS[back - 1] : ''),
-      again ? T.playAgain : T.playNow,
+      T.pickText(to ? T.happensAt(this.waitsAt(to), goal) : goal, back && back <= BUILT ? CHAPTERS[back - 1] : ''),
+      to ? T.goTo(this.whereOf(to)) : again ? T.playAgain : T.playNow,
       T.notNow,
       (yes) => {
-        if (yes) this.startPick(c);
+        if (!yes) return;
+        this.startPick(c);
+        if (to) this.host.goHome(to);
       },
       T.chapterOf(c, ALL),
     );
@@ -1073,11 +1080,11 @@ export class StoryUi {
       // where it waits, if not here: the home town, or within it the home it happens at
       const to = this.elsewhere(n);
       const where = to ? this.whereOf(to) : '';
-      text.textContent = !story.opened ? T.opensNext(n - 1) : to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
+      text.textContent = to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
       now.append(head, title, text);
       // the way there: to the town or part of town it happens in, from anywhere (the start screen too, where
       // it was missing); or, playing where it happens, the way shown
-      const go = !story.opened ? null : to ? { label: T.goTo(where), run: () => this.host.goHome(to) } : playing && g.way ? { label: T.showWay, run: () => this.showWay() } : null;
+      const go = to ? { label: T.goTo(where), run: () => this.host.goHome(to) } : playing && g.way ? { label: T.showWay, run: () => this.showWay() } : null;
       if (go) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -1124,15 +1131,22 @@ export class StoryUi {
     for (let c = 1; c <= ALL; c++) {
       const li = document.createElement('li');
       // done means played (the owner, 2 December 2026): a chapter only ticked from what the player had says so
-      const state = c === n && story.opened ? 'open' : playedIt(story, c) ? 'done' : story.done[c] ? 'unplayed' : c > BUILT ? 'later' : 'ahead';
+      // one order (the owner, 3 December 2026): the chapter open now, those played, and those ahead, which
+      // wait for the current one; what the player held before ticks nothing here
+      const state = c === n ? 'open' : playedIt(story, c) ? 'done' : c > BUILT ? 'later' : c === story.resume?.n ? 'back' : 'ahead';
       li.dataset.state = state;
       if (state === 'open' && act) tappable(li, act);
-      // any other chapter reached: tap to play it now, or to play it again
+      // the current chapter, after one played again, and the played ones: tap to play them
       else if (state !== 'open' && pickable(story, c)) tappable(li, () => this.offerPick(c));
+      // ahead: tapped, it says which comes first
+      else if (state === 'ahead') {
+        const first = story.resume?.n ?? n;
+        tappable(li, () => this.toast(T.playFirst(first, CHAPTERS[first - 1] ?? '')));
+      }
       const name = document.createElement('span');
       name.textContent = CHAPTERS[c - 1];
       const note = document.createElement('small');
-      note.textContent = state === 'done' ? T.stateDone : state === 'unplayed' ? T.stateUnplayed : state === 'open' ? T.stateNow : state === 'later' ? T.stateComing : '';
+      note.textContent = state === 'done' ? T.stateDone : state === 'open' ? T.stateNow : state === 'back' ? T.stateNext : state === 'later' ? T.stateComing : '';
       li.append(name, note);
       list.append(li);
     }

@@ -4,6 +4,56 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A game from before the move: the way back to it (4 December 2026, evening)
+
+- **Branch `claude/bring-game-over`, a pull request with a preview. Not merged, not live:** the owner's
+  word comes first (their "Ok" of 4 December was to check it and build the fix).
+- **What was wrong, played in a test browser before anything was changed:** the old address hands a
+  browser's game to the new one in the link (`tools/site/forwarder.html`, `tools/carry-in.js`). Someone who
+  comes back by a mindmacher.com link, from a post or a video, never passes the old address and finds a
+  start screen with nothing of theirs. Nothing is saved while they only look at it; **once they begin to
+  play, a game is saved there (no cash, no delivery), and from then on the new address took nothing
+  over**, even from a bookmark of the old address. (The note of the afternoon said "that first load";
+  it is the first play.)
+- **Now, in `tools/carry-in.js`:** a carried game is taken where there is no game, and also in place of
+  one that is untouched: no home, no delivery, not saved online. A game with deliveries is replaced only
+  when the player asked, never with a home or a save code here, and never by a carried game that is no
+  further on (someone carried over on 30 November who played on here has the newer game here). **Asked
+  is `?bring=1` in the address together with a note the start screen leaves in the tab**
+  (`3da-bring-ask`): the address alone replaces nothing, or a link someone posts could wipe the game of
+  whoever opens it. It comes as a whole, in place of what was there; today's counted visit and a
+  language picked here stay, a tester's `3da-full-key` is never taken away. As since 29 November, a
+  link can still hand a game to a browser that has none, or now an untouched one: nothing is lost by it.
+- **Now, on the start screen (`src/bringOver.ts`):** for a browser with no home and no save code, one
+  small line under the Scoreboard button: "Played before 29 November? Your game is still at the old
+  address. Bring your game over" (German too). The link goes to the old address with `?bring=1`, which
+  forwards back with the game; where deliveries were made here it asks first. Back here it says "Your
+  earlier game is here again." or "No earlier game was found in this browser.", once, and the line is not
+  offered again in that browser (`3da-bring`). It goes by itself after 31 January 2027 (`UNTIL`).
+- **Not done, on purpose:** sending every first visit through the old address by itself. It would find
+  every earlier game, at the price of a detour for each new player in the first seconds, where half
+  leave already.
+- **Tests:** `tests/bringOver.test.ts` (the rules of `carry-in.js`, run as the page runs it, and when the
+  line shows); `npm run build && node tools/bring-test.mjs` in a browser, the two addresses stood in for
+  so that each has a store of its own: through the old address, by a mindmacher.com link, a game begun
+  and then the old address, the line pressed, deliveries here and the question, nothing at the old
+  address, a home here, a made-up link, German. `tools/preview-steps.mjs` pictures the line; a preview takes no game over
+  (it has a store of its own), so the way itself is only in that test.
+- **Not known:** how many players this reaches. A count would need a kind of its own on the server (a
+  migration, the owner's yes): `bring` with `yes` or `none`. Not built. **Not tried on a real phone**, and
+  not inside an app's own browser (Reddit, YouTube): there the link opens the old address in the same
+  in-app browser, whose store may be another one than the browser the game was played in.
+- **The forwarder is unchanged**, so nothing at the old address needs a new deploy: `?bring=1` passes
+  through it as any query does.
+- **Time matters for Safari, and not only here** (looked up 4 December, from WebKit's bug tracker and
+  write-ups of its 2020 rule; not tried on a device): Safari on iPhone, iPad and Mac deletes what a site's
+  scripts have stored once the browser has been used on seven days without a tap or key on that site. The
+  old address only forwards since 29 November, so nobody can touch it any more: a Safari player's game
+  there goes after their next seven days of browsing. The same rule holds for the game's own address: **a
+  Safari player who stays away for more than a week of browsing comes back to an empty game unless it is
+  saved online**, and is counted as new. Saving online opens with the first home; said to the owner, as
+  it bears on home owners coming back. Nothing built for it.
+
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
 The same session, after the note below. The numbers are the owner's: internal, not for anything public.
@@ -50,14 +100,8 @@ The same session, after the note below. The numbers are the owner's: internal, n
   been told** (pull request #77, session_01SDAhzFWq5XLi9ZApv3Vrmw): a message to a project thread's session
   cannot be delivered from a cloud session ("the requested resource was not found"; #76's session the
   same). The owner has a text to put into that thread.
-- **Found while reading the counts: a player from before the move can land without their game.** The old
-  address hands a browser's game to the new one (`tools/site/forwarder.html`, `tools/carry-in.js`), but
-  someone who comes back by a mindmacher.com link never passes the old address: they start with nothing
-  and are counted as new. That first load saves a game at once, and from then on the new address takes
-  nothing over. Read from the code, not yet played. On the owner's "Ok" of 4 December it is being checked
-  in a test browser and mended on `claude/bring-game-over` (the new address also takes a carried game
-  while the one there is untouched; a line on the start screen leads through the old address), as a pull
-  request with a preview; live only on the owner's word.
+- **Found while reading the counts: a player from before the move can land without their game.** Mended
+  in the entry above ("A game from before the move").
 
 ## Handoff from the garage session (4 December 2026)
 

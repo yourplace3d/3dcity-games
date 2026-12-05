@@ -438,7 +438,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
         garage: () => !!garage?.here(),
         // the hidden gems at a home of the player's: the next one, and its mission once driving skill opens it
-        gems: { tag: () => garage?.gemTag() ?? '', draw: (panel, at) => garage?.gemsAt(panel, at), line: () => garage?.gemLine() ?? '' },
+        gems: { tag: () => garage?.gemTag() ?? '', draw: (panel, at) => garage?.gemsAt(panel, at) },
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
         paidIn: () => story?.paidIn(),

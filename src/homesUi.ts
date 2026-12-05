@@ -153,10 +153,9 @@ export interface HomesHost {
   garage?: () => boolean;
   /**
    * the hidden gems at a home of the player's (`garageUi.ts`): `tag`, what its part of the panel shows, so the
-   * panel is drawn again when that changes; `draw`, that part, for the home at (x, y); `line`, a sentence on
-   * the next gem for the rent's message, '' where there is nothing to say
+   * panel is drawn again when that changes; `draw`, that part, for the home at (x, y)
    */
-  gems?: { tag: () => string; draw: (panel: HTMLElement, at: { x: number; y: number }) => void; line: () => string };
+  gems?: { tag: () => string; draw: (panel: HTMLElement, at: { x: number; y: number }) => void };
   /** parties at the homes (`partyUi.ts`): whether one can be thrown at a home now, its button, and the card that starts it */
   party?: { can: (home: Home) => boolean; label: (home: Home) => string; tag: () => string; offer: (home: Home) => void };
   /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's, the tenants' dispute's */
@@ -1036,9 +1035,7 @@ export class HomesUi {
     const paying = this.homes.homes.length - this.events.open.filter((e) => this.homeOfEvent(e)).length;
     // worded when it is said: a city being guessed by then hides the street of a home
     const repairs = got >= 1 ? this.repairsPerVisit() : 0;
-    // on arriving, the next hidden gem and how far driving skill is from it: something to come back for
-    const gems = arriving && !this.host.quiet?.() ? (this.host.gems?.line() ?? '') : '';
-    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null) + (gems ? ` ${gems}` : '');
+    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null);
     if (arriving) {
       // once the place's name has been read
       this.rentLine = text;

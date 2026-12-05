@@ -17,7 +17,8 @@ lives.
 - **Gems at a home:** the panel of a home of the player's has "Hidden gems": the next gem and how far driving
   skill is from it; once open, its mission, begun and ended at the home (`GarageUi.gemsAt`, `tryGemAt`; the
   job's `gem.door`). Won there, the gem is the player's own car and needs no garage. Left for another car it
-  is gone, with no warning (the owner: "No warning"). The rent's message on arriving names the next gem too.
+  is gone, with no warning (the owner: "No warning"). **Not in the rent's message** (taken out
+  on 5 December: the owner counted the messages on arriving, and it was one more sentence among them).
 - **Tests:** `tsc`, 552 unit tests (`tests/myCar.test.ts`), the build; in a browser on real tiles
   `tools/door-test.mjs` (new), `gem-test`, `garage-test`, `try-link-test`, all passed.
 - **Known:** the visit begins where it always did (the city's place, or beside the home picked in the list of

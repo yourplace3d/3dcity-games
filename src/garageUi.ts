@@ -702,13 +702,6 @@ export class GarageUi {
     return g ? `${g.id} ${Math.min(this.skillLevel(), g.level)}` : '';
   }
 
-  /** A sentence on the next hidden gem for the rent's message: how far driving skill is from it, or that it waits. */
-  gemLine(): string {
-    const g = this.nextGem();
-    if (!g || this.host.quiet?.()) return '';
-    return gemOpen(g.id, this.skillLevel()) ? T.gemWaits(g.id) : T.gemAhead(g.id, this.skillLevel(), g.level);
-  }
-
   /**
    * The hidden gems' part of the panel of a home of the player's, the home at (x, y): the next gem and how far
    * driving skill is from it; once it is open, its mission, begun here. Won, that car is the player's own.

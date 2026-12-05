@@ -1,5 +1,5 @@
 // The player's own car, and the hidden gems at a home, in a browser on real tiles (Nuremberg): a home owner
-// with no garage is told of the next gem in the rent's message and on the home's panel, wins the round car
+// with no garage is told of the next gem on the home's panel, wins the round car
 // from their home, and finds it beside them on the next visit; another car taken is theirs in its place; a
 // wreck leaves them a plain car (`src/game/myCar.ts`, `GarageUi.ownCar`, `GarageUi.gemsAt`).
 // node tools/door-test.mjs        (SHOTS=dir for pictures)
@@ -127,12 +127,13 @@ try {
   await page.evaluate((v) => localStorage.setItem('3da-homes', v), packHomes({ v: 1, homes: [{ ...flat, kind: 'flat', paid: 900, rent: 216, street: '', place: 'Nuremberg', at: Date.now() - 2 * 86400000 }], paidDay: before }));
   await page.evaluate(() => localStorage.removeItem('3da-car'));
 
-  console.log('A home owner with no garage arrives: a plain car beside them, and the rent’s message names the next gem');
+  console.log('A home owner with no garage arrives: a plain car beside them, and the rent’s message says nothing of gems');
   await load();
   assert.deepEqual(await beside(), { kind: 'sedan', look: '' });
   assert.equal(await own(), null);
+  // the rent's message is the rent's alone: the gem is told of at the home, not in one more sentence on arriving
   const rent = await line('Welcome back.');
-  assert.match(rent, /rent\..* Driving skill 1 of 3: then a small round old car can be won\./, rent);
+  assert.doesNotMatch(rent, /Driving skill/, rent);
   await shot('01-rent');
 
   console.log('At their home: the next gem, and how far driving skill is from it');

@@ -46,6 +46,8 @@ interface After {
   old: boolean;
   rentDue: boolean;
   dispute?: 'talk' | 'insist';
+  /** the first home is one flat, not a whole building: a player early on, with one trophy and a small rent */
+  flat?: boolean;
 }
 
 interface Scenario {
@@ -190,17 +192,17 @@ const SCENARIOS: Scenario[] = [
   },
   {
     title: 'Your car and the gems · level 2 · 1 home',
-    note: 'Hamburg, one flat beside the start, no garage. Rent is due: its message names the next hidden gem. Stop at the home: its panel has "Hidden gems". Drive any car, load this page again: you start beside it.',
+    note: 'Hamburg, one flat beside the start, no garage. Stop at the home: its panel has "Hidden gems". Drive any car, load this page again: you start beside it.',
     city: 'Hamburg',
     keys: () => onTheWay({ level: 2, cash: 1000 }),
-    after: { homes: 1, old: false, rentDue: true },
+    after: { homes: 1, old: false, rentDue: true, flat: true },
   },
   {
     title: 'The round car, won at home · level 3 · 1 home',
     note: 'The same at level 3: stop at the home and press "Try it". Five near misses, the yellow ring, then home: the car is your own, with no garage.',
     city: 'Hamburg',
     keys: () => onTheWay({ level: 3, cash: 1000 }),
-    after: { homes: 1, old: false, rentDue: false },
+    after: { homes: 1, old: false, rentDue: false, flat: true },
   },
   { title: 'Hamburg · rich', note: 'Story done and the most cash there is, to try buying homes.', city: 'Hamburg', keys: () => onTheWay({ level: 4, cash: MAX_CASH }) },
 ];
@@ -234,7 +236,7 @@ function afterLoad(): void {
     const place = after.place;
     const homes: Home[] = picked.map((l, i) => {
       const at = w.proj.toLngLat(l.x, l.y);
-      const kind: Home['kind'] = i === 0 && l.kind === 'flats' ? 'building' : l.kind === 'house' ? 'house' : 'flat';
+      const kind: Home['kind'] = i === 0 && l.kind === 'flats' && !after.flat ? 'building' : l.kind === 'house' ? 'house' : 'flat';
       const paid = kind === 'building' ? l.whole : l.price;
       return { id: l.id, lat: Math.round(at.lat * 1e5) / 1e5, lon: Math.round(at.lon * 1e5) / 1e5, kind, paid, rent: rentFor(paid, after.old), ...(after.old ? { old: true as const } : {}), street: l.street, place, at: Date.now() - (5 + i) * DAY_MS };
     });

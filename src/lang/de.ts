@@ -968,7 +968,6 @@ export const de: Texts = {
   gemDoorLine: 'Deins: nach Hause',
   gemSlowDoor: 'Halt am Ring an: Du bist zu Hause',
   gemAhead: (id, now, level) => `Fahrkönnen ${now} von ${level}: Dann ist ${SPECIAL[id].the.replace(/^D/, 'd')} zu gewinnen.`,
-  gemWaits: (id) => `${SPECIAL[id].the} wartet auf dich: Halt an einem deiner Häuser an.`,
   gemTextDoor: (id, what, n) => `${cap(SPECIAL[id].a)}. Der Auftrag: ${de.gemAsk(what, n)}, und keine Delle, dann hierher zurück. Dann ist das dein eigener Wagen: Er steht neben dir, wenn du wiederkommst.`,
   gemWonDoor: (id) => `Deins: ${SPECIAL[id].a}. Bring den Wagen jetzt nach Hause: Halt dort am gelben Ring an. Kommt er nicht an, ist er weg.`,
   gemKeptDoor: () => 'Zu Hause. Das ist jetzt dein eigener Wagen: Er steht neben dir, wenn du wiederkommst. Nimmst du einen anderen und lässt ihn stehen, ist er weg; eine Garage bewahrt ihn auf.',

@@ -56,6 +56,23 @@ async function grab(page, centre) {
     const winA = geo.getAttribute('aWinA');
     const winB = geo.getAttribute('aWinB');
     const hex = (v) => '#' + [col.getX(v), col.getY(v), col.getZ(v)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+    const nrm = geo.getAttribute('normal');
+    const ridge = geo.getAttribute('aRidge');
+    const roofOf = (v0, v1) => {
+      let roof = v0;
+      while (roof < v1 && nrm.getY(roof) <= 0.5) roof++;
+      return roof;
+    };
+    // walls and roof: a house where roofs are tiled has two colours
+    const colours = (v0, v1) => {
+      const roof = roofOf(v0, v1);
+      return roof < v1 && hex(roof) !== hex(v0) ? `${hex(v0)}/${hex(roof)}` : hex(v0);
+    };
+    // and a pitched roof its ridge: the way across it (scene x, z), or none
+    const ridgeOf = (v0, v1) => {
+      const roof = roofOf(v0, v1);
+      return ridge && roof < v1 && Math.hypot(ridge.getX(roof), ridge.getY(roof)) > 0.5 ? [ridge.getX(roof), ridge.getY(roof)] : null;
+    };
     const out = [];
     for (let i = 0; i < b.count; i++) {
       const s = specs[i];
@@ -83,7 +100,8 @@ async function grab(page, centre) {
         area: +Math.abs(area / 2).toFixed(1),
         under: s.minHeight > 0.5,
         edge,
-        colour: hex(v0),
+        colour: colours(v0, v1),
+        ridge: ridgeOf(v0, v1),
         top: +top.toFixed(2),
         // the height before overlapping roofs are stepped apart (`roofTops`): with the roofs the elevation data measured
         height: +s.height.toFixed(2),
@@ -119,6 +137,8 @@ function index(sq, at) {
   return map;
 }
 
+/** The same ridge: both none, or the same way within 5° (each square's metres turn it by a hair). */
+const sameRidge = (a, b) => (!a && !b) || (!!a && !!b && a[0] * b[0] + a[1] * b[1] > Math.cos((5 * Math.PI) / 180));
 const overlaps = (p, q) => Math.min(p.box[2], q.box[2]) - Math.max(p.box[0], q.box[0]) > 0.2 && Math.min(p.box[3], q.box[3]) - Math.max(p.box[1], q.box[1]) > 0.2;
 const brief = (p) => ({ colour: p.colour, top: p.top, area: p.area, w: p.w, h: p.h, edge: p.edge, under: p.under, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) });
 
@@ -129,10 +149,10 @@ function compare(a, b) {
   const [bx, by] = at(b.centre);
   const res = {
     // pieces of a building drawn whole in both squares, found again at the same spot with the same box
-    whole: { n: 0, colour: 0, height: 0, either: 0, windows: 0 },
+    whole: { n: 0, colour: 0, height: 0, either: 0, windows: 0, ridge: 0 },
     // pieces cut at the edge of one of the two squares: the outline differs by the cut; colour and height
     // are compared with the piece of the other square they overlap
-    cut: { n: 0, colour: 0, height: 0, either: 0 },
+    cut: { n: 0, colour: 0, height: 0, either: 0, ridge: 0 },
     // whole in both, by where they stand, but not found with the same box: the outline changed
     outline: 0,
   };
@@ -156,6 +176,7 @@ function compare(a, b) {
           if (height) res.whole.height++;
           if (colour || height) res.whole.either++;
           if (!same.some((o) => o.win === p.win)) res.whole.windows++;
+          if (!same.some((o) => sameRidge(o.ridge, p.ridge))) res.whole.ridge++;
           if (colour && examples.colour.length < 6) examples.colour.push({ id, a: brief(p), b: brief(q) });
           if (height && examples.height.length < 6) examples.height.push({ id, a: brief(p), b: same.map(brief) });
           continue;
@@ -171,6 +192,7 @@ function compare(a, b) {
         if (colour) res.cut.colour++;
         if (height) res.cut.height++;
         if (colour || height) res.cut.either++;
+        if (!over.some((o) => sameRidge(o.ridge, p.ridge))) res.cut.ridge++;
         if (colour && examples.cutColour.length < 6) examples.cutColour.push({ id, a: brief(p), b: over.map(brief) });
         if (height && examples.cutHeight.length < 6) examples.cutHeight.push({ id, a: brief(p), b: over.map(brief) });
         continue;
@@ -215,7 +237,7 @@ for (const place of places) {
     console.log(JSON.stringify(line));
     report.push({ ...line, examples });
     if (process.env.DUMP) writeFileSync(`${outDir}/raw-${place.name}-${dir}.json`, JSON.stringify([sqC, other]));
-    if (dir === 'again' && (res.whole.either || res.cut.either || res.whole.windows)) broken = true;
+    if (dir === 'again' && (res.whole.either || res.cut.either || res.whole.windows || res.whole.ridge || res.cut.ridge)) broken = true;
   }
   if (errors.length) console.log(JSON.stringify({ place: place.name, pageErrors: errors.slice(0, 3) }));
   await ctx.close();

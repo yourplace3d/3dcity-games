@@ -4,6 +4,81 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Village roofs and a big map that zooms (5 December 2026)
+
+- **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
+  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below). Not merged, not
+  live: merging and deploying are the owner's word, each.
+
+- **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
+  merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two
+  tools, then the roofs pitched in two tones. **Pushed. No pull request, nothing merged, nothing live**: the owner was asked whether to open a pull
+  request for a preview on the iPad; merging and deploying stay their word, each.
+- **The owner's ask:** "make the mini map when opened scrollable, only a little bit at least" and "in small
+  villages like Altenmarkt there are mainly buildings of one or two floors: a rule that they read with a red roof
+  on top like typical village buildings".
+
+### Village roofs (`LocalColours.house`, `localColours.ts`)
+
+- **Why villages looked like boxes:** in both Altenmarkts (an der Alz, 48.0006,12.5378; im Pongau,
+  47.3828,13.4199) not one building has a recorded colour, and the tiles give all houses with nothing recorded
+  *one number* (the tile builder joins buildings with the same attributes). The colour was picked by that number,
+  so the whole village came out in one pale beige.
+- **The rule:** a building gets a red tiled roof (seven shades, brick red to terracotta) when it is up to 9 m (two
+  floors under a roof), 25 to 600 m² (no garden sheds, no halls), has no colour recorded for itself, stands where
+  roofs are tiled (`tiledRoofs`: Europe, lat 35 to 62, lon -10.5 to 32, but not Britain and Ireland, mostly grey
+  slate), and in a *place of low houses*: under 15 % (`LOW_PLACE`) of its tile's built area stands 12 m or more
+  (`TileData.tallShare`, measured over the whole tile in `parseTiles`, so the same from every square). Its walls
+  keep the colour guessed for them, light plaster (`PLASTER`) where nothing is recorded around. The shades are
+  picked by each house's own outline (area in its tile's metres, corners) and its number, so houses under one
+  number differ, and each is the same from every square.
+- **The mesh:** a tint can now give a building two colours (`BuildingTint`: `{ walls, roof, pitched }`);
+  `tintBuildings` paints the faces looking up (normal y > 0.5) with the roof's.
+- **Pitched, in two tones** (the owner, 5 December: "they only seem red and flat; two tones of red should make a
+  3D effect, that's enough"): no new geometry. A pitched roof's ridge (`roofRidge`: along the long side of the
+  smallest rectangle around the whole outline, through its middle) goes into the `aRidge` attribute of the
+  roof's vertices (across it towards the sun, which `Game` puts in the north-west, `SUN_SIDE`; and a point on
+  it), and the building shader (`materials.ts`) draws the slope away from the sun at 0.72. A plain style clears
+  it (`applyBuildingStyle`). The reds vary continuously from house to house (hue 5 to 19°, some weathered
+  darker: `tiles` in `localColours.ts`), as a city's houses do.
+- **Measured** (share of built area 12 m or more, per tile): Altenmarkt, Rothenburg, Bad Tölz 0 to 4 %;
+  Dresden-Blasewitz (villas) 0 to 14 %; Munich-Pasing and Bielefeld 0 to 53 % by tile; Dresden's centre, Paris,
+  Vienna 43 to 97 %; London's terraces 2 to 8 % (hence Britain left out). Red-roofed houses: Altenmarkt an der
+  Alz 545 of 643, im Pongau 645 of 761, Blasewitz 910 of 2,076, Dresden's centre, Paris and New York 0. Without the
+  low-place limit, low wings inside Dresden's and Paris's blocks went red too (the Zwinger's pavilions): that is
+  why it is there.
+- **The square-change test now compares roofs as well** (`tools/square-change-test.mjs`: walls/roof where a
+  building has two colours, and the ridge, the same within 5°: each square's metres turn it by a hair): 0
+  changes in colour and ridge for whole buildings in both Altenmarkts and Blasewitz; Dresden, New York and Paris
+  as before.
+- **Ideas, not built:** a hipped look for near-square houses and a ridge per wing of an L (one ridge through the
+  middle now); a share of anthracite roofs for newer houses; grey slate for Britain.
+
+### The big map zooms in and out (`minimap.ts`, `main.ts`)
+
+- **Out as far as in** (`MIN_ZOOM` = 1/3, 4.5 km across): beyond the loaded square the game has no map, so when
+  the big map opens the streets around it are fetched for the map alone (`fetchMapStreets`, `tiles.ts`: tiles one
+  zoom coarser, the streets cars use, some 5,000 to 8,500 lines), drawn dimmer, with the square's edge dashed in
+  yellow; a finger moves the map as far as they reach. Offline, the square alone as before. The map's streets are
+  drawn once per view (`bigStreets`, kept while zoom, middle and size stay): 12 to 20 ms at the widest in a
+  headless browser, only while the view changes.
+
+- Two fingers (or the mouse wheel) bring it closer, up to `MAX_ZOOM` = 3 (some 500 m across); a finger then moves
+  it about, never past the loaded square (nothing beyond it is loaded). Close up, the streets in sight are drawn
+  as lines (`streetLines`) instead of the 1,200 px picture blown up, and more names fit. A tap that moved nothing
+  still closes it; it opens on the whole square each time (`resetView` in `showMap`). The canvas has
+  `touch-action: none`, so the page itself is not pinched. The note: "1.5 km across · pinch to come closer · the
+  game waits", since the zoom-out "pinch to zoom" (de: "mit zwei Fingern zoomen").
+
+### Checks
+
+- `tsc`, all 550 unit tests (new: `tests/villageRoofs.test.ts`) and `npm run build` pass.
+- `node tools/bigmap-test.mjs <out> 51.0504,13.7373`: wheel, mouse drag, the square's edge, a two-finger pinch
+  and a finger drag through the browser's touch input (CDP), taps that close it. "all good" on Dresden and
+  Altenmarkt.
+- `node tools/village-shot.mjs <out> Name=lat,lon ...`: the play view and two looks straight down, with the
+  counts (`houses` is the red-roofed ones).
+
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
 The same session, after the note below. The numbers are the owner's: internal, not for anything public.

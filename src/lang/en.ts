@@ -961,6 +961,13 @@ export const en = {
   gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage: stop at the yellow ring there and it is kept. If it does not get there, it is gone.`,
   /** the line on the screen on the way home with a gem that is won, and "too fast" at the garage's ring */
   gemHomeLine: 'Yours: to your garage',
+  gemDoorLine: 'Yours: home',
+  gemSlowDoor: 'Stop at the ring: you are home',
+  gemAhead: (id: SpecialId, now: number, level: number) => `Driving skill ${now} of ${level}: then ${SPECIAL_A[id]} can be won.`,
+  gemTextDoor: (id: SpecialId, what: 'near' | 'stops' | 'clock', n: number) => `${cap(SPECIAL_A[id])}. Its mission: ${en.gemAsk(what, n)}, and not a dent, then back here. Then it is your own car: it stands beside you when you come back.`,
+  gemWonDoor: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it home: stop at the yellow ring there. If it does not get there, it is gone.`,
+  gemKeptDoor: (id: SpecialId) => `Home. This ${CAR[id]} is your own car now: it stands beside you when you come back. Take another car and leave it, and it is gone; a garage keeps it.`,
+  gemGoneDoor: 'It did not get home. This one is gone.',
   gemSlowHome: 'Stop at the ring to park it',
   gemGone: 'It did not reach your garage. This one is gone.',
   gemNoSpot: 'No free spot at your garage. Free one, then park the car here yourself.',

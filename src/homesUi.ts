@@ -17,7 +17,7 @@ import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, load
 import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
-import { countPlay } from './linkCount';
+import { countOnce, countPlay } from './linkCount';
 import { money, T } from './i18n';
 import type { Case } from './lang/en';
 
@@ -151,6 +151,11 @@ export interface HomesHost {
   blocked?: () => boolean;
   /** the player has stopped beside a garage (`garageUi.ts`): the panel is the garage's meanwhile */
   garage?: () => boolean;
+  /**
+   * the hidden gems at a home of the player's (`garageUi.ts`): `tag`, what its part of the panel shows, so the
+   * panel is drawn again when that changes; `draw`, that part, for the home at (x, y)
+   */
+  gems?: { tag: () => string; draw: (panel: HTMLElement, at: { x: number; y: number }) => void };
   /** parties at the homes (`partyUi.ts`): whether one can be thrown at a home now, its button, and the card that starts it */
   party?: { can: (home: Home) => boolean; label: (home: Home) => string; tag: () => string; offer: (home: Home) => void };
   /** the story's name for a card, when it is the open chapter's own (`storyUi.ts`): the first home's, the bank's, the tenants' dispute's */
@@ -1729,6 +1734,8 @@ export class HomesUi {
     saveHomes(this.homes);
     this.host.save();
     countPlay('home', what);
+    // how many players get to a first home: once a browser
+    if (first) countOnce('home', 'first');
     if (first) {
       // the day of the first home: nothing happens at it until the next day, or a long first visit
       if (!this.events.first) this.setEvents({ ...this.events, first: dayOf(Date.now()) });
@@ -1787,7 +1794,7 @@ export class HomesUi {
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();
-    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''}` : '';
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.host.gems?.tag() ?? ''}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
@@ -1855,6 +1862,7 @@ export class HomesUi {
         } else if (r.stage === 'rest') line(T.panelRest(1 + (r.fixed ?? 0), units, money(this.rentOf(had))));
         else line(T.panelAllRepaired(money(had.rent)));
         partyButton(had);
+        this.host.gems?.draw(this.panel, found);
         return;
       }
       const note = this.eventNote(had);
@@ -1875,6 +1883,7 @@ export class HomesUi {
       }
       // after the buying and the paint, so those keep their look
       partyButton(had);
+      this.host.gems?.draw(this.panel, found);
       return;
     }
     title.textContent = T.forSale;

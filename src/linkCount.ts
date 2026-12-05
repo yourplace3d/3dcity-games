@@ -188,7 +188,28 @@ export function countVisit(query: URLSearchParams): void {
  * looking at the first card, and the rest left during the descent or sat there. (Until 29 November 2026
  * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.)
  */
-export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite', detail = ''): void {
+export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite' | 'garage' | 'gem' | 'level', detail = ''): void {
+  send(kind, detail);
+}
+
+const ONCE = '3da-counted';
+
+/**
+ * Something counted once for a browser, whenever it happens: the first home ("home", "first"), a garage
+ * bought ("garage"), a hidden gem's mission begun, won or lost on the way home ("gem", "round-begun",
+ * "round-won", "round-lost"), a level of driving skill that opens a gem reached ("level", "3"). What was
+ * counted is kept in the browser under `3da-counted`; where nothing can be kept, nothing is counted.
+ */
+export function countOnce(kind: 'home' | 'garage' | 'gem' | 'level', detail = ''): void {
+  const key = `${kind}:${detail}`;
+  try {
+    const done: unknown = JSON.parse(localStorage.getItem(ONCE) ?? '[]');
+    const list = Array.isArray(done) ? done.filter((v): v is string => typeof v === 'string') : [];
+    if (list.includes(key)) return;
+    localStorage.setItem(ONCE, JSON.stringify([...list, key].slice(-200)));
+  } catch {
+    return;
+  }
   send(kind, detail);
 }
 

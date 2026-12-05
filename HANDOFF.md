@@ -4,6 +4,34 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The player's own car, and the gems at a home (4 December 2026)
+
+- **Branch `claude/car-at-the-door`, a pull request, not merged, nothing live.** Planned with the owner on
+  4 December; their words are in `docs/brainstorm-story.md`, section 24, round 8. This is piece 1 of four.
+- **What it is:** the car the player last drove, got or stolen, is their own (`src/game/myCar.ts`, kept under
+  `3da-car`): whole when the visit ended, it is the car they start beside on the next. Wrecked or sunk, it is
+  gone and the visit begins beside a plain car. Not their own: a kept car taken out of a garage, a customer's
+  car, a mission's car before the mission is over. A car parked in a garage is no longer the one that goes
+  with them. A visit that begins alike for everyone (a friend's run or party, a city to guess) shows a plain
+  car and leaves their own as it was (`plainVisit` in `src/main.ts`). `GarageUi.ownCar` watches the cars.
+- **Gems at a home:** the panel of a home of the player's has "Hidden gems": the next gem and how far driving
+  skill is from it; once open, its mission, begun and ended at the home (`GarageUi.gemsAt`, `tryGemAt`; the
+  job's `gem.door`). Won there, the gem is the player's own car and needs no garage. Left for another car it
+  is gone, with no warning (the owner: "No warning"). **Not in the rent's message** (taken out
+  on 5 December: the owner counted the messages on arriving, and it was one more sentence among them).
+- **Tests:** `tsc`, 552 unit tests (`tests/myCar.test.ts`), the build; in a browser on real tiles
+  `tools/door-test.mjs` (new), `gem-test`, `garage-test`, `try-link-test`, all passed.
+- **Known:** the visit begins where it always did (the city's place, or beside the home picked in the list of
+  homes), so "at the door" is true only for a visit begun at a home. The German of the new lines is this
+  session's. A gem won at a home is not seen in the garage's panel as won anywhere but by its absence.
+- **The counts are in the code; the server's part is NOT applied** (`docs/supabase/play_counts_cars.sql`,
+  waiting for the owner's yes): `home`/`first`, `garage`, `gem` (`round-begun`, `-won`, `-lost`), `level`
+  (3, 6, 9), each once a browser (`countOnce` in `src/linkCount.ts`, kept under `3da-counted`), and chapters
+  9 to 12, which the server drops today. **The migration must be on the server before this code goes live:**
+  a count sent before it is dropped, and is not sent a second time. Car jobs get their count with piece 2.
+- **Next pieces:** 2. the car jobs' line with the wedding car, and tomorrow's job shown; 3. rubble, bin day,
+  the time trial; 4. car jobs given to staff, once #76 is in.
+
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
 The same session, after the note below. The numbers are the owner's: internal, not for anything public.
@@ -118,9 +146,64 @@ session is unmerged or waiting in a pull request but this note.
 
 ## Hidden gems: special cars opened by driving skill (3 December 2026)
 
-- **Pull request #62 (`claude/special-cars`), going live on the owner's word of 3 December** ("Review if it
-  works and put it on"). **The deploy's run and its time are in the Actions tab ("Deploy the game",
-  `pages.yml`): the first run after #62 was merged.** Drafted with the owner in rounds; their words are in
+### Handed over on 4 December: the gems are live, and what comes next waits for the owner
+
+Written by the session that drafted and built them, on the owner's "Handoff". **This part, and the line
+"Live: pull request #62" below, are on the branch `claude/special-cars` only; `main`'s copy of this file still
+says "going live". There is no open pull request for the branch: nothing but these notes is on it that `main`
+has not.**
+
+- **Where things stand:** the three gems are live (deploy run 110, 3 December, 21:48 to 21:49 UTC) and were
+  played on the live site afterwards. `claude/special-cars` is level with `main` plus the notes. Cut new work
+  from `main`, or go on with this branch; either way a new pull request, as #62 is merged.
+- **Read first:** `docs/brainstorm-story.md`, section 24, from round 1 to its end: every decision with the
+  owner's words, and what was read from them. Then `src/game/specials.ts` (`GEMS`, `GemTask`), the gem's part
+  of `careTick` in `src/game/game.ts`, and `tryGem`, `startGem`, `careOver` in `src/garageUi.ts`.
+- **Asked of the owner, not answered** (3 December, after going live): jobs of their own for the cars. The
+  shape put to them: a car taken out of the garage offers one job of its own, once a day, paid like a job.
+  The table of seven is at the end of section 24. This session's suggestion: bin day for the truck and the
+  time trial for the roadster first, then the wedding car. Open with it: which first, and what such a job
+  pays. **Build none of it before the owner has said.**
+- **Decided, not built:** four more gems of the ladder of seven, one at a time: the ice-cream van (level 12,
+  its mission a party delivery, the owner's "Ok": ice to a party against a clock, the pink ring, a hard bend
+  or a knock spoils it), an old rally car (15, drifting), a getaway car (18, the police), a racer (21, the
+  fastest, a hard clock). Levels and numbers are estimates. A new gem needs: an entry in `GEMS`, a look in
+  `buildMesh` (`src/game/cars.ts`), its words in `CAR` and `SPECIAL`/`SPECIAL_A` in both language tables,
+  and, where its mission is a new kind, a `what` in `GemTask` with its part in `careTick`, `gemAsk`,
+  `gemLine` and `gemSlow`. German says "der Wagen" in those sentences, so one fits every gender.
+- **The racer's speed:** the session of `claude/next-square-ahead` (pull request #64) loads the map 400 m
+  ahead at most, enough to 50 m/s. It was told the racer would be 46 to 48 m/s and no faster than 50 unless
+  the owner asks. The coupé is 42, the roadster 40. Tell that session if it changes.
+- **Guesses to tune once someone has driven them:** 5 near misses over 700 to 1,100 m in the round car; five
+  stops, 150 to 350 m apart, in the truck; the roadster's pace of 12 m/s (`gemClock`). The owner played the
+  truck's round and the round car in the preview and said nothing of the measures. **The German is this
+  session's** ("Tonnen 4/5, ohne Delle", "Halt am Ring an, um die Tonne zu leeren", "Deins: zu deiner
+  Garage"), put to the owner twice, not answered.
+- **Not built, known:** no bins are seen at the truck's stops; the truck is as wide as a van (a car's width
+  cannot be set); a mission left by getting out stays on until the car is gone; the developer console has no
+  ready-made state for the gems (offered to the owner, not answered; the try links do that in a preview).
+- **The owner's own game was not seen.** Their report of lines on top of each other in Paris (3 December)
+  was played here as a stand-in at chapter 9, and the cause found there is mended (the way home is part of
+  the mission). If it happens again, ask for "Send to Claude" from the developer console at that moment.
+- **Raised by the garage's session, put to the owner, not answered:** the car delivery's pay of $215, $245
+  and $275 at some levels, where every other pay is a round ten. Since then `main` pays by driving level.
+- **Browser tests:** run one at a time. `gem-test`, `try-link-test`, `gem-jobs-test`, `care-test` and
+  `garage-test` passed before going live. **`trophies-test` (31 trophies, 30 expected) and `find-test` (a
+  timeout at "Laura asks") fail on `main` itself, from before #62**; nobody has looked into why. The gem
+  tests stand the car at a ring or the garage again and again, as traffic knocks it aside and a far ring
+  moves the game on to the next part of town; `care-test` does not, and fails on some runs for that alone.
+- **Try links** (`?try=round`, `truck`, `roadster`) work in a preview of a pull request and on a developer's
+  machine only. A preview is rebuilt only while its pull request does not conflict with `main`: merge `main`
+  in when the preview's "Built from" stays behind.
+
+
+- **Live: pull request #62 (`claude/special-cars`), on the owner's word of 3 December** ("Review if it
+  works and put it on"). Merged as `06cbf97`; **deploy run 110 ("Deploy the game", `pages.yml`), 3 December,
+  21:48 to 21:49 UTC.** The live site (https://mindmacher.com/3da/) was played after it in a throwaway
+  browser: the panel of a garage of one's own shows "Hidden gems" with the three cars at driving skill
+  level 9, the round car's mission begins ("Near misses 0/5, no dent"), and `?try=truck` in the address
+  begins nothing there. (This line was written after the merge, on the branch: `main`'s copy of this note
+  still says "going live" until the branch's next pull request.) Drafted with the owner in rounds; their words are in
   `docs/brainstorm-story.md`, section 24.
 - **What it is:** a hidden gem is a special car that is not bought and not sold. A level of driving skill
   opens its mission in the panel of one's own garage ("Hidden gems"); the mission is driven in the gem and is

@@ -10,6 +10,7 @@ import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
+import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
 import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
@@ -2002,6 +2003,11 @@ function drawEstate(): void {
   const plate = towns.find((t) => t.plate)?.place ?? T.yourHomeTown;
   $('btn-bank-way').hidden = !playing || !homes?.hasBanks();
   $('homes-line').textContent = n ? T.homesLine(n, towns.length, rent ? fmtMoney(rent) : null, fmtMoney(game ? game.cash : load().cash), mine.saved ? fmtMoney(mine.saved) : null, plate) : T.noHomes;
+  // one owner per home: whether others see the player's name on their homes (only with a name, and once the server has claims)
+  const name = savedName();
+  $('estate-name').hidden = !n || !name || !claimsOn();
+  ($('estate-name-on') as HTMLInputElement).checked = showsName();
+  $('estate-name-note').textContent = T.showMyNameNote(name);
   drawHomes($('homes-list'), towns, {
     party: (h) => (playing && !secret && party?.can(h) ? T.party : null),
     throwParty: (h) => {
@@ -2076,6 +2082,17 @@ $('saved').addEventListener('keydown', (e) => {
   if (!e.repeat) bankWay();
 });
 $('btn-bank-way').addEventListener('click', bankWay);
+$('estate-name-on').addEventListener('change', () => {
+  const on = ($('estate-name-on') as HTMLInputElement).checked;
+  try {
+    if (on) localStorage.setItem(SHOW_NAME, '1');
+    else localStorage.removeItem(SHOW_NAME);
+  } catch {
+    /* private window: nothing kept */
+  }
+  changed();
+  homes?.homesChanged();
+});
 $('btn-homes').addEventListener('click', () => setPause(true, owned().homes.length ? 'estate' : 'trophies'));
 
 const soundButton = (): void => {

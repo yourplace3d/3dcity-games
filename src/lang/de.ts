@@ -525,6 +525,19 @@ export const de: Texts = {
   talkTenants: 'Mit den Mietern reden',
   tenantsGetOut: 'Steig aus und geh zur Tür deiner Mieter: dem kleinen grünen Ring.',
   colourLater: 'Die gewählte Farbe kommt drauf, sobald es renoviert ist.',
+  // ein Zuhause hat nur einen Besitzer (claims.ts, homesUi.ts)
+  sold: 'Verkauft',
+  soldText: (kind, name, since) =>
+    `${kind === 'house' ? 'Dieses Haus gehört' : kind === 'building' ? 'Dieses Gebäude gehört' : 'Alle Wohnungen hier gehören'} ${kind === 'flats' ? 'anderen Spielern' : (name ?? 'einem anderen Spieler')}${since ? ` seit dem ${since}` : ''}. Jedes Zuhause hier lässt sich nur einmal kaufen.`,
+  flatsTaken: (n, of) => `${n} von ${of} Wohnungen ${n === 1 ? 'gehört' : 'gehören'} anderen Spielern.`,
+  btnOthersFlat: (text) => `${text}: andere Spieler haben hier Wohnungen`,
+  btnChecking: (text) => `${text}: Makler wird gefragt …`,
+  justSold: 'Gerade an einen anderen Spieler verkauft. In der Nähe ist noch etwas zu haben.',
+  claimLimit: 'Der Makler hat heute genug für dich verkauft. Versuch es morgen wieder.',
+  realtorOffline: 'Der Makler ist gerade nicht zu erreichen. Versuch es gleich noch einmal.',
+  homeLost: (what, paid) => `Ein anderer Spieler hat es zuerst gekauft: ${what}. Du hast deine ${paid} zurückbekommen.`,
+  showMyName: 'Meinen Namen an meinen Häusern zeigen',
+  showMyNameNote: (name) => `Andere Spieler sehen dann „${name}“ an deinen Häusern und Gebäuden. Aus: nur deine Farbe und ein Verkauft-Schild.`,
   forSale: 'Zu verkaufen',
   forSaleWorn: 'Zu verkaufen, abgewohnt',
   saleWorn: (floors, street, units, price, full) =>

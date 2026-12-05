@@ -505,6 +505,19 @@ export const en = {
   talkTenants: 'Talk to the tenants',
   tenantsGetOut: 'Get out and walk to your tenants’ door: the small green ring.',
   colourLater: 'The colour you choose goes on once it is renovated.',
+  // one owner per home (claims.ts, homesUi.ts)
+  sold: 'Sold',
+  soldText: (kind: 'house' | 'building' | 'flats', name: string | null, since: string) =>
+    `${kind === 'house' ? 'This house' : kind === 'building' ? 'This building' : 'Every flat here'} ${kind === 'flats' ? 'belongs to other players' : `belongs to ${name ?? 'another player'}`}${since ? ` since ${since}` : ''}. Homes here can be bought only once.`,
+  flatsTaken: (n: number, of: number) => `${n} of ${of} ${of === 1 ? 'flat is' : 'flats are'} owned by other players.`,
+  btnOthersFlat: (text: string) => `${text}: other players own flats here`,
+  btnChecking: (text: string) => `${text}: asking the realtor…`,
+  justSold: 'Just sold to another player. Another home nearby is still for sale.',
+  claimLimit: 'The realtor has done enough sales for you today. Try again tomorrow.',
+  realtorOffline: 'Can’t reach the realtor right now. Try again in a moment.',
+  homeLost: (what: string, paid: string) => `Another player bought it first: ${what}. You got your ${paid} back.`,
+  showMyName: 'Show my name on my homes',
+  showMyNameNote: (name: string) => `Other players then see “${name}” on your houses and buildings. Off: they see only your paint and a Sold sign.`,
   forSale: 'For sale',
   forSaleWorn: 'For sale, worn down',
   saleWorn: (floors: number, street: string, units: number, price: string, full: string | null) =>

@@ -7,8 +7,8 @@ lives.
 ## Village roofs and a big map that comes closer (5 December 2026)
 
 - **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
-  merged and deployed (30 November). Two commits: `f436005` village roofs, `d5f12a6` big map; then this entry and
-  two tools. **Pushed. No pull request, nothing merged, nothing live**: the owner was asked whether to open a pull
+  merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two
+  tools, then the roofs pitched in two tones. **Pushed. No pull request, nothing merged, nothing live**: the owner was asked whether to open a pull
   request for a preview on the iPad; merging and deploying stay their word, each.
 - **The owner's ask:** "make the mini map when opened scrollable, only a little bit at least" and "in small
   villages like Altenmarkt there are mainly buildings of one or two floors: a rule that they read with a red roof
@@ -28,8 +28,15 @@ lives.
   keep the colour guessed for them, light plaster (`PLASTER`) where nothing is recorded around. The shades are
   picked by each house's own outline (area in its tile's metres, corners) and its number, so houses under one
   number differ, and each is the same from every square.
-- **The mesh:** a tint can now give a building two colours (`BuildingTint`: `{ walls, roof }`); `tintBuildings`
-  paints the faces looking up (normal y > 0.5) with the roof's.
+- **The mesh:** a tint can now give a building two colours (`BuildingTint`: `{ walls, roof, pitched }`);
+  `tintBuildings` paints the faces looking up (normal y > 0.5) with the roof's.
+- **Pitched, in two tones** (the owner, 5 December: "they only seem red and flat; two tones of red should make a
+  3D effect, that's enough"): no new geometry. A pitched roof's ridge (`roofRidge`: along the long side of the
+  smallest rectangle around the whole outline, through its middle) goes into the `aRidge` attribute of the
+  roof's vertices (across it towards the sun, which `Game` puts in the north-west, `SUN_SIDE`; and a point on
+  it), and the building shader (`materials.ts`) draws the slope away from the sun at 0.72. A plain style clears
+  it (`applyBuildingStyle`). The reds vary continuously from house to house (hue 5 to 19°, some weathered
+  darker: `tiles` in `localColours.ts`), as a city's houses do.
 - **Measured** (share of built area 12 m or more, per tile): Altenmarkt, Rothenburg, Bad Tölz 0 to 4 %;
   Dresden-Blasewitz (villas) 0 to 14 %; Munich-Pasing and Bielefeld 0 to 53 % by tile; Dresden's centre, Paris,
   Vienna 43 to 97 %; London's terraces 2 to 8 % (hence Britain left out). Red-roofed houses: Altenmarkt an der
@@ -37,10 +44,11 @@ lives.
   low-place limit, low wings inside Dresden's and Paris's blocks went red too (the Zwinger's pavilions): that is
   why it is there.
 - **The square-change test now compares roofs as well** (`tools/square-change-test.mjs`: walls/roof where a
-  building has two colours): 0 changes for whole buildings in Altenmarkt and Blasewitz; Dresden, New York and
-  Paris as before.
-- **Ideas, not built:** pitched roofs as shapes (from above the colour does most of it; a gable on near-rectangular
-  footprints would add the ridge); a share of anthracite roofs for newer houses; grey slate for Britain.
+  building has two colours, and the ridge, the same within 5°: each square's metres turn it by a hair): 0
+  changes in colour and ridge for whole buildings in both Altenmarkts and Blasewitz; Dresden, New York and Paris
+  as before.
+- **Ideas, not built:** a hipped look for near-square houses and a ridge per wing of an L (one ridge through the
+  middle now); a share of anthracite roofs for newer houses; grey slate for Britain.
 
 ### The big map comes closer (`minimap.ts`, `main.ts`)
 
@@ -53,7 +61,7 @@ lives.
 
 ### Checks
 
-- `tsc`, all 548 unit tests (new: `tests/villageRoofs.test.ts`) and `npm run build` pass.
+- `tsc`, all 550 unit tests (new: `tests/villageRoofs.test.ts`) and `npm run build` pass.
 - `node tools/bigmap-test.mjs <out> 51.0504,13.7373`: wheel, mouse drag, the square's edge, a two-finger pinch
   and a finger drag through the browser's touch input (CDP), taps that close it. "all good" on Dresden and
   Altenmarkt.

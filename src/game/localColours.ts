@@ -14,7 +14,7 @@
  * none), so a building keeps its colour on every visit and when the next square loads.
  */
 
-import { Color } from 'three';
+import { Color, SRGBColorSpace } from 'three';
 import { signedArea, type Polygon } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import { tileMetres, type MappedColour, type TileFrame } from '../geo/tiles';
@@ -23,11 +23,18 @@ import { tileMetres, type MappedColour, type TileFrame } from '../geo/tiles';
 const PLAIN = ['#e9e2d3', '#d9cfc0', '#c9b9a6', '#b9a394', '#cfd3d6', '#b4bcc2', '#d6b9a0', '#c98f78', '#a8b3a0', '#e3d8b8'].map((c) => new Color(c));
 
 /**
- * A house's tiled roof: brick red to terracotta, a little different from house to house. A village
- * of low houses with nothing recorded came out as one pale colour (the tiles give all such houses
- * one number, and the colour was picked by it): from above it read as boxes, not as a village.
+ * A house's tiled roof: brick red to terracotta, different from house to house as a city's houses
+ * are, and some weathered darker. A village of low houses with nothing recorded came out as one pale
+ * colour (the tiles give all such houses one number, and the colour was picked by it): from above it
+ * read as boxes, not as a village. `r1` to `r3` in [0, 1) pick hue, depth and lightness.
  */
-const TILES = ['#a9432e', '#b44e34', '#9c3d2b', '#bd5a3a', '#a84a33', '#93392b', '#b65537'].map((c) => new Color(c));
+function tiles(r1: number, r2: number, r3: number): Color {
+  const old = r3 < 0.15;
+  const h = 5 + 14 * r1;
+  const s = (old ? 0.36 : 0.46) + 0.16 * r2;
+  const l = (old ? 0.3 : 0.36) + 0.12 * ((r3 * 7) % 1);
+  return new Color().setHSL(h / 360, s, l, SRGBColorSpace);
+}
 /** and its walls, where nothing is recorded around it: light plaster */
 const PLASTER = ['#efe8da', '#e8dfcb', '#f2ede3', '#e4d9c4', '#ebe2cf', '#e1d8ca'].map((c) => new Color(c));
 /** a house: up to two floors under its roof (m), and a footprint between a garage's and a barn's (m²) */
@@ -52,6 +59,8 @@ export function tiledRoofs(lat: number, lon: number): boolean {
 export interface TwoTone {
   walls: Color;
   roof: Color;
+  /** a pitched roof: two slopes in two tones (`roofRidge`) */
+  pitched: boolean;
 }
 
 /** What `house` is asked about: the building as drawn (`BuildingSpec`). */
@@ -308,7 +317,8 @@ export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: 
       counts[g.how]++;
       counts.houses++;
       const r2 = hash(seed, Math.round(area * 10));
-      return { walls: g.how === 'plain' ? PLASTER[Math.floor(r2 * PLASTER.length)] : g.colour, roof: TILES[Math.floor(r * TILES.length)] };
+      const roof = tiles(r, hash(r2 * 4294967296, seed), hash(seed ^ 0x5bd1e995, Math.round(area)));
+      return { walls: g.how === 'plain' ? PLASTER[Math.floor(r2 * PLASTER.length)] : g.colour, roof, pitched: true };
     },
   };
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Polygon, Pt } from '../src/geo/polygon';
 import { makeProjector, type LngLat } from '../src/geo/projection';
 import { localColours, tiledRoofs } from '../src/game/localColours';
-import { buildBuildings, tintBuildings } from '../src/scene/buildingsMesh';
+import { applyBuildingStyle, buildBuildings, roofRidge, SUN_SIDE, tintBuildings } from '../src/scene/buildingsMesh';
 
 // Altenmarkt an der Alz
 const VILLAGE: LngLat = { lat: 48.0006, lon: 12.5378 };
@@ -39,6 +39,7 @@ describe('village roofs', () => {
     expect(hsl.s).toBeGreaterThan(0.4);
     got!.walls.getHSL(hsl);
     expect(hsl.l).toBeGreaterThan(0.75);
+    expect(got!.pitched).toBe(true);
     expect(colours.counts.houses).toBe(1);
   });
 
@@ -115,5 +116,37 @@ describe('village roofs', () => {
     }
     expect(up).toBeGreaterThan(0);
     expect(side).toBeGreaterThan(0);
+  });
+
+  it('lays the ridge along the long side, the lighter slope towards the sun', () => {
+    // 20 m east-west, 8 m north-south: the ridge runs east-west through the middle
+    const r = roofRidge([[0, 0], [20, 0], [20, 8], [0, 8]]);
+    expect(r.x).toBeCloseTo(10);
+    expect(r.y).toBeCloseTo(4);
+    expect(Math.abs(r.ax)).toBeCloseTo(0);
+    // across it, to the north: the side the sun is on (north-west)
+    expect(r.ay).toBeCloseTo(1);
+    // turned by 30°, with an extra corner on one long side: still along its length
+    const t = Math.PI / 6;
+    const turn = ([x, y]: Pt): Pt => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
+    const q = roofRidge(([[0, 0], [10, 0], [20, 0], [20, 8], [0, 8]] as Pt[]).map(turn));
+    // across the ridge is across the length: at right angles to (cos t, sin t)
+    expect(q.ax * Math.cos(t) + q.ay * Math.sin(t)).toBeCloseTo(0);
+    expect(q.ax * SUN_SIDE[0] + q.ay * SUN_SIDE[1]).toBeGreaterThan(0);
+  });
+
+  it('pitches only a house’s roof, and a plain style flattens it again', () => {
+    const poly = house(VILLAGE, 0, 0, 12, 9);
+    const spec = { poly, height: 6, minHeight: 0, estimated: false };
+    const build = buildBuildings([spec], () => 0, 0, 1);
+    const ridge = build.geometry.getAttribute('aRidge');
+    const nrm = build.geometry.getAttribute('normal');
+    tintBuildings(build, [spec], () => ({ walls: new Color('#efe8da'), roof: new Color('#a9432e'), pitched: true }));
+    for (let v = build.starts[0]; v < build.starts[1]; v++) {
+      const on = Math.hypot(ridge.getX(v), ridge.getY(v)) > 0.5;
+      expect(on, `vertex ${v}`).toBe(nrm.getY(v) > 0.5);
+    }
+    applyBuildingStyle(build, 'ramp');
+    expect([...(ridge.array as Float32Array)].every((x) => x === 0)).toBe(true);
   });
 });

@@ -4,7 +4,11 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Village roofs and a big map that comes closer (5 December 2026)
+## Village roofs and a big map that zooms (5 December 2026)
+
+- **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
+  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below). Not merged, not
+  live: merging and deploying are the owner's word, each.
 
 - **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
   merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two
@@ -50,14 +54,21 @@ lives.
 - **Ideas, not built:** a hipped look for near-square houses and a ridge per wing of an L (one ridge through the
   middle now); a share of anthracite roofs for newer houses; grey slate for Britain.
 
-### The big map comes closer (`minimap.ts`, `main.ts`)
+### The big map zooms in and out (`minimap.ts`, `main.ts`)
+
+- **Out as far as in** (`MIN_ZOOM` = 1/3, 4.5 km across): beyond the loaded square the game has no map, so when
+  the big map opens the streets around it are fetched for the map alone (`fetchMapStreets`, `tiles.ts`: tiles one
+  zoom coarser, the streets cars use, some 5,000 to 8,500 lines), drawn dimmer, with the square's edge dashed in
+  yellow; a finger moves the map as far as they reach. Offline, the square alone as before. The map's streets are
+  drawn once per view (`bigStreets`, kept while zoom, middle and size stay): 12 to 20 ms at the widest in a
+  headless browser, only while the view changes.
 
 - Two fingers (or the mouse wheel) bring it closer, up to `MAX_ZOOM` = 3 (some 500 m across); a finger then moves
   it about, never past the loaded square (nothing beyond it is loaded). Close up, the streets in sight are drawn
   as lines (`streetLines`) instead of the 1,200 px picture blown up, and more names fit. A tap that moved nothing
   still closes it; it opens on the whole square each time (`resetView` in `showMap`). The canvas has
   `touch-action: none`, so the page itself is not pinched. The note: "1.5 km across · pinch to come closer · the
-  game waits" (de: "mit zwei Fingern näher").
+  game waits", since the zoom-out "pinch to zoom" (de: "mit zwei Fingern zoomen").
 
 ### Checks
 

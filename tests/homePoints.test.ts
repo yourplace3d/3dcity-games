@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dailyReady, deliveries, deliveriesFor, earn, flatsFree, pointsFor, POINTS_MAX, readDaily, readPoints } from '../src/game/homePoints';
 import { HomesUi } from '../src/homesUi';
+import { claimsState } from '../src/claims';
 import { dayOf, type Home, type Lot } from '../src/game/homes';
 import { earnedBy, readTrophies, Trophies, type Snapshot } from '../src/trophies';
 
@@ -56,11 +57,14 @@ describe('buying with home points', () => {
     const ctx = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
     const game = { cash: 100_000 };
+    claimsState('off');
     const u: HomesUi = Object.assign(Object.create(HomesUi.prototype), {
       host: { game, save: vi.fn(), toast: vi.fn(), place: () => 'Nuremberg' },
       homes: { v: 1, homes, paidDay: '2026-11-23' },
       owned: new Map(),
       marks: new Map(),
+      // one owner per home not switched on (`claims.ts`): bought at once
+      taken: new Map(),
       world: { proj: { toLngLat: () => ({ lat: 49, lon: 11 }) }, mark: () => ({ remove: () => undefined }) },
       reno,
       points,

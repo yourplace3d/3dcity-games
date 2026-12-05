@@ -4,6 +4,43 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## From a player on r/WebGames: the arrow, and people one walked through (5 December 2026, night)
+
+- **Pull request #89 (`claude/reddit-arrow-people`), going live on the owner's word of 5 December** ("Looks
+  good put it on", after the preview): the deploy is the first run of "Deploy the game" (`pages.yml`) after
+  its merge. The owner sent the comment (a player, RejoyHQ, under their r/WebGames post) with "Maybe some
+  resolved with this pr": neither was, by #82 or anything else merged. A reply for the thread was drafted
+  with the owner ("I'll let you know when it's live"): **tell the owner once it is live, so they can answer.**
+- **The preview check on real tiles (Hamburg), here and on GitHub:** on the phone the arrow at the edge
+  pointed along the way (111°, the package at 106°); on the tablet the package was in the picture (the camera
+  was high while the next part of town loaded after the car was put there by script), so the arrow sat over
+  its ring as before. Seen there, older than this: an arrow over a ring near the top edge sits partly under
+  the house button. Offered to the owner, not built.
+- **The comment:** "It was not entirely clear to me at first what the objective is. It is easy to miss that
+  this is pointed on the minimap. Maybe add an arrow on the large map as well, pointing in the next
+  direction." and "As pedestrian (i.e. not in a car), you can walk through other pedestrians."
+- **Read as:** "the large map" is the street view, which has the yellow arrow already; but it pointed at the
+  goal as the crow flies, so in a town it pointed across blocks while the way was only on the little map.
+  The player asks for the next direction. (If they meant the big map: it draws the way as the little map
+  does.)
+- **Built:**
+  - *The arrow in a car points the way the road goes next* (`src/game/wayAhead.ts`, `Hud.target.way`): a
+    spot 25 to 70 m along the route the little map draws (further the faster), counted from where the car
+    is now. Only while the goal is out of the picture; over the ring as before once it is in it. On foot
+    it points straight, as before. Steady yellow, one arrow, no line on the road: the owner's rules for it
+    stay. The distance by it is still as the crow flies.
+  - *People are solid to someone on foot:* you step round them, and they give a quarter of the way. Before
+    the water's edge is looked at, so nobody nudges you into a river. Knocked-over people can be stepped
+    over.
+- **Tests:** `tests/wayAhead.test.ts` (7); `node tools/arrow-people-test.mjs` on the stand-in map: walking
+  straight into someone standing still never comes closer than 0.75 m; a car 323 m from the nearest
+  package, out of the picture: the arrow turns -90° (the way goes west first), where the package lies 7°
+  (north); back on foot the arrow has no way ahead. `tools/preview-steps.mjs` pictures the arrow in a car
+  on real tiles, with both directions in the notes.
+- **Not done:** the first point of the comment, what the objective is at first. The tour's first card says
+  it; whether more is wanted is the owner's call. Not tried on a device: how the arrow feels at speed
+  through a town (it moves along at each corner), and whether the people feel in the way.
+
 ## Village roofs and a big map that zooms (5 December 2026)
 
 - **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
@@ -81,8 +118,11 @@ lives.
 
 ## A game from before the move: the way back to it (4 December 2026, evening)
 
-- **Branch `claude/bring-game-over`, a pull request with a preview. Not merged, not live:** the owner's
-  word comes first (their "Ok" of 4 December was to check it and build the fix).
+- **Live since 5 December, 22:23 UTC: pull request #82, deploy run 116** (22:21 to 22:23 UTC), `main` at
+  `5073c7e`, on the owner's "Put it live looks good" of 5 December. Checked after it: the live page and its
+  three files were byte for byte those of a build of `main`; in a fresh test browser the live start screen
+  showed the line, its link went through the real old address and back ("No earlier game was found in this
+  browser."), a city loaded into play, and the page had no errors. The counts were answered 503 for it.
 - **What was wrong, played in a test browser before anything was changed:** the old address hands a
   browser's game to the new one in the link (`tools/site/forwarder.html`, `tools/carry-in.js`). Someone who
   comes back by a mindmacher.com link, from a post or a video, never passes the old address and finds a
@@ -216,9 +256,12 @@ session is unmerged or waiting in a pull request but this note.
 - **An idea of the owner's, kept for later** (3 December: "Great idea wishes for Christmas or New Year's Eve
   for later remember me in two days"): greeting links for Christmas or New Year's Eve, in the manner of the
   birthday wish (`?wish=birthday`, #78; its session is "Create birthday party invite links", with #79 open
-  on 4 December). Nothing is built. **A reminder is set for 5 December, 21:31 UTC** (the scheduled task
-  "Idea: wishes for Christmas or New Year's Eve"); it fires into the garage session only. Whoever reads
-  this after that date and finds no word of it since should tell the owner.
+  on 4 December). Nothing is built. **The reminder fired on 5 December, 21:31 UTC** (the scheduled task
+  "Idea: wishes for Christmas or New Year's Eve") and the owner was told, with what there is to build on
+  (the birthday wish, live since run 112; its session is "Shareable birthday wish and party links",
+  session_01SDAhzFKTDTBgiJ32X8JgD1, a project thread's, waiting for the owner to run the "Landing page"
+  workflow in `yourplace3d/.github`). Asked: both or one, who builds it, what happens in the link. No answer
+  yet.
 - **What cost time, so it need not again:**
   - **A garage that "does nothing": ask first what is on.** It was shut during a run of three until 29
     November, and a run is what a visit begins with unless "Do jobs" was chosen; the owner stopped at one

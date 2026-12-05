@@ -15,11 +15,55 @@
  */
 
 import { Color } from 'three';
+import { signedArea, type Polygon } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import { tileMetres, type MappedColour, type TileFrame } from '../geo/tiles';
 
 /** The plain roofs of a place with nothing recorded. */
 const PLAIN = ['#e9e2d3', '#d9cfc0', '#c9b9a6', '#b9a394', '#cfd3d6', '#b4bcc2', '#d6b9a0', '#c98f78', '#a8b3a0', '#e3d8b8'].map((c) => new Color(c));
+
+/**
+ * A house's tiled roof: brick red to terracotta, a little different from house to house. A village
+ * of low houses with nothing recorded came out as one pale colour (the tiles give all such houses
+ * one number, and the colour was picked by it): from above it read as boxes, not as a village.
+ */
+const TILES = ['#a9432e', '#b44e34', '#9c3d2b', '#bd5a3a', '#a84a33', '#93392b', '#b65537'].map((c) => new Color(c));
+/** and its walls, where nothing is recorded around it: light plaster */
+const PLASTER = ['#efe8da', '#e8dfcb', '#f2ede3', '#e4d9c4', '#ebe2cf', '#e1d8ca'].map((c) => new Color(c));
+/** a house: up to two floors under its roof (m), and a footprint between a garage's and a barn's (m²) */
+const HOUSE_HIGH = 9;
+const HOUSE_SMALL = 25;
+const HOUSE_LARGE = 600;
+
+/** a place of low houses: under this share of its tile's built area stands 12 m or more (`TileData.tallShare`) */
+export const LOW_PLACE = 0.15;
+
+/**
+ * Where houses have tiled roofs, red ones: Europe, but for Britain and Ireland, whose houses are
+ * mostly under grey slate. Elsewhere low houses keep the colours guessed for them (grey shingle in
+ * America, dark tiles in Japan).
+ */
+export function tiledRoofs(lat: number, lon: number): boolean {
+  const isles = lat > 49.8 && lon < 1.8;
+  return lat > 35 && lat < 62 && lon > -10.5 && lon < 32 && !isles;
+}
+
+/** A house's two colours: its walls, and its roof as seen from above. */
+export interface TwoTone {
+  walls: Color;
+  roof: Color;
+}
+
+/** What `house` is asked about: the building as drawn (`BuildingSpec`). */
+export interface HouseAsked {
+  id?: string;
+  tile?: string;
+  /** its height (m) */
+  height: number;
+  poly: Polygon;
+  /** its outline as a whole, where `poly` is a piece of it */
+  whole?: Polygon;
+}
 
 const CELL = 80;
 /** a building looks this far for recorded neighbours (m), and needs this many to follow them */
@@ -87,11 +131,20 @@ export interface LocalColours {
    * one, from the recorded buildings without one.
    */
   at(e: number, n: number, id?: string, tile?: string): Color;
-  /** of the buildings asked about: how many had a recorded colour, took a neighbour's, the tile's mix (`square`), or stayed plain */
-  counts: { mapped: number; neighbours: number; square: number; plain: number };
+  /**
+   * Where roofs are tiled (`tiledRoofs`), in a place of low houses (`lowPlace`: a village, a small
+   * town, a suburb, not a city's centre), a low house with no colour recorded for it: a red roof,
+   * over walls in the colour guessed for it (light plaster where nothing is recorded around). Else
+   * null, and `at` gives its colour. Picked from the house's own outline, measured in its tile's
+   * metres, so each house of a village has its own shade, the same from every square.
+   */
+  house(e: number, n: number, b: HouseAsked): TwoTone | null;
+  /** of the buildings asked about: how many had a recorded colour, took a neighbour's, the tile's mix (`square`), or stayed plain; and how many of those are houses with a tiled roof */
+  counts: { mapped: number; neighbours: number; square: number; plain: number; houses: number };
 }
 
-export function localColours(mapped: MappedColour[], proj: Projector): LocalColours {
+/** `lowPlace`: whether a tile (`tileKey`) is a place of low houses (`LOW_PLACE`); without, every one is. */
+export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: (tile: string) => boolean = () => true): LocalColours {
   // a building shows the colour recorded for it; what it hands on to its neighbours is the one shade
   // of its key. Both depend on the colour alone, not on what else was read before it.
   const owns = new Map<string, Shade>();
@@ -170,78 +223,92 @@ export function localColours(mapped: MappedColour[], proj: Projector): LocalColo
     return list[0][0];
   };
 
-  const counts = { mapped: 0, neighbours: 0, square: 0, plain: 0 };
+  const counts = { mapped: 0, neighbours: 0, square: 0, plain: 0, houses: 0 };
   const rings = Math.ceil(REACH / CELL);
+  type How = 'mapped' | 'neighbours' | 'square' | 'plain';
+  /** A building's colour and where it came from; `pickR` picks among shades in its place (by its number without). */
+  const guess = (e0: number, n0: number, id: string | undefined, tile: string, pickR?: number): { colour: Color; how: How } => {
+    // A building on the edge of a square is cut off there, so the middle of what is drawn moves
+    // from one square to the next; its number does not. Picked by the spot it stood on, it could
+    // take another colour when the next square loaded: a roof that suddenly changed colour.
+    const own = id ? byId.get(id) : undefined;
+    if (own) return { colour: own.colour, how: 'mapped' };
+    const ll = proj.toLngLat(e0, n0);
+    const a = Math.round(ll.lat * 1e5);
+    const b = Math.round(ll.lon * 1e5);
+    const r = pickR ?? (id ? hashId(id) : hash(a, b));
+    // in its tile's own metres, as the recorded buildings are
+    const [e, n] = frameOf(tile).at(e0, n0);
+    const cx = Math.floor(e / CELL);
+    const cy = Math.floor(n / CELL);
+    // its own recorded colour: one recorded where it stands
+    let mine: { d: number; i: number } | null = null;
+    const all = allCells.get(tile) ?? none;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++)
+        for (const i of all.get(cellOf(cx + dx, cy + dy)) ?? []) {
+          const o = { d: Math.hypot(pts[i].x - e, pts[i].y - n), i };
+          if (o.d < 2.5 && (!mine || nearer(o, mine) < 0)) mine = o;
+        }
+    if (mine) return { colour: pts[mine.i].own.colour, how: 'mapped' };
+    // the nearest of those handed on
+    const cells = spreadCells.get(tile) ?? none;
+    const near: Array<{ d: number; i: number }> = [];
+    for (let ring = 0; ring <= rings; ring++) {
+      for (let dy = -ring; dy <= ring; dy++)
+        for (let dx = -ring; dx <= ring; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+          for (const i of cells.get(cellOf(cx + dx, cy + dy)) ?? []) {
+            const d = Math.hypot(pts[i].x - e, pts[i].y - n);
+            if (d <= REACH) near.push({ d, i });
+          }
+        }
+      // once the rings so far hold enough to hand on within a ring's width of it: further rings hold
+      // only what is further off. (Counted by distance, not by ring: the rings lie differently in
+      // every square, the distances don't.)
+      let sure = 0;
+      for (const { d } of near) if (d <= ring * CELL) sure++;
+      if (sure >= NEAREST) break;
+    }
+    near.sort(nearer);
+    const mix = new Map<Shade, number>();
+    let got = 0;
+    for (const { i } of near) {
+      const p = pts[i];
+      mix.set(p.shade, (mix.get(p.shade) ?? 0) + 1);
+      if (++got >= NEAREST) break;
+    }
+    if (got >= ENOUGH) return { colour: pick(mix, r).colour, how: 'neighbours' };
+    const whole = mixOf(tile);
+    if (whole.n >= SQUARE_ENOUGH && hash(b, a) < 0.6) return { colour: pick(whole.mix, r).colour, how: 'square' };
+    return { colour: PLAIN[Math.floor(r * PLAIN.length)], how: 'plain' };
+  };
+
   return {
     counts,
     at(e0, n0, id, tile = '') {
-      // A building on the edge of a square is cut off there, so the middle of what is drawn moves
-      // from one square to the next; its number does not. Picked by the spot it stood on, it could
-      // take another colour when the next square loaded: a roof that suddenly changed colour.
-      const own = id ? byId.get(id) : undefined;
-      if (own) {
-        counts.mapped++;
-        return own.colour;
-      }
+      const g = guess(e0, n0, id, tile);
+      counts[g.how]++;
+      return g.colour;
+    },
+    house(e0, n0, b) {
       const ll = proj.toLngLat(e0, n0);
-      const a = Math.round(ll.lat * 1e5);
-      const b = Math.round(ll.lon * 1e5);
-      const r = id ? hashId(id) : hash(a, b);
-      // in its tile's own metres, as the recorded buildings are
-      const [e, n] = frameOf(tile).at(e0, n0);
-      const cx = Math.floor(e / CELL);
-      const cy = Math.floor(n / CELL);
-      // its own recorded colour: one recorded where it stands
-      let mine: { d: number; i: number } | null = null;
-      const all = allCells.get(tile) ?? none;
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++)
-          for (const i of all.get(cellOf(cx + dx, cy + dy)) ?? []) {
-            const o = { d: Math.hypot(pts[i].x - e, pts[i].y - n), i };
-            if (o.d < 2.5 && (!mine || nearer(o, mine) < 0)) mine = o;
-          }
-      if (mine) {
-        counts.mapped++;
-        return pts[mine.i].own.colour;
-      }
-      // the nearest of those handed on
-      const cells = spreadCells.get(tile) ?? none;
-      const near: Array<{ d: number; i: number }> = [];
-      for (let ring = 0; ring <= rings; ring++) {
-        for (let dy = -ring; dy <= ring; dy++)
-          for (let dx = -ring; dx <= ring; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
-            for (const i of cells.get(cellOf(cx + dx, cy + dy)) ?? []) {
-              const d = Math.hypot(pts[i].x - e, pts[i].y - n);
-              if (d <= REACH) near.push({ d, i });
-            }
-          }
-        // once the rings so far hold enough to hand on within a ring's width of it: further rings hold
-        // only what is further off. (Counted by distance, not by ring: the rings lie differently in
-        // every square, the distances don't.)
-        let sure = 0;
-        for (const { d } of near) if (d <= ring * CELL) sure++;
-        if (sure >= NEAREST) break;
-      }
-      near.sort(nearer);
-      const mix = new Map<Shade, number>();
-      let got = 0;
-      for (const { i } of near) {
-        const p = pts[i];
-        mix.set(p.shade, (mix.get(p.shade) ?? 0) + 1);
-        if (++got >= NEAREST) break;
-      }
-      if (got >= ENOUGH) {
-        counts.neighbours++;
-        return pick(mix, r).colour;
-      }
-      const whole = mixOf(tile);
-      if (whole.n >= SQUARE_ENOUGH && hash(b, a) < 0.6) {
-        counts.square++;
-        return pick(whole.mix, r).colour;
-      }
-      counts.plain++;
-      return PLAIN[Math.floor(r * PLAIN.length)];
+      const tile = b.tile ?? '';
+      if (!tiledRoofs(ll.lat, ll.lon) || b.height > HOUSE_HIGH || !lowPlace(tile)) return null;
+      const outer = (b.whole ?? b.poly).outer;
+      const area = Math.abs(signedArea(outer)) * frameOf(tile).area;
+      if (area < HOUSE_SMALL || area > HOUSE_LARGE) return null;
+      // one number for many houses: the shades are picked by each one's outline as well, its size
+      // in its tile's metres (the same from every square) and its corners
+      const seed = (Math.floor((b.id ? hashId(b.id) : 0) * 0x7fffffff) ^ Math.imul(outer.length, 0x9e3779b1)) >>> 0;
+      const r = hash(Math.round(area * 10), seed);
+      const g = guess(e0, n0, b.id, tile, r);
+      // what a mapper recorded for it stays as it is (`at` gives it)
+      if (g.how === 'mapped') return null;
+      counts[g.how]++;
+      counts.houses++;
+      const r2 = hash(seed, Math.round(area * 10));
+      return { walls: g.how === 'plain' ? PLASTER[Math.floor(r2 * PLASTER.length)] : g.colour, roof: TILES[Math.floor(r * TILES.length)] };
     },
   };
 }

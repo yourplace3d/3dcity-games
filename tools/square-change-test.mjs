@@ -56,6 +56,13 @@ async function grab(page, centre) {
     const winA = geo.getAttribute('aWinA');
     const winB = geo.getAttribute('aWinB');
     const hex = (v) => '#' + [col.getX(v), col.getY(v), col.getZ(v)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+    const nrm = geo.getAttribute('normal');
+    // walls and roof: a house where roofs are tiled has two colours
+    const colours = (v0, v1) => {
+      let roof = v0;
+      while (roof < v1 && nrm.getY(roof) <= 0.5) roof++;
+      return roof < v1 && hex(roof) !== hex(v0) ? `${hex(v0)}/${hex(roof)}` : hex(v0);
+    };
     const out = [];
     for (let i = 0; i < b.count; i++) {
       const s = specs[i];
@@ -83,7 +90,7 @@ async function grab(page, centre) {
         area: +Math.abs(area / 2).toFixed(1),
         under: s.minHeight > 0.5,
         edge,
-        colour: hex(v0),
+        colour: colours(v0, v1),
         top: +top.toFixed(2),
         // the height before overlapping roofs are stepped apart (`roofTops`): with the roofs the elevation data measured
         height: +s.height.toFixed(2),

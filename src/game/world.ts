@@ -22,7 +22,7 @@ import { deckMesh, takeDecks } from './docks';
 import { bridgeMesh, levelUnderWater, onBridgeDeck, waterBodies, waterMesh, waterTest } from './river';
 import type { AreaFeature } from '../geo/osm';
 import { sightsIn, type Sight } from '../landmarks';
-import { localColours } from './localColours';
+import { LOW_PLACE, localColours } from './localColours';
 import { localHeights } from './localHeights';
 import { calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
@@ -483,15 +483,16 @@ export class World {
     // sports grounds too: turf with sharp edges and white lines
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
-    const colours = localColours(data.colours, makeProjector(centre));
+    const colours = localColours(data.colours, makeProjector(centre), (tile) => (data.tallShare.get(tile) ?? 1) < LOW_PLACE);
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
-    // number, and its outline as a whole; a guess is made for the whole building, from its own tile
+    // number, and its outline as a whole; a guess is made for the whole building, from its own tile.
+    // A low house where roofs are tiled gets a red one (`LocalColours.house`).
     model.setBuildingTint((e, n, b) => {
       if (b.whole) {
         const [x0, y0, x1, y1] = ringBounds(b.whole.outer);
-        return colours.at((x0 + x1) / 2, (y0 + y1) / 2, b.id, b.tile);
+        [e, n] = [(x0 + x1) / 2, (y0 + y1) / 2];
       }
-      return colours.at(e, n, b.id, b.tile);
+      return colours.house(e, n, b) ?? colours.at(e, n, b.id, b.tile);
     });
     (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;

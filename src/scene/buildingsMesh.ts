@@ -360,14 +360,18 @@ export function paintBuildings(b: BuildingsBuild, indices: number[], color: Colo
  * null to keep the style's. It is handed the building itself, not a place in a list: asked by an
  * index into another list (the buildings before passages were cut), every building after the first
  * one cut in pieces took another's colour, and a different one in the next square.
+ * A building can also have two colours (`BuildingTint`): its roof, the faces looking up, and the rest.
  */
-export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[], colourAt: (e: number, n: number, building: BuildingSpec) => Color | null): void {
+export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[], colourAt: (e: number, n: number, building: BuildingSpec) => BuildingTint): void {
   const col = b.geometry.getAttribute('color') as BufferAttribute;
   const arr = col.array as Float32Array;
+  const nrm = b.geometry.getAttribute('normal') as BufferAttribute;
   for (let i = 0; i < b.count; i++) {
-    const c = colourAt((b.bounds[i * 4] + b.bounds[i * 4 + 2]) / 2, (b.bounds[i * 4 + 1] + b.bounds[i * 4 + 3]) / 2, specs[i]);
-    if (!c) continue;
+    const t = colourAt((b.bounds[i * 4] + b.bounds[i * 4 + 2]) / 2, (b.bounds[i * 4 + 1] + b.bounds[i * 4 + 3]) / 2, specs[i]);
+    if (!t) continue;
+    const two = t instanceof Color ? null : t;
     for (let v = b.starts[i]; v < b.starts[i + 1]; v++) {
+      const c = two ? (nrm.getY(v) > 0.5 ? two.roof : two.walls) : (t as Color);
       arr[v * 3] = c.r;
       arr[v * 3 + 1] = c.g;
       arr[v * 3 + 2] = c.b;
@@ -375,3 +379,6 @@ export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[],
   }
   col.needsUpdate = true;
 }
+
+/** A building's colour from a data layer: one, or its roof and its walls apart; null keeps the style's. */
+export type BuildingTint = Color | { walls: Color; roof: Color } | null;

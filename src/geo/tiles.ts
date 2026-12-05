@@ -83,6 +83,12 @@ export interface TileData {
   colours: MappedColour[];
   /** the heights mappers recorded, for buildings with none: of every building of the tiles read, as the colours */
   heights: MappedHeight[];
+  /**
+   * Of each tile read (`tileKey`), the share of its buildings' footprint that stands 12 m or more:
+   * all of the tile, so the same from every square. Villages and small towns have a few percent,
+   * suburbs of houses some ten, city centres from 40 up.
+   */
+  tallShare: Map<string, number>;
   features: FeatureSet;
   settlements: Settlement[];
 }
@@ -313,6 +319,7 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   const buildings: TileBuilding[] = [];
   const colours: MappedColour[] = [];
   const heights: MappedHeight[] = [];
+  const built = new Map<string, { area: number; tall: number }>();
   // each tile's own square, for a building joined across an edge between two
   const boxes: Array<{ key: string; box: [number, number, number, number] }> = [];
   const areas: AreaFeature[] = [];
@@ -355,6 +362,16 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
             const x = (x0 + x1) / 2;
             const y = (y0 + y1) / 2;
             if (inTile(x, y)) colours.push({ x, y, colour, height, id: id || undefined, tile });
+          }
+          {
+            const [x, y] = centroid(p.outer);
+            if (inTile(x, y)) {
+              const area = Math.abs(signedArea(p.outer));
+              const b = built.get(tile) ?? { area: 0, tall: 0 };
+              b.area += area;
+              if (height >= 12) b.tall += area;
+              built.set(tile, b);
+            }
           }
           if (heightKnown) {
             const [x, y] = centroid(p.outer);
@@ -476,7 +493,8 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
     }
   }
 
-  return { buildings, colours, heights, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
+  const tallShare = new Map([...built].map(([k, b]) => [k, b.area > 0 ? b.tall / b.area : 0]));
+  return { buildings, colours, heights, tallShare, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
 }
 
 function collectPlaces(t: LoadedTile, proj: Projector, into: Map<string, Settlement>): void {

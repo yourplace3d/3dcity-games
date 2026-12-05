@@ -4,13 +4,73 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
+
+Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since 4
+December it read the play counts with the owner, passed their "The home owner aspect needs to get a better
+focus" to the special cars session, and put #82 and #89 live. The entries below say what each is; this one
+says where things stand. Nothing of this session is unmerged but this note.
+
+- **Live: `main` at `f748cdb`, deploy run 117** (5 December, 23:00 to 23:01 UTC): #82 (a game from before
+  the move, run 116) and #89 (the arrow in a car, people solid on foot). After each deploy the live page and
+  its three files were byte for byte those of a build of `main`, and the live game was played in a fresh
+  test browser with the counts answered 503, no page errors:
+  - #82: the start screen's line, and its link through the real old address and back ("No earlier game was
+    found in this browser.").
+  - #89, in Berlin on real tiles: walked straight into someone and stopped 0.75 m off; the car 317 m from a
+    package out of the picture, the arrow at 122° where the package lay at -50°. That street has a
+    carriageway each way, so the way goes on to the next place to turn round first, as the little map draws
+    it. A player may find that odd; it is the route.
+- **The owner's r/WebGames post (5 December):** 1.5k views and three comments by about 23:30 UTC.
+  - The counts of 5 December, to 23:35 UTC: 61 new browsers, 40 of them by `link` (the most in a day since
+    the move), 6 return visits. Of 57 tour starts, 51 got into the car and 21 made a first delivery (30
+    November to 4 December: 67 and 34 of 100). One day: read the week before judging.
+  - RejoyHQ: the objective, and walking through people. Both built and live in #89; the reply is above.
+  - 4LostSoulsinaBowl: "Completely unrealistic. I was able to get an apartment in a San Francisco suburb for
+    $410." A joke; the owner answered it in their own words. The fact behind it: the worn-down first flat
+    sells for whatever cash the player has when it is offered (`price` in `src/game/renovation.ts`); every
+    other price comes from the building's size on the map, the same rule everywhere.
+- **Asked of the owner, not answered:**
+  - Wishes for Christmas or New Year's Eve (the reminder fired 5 December, 21:31 UTC; told, with what there
+    is to build on): both or one, who builds it, what happens in the link. Christmas Eve is 19 days off as
+    of 5 December. The birthday wish's session ("Shareable birthday wish and party links") is a project
+    thread's: it cannot be messaged from a cloud session.
+  - An arrow over a ring near the top edge sits partly under the house button (seen in the preview check,
+    older than #89): offered, not built.
+  - From 4 December, still open: a garage's job ending a run of three; the car delivery's $215, $245 and
+    $275; the German of the garage's texts.
+- **Said to the owner, nothing built:** Safari on iPhone, iPad and Mac deletes what a site stored once the
+  browser has been used on seven days without a tap on that site (WebKit's rule since 2020, looked up, not
+  tried on a device). A Safari player who stays away longer than that comes back to an empty game unless it
+  is saved online, and is counted as new: the home owners this is about. Making "Save my game online"
+  harder to miss at the first home would be the step.
+- **Other sessions, for orientation** (from their pull requests, not checked further): the special cars
+  session (session_01SDAhzG1VVibD73J7vT3cCP) planned the cars' own jobs with the owner (section 24, round 8,
+  of `docs/brainstorm-story.md` on `claude/special-cars`) and builds piece 1 as #83 ("Your own car goes with
+  you; hidden gems at a home"); the story's missions coming round again are #81 (#77 is in it); staff is
+  #76; one owner per home (#87) and village roofs (#88) went live in run 115.
+- **What cost time, so it need not again:**
+  - A message to a project thread's session (#76's, #77's, the birthday wish's) is not delivered from a
+    cloud session ("the requested resource was not found"): give the owner a text to put into that thread.
+  - Keys did not move the player in a browser test: step the game by hand, `game.update(0.02, input)`, as
+    `tools/camera-test.mjs` does. A picture in the slow test browser wants a timeout of 180 s.
+  - A party invitation uses `bring=` in the address (`src/game/invite.ts`): look there before adding a word
+    to the query.
+  - A car put somewhere far by script makes the next part of town load and keeps the camera high: an arrow
+    check needs the ring out of the picture (`max(|ndcX|, |ndcY|) >= 0.86`), else the arrow sits over the
+    ring as it should.
+  - Another session's `list_events` comes back as hundreds of KB: save it and read the conversation out of
+    it with a short script.
+- **Branches that can go:** `claude/handoff-garage-session` (#80), `claude/bring-game-over` (#82) and
+  `claude/reddit-arrow-people` (#89), all merged.
+
 ## From a player on r/WebGames: the arrow, and people one walked through (5 December 2026, night)
 
-- **Pull request #89 (`claude/reddit-arrow-people`), going live on the owner's word of 5 December** ("Looks
-  good put it on", after the preview): the deploy is the first run of "Deploy the game" (`pages.yml`) after
-  its merge. The owner sent the comment (a player, RejoyHQ, under their r/WebGames post) with "Maybe some
-  resolved with this pr": neither was, by #82 or anything else merged. A reply for the thread was drafted
-  with the owner ("I'll let you know when it's live"): **tell the owner once it is live, so they can answer.**
+- **Live since 5 December, 23:01 UTC: pull request #89, deploy run 117** (23:00 to 23:01 UTC, `main` at
+  `f748cdb`), on the owner's "Looks good put it on" after the preview; checked live (the entry above). The
+  owner sent the comment (a player, RejoyHQ, under their r/WebGames post) with "Maybe some resolved with
+  this pr": neither was, by #82 or anything else merged. The owner answered in the thread that they would
+  say when it is live; once it was, they were given a reply saying both are fixed and live.
 - **The preview check on real tiles (Hamburg), here and on GitHub:** on the phone the arrow at the edge
   pointed along the way (111°, the package at 106°); on the tablet the package was in the picture (the camera
   was high while the next part of town loaded after the car was put there by script), so the arrow sat over

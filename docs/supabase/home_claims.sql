@@ -1,6 +1,6 @@
--- One owner per home (written 5 December 2026 on the owner's word "Build it"; the owner said "Apply it"
--- the same evening, but the first try was stopped at the connector's confirmation, so it is NOT YET
--- APPLIED). Where these functions are missing, the game buys homes as before, each player in their own
+-- One owner per home (written 5 December 2026 on the owner's word "Build it"; run by the owner in the
+-- Supabase SQL editor on 5 December 2026, start 19:59 UTC, after the connector's confirmation was cancelled
+-- twice). Where these functions are missing, the game buys homes as before, each player in their own
 -- copy of the world (`src/claims.ts`).
 --
 -- What it does: a house, a flat or a whole building one player buys can't be bought by anyone else.

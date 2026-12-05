@@ -206,7 +206,7 @@ the streets, buildings, water and hills come from the same map squares as
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
   has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.
 - **One owner per home** (the owner's decision of 5 December 2026; `src/claims.ts`, server side in
-  `docs/supabase/home_claims.sql`, **not yet applied**: until it is, homes are bought as before). Before a
+  `docs/supabase/home_claims.sql`, on the server since 5 December 2026, 19:59 UTC). Before a
   purchase the game asks the server; a house or whole building another player owns shows a grey mark and
   their paint, and its panel says "Sold" with no buy button. A block of flats can have several owners ("8
   of 12 flats are owned by other players"); a whole building only when no one else has a flat in it. The

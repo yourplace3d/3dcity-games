@@ -35,7 +35,7 @@ export const en = {
   // ---------------------------------------------------------------- the page (index.html)
   pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
-  mapNote: '1.5 km across · pinch to come closer · the game waits',
+  mapNote: '1.5 km across · pinch to zoom · the game waits',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',
   mapNoteHomeNear: 'your home blinks · you are right beside it',
   keyYou: 'you',

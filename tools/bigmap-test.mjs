@@ -1,5 +1,6 @@
-// The big map on real tiles, as on an iPad held flat: the mouse wheel, a mouse drag, the square's edge, a two-finger
-// pinch and a finger drag through the browser's touch input, and taps that close it. Prints "all good" or what failed,
+// The big map on real tiles, as on an iPad held flat: the mouse wheel in and out, a mouse drag, the edge of what is
+// shown, two fingers apart and together and a finger drag through the browser's touch input, the streets around the
+// loaded square when zoomed out, and taps that close it. Prints "all good" or what failed,
 // and writes pictures. From the repository: node tools/bigmap-test.mjs <out folder> 51.0504,13.7373
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
@@ -44,7 +45,7 @@ try {
   await page.waitForTimeout(300);
   if (!(await open())) fail.push('a drag closed the map');
   await page.screenshot({ path: `${OUT}/3-dragged.png` });
-  // dragged far: stops at the square's edge (the open ground beyond is not shown)
+  // dragged far: stops at the edge of what is shown (the open ground beyond is not)
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   for (let i = 1; i <= 20; i++) await page.mouse.move(cx + i * 60, cy + i * 60);
@@ -53,7 +54,7 @@ try {
   await page.screenshot({ path: `${OUT}/4-edge.png` });
   const corner = await page.evaluate(() => { const c = document.getElementById('bigmap-canvas'); const d = c.getContext('2d').getImageData(2, 2, 1, 1).data; return [...d].slice(0, 3); });
   // the loaded square's ground is #2a2f37; outside it is #20242a
-  if (corner.join() === '32,36,42') fail.push('dragged past the square: ' + corner);
+  if (corner.join() === '32,36,42') fail.push('dragged past what is shown: ' + corner);
   // close again by a tap, then open: whole square again
   await page.mouse.click(cx, cy);
   await page.waitForTimeout(300);
@@ -81,6 +82,37 @@ try {
   await page.touchscreen.tap(cx, cy);
   await page.waitForTimeout(400);
   if (await open()) fail.push('a finger tap did not close the map');
+  // the other way: further than the whole square, with the streets around it
+  await page.locator('#minimap').click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(cx, cy);
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 150); await page.waitForTimeout(60); }
+  // the streets around come over the network
+  await page.waitForTimeout(4000);
+  await page.mouse.wheel(0, 10);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/7-zoomed-out.png` });
+  const far = await page.evaluate(() => {
+    const c = document.getElementById('bigmap-canvas');
+    const g = c.getContext('2d');
+    // a ring of points just inside the canvas's edge: the ground around the square, or its streets
+    const seen = new Set();
+    for (let k = 0; k < 40; k++) {
+      const d = g.getImageData(Math.round((c.width - 8) * (k / 39)) + 4, 6, 1, 1).data;
+      seen.add([...d].slice(0, 3).join());
+    }
+    return [...seen];
+  });
+  if (far.length === 1 && far[0] === '32,36,42') fail.push('zoomed out, nothing around the square: ' + far);
+  if (!far.some((c) => c !== '37,42,49' && c !== '32,36,42')) fail.push('zoomed out, no streets around the square');
+  // two fingers together: further still is no further (as far out as in), and the map stays open
+  const before7 = await pixels();
+  await touch('touchStart', [[cx - 200, cy], [cx + 200, cy]]);
+  for (let i = 1; i <= 10; i++) { await touch('touchMove', [[cx - 200 + i * 15, cy], [cx + 200 - i * 15, cy]]); await page.waitForTimeout(16); }
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  if (!(await open())) fail.push('two fingers together closed the map');
+  if ((await pixels()) !== before7) fail.push('went further out than as far as in');
   console.log('page errors', errors.slice(0, 3));
 } finally {
   await browser.close();

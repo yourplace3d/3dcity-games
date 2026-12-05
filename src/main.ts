@@ -221,8 +221,9 @@ function showMap(open: boolean): void {
   if (open) {
     $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
-    // it opens on the whole square
+    // it opens on the whole square; the streets around it come for zooming out
     bigmap.resetView();
+    if (game?.world) bigmap.loadAround(game.world);
   }
 }
 
@@ -2156,8 +2157,8 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     showMap(true);
   });
 }
-// The big map comes closer with two fingers (or the mouse wheel) and is moved about with one. A tap
-// that moved nothing still closes it.
+// The big map comes closer or goes further with two fingers (or the mouse wheel) and is moved about
+// with one. A tap that moved nothing still closes it.
 {
   const canvas = $<HTMLCanvasElement>('bigmap-canvas');
   const fingers = new Map<number, { x: number; y: number }>();

@@ -169,6 +169,28 @@ export async function fetchTiles(refs: TileRef[], signal?: AbortSignal): Promise
   );
 }
 
+/**
+ * The streets around a square for the big map seen from further off: `sizeM` across, from tiles a
+ * zoom coarser than the game's (each covers four of them, so a few suffice), and only the streets
+ * cars use, as the map draws them. In the square's metres (`makeProjector(center)`).
+ */
+export async function fetchMapStreets(center: LngLat, sizeM: number, signal?: AbortSignal): Promise<Array<{ kind: LineKind; pts: Pt[] }>> {
+  const tiles = await fetchTiles(tilesForSquare(center, sizeM, DATA_ZOOM - 1), signal);
+  const proj = makeProjector(center);
+  const out: Array<{ kind: LineKind; pts: Pt[] }> = [];
+  for (const t of tiles) {
+    const layer = t.tile.layers.transportation;
+    const toLocal = tileProjector(t, layer?.extent ?? 4096, proj);
+    eachFeature(layer, (f) => {
+      if (f.type !== 2 || str(f.properties.brunnel) === 'tunnel') return;
+      const road = ROAD_KIND[str(f.properties.class)];
+      if (!road || road[0] === 'path' || road[0] === 'service') return;
+      for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) out.push({ kind: road[0], pts });
+    });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- geometry
 
 /** Converts tile-local coordinates of one tile into the model's metre frame. */

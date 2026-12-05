@@ -1,6 +1,7 @@
--- One owner per home (written 5 December 2026 on the owner's word "Build it"; NOT YET APPLIED: it goes on
--- the Supabase project only on the owner's separate yes). Until it is applied, the game finds these
--- functions missing and buys homes as before, each player in their own copy of the world (`src/claims.ts`).
+-- One owner per home (written 5 December 2026 on the owner's word "Build it"; the owner said "Apply it"
+-- the same evening, but the first try was stopped at the connector's confirmation, so it is NOT YET
+-- APPLIED). Where these functions are missing, the game buys homes as before, each player in their own
+-- copy of the world (`src/claims.ts`).
 --
 -- What it does: a house, a flat or a whole building one player buys can't be bought by anyone else.
 -- A building is known by the map's number for it (the same number every home already keeps). A house is
@@ -195,7 +196,7 @@ end $$;
 
 revoke all on function public.homes_taken(text, double precision, double precision, double precision, double precision),
   public.home_claim(text, text, text, integer, double precision, double precision),
-  public.homes_sync(text, text, boolean, jsonb) from public;
+  public.homes_sync(text, text, boolean, jsonb) from public, anon, authenticated;
 grant execute on function public.homes_taken(text, double precision, double precision, double precision, double precision),
   public.home_claim(text, text, text, integer, double precision, double precision),
   public.homes_sync(text, text, boolean, jsonb) to anon;

@@ -15,7 +15,8 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import type { AreaFeature } from '../geo/osm';
 import polygonClipping, { type MultiPolygon } from 'polygon-clipping';
-import type { Polygon, Ring } from '../geo/polygon';
+import { pointInRing, type Polygon, type Ring } from '../geo/polygon';
+import { sampleGrid, type HeightGrid } from '../geo/terrain';
 
 /** Smaller than this is no pitch worth drawing (m²): a single basketball hoop's patch. */
 const MIN_AREA_M2 = 120;
@@ -28,6 +29,10 @@ export interface Pitch {
   rect: { cx: number; cy: number; ux: number; uy: number; hl: number; hw: number } | null;
   /** sand or clay inside it, with the grass inside that (a baseball infield's) as holes */
   infill: Polygon[];
+  /** the elevation it lies at (m), once the ground under it was levelled (`levelUnderPitches`) */
+  level?: number;
+  /** a spot on the levelled ground, whose height in the scene the turf lies at */
+  at?: [number, number];
 }
 
 const ringArea = (r: Ring): number => {
@@ -141,6 +146,104 @@ export function takePitches(areas: AreaFeature[], half: number): Pitch[] {
   return pitches;
 }
 
+/** pitches side by side whose ground differs by no more than this share a level (m) */
+const TERRACE_M = 2;
+
+/** how far from a point to the nearest side of a ring (m) */
+function edgeDistance(x: number, y: number, ring: Ring): number {
+  let best = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j];
+    const [bx, by] = ring[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+    best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
+  }
+  return best;
+}
+
+/**
+ * Lays the ground under every pitch level, at the mean of the ground that was there (cut on the high
+ * side, fill on the low side, as a real pitch is made). A pitch is drawn level, and on a slope the
+ * ground under it ran above and below it: a car driven onto the field sank under the turf. The
+ * ground is level over the pitch and a grid step and a half beyond its edge (a grid cell's corners lie
+ * up to 1.42 steps from a point in it), so that the slope begins outside and the turf's edge lies on level ground.
+ * Done on the height grid before the terrain is built from it. Returns how many grid points changed.
+ */
+export function levelUnderPitches(grid: HeightGrid, pitches: Pitch[]): number {
+  if (!pitches.length) return 0;
+  const { n, sizeM, elev } = grid;
+  const step = sizeM / (n - 1);
+  const h = sizeM / 2;
+  const clampI = (v: number) => Math.max(0, Math.min(n - 1, v));
+  /** the grid points inside a box, as [index, x, y] */
+  const points = (x0: number, y0: number, x1: number, y1: number): Array<[number, number, number]> => {
+    const out: Array<[number, number, number]> = [];
+    for (let j = clampI(Math.ceil((y0 + h) / step)); j <= clampI(Math.floor((y1 + h) / step)); j++)
+      for (let i = clampI(Math.ceil((x0 + h) / step)); i <= clampI(Math.floor((x1 + h) / step)); i++) out.push([j * n + i, -h + i * step, -h + j * step]);
+    return out;
+  };
+  // each pitch's level from the ground as it was, before any of them is changed
+  const inside = pitches.map((p) => {
+    const [x0, y0, x1, y1] = bounds(p.outer);
+    return points(x0, y0, x1, y1).filter(([, x, y]) => pointInRing([x, y], p.outer));
+  });
+  const own = pitches.map((p, k) => {
+    const [x0, y0, x1, y1] = bounds(p.outer);
+    if (inside[k].length) return inside[k].reduce((a, [i]) => a + elev[i], 0) / inside[k].length;
+    // smaller than a grid step: the ground at its middle
+    return sampleGrid(grid, (x0 + x1) / 2, (y0 + y1) / 2);
+  });
+  // Pitches side by side share one level (a sports park is one terrace): between two at their own levels
+  // the ground would slope across the turf's corners. Not where their levels differ by more than a few
+  // metres: that would be a great cut in a hillside. Pitches that overlap (a sports ground drawn round its
+  // own fields) always do: there is only one ground.
+  const group = pitches.map((_, k) => k);
+  const root = (k: number): number => (group[k] === k ? k : (group[k] = root(group[k])));
+  const apart = (a: Pitch, b: Pitch): number => {
+    let best = Infinity;
+    for (const q of a.outer) best = Math.min(best, pointInRing(q, b.outer) ? 0 : edgeDistance(q[0], q[1], b.outer));
+    for (const q of b.outer) best = Math.min(best, pointInRing(q, a.outer) ? 0 : edgeDistance(q[0], q[1], a.outer));
+    return best;
+  };
+  for (let a = 0; a < pitches.length; a++)
+    for (let b = a + 1; b < pitches.length; b++) {
+      const gap = apart(pitches[a], pitches[b]);
+      if (gap > 3 * step || (gap > 0 && Math.abs(own[a] - own[b]) > TERRACE_M)) continue;
+      group[root(b)] = root(a);
+    }
+  const sum = new Map<number, [number, number]>();
+  pitches.forEach((_, k) => {
+    const w = Math.max(1, inside[k].length);
+    const t = sum.get(root(k)) ?? [0, 0];
+    sum.set(root(k), [t[0] + own[k] * w, t[1] + w]);
+  });
+  pitches.forEach((p, k) => {
+    const [x0, y0, x1, y1] = bounds(p.outer);
+    const [total, weight] = sum.get(root(k))!;
+    p.level = total / weight;
+    // a grid point of its own, or the middle of one smaller than a step, which the margin levels
+    p.at = inside[k].length ? [inside[k][0][1], inside[k][0][2]] : [(x0 + x1) / 2, (y0 + y1) / 2];
+  });
+  const changed = new Set<number>();
+  // the margin first, then the pitches themselves, so that a pitch beside another keeps its own level
+  pitches.forEach((p) => {
+    const [x0, y0, x1, y1] = bounds(p.outer);
+    for (const [i, x, y] of points(x0 - 1.5 * step, y0 - 1.5 * step, x1 + 1.5 * step, y1 + 1.5 * step)) {
+      if (pointInRing([x, y], p.outer) || edgeDistance(x, y, p.outer) <= 1.5 * step) {
+        elev[i] = p.level!;
+        changed.add(i);
+      }
+    }
+  });
+  pitches.forEach((p, k) => {
+    for (const [i] of inside[k]) elev[i] = p.level!;
+  });
+  return changed.size;
+}
+
 const TURF = new Color('#78b35f');
 const TURF_LIGHT = new Color('#86bf6c');
 const CLAY = new Color('#e3bf86');
@@ -187,9 +290,13 @@ export function pitchMesh(pitches: Pitch[], ground: (x: number, y: number) => nu
   };
   for (const p of pitches) {
     const [x0, y0, x1, y1] = bounds(p.outer);
-    level = -Infinity;
-    for (let x = x0; x <= x1 + 0.01; x += Math.max(2, (x1 - x0) / 12))
-      for (let y = y0; y <= y1 + 0.01; y += Math.max(2, (y1 - y0) / 12)) level = Math.max(level, ground(x, y));
+    // levelled: the ground there is the pitch's own height, in the scene's units
+    if (p.at) level = ground(p.at[0], p.at[1]);
+    else {
+      level = -Infinity;
+      for (let x = x0; x <= x1 + 0.01; x += Math.max(2, (x1 - x0) / 12))
+        for (let y = y0; y <= y1 + 0.01; y += Math.max(2, (y1 - y0) / 12)) level = Math.max(level, ground(x, y));
+    }
     const r = p.rect;
     if (r) {
       // in a local frame along the long side

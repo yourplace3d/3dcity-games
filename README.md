@@ -535,6 +535,8 @@ bridge pass the cars on it.
   is counted.
 - `tools/tram-test.mjs`: trams on double track, in a browser on real map tiles (Augsburg, Dresden, and Melbourne
   where traffic keeps left): trams put on the tracks and run for two game-minutes, none on the wrong track.
+- `tools/pitch-test.mjs`: sports grounds on real map tiles (Dresden, San Francisco, Stuttgart, Lisbon): the turf
+  of every pitch lies 4 cm over the ground everywhere, never under it.
 - `tools/route-test.mjs`: the route and one-way streets, in a browser on real map tiles (Dresden: Wilsdruffer
   Straße and the Hauptbahnhof): routes between a few hundred pairs of places, none against a one-way street
   where the map has a way that isn't, and each carriageway of a street mapped as two used the way it goes.

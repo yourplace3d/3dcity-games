@@ -4,6 +4,29 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A car under the field: the ground under a sports ground is laid level (5 December 2026)
+
+- **Branch `claude/pitch-level`, from `main`, not merged, not live.** No pull request: the owner has not asked.
+- **The bug** (the owner's screenshot of the live game, 5 December: a striped football field, a dark blot where
+  the car is, 2 km/h): `pitchMesh` draws a pitch level, at the height of the highest ground under it, but the
+  car drives on the ground, so on a slope it was under the turf wherever the ground was lower. The same for
+  anything that stands on a field.
+- **The fix** (`levelUnderPitches` in `src/game/pitches.ts`, called in `World.load` right after
+  `levelUnderWater`, so before the terrain is built from the height grid): the ground is laid level at the
+  mean of what was there (cut and fill, as a real pitch is made), over the pitch and 1.5 grid steps beyond
+  its edge, so that the slope starts outside it and a cell's corners cannot tilt the turf's edge. `takePitches`
+  moved up with it (it only reads the map's areas). The turf's height is read from that ground
+  (`Pitch.at`), in the scene's units: the first version used the elevation and put the turf 100 m up in
+  Dresden, which the browser test caught.
+- **Pitches side by side or inside each other share one level** (`TERRACE_M`): within 3 grid steps and within
+  2 m of each other's level, or overlapping at all (a sports ground drawn round its own fields: Lisbon's
+  stadium had the turf 2 m under the ground at one edge before this). Two apart on a steep slope keep their own.
+- **Tests:** `tests/pitchLevel.test.ts` (7); `node tools/pitch-test.mjs`, real tiles: in all four places no
+  turf vertex is under the ground and the lowest is 4 cm over it.
+- **Not looked at:** a pitch on a steep slope is now a terrace, with a cut or an embankment of a few metres at
+  its edge (one grid step, 7.8 m, wide); the owner has not seen it. Trees on or beside a pitch and a road
+  across one follow the new ground, as they use the same height.
+
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
 The same session, after the note below. The numbers are the owner's: internal, not for anything public.

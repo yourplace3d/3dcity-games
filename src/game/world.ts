@@ -16,7 +16,7 @@ import { RoadNet } from './roads';
 import { Tunnels } from './tunnels';
 import { Solids, Streams, WaterMask } from './solids';
 import { basinMesh, takeBasins } from './basins';
-import { pitchMesh, takePitches } from './pitches';
+import { levelUnderPitches, pitchMesh, takePitches } from './pitches';
 import { sharpenGround, softGroundWanted } from './sharpGround';
 import { deckMesh, takeDecks } from './docks';
 import { bridgeMesh, levelUnderWater, onBridgeDeck, waterBodies, waterMesh, waterTest } from './river';
@@ -444,6 +444,10 @@ export class World {
     const bodies = waterBodies(data.features.areas, data.features.lines, data.features.sea ?? [], AREA_SIZE_M / 2);
     // and the ground under rivers and lakes level with their banks, so bridges run level
     levelUnderWater(grid, bodies, data.features.sea ?? []);
+    // sports grounds are level: the ground under each is laid level, before the terrain is made from it
+    // (the turf is drawn level, and on a slope a car on the field sank under it)
+    const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
+    levelUnderPitches(grid, pitches);
     await breathe();
     // ways through buildings: the map's "tunnels" that stay at ground level under a building are
     // kept, and every street or path through a building has a corridor cut out of it at ground level;
@@ -480,8 +484,6 @@ export class World {
     }
     model.setBuildingSpecs(shapes);
     await breathe();
-    // sports grounds too: turf with sharp edges and white lines
-    const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
     const colours = localColours(data.colours, makeProjector(centre));
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's

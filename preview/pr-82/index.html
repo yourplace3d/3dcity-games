@@ -95,16 +95,16 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-CFnyyXIu.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/events-svVQGhi8.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-kYNrQren.css">
+    <script type="module" crossorigin src="./assets/index-BarVhtOL.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/events-BEuq3dBT.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DokW10hM.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
 
     <div id="bigmap" hidden>
       <div class="panel" id="bigmap-card" role="dialog" aria-label="Map" data-ta="aria-label:mapLabel">
-        <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · north is up · the game waits</small></div>
+        <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · pinch to zoom · the game waits</small></div>
         <canvas id="bigmap-canvas"></canvas>
         <div id="bigmap-key">
           <span><i class="dot me"></i><span data-t="keyYou">you</span></span>
@@ -263,6 +263,7 @@
           <p id="homes-line"></p>
           <button id="btn-bank-way" hidden data-t="bankWay">Show the way to the nearest bank</button>
           <div id="homes-list"></div>
+          <label class="showname" id="estate-name" hidden><input type="checkbox" id="estate-name-on"> <span data-t="showMyName">Show my name on my homes</span><small id="estate-name-note"></small></label>
           <p class="small" data-t="estateKept">Your cash, homes and trophies are kept in this browser and come along to every place you play. Each home pays rent on your first visit of a day, wherever you are.</p>
         </div>
         <div id="pane-trophies" role="tabpanel" hidden>

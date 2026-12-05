@@ -300,6 +300,11 @@ export const de: Texts = {
   noHomes: 'Noch kein Zuhause.',
   estateAria: (points, free) => `Immobilien und Trophäen: ${points} ${points === 1 ? 'Wohnpunkt' : 'Wohnpunkte'}${free ? `, du kannst jetzt ${free === 1 ? 'eine Wohnung' : `${free} Wohnungen`} kaufen` : ''}`,
   replaceGame: (name) => `Das Spiel auf diesem Gerät durch das gespeicherte Spiel von ${name} ersetzen? Das Spiel und die Bestenliste hier gingen verloren.`,
+  bringLine: 'Schon vor dem 29. November gespielt? Dein Spiel liegt noch unter der alten Adresse.',
+  bringLink: 'Spiel herüberholen',
+  bringAsk: 'Dein früheres Spiel herüberholen? Es ersetzt das Spiel in diesem Browser.',
+  bringDone: 'Dein früheres Spiel ist wieder da.',
+  bringNone: 'In diesem Browser wurde kein früheres Spiel gefunden.',
   cityNames: { Tokyo: 'Tokio' },
 
   // ---------------------------------------------------------------- das Spiel selbst (game.ts)

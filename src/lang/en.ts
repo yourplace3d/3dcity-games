@@ -271,6 +271,12 @@ export const en = {
   noHomes: 'No homes yet.',
   estateAria: (points: number, free: number) => `Real estate and trophies: ${points} home ${points === 1 ? 'point' : 'points'}${free ? `, you may buy ${free} ${free === 1 ? 'flat' : 'flats'} now` : ''}`,
   replaceGame: (name: string) => `Replace the game on this device with ${name}'s saved game? The game and scoreboard here would be lost.`,
+  /** the start screen, to a browser with no home: a game from before the move to mindmacher.com (`bringOver.ts`) */
+  bringLine: 'Played before 29 November? Your game is still at the old address.',
+  bringLink: 'Bring your game over',
+  bringAsk: 'Bring your earlier game over? It takes the place of the game in this browser.',
+  bringDone: 'Your earlier game is here again.',
+  bringNone: 'No earlier game was found in this browser.',
   /** the city buttons on the start screen, where the language names them otherwise */
   cityNames: {} as Record<string, string>,
 

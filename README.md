@@ -432,8 +432,11 @@ back to the full one when there is room (`Game.tune`).
 https://mindmacher.com/3da/ (Hostinger, by FTP), only when run by hand from the Actions tab, so that nothing
 goes live before it has been looked at. It then puts a forwarder at the old address,
 https://yourplace3d.github.io/3dcity-games/, that sends visitors on with the place, any challenge and the
-browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` only where the new address
-has no game yet). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
+browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` where the new address
+has no game yet, or one with no home, no delivery and no save online). A player who comes back by a link to
+the new address never passes the old one, so until the end of January 2027 the start screen of a browser
+with no home says where the earlier game is, and its link fetches it through the old address
+(`src/bringOver.ts`; played in `tools/bring-test.mjs`). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
 the repository secrets `FTP_SERVER`, `FTP_USERNAME` and `FTP_PASSWORD` (an FTP account in hPanel limited to
 `public_html/3da`).
 

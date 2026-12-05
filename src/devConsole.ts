@@ -188,6 +188,20 @@ const SCENARIOS: Scenario[] = [
     keys: () => onTheWay({ level: 5, cash: 3000, chapter: 8 }),
     after: { homes: 6, old: false, rentDue: false, dispute: 'insist' },
   },
+  {
+    title: 'Your car and the gems · level 2 · 1 home',
+    note: 'Hamburg, one flat beside the start, no garage. Rent is due: its message names the next hidden gem. Stop at the home: its panel has "Hidden gems". Drive any car, load this page again: you start beside it.',
+    city: 'Hamburg',
+    keys: () => onTheWay({ level: 2, cash: 1000 }),
+    after: { homes: 1, old: false, rentDue: true },
+  },
+  {
+    title: 'The round car, won at home · level 3 · 1 home',
+    note: 'The same at level 3: stop at the home and press "Try it". Five near misses, the yellow ring, then home: the car is your own, with no garage.',
+    city: 'Hamburg',
+    keys: () => onTheWay({ level: 3, cash: 1000 }),
+    after: { homes: 1, old: false, rentDue: false },
+  },
   { title: 'Hamburg · rich', note: 'Story done and the most cash there is, to try buying homes.', city: 'Hamburg', keys: () => onTheWay({ level: 4, cash: MAX_CASH }) },
 ];
 

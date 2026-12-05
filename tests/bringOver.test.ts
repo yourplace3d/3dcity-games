@@ -19,12 +19,12 @@ const carried = (game: Record<string, string>): string =>
   `!carry:${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(game)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 
 /**
- * Arrive at the new address: what is in its store, the query and the link's end. A `?bring=1` comes with
+ * Arrive at the new address: what is in its store, the query and the link's end. A `?bringover=1` comes with
  * the note the start screen leaves in the tab, unless `byLink` says the address is all there is.
  */
 function arrive(here: Record<string, string>, search: string, hash: string, byLink = false) {
   const local = store(here);
-  const session = store(search.includes('bring=1') && !byLink ? { '3da-bring-ask': '1' } : {});
+  const session = store(search.includes('bringover=1') && !byLink ? { '3da-bring-ask': '1' } : {});
   let address = `/3da/${search}${hash}`;
   new Function('location', 'history', 'window', script)(
     { hash, search, pathname: '/3da/' },
@@ -75,16 +75,24 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
   });
 
   it('replaces a game with deliveries and no home when the player asked', () => {
-    const r = arrive({ 'drive-it-3d': save(2, 640) }, '?bring=1', carried(earlier));
+    const r = arrive({ 'drive-it-3d': save(2, 640) }, '?bringover=1', carried(earlier));
     expect(r.here['drive-it-3d']).toBe(earlier['drive-it-3d']);
     expect(r.here['3da-homes']).toBe(earlier['3da-homes']);
     expect(r.said).toBe('yes');
     expect(r.address).toBe('/3da/');
   });
 
+  it("leaves a party invitation's own `bring` alone: what a guest brings is no way back", () => {
+    const mine = { 'drive-it-3d': save(2, 640) };
+    const r = arrive(mine, '?party=Grillen&from=Sam&bring=1', '#Hamburg');
+    expect(r.here).toEqual(mine);
+    expect(r.address).toBe('/3da/?party=Grillen&from=Sam&bring=1#Hamburg');
+    expect(r.said).toBeNull();
+  });
+
   it('replaces no game with deliveries for a link alone: only the start screen here can ask', () => {
     const mine = { 'drive-it-3d': save(2, 640) };
-    const r = arrive(mine, '?bring=1', carried(earlier), true);
+    const r = arrive(mine, '?bringover=1', carried(earlier), true);
     expect(r.here).toEqual(mine);
     expect(r.said).toBeNull();
     // the address is tidied all the same
@@ -93,9 +101,9 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
 
   it('never replaces a game with a home, or one saved online, even when asked', () => {
     const withHome = { 'drive-it-3d': save(6, 90), '3da-homes': homes(2) };
-    expect(arrive(withHome, '?bring=1', carried(earlier)).here).toEqual(withHome);
+    expect(arrive(withHome, '?bringover=1', carried(earlier)).here).toEqual(withHome);
     const online = { 'drive-it-3d': save(0), '3da-save-code': 'x'.repeat(40) };
-    expect(arrive(online, '?bring=1', carried(earlier)).here).toEqual(online);
+    expect(arrive(online, '?bringover=1', carried(earlier)).here).toEqual(online);
     // nor a saved game that only waits to be loaded here
     expect(arrive({ '3da-save-code': 'x'.repeat(40) }, '', carried(earlier)).here).toEqual({ '3da-save-code': 'x'.repeat(40) });
   });
@@ -103,13 +111,13 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
   it('does not swap a game for an earlier one that is no further on', () => {
     // carried over days ago, played on here since: the copy at the old address is the older one
     const mine = { 'drive-it-3d': save(12, 2400) };
-    const r = arrive(mine, '?bring=1', carried({ 'drive-it-3d': save(9, 1500), '3da-coached': '1' }));
+    const r = arrive(mine, '?bringover=1', carried({ 'drive-it-3d': save(9, 1500), '3da-coached': '1' }));
     expect(r.here['drive-it-3d']).toBe(mine['drive-it-3d']);
     expect(r.said).toBe('none');
   });
 
   it('says so when the old address had no game, and keeps the rest of the address', () => {
-    const r = arrive({ 'drive-it-3d': save(0) }, '?ref=youtube&bring=1', '#Hamburg');
+    const r = arrive({ 'drive-it-3d': save(0) }, '?ref=youtube&bringover=1', '#Hamburg');
     expect(r.said).toBe('none');
     expect(r.here['3da-bring']).toBe('none');
     expect(r.here['drive-it-3d']).toBe(save(0));
@@ -118,7 +126,7 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
 
   it('takes a game that cannot be read for one worth keeping', () => {
     const mine = { 'drive-it-3d': '{not json' };
-    expect(arrive(mine, '?bring=1', carried(earlier)).here['drive-it-3d']).toBe('{not json');
+    expect(arrive(mine, '?bringover=1', carried(earlier)).here['drive-it-3d']).toBe('{not json');
   });
 
   it("drops this browser's owner code (one owner per home): the homes brought over are sent under a new one", () => {

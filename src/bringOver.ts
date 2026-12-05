@@ -8,7 +8,7 @@
  * post or a video, never passes it: they find a start screen with nothing of theirs on it.
  *
  * So the start screen says where the game is, to a browser with no home here and no game saved online:
- * one small line, whose link goes to the old address with `?bring=1` and comes back with the game. It
+ * one small line, whose link goes to the old address with `?bringover=1` and comes back with the game. It
  * asks first where deliveries were made here, as the earlier game takes their place, and leaves a note in
  * the tab that it was asked for here: a link alone replaces no game that was played. What came of it is
  * said once in the same place; a browser that has been through it is not offered it again (`3da-bring`,
@@ -74,7 +74,7 @@ export function wireBring(box: HTMLElement, here: () => { homes: number; deliver
     const now = here();
     box.hidden = !offers({ homes: now.homes, saved: has('3da-save-code'), tried: has(TRIED), baked, now: Date.now() });
     if (box.hidden) return;
-    box.innerHTML = `${esc(T.bringLine)} <a href="${OLD_HOME}?bring=1">${esc(T.bringLink)}</a>`;
+    box.innerHTML = `${esc(T.bringLine)} <a href="${OLD_HOME}?bringover=1">${esc(T.bringLink)}</a>`;
     box.querySelector('a')!.addEventListener('click', (e) => {
       // the earlier game takes the place of the one here: asked where there is something to lose
       if (here().delivered > 0 && !confirm(T.bringAsk)) {

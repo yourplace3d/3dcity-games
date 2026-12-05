@@ -199,7 +199,7 @@ try {
     await page.reload();
     await landed(page);
     assert.equal((await here(page)).line, null, 'no line for a player with a home here');
-    await page.goto(`${OLD}?bring=1`);
+    await page.goto(`${OLD}?bringover=1`);
     await landed(page);
     const s = await here(page);
     assert.equal(s.homes, 2, 'the homes here are kept');
@@ -214,7 +214,7 @@ try {
     await landed(page);
     await page.evaluate(() => localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 640, delivered: 2 })));
     const made = Buffer.from(JSON.stringify(earlier)).toString('base64url');
-    await page.goto(`${NEW}?bring=1#!carry:${made}`);
+    await page.goto(`${NEW}?bringover=1#!carry:${made}`);
     await page.reload();
     await landed(page);
     const s = await here(page);

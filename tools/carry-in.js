@@ -10,7 +10,7 @@
 //   their game.
 // - The player asked for it from the start screen (src/bringOver.ts, which asks first when there are
 //   deliveries here): yes, unless there is a home here or the game is saved online, or the carried game
-//   is no further on than the one here. Asked means `?bring=1` in the address and the note the start
+//   is no further on than the one here. Asked means `?bringover=1` in the address and the note the start
 //   screen left in this tab before it sent the player to the old address (`3da-bring-ask`): the address
 //   alone is not enough, or a link someone posts could replace the game of whoever opens it.
 // - Otherwise the game here stays as it is: a game played here is never replaced unasked.
@@ -22,7 +22,7 @@
   var h = location.hash;
   var at = h.lastIndexOf(MARK);
   var query = location.search.replace(/^\?/, '').split('&').filter(Boolean);
-  var back = query.indexOf('bring=1') >= 0;
+  var back = query.indexOf('bringover=1') >= 0;
   if (at < 0 && !back) return;
   // the note is read once: it is this tab's, so only the start screen here can have left it
   var asked = false;
@@ -35,7 +35,7 @@
   var data = at < 0 ? '' : h.slice(at + MARK.length);
   var rest = at < 0 ? h : h.slice(0, at);
   if (rest === '#') rest = '';
-  var kept = query.filter(function (p) { return p !== 'bring=1'; }).join('&');
+  var kept = query.filter(function (p) { return p !== 'bringover=1'; }).join('&');
   try {
     history.replaceState(null, '', location.pathname + (kept ? '?' + kept : '') + rest);
   } catch (e) {

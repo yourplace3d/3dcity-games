@@ -94,14 +94,14 @@ lives.
   one that is untouched: no home, no delivery, not saved online. A game with deliveries is replaced only
   when the player asked, never with a home or a save code here, and never by a carried game that is no
   further on (someone carried over on 30 November who played on here has the newer game here). **Asked
-  is `?bring=1` in the address together with a note the start screen leaves in the tab**
+  is `?bringover=1` in the address together with a note the start screen leaves in the tab**
   (`3da-bring-ask`): the address alone replaces nothing, or a link someone posts could wipe the game of
-  whoever opens it. It comes as a whole, in place of what was there; today's counted visit and a
+  whoever opens it. (`bringover`, not `bring`: a party invitation's `bring=` says what a guest brings.) It comes as a whole, in place of what was there; today's counted visit and a
   language picked here stay, a tester's `3da-full-key` is never taken away. As since 29 November, a
   link can still hand a game to a browser that has none, or now an untouched one: nothing is lost by it.
 - **Now, on the start screen (`src/bringOver.ts`):** for a browser with no home and no save code, one
   small line under the Scoreboard button: "Played before 29 November? Your game is still at the old
-  address. Bring your game over" (German too). The link goes to the old address with `?bring=1`, which
+  address. Bring your game over" (German too). The link goes to the old address with `?bringover=1`, which
   forwards back with the game; where deliveries were made here it asks first. Back here it says "Your
   earlier game is here again." or "No earlier game was found in this browser.", once, and the line is not
   offered again in that browser (`3da-bring`). It goes by itself after 31 January 2027 (`UNTIL`).
@@ -118,7 +118,7 @@ lives.
   migration, the owner's yes): `bring` with `yes` or `none`. Not built. **Not tried on a real phone**, and
   not inside an app's own browser (Reddit, YouTube): there the link opens the old address in the same
   in-app browser, whose store may be another one than the browser the game was played in.
-- **The forwarder is unchanged**, so nothing at the old address needs a new deploy: `?bring=1` passes
+- **The forwarder is unchanged**, so nothing at the old address needs a new deploy: `?bringover=1` passes
   through it as any query does.
 - **With one owner per home (#87, live 5 December):** a game brought over comes without this browser's
   owner code (`3da-owner`). The server takes homes from before its start (5 December, 19:59 UTC) only at
@@ -177,10 +177,10 @@ The same session, after the note below. The numbers are the owner's: internal, n
   builds it in pieces, each a pull request with a preview.
 - **The ten missions are to come round again** (the owner, in that planning: "I originally planned to do
   the ten missions over and over again. Maybe in other cities but probably even in the same", with no limit
-  a day). Not built: a chapter played stays done. It is the story's work, and **the story's session has not
-  been told** (pull request #77, session_01SDAhzFWq5XLi9ZApv3Vrmw): a message to a project thread's session
-  cannot be delivered from a cloud session ("the requested resource was not found"; #76's session the
-  same). The owner has a text to put into that thread.
+  a day). It is the story's work. A message to a project thread's session cannot be delivered from a cloud
+  session ("the requested resource was not found"; #76's and #77's the same), so the owner passed it on:
+  **pull request #81** (4 December, 17:14 UTC), "Story missions come round again: rounds after the story
+  (step 1)", with #77 merged into it.
 - **Found while reading the counts: a player from before the move can land without their game.** Mended
   in the entry above ("A game from before the move").
 

@@ -4,11 +4,57 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Roofs by region: what the data can tell, researched (5 December 2026, evening)
+
+- **Live:** #88 (village roofs, big map zoom in and out) merged and deployed on the owner's word, 5 December
+  20:05 UTC (`Deploy the game`, run 47563209706). The live page loads `assets/index-B_lkeMiR.js`, the same as a
+  build of `main` at `4dd49bb`. The deploy also carried #87 (one owner per home), merged by the owner at 20:03;
+  its server part has been on Supabase since 19:59 UTC.
+- **The owner's worry:** one-storey buildings differ enormously between countries and continents (Brazil,
+  Queens); a red roof on every small building, bridges and sheds among them, would be unwanted design. Asked
+  for research on what can be done. **Nothing was built since: the owner's choice of the next step is open.**
+
+### What was found
+
+- **Today's rule only touches Europe** (not Britain and Ireland), in places of low houses; Brazil, Queens and
+  everywhere else keep their guessed colours.
+- **Misfits in Europe, measured** (`tools/roof-misfits.mjs`): of the red-roofed houses, probably no plain house
+  were 6 % in Altenmarkt an der Alz (49 of 768), 12 % in Dresden-Blasewitz (99 of 858), 6 % in Bad Tölz (81 of
+  1,271): in industrial, commercial, school, kindergarten or hospital land 13 to 31, long and thin like a row of
+  garages (smallest rectangle over 3:1) 20 to 51, with a shop or service inside 18 to 47 (a village shop is often
+  in a house, so not all wrong). Raised parts (bridges): none. The tool centres its square on the point given,
+  not on the game's grid, so its counts differ from the game's (545 in Altenmarkt).
+- **What our tiles say about a building** (OpenFreeMap, OpenMapTiles schema): only `render_height`,
+  `render_min_height`, `colour` (mostly the walls) and `hide_3d`. No kind (house, garage, shed), nothing of the
+  roof. The `landuse` layer has industrial, commercial, retail, school, hospital, railway, garages and more
+  (residential is thin: one area a tile at most, none in Queens); the `poi` layer has shops and services. The
+  game reads neither for buildings today (`LANDUSE_KIND` keeps only greens).
+- **The world, with sources** (in the chat of 5 December): USA about 80 % of homes asphalt shingle (ARMA, an
+  industry estimate); Brazil (IBGE PNAD 2025) 48.9 % tiles without a slab, 32.7 % tiles over a concrete slab,
+  15.6 % a flat slab alone, the Southeast (São Paulo, Rio) 49.1 % tiles over a slab; red clay against grey
+  fibre-cement not told apart. Queens: no source for flat-roofed rows (the sources found describe gabled ones).
+  Japan: no reliable shares found. So a table by country made by hand would be partly guesswork.
+- **Better data:** Overture Maps buildings carry a kind (`class`: house, detached, terrace, garage, shed,
+  apartments…), `num_floors`, `roof_shape`, `roof_color` where known, also as PMTiles each release; many outside
+  Europe and North America are machine-learned footprints without a kind, coverage for our places unmeasured.
+  Real data for some regions: Bavaria's DOP40 aerial photos and Austria's basemap.at orthophoto (both CC BY 4.0),
+  Germany's states' LoD2 3D buildings with roof types (Bavaria some 10 million buildings; Lower Saxony,
+  Baden-Württemberg too).
+
+### Recommended to the owner (no answer yet)
+
+1. **Small, now:** tighten the European rule with what the tiles have: no red roof in industrial, commercial,
+   retail, school, hospital, railway or garage land, nor on long thin footprints or raised parts. Not to other
+   continents yet.
+2. **A short trial:** Overture buildings for six places (Altenmarkt, Blasewitz, Queens, São Paulo, Tokyo,
+   London): how many come with a kind, floors, roof shape or colour. If enough, decide house or not, pitched or
+   flat, from data, with colours by region only where none is known.
+3. **Later, if wanted:** real aerial photos or LoD2 for chosen regions (a bake beside the game, as for the trees).
+
 ## Village roofs and a big map that zooms (5 December 2026)
 
-- **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
-  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below). Not merged, not
-  live: merging and deploying are the owner's word, each.
+- **Pull request #88**, merged and live since 5 December 2026, 20:05 UTC (see the entry above). The owner on the
+  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below).
 
 - **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
   merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two

@@ -205,6 +205,17 @@ the streets, buildings, water and hills come from the same map squares as
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
   has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.
+- **One owner per home** (the owner's decision of 5 December 2026; `src/claims.ts`, server side in
+  `docs/supabase/home_claims.sql`, on the server since 5 December 2026, 19:59 UTC). Before a
+  purchase the game asks the server; a house or whole building another player owns shows a grey mark and
+  their paint, and its panel says "Sold" with no buy button. A block of flats can have several owners ("8
+  of 12 flats are owned by other players"); a whole building only when no one else has a flat in it. The
+  first-home mission's worn-down flat keeps its whole building for the player, as the story goes on to it.
+  No connection: "Can't reach the realtor", and the purchase waits. Homes from before the switch are sent
+  once: whoever bought first keeps a house or whole building, the other gets the price back. Homes are
+  never released. The owner's name shows only if they tick "Show my name on my homes" in Real estate (with
+  saving on), after a word check on the server. Buildings the map has no number for are bought as before.
+  Tried in a browser against a local Postgres with `tools/claims-test.mjs`.
 - **Banks.** The town of your first home is your home plate. Its banks carry a symbol (made up, with a
   dashed ring, where a part of town has none); stop at one to pay in your cash. Money in the bank is safe
   from fines and pays for homes in the home plate, after the cash you carry. No interest, and rent comes in

@@ -121,6 +121,16 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
     expect(arrive(mine, '?bring=1', carried(earlier)).here['drive-it-3d']).toBe('{not json');
   });
 
+  it("drops this browser's owner code (one owner per home): the homes brought over are sent under a new one", () => {
+    // An owner code is made at a purchase, also one another player was faster to. Synced once with no
+    // homes, the server would no longer take homes from before 5 December under it; a fresh code, made
+    // when the brought-over homes are first sent, brings them in (`homes_sync`, docs/supabase/home_claims.sql).
+    const r = arrive({ 'drive-it-3d': save(0), '3da-owner': 'o'.repeat(40), '3da-owner-show': '1' }, '', carried(earlier));
+    expect(r.here['3da-homes']).toBe(earlier['3da-homes']);
+    expect(r.here['3da-owner']).toBeUndefined();
+    expect(r.here['3da-owner-show']).toBeUndefined();
+  });
+
   it("keeps a tester's private key in this browser, and brings one where there is none", () => {
     expect(arrive({ '3da-full-key': 'here' }, '', carried({ ...earlier, '3da-full-key': 'old' })).here['3da-full-key']).toBe('here');
     expect(arrive({}, '', carried({ ...earlier, '3da-full-key': 'old' })).here['3da-full-key']).toBe('old');

@@ -21,6 +21,7 @@ import {
   setBuildingsExaggeration,
   tintBuildings,
   type BuildingSpec,
+  type BuildingTint,
   type BuildingsBuild,
 } from './buildingsMesh';
 import { makeElevationUniforms, patchBuildingMaterial, type ElevationUniforms } from './materials';
@@ -83,7 +84,7 @@ export class CityModel implements ModelSurface {
   /** data layers on the model (a route): ground paint and 3D objects */
   private readonly overlays: ModelOverlay[] = [];
   /** a data layer colouring the buildings (values per area), or null */
-  private tint: ((e: number, n: number, building: BuildingSpec) => Color | null) | null = null;
+  private tint: ((e: number, n: number, building: BuildingSpec) => BuildingTint) | null = null;
 
   constructor(
     readonly grid: HeightGrid,
@@ -377,7 +378,7 @@ export class CityModel implements ModelSurface {
    * N) and the building as drawn, and gives its colour, or null to keep the style's. null takes the
    * layer off.
    */
-  setBuildingTint(colourAt: ((e: number, n: number, building: BuildingSpec) => Color | null) | null): void {
+  setBuildingTint(colourAt: ((e: number, n: number, building: BuildingSpec) => BuildingTint) | null): void {
     this.tint = colourAt;
     this.paint();
   }

@@ -44,9 +44,17 @@ const set = (k: string, v: string | null): void => {
 };
 
 /** What a preview may not do: change a saved game on the server. */
-const WRITES = new Set(['save_put', 'save_delete']);
+const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync']);
 
-async function call<T>(fn: string, args: Record<string, unknown>, leaving = false, wait = 12000): Promise<T> {
+/** A call the server refused or could not answer; `status` 0: it was not reached. */
+export class CallError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** One of the server's functions (also for `claims.ts`). */
+export async function call<T>(fn: string, args: Record<string, unknown>, leaving = false, wait = 12000): Promise<T> {
   if (WRITES.has(fn) && isPreview()) throw new Error('A preview does not save online');
   const res = await fetch(API + fn, {
     method: 'POST',
@@ -55,7 +63,7 @@ async function call<T>(fn: string, args: Record<string, unknown>, leaving = fals
     keepalive: leaving,
     ...(leaving ? {} : { signal: AbortSignal.timeout(wait) }),
   });
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { message?: string }).message ?? `error ${res.status}`);
+  if (!res.ok) throw new CallError(((await res.json().catch(() => ({}))) as { message?: string }).message ?? `error ${res.status}`, res.status);
   return (res.status === 204 ? null : await res.json()) as T;
 }
 
@@ -66,7 +74,7 @@ export const savingOn = (): boolean => !!get(CODE) && !!get(NAME);
 /** A name as the server takes it: 1 to 16 characters. */
 export const cleanName = (s: string): string => s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16);
 
-function newCode(): string {
+export function newCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(40));
   let s = '';
   for (const b of bytes) s += 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b % 62];

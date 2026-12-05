@@ -6,9 +6,16 @@ lives.
 
 ## From a player on r/WebGames: the arrow, and people one walked through (5 December 2026, night)
 
-- **Branch `claude/reddit-arrow-people`, a pull request with a preview. Not merged, not live**: the owner's
-  word comes first. The owner sent the comment (a player, RejoyHQ, under their r/WebGames post) with "Maybe
-  some resolved with this pr": neither was, by #82 or anything else merged.
+- **Pull request #89 (`claude/reddit-arrow-people`), going live on the owner's word of 5 December** ("Looks
+  good put it on", after the preview): the deploy is the first run of "Deploy the game" (`pages.yml`) after
+  its merge. The owner sent the comment (a player, RejoyHQ, under their r/WebGames post) with "Maybe some
+  resolved with this pr": neither was, by #82 or anything else merged. A reply for the thread was drafted
+  with the owner ("I'll let you know when it's live"): **tell the owner once it is live, so they can answer.**
+- **The preview check on real tiles (Hamburg), here and on GitHub:** on the phone the arrow at the edge
+  pointed along the way (111°, the package at 106°); on the tablet the package was in the picture (the camera
+  was high while the next part of town loaded after the car was put there by script), so the arrow sat over
+  its ring as before. Seen there, older than this: an arrow over a ring near the top edge sits partly under
+  the house button. Offered to the owner, not built.
 - **The comment:** "It was not entirely clear to me at first what the objective is. It is easy to miss that
   this is pointed on the minimap. Maybe add an arrow on the large map as well, pointing in the next
   direction." and "As pedestrian (i.e. not in a car), you can walk through other pedestrians."

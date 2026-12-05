@@ -29,6 +29,7 @@ import {
 import { turnSigns } from './upright';
 import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
+import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind, type CarLook } from './cars';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
@@ -56,6 +57,9 @@ const TRAFFIC = 13;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
+/** how much room someone on foot takes (m): the player, and the people in the street */
+const ME_R = 0.4;
+const PERSON_R = 0.35;
 const MAX_HEAT = 4;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
@@ -208,7 +212,11 @@ export interface Hud {
   job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
+  /**
+   * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
+   * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
+   */
+  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -371,6 +379,8 @@ export class Game {
   private blown: Car | null = null;
   private routeT = 0;
   private routePts: Pt[] | null = null;
+  /** where the goal stood that `routePts` leads to, to tell it from another goal the arrow shows */
+  private routeAt: Pt | null = null;
   /** the ring the way leads to (null: the drop-off), for its colour */
   private routeTo: Marker | null = null;
   private readonly routeLine = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), new MeshBasicMaterial({ color: DROP, transparent: true, opacity: 0.6, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
@@ -1872,6 +1882,21 @@ export class Game {
     const y0 = me.y;
     me.x += (input.moveX * WALK_SPEED + me.vx) * dt;
     me.y += (input.moveY * WALK_SPEED + me.vy) * dt;
+    // other people are solid to someone on foot: you step round them, and they give a little way (a player
+    // on r/WebGames, 5 December 2026: "As pedestrian (i.e. not in a car), you can walk through other
+    // pedestrians"). Before the water's edge is looked at, so that nobody nudges you into a river.
+    for (const p of this.people) {
+      if (p.state === 'down') continue;
+      const dx = me.x - p.x;
+      const dy = me.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const gap = ME_R + PERSON_R - d;
+      if (gap <= 0 || d < 1e-6) continue;
+      me.x += (dx / d) * gap * 0.75;
+      me.y += (dy / d) * gap * 0.75;
+      p.x -= (dx / d) * gap * 0.25;
+      p.y -= (dy / d) * gap * 0.25;
+    }
     if (w.inWater(me.x, me.y) && !w.inWater(x0, y0)) {
       me.x = x0;
       me.y = y0;
@@ -1879,7 +1904,7 @@ export class Game {
     me.vx *= Math.exp(-5 * dt);
     me.vy *= Math.exp(-5 * dt);
     if (m > 0.05) me.th = Math.atan2(input.moveY, input.moveX);
-    w.solids.push(me, 0.4);
+    w.solids.push(me, ME_R);
     const edge = w.half - 4;
     me.x = clamp(me.x, -edge, edge);
     me.y = clamp(me.y, -edge, edge);
@@ -2649,6 +2674,7 @@ export class Game {
     const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
+    this.routeAt = to && this.routePts ? this.local(to) : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
     if (!this.routeLine.visible || !r) return;
     this.routeLine.material.color.set(colour);
@@ -3681,8 +3707,21 @@ export class Game {
       }
     }
     if (best) {
-      const v = new Vector3(best.x, this.world.groundY(clamp(best.x, -this.world.half, this.world.half), clamp(best.y, -this.world.half, this.world.half)), -best.y).project(this.camera);
-      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour };
+      const h = this.world.half;
+      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.camera);
+      const v = ndc(best.x, best.y);
+      // in a car, where the way goes next: only a route to this same goal (it is worked out a moment apart)
+      let way: [number, number] | null = null;
+      const at = this.routeAt;
+      if (this.car && at && Math.hypot(at[0] - best.x, at[1] - best.y) < 25) {
+        const next = wayAhead(this.routePts, px, py, aheadOf(this.speed()));
+        if (next) {
+          const a = ndc(next[0], next[1]);
+          const me = ndc(px, py);
+          if (Math.hypot(a.x - me.x, a.y - me.y) > 1e-4) way = [a.x - me.x, a.y - me.y];
+        }
+      }
+      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour, way };
     }
     let hint = '';
     if (!this.car) {

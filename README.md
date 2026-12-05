@@ -281,7 +281,11 @@ the streets, buildings, water and hills come from the same map squares as
   the right way again or stop for them, and they let it go with a warning: no fine, and what you carry stays on board (a clean run is
   gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. More heat brings more police cars. Stay out of their sight and it cools off; stop next to
   one in a chase and you're caught and fined.
-- An arrow at the edge of the screen points to the drop-off (yellow), or to the nearest package (blue).
+- **The yellow arrow** shows where to go: over the ring while it is in the picture, else at the edge of the
+  screen with the distance. In a car it points the way the road goes next, a spot 25 to 70 m along the way
+  to the goal (further the faster you go), so it turns before a corner and points back for a turnaround;
+  on foot it points straight at the goal, as one can cut across a square (`src/game/wayAhead.ts`).
+- **People in the street are solid to someone on foot:** you step round them, and they give a little way.
 - **The little map can be moved:** press it and drag it to any corner; it stays there on that device. A
   short tap still opens the big map. **The big map names the main streets** (the bigger streets and
   avenues, written along them); the street view and the little map stay without names.

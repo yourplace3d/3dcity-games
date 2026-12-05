@@ -1490,13 +1490,15 @@ function paint(h: Hud): void {
       arrow.style.setProperty('--ly', '-34px');
       put('arrow-m', '');
     } else {
-      const k = Math.min((w / 2 - margin) / Math.abs(ndcX * w / 2 || 1e-6), (hh / 2 - margin) / Math.abs(ndcY * hh / 2 || 1e-6));
-      let x = w / 2 + (ndcX * w / 2) * k;
-      const y = hh / 2 - (ndcY * hh / 2) * k;
+      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
+      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
+      let x = w / 2 + dx * k;
+      const y = hh / 2 - dy * k;
       // keep clear of the touch buttons in the bottom right corner
       if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
       arrow.style.transform = `translate(${x}px, ${y}px)`;
-      arrow.style.setProperty('--rot', `${(Math.atan2(ndcX * w, ndcY * hh) * 180) / Math.PI}deg`);
+      arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
       arrow.style.setProperty('--ly', y > hh / 2 ? '-30px' : '20px');
       put('arrow-m', fmtM(h.target.metres));
     }

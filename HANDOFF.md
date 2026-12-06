@@ -4,6 +4,78 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (6 December 2026)
+
+Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. It covers what the session did since 30
+November, when the owner cleared it (its earlier work, the Supabase project and the counts, is in the entries
+further down): why the Discord is not filling, a draft of its first posts, and the count of who arrives by
+`?wish=birthday`. The entries below say what each is; this one says where things stand.
+
+- **Not live, and no pull request yet: branch `claude/count-wish-visits`.** It holds the count (the entry "Who
+  arrives by `?wish=birthday` is counted" below), the draft of the Discord's first posts
+  (`docs/discord-first-posts.md`) and this note. `main` at `d31a1c0` is merged into it (6 December; only this file
+  conflicted, both sides kept); 586 tests pass and the typecheck is clean on the result. It goes live as the
+  others do: a pull request, the owner's word, then "Deploy the game". **Ask the owner whether to open the pull
+  request.**
+- **The database half is already applied:** migration `play_counts_wish`, 4 December, 16:49 UTC (version
+  20261204164953). Until the game is deployed there are no `wish` rows (checked 6 December, morning). What the
+  link has brought can meanwhile be told only from the card's own counts: `invite` `bday-made` 3 and
+  `bday-opened` 2 on 4 and 5 December (the owner's own tests may be among them).
+- **The Discord, as of 6 December.** Read from `play_counts`; the server itself could not be looked at (the cloud's
+  network refuses discord.com), so ask the owner how many members it has.
+  - The invite has been in the game since 27 November, 22:36 UTC (the card after chapter 2, the menu's first tab,
+    the line at the bottom of the main menu). **7 clicks from then to 6 December:** 4 on the card, 1 on the menu
+    tab, 2 on the main menu's line, which the database stores as `other` because `start` is not in its list. A
+    click is not a join: at most 7 people came from the game.
+  - New browsers a day: 44 and 53 on 28 and 29 November, 16 to 23 from 1 to 4 December, 62 on 5 December (the
+    r/WebGames post). Return visits 5 to 14 a day.
+  - **Why it is not filling, read from those numbers, not proven.** Few are sent: the card shows after chapter 2
+    (52 finished it from 26 to 30 November) and says "Stuck on a chapter, or found a bug?", which speaks only to
+    players with a problem. Finishes of chapter 3 and then chapter 4 fell from 26 to 9 (to 30 November); a chapter
+    opens on each new day, so that reads more as "did not come back" than as "stuck". And the YouTube channel is
+    German (its posting pack: "Gratis im Browser spielen") and the places played most look German-speaking
+    (Cologne, squares around Dresden, Salzburg, Augsburg), while the plan's welcome is English only.
+  - **Drafted, not posted: `docs/discord-first-posts.md`.** German and English: topics for the four channels, the
+    welcome and the five rules, a first question, "what's new", a poll (building on top of a building one owns,
+    the owner's own idea of 17 November), a weekly challenge (Cologne first, the most played named city), pinned
+    help for the story and for bug reports, the YouTube pinned comment, and a question for each of three weeks.
+    It keeps the plan in the doc "3DA Discord: setup handoff": four channels, five rules, Community features off.
+  - **Open, the owner's:** one set of channels for both languages (advised, no German channel yet); a second
+    invite for YouTube (the posting pack uses the game's invite, so Discord cannot tell the two apart); the invite
+    after a finished run instead of after chapter 2 (offered, not answered, not built); `start` added to the
+    Discord's words in `count_play` (a one-line migration like `play_counts_wish`; the owner's word first).
+- **What cost time, so it need not again:**
+  - To try a change to `count_play` on the project: a `do $do$ … raise exception '…%', result … $do$;` block
+    through `execute_sql` does the work, rolls all of it back, and the error carries the result. Compare the
+    function with its live copy by hash with whitespace ignored
+    (`md5(regexp_replace(pg_get_functiondef('public.count_play(text,text)'::regprocedure), '\s+', ' ', 'g'))`):
+    a first comparison said "different" only because the test block indented the function.
+  - `gh pr …` fails here (GraphQL is refused); `gh api -X GET repos/yourplace3d/3dcity-games/pulls -f head=…` works.
+- **Branch that can go once merged:** `claude/count-wish-visits`.
+
+## Who arrives by `?wish=birthday` is counted (owner, 4 December 2026)
+
+- **Asked:** "Add who comes via https://mindmacher.com/3da/?wish=birthday", the address that opens the birthday-wish
+  card (#78, #79). A count, not a who: a visit (once a day for each browser, once the page is touched) is stored
+  as `new` or `back` with the source `wish` when its address has `wish` (`visitSource`, `src/linkCount.ts`),
+  whoever sent the link and wherever the click came from. The video's `?ref=youtube` and a challenge link (`?c=`)
+  still come first. Not counted by it, as not asked for: `?invite=party`, `?einladen`, and the `?bday=` link a
+  birthday person opens (that one is already counted as `invite`, `bday-opened`).
+- **Database:** migration "play_counts_wish" (`docs/supabase/play_counts_wish.sql`) adds `wish` to the words a
+  visit's source may be: one list item, the rest of `count_play` unchanged. Tried on the project inside a
+  transaction that was rolled back: the live function and the file's are identical apart from that word; before
+  it `wish` was stored as `other`, after it as `wish`, and an unknown word is still `other`.
+  **Applied on 4 December 2026 (16:49 UTC, migration version 20261204164953) on the owner's word ("Apply").**
+  Checked afterwards: the live function's text matches the file's, and a call inside a rolled-back transaction
+  stored `wish` as its own source and an unknown word as `other`. **The game that sends it is not live: that
+  waits for the owner's word.** Had it gone live first nothing would have been lost: its visits would have been
+  stored as `other` (nothing else sends an unknown source).
+  `tests/visitSource.test.ts` reads the file and fails if the game can send a source word that its line lacks.
+- **Read it:** `select day, sum(n) filter (where kind = 'new') as new_browsers, sum(n) filter (where kind = 'back') as back_visits from play_counts where kind in ('new', 'back') and detail = 'wish' group by day order by day desc;`
+  Visits by the link before the game sends the word can't be told from `direct` or `link`.
+- **Branch `claude/count-wish-visits`:** merged with `main` at `d31a1c0` on 6 December; 586 tests pass, typecheck
+  clean; the README's line on what is counted names the new word. No pull request yet.
+
 ## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
 
 Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since 4

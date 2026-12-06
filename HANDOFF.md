@@ -4,6 +4,44 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The doorbell: someone rings, and a mission begins at the door (6 December 2026)
+
+Built by session_01SDAhzGaCW8qR45aAFdkhtu on the owner's design, in their words: "You need to be rung...
+someone waiting at your door. You drive there, message is there. It's an additional mission step. Should not
+come to after but would be an intro for missions that fit"; then "Can we not make the mission immediately
+start but have a doorbell symbol popping up and then it's not a problem if it happens during other tasks as it
+really only starts when driven home. But a tap on the doorbell will start the pre-mission part and cancel
+what's going on. Important that we tie the arrow to it from the moment the reminder is clicked".
+
+- **Branch `claude/doorbell`, from `main` at `d31a1c0`. Not merged, not live, no pull request yet** (a pull
+  request is what brings the preview link; ask the owner first). No database change.
+- **What it is** (README, "The doorbell"): a bell pops up at the bottom right with a ding-dong, whatever is on.
+  Tapped (or T), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
+  package on board, a car looked for, a party) and sets `Game.bell`, a place on the earth that comes before
+  every other arrow in `goal()` and `hud()` (target kind `bell`), with no station's package while it is set.
+  Any new way of playing (`openPlay`, `newRun`, a party, a car to find) clears it, and the bell then waits
+  again, untapped. At the door the callers stand in a ring (`Game.waitAt`, figures of `lookOf`); stopped there
+  (30 m in the car, 5 m on foot), their message on their own paper (`messageEl`) while the game waits 2.4 s,
+  then the mission's card. Driving there without tapping does the same.
+- **Hooked up:** the tenants' dispute (its note card at the start is replaced by the ring; its walk inside with
+  the voices by the meeting at the door; `HomesHost.doorbell`, without which the old way stays), and friends
+  for a party (once a day from chapter 6, while a party still pays, after 150 s and a delivery on a visit;
+  `PartyUi.offer` now reports its answer). The texts on the green ring and walking in were changed to "stop at
+  their door" (EN and DE: `goal8`, `wayTenants`, `disputeNote.talk`).
+- **Choices made here, for the owner to look at:** a tap is not kept over a reload (the bell waits again,
+  untapped, so nothing is put down unasked); a won gem on its way home is never put down for the bell (a line
+  says to park it first); "Not now" to the tenants keeps them at the door and the bell quiet until the next
+  day; the friends go home at the end of the day or after their card, either way; one ring at a time; the
+  bell only in the home's town (6 km). Not built from the earlier design: the note left on the door when
+  nobody came (the bell itself now waits instead), the other missions that fit (the planned daily episodes,
+  the wedding car), and players knocking at each other's doors.
+- **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with
+  stand-ins), all 600 unit tests, `tsc`, the build. The browser check on the stand-in map,
+  `tools/doorbell-test.mjs` (pictures with `SHOTS=<folder>`, `PHONE=1`, `LANG2=de`), has **not passed yet**: its
+  first run timed out waiting for the bell; being looked into.
+- **Not checked by play:** nobody has played it on real tiles or a tablet; the positions (bottom right on a
+  computer, beside the pedal on a touch screen) and 150 s / 30 m / 2.4 s are guesses.
+
 ## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
 
 Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since 4

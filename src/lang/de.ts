@@ -472,7 +472,7 @@ export const de: Texts = {
   seeHomes: (text, how) => `${text} ${how} um deine Immobilien zu sehen.`,
   soFar: (money) => ` (bisher ${money})`,
   needsRenovating: (so) => `Muss renoviert werden: Die Miete wartet bis dahin${so}. Ein Paket von irgendeiner Wache in diesem Teil der Stadt renoviert es`,
-  disputeNote: { talk: 'Park in der Nähe, steig aus und geh zu ihrer Tür (dem kleinen grünen Ring), um mit ihnen zu reden', insist: 'Sie warten auf das Ersatzteil: ein Eilauftrag von einer Feuerwache', accept: 'Sie warten auf das, was fehlt: eine Versorgungsfahrt von einer Tankstelle, ohne neue Delle', court: 'Der Gerichtsbeschluss: Fahr die Beamten von einer Polizeiwache hin, nach Vorschrift', replace: 'Der alte Boiler hat aufgegeben: Ein Paket von irgendeiner Wache bringt einen neuen', moving: 'Neue Mieter ziehen mit deiner nächsten Lieferung ein' },
+  disputeNote: { talk: 'Sie haben an der Tür geklingelt: Halt dort an, um mit ihnen zu reden', insist: 'Sie warten auf das Ersatzteil: ein Eilauftrag von einer Feuerwache', accept: 'Sie warten auf das, was fehlt: eine Versorgungsfahrt von einer Tankstelle, ohne neue Delle', court: 'Der Gerichtsbeschluss: Fahr die Beamten von einer Polizeiwache hin, nach Vorschrift', replace: 'Der alte Boiler hat aufgegeben: Ein Paket von irgendeiner Wache bringt einen neuen', moving: 'Neue Mieter ziehen mit deiner nächsten Lieferung ein' },
   tenantsNote: (moved, so, rest) => `${moved ? 'Die Mieter sind ausgezogen' : 'Die Mieter zahlen nicht mehr'}: Die Miete wartet, bis es geklärt ist${so}. ${rest}`,
   heldLine: (held, where, many, done) =>
     ` ${held} warten bei ${where}, bis ${many ? 'sie' : 'es'} ${done === 'renovate' ? 'renoviert' : 'geklärt'} ${many ? 'sind' : 'ist'}.`,
@@ -744,7 +744,7 @@ export const de: Texts = {
   yourHome: 'dein Zuhause',
   goal8: (stage, at, town, first) =>
     ({
-      talk: `Die Mieter in ${at('dat')} zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.`,
+      talk: `Die Mieter in ${at('dat')} zahlen nicht mehr und haben an der Tür geklingelt: Halt dort an, um mit ihnen zu reden.`,
       insist: `Bring das Ersatzteil für ${at('acc')} rechtzeitig von einer Feuerwache.`,
       accept: `Bring von einer Tankstelle, was ${at('nom')} braucht, ohne neue Delle.`,
       court: `Fahr die Beamten von einer Polizeiwache zu ${at('dat')}, nach Vorschrift.`,
@@ -820,7 +820,7 @@ export const de: Texts = {
   wayFlatsNone: 'Hier in der Nähe gibt es keine abgewohnten Wohnungen: Fahr weiter, der Pfeil zeigt die nächsten.',
   wayElsewhere: (where) => `Das ist ${where}: Der Reiter Geschichte im Menü bringt dich hin.`,
   noHomeHere: 'Keine deiner Immobilien liegt in diesem Teil der Stadt.',
-  wayTenants: 'Der Pfeil zeigt den Weg zur Tür deiner Mieter. Park in der Nähe, steig aus und geh in den kleinen grünen Ring.',
+  wayTenants: 'Der Pfeil zeigt den Weg zur Tür deiner Mieter: Halt dort an, sie warten an der Tür.',
   findLine: (stage, car, far, garage) =>
     ({
       search: `Finde ${car('acc')} · <b class="find">oranger Kreis</b>${far}`,
@@ -907,6 +907,20 @@ export const de: Texts = {
     `${where}: ein neuer Boiler, und es ist geklärt. Er hat ${cost} gekostet${waited ? `, bezahlt aus der Miete von ${waited}, die gewartet hat` : ''}${paid ? `; ${paid} kamen von deinem Geld` : ''}. Eine Woche lang ist die Miete ein Fünftel niedriger, wie vereinbart.`,
   newTenants: (home, names, what, waited, extra) => `Neue Mieter in ${home}: ${names}, ${what}.${waited ? ` Die ${waited} Miete, die dort gewartet hat, gehört dir.` : ''}${extra}`,
   guests: (names, two) => `${names}, ${two ? 'die bei dir zur Miete wohnen, sind' : 'die bei dir zur Miete wohnt, ist'} auch gekommen und ${two ? 'haben' : 'hat'} Nachtisch mitgebracht.`,
+
+  // ---------------------------------------------------------------- die Türklingel (doorbellUi.ts)
+  bellLabel: 'Türklingel: Jemand steht an deiner Tür',
+  bellTitle: 'Jemand hat bei dir geklingelt: jetzt hinfahren (T)',
+  bellTenants: (at, rent, touch) =>
+    `Ding-dong! Deine Mieter in ${at('dat')} zahlen nicht mehr und wollen reden: Die Miete von ${rent} am Tag wartet dort, bis es geklärt ist. ${touch ? 'Tipp auf die Klingel' : 'Klick auf die Klingel oder drück T'}, um gleich hinzufahren, oder fahr hin, wenn du fertig bist.`,
+  bellFriends: (at, touch) =>
+    `Ding-dong! Deine Freunde stehen an der Tür ${at('gen')}. ${touch ? 'Tipp auf die Klingel' : 'Klick auf die Klingel oder drück T'}, um gleich hinzufahren, oder fahr hin, wenn du fertig bist.`,
+  bellAgain: (friends, at) => `${friends ? 'Deine Freunde warten' : 'Deine Mieter warten'} noch an der Tür ${at('gen')}.`,
+  bellGo: (at) => `Zu ${at('dat')}: Alles andere bleibt liegen, und der Pfeil zeigt den Weg zur Tür.`,
+  bellGemFirst: 'Bring zuerst das gewonnene Auto in deine Garage. Dann die Tür.',
+  bellLine: (friends, far) => `${friends ? 'Deine Freunde' : 'Deine Mieter'} an der Tür${far}`,
+  bellWalk: 'Steig aus und geh zur Tür: Dort warten sie.',
+  friendsAtDoor: (first) => (first ? 'Überraschung! Wir sind zur Einweihung da. Keiner hat Essen besorgt.' : 'Wir stehen vor deiner Tür. Keiner hat Essen besorgt!'),
 
   // ---------------------------------------------------------------- die Garage (garageUi.ts)
   garage: 'Garage',

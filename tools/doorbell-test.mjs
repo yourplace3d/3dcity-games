@@ -1,0 +1,180 @@
+// The doorbell (6 December 2026), in a browser on the stand-in map (tools/stand-in-map.mjs): a building of the
+// player's near the start, its tenants ring during a run of three with a package on board; the bell pops up and
+// nothing is put down; tapped, the run and the package go and the arrow is the door's; at the door their words
+// on their paper, then their card; put off, the bell is quiet. Then the friends ring for a party: three people in
+// a pink ring at the door, met there without tapping, and the party's card.
+// node tools/doorbell-test.mjs (SHOTS=<folder> for screenshots, LANG2=de for German, PHONE=1 for a phone)
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+import assert from 'node:assert/strict';
+import { fakeMap } from './stand-in-map.mjs';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+await server.listen();
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const lang = process.env.LANG2 || 'en';
+const phone = !!process.env.PHONE;
+const ctx = await browser.newContext({ ...(phone ? devices['iPhone 13'] : { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 }), locale: lang === 'de' ? 'de-DE' : 'en-GB' });
+// a player well into the story (chapters 1 to 8 done, the pump's car asked for today), who has seen the tour, the
+// Discord's card and the bank's lesson, and with nothing new at the homes today: no other card comes over the bell
+const day = new Date().toISOString().slice(0, 10);
+const seed = {
+  '3da-coached': '1',
+  '3da-discord': JSON.stringify({ card: true }),
+  '3da-reno': JSON.stringify({ stage: 'done' }),
+  '3da-banklesson': JSON.stringify({ v: 1, stage: 'done', rent: true }),
+  '3da-pointsnote': '1',
+  '3da-rentnotes': '9',
+  '3da-events': JSON.stringify({ v: 1, open: [], last: day, first: 'before', renovated: {}, disputed: {}, settled: 1, lower: {}, moved: {}, glad: [] }),
+  '3da-story': JSON.stringify({ v: 1, open: 9, opened: '', last: day, first: day, kinds: ['supply', 'rush', 'clean'], said: ['regulars'], inbox: [], pending: [], turn: 0, sofar: [], offered: { 'find-car': day }, played: {}, done: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { day, silent: true }])) }),
+};
+await ctx.addInitScript((kv) => {
+  for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
+}, seed);
+const page = await ctx.newPage();
+const base = server.resolvedUrls.local[0];
+const errors = [];
+page.on('pageerror', (e) => {
+  errors.push(e.message);
+  console.log('ERR', e.message);
+});
+await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'offline' } }));
+await fakeMap(page);
+const tag = `${phone ? 'phone' : 'desk'}-${lang}`;
+const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` });
+const lines = () => page.evaluate(() => [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent));
+await page.goto(base);
+await page.waitForTimeout(1000);
+await page.locator('#start .places button').first().click();
+await page.locator('#btn-anyway').click({ timeout: 30000 });
+await page.waitForFunction(() => window.game?.world && window.doorbell && document.body.dataset.screen === 'play', null, { timeout: 90000 });
+await page.waitForFunction(() => game.descent <= 0 && !game.rising, null, { timeout: 120000 }).catch(() => undefined);
+if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
+
+// a building of the player's near the start, rented out a month ago; in the car, a run of three on, a package on board
+const home = await page.evaluate(() => {
+  const g = game;
+  const [px, py] = g.pos();
+  const lot = [...g.world.lots].sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)).find((l) => Math.hypot(l.x - px, l.y - py) > 150);
+  const ll = g.world.proj.toLngLat(lot.x, lot.y);
+  const h = { id: lot.id, lat: ll.lat, lon: ll.lon, kind: 'building', paid: 9000, rent: 420, street: lot.street || 'Lindenstraße', place: 'Test', at: Date.now() - 30 * 86400000 };
+  homes.homes.homes.push(h);
+  homes.reno = { stage: 'done' };
+  homes.enter(g.world);
+  const c = g.cars.filter((c) => c.driver === 'none').sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+  g.seat(c);
+  g.newRun();
+  return { h, at: [lot.x, lot.y], from: Math.round(Math.hypot(lot.x - px, lot.y - py)) };
+});
+console.log('home:', home.h.street, home.from, 'm from the start');
+await page.waitForFunction(() => game.pickups.length >= 1, null, { timeout: 30000 });
+await page.evaluate(() => game.take(game.pickups[0]));
+assert.ok(await page.evaluate(() => !!game.job), 'a package on board');
+
+// the tenants ring: the bell pops up with its line; the run and the package stay
+await page.evaluate(() => homes.beginDispute(homes.homes.homes.at(-1), false));
+await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden, null, { timeout: 30000 });
+await page.waitForTimeout(700);
+const rang = await page.evaluate(() => ({ run: !game.run.over, job: !!game.job, bell: game.bell, ring: doorbell.waiting, label: document.querySelector('#btn-bell').innerText, job2: document.querySelector('#job').innerText }));
+console.log('rang:', JSON.stringify(rang), '\n lines:', await lines());
+assert.ok(rang.run && rang.job && !rang.bell, 'ringing puts nothing down');
+assert.equal(rang.ring.who, 'tenants');
+await shot('1-bell-rings');
+
+// tapped: everything put down, the arrow tied to the door at once
+await page.locator('#btn-bell').click();
+await page.waitForTimeout(600);
+const tapped = await page.evaluate(() => ({ run: !game.run.over, job: !!game.job, bell: game.bell, target: game.hud().target?.kind, line: document.querySelector('#job').innerText, on: document.querySelector('#btn-bell').classList.contains('on'), pickups: game.pickups.length }));
+console.log('tapped:', JSON.stringify(tapped), '\n lines:', await lines());
+assert.ok(!tapped.run && !tapped.job && tapped.bell, 'the run and the package are put down');
+assert.equal(tapped.target, 'bell');
+assert.equal(tapped.pickups, 0);
+assert.match(tapped.line, lang === 'de' ? /Deine Mieter an der Tür · \d/ : /Your tenants at the door · \d/);
+await shot('2-tapped');
+
+// near the door, in the car, still moving: the tenant waits there in the green ring
+const door = await page.evaluate(() => {
+  const d = doorbell.waiting.door;
+  return game.world.proj.toLocal(d.lon, d.lat);
+});
+await page.evaluate(([dx, dy]) => {
+  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
+  // on the street some 45 m back from the spot by the door
+  const len = game.world.roads.lines[n.line].len;
+  const [bx, by] = game.world.roads.point(n.line, n.s > 50 ? n.s - 45 : Math.min(len, n.s + 45));
+  Object.assign(game.car, { x: bx, y: by, vx: 0, vy: 0 });
+}, door);
+await page.waitForTimeout(400);
+await shot('3-on-the-way');
+const waiting = await page.evaluate(() => ({ people: game.waiting?.people.length, visible: game.waiting?.group.visible }));
+console.log('waiting at the door:', JSON.stringify(waiting));
+assert.equal(waiting.people, 1);
+
+// stopped at the door: their words, then their card
+await page.evaluate(([dx, dy]) => {
+  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
+  const [rx, ry] = game.world.roads.point(n.line, n.s);
+  Object.assign(game.car, { x: rx, y: ry, vx: 0, vy: 0 });
+}, door);
+await page.waitForFunction(() => document.querySelector('.msg[data-who="tenants"]'), null, { timeout: 20000 });
+await page.waitForTimeout(500);
+console.log('at the door:', await lines());
+await shot('4-at-the-door');
+await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 20000 });
+await page.waitForTimeout(400);
+const card = await page.evaluate(() => ({ title: document.querySelector('#mission-title').textContent, text: document.querySelector('#mission-text').textContent, buttons: [...document.querySelectorAll('#mission button')].filter((b) => !b.hidden).map((b) => b.textContent) }));
+console.log('card:', JSON.stringify(card));
+await shot('5-their-card');
+// "Not now": the bell is quiet, they still stand at the door
+await page.locator('#btn-mission-later').click();
+await page.waitForTimeout(800);
+const later = await page.evaluate(() => ({ hidden: document.querySelector('#btn-bell').hidden, met: doorbell.waiting?.met, people: game.waiting?.people.length }));
+console.log('put off:', JSON.stringify(later));
+assert.ok(later.hidden && later.met, 'put off: the bell is quiet until tomorrow');
+
+// the friends, for a party: their dispute settled first (as if the choice was made), then they ring
+await page.evaluate(() => {
+  const h = homes.homes.homes.at(-1);
+  homes.events.open = [];
+  homes.syncSpecial();
+  doorbell.bell = { ring: null, friends: '' };
+  // driven off a little way
+  Object.assign(game.car, { x: game.car.x + 120, vx: 0, vy: 0 });
+  doorbell.ring('friends', h);
+});
+await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden && doorbell.waiting?.who === 'friends', null, { timeout: 30000 });
+await page.waitForTimeout(700);
+console.log('friends rang:', await lines());
+await page.evaluate(([dx, dy]) => {
+  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
+  const len = game.world.roads.lines[n.line].len;
+  const [bx, by] = game.world.roads.point(n.line, n.s > 50 ? n.s - 40 : Math.min(len, n.s + 40));
+  Object.assign(game.car, { x: bx, y: by, vx: 0, vy: 0 });
+}, door);
+await page.waitForTimeout(400);
+const friends = await page.evaluate(() => ({ people: game.waiting?.people.length, bell: !document.querySelector('#btn-bell').hidden }));
+console.log('friends at the door:', JSON.stringify(friends));
+assert.equal(friends.people, 3);
+await shot('6-friends-at-the-door');
+// met there without tapping
+await page.evaluate(([dx, dy]) => {
+  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
+  const [rx, ry] = game.world.roads.point(n.line, n.s);
+  Object.assign(game.car, { x: rx, y: ry, vx: 0, vy: 0 });
+}, door);
+await page.waitForFunction(() => document.querySelector('.msg[data-who="friends"]'), null, { timeout: 20000 });
+await page.waitForTimeout(400);
+await shot('7-friends-say');
+await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 20000 });
+await page.waitForTimeout(400);
+const party = await page.evaluate(() => ({ title: document.querySelector('#mission-title').textContent, kicker: document.querySelector('#mission-kicker').textContent }));
+console.log('party card:', JSON.stringify(party));
+await shot('8-party-card');
+await page.locator('#btn-mission-yes').click();
+await page.waitForTimeout(800);
+const began = await page.evaluate(() => ({ party: !!game.party, ring: doorbell.waiting, people: !!game.waiting }));
+console.log('party began:', JSON.stringify(began));
+assert.ok(began.party && !began.ring && !began.people, 'the party is on and the friends have gone in');
+console.log('errors:', errors.length ? errors : 'none');
+await browser.close();
+await server.close();

@@ -185,6 +185,11 @@ export interface HomesHost {
     officer: () => string;
     names: () => string[];
   };
+  /**
+   * The doorbell (`doorbellUi.ts`): a home's tenants who want to talk ring at its door, instead of a card at once,
+   * and they are met at the door (no walk inside). Without it, the card and the walk to the green ring as before.
+   */
+  doorbell?: { tenants: (h: Home) => void };
 }
 
 export class HomesUi {
@@ -579,7 +584,8 @@ export class HomesUi {
     // not to the street in front (which in Paris can be a block away from a house in a courtyard)
     const talking = this.talkingHome();
     const door = talking ? this.doorOf(talking) : null;
-    game.visit = door;
+    // with the doorbell, the tenants stand at the door in a ring of their own
+    game.visit = this.host.doorbell ? null : door;
     if (this.wayTo && this.wayTo === talking && door) {
       if (!game.job && !game.party) {
         // kept the same, so that the story's arrow can tell it is the home's
@@ -1251,7 +1257,8 @@ export class HomesUi {
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       sinceCardS: this.playedS - this.cardAtS,
       // the first-home mission has the stations' packages while it wants one
-      busy: !!game.job || !!game.party || !!game.find || this.rentLine !== null || wantsJob(this.reno),
+      // and not on the way to a door someone rang at (`doorbellUi.ts`)
+      busy: !!game.job || !!game.party || !!game.find || !!game.bell || this.rentLine !== null || wantsJob(this.reno),
     };
     if (!eventDue(this.events, n)) return;
     // one thing at a time in a part of town: the stations' packages go to one home, and a dispute takes only one kind
@@ -1377,6 +1384,8 @@ export class HomesUi {
    */
   private doorTick(): void {
     const { game } = this.host;
+    // with the doorbell, they are met at the door, in the car or on foot (`doorbellUi.ts`)
+    if (this.host.doorbell) return;
     const h = this.talkingHome();
     const door = h && this.doorOf(h);
     const lot = h && this.lotOf(h);
@@ -1484,7 +1493,7 @@ export class HomesUi {
   startDispute(): boolean {
     const { game } = this.host;
     if (!this.world || !this.host.card || this.host.quiet?.() || this.host.blocked?.()) return false;
-    if (game.job || game.party || game.find || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
+    if (game.job || game.party || game.find || game.bell || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
     if (this.events.open.some((e) => e.kind === 'dispute' && e.chapter) || this.playedS - this.cardAtS < 8) return false;
     // one thing at a time in a part of town: a renovation open here is done first
     if (this.events.open.some((e) => this.lotOf(this.homeOfEvent(e)))) return false;
@@ -1511,6 +1520,11 @@ export class HomesUi {
     const words = note(mood, t, h.kind);
     // the card says it: the note is kept with the messages
     this.host.people?.note('tenants', this.tenantsFrom(h, t), words, false);
+    // they ring at the door instead: what they want is said there
+    if (this.host.doorbell) {
+      this.host.doorbell.tenants(h);
+      return;
+    }
     this.card(
       T.noteTitle,
       T.noteText(words, t.names, t.what, this.nameOf(h, 'dat'), money(this.rentOf(h))),
@@ -1728,6 +1742,43 @@ export class HomesUi {
   }
 
   /** A home's building in the square being played, with its middle and outline; null when it is not in it. */
+  // ------------------------------------------------------------ for the doorbell (`doorbellUi.ts`)
+
+  /** A home of the player's by its key (`homeKey`); null when it is no longer theirs. */
+  homeByKey(key: string): Home | null {
+    return this.homes.homes.find((h) => homeKey(h) === key) ?? null;
+  }
+
+  /** The door of a home in the square being played, as a place on the earth; null when it is not in it. */
+  doorAt(h: Home): { lat: number; lon: number } | null {
+    const d = this.doorOf(h);
+    const world = this.world;
+    if (!d || !world) return null;
+    const ll = world.proj.toLngLat(d.x, d.y);
+    return { lat: ll.lat, lon: ll.lon };
+  }
+
+  /** What a home pays a day now. */
+  dayRent(h: Home): number {
+    return this.rentOf(h);
+  }
+
+  /** A home's tenants who want to talk, for the doorbell: who they are, what they say, and how many come to the door. Null when they don't. */
+  tenantsAtDoor(h: Home): { from: string; text: string; names: string; two: boolean; mood: 'broken' | 'tight' } | null {
+    const e = this.eventOf(h);
+    if (!e || e.kind !== 'dispute' || (e.stage ?? 'talk') !== 'talk') return null;
+    const t = this.tenantsAt(h);
+    const mood = e.mood ?? 'broken';
+    return { from: this.tenantsFrom(h, t), text: note(mood, t, h.kind), names: t.names, two: t.two, mood };
+  }
+
+  /** At their door: the tenants' card, with the choice. False when they no longer wait to talk. */
+  talkAt(h: Home): boolean {
+    if (!this.tenantsAtDoor(h)) return false;
+    this.talk(h);
+    return true;
+  }
+
   lotOfHome(home: Home): Lot | null {
     return this.lotOf(home);
   }

@@ -27,6 +27,7 @@ import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
+import { DoorbellUi } from './doorbellUi';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
@@ -88,6 +89,8 @@ let party: PartyUi | null = null;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
+/** someone rings at one of the player's homes (`doorbellUi.ts`) */
+let doorbell: DoorbellUi | null = null;
 /** a run of three has just ended and its result is about to show: cards and messages wait for it */
 let resultDue = false;
 /** a friend's party from the link the page was opened with, until it starts */
@@ -449,6 +452,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           officer: () => story?.officer() ?? '',
           names: () => story?.peopleNames() ?? [],
         },
+        // a dispute's tenants ring at the door; with another ring waiting, they ring once it is over
+        doorbell: { tenants: (h) => void doorbell?.ring('tenants', h) },
       });
       (window as unknown as { homes: HomesUi }).homes = homes;
       // garages: not while a city is being guessed (their symbols would be on the map all the same, as the
@@ -494,6 +499,21 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         garage: (back) => garage?.handOver(back) ?? null,
       });
       (window as unknown as { story: StoryUi }).story = story;
+      doorbell = new DoorbellUi({
+        game,
+        homes: () => homes,
+        party: () => party,
+        story: () => story,
+        toast,
+        show: (el, ms) => showEl(el, ms, undefined, false),
+        cover,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
+        quiet: () => storyQuiet() || step >= 0,
+        runOver,
+        save: () => save(),
+      });
+      (window as unknown as { doorbell: DoorbellUi }).doorbell = doorbell;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
       {
         const g = game;
@@ -1413,9 +1433,15 @@ function paint(h: Hud): void {
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
   const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
+  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(h.target.metres)) ?? null : null;
   paintSkill(h);
-  $('job').hidden = !h.job && !h.find && !storyTask;
-  if (!h.job && h.find) {
+  $('job').hidden = !h.job && !h.find && !storyTask && !bellTask;
+  if (bellTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'bell';
+    put('job', bellTask);
+  } else if (!h.job && h.find) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'find';
     put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres), !!game?.find?.garage));

@@ -27,7 +27,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { turnSigns } from './upright';
-import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Pose } from './figures';
+import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
 import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
@@ -216,7 +216,7 @@ export interface Hud {
    * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
    * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
    */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string; way: [number, number] | null } | null;
+  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -452,6 +452,17 @@ export class Game {
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
+  /**
+   * The door someone rang at, once the doorbell was tapped (`doorbellUi.ts`): from that moment the arrow leads
+   * there before anything else, and no package is offered on the way (the owner, 6 December 2026: "Important
+   * that we tie the arrow to it from the moment the reminder is clicked"). A place on the earth, so it holds
+   * from the next part of town too. Any new way of playing (a run, a party, a car to find) ends it.
+   */
+  bell: LngLat | null = null;
+  /** the way to `bell` as a marker, for the little map's line: made again when the bell's door changes */
+  private bellMark: { for: LngLat; m: Marker } | null = null;
+  /** people waiting at a door (the doorbell's callers): figures standing in a ring, at a place on the earth */
+  private waiting: { at: LngLat; group: Group; ring: Group; people: Group[] } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
   private readonly startMesh = markerMesh('#ffd400');
@@ -582,6 +593,7 @@ export class Game {
   /** No run: the open jobs from the start, as many as one likes. */
   openPlay(): void {
     this.party = null;
+    this.bell = null;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
@@ -599,6 +611,7 @@ export class Game {
   /** Start counting a new run of deliveries; with a course, the run goes to its places. */
   newRun(course: Course | null = null): void {
     this.party = null;
+    this.bell = null;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
@@ -626,6 +639,40 @@ export class Game {
     this.party = null;
     if (this.job?.party) this.endJob(false);
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+  }
+
+  /**
+   * The doorbell is answered (`doorbellUi.ts`): whatever was on is put down, as a new way of playing puts it down
+   * (a run of three, a package on board, a car looked for, a party), and the arrow leads to the door `at`.
+   */
+  answerBell(at: LngLat): void {
+    this.openPlay();
+    this.bell = { lat: at.lat, lon: at.lon };
+    this.routeT = 0;
+  }
+
+  /**
+   * People waiting at a door (the doorbell's callers): figures of these looks, standing side by side in a ring
+   * of `colour`, facing the player. Null: nobody waits.
+   */
+  waitAt(at: LngLat | null, looks: Look[] = [], colour: string = RING.home): void {
+    const w = this.waiting;
+    if (w && at && w.at.lat === at.lat && w.at.lon === at.lon && w.people.length === looks.length) return;
+    if (w) {
+      this.scene.remove(w.group);
+      this.waiting = null;
+    }
+    if (!at || !looks.length) return;
+    const group = new Group();
+    const ring = markerMesh(colour);
+    group.add(ring);
+    const people = looks.map((l) => {
+      const f = figureGroup(l);
+      group.add(f);
+      return f;
+    });
+    this.scene.add(group);
+    this.waiting = { at: { lat: at.lat, lon: at.lon }, group, ring, people };
   }
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly small: boolean) {
@@ -2216,6 +2263,11 @@ export class Game {
       return;
     }
     if (!this.moved && this.speed() > 3) this.moved = true;
+    // on the way to a door someone rang at: no package on the way, so the arrow stays the door's
+    if (this.bell) {
+      for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+      return;
+    }
     // a car to find: nothing else
     if (this.find) {
       this.findTick(dt);
@@ -2632,6 +2684,10 @@ export class Game {
   /** The way to the drop-off, as a yellow line on the road ahead of you. */
   /** Where you're headed: the drop-off, or else the nearest package. */
   private goal(): Marker | null {
+    if (this.bell) {
+      if (this.bellMark?.for !== this.bell) this.bellMark = { for: this.bell, m: { at: this.bell, mesh: new Group(), colour: RING.home } };
+      return this.bellMark.m;
+    }
     if (this.job) return this.job.to;
     if (this.find) return this.findStage === 'back' ? this.findDrop : this.findRing;
     // a way asked for (a home, the bank, a station): the little map shows it too, not the nearest package
@@ -3246,6 +3302,7 @@ export class Game {
       // a door's ring: about a person wide, not a car's
       this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
     }
+    this.placeWaiting(pulse);
     // a home waits for a package from a station: those rings are green, the colour of homes (steady: the
     // arrow and the way no longer flash with them)
     this.flash = this.specialHere() && (this.run.over || this.missionInRun()) && !this.job;
@@ -3274,6 +3331,32 @@ export class Game {
       const grow = sel ? 1.3 + 0.12 * Math.sin(this.clock * 7) : 1;
       m.mesh.scale.set(pulse * grow, 1, pulse * grow);
     }
+  }
+
+  /** The people waiting at a door: side by side in their ring, turned to the player, in the square being played. */
+  private placeWaiting(pulse: number): void {
+    const wt = this.waiting;
+    if (!wt) return;
+    const [x, y] = this.world.proj.toLocal(wt.at.lon, wt.at.lat);
+    const h = this.world.half;
+    wt.group.visible = Math.abs(x) < h && Math.abs(y) < h;
+    if (!wt.group.visible) return;
+    const g = this.world.groundY(x, y);
+    wt.group.position.set(x, g + 0.05, -y);
+    // a ring a little wider for each one waiting, about a person wide for one, never a car's
+    const n = wt.people.length;
+    const r = (0.42 + 0.14 * (n - 1)) * pulse;
+    wt.ring.scale.set(r, 1, r);
+    const [px, py] = this.pos();
+    const th = Math.atan2(py - y, px - x);
+    // they stand across the way they look, a little apart
+    const sx = -Math.sin(th);
+    const sy = Math.cos(th);
+    wt.people.forEach((f, i) => {
+      const off = (i - (n - 1) / 2) * 1.25;
+      f.position.set(sx * off, 0, -sy * off);
+      f.rotation.y = th;
+    });
   }
 
   // ------------------------------------------------------------------ the frame
@@ -3690,8 +3773,11 @@ export class Game {
   hud(): Hud {
     const [px, py] = this.pos();
     let target: Hud['target'] = null;
-    let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null = null;
-    if (this.job) {
+    let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string } | null = null;
+    if (this.bell) {
+      const [x, y] = this.world.proj.toLocal(this.bell.lon, this.bell.lat);
+      best = { x, y, d: Math.hypot(x - px, y - py), kind: 'bell', colour: RING.home };
+    } else if (this.job) {
       const [x, y] = this.local(this.job.to);
       best = { x, y, d: Math.hypot(x - px, y - py), kind: 'drop', colour: DROP };
     } else if (this.find) {

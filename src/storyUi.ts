@@ -180,6 +180,17 @@ export class StoryUi {
     return !!this.story.done[n];
   }
 
+  /** Whether the story has come to chapter `n`: it is open (and has been said), done, or further on. */
+  reached(n: number): boolean {
+    return this.story.open > n || (this.story.open === n && !!this.story.opened) || !!this.story.done[n];
+  }
+
+  /** The friend who writes next, by name ("Nicole"), as the friends' messages name them; '' before they have names. */
+  friendFrom(): string {
+    const names = this.story.names;
+    return names ? names.friends[friendFor(this.story)] ?? '' : '';
+  }
+
   /** Whether the car to find can be started at a garage now (`findOpen`): its panel offers it then. */
   findOpen(): boolean {
     return !this.host.quiet() && findOpen(this.story, this.today());
@@ -468,7 +479,8 @@ export class StoryUi {
     const today = this.today();
     // asked for from the Story tab in chapter 9: again, even after "Not now" today
     const due = asked ? this.story.open === FIND_CHAPTER && !!this.story.opened : findDue(this.story, today);
-    if (!due || !this.atHome() || game.job || game.party || game.find || !game.run.over || !game.world || game.auto) return false;
+    // not on the way to a door someone rang at (`doorbellUi.ts`): that comes first
+    if (!due || !this.atHome() || game.job || game.party || game.find || game.bell || !game.run.over || !game.world || game.auto) return false;
     // one card at a time (the tenants' may have opened this moment), and one thing at a time: not while a
     // home waits for a station's package here
     if ((!asked && this.host.blocked()) || (game.special && game.specialHere())) return false;

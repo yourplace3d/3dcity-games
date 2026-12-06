@@ -30,9 +30,9 @@ the streets, buildings, water and hills come from the same map squares as
   who was further on are not. The Story tab also keeps "The story so far": each choice, and how it went.
   Kept as `3da-story`.
 - **Landlord, the tenants' dispute** (chapter 8, `src/game/dispute.ts`; then one of the things that happen at
-  the homes). The tenants of a home in the home town stop paying (a whole building first) and leave a note in
-  one of two moods, chosen at random: the heating is broken, or money is tight. Their rent waits at the
-  building. Stop beside it and choose: **insist on all of it** (a rush job: the part from a fire station) or
+  the homes). The tenants of a home in the home town stop paying (a whole building first) and ring at its door
+  (the doorbell, below), in one of two moods, chosen at random: the heating is broken, or money is tight. Their
+  rent waits at the building. Stop at their door, hear them out, and choose: **insist on all of it** (a rush job: the part from a fire station) or
   **accept part of it** (a supply run: what the flat needs, from a fuel station); "Not now" puts it off. The
   choice that fits the note gets a longer clock (×1.4) or a lighter load (half the slowing). In time, insisting
   brings all the rent that waited and a tip; too late, the court orders them out, and the officer and a
@@ -177,6 +177,18 @@ the streets, buildings, water and hills come from the same map squares as
   loading on the way to a station doesn't turn the package into an ordinary job. Tapping "Bank" in the money box shows the way to the nearest bank. Cash and homes come along to every place you play: a new place is not a new game.
   Each player owns their own copy of the city. What you own is kept in the browser
   (`3da-homes`) beside your cash, so online saving carries it along (`src/game/homes.ts`, `src/homesUi.ts`).
+- **The doorbell** (`src/game/doorbell.ts`, `src/doorbellUi.ts`, kept as `3da-bell`): someone rings at one of
+  your homes, and a mission that fits begins at its door. A bell pops up at the bottom right with a ding-dong,
+  whatever else is on: nothing starts until you are at the door. Tap it (or press T) and whatever is on is put
+  down (a run of three, a package on board, a car being looked for, a party), and from that moment the arrow
+  points at the door and nowhere else; no station's package is offered on the way. Driving there without
+  tapping does the same. At the door the callers stand in a ring (green for tenants, pink for friends): stopped
+  there in the car (30 m) or on foot, their words come on their own paper while the game waits a moment, then
+  the mission's card. Who rings, for now: a dispute's tenants (they want to talk; put off with "Not now", the
+  bell is quiet until the next day, and they still wait at the door), and friends, for a party, once a day from
+  the story's chapter 6 while a party still pays its home points, a while into a visit with a delivery made
+  ("We're at your door. Nobody got the food!"). A car won and on its way home to the garage is not put down for
+  a doorbell. Only in the home's own town; in another, the bell waits for you to come back.
 - **Parties.** Stop beside a home you own (or tap *Party* beside it in Real estate) to throw one: friends
   are coming over and nobody got the food. Fetch the pizza from a restaurant, or drinks and snacks from a
   supermarket, about 800 m away by road (a pink sign; made up, with a dashed ring, where the map has none

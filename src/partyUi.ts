@@ -193,17 +193,25 @@ export class PartyUi {
     return p ? T.partyPause(p.spot.food === 'shop', p.occasion, p.invite?.kind === 'bday' ? null : p.host) : '';
   }
 
-  /** The card that starts a party at a home: what it asks, and what it pays. */
-  offer(home: Home): void {
+  /** Whether a party today would still pay its home points: the friends ring for one (`doorbellUi.ts`). */
+  paysToday(): boolean {
+    return this.pays() > 0;
+  }
+
+  /**
+   * The card that starts a party at a home: what it asks, and what it pays. `answered`: told whether the party
+   * began (the doorbell's friends go home either way). False where no card could come.
+   */
+  offer(home: Home, answered?: (began: boolean) => void): boolean {
     const homes = this.host.homes();
     const world = this.host.game.world;
     const lot = homes?.lotOfHome(home);
-    if (!homes || !world || !lot || !this.can(home)) return;
+    if (!homes || !world || !lot || !this.can(home)) return false;
     const key = homeKey(home);
     const plan = this.plan(world, key, lot);
     if (!plan) {
       this.host.toast(T.partyNoRoute, 'bad', 6000);
-      return;
+      return false;
     }
     const { door, spot } = plan;
     const occ = Math.floor(Math.random() * OCCASIONS.length);
@@ -222,7 +230,10 @@ export class PartyUi {
       T.letsGo,
       T.notNow,
       (yes) => {
-        if (!yes || !this.can(home)) return;
+        if (!yes || !this.can(home)) {
+          answered?.(false);
+          return;
+        }
         // the home's food place is kept as the party starts, with what the whole way showed
         if (plan.keep) {
           this.store = { ...this.store, places: { ...this.store.places, [key]: plan.keep } };
@@ -230,9 +241,11 @@ export class PartyUi {
           this.host.save?.();
         }
         this.begin({ key, where, whose: 'your', host: null, kind: home.kind, occasion: occ, spot: it, home: { lat: home.lat, lon: home.lon }, door: at.ll, walk: at.walk, corner: at.corner, sent: null });
+        answered?.(true);
       },
       T.party,
     );
+    return true;
   }
 
   /** A friend's party from a link: the card, then the same run, against their time. The player starts at their home. */

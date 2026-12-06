@@ -95,16 +95,16 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-eGaI9OMK.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/events-Cn7J7Mnm.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-zzArwngo.css">
+    <script type="module" crossorigin src="./assets/index-BWOTLy5q.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/events-CT_mlMBJ.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DokW10hM.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
 
     <div id="bigmap" hidden>
       <div class="panel" id="bigmap-card" role="dialog" aria-label="Map" data-ta="aria-label:mapLabel">
-        <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · north is up · the game waits</small></div>
+        <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · pinch to zoom · the game waits</small></div>
         <canvas id="bigmap-canvas"></canvas>
         <div id="bigmap-key">
           <span><i class="dot me"></i><span data-t="keyYou">you</span></span>
@@ -216,6 +216,8 @@
         <div id="account" hidden></div>
         <p class="small" id="where" hidden data-t="bakedWhere">This page carries the map of central Berlin, about 3 km across. The full game loads any city.</p>
         <div class="row"><button id="btn-resume" hidden data-t="backToGame">Back to the game</button><button id="btn-scores" data-t="scoreboard">Scoreboard</button><button id="btn-homes" hidden data-t="trophiesBtn">Your homes</button></div>
+        <!-- a game from before the move to mindmacher.com, for a browser with no home here: filled in by bringOver.ts -->
+        <p class="small" id="bring" hidden></p>
         <div class="row lang" id="lang" role="group" aria-label="Language" data-ta="aria-label:language"></div>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <div id="busy" hidden><b id="busy-text" data-t="searching">Searching</b><i aria-hidden="true"></i></div>
@@ -261,6 +263,7 @@
           <p id="homes-line"></p>
           <button id="btn-bank-way" hidden data-t="bankWay">Show the way to the nearest bank</button>
           <div id="homes-list"></div>
+          <label class="showname" id="estate-name" hidden><input type="checkbox" id="estate-name-on"> <span data-t="showMyName">Show my name on my homes</span><small id="estate-name-note"></small></label>
           <p class="small" data-t="estateKept">Your cash, homes and trophies are kept in this browser and come along to every place you play. Each home pays rent on your first visit of a day, wherever you are.</p>
         </div>
         <div id="pane-trophies" role="tabpanel" hidden>

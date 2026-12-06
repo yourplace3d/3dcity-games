@@ -11,6 +11,13 @@ the streets, buildings, water and hills come from the same map squares as
 - **Two ways to play, chosen on the start screen** and remembered. *Compare with friends*: a run of three
   deliveries against the clock, to send to a friend to beat. *Do jobs*: the open jobs from the stations in
   town, as many as you like. The menu (☰) switches between them. A run a friend sent is always a run.
+- **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
+  mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
+  run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to
+  6 December they had rings on a run too, and taking one ended the run). A way asked for in the menu meanwhile
+  (a chapter of the story, a home in Real estate, the bank, a station from a message) puts the run down first,
+  and a line says so; a way that comes by itself waits for the run's end. While someone at your door has your
+  attention (the doorbell, below), the story and the homes announce nothing new.
 - **A story in ten chapters** (chapters 9, A stolen car, and 10, Your own garage, added 3 December 2026: the pump's scene and the garage, as chapters; and since then each chapter opens as soon as the one before is done, on any day, so the story plays through in one sitting. Only rent, the daily home point and the scenes that come round again stay tied to days. Below, where it says "one new chapter on each new day", that is no longer so.) Before that, **a story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
   has in order: Arrival, Making rent, A roof over your head (the worn-down flat), Safe money (the bank), The
   regulars (a job at each kind of station), Housewarming (a party), The whole building, and Landlord (the
@@ -169,26 +176,35 @@ the streets, buildings, water and hills come from the same map squares as
   place has hardly any blocks of flats, its bigger houses hold flats. Owned buildings carry a yellow house on
   the roof and on both maps. **Real estate**, a tab of the menu (☰, or the house button beside it, whose ring
   fills with home points), lists them by town with what each pays: *Go there* starts beside one, and in the
-  town you are in, *On the map* shows it blinking on the big map and then points the arrow at it. Each
+  town you are in, *On the map* shows it blinking on the big map and then points the arrow at it (a run of three
+  is put down for it first). Each
   delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 31 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500").
   Now and then something happens at a home (it needs renovating, or, after the story's chapter 8, the
-  tenants stop paying); its rent waits at the building until it is solved. A station's package for a home can
+  tenants stop paying); its rent waits at the building until it is solved. A home that needs a station's
+  package has its stations' rings flash green once no run of three is on. A station's package for a home can
   be taken up to 2 km from it: the spot at its door is kept as a place on the earth, so the next part of town
   loading on the way to a station doesn't turn the package into an ordinary job. Tapping "Bank" in the money box shows the way to the nearest bank. Cash and homes come along to every place you play: a new place is not a new game.
   Each player owns their own copy of the city. What you own is kept in the browser
   (`3da-homes`) beside your cash, so online saving carries it along (`src/game/homes.ts`, `src/homesUi.ts`).
 - **The doorbell** (`src/game/doorbell.ts`, `src/doorbellUi.ts`, kept as `3da-bell`): someone rings at one of
-  your homes, and a mission that fits begins at its door. A bell pops up at the bottom right with a ding-dong,
-  whatever else is on: nothing starts until you are at the door. Tap it (or press T) and whatever is on is put
-  down (a run of three, a package on board, a car being looked for, a party), and from that moment the arrow
-  points at the door and nowhere else; no station's package is offered on the way. Driving there without
-  tapping does the same. At the door the callers stand in a ring (green for tenants, pink for friends): stopped
-  there in the car (30 m) or on foot, their words come on their own paper while the game waits a moment, then
-  the mission's card. Who rings, for now: a dispute's tenants (they want to talk; put off with "Not now", the
-  bell is quiet until the next day, and they still wait at the door), and friends, for a party, once a day from
-  the story's chapter 6 while a party still pays its home points, a while into a visit with a delivery made
-  ("We're at your door. Nobody got the food!"). A car won and on its way home to the garage is not put down for
-  a doorbell. Only in the home's own town; in another, the bell waits for you to come back.
+  your homes, and a mission that fits begins at its door. A bell pops up with a ding-dong, twice, and the
+  callers' note on their own paper with *Go there now* on it; under the bell, who rang (Friends, Tenants), not
+  how far. Never during a run of three (the owner, having played it: a ring then waits, and sounds once the
+  run's result has been seen). Otherwise whatever else is on goes on: nothing starts until you are at the
+  door. Tap the bell or the note's button (or press T) and whatever is on is put down (a package on board, a
+  car being looked for, a party), and from that moment the arrow points at the door and nowhere else; no
+  station's package is offered on the way, and nothing else is announced until you have met them. As the
+  bell rings and for 45 s of play after, the story and the homes say nothing new either; a ring left for
+  later lets them go on, and a tap still puts down whatever has begun since. Driving there without tapping
+  does the same as a tap. At the door the callers stand in a ring (green for tenants, pink for friends):
+  stopped there in the car (30 m) or on foot, their words come on their own paper while the game waits a
+  moment, then the mission's card. Who rings, for now: a dispute's tenants (they want to talk; put off with
+  "Not now", the bell is quiet until the next day, and they still wait at the door), and friends, for a
+  party, once a day from the story's chapter 6 while a party still pays its home points, a while into a visit
+  with a delivery made, at a home with nothing else open there ("We're at your door. Nobody got the food!").
+  A car won and on its way home to the garage is not put down for a doorbell. Only in the home's own town; in
+  another, the bell waits for you to come back. On a computer the bell is at the bottom right; on a touch
+  screen, above the brake pedal, clear of a thumb on it.
 - **Parties.** Stop beside a home you own (or tap *Party* beside it in Real estate) to throw one: friends
   are coming over and nobody got the food. Fetch the pizza from a restaurant, or drinks and snacks from a
   supermarket, about 800 m away by road (a pink sign; made up, with a dashed ring, where the map has none

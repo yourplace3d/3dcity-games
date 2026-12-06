@@ -16,8 +16,8 @@ what's going on. Important that we tie the arrow to it from the moment the remin
 - **Pull request #92 (`claude/doorbell`, from `main` at `d31a1c0`), opened on the owner's "Do it"** (preview:
   https://yourplace3d.github.io/3dcity-games/preview/pr-92/). Not merged, not live: the owner plays the
   preview first, and merging and deploying are their word, each. No database change.
-- **What it is** (README, "The doorbell"): a bell pops up at the bottom right with a ding-dong, whatever is on.
-  Tapped (or T), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
+- **What it is** (README, "The doorbell"): a bell pops up with a ding-dong and the callers' note, whatever is
+  on except a run of three (then it waits for the run's result). Tapped (or T, or the note's *Go there now*), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
   package on board, a car looked for, a party) and sets `Game.bell`, a place on the earth that comes before
   every other arrow in `goal()` and `hud()` (target kind `bell`), with no station's package while it is set.
   Any new way of playing (`openPlay`, `newRun`, a party, a car to find) clears it, and the bell then waits
@@ -45,8 +45,32 @@ what's going on. Important that we tie the arrow to it from the moment the remin
   stand; the building's own panel is put away while they speak (on foot at the door it opened over their
   note); after a tap the arrow stays on them until their card is answered (it jumped to a package at once); a
   new ring chimes at once, and only a ring from an earlier visit waits 8 s of play.
+- **The owner's first play of the preview (a dev report, "Mission interference", 6 December), and what
+  changed (`93efc21`):** the friends rang during a run's last delivery, no ding-dong was heard, the ring was
+  not on the callers' paper, the bell was not seen and could not be tapped, the arrow led to other missions,
+  and once tapped "the message carried already another mission". Asked, the owner chose: the bell waits
+  during a run, and rings after its result. Now: no ring, bell or chime during a run (`look()` returns while
+  `!game.run.over`); the ding-dong twice and louder (`'bell'` in `src/sound.ts`); the callers' note on their
+  own paper (`messageEl`) with a *Go there now* button; the open jobs' note after a run is not shown while the
+  bell rings (`closeBoard`, `asideOff`); on a touch screen the bell sits above the brake pedal, 16 px clear.
+- **Then, having replayed their Paris save on the preview: "Replay Paris and you will see it's too confusing.
+  Only one mission a time meaning only one gps a time is necessary" (`6f16da3`).** The replay (their save's
+  keys from the dev report, real tiles, an iPad's screen, German; a script in the session's scratchpad, not
+  kept) showed: at a run's start the arrow led to the green rings of a renovation in Paris (1 December's rule:
+  a home's stations had rings on a run, and taking one ended it), so two missions had rings at once; after
+  the run the friends' paper and the story's chapter 9 line came at the same moment; the bell showed its own
+  distance beside the arrow's. Changed: on a run only the run's packages (`missionStations`, `missionInRun` and
+  the card's "Taking it ends your run of three" are gone, with the texts `missionEndsRun`, `missionRunOff`); a
+  way (`Game.guide`) leads the arrow only once the run is over, and a way asked for in the menu puts the run
+  down first (`leaveRun` in `src/main.ts`, given to `StoryUi` and `HomesUi`; a line, `T.runLeft`, says so);
+  under the bell, who rang (`T.bellWho`), not how far; the friends ring only at a home with nothing open
+  (`HomesUi.eventNote`); and `DoorbellUi.holds()` (a ring about to sound, 45 s of play after it, and from the
+  tap until they are met) keeps `StoryUi.tick` and the homes' events quiet. **A choice made here:** a ring
+  left untapped holds the rest for 45 s only, not until they are met: a dispute's tenants can wait for days,
+  and the story would have stopped with them. A tap still puts down whatever began since.
 - **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with
-  stand-ins), all 601 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
+  stand-ins, the hold), `tests/game.test.ts` (on a run, a home's stations wait: no ring, no card; a way asked
+  for waits for the run's end), all 604 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
   (`SHOTS=<folder>` for pictures, `PHONE=1`, `LANG2=de`) passes on a computer in English and on a phone in
   German: the ring during a run with a package on board, the tap, the tenant at the door on foot, their note
   and card, "Not now", then the friends met in the car without a tap, and the party begun; no page errors.

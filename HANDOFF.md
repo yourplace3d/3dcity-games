@@ -375,6 +375,26 @@ session is unmerged or waiting in a pull request but this note.
   12 m/s are guesses. The German is this session's.
 - **Open, for the owner:** jobs of their own for the cars (ideas in section 24); the delivery's pay of
   $215/$245/$275; how fast the racer may be (the map loads 400 m ahead at most, enough to 50 m/s).
+## The depot and its orders board, vans only (6 December 2026)
+
+Adam's go of 6 December 2026: "Build the depot as you recommended but keep in mind that it could get the stock
+added later". The plan is the section "Next: from drivers to a transport company" of the Claude Doc "Plan: hired
+drivers and house staff" (with his answers: one driver per home, a depot is one of your homes, vans first and
+bigger vehicles slowly, no money while the game is closed, stock later).
+
+- `src/game/depot.ts` (rules, `3da-depot`): one depot, a home of the player's by `homeKey`, level 1. Up to 4
+  orders a day (`ORDERS_DAY`) between two businesses of different kinds (the places `cargo.ts` reads), 0.3 to
+  1.2 km apart, the same board for the same day; pay $60 + $160 a km in tens, never above `JOB_MAX`. Each order
+  has `flow` ('in' from a supplier, 'out' otherwise), kept for the stock that is planned and not built.
+- `src/depotUi.ts`: in the panel of a home in the home town (`HomesHost.depot`), "Make this your depot"; at the
+  depot, today's orders as orange buttons, "Drive it" starts `Game.startOrder` (an `OrderRun`: orange ring at the
+  first business, then the yellow drop-off on a supply clock; pays its own pay plus time left, like any job).
+  "Call the order off" ends it.
+- A delivered order carries `order` on the `delivered` event; the garage keeps it as a route with `line`
+  (`staff.ts`), which only a van can work (`fits`). The garage's route buttons say "Line: Bakery → Café".
+- Tests: `tests/depot.test.ts`; browser: `tools/depot-test.mjs` (stand-in map, businesses put in by hand).
+- Not yet: depot levels 2 and 3, trucks, the company panel, a second city, stock, and story chapters for it.
+
 ## Staff, step 1: chapter 11 and hired drivers (3 December 2026)
 
 - **Branch `claude/project-thread-to4gis`, a pull request, not merged, nothing live.** The plan, with the owner's

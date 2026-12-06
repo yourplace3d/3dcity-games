@@ -386,6 +386,11 @@ html body.touch.radio-on #minimap[data-corner='tr'] { top: calc(184px + env(safe
 #forsale .kept.sale { grid-template-columns: 14px 1fr auto; }
 #forsale .kept.sale button { background: #30353e; color: var(--ink); border-color: var(--line); }
 #forsale button.staff.route { background: #30353e; color: var(--ink); border-color: var(--line); }
+/* the depot's orders board, in its home's panel (`depotUi.ts`): an order is orange, as a supply run's ring */
+#forsale b.depot-head { margin-top: 6px; }
+#forsale button.depot.order { background: #ff8a1f; color: #1c1f24; border-color: transparent; }
+#forsale button.depot.off { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale p.small.depot-done { opacity: 0.55; }
 /* a part of the garage's panel: its own job, what is for sale */
 #forsale b.part { margin-top: 6px; }
 #forsale button.care { background: var(--green); color: #1c1f24; border-color: transparent; }

@@ -23,6 +23,7 @@
 import { kmBetween } from './bank';
 import type { KeptKind } from './garage';
 import { JOB_MAX, type JobKind } from './services';
+import { PLACE_KINDS, type PlaceKind } from './cargo';
 
 const STORE = '3da-staff';
 
@@ -52,6 +53,11 @@ export interface Route {
   pay: number;
   /** when it was delivered (ms) */
   at: number;
+  /**
+   * an order from the depot's board (`depot.ts`), driven once: a line, from one kind of business to another.
+   * Only a van works a line (the owner, 6 December 2026: "start with vans").
+   */
+  line?: [PlaceKind, PlaceKind];
 }
 
 /** A driver at work: who, from which home, with which kept car, on which route. */
@@ -94,7 +100,8 @@ function readRoute(v: unknown): Route | null {
   const from = readAt(r.from);
   const to = readAt(r.to);
   if (!from || !to || !KINDS.includes(r.kind as JobKind) || !num(r.pay) || r.pay < 0) return null;
-  return { from, to, kind: r.kind as JobKind, pay: Math.min(JOB_MAX, Math.round(r.pay)), at: num(r.at) ? r.at : 0 };
+  const line = Array.isArray(r.line) && r.line.length === 2 && r.line.every((k) => PLACE_KINDS.includes(k)) ? { line: [r.line[0], r.line[1]] as [PlaceKind, PlaceKind] } : {};
+  return { from, to, kind: r.kind as JobKind, pay: Math.min(JOB_MAX, Math.round(r.pay)), at: num(r.at) ? r.at : 0, ...line };
 }
 
 export function readStaff(raw: string | null): Staff {
@@ -156,6 +163,9 @@ export function routesNear(s: Staff, at: At, km: number): Route[] {
 /** Whether a kind of kept car can be given to a driver: all but a police car. */
 export const canDrive = (kind: KeptKind): boolean => kind !== 'police';
 
+/** Whether a kept car of this kind can work this route: a line only with a van. */
+export const fits = (kind: KeptKind, r: Route): boolean => canDrive(kind) && (!r.line || kind === 'van');
+
 /** Trips a car makes on its route in a day: a van or a bus carries more, so it goes twice. */
 export const tripsOf = (kind: KeptKind): number => (kind === 'van' || kind === 'bus' ? 2 : 1);
 
@@ -173,7 +183,7 @@ export const driverOf = (s: Staff, car: number): Hire | null => s.hires.find((h)
  * driver already, or the car is one a driver cannot take.
  */
 export function hire(s: Staff, car: { id: number; kind: KeptKind }, home: string, name: string, route: Route, today: string): Staff | null {
-  if (!canDrive(car.kind) || driverOf(s, car.id) || s.hires.some((h) => h.home === home) || s.hires.length >= HIRES_MAX) return null;
+  if (!fits(car.kind, route) || driverOf(s, car.id) || s.hires.some((h) => h.home === home) || s.hires.length >= HIRES_MAX) return null;
   return { ...s, hires: [...s.hires, { car: car.id, home, name, route, since: today }], hired: s.hired + 1 };
 }
 

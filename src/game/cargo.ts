@@ -18,6 +18,12 @@ export type PlaceKind =
   | 'pharmacy' | 'bakery' | 'cafe' | 'restaurant' | 'bar' | 'supermarket' | 'florist' | 'hardware'
   | 'school' | 'clinic' | 'dentist' | 'butcher' | 'books' | 'hairdresser' | 'post' | 'bikes';
 
+/** Every kind of place, for reading what was kept. */
+export const PLACE_KINDS: readonly PlaceKind[] = [
+  'pharmacy', 'bakery', 'cafe', 'restaurant', 'bar', 'supermarket', 'florist', 'hardware',
+  'school', 'clinic', 'dentist', 'butcher', 'books', 'hairdresser', 'post', 'bikes',
+];
+
 /** The map's sub-kinds of point, by the kind of place they make. */
 const SUB: Record<string, PlaceKind> = {
   pharmacy: 'pharmacy', chemist: 'pharmacy',

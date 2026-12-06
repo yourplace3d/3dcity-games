@@ -37,7 +37,8 @@ import type { LngLat } from './geo/projection';
 import { dayOf } from './game/homes';
 import { serviceIcon, type JobKind } from './game/services';
 import { careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, special, type GemId, type SpecialId } from './game/specials';
-import { canDrive, driverDay, driverOf, hire, loadStaff, noteRoute, payDay, release, tripDone, routeKm, routesNear, storeStaff, type At, type Route, type Staff } from './game/staff';
+import type { PlaceKind } from './game/cargo';
+import { canDrive, fits, driverDay, driverOf, hire, loadStaff, noteRoute, payDay, release, tripDone, routeKm, routesNear, storeStaff, type At, type Route, type Staff } from './game/staff';
 import type { World } from './game/world';
 import { metres, money, T } from './i18n';
 import { kmBetween } from './game/bank';
@@ -109,6 +110,8 @@ export interface GarageHost {
   people?: () => Array<{ home: string; name: string }>;
   /** a driver was hired: for the story */
   hired?: () => void;
+  /** an order from the depot's board, by its id: the kinds of business it went between, for its line (`depot.ts`) */
+  lineOf?: (order: string) => [PlaceKind, PlaceKind] | null;
 }
 
 interface Spot {
@@ -165,7 +168,7 @@ export class GarageUi {
     host.game.events.push((e) => {
       if (e.kind === 'found') this.foundHere();
       // a delivery in the home town: a route a driver can work
-      if (e.kind === 'delivered' && e.route && !host.quiet?.()) this.noteRoute(e.route, e.job);
+      if (e.kind === 'delivered' && e.route && !host.quiet?.()) this.noteRoute(e.route, e.job, e.order ? host.lineOf?.(e.order) ?? null : null);
     });
   }
 
@@ -717,12 +720,12 @@ export class GarageUi {
   }
 
   /** A delivery was made: in the home town, it is kept as a route a driver can work. */
-  private noteRoute(r: { from: LngLat; to: LngLat; pay: number }, kind: JobKind): void {
+  private noteRoute(r: { from: LngLat; to: LngLat; pay: number }, kind: JobKind, line: [PlaceKind, PlaceKind] | null = null): void {
     const town = this.host.homeTown?.();
     if (!town) return;
     const near = (a: LngLat) => kmBetween(a.lat, a.lon, town.lat, town.lon) <= CITY_KM;
     if (!near(r.from) || !near(r.to)) return;
-    this.keepStaff(noteRoute(this.staff, { from: { lat: r.from.lat, lon: r.from.lon }, to: { lat: r.to.lat, lon: r.to.lon }, kind, pay: r.pay, at: Date.now() }));
+    this.keepStaff(noteRoute(this.staff, { from: { lat: r.from.lat, lon: r.from.lon }, to: { lat: r.to.lat, lon: r.to.lon }, kind, pay: r.pay, at: Date.now(), ...(line ? { line } : {}) }));
   }
 
   /** Whether a garage of the player's is in the home town: drivers work there, for now. */
@@ -740,7 +743,8 @@ export class GarageUi {
   private driverRow(c: KeptCar): void {
     if (!canDrive(c.kind) || !this.homeTownGarage(c) || this.mine() === c.id) return;
     const who = this.free()[0];
-    const routes = this.routes();
+    // a line only with a van (`staff.ts`)
+    const routes = this.routes().filter((r) => fits(c.kind, r));
     if (!who || !routes.length) return;
     const panel = this.panel;
     if (this.picking !== c.id) {
@@ -762,7 +766,8 @@ export class GarageUi {
       const b = document.createElement('button');
       b.className = 'staff route';
       const what = { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[r.kind];
-      b.textContent = T.staffRoute(what, metres(routeKm(r) * 1000), money(driverDay({ car: c.id, home: '', name: '', route: r, since: '' }, c.kind)));
+      const day = money(driverDay({ car: c.id, home: '', name: '', route: r, since: '' }, c.kind));
+      b.textContent = r.line ? T.lineRoute(T.places[r.line[0]].name, T.places[r.line[1]].name, metres(routeKm(r) * 1000), day) : T.staffRoute(what, metres(routeKm(r) * 1000), day);
       b.addEventListener('click', () => this.hireOn(c, who, r));
       panel.append(b);
     }

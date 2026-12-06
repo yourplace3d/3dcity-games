@@ -152,6 +152,8 @@ export interface HomesHost {
   game: Game;
   /** the drivers' pay for a new day, once (`GarageUi.payStaff`): paid with the rent */
   staffPay?: () => { amount: number; drivers: number };
+  /** the depot's part of a home's panel (`depotUi.ts`), and what it depends on */
+  depot?: { draw: (home: Home, panel: HTMLElement) => void; tag: () => string };
   /** a tenants' task taken on: it becomes the mission followed, until it is done or another is picked */
   track?: (h: Home) => void;
   /** a line over the game; with `tap`, tapping it does that */
@@ -1987,7 +1989,7 @@ export class HomesUi {
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();
-    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found}` : '';
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found} ${this.host.depot?.tag() ?? ''}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
@@ -2080,6 +2082,7 @@ export class HomesUi {
       }
       // after the buying and the paint, so those keep their look
       partyButton(had);
+      this.host.depot?.draw(had, this.panel);
       return;
     }
     const t = this.takenOf(found);

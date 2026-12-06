@@ -23,6 +23,7 @@ import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
 import { CrewUi } from './crewUi';
+import { DepotUi } from './depotUi';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
@@ -429,7 +430,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
+      // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
+      const depot = new DepotUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
+      (window as unknown as { depot: DepotUi }).depot = depot;
       homes = new HomesUi({
+        depot: { draw: (h, panel) => depot.draw(h, panel), tag: () => depot.tag() },
         game,
         // the drivers' pay, with the rent (`staff.ts`)
         staffPay: () => garage?.payStaff() ?? { amount: 0, drivers: 0 },
@@ -482,6 +487,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         // staff (`staff.ts`): drivers from the homes in the home town, on routes driven there
         homeTown: () => homes?.homeTownAt() ?? null,
         people: () => homes?.staffPeople() ?? [],
+        // an order from the depot's board, driven: a line for a van (`depot.ts`)
+        lineOf: (id) => depot.lineOf(id),
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)

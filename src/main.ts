@@ -1304,7 +1304,9 @@ function closeBoard(): void {
   // from a run's result on into the open jobs: say where they are
   // (not while the story goes on: its next step leads, and the stations wait until later)
   // (nor while someone waits at a door here: the doorbell rings now, and its way is the next step)
-  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary') && !doorbell?.waitsHere()) openJobs(true);
+  // (nor while a home here waits for a station's package: its green rings have the arrow, not the orange, red or blue)
+  const homeLeads = !!game?.special && game.specialHere();
+  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary') && !doorbell?.waitsHere() && !homeLeads) openJobs(true);
   $('result').hidden = true;
   fresh = null;
   setScreen(document.body.dataset.screen === 'play' ? 'play' : 'start');

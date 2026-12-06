@@ -373,6 +373,16 @@ export class StoryUi {
     return this.wantsPackage(n) && sp && sp.at.lat === home.lat && sp.at.lon === home.lon && game.specialHere() ? null : home;
   }
 
+  /**
+   * Whether a home here waits for a station's package that is not the open chapter's own step: its green rings have
+   * the arrow, and the story waits until the package is in (as the stolen car's offer does, `offerFind`). In Paris
+   * the owner had the chapter's line, the open jobs' note and the arrow to a renovation's ring all at once.
+   */
+  private homeLeads(): boolean {
+    const { game } = this.host;
+    return !!game.special && game.specialHere() && !this.wantsPackage(this.story.open);
+  }
+
   /** Whether chapter `n`'s next step is a station's package for its home (not a stop beside the home). */
   private wantsPackage(n: number): boolean {
     const h = this.host.homes();
@@ -412,8 +422,9 @@ export class StoryUi {
     this.guideTick();
     this.followTick(dt);
     // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
-    // player (a ring, its paper and a little after; the way there once tapped, until they have been met)
-    if (covered || !this.host.game.run.over || this.host.doorHolds?.()) return;
+    // player (a ring, its paper and a little after; the way there once tapped, until they have been met), nor while
+    // a home here waits for a station's package that is not this chapter's (its green rings have the arrow)
+    if (covered || !this.host.game.run.over || this.host.doorHolds?.() || this.homeLeads()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();

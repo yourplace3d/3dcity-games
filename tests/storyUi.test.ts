@@ -519,3 +519,32 @@ describe('one mission at a time: a way asked for puts a run of three down', () =
     expect(b.shown().at(-1)).toBe('No station in this part of town: drive on, and the next one shows.');
   });
 });
+
+describe('one mission at a time: the story waits while a home leads', () => {
+  it("while a home here waits for a station's package that is not the chapter's, the story says nothing; its line comes once the package is in", () => {
+    // the owner's Paris game, 6 December 2026: after a run, the chapter's line came while the arrow led to a renovation's ring
+    const { inner, host, game } = setup(at(6));
+    Object.assign(inner, { visitSaid: false });
+    game.special = { at: { lat: flat.lat, lon: flat.lon } };
+    game.specialHere = () => true;
+    for (let i = 0; i < 20; i++) inner.tick(0.5);
+    expect(host.show).not.toHaveBeenCalled();
+    // the package is in
+    game.special = null;
+    for (let i = 0; i < 20; i++) inner.tick(0.5);
+    expect(host.show).toHaveBeenCalled();
+  });
+
+  it("the chapter's own package (the first flat's part in chapter 3, the tenants' part in chapter 8) does not keep the story quiet", () => {
+    const here = { at: { lat: flat.lat, lon: flat.lon } };
+    const leads = (o: ReturnType<typeof setup>) => {
+      o.game.special = here;
+      o.game.specialHere = () => true;
+      return o.inner.homeLeads();
+    };
+    expect(leads(setup(at(3), { reno: 'flat' }))).toBe(false);
+    expect(leads(setup(at(8), { dispute: { stage: 'accept', home: flat } }))).toBe(false);
+    // another home's renovation while chapter 9 is open: it leads
+    expect(leads(setup(at(9)))).toBe(true);
+  });
+});

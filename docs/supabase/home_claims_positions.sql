@@ -3,7 +3,7 @@
 -- one building another player had bought). Runs after home_claims.sql.
 --
 -- What was wrong: a building was known by the map's number alone, and the map gives one number to a group of
--- buildings it has as one thing (133 buildings between West 49th and 52nd Street share one; 87 in a
+-- buildings it has as one thing (133 buildings around Times Square share one; 87 in a
 -- Nuremberg square). One purchase took the whole group: every building in it showed as sold and could not
 -- be bought. An owner kept at most one claim under a number, and a sync handed back homes by number.
 -- The game itself matches a home to its building by number and position (`homesIn`, src/game/homes.ts).

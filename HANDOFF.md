@@ -10,9 +10,10 @@ The owner, on the live game in New York, with the big map open: "Are these homes
 question is why are they there? Necessary?" About 140 grey "another player owns it" signs around Times Square.
 
 - **Why:** one owner per home (5 December, `docs/supabase/home_claims.sql`) knew a building by the map's number
-  alone, and the map gives one number to groups of buildings it has as one thing: 133 buildings between West 49th
-  and 52nd Street share `506037800` (in the square: 1,715 buildings, 413 numbers). One player's purchase of one
-  5-flat building there took all 133: a grey sign on each (on the roofs and the maps) and "Sold" with no Buy.
+  alone, and the map gives one number to groups of buildings it has as one thing: 133 buildings around Times
+  Square share `506037800` (in the square: 1,715 buildings, 413 numbers). One player's purchase of one 5-flat
+  building on West 40th Street took all 133: a grey sign on each (on the roofs and the maps) and "Sold" with no
+  Buy. Checked after the fix with the owner's save on the live server's claims: one grey sign, none on the maps.
   The game's own homes were never matched that way (`homesIn`: the nearest building with the number within
   30 m; its comment had the 87 buildings of a Nuremberg square under one number). Also wrong, the same way: an
   owner kept one claim under a number (the owner's Paris homes share numbers), and a sync's "lost" answer was

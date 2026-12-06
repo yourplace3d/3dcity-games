@@ -109,7 +109,7 @@ describe('one owner per home', () => {
 });
 
 describe('a claim is the building at its place, not every building under its number', () => {
-  // the owner's big map of New York, 6 December 2026: one building bought on West 49th Street put a grey sign on
+  // the owner's big map of New York, 6 December 2026: one building bought on West 40th Street put a grey sign on
   // 138 buildings, the 133 that share its map number among them
   const toLocal = (lon: number, lat: number): [number, number] => [lon, lat];
   const claim = (o: Partial<import('../src/claims').Claim>): import('../src/claims').Claim => ({ building: '506037800', kind: 'building', lat: 0, lon: 0, colour: null, name: null, since: 1, ...o });

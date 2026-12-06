@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARROW_R, arrowBox, edgeBox, hidden, inFromEdge, OVER, overRing, payClear } from '../src/arrowClear';
+import { ARROW_R, arrowBox, edgeBox, hidden, inFromEdge, OVER, overRing } from '../src/arrowClear';
 import type { Box } from '../src/clearOf';
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
@@ -76,17 +76,5 @@ describe('the arrow at the edge of the screen', () => {
   it('comes in under the house button and the little map in the top right corner', () => {
     const p = inFromEdge(W - 46, 46, phone, W, H);
     expect(hidden(edgeBox(p.x, p.y, H), phone, W, H)).toBe(0);
-  });
-});
-
-describe('the pay over a ring', () => {
-  it('is shown in the open', () => {
-    expect(payClear(195, 400, 58, 27, phone)).toBe(true);
-  });
-
-  it('is not shown where it would lie over the cash box or the little map', () => {
-    // seen on 5 December: "$300" over the cash box, and another over the little map
-    expect(payClear(160, 94, 58, 27, phone)).toBe(false);
-    expect(payClear(344, 170, 58, 27, phone)).toBe(false);
   });
 });

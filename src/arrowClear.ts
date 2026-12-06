@@ -1,16 +1,16 @@
 /**
- * The yellow arrow and the pay over the rings keep clear of the game's boxes and buttons (the owner, 6 December
- * 2026: "Do 2. Now", on a picture of the arrow half under the house button). Both are laid over the 3D picture
- * each frame, where the ring or the goal is, and nothing kept them from the cash box, the buttons and the
- * little map: over a ring near the top edge the arrow went under the house button, and the pay of a ring
- * there lay over the cash box and the little map.
+ * The yellow arrow keeps clear of the game's boxes and buttons (the owner, 6 December 2026: "Do 2. Now", on a
+ * picture of the arrow half under the house button). It is laid over the 3D picture each frame, where the ring
+ * or the goal is, and nothing kept it from the cash box, the buttons and the little map: over a ring near the
+ * top edge it went under the house button, and at the top edge of a phone it lay over the cash box.
  *
  * - Over a ring in the picture the arrow sits above it, pointing down, as before. Where that spot is under a
  *   box or a button, or off the screen, it sits below the ring pointing up, else beside it pointing at it. It
  *   goes back to a side it left only with room to spare, so it does not flicker at the edge of a box.
  * - At the edge of the screen, pointing to a goal out of the picture, it comes in along its own line toward
  *   the middle of the screen until it and its distance are clear. It still points the same way.
- * - A ring's pay is not shown where it would lie over a box or a button.
+ *
+ * The pay over the rings is left as it is (the owner, the same night: "Leave the mission price labels out").
  */
 
 import type { Box } from './clearOf';
@@ -101,10 +101,4 @@ export function inFromEdge(x: number, y: number, boxes: readonly Box[], w: numbe
     }
   }
   return best;
-}
-
-/** Whether a ring's pay, `tw` × `th` px with the middle of its bottom edge at (x, y), lies clear of the boxes. */
-export function payClear(x: number, y: number, tw: number, th: number, boxes: readonly Box[]): boolean {
-  const a = { left: x - tw / 2, top: y - th, right: x + tw / 2, bottom: y };
-  return boxes.every((b) => overlap(a, b) === 0);
 }

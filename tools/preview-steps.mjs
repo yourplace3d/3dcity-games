@@ -3,10 +3,9 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: the arrow and the pay over the rings keep clear of the boxes and buttons (6 December 2026, the owner's
-// "Do 2. Now" on a picture of the arrow half under the house button; `src/arrowClear.ts`). Two scenes on real
-// tiles, each with its picture and, in the notes, how much of the arrow lies under a box or a button and
-// whether any pay does:
+// Now: the arrow keeps clear of the boxes and buttons (6 December 2026, the owner's "Do 2. Now" on a picture
+// of the arrow half under the house button; `src/arrowClear.ts`). Two scenes on real tiles, each with its
+// picture and, in the notes, how much of the arrow lies under a box or a button:
 //   1. a ring near the top edge, just under the house button: the arrow used to sit half under the button;
 //      now it sits below the ring, pointing up;
 //   2. the goal some 260 m north, out of the picture: the arrow at the top edge comes in along its line until
@@ -38,7 +37,7 @@ export default async function steps(page, { size, out, note }) {
 
 const describe = (scene, set, s) =>
   `${scene === 'top-ring' ? `a ring ${set.metres} m ahead near the top edge, the arrow ${s.rot === '0deg' ? 'below it, pointing up' : `turned ${s.rot}`}` : `the goal ${set.metres} m north, the arrow at ${s.at.join(', ')} px`}; ` +
-  `${s.arrowUnder} px² of the arrow under a box or button; ${s.tags} pay shown, ${s.tagsUnder} of them over a box or button`;
+  `${s.arrowUnder} px² of the arrow under a box or button`;
 
 /** In the page: the car on a street, the nearest package's ring where the scene wants it, the camera over the car. */
 function placeScene(scene) {
@@ -132,7 +131,7 @@ function placeScene(scene) {
   return { error: 'no spot found for the ring' };
 }
 
-/** In the page: how much of the arrow lies under the boxes and buttons, and how many pay labels show and lie over them. */
+/** In the page: where the arrow is, which way it points, and how much of it lies under the boxes and buttons. */
 function measure() {
   const boxes = [...document.querySelectorAll('#hud > .panel, #minimap, #touch button')]
     .filter((el) => !el.classList.contains('off'))
@@ -141,12 +140,9 @@ function measure() {
   const under = (r) => boxes.reduce((s, b) => s + Math.max(0, Math.min(r.right, b.right) - Math.max(r.left, b.left)) * Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)), 0);
   const arrow = document.querySelector('#arrow');
   const path = document.querySelector('#arrow path').getBoundingClientRect();
-  const tags = [...document.querySelectorAll('#tags div')].filter((el) => !el.hidden).map((el) => el.getBoundingClientRect());
   return {
     rot: arrow.style.getPropertyValue('--rot'),
     at: [Math.round((path.left + path.right) / 2), Math.round((path.top + path.bottom) / 2)],
     arrowUnder: Math.round(under(path)),
-    tags: tags.length,
-    tagsUnder: tags.filter((r) => under(r) > 0).length,
   };
 }

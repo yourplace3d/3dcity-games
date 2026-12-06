@@ -4,34 +4,35 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## The arrow and the pay keep clear of the buttons, the cash box and the little map (6 December 2026, night)
+## The arrow keeps clear of the buttons, the cash box and the little map (6 December 2026, night)
 
-- **The owner's word:** "Do 2. Now", on pictures of the arrow half under the house button, and of the pay
-  ("$300") over the cash box and the little map from #89's check. Branch `claude/arrow-clear-of-buttons`, a pull
-  request with a preview. Not live: merging and deploying are the owner's word, each.
-- **What was wrong** (played in the test browser on `main`, Hamburg): the arrow and the pay are laid over the 3D
-  picture each frame where the ring or the goal is, and nothing kept them off the HUD.
+- **The owner's word:** "Do 2. Now", on pictures of the arrow half under the house button. Then, on the pay
+  labels being hidden where they would lie over a box: "Leave the mission price labels out", read as: the pay
+  over the rings stays as it was, and this change is the arrow's alone. Branch `claude/arrow-clear-of-buttons`,
+  pull request #97 with a preview. Not live: merging and deploying are the owner's word, each.
+- **What was wrong** (played in the test browser on `main`, Hamburg): the arrow is laid over the 3D picture each
+  frame where the ring or the goal is, and nothing kept it off the HUD.
   - Over a ring near the top edge the arrow (46 px above the ring, pointing down) went under the house button:
     half of it in the owner's picture, 81 % with the ring a little to the right (gone from sight).
   - At the top edge, pointing to a goal north and out of the picture, the arrow lay over the cash box on a
     phone, which fills the top middle.
-  - The pay of a ring near the top lay over the cash box and the little map.
 - **Now** (`src/arrowClear.ts`, used in `paint` in `main.ts`):
   - Over a ring the arrow sits above it, as before. Where that spot is under a box or a button, or off the
     screen, it sits below the ring pointing up, else beside it pointing at it. It goes back to a side it left
     only with 10 px to spare, so it does not flicker at the edge of a box.
   - At the edge it comes in along its own line toward the middle until it and its distance are clear (at most
     60 % of the way), so it still points the same way. The older rule for the touch buttons stays first.
-  - A ring's pay is not shown while it would lie over a box or a button.
   - The boxes (`hudBoxes`): every `.panel` in `#hud` (cash, the task, speed, the buttons, the radio's bar, a
     building's panel, the tour's card), the little map, and the touch buttons not faded out; looked up four
     times a second. Toasts, landmark names and the pay labels are not boxes.
-- **Tests:** `tests/arrowClear.test.ts` (12). `tools/preview-steps.mjs` plays two scenes on real tiles at
-  both sizes and notes how much of the arrow and the pay lies under a box: a ring just under the house button,
-  and the goal 260 m north. In this container, Hamburg: the arrow below the ring pointing up, 0 px² under a box,
-  on the phone and the iPad; the arrow for the goal north at 148, 185 px on the phone (just below the cash
-  box), and at the top edge as before on the iPad (517, 44 px; nothing is there), 0 px² each. The iPad's
-  pictures take over three minutes each in this container; the steps allow 180 s, as on GitHub.
+- **Seen, left as it is:** the pay of a ring near the top ("$300") can lie over the cash box and the little map
+  (#89's check). Hiding it there was built and taken out again on the owner's word above.
+- **Tests:** `tests/arrowClear.test.ts` (10). `tools/preview-steps.mjs` plays two scenes on real tiles at
+  both sizes and notes how much of the arrow lies under a box: a ring just under the house button, and the goal
+  260 m north. In this container, Hamburg: the arrow below the ring pointing up, 0 px² under a box, on the phone
+  and the iPad; the arrow for the goal north at 148, 185 px on the phone (just below the cash box), and at the
+  top edge as before on the iPad (517, 44 px; nothing is there), 0 px² each. The iPad's pictures take over
+  three minutes each in this container; the steps allow 180 s, as on GitHub.
 - **Not changed:** landmark names (★ Hamburg City Hall) can still lie over the little map; the arrow was not
   tried on a device.
 

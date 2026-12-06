@@ -194,7 +194,8 @@ the streets, buildings, water and hills come from the same map squares as
   how far. Never during a run of three (the owner, having played it: a ring then waits, and sounds once the
   run's result has been seen). Otherwise whatever else is on goes on: nothing starts until you are at the
   door. Tap the bell or the note's button (or press T) and whatever is on is put down (a package on board, a
-  car being looked for, a party), and from that moment the arrow points at the door and nowhere else; no
+  car being looked for, a party), and from that moment the arrow points at the door and nowhere else, in the
+  colour of the ring they wait in (green for tenants, pink for friends); no
   station's package is offered on the way, and nothing else is announced until you have met them. As the
   bell rings and for 45 s of play after, the story and the homes say nothing new either; a ring left for
   later lets them go on, and a tap still puts down whatever has begun since. Driving there without tapping

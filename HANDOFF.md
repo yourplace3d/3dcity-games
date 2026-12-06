@@ -69,7 +69,9 @@ what's going on. Important that we tie the arrow to it from the moment the remin
   the chapter's line ("At the pump they need your help"), the open jobs' note (orange, red or blue) and the
   arrow to the renovation's green ring at once (`052ab28`): `StoryUi.homeLeads()` (a home here waits for a
   station's package that is not the open chapter's own, as `offerFind` already had it) keeps the story quiet,
-  and `closeBoard` does not show the note then. **A choice made here:** a ring
+  and `closeBoard` does not show the note then. After the tap the arrow and the way to the friends' door
+  were green, like the renovation's rings just left: they now take the colour of the callers' ring
+  (`Game.bellColour`, `55c6013`). **A choice made here:** a ring
   left untapped holds the rest for 45 s only, not until they are met: a dispute's tenants can wait for days,
   and the story would have stopped with them. A tap still puts down whatever began since.
 - **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with

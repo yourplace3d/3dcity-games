@@ -66,6 +66,9 @@ export const de: Texts = {
   mapLabel: 'Karte',
   mapNote: '1,5 km breit · mit zwei Fingern zoomen · tipp auf einen Ort für den Weg',
   wayTo: (kind: 'fuel' | 'fire' | 'police' | 'bank') => `Der Pfeil zeigt den Weg ${{ fuel: 'zur Tankstelle', fire: 'zur Feuerwache', police: 'zur Polizei', bank: 'zur Bank' }[kind]}.`,
+  tankEmpty: 'Drei Läufe haben deinen Tank geleert: Das Auto kriecht nur noch. Tipp auf die kleine Karte, um die große zu öffnen, such die nächste Tankstelle und tipp darauf. Der Pfeil zeigt den Weg. Halt an der Tankstelle, um zu tanken.',
+  tankFull: (cost) => `Tank voll, für ${cost}. Los geht’s!`,
+  tankFullFree: 'Tank voll: Das geht aufs Haus. Los geht’s!',
   mapDepot: 'Depot',
   mapHome: 'Zuhause',
   wayDepot: 'Der Pfeil zeigt dir den Weg zu deinem Depot.',
@@ -708,7 +711,7 @@ export const de: Texts = {
   gapSeconds: (s) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- die Geschichte (story.ts, storyUi.ts, find.ts)
-  chapters: ['Ankunft', 'Die Miete verdienen', 'Ein Dach über dem Kopf', 'Sicheres Geld', 'Die Stammkunden', 'Einweihung', 'Das ganze Haus', 'Vermieter', 'Ein gestohlenes Auto', 'Deine eigene Garage', 'Dein erstes Personal'],
+  chapters: ['Auf Reserve', 'Die Miete verdienen', 'Ein Dach über dem Kopf', 'Sicheres Geld', 'Die Stammkunden', 'Einweihung', 'Das ganze Haus', 'Vermieter', 'Ein gestohlenes Auto', 'Deine eigene Garage', 'Dein erstes Personal'],
   heading: (n, of, name) => `Kapitel ${n} von ${of} · ${name}`,
   chapterOf: (n, of) => `Kapitel ${n} von ${of}`,
   chapterDone: (n, of) => `Kapitel ${n} von ${of}: geschafft`,
@@ -726,7 +729,8 @@ export const de: Texts = {
     return who ? `${who} von ${where}` : `die ${where.slice(4)}`;
   },
   aStation: { supply: 'einer Tankstelle', rush: 'einer Feuerwache', clean: 'einer Polizeiwache' },
-  goal1: 'Steig in ein Auto und liefere ein Paket.',
+  goal1: 'Fahr deinen ersten Lauf mit drei Lieferungen. Danach musst du tanken.',
+  goal1Tank: 'Dein Tank ist leer. Tipp auf die kleine Karte, um die große zu öffnen, tipp auf die nächste Tankstelle, fahr hin und tank voll.',
   goal2: 'Noch eine Lieferung, und eine eigene Wohnung ist in Reichweite.',
   goal3Repair: 'Renovier deine Wohnung: Nimm einen Auftrag an einer Tankstelle, Feuerwache oder Polizeiwache. Ihre Ringe blinken grün.',
   goal3Find: 'Kauf eine abgewohnte Wohnung: Halt neben einem Gebäude mit grünem $-Zeichen.',

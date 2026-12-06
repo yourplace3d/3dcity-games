@@ -37,6 +37,10 @@ export const en = {
   mapLabel: 'Map',
   mapNote: '1.5 km across · pinch to zoom · tap a place for the way there',
   wayTo: (kind: 'fuel' | 'fire' | 'police' | 'bank') => `The arrow shows the way to the ${{ fuel: 'pump', fire: 'fire station', police: 'police station', bank: 'bank' }[kind]}.`,
+  /** the empty tank after the first run (`tankUi.ts`) */
+  tankEmpty: 'Three runs emptied your tank: the car only crawls. Tap the little map to open the big one, find the nearest pump and tap it. The arrow shows the way. Stop at the pump to fill up.',
+  tankFull: (cost: string) => `Tank full, for ${cost}. Off you go!`,
+  tankFullFree: 'Tank full: this one is on the house. Off you go!',
   mapDepot: 'Depot',
   mapHome: 'Home',
   wayDepot: 'The arrow shows the way to your depot.',
@@ -687,7 +691,7 @@ export const en = {
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)
-  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage', 'Your first hire'] as string[],
+  chapters: ['Running on empty', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage', 'Your first hire'] as string[],
   heading: (n: number, of: number, name: string) => `Chapter ${n} of ${of} · ${name}`,
   chapterOf: (n: number, of: number) => `Chapter ${n} of ${of}`,
   chapterDone: (n: number, of: number) => `Chapter ${n} of ${of}: done`,
@@ -707,7 +711,8 @@ export const en = {
     return who ? `${who} at ${where}` : where;
   },
   aStation: { supply: 'a fuel station', rush: 'a fire station', clean: 'a police station' } as Record<string, string>,
-  goal1: 'Get in a car and deliver a package.',
+  goal1: 'Drive your first run of three. After it, your tank will need filling.',
+  goal1Tank: 'Your tank is empty. Tap the little map to open the big one, tap the nearest pump, then drive there and fill up.',
   goal2: 'One more delivery, and a flat of your own is in reach.',
   goal3Repair: 'Repair your flat: take a job at a fuel, fire or police station. Their rings flash green.',
   goal3Find: 'Buy a worn-down flat: stop beside a building with a green $ sign.',

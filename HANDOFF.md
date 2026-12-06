@@ -401,8 +401,15 @@ bigger vehicles slowly, no money while the game is closed, stock later).
   `GarageUi.showWay` (held in `wayTick` until 30 m away from it). The names are drawn under the marks (`labels`).
 - The big map's pumps, fire and police stations, and (in the home town) banks can be tapped too (Adam: "Police
   fire station banks and gas posts maybe should go in there as well"); their symbols carry no name. The way is
-  `navi` in `main.ts`, held by `naviTick` like the garage's. Asked next and not built yet: a map tutorial after
-  the three runs (empty tank, find the nearest pump on the big map); Adam is choosing how fuel works.
+  `navi` in `main.ts`, held by `naviTick` like the garage's.
+- Chapter 1 is now the map tutorial, "Running on empty" / "Auf Reserve" (Adam: "It's a tutorial mission so name
+  it chapter 1"; fuel is a "story moment only"). `src/tankUi.ts` (`3da-tank`: `empty`, `fills`): while chapter 1
+  is open and not filled since it came (`StoryUi.tankDue`) and no run is on, the tank is empty, `Game.empty`
+  makes the player's car crawl (`Car.dry`, `DRY_TOP` 0.3 of its top speed), and a line says to tap the little
+  map, tap the nearest pump, and fill up. Stopped at a pump (`Game.atStation('fuel')`) it is filled for $20
+  (free without the cash). Chapter 1 is done by a fill since it came (`Snapshot.fills`, `Base.fills`); the old
+  chapter 1 (a first delivery) is gone, and chapters 2 to 11 keep their numbers. The first home's offer and its
+  10-minute clock wait while the tank is empty. Story lines wait too (`onMission`). Test: `tools/tank-test.mjs`.
 - Story lines and messages now wait while a mission of its own is on (`StoryUi.onMission`: a car delivery, a
   hidden gem's, a mission's package, a party, a search, a depot order). Adam's screenshot had chapter 9's line
   over a hidden gem's mission. Ordinary jobs still let them through.

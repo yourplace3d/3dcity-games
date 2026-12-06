@@ -630,8 +630,9 @@ export class HomesUi {
       }
       return;
     }
-    // after a run, its result first: the card comes once it has been seen (and not over another card)
-    if (game.job || game.party || this.host.blocked?.()) return;
+    // after a run, its result first: the card comes once it has been seen (and not over another card); and
+    // chapter 1's empty tank first (`tankUi.ts`), one thing at a time
+    if (game.job || game.party || game.empty || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = this.cheapPrice();
     this.card(

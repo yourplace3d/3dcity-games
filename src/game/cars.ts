@@ -148,6 +148,8 @@ const CLIMB = 1.5;
 /** the least share of a hill's pull that is always felt, so a light touch on the throttle does not cancel it */
 const HILL_FLOOR = 0.3;
 
+/** what is left of a car's top speed on an empty tank (`tankUi.ts`): a crawl, about 30 km/h for most cars */
+export const DRY_TOP = 0.3;
 /** how fast the handbrake swings the car you drive round, at full lock and 6 m/s or more (radians a second) */
 export const HANDBRAKE_YAW = 3;
 
@@ -197,6 +199,8 @@ export class Car {
   knock = 0;
   /** carrying a heavy load: slower away, slower to stop, and held back more by a hill; 1 a full load, 0.5 half as much, 0 none */
   heavy = 0;
+  /** running on fumes (`tankUi.ts`): the player's car only crawls until it is filled up at a pump */
+  dry = false;
   /** how much of a knock becomes damage: 1 for an ordinary car, less for a sturdy one */
   dent = 1;
   gone = false;
@@ -257,7 +261,7 @@ export class Car {
     let vf = this.vx * fx + this.vy * fy;
     let vl = this.vx * fy - this.vy * fx;
     const load = this.heavy;
-    const top = this.spec.top * (this.hp < 35 ? 0.7 : 1) * (1 - 0.15 * load);
+    const top = this.spec.top * (this.hp < 35 ? 0.7 : 1) * (1 - 0.15 * load) * (this.dry && this.driver === 'player' ? DRY_TOP : 1);
     const pulls = 1 - 0.28 * load;
     if (c.throttle > 0 && !dead) {
       if (vf < top) vf += this.spec.acc * pulls * c.throttle * dt * (1 - 0.55 * Math.max(0, vf) / top);

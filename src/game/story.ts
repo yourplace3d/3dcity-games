@@ -105,6 +105,8 @@ export interface Base {
   kept?: number;
   /** drivers ever hired (chapter 11); none in a base kept before */
   hired?: number;
+  /** times the tank was filled at a pump (chapter 1, `tankUi.ts`); none in a base kept before */
+  fills?: number;
 }
 
 export interface Story {
@@ -178,6 +180,10 @@ export interface Snapshot {
   /** garages owned, and cars kept in them */
   garages?: number;
   kept?: number;
+  /** times the tank was filled at a pump (chapter 1, `tankUi.ts`) */
+  fills?: number;
+  /** the tank is empty now: chapter 1's way is the big map's pump */
+  empty?: boolean;
   /** drivers ever hired, and routes driven in the home town that a driver can work (`staff.ts`) */
   hired?: number;
   routes?: number;
@@ -283,12 +289,12 @@ function readBase(v: unknown): Base | null {
   if (!b || typeof b !== 'object') return null;
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
   const reno = (['find', 'flat', 'buy', 'rest', 'paint', 'done'] as const).find((r) => r === b.reno) ?? null;
-  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno, finds: n(b.finds), garages: n(b.garages), kept: n(b.kept), hired: n(b.hired) };
+  return { delivered: n(b.delivered), homes: n(b.homes), buildings: n(b.buildings), settled: n(b.settled), paidIn: n(b.paidIn), parties: n(b.parties), reno, finds: n(b.finds), garages: n(b.garages), kept: n(b.kept), hired: n(b.hired), fills: n(b.fills) };
 }
 
 /** What a chapter counts from: what the player has now. */
 export function baseOf(s: Snapshot): Base {
-  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno, finds: s.finds ?? 0, garages: s.garages ?? 0, kept: s.kept ?? 0, hired: s.hired ?? 0 };
+  return { delivered: s.delivered, homes: s.homes, buildings: s.buildings ?? (s.building ? 1 : 0), settled: s.settled, paidIn: s.paidIn ?? 0, parties: s.parties ?? 0, reno: s.reno, finds: s.finds ?? 0, garages: s.garages ?? 0, kept: s.kept ?? 0, hired: s.hired ?? 0, fills: s.fills ?? 0 };
 }
 
 function readNames(v: unknown): Names | null {
@@ -323,7 +329,9 @@ export function finished(n: number, s: Snapshot, story: Story): boolean {
   if (b) return played(n, s, story, b);
   switch (n) {
     case 1:
-      return s.delivered >= 1;
+      // the tutorial (the owner, 6 December 2026: "It's a tutorial mission so name it chapter 1"): the tank
+      // filled at a pump found on the big map
+      return (s.fills ?? 0) >= 1;
     case 2:
       return s.delivered >= 2;
     case 3:
@@ -357,6 +365,7 @@ function played(n: number, s: Snapshot, story: Story, b: Base): boolean {
   const mid = (r: Base['reno'], ...stages: Array<Base['reno']>) => stages.includes(r);
   switch (n) {
     case 1:
+      return (s.fills ?? 0) > (b.fills ?? 0);
     case 2:
       return s.delivered > b.delivered;
     case 3:
@@ -589,7 +598,7 @@ export interface GoalState extends Snapshot {
 export function goal(n: number, s: GoalState, story: Story): Goal {
   switch (n) {
     case 1:
-      return { text: T.goal1, way: null };
+      return { text: s.empty ? T.goal1Tank : T.goal1, way: null };
     case 2:
       return { text: T.goal2, way: null };
     case 3:

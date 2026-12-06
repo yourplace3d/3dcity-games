@@ -13,6 +13,7 @@ import { homeName, type HomesUi } from './homesUi';
 import { BUILDINGS_AFTER, dayOf, type Home } from './game/homes';
 import { isCoords } from './homesList';
 import { loadParties } from './game/party';
+import { loadTank } from './tankUi';
 import { CITY_KM, loadGarage } from './game/garage';
 import { loadStaff, routesNear } from './game/staff';
 import { namesFor } from './game/names';
@@ -217,6 +218,15 @@ export class StoryUi {
     return said(this.story, FIND_SCENE);
   }
 
+  /**
+   * Whether chapter 1's tank is to be empty (`tankUi.ts`): chapter 1 is open, and the tank has not been filled
+   * since it came. A fill not yet seen by the story keeps it full.
+   */
+  tankDue(): boolean {
+    if (this.story.open !== 1) return false;
+    return loadTank().fills <= (this.story.base?.fills ?? 0);
+  }
+
   /** The chapter open now, or the next one waiting; 0 before the story begins. */
   get open(): number {
     return this.story.open;
@@ -271,6 +281,11 @@ export class StoryUi {
       finds: this.story.tally.finds ?? 0,
       ...this.garageCount(),
       ...this.staffCount(),
+      // chapter 1: the tank filled at a pump (`tankUi.ts`)
+      ...(() => {
+        const t = loadTank();
+        return { fills: t.fills, empty: t.empty };
+      })(),
     };
   }
 
@@ -828,7 +843,7 @@ export class StoryUi {
   private onMission(): boolean {
     const { game } = this.host;
     const j = game.job;
-    return !!(game.party || game.find || game.order || (j && (j.care || j.gem || j.special || j.order)));
+    return !!(game.empty || game.party || game.find || game.order || (j && (j.care || j.gem || j.special || j.order)));
   }
 
   private line(head: string, text: string, again = false): void {

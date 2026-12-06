@@ -546,6 +546,8 @@ export class Game {
   onRunEnd: (score: number, seconds: number) => void = () => undefined;
   /** The party run being played, if any. */
   party: PartyRun | null = null;
+  /** the tank is empty (`tankUi.ts`): the car the player drives only crawls, until it is filled at a pump */
+  empty = false;
   /** The depot's order being driven, if any (`depot.ts`). */
   order: OrderRun | null = null;
   /** The car being looked for (`FindRun`): while it is on, no other jobs and no run. */
@@ -2698,6 +2700,11 @@ export class Game {
    * The spot on the road beside a station of a kind, when the player is at it: within `STATION_M` of that
    * spot or of the symbol itself. Null when not at one.
    */
+  /** Whether the player is at a station of this kind: by its symbol, or on the road beside it. */
+  atStation(kind: 'fuel' | 'fire' | 'police'): boolean {
+    return !!this.stationHere(kind);
+  }
+
   private stationHere(kind: 'fuel' | 'fire' | 'police'): PathState | null {
     const w = this.world;
     const [px, py] = this.pos();
@@ -3404,6 +3411,7 @@ export class Game {
     const steps = Math.max(1, Math.ceil((fastest * dt) / 0.45));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
+      if (this.car) this.car.dry = this.empty;
       for (const c of this.cars) if (!c.gone && !c.asleep) c.step(h, w);
       for (let i = 0; i < this.cars.length; i++) {
         const p = this.cars[i];

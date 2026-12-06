@@ -24,6 +24,7 @@ import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
 import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
+import { TankUi } from './tankUi';
 import { homeKey } from './game/events';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
@@ -529,6 +530,17 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
+      // chapter 1, the empty tank after the first run of three: the big map's tutorial (`tankUi.ts`). Before the homes,
+      // so the tank is empty before the first home's offer looks whether it may come
+      const tank = new TankUi({
+        game,
+        toast,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
+        quiet: () => !!secret || !!rival,
+        chapterOne: () => !!story?.tankDue(),
+        stored: () => changed(),
+      });
+      (window as unknown as { tank: TankUi }).tank = tank;
       // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
       const dep = new DepotUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
       depot = dep;
@@ -664,7 +676,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             return;
           }
           // only in a city of the story, and only while it is played
-          if (!playing || menuOpen || mapOpen || storyQuiet()) return;
+          // (nor while chapter 1's tank is empty: its clock starts once the tank is filled)
+          if (!playing || menuOpen || mapOpen || storyQuiet() || g.empty) return;
           const [next, step] = stepMoveIn(m, dt, homes.mine().homes.length);
           m = next;
           keep -= dt;

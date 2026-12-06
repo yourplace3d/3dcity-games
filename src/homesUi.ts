@@ -1772,6 +1772,12 @@ export class HomesUi {
     return { from: this.tenantsFrom(h, t), text: note(mood, t, h.kind), names: t.names, two: t.two, mood };
   }
 
+  /** The panel beside a building is put away while the doorbell's callers speak at its door; it comes back at the next look. */
+  closePanel(): void {
+    this.panel.hidden = true;
+    this.shown = '';
+  }
+
   /** At their door: the tenants' card, with the choice. False when they no longer wait to talk. */
   talkAt(h: Home): boolean {
     if (!this.tenantsAtDoor(h)) return false;

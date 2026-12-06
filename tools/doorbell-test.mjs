@@ -42,6 +42,8 @@ await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { 
 await fakeMap(page);
 const tag = `${phone ? 'phone' : 'desk'}-${lang}`;
 const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` });
+/** a press: a tap on a phone (the game tells a touch screen by its taps), a click otherwise */
+const press = (sel) => (phone ? page.locator(sel).tap() : page.locator(sel).click());
 const lines = () => page.evaluate(() => [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent));
 /** the camera has come to the player: this browser draws about a frame a second, and a car moved by hand is far ahead of it */
 const settled = () => page.waitForFunction(() => { const [x, y] = game.pos(); return Math.hypot(game.cam.x - x, game.cam.y - y) < 2; }, null, { timeout: 120000 }).catch(() => console.log('(the camera did not settle)'));
@@ -66,11 +68,11 @@ const byDoor = (back) =>
 let door = [0, 0];
 await page.goto(base);
 await page.waitForTimeout(1000);
-await page.locator('#start .places button').first().click();
-await page.locator('#btn-anyway').click({ timeout: 30000 });
+await (phone ? page.locator('#start .places button').first().tap() : page.locator('#start .places button').first().click());
+await (phone ? page.locator('#btn-anyway').tap({ timeout: 30000 }) : page.locator('#btn-anyway').click({ timeout: 30000 }));
 await page.waitForFunction(() => window.game?.world && window.doorbell && document.body.dataset.screen === 'play', null, { timeout: 90000 });
 await page.waitForFunction(() => game.descent <= 0 && !game.rising, null, { timeout: 120000 }).catch(() => undefined);
-if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
+if (await page.locator('#coach-skip').isVisible()) await press('#coach-skip');
 
 // a building of the player's near the start, rented out a month ago; in the car, a run of three on, a package on board
 const home = await page.evaluate(() => {
@@ -99,11 +101,13 @@ await page.waitForTimeout(700);
 const rang = await page.evaluate(() => ({ run: !game.run.over, job: !!game.job, bell: game.bell, ring: doorbell.waiting, label: document.querySelector('#btn-bell').innerText, job2: document.querySelector('#job').innerText }));
 console.log('rang:', JSON.stringify(rang), '\n lines:', await lines());
 assert.ok(rang.run && rang.job && !rang.bell, 'ringing puts nothing down');
+const said = (await lines()).join(' ');
+assert.match(said, phone ? (lang === 'de' ? /Tipp auf die Klingel/ : /Tap the bell/) : lang === 'de' ? /Klick auf die Klingel oder drück T/ : /Click the bell, or press T/);
 assert.equal(rang.ring.who, 'tenants');
 await shot('1-bell-rings');
 
 // tapped: everything put down, the arrow tied to the door at once
-await page.locator('#btn-bell').click();
+await press('#btn-bell');
 // this browser draws about a frame a second: wait for the screen, not for a time
 await page.waitForFunction(() => document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 30000 }).catch(() => undefined);
 await page.waitForTimeout(600);
@@ -160,7 +164,7 @@ const card = await page.evaluate(() => ({ title: document.querySelector('#missio
 console.log('card:', JSON.stringify(card));
 await shot('5-their-card');
 // "Not now": the bell is quiet, they still stand at the door
-await page.locator('#btn-mission-later').click();
+await press('#btn-mission-later');
 await page.waitForTimeout(3000);
 const later = await page.evaluate(() => ({ hidden: document.querySelector('#btn-bell').hidden, met: doorbell.waiting?.met, people: game.waiting?.people.length }));
 console.log('put off:', JSON.stringify(later));
@@ -203,7 +207,7 @@ await page.waitForTimeout(400);
 const party = await page.evaluate(() => ({ title: document.querySelector('#mission-title').textContent, kicker: document.querySelector('#mission-kicker').textContent }));
 console.log('party card:', JSON.stringify(party));
 await shot('8-party-card');
-await page.locator('#btn-mission-yes').click();
+await press('#btn-mission-yes');
 await page.waitForFunction(() => !!game.party && !game.waiting, null, { timeout: 30000 }).catch(() => undefined);
 const began = await page.evaluate(() => ({ party: !!game.party, ring: doorbell.waiting, people: !!game.waiting }));
 console.log('party began:', JSON.stringify(began));

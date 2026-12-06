@@ -209,7 +209,7 @@ export class DoorbellUi {
       r = { ...r, door };
       this.set({ ...this.bell, ring: r });
     }
-    const at = r.door ?? { lat: h.lat, lon: h.lon };
+    const at = this.spot(r, h);
     const [dx, dy] = game.world.proj.toLocal(at.lon, at.lat);
     const [px, py] = game.pos();
     const d = Math.hypot(dx - px, dy - py);
@@ -219,8 +219,7 @@ export class DoorbellUi {
       return;
     }
     // they stand at the door, in a ring: green for the tenants, pink for a party
-    const stand = this.doorIn.stand ?? r.door;
-    if (stand) game.waitAt(stand, this.looks(r, h), r.who === 'friends' ? RING.party : RING.home);
+    if (r.door) game.waitAt(at, this.looks(r, h), r.who === 'friends' ? RING.party : RING.home);
     else game.waitAt(null);
     // tapped: the arrow is the door's until they are met. Something else begun since (a run, a party, a car
     // to find) has put it down: the bell waits again, untapped
@@ -230,7 +229,7 @@ export class DoorbellUi {
         this.set({ ...this.bell, ring: r });
         this.applied = null;
       } else if (this.applied.lat !== at.lat || this.applied.lon !== at.lon) {
-        // the door found more exactly than where the arrow first pointed
+        // the door found (or where they stand by it) more exactly than where the arrow first pointed
         game.bell = { lat: at.lat, lon: at.lon };
         this.applied = game.bell;
       }
@@ -266,6 +265,16 @@ export class DoorbellUi {
     this.applied = null;
     const r = this.bell.ring;
     if (r?.answered) this.set({ ...this.bell, ring: { ...r, answered: false } });
+  }
+
+  /**
+   * Where the callers stand, and where the arrow leads and arriving counts from: a step out from the door, as worked
+   * out in the square loaded; else the door as kept; else the home itself, until its door is found.
+   */
+  private spot(r: Ring, h: Home): { lat: number; lon: number } {
+    const d = this.doorIn;
+    const stand = d && d.key === r.home && d.world === this.host.game.world ? d.stand : null;
+    return stand ?? r.door ?? { lat: h.lat, lon: h.lon };
   }
 
   /** Where the callers stand: a step out from the door towards the street, so the wall hides neither them nor their ring. */
@@ -344,7 +353,7 @@ export class DoorbellUi {
       this.host.toast(T.bellGemFirst, 'info', 6000);
       return;
     }
-    const at = r.door ?? { lat: h.lat, lon: h.lon };
+    const at = this.spot(r, h);
     if (!(r.answered && this.applied && game.bell === this.applied)) {
       game.answerBell(at);
       this.applied = game.bell;
@@ -385,6 +394,8 @@ export class DoorbellUi {
     // met: the bell is quiet until tomorrow, should they be put off
     this.set({ ...this.bell, ring: { ...r, answered: false, met: dayOf(Date.now()) } });
     this.hideBell();
+    // the building's own panel waits while they speak (on foot at the door, it opens beside it)
+    homes.closePanel();
     game.onSound('door');
     game.onSound(voice);
     this.host.show(el, (MEET_S + 7) * 1000);

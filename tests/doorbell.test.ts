@@ -246,6 +246,7 @@ describe('the doorbell on screen', () => {
       tenantsAtDoor: () => (talking ? { from: 'Lena · your flat on Lindenstraße', text: 'The heating has been broken for three weeks.', names: 'Lena', two: false, mood: 'broken' as const } : null),
       dayRent: () => 400,
       talkAt: vi.fn(() => talking),
+      closePanel: vi.fn(),
       mine: () => ({ homes: [flat], reno: null, saved: 0 }),
       isHere: () => true,
       wornDown: () => false,
@@ -318,7 +319,8 @@ describe('the doorbell on screen', () => {
     look();
     ui.tap();
     expect(g.run.over).toBe(true);
-    expect(g.bell).toEqual(door);
+    // where they stand, a step out from the door
+    expect(g.bell).toEqual({ lat: 17.5, lon: -200 });
     expect(g.hud().target?.kind).toBe('bell');
     expect(host.runOver).toHaveBeenCalled();
     look();

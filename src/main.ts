@@ -211,7 +211,9 @@ function toggleRoute(): void {
 
 function lineButton(): void {
   const b = $('btn-line');
-  b.textContent = game?.showRoute ? T.lineOn : T.lineOff;
+  // a symbol only (the owner, 6 December 2026: "Try Only symbols"): its words for hover and screen readers
+  b.title = game?.showRoute ? T.lineOn : T.lineOff;
+  b.setAttribute('aria-label', b.title);
   b.setAttribute('aria-pressed', String(!!game?.showRoute));
 }
 
@@ -230,7 +232,9 @@ function showMap(open: boolean): void {
   const spot = open ? bigmap.spot : null;
   // the arrow stops pointing 40 m from the home (`HomesUi.missionTick`)
   const near = !!spot && !!game && Math.hypot(spot.x - game.pos()[0], spot.y - game.pos()[1]) < 40;
-  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : T.mapNote;
+  // the map speaks for itself: a line only for a home picked from the side menu
+  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : '';
+  $('bigmap-note').hidden = !spot;
   if (open) {
     $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
@@ -401,7 +405,6 @@ function goList(): void {
   if (key === goShown) return;
   goShown = key;
   const box = $('bigmap-go');
-  $('bigmap-go-name').textContent = '';
   // keys with only their symbol (the owner, 6 December 2026: "only there button badge only hovering reads
   // them"): the name and how far show while one is hovered or pressed
   box.replaceChildren(
@@ -421,17 +424,11 @@ function goList(): void {
         i.style.backgroundImage = `url(${art.toDataURL()})`;
         b.append(i);
       }
-      // its name under the keys while it is hovered, pressed or reached with the keyboard
-      const name = (on: boolean) => {
-        const n = $('bigmap-go-name');
-        if (on) n.textContent = said;
-        else if (n.textContent === said) n.textContent = '';
-      };
-      b.addEventListener('pointerenter', () => name(true));
-      b.addEventListener('pointerdown', () => name(true));
-      b.addEventListener('focus', () => name(true));
-      b.addEventListener('pointerleave', () => name(false));
-      b.addEventListener('blur', () => name(false));
+      // its name beside it while it is hovered, held or reached with the keyboard
+      const tip = document.createElement('span');
+      tip.className = 'tip';
+      tip.textContent = said;
+      b.append(tip);
       b.addEventListener('click', () => goTo(t));
       return b;
     }),

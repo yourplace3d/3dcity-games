@@ -27,6 +27,8 @@ import type { Case } from './lang/en';
 const MEET_S = 2.4;
 /** how long the line said as the bell rings stays (ms) */
 const RANG_MS = 13000;
+/** the callers stand this far out from the door, towards the street (m): clear of the wall, with their ring */
+const STEP_OUT_M = 2.5;
 
 export interface DoorbellHost {
   game: Game;
@@ -73,8 +75,8 @@ export class DoorbellUi {
   private meeting = false;
   /** who stands at the door, kept for the ring (`keyOf`) */
   private looked: { key: string; looks: Look[] } | null = null;
-  /** the door of the ring's home, as last worked out for the square loaded */
-  private doorIn: { world: unknown; key: string; door: { lat: number; lon: number } | null } | null = null;
+  /** the door of the ring's home, as last worked out for the square loaded, and where the callers stand by it */
+  private doorIn: { world: unknown; key: string; door: { lat: number; lon: number } | null; stand: { lat: number; lon: number } | null } | null = null;
 
   constructor(private readonly host: DoorbellHost) {
     // a tap from before the page was closed is not kept: the bell waits again, and nothing is put down unasked
@@ -198,7 +200,10 @@ export class DoorbellUi {
       return;
     }
     // the door: found where the home is in the part of town being played (once for each square), and kept for the next
-    if (this.doorIn?.world !== game.world || this.doorIn.key !== r.home) this.doorIn = { world: game.world, key: r.home, door: homes.doorAt(h) };
+    if (this.doorIn?.world !== game.world || this.doorIn.key !== r.home) {
+      const found = homes.doorAt(h);
+      this.doorIn = { world: game.world, key: r.home, door: found, stand: found && this.standBy(found) };
+    }
     const door = this.doorIn.door;
     if (door && (!r.door || Math.abs(r.door.lat - door.lat) > 1e-7 || Math.abs(r.door.lon - door.lon) > 1e-7)) {
       r = { ...r, door };
@@ -214,7 +219,8 @@ export class DoorbellUi {
       return;
     }
     // they stand at the door, in a ring: green for the tenants, pink for a party
-    if (r.door) game.waitAt(r.door, this.looks(r, h), r.who === 'friends' ? RING.party : RING.home);
+    const stand = this.doorIn.stand ?? r.door;
+    if (stand) game.waitAt(stand, this.looks(r, h), r.who === 'friends' ? RING.party : RING.home);
     else game.waitAt(null);
     // tapped: the arrow is the door's until they are met. Something else begun since (a run, a party, a car
     // to find) has put it down: the bell waits again, untapped
@@ -260,6 +266,22 @@ export class DoorbellUi {
     this.applied = null;
     const r = this.bell.ring;
     if (r?.answered) this.set({ ...this.bell, ring: { ...r, answered: false } });
+  }
+
+  /** Where the callers stand: a step out from the door towards the street, so the wall hides neither them nor their ring. */
+  private standBy(door: { lat: number; lon: number }): { lat: number; lon: number } {
+    const w = this.host.game.world;
+    const [dx, dy] = w.proj.toLocal(door.lon, door.lat);
+    const n = w.roads.nearest(dx, dy, 200, 'traffic');
+    if (!n) return door;
+    const [rx, ry] = w.roads.point(n.line, n.s);
+    const d = Math.hypot(rx - dx, ry - dy);
+    if (d < 1) return door;
+    const k = Math.min(STEP_OUT_M, d / 2) / d;
+    const [x, y] = [dx + (rx - dx) * k, dy + (ry - dy) * k];
+    if (!w.free(x, y, 0.4)) return door;
+    const ll = w.proj.toLngLat(x, y);
+    return { lat: ll.lat, lon: ll.lon };
   }
 
   /** Who waits at the door: one tenant or two, three friends; each keeps their look while the ring lasts. */

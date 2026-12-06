@@ -284,8 +284,11 @@ describe('the doorbell on screen', () => {
     expect(host.toast.mock.calls[0][0]).toMatch(/^Ding dong! Your tenants at your flat on Lindenstraße have stopped paying/);
     expect(g.run.over).toBe(false);
     expect(g.bell).toBeNull();
-    // the tenant waits at the door
-    expect((g as unknown as { waiting: { people: unknown[] } | null }).waiting?.people.length).toBe(1);
+    // the tenant waits at the door: a step out from it, towards the street, clear of the wall
+    const w = (g as unknown as { waiting: { people: unknown[]; at: { lat: number; lon: number } } | null }).waiting;
+    expect(w?.people.length).toBe(1);
+    expect(w?.at.lon).toBeCloseTo(-200);
+    expect(w?.at.lat).toBeCloseTo(17.5);
   });
 
   it('a ring that began now chimes at once; one that waited from before chimes a few seconds into the visit', async () => {

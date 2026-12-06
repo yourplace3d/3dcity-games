@@ -278,6 +278,21 @@ console.log('on the big map:', onMap.join(' / '));
 assert.ok(onMap.includes(lang === 'de' ? 'Türklingel' : 'Doorbell'), 'the bell is on the big map, named');
 await page.waitForTimeout(800);
 await shot('8b-bell-on-big-map');
+// beside the map, the places as keys with only their symbol; the doorbell's first, and named while pressed or hovered
+const keys = await page.evaluate(() => [...document.querySelectorAll('#bigmap-go button')].map((b) => ({ kind: b.className, text: b.innerText.trim() })));
+console.log('the keys:', JSON.stringify(keys.map((k) => k.kind)));
+assert.match(keys[0].kind, /bell/, 'the doorbell is the first key');
+assert.ok(keys.every((k) => !k.text), 'keys with only their symbol');
+assert.equal(await page.locator('#bigmap-go-name').textContent(), '', 'no name until a key is hovered or pressed');
+const shownKey = await page.evaluate(() => [...document.querySelectorAll('#bigmap-dots > [data-ring]')].filter((e) => !e.hidden).map((e) => e.dataset.ring));
+console.log('the key shows:', shownKey.join(' / ') || 'nothing');
+assert.ok(!shownKey.includes('find'), 'no wanted car circle while no car is looked for');
+if (!touch) {
+  await page.locator('#bigmap-go button').first().hover();
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('#bigmap-go-name').textContent(), lang === 'de' ? /Türklingel/ : /Doorbell/);
+  await shot('8c-key-hovered');
+}
 const bellAt = await page.evaluate(() => {
   const p = bigmap.screenOf(bigmap.bell.x, bigmap.bell.y);
   const r = document.querySelector('#bigmap-canvas').getBoundingClientRect();

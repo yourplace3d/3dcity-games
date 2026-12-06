@@ -1798,6 +1798,23 @@ export class Game {
     return !!this.car?.under;
   }
 
+  /**
+   * What the rings on the map are now, for the big map's key, which names only what is on it (the owner,
+   * 6 December 2026: "in the circle is a car should only show when the mission is on that needs it"): a
+   * package's kind, `home` for a home's flashing green, `drop` for where to deliver, `party` and `find`.
+   */
+  ringsShown(): Set<string> {
+    const out = new Set<string>();
+    for (const p of this.pickups) {
+      if (p.colour === RING.party) continue;
+      out.add(p.shown === RING.home || p.colour === RING.home ? 'home' : p.kind ?? 'plain');
+    }
+    if (this.job) out.add('drop');
+    if (this.party) out.add('party');
+    if (this.find) out.add('find');
+    return out;
+  }
+
   pos(): [number, number] {
     return this.car ? [this.car.x, this.car.y] : [this.me.x, this.me.y];
   }

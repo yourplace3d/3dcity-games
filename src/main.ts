@@ -26,7 +26,7 @@ import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
 import { TankUi } from './tankUi';
 import { homeKey } from './game/events';
-import { HomesUi } from './homesUi';
+import { HomesUi, icon as homeIcon } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
@@ -371,7 +371,10 @@ function markTargets(): void {
   bigmap.quiet = true;
   bigmap.keep = [...targets.map((t) => ({ x: t.x, y: t.y })), ...(picked ? [picked] : [])];
   bigmap.keepKinds = new Set(game?.empty ? ['fuel'] : []);
-  if (mapOpen) goList();
+  if (mapOpen) {
+    goList();
+    keyShown();
+  }
 }
 /** the place last picked on the big map or beside it */
 let picked: { x: number; y: number } | null = null;
@@ -398,28 +401,55 @@ function goList(): void {
   if (key === goShown) return;
   goShown = key;
   const box = $('bigmap-go');
+  $('bigmap-go-name').textContent = '';
+  // keys with only their symbol (the owner, 6 December 2026: "only there button badge only hovering reads
+  // them"): the name and how far show while one is hovered or pressed
   box.replaceChildren(
     ...list.map((t) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = t.kind === 'bell' ? 'bell' : '';
+      b.className = `go ${t.kind}`;
       if (picked && picked.x === t.x && picked.y === t.y) b.classList.add('picked');
-      if (t.kind === 'fuel' || t.kind === 'fire' || t.kind === 'police' || t.kind === 'bank' || t.kind === 'garage') {
+      const said = `${T.goName(t.kind, t.street ?? '')} · ${far(metres(t))}`;
+      b.setAttribute('aria-label', said);
+      if (t.kind === 'bell') {
+        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BELL_PATH}"/></svg>`;
+      } else {
         const i = document.createElement('i');
         i.className = 'ico';
-        i.style.backgroundImage = `url(${serviceIcon(t.kind as ServiceKind).toDataURL()})`;
+        const art = t.kind === 'home' || t.kind === 'depot' ? homeIcon() : serviceIcon(t.kind as ServiceKind);
+        i.style.backgroundImage = `url(${art.toDataURL()})`;
         b.append(i);
       }
-      const name = document.createElement('span');
-      name.textContent = T.goName(t.kind, t.street ?? '');
-      const d = document.createElement('small');
-      d.textContent = far(metres(t));
-      b.append(name, d);
+      // its name under the keys while it is hovered, pressed or reached with the keyboard
+      const name = (on: boolean) => {
+        const n = $('bigmap-go-name');
+        if (on) n.textContent = said;
+        else if (n.textContent === said) n.textContent = '';
+      };
+      b.addEventListener('pointerenter', () => name(true));
+      b.addEventListener('pointerdown', () => name(true));
+      b.addEventListener('focus', () => name(true));
+      b.addEventListener('pointerleave', () => name(false));
+      b.addEventListener('blur', () => name(false));
       b.addEventListener('click', () => goTo(t));
       return b;
     }),
   );
-  $('bigmap-go-head').hidden = !list.length;
+}
+/** the doorbell's bell, as on its button */
+const BELL_PATH =
+  'M12 2.4c.8 0 1.45.65 1.45 1.45v.62a6.3 6.3 0 0 1 4.85 6.13v3.9l1.95 2.45v1.05H3.75V17l1.95-2.45v-3.9a6.3 6.3 0 0 1 4.85-6.13v-.62c0-.8.65-1.45 1.45-1.45zM9.55 19.25h4.9a2.45 2.45 0 0 1-4.9 0z';
+/** The key under the places names only the rings on the map now: a wanted car's circle only while one is looked for. */
+function keyShown(): void {
+  const on = game?.ringsShown() ?? new Set<string>();
+  let any = false;
+  for (const el of document.querySelectorAll<HTMLElement>('#bigmap-dots [data-ring]')) {
+    const shown = (el.dataset.ring ?? '').split(' ').some((k) => on.has(k));
+    el.hidden = !shown;
+    if (shown && el.parentElement?.id === 'bigmap-dots') any = true;
+  }
+  $('bigmap-dots').hidden = !any;
 }
 /** A place tapped on the big map or beside it: the way there once the map is closed. */
 function goTo(t: MapTarget): boolean {

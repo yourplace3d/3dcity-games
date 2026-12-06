@@ -55,7 +55,7 @@ const POINTS_NOTE_S = 9;
 let homeIcon: HTMLCanvasElement | null = null;
 
 /** A house on a yellow disc, for the roof of an owned building and the maps. */
-function icon(): HTMLCanvasElement {
+export function icon(): HTMLCanvasElement {
   if (homeIcon) return homeIcon;
   const c = document.createElement('canvas');
   c.width = c.height = 128;

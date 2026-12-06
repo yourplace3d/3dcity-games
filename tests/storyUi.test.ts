@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StoryUi } from '../src/storyUi';
 import { HomesUi } from '../src/homesUi';
 import { dayOf, type Home } from '../src/game/homes';
-import { addPending, HELLO, keep, none, REGULARS, type Story } from '../src/game/story';
+import { addPending, HELLO, keep, none, REGULARS, settle, type Story } from '../src/game/story';
 import { namesFor } from '../src/game/names';
 import type { Stage } from '../src/game/events';
 import type { RenoStage } from '../src/game/renovation';
@@ -132,6 +132,33 @@ function setup(story: Story, town: Partial<Town> = {}) {
   const shown = () => host.show.mock.calls.map((c) => (c[0] as El).text);
   return { ui, inner, host, game, homes, t, tab, shown };
 }
+
+describe('the story in order', () => {
+  it('shows one order: the current chapter now, the played ones done, the rest ahead and waiting for it', () => {
+    // the owner's save (3 December 2026): 5 and 8 played, chapter 1 current
+    const story = settle({ ...none(), open: 9, opened: TODAY, last: TODAY, first: BEFORE, names, said: [REGULARS], done: { 1: { day: BEFORE, silent: true }, 5: { day: BEFORE }, 8: { day: BEFORE } } });
+    expect(story.open).toBe(1);
+    const { ui, host } = setup(story, { inTown: false, here: [] });
+    const box = new El('div');
+    ui.draw(box as unknown as HTMLElement, true);
+    const lis = box.all('li');
+    expect(lis.slice(0, 10).map((li) => li.dataset.state)).toEqual(['open', 'ahead', 'ahead', 'ahead', 'done', 'ahead', 'ahead', 'done', 'ahead', 'ahead']);
+    expect(lis.some((li) => li.text.includes('Not played'))).toBe(false);
+    // a chapter ahead tapped says which comes first
+    lis[8].click();
+    expect((host.show.mock.calls.at(-1)![0] as El).text).toContain('Chapter 1, Arrival, comes first');
+    // a played chapter tapped: its card says where it happens, and its button goes there
+    lis[7].click();
+    const card = host.card.mock.calls.at(-1)!;
+    expect(card[1]).toContain('This chapter happens in Nuremberg.');
+    expect(card[2]).toBe('Go to Nuremberg');
+    (card[4] as (yes: boolean) => void)(true);
+    expect(host.goHome).toHaveBeenCalled();
+    const after = (ui as unknown as { story: Story }).story;
+    expect(after.open).toBe(8);
+    expect(after.resume?.n).toBe(1);
+  });
+});
 
 describe('where a chapter waits', () => {
   it('chapter 8 waits at a home when none stands in this part of town, though it is the home town', () => {
@@ -290,10 +317,14 @@ describe('where a chapter waits', () => {
     expect(tab().text).toContain('First your flat on Lindenstraße needs renovating');
     ui.showWay();
     expect(game.guide).toEqual({ x: 100, y: 0 });
-    // in another town a home being renovated holds nobody back: the tenants are those of the home town
+    // in another town with a home of the player's there, the tenants are that home's: played where you are
+    // (the owner, 3 December 2026: in New York, chapter 8 waited in Paris)
     const far: Home = { ...flat, id: 'w7', street: 'Unter den Linden', place: 'Berlin' };
-    const away = setup(at(8), { homes: [flat, far], here: [far], inTown: false, worn: far });
-    expect(away.tab().text).toBe('This chapter happens in Nuremberg. Your tenants have something to say: drive to one of your homes in Nuremberg.');
+    const away = setup(at(8), { homes: [flat, far], here: [far], inTown: false });
+    expect(away.tab().text).toBe('Your tenants have something to say: drive to one of your homes in this city.');
+    // with no home there, it waits in the home town, and says so with the way there
+    const none8 = setup(at(8), { homes: [flat, far], here: [], inTown: false });
+    expect(none8.tab().text).toBe('This chapter happens in Nuremberg. Your tenants have something to say: drive to one of your homes in Nuremberg.');
   });
 });
 
@@ -349,7 +380,7 @@ describe('the people at the stations', () => {
   it('hear of a delivery as the game tells it: the pump\'s thanks by the dent, through the game\'s own events', () => {
     const story = at(5, { said: [REGULARS] });
     const { host, game } = setup(story);
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === '3da-story' ? JSON.stringify(story) : null), setItem: vi.fn() });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === '3da-story' ? JSON.stringify({ v: 2, ...story }) : null), setItem: vi.fn() });
     Object.assign(game, { onSpecialTaken: vi.fn(), onFind: null });
     const ui = new StoryUi(host as unknown as ConstructorParameters<typeof StoryUi>[0]) as unknown as { story: Story };
     const events = game.events as Array<(e: unknown) => void>;

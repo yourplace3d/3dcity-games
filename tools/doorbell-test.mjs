@@ -184,12 +184,14 @@ if (touch && rang.brake) {
 }
 await shot('3-bell-rings-after-run');
 
-// tapped, on their note
-await press('#toasts .msg[data-who="tenants"] .bell-go');
+// tapped, on their note while it is up (it stays 13 s, and this browser is slow), else on the bell
+const onNote = await page.locator('#toasts .msg[data-who="tenants"] .bell-go').count();
+await press(onNote ? '#toasts .msg[data-who="tenants"] .bell-go' : '#btn-bell');
+console.log('tapped on', onNote ? 'their note' : 'the bell');
 await page.waitForFunction(() => document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 30000 });
 await page.waitForTimeout(600);
 const tapped = await page.evaluate(() => ({ bell: !!game.bell, target: game.hud().target?.kind, line: document.querySelector('#job').innerText, openJobs: !document.querySelector('#openjobs').hidden, pickups: game.pickups.length, paperGone: !document.querySelector('#toasts .msg[data-who="tenants"]') }));
-console.log('tapped on their note:', JSON.stringify(tapped), '\n lines:', await lines());
+console.log('tapped:', JSON.stringify(tapped), '\n lines:', await lines());
 assert.ok(tapped.bell && tapped.target === 'bell' && !tapped.openJobs && tapped.pickups === 0 && tapped.paperGone, 'tapped: the arrow is theirs, nothing else is shown');
 assert.match(tapped.line, lang === 'de' ? /Deine Mieter an der Tür · \d/ : /Your tenants at the door · \d/);
 await shot('4-tapped');

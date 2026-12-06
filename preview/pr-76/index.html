@@ -95,9 +95,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-CHLVzNjJ.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/events-Cm20N_vf.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BIXraM8F.css">
+    <script type="module" crossorigin src="./assets/index-RRteDdzl.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/events-CEOw33S4.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-OWya-nUu.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
@@ -107,22 +107,17 @@
         <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · pinch to zoom · the game waits</small></div>
         <canvas id="bigmap-canvas"></canvas>
         <div id="bigmap-key">
-          <span><i class="dot me"></i><span data-t="keyYou">you</span></span>
-          <span><i class="dot ring"></i><span data-t="keyPackage">package</span></span>
-          <span><i class="dot ring fuel"></i><i class="dot ring fire"></i><i class="dot ring police"></i><span data-t="keyStation">a station’s job</span></span>
-          <span><i class="dot ring party"></i><span data-t="keyParty">food for your party</span></span>
-          <span><i class="dot ring home"></i><span data-t="keyHome">flashing: a job for your home</span></span>
-          <span><i class="dot ring drop"></i><span data-t="keyDrop">deliver here</span></span>
-          <span><i class="dot zone"></i><span data-t="keyZone">a car to find is in the circle</span></span>
-          <span><i class="dot sub"></i><span data-t="keySubway">subway entrance</span></span>
-          <span data-t="keyStreets">main streets are named</span>
-          <span><b class="star">★</b><span data-t="keySight">a well-known sight</span></span>
-          <span><i class="ico" data-kind="fuel"></i><span data-t="keyFuel">fuel</span></span>
-          <span><i class="ico" data-kind="fire"></i><span data-t="keyFire">fire station</span></span>
-          <span><i class="ico" data-kind="police"></i><span data-t="keyPolice">police</span></span>
-          <span><i class="ico" data-kind="bank"></i><span data-t="keyBank">bank, in your home town</span></span>
-          <span><i class="ico" data-kind="garage"></i><span data-t="keyGarage">garage</span></span>
-          <span><i class="ico" data-kind="fuel" data-invented="1"></i><span data-t="keyInvented">dashed ring: not on the map</span></span>
+          <b id="bigmap-go-head" data-t="mapGoHead">Tap for the way</b>
+          <div id="bigmap-go"></div>
+          <div id="bigmap-dots">
+            <span><i class="dot me"></i><span data-t="keyYou">you</span></span>
+            <span><i class="dot ring"></i><span data-t="keyPackage">package</span></span>
+            <span><i class="dot ring drop"></i><span data-t="keyDrop">deliver here</span></span>
+            <span><i class="dot ring fuel"></i><i class="dot ring fire"></i><i class="dot ring police"></i><span data-t="keyStation">a station’s job</span></span>
+            <span><i class="dot ring home"></i><span data-t="keyHome">flashing: a job for your home</span></span>
+            <span><i class="dot ring party"></i><span data-t="keyParty">food for your party</span></span>
+            <span><i class="dot zone"></i><span data-t="keyZone">a car to find is in the circle</span></span>
+          </div>
         </div>
         <div id="bigmap-buttons">
           <button id="btn-line" aria-pressed="false">Line on the road: off</button>

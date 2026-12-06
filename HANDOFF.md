@@ -22,8 +22,16 @@ lives.
   the old link goes on to the game, and New York starts at Times Square with the big map (M).
 - **Watch-out:** anything that writes `public_html/.htaccess` again catches `/3da/` too. A forward for the home
   page belongs in `index.html` (or in a rule for `^$` only).
-- **Not checked:** the ownership fix (#93) with the owner's save (yellow house signs, one grey sign on West 40th
-  Street): the browser used had a new player's save.
+- **Checked again from the cloud session (19:45 UTC):** the live game is the build of `main` at `7986af7`. Its page,
+  scripts (`index-CCbKefyX.js`, `events-BZDnPFGx.js`, `devConsole-CZeeKJ3u.js`), style, manifest and sitemap are
+  byte for byte a fresh build's. The five PNG icons differ in bytes but not in a single pixel: they are packed
+  again on the way, most likely by Hostinger's CDN. The ownership fix (#93) was checked in a test browser as a
+  new player at Times Square. Only `homes_taken_at` went to the live server, so no visit was counted and nothing
+  was written. The square holds 4 claims of other players, and there is one grey sign, on the West 40th Street
+  building (`506037800`, a whole building since 5 December). Its panel says "Sold"; a building 6 m away under
+  the same number is for sale. The 3 others are single flats in big blocks and show only on their panels. On
+  the maps the only signs are the square's 2 garages.
+- **Not checked:** the owner's own view, with their yellow house signs on the big map. It needs their save.
 
 ## One owner per home, by number and place (6 December 2026, evening)
 

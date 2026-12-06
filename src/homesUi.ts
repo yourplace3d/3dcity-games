@@ -822,7 +822,9 @@ export class HomesUi {
       const mine = this.homeOf(lot);
       // a building of the player's own keeps its own look; flats of others in it show only on the panel
       if (mine || !this.soldOut(lot)) continue;
-      this.takenMarks.push(world.mark(soldIcon(), lot.x, lot.y));
+      // over its roof, not on the maps: in a busy town there are hundreds (the owner, 6 December 2026, San
+      // Francisco: the big map was buried under them)
+      this.takenMarks.push(world.mark(soldIcon(), lot.x, lot.y, false));
       if (t.colour) world.model.paintBuilding(lot.poly, t.colour);
     }
     // the first-home mission's worn-down flats: none another player has

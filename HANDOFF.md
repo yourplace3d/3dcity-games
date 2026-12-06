@@ -4,6 +4,27 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## mindmacher.com/3da sent to the geography lesson, fixed (6 December 2026, evening)
+
+- **What happened:** between 15:09 and 16:39 UTC on 6 December, `public_html/.htaccess` on mindmacher.com
+  (Hostinger) got `RewriteRule ^(.*)$ https://yourplace3d.github.io/geography-lesson/$1 [R=301,L]`, from work on
+  3D Teaching (a `3da-teaching-forward.zip` landed in `public_html` the same hour), not from the game's deploy.
+  Every address answered 301 to the geography lesson plus the same path, so `mindmacher.com/3da/` and the old
+  link `yourplace3d.github.io/3dcity-games/` ended on a GitHub 404. The domain's Redirects in hPanel were empty.
+- **Fix (with the owner's word, 17:10 UTC):** the rule is out of `public_html/.htaccess`; the file now holds one
+  dated comment, and its old content is kept on the owner's Mac. Hostinger's CDN still answered `/3da/` with the
+  cached 301 (cache HIT, ~10 minutes old), so its cache was cleared in hPanel (Performance › CDN › Clear cache).
+- **Home page:** `mindmacher.com/` goes on to 3D Teaching with `public_html/index.html` (`location.replace`, meta
+  refresh, canonical, noindex). It was already there from the same zip and was left as it is; it is not part of
+  this repo or its deploy. Only that page forwards: `/3da/` and the rest of `public_html` are served as they are.
+- **Checked:** `/3da/` 200, with `assets/index-CCbKefyX.js` (200) and `assets/index-OuE10o7q.css` from deploy
+  run 119; `/` 200 and forwards. In Chrome: the home page lands on 3D Teaching, `/3da/` shows the start screen,
+  the old link goes on to the game, and New York starts at Times Square with the big map (M).
+- **Watch-out:** anything that writes `public_html/.htaccess` again catches `/3da/` too. A forward for the home
+  page belongs in `index.html` (or in a rule for `^$` only).
+- **Not checked:** the ownership fix (#93) with the owner's save (yellow house signs, one grey sign on West 40th
+  Street): the browser used had a new player's save.
+
 ## One owner per home, by number and place (6 December 2026, evening)
 
 The owner, on the live game in New York, with the big map open: "Are these homes all owned?", then "The

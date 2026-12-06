@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Polygon, Pt } from '../src/geo/polygon';
 import { makeProjector, type LngLat } from '../src/geo/projection';
 import { localColours, tiledRoofs } from '../src/game/localColours';
+import { localHeights } from '../src/game/localHeights';
 import { applyBuildingStyle, buildBuildings, roofRidge, SUN_SIDE, tintBuildings } from '../src/scene/buildingsMesh';
 
 // Altenmarkt an der Alz
@@ -73,8 +74,10 @@ describe('village roofs', () => {
     const at = middle(poly);
     // the right house, for comparison
     expect(colours.house(...at, { id: 'a', height: 6, poly })).not.toBeNull();
-    // too tall for two floors under a roof
-    expect(colours.house(...at, { id: 'a', height: 14, poly })).toBeNull();
+    // too tall for an old town's four floors
+    expect(colours.house(...at, { id: 'a', height: 18, poly })).toBeNull();
+    // an old town's house of four floors is one
+    expect(colours.house(...at, { id: 'a', height: 14, poly })).not.toBeNull();
     // a hall, and a garden shed
     const hall = house(VILLAGE, 4, 5, 60, 30);
     expect(colours.house(...middle(hall), { id: 'a', height: 6, poly: hall })).toBeNull();
@@ -148,5 +151,44 @@ describe('village roofs', () => {
     }
     applyBuildingStyle(build, 'ramp');
     expect([...(ridge.array as Float32Array)].every((x) => x === 0)).toBe(true);
+  });
+
+  it('gives a village’s houses two floors where nothing is recorded around, the same from every square', () => {
+    const north = { lat: VILLAGE.lat + 750 / 111250, lon: VILLAGE.lon };
+    const village = () => true;
+    const heights = [VILLAGE, north].map((centre) => {
+      const proj = makeProjector(centre);
+      const houses = Array.from({ length: 12 }, (_, k) => ({ poly: house(centre, k * 30, 40, 9 + (k % 4), 8 + (k % 3)), height: 5, heightKnown: false, tile: '14/8762/5695' }));
+      const counts = localHeights(houses, [], proj, village);
+      expect(counts.village).toBe(12);
+      return houses.map((h) => h.height);
+    });
+    for (const h of heights[0]) {
+      expect(h).toBeGreaterThanOrEqual(6);
+      expect(h).toBeLessThanOrEqual(8.5);
+    }
+    expect(new Set(heights[0]).size).toBeGreaterThan(3);
+    expect(heights[1]).toEqual(heights[0]);
+  });
+
+  it('leaves the 5 m where it is no village house, or the neighbours tell', () => {
+    const proj = makeProjector(VILLAGE);
+    const at = (de: number, dn: number, w: number, d: number) => ({ poly: house(VILLAGE, de, dn, w, d), height: 5, heightKnown: false, tile: '' });
+    // a garden shed and a hall
+    const shed = at(0, 0, 5, 4);
+    const hall = at(100, 0, 40, 30);
+    localHeights([shed, hall], [], proj, () => true);
+    expect([shed.height, hall.height]).toEqual([5, 5]);
+    // not a village (a city's centre, or no tiled roofs)
+    const town = at(0, 100, 10, 9);
+    localHeights([town], [], proj, () => false);
+    expect(town.height).toBe(5);
+    // recorded neighbours of 12 m around: their height, not the village's two floors
+    const near = at(0, 200, 10, 9);
+    const [cx, cy] = middle(near.poly);
+    const recorded = Array.from({ length: 6 }, (_, k) => ({ x: cx + 20 + k * 8, y: cy, height: 12, area: 120, tile: '' }));
+    const counts = localHeights([near], recorded, proj, () => true);
+    expect(counts.neighbours).toBe(1);
+    expect(near.height).toBeGreaterThan(10);
   });
 });

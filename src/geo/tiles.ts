@@ -395,7 +395,8 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
               built.set(tile, b);
             }
           }
-          if (heightKnown) {
+          // a building standing on the ground: an upper part of one (a tower's top) tells no neighbour's height
+          if (heightKnown && minHeight <= 0.5) {
             const [x, y] = centroid(p.outer);
             if (inTile(x, y)) heights.push({ x, y, height, area: Math.abs(signedArea(p.outer)) * toTile.area, tile });
           }

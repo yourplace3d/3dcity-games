@@ -4,6 +4,47 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Overture buildings measured, and old towns with red roofs (6 December 2026)
+
+- **Branch `claude/houses-color-shape-square-ccnjms`**, from `main` at `4dd49bb` (#88 live). Commit `a4551f8`: red
+  pitched roofs up to 15 m (old towns: Lübeck's square 1,527 red roofs to 3,346, over its light-red brick, which
+  the owner liked in the Shorts grid), and village houses with nothing recorded around at two floors, 6 to 8.5 m,
+  instead of 5 m (Altenmarkt 428), both only where roofs are tiled and most houses are low (Mexico City, Dresden's
+  centre, Paris unchanged). Their rent counts two floors (`floorsOf`): Margaretenstraße $290 to $580; **the owner
+  is asked whether to keep that**. Also fixed: ties in the neighbour search ordered by each square's last digits,
+  a tower's top counted as a neighbour's height, and the ridge turned on nearly equal rectangles. Pushed; **no
+  pull request, nothing merged or live.**
+- **Old towns' heights**, within 300 m of the middle: Lübeck 12 m (15 m where recorded), Stralsund, Dinkelsbühl,
+  Bamberg 11 m, Meißen 11.4 m, Wernigerode 8.9 m; more than half guessed from neighbours (not Bamberg). A height
+  from floors is about 3.66 m a floor without the roof (values 4, 7, 11, 15, 18); a measured height includes it.
+
+### The Overture test (`tools/overture-test/`)
+
+Overture's buildings (release 2026-11-18.0) against our tiles, for the same 1.5 km squares:
+
+| place | our map | Overture | added by machine detection | kind | height | floors | roof shape |
+|---|---|---|---|---|---|---|---|
+| Altenmarkt | 864 | 949 | 102 (Microsoft) | 15 % | 36 % (Microsoft's estimates; ours 2 %) | 2 % | 2 % |
+| Dresden-Blasewitz | 1,804 | 2,289 | 573 (Esri 513) | 89 % | 55 % | 54 % | 53 % |
+| Queens | 8,339 | 8,324 | 29 | 14 % | 100 % | 0 | 0 |
+| São Paulo | 6,265 | 6,646 | 449 (Google) | 2 % | 88 % | 1 % | 0 |
+| Tokyo | 8,715 | 8,857 | 471 | 43 % | 49 % | 42 % | 0 |
+| Mexico City (Coyoacán) | 432 | 5,478 | 5,055 (Microsoft, Google) | 2 % | 0 | 0 | 0 |
+
+- **Roofs:** shape or colour only where OpenStreetMap is richly tagged (Blasewitz); elsewhere none. Kind of
+  building good only in Blasewitz and Tokyo. So rules stay needed everywhere.
+- **What it would add:** buildings where nobody mapped (Mexico City twelve times as many; the machine-detected
+  ones have no kind and no height), and Microsoft's estimated heights on mapped buildings (Altenmarkt).
+- **Cost:** Overture's hosted tiles (`overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles`,
+  181 GB, readable from a page: CORS open) are 5 to 11 times our whole map's tiles for a square (Altenmarkt 853 KB
+  against 123 KB, Tokyo 18.6 MB against 1.7 MB), and Overture calls them for inspection, not production. Used
+  for real, it means slim tiles of our own (outline, kind, height) hosted beside the game, the same hosting
+  question as the trees' land cover.
+- **Licences:** OpenStreetMap, Microsoft and Google parts ODbL 1.0 (as now, with credit), Esri and the Japanese
+  dataset CC BY 4.0.
+- **Recommended:** no switch. Later, if wanted, two targeted uses: the machine-detected buildings for cities our
+  map leaves empty (Mexico City), and Microsoft's heights for villages, both as baked tiles of our own.
+
 ## Roofs by region: what the data can tell, researched (5 December 2026, evening)
 
 - **Live:** #88 (village roofs, big map zoom in and out) merged and deployed on the owner's word, 5 December

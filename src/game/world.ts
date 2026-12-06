@@ -475,7 +475,7 @@ export class World {
     // parks, gardens and water with sharp edges, not stretched soft
     if (!softGroundWanted()) sharpenGround(model.terrain.surface.material, texturePx);
     await breathe();
-    // a trial: windows and doors on the walls
+    // windows and doors on the walls (`?try=nowindows` leaves them out in that browser)
     if (windowsOn()) {
       // a building at a well-known sight stays bare
       const famous = sightsIn(makeProjector(centre), AREA_SIZE_M / 2);

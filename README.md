@@ -343,10 +343,12 @@ the streets, buildings, water and hills come from the same map squares as
   swallowed smaller houses. Around buildings every bump narrower than about 155 m is taken down to the
   ground around it; slopes and wider hills stay. The sea is put at sea level.
 - **Stations stand apart:** of several of one kind within 250 m one is kept, and no two symbols lie within 70 m.
-- **A trial: windows and doors** on the walls, with `?try=windows` in the address (remembered until
-  `?try=nowindows`). Drawn as a pattern, not from the map. Buildings differ by size and by a number from
-  their position; sights stay bare; and the part of the world nudges the odds (glazing bars in Britain,
-  shutters and a rail below the window around the Mediterranean, and so on: `src/game/windows.ts`).
+- **Windows and doors** on the walls, for everyone (a trial with `?try=windows` until December 2026;
+  `?try=nowindows` switches them off in that browser, until `?try=windows`). Drawn as a pattern, not from
+  the map. Buildings differ by size and by a number from their place on the earth, with the bays counted
+  from the building's own middle, so a building keeps its windows when the next square loads; sights stay
+  bare; and the part of the world nudges the odds (glazing bars in Britain, shutters and a rail below the
+  window around the Mediterranean, and so on: `src/game/windows.ts`).
 - **A trial: a car radio** with `?try=radio` (until `?try=noradio`): an FM button plays real stations of
   the town, found through the volunteer directory Radio Browser and heard straight from each station's
   own stream. Pressing it contacts the directory and the station; without the trial nothing does.

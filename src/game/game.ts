@@ -517,6 +517,12 @@ export class Game {
   private skidFrom: Array<[number, number]> | null = null;
   /** The last delivery of a run is in: what it scored and how long it took (s). */
   onRunEnd: (score: number, seconds: number) => void = () => undefined;
+  /**
+   * How much harder the story's mission open now makes things, set by the story (`StoryUi`): a run of three's
+   * legs (factor on their distance), a car to find (factor on how far it is parked) and a party's clock
+   * (factor on it). All 1 outside the rounds of missions that come round again.
+   */
+  hard = { run: 1, find: 1, party: 1 };
   /** The party run being played, if any. */
   party: PartyRun | null = null;
   /** The car being looked for (`FindRun`): while it is on, no other jobs and no run. */
@@ -2394,7 +2400,7 @@ export class Game {
     const inside = Math.abs(tx) < w.half - 10 && Math.abs(ty) < w.half - 10;
     const r = inside && f ? w.roads.route(f, px, py) : null;
     const metres = r ? r.metres : Math.hypot(tx - px, ty - py) * 1.35;
-    const clock = partyClock(metres, p.walk ?? 0);
+    const clock = Math.round(partyClock(metres, p.walk ?? 0) * this.hard.party);
     this.job = { to, metres, left: clock, clock0: clock, pay: 0, kind: 'plain', hp0: this.car ? this.car.hp : 100, party: true };
     this.from = m.at;
     this.lastFrom = m.at;
@@ -2476,7 +2482,10 @@ export class Game {
     const w = this.world;
     const [px, py] = this.pos();
     const leg = this.run.over ? null : this.set?.legs[this.run.done];
-    const [near, far, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
+    const [near0, far0, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
+    // a run of three is longer in a round of the story's missions (`hard.run`); open jobs are not
+    const stretch = this.run.over ? 1 : this.hard.run;
+    const [near, far] = [near0 * stretch, far0 * stretch];
     let marker: Marker | null = null;
     let metres = 0;
     if (leg) {
@@ -2590,7 +2599,10 @@ export class Game {
     const kind = m.kind ?? 'plain';
     if (!this.run.over && this.set) return null;
     if (this.run.over && m.kind && this.special && (!this.special.kinds || this.special.kinds.includes(m.kind))) return null;
-    const [near, far, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
+    const [near0, far0, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
+    // a run of three is longer in a round of the story's missions (`hard.run`); open jobs are not
+    const stretch = this.run.over ? 1 : this.hard.run;
+    const [near, far] = [near0 * stretch, far0 * stretch];
     const [mx, my] = this.local(m);
     const d = this.dropFrom(mx, my, near, far);
     if (!d) return null;
@@ -2815,7 +2827,7 @@ export class Game {
     if (!ring) return null;
     const [tx, ty] = ring;
     for (let k = 0; k < 80; k++) {
-      const p = w.roads.randomPlace('drive', px, py, FIND_NEAR, FIND_FAR);
+      const p = w.roads.randomPlace('drive', px, py, FIND_NEAR * this.hard.find, Math.min(690, FIND_FAR * this.hard.find));
       if (!p) return null;
       const line = w.roads.lines[p.line];
       // parked on a street, not on a main road nor in a yard

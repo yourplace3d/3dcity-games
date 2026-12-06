@@ -4,6 +4,23 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+
+## Missions that come round again: rounds, step 1 (4 December 2026)
+
+- **Branch `claude/project-thread-mtg76g`, a pull request, not merged, nothing live.** Built on PR #77 (merged in).
+  The plan, with the owner's yes to every recommended choice: the Claude Doc "Story missions that come round again".
+- **Rules (`game/story.ts`):** once every chapter built is played, round 2 begins at once (`Story.round`): each
+  mission of `MISSIONS` (1, 2, 5, 6, 8, 9 for now) once, dealt by chance (`deal`), the next opening as soon as one
+  is done; any still to play can be picked (`pick`). A mission counts only when played in the round, from when it
+  opened (`base`, as in #77). `stepOf` grows one a round up to `STEP_TOP` (5). A chapter built later (11, from
+  #76) comes first; the round waits (`settle`). Each mission done pays `roundPay` (round 2: $170).
+- **What a mission asks in a round:** 1, a run of three in a city new to the player (`Story.cities`, `cityKey`),
+  its legs `runStretch` longer (`Game.hard.run`); 2, a run of three scoring `runSum` ($1,200, +$200 a step); 5, a
+  job for each of the three again; 6, a party, its clock `partyClockOf` shorter (`Game.hard.party`); 8, a dispute;
+  9, the car to find, `findStretch` further off (`Game.hard.find`); its five-day return is folded into the rounds.
+- **Not yet:** 3, 4, 7 and 10 in rounds (the plan's step 2), and harder steps for 5 and 8.
+- **Tests:** `tests/rounds.test.ts`; in a browser `tools/rounds-test.mjs` (stand-in map).
+
 ## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
 
 Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since 4

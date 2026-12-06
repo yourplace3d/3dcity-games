@@ -233,6 +233,10 @@ export class DoorbellUi {
         game.bell = { lat: at.lat, lon: at.lon };
         this.applied = game.bell;
       }
+    } else if (this.applied) {
+      // met at the door, their card answered: the arrow is let go
+      if (game.bell === this.applied) game.bell = null;
+      this.applied = null;
     }
     // the chime: at once for a ring that just began, a few seconds into a visit for one that waited from before
     // it (after the place's name has been read)
@@ -389,8 +393,8 @@ export class DoorbellUi {
       voice = 'mumbleHappy';
     }
     this.left = false;
-    if (this.applied && game.bell === this.applied) game.bell = null;
-    this.applied = null;
+    // the arrow stays on them while they speak and their card is up (no package's ring takes it meanwhile); it
+    // is let go at the next look after the card
     // met: the bell is quiet until tomorrow, should they be put off
     this.set({ ...this.bell, ring: { ...r, answered: false, met: dayOf(Date.now()) } });
     this.hideBell();

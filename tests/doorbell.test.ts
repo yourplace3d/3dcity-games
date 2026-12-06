@@ -349,7 +349,8 @@ describe('the doorbell on screen', () => {
     g.me.x = -202;
     g.me.y = 18;
     look();
-    expect(g.bell).toBeNull();
+    // while they speak and their card is up, the arrow stays on them
+    expect(g.bell).toEqual({ lat: 17.5, lon: -200 });
     expect(host.show).toHaveBeenCalledTimes(1);
     const paper = host.show.mock.calls[0][0] as unknown as El;
     expect(paper.dataset.who).toBe('tenants');
@@ -359,10 +360,11 @@ describe('the doorbell on screen', () => {
     vi.advanceTimersByTime(2500);
     expect(host.cover).toHaveBeenLastCalledWith(false);
     expect(homes.talkAt).toHaveBeenCalledWith(expect.objectContaining({ id: 'w2' }));
-    // "Not now": they still wait, the bell is quiet today
+    // "Not now": they still wait, the bell is quiet today, and the arrow is let go
     expect(ui.waiting?.met).toBe(TODAY);
     look();
     expect(btn.hidden).toBe(true);
+    expect(g.bell).toBeNull();
     // standing on at the door: no second card until the player has left and come back
     look();
     expect(homes.talkAt).toHaveBeenCalledTimes(1);

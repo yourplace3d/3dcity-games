@@ -155,7 +155,9 @@ assert.ok(waiting.visible && Math.abs(waiting.x) < 1 && Math.abs(waiting.y) < 1,
 // at the door, on foot: their words, then their card
 await nearDoor(2.5);
 await page.waitForFunction(() => document.querySelector('.msg[data-who="tenants"]'), null, { timeout: 20000 });
-await page.waitForTimeout(500);
+// the note fades in over most of a second
+await page.waitForTimeout(1300);
+assert.equal(await page.evaluate(() => game.hud().target?.kind), 'bell', 'tapped: the arrow stays on them while they speak');
 console.log('at the door:', await lines());
 await shot('4-at-the-door');
 await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 20000 });
@@ -200,7 +202,7 @@ await shot('6-friends-at-the-door');
 await page.evaluate(() => game.seat(window.carLeft));
 await byDoor(0);
 await page.waitForFunction(() => document.querySelector('.msg[data-who="friends"]'), null, { timeout: 20000 });
-await page.waitForTimeout(400);
+await page.waitForTimeout(1300);
 await shot('7-friends-say');
 await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 20000 });
 await page.waitForTimeout(400);

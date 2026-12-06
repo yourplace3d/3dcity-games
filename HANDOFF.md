@@ -70,11 +70,15 @@ what's going on. Important that we tie the arrow to it from the moment the remin
   and the story would have stopped with them. A tap still puts down whatever began since.
 - **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with
   stand-ins, the hold), `tests/game.test.ts` (on a run, a home's stations wait: no ring, no card; a way asked
-  for waits for the run's end), all 604 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
-  (`SHOTS=<folder>` for pictures, `PHONE=1`, `LANG2=de`) passes on a computer in English and on a phone in
-  German: the ring during a run with a package on board, the tap, the tenant at the door on foot, their note
-  and card, "Not now", then the friends met in the car without a tap, and the party begun; no page errors.
-  `tools/preview-steps.mjs` now pictures the doorbell in the preview check's city.
+  for waits for the run's end), `tests/storyUi.test.ts` (a run is put down only once the way asked for is
+  found), all 605 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
+  (`SHOTS=<folder>` for pictures, `DEVICE=ipad|phone`, `LANG2=de`) passed on a computer in English and on a
+  phone in German before the owner's play, and on an iPad's screen in German after both changes: silent
+  during the run with a package on board, one ding-dong after its result, the tenants' note with *Jetzt
+  hinfahren*, "Mieter" under the bell 28 px clear of the brake, the tap (on the bell: the note had gone), the
+  tenant at the door on foot, their card, "Not now", the friends' note and "Freunde", their tap, met in the
+  car, the party begun; no page errors. `tools/preview-steps.mjs` pictures the doorbell in the preview
+  check's city.
 - **What cost time:** the software renderer draws about a frame a second, and game time runs at a fraction of
   real time: a check must wait for the screen (and for the camera to reach a car moved by hand), never for a
   fixed time. On a phone the check must tap: the game tells a touch screen by its taps, and a click makes it

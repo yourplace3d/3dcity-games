@@ -31,6 +31,7 @@ import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
+import { DoorbellUi } from './doorbellUi';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
@@ -93,6 +94,8 @@ let depot: DepotUi | null = null;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
+/** someone rings at one of the player's homes (`doorbellUi.ts`) */
+let doorbell: DoorbellUi | null = null;
 /** a run of three has just ended and its result is about to show: cards and messages wait for it */
 let resultDue = false;
 /** a friend's party from the link the page was opened with, until it starts */
@@ -248,6 +251,8 @@ interface MapTarget {
   y: number;
   text: string;
   depot?: boolean;
+  /** the doorbell: it wins a tap over a home beside it */
+  bell?: boolean;
   go: () => boolean;
   said: string;
 }
@@ -271,6 +276,19 @@ function mapTargets(): MapTarget[] {
         return h0.showWay(h);
       },
     });
+  }
+  // the doorbell (the owner, 6 December 2026: "move the bell ... as clickable in the enlarged minimap"): a tap on
+  // it is a tap on the bell, which says the way itself
+  const bell = doorbell?.mapSpot();
+  if (bell && doorbell) {
+    const d = doorbell;
+    // the map is closed first: the bell takes no tap while it is open
+    const go = (): boolean => {
+      showMap(false);
+      d.tap();
+      return true;
+    };
+    out.push({ ...bell, text: T.mapBell, bell: true, said: '', go });
   }
   // the stations and the banks (the owner, 6 December 2026: "Police fire station banks and gas posts maybe should
   // go in there as well"): their symbols are drawn already, so they get no name
@@ -328,6 +346,8 @@ function markTargets(): void {
   if (navi && game && Math.hypot(navi.x - game.pos()[0], navi.y - game.pos()[1]) > 3000) navi = null;
   const d = targets.find((t) => t.depot) ?? null;
   minimap.depot = bigmap.depot = d ? { x: d.x, y: d.y } : null;
+  const b = targets.find((t) => t.bell) ?? null;
+  minimap.bell = bigmap.bell = b ? { x: b.x, y: b.y } : null;
   bigmap.labels = targets.filter((t) => t.text).map((t) => ({ x: t.x, y: t.y, text: t.text }));
 }
 let markT = 0;
@@ -484,12 +504,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
       game.onSave = () => save();
       // a station's job: a card, and the player takes it or not
-      game.onOffer = (kind, special, answer, pay, endsRun) => {
+      game.onOffer = (kind, special, answer, pay) => {
         const job = JOB_CARDS[kind as keyof typeof JOB_CARDS];
         if (!job) return answer(true);
         missionCard(
           job.title,
-          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}${endsRun ? ` ${T.missionEndsRun}` : ''}`,
+          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}`,
           T.takeJob,
           T.notNow,
           answer,
@@ -569,6 +589,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           officer: () => story?.officer() ?? '',
           names: () => story?.peopleNames() ?? [],
         },
+        // a dispute's tenants ring at the door; with another ring waiting, they ring once it is over
+        doorbell: { tenants: (h) => void doorbell?.ring('tenants', h), holds: () => !!doorbell?.holds() },
+        leaveRun,
       });
       (window as unknown as { homes: HomesUi }).homes = homes;
       // garages: not while a city is being guessed (their symbols would be on the map all the same, as the
@@ -623,8 +646,27 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         stored: () => changed(),
         card: missionCard,
         garage: (back) => garage?.handOver(back) ?? null,
+        leaveRun,
+        doorHolds: () => !!doorbell?.holds(),
       });
       (window as unknown as { story: StoryUi }).story = story;
+      doorbell = new DoorbellUi({
+        game,
+        homes: () => homes,
+        party: () => party,
+        story: () => story,
+        toast,
+        show: (el, ms) => showEl(el, ms, undefined, false),
+        cover,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
+        quiet: () => storyQuiet() || step >= 0,
+        runOver,
+        save: () => save(),
+        // the note on the open jobs after a run speaks of another mission than the bell's
+        asideOff: () => openJobs(false),
+      });
+      (window as unknown as { doorbell: DoorbellUi }).doorbell = doorbell;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
       {
         const g = game;
@@ -902,6 +944,17 @@ function cover(on: boolean): void {
 }
 /** a new player came by a party's link: how to take a car is said as the party starts */
 let carHint = false;
+/**
+ * A way was asked for in the menu while a run of three is on (the Story tab, a home in the list, the bank): the run
+ * is put down for it, as the doorbell's tap puts it down. One mission at a time (the owner, 6 December 2026: "Only
+ * one mission a time meaning only one gps a time is necessary"): on a run, the arrow is the run's.
+ */
+function leaveRun(): void {
+  if (!game || game.run.over) return;
+  game.openPlay();
+  runOver();
+  toast(T.runLeft, 'info', 5000);
+}
 /** A party has started: a run a friend sent is over, and leaves the address, so a reload does not bring it back. */
 function runOver(): void {
   rival = null;
@@ -1399,7 +1452,10 @@ function closeBoard(): void {
   game?.comeDown();
   // from a run's result on into the open jobs: say where they are
   // (not while the story goes on: its next step leads, and the stations wait until later)
-  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary')) openJobs(true);
+  // (nor while someone waits at a door here: the doorbell rings now, and its way is the next step)
+  // (nor while a home here waits for a station's package: its green rings have the arrow, not the orange, red or blue)
+  const homeLeads = !!game?.special && game.specialHere();
+  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary') && !doorbell?.waitsHere() && !homeLeads) openJobs(true);
   $('result').hidden = true;
   fresh = null;
   setScreen(document.body.dataset.screen === 'play' ? 'play' : 'start');
@@ -1545,9 +1601,15 @@ function paint(h: Hud): void {
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
   const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
+  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(h.target.metres)) ?? null : null;
   paintSkill(h);
-  $('job').hidden = !h.job && !h.find && !storyTask;
-  if (!h.job && h.find) {
+  $('job').hidden = !h.job && !h.find && !storyTask && !bellTask;
+  if (bellTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'bell';
+    put('job', bellTask);
+  } else if (!h.job && h.find) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'find';
     put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres), !!game?.find?.garage));
@@ -2169,9 +2231,10 @@ function drawEstate(): void {
       setScreen('play');
       // a task open at this home that leads elsewhere (the tenants' part from a station): that way
       if (story?.homeTask(h)) return;
-      // the big map, with the home blinking; the arrow points the way once it is closed
+      // the big map, with the home blinking; the arrow points the way once it is closed, a run put down for it
       const at = homes?.spotOf(h);
       if (!homes?.showWay(h) || !at) return;
+      leaveRun();
       bigmap.spot = at;
       showMap(true);
     },
@@ -2382,10 +2445,10 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     const hit = targets
       .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
       .filter((h) => h.d < 24)
-      .sort((a, b) => a.d - b.d)[0];
+      .sort((a, b) => Number(!!b.t.bell) - Number(!!a.t.bell) || a.d - b.d)[0];
     if (hit && hit.t.go()) {
       showMap(false);
-      toast(hit.t.said, 'info', 4000);
+      if (hit.t.said) toast(hit.t.said, 'info', 4000);
       return;
     }
     showMap(false);

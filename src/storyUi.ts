@@ -94,6 +94,10 @@ export interface StoryHost {
    * nearest `back`; null where none stands on a street here, and the car goes back to the pump
    */
   garage?: (back: LngLat | null) => LngLat | null;
+  /** a way was asked for while a run of three is on: the run is put down for it (one mission at a time) */
+  leaveRun?: () => void;
+  /** the door has the player now (`doorbellUi.ts`: its ring just sounded, or it was tapped): the story says nothing meanwhile */
+  doorHolds?: () => boolean;
 }
 
 /** seconds a person's message shows, and the game's line */
@@ -180,6 +184,17 @@ export class StoryUi {
   /** Whether chapter `n` is done. */
   done(n: number): boolean {
     return !!this.story.done[n];
+  }
+
+  /** Whether the story has come to chapter `n`: it is open (and has been said), done, or further on. */
+  reached(n: number): boolean {
+    return this.story.open > n || (this.story.open === n && !!this.story.opened) || !!this.story.done[n];
+  }
+
+  /** The friend who writes next, by name ("Nicole"), as the friends' messages name them; '' before they have names. */
+  friendFrom(): string {
+    const names = this.story.names;
+    return names ? names.friends[friendFor(this.story)] ?? '' : '';
   }
 
   /** Whether the car to find can be started at a garage now (`findOpen`): its panel offers it then. */
@@ -394,6 +409,16 @@ export class StoryUi {
     return this.wantsPackage(n) && sp && sp.at.lat === home.lat && sp.at.lon === home.lon && game.specialHere() ? null : home;
   }
 
+  /**
+   * Whether a home here waits for a station's package that is not the open chapter's own step: its green rings have
+   * the arrow, and the story waits until the package is in (as the stolen car's offer does, `offerFind`). In Paris
+   * the owner had the chapter's line, the open jobs' note and the arrow to a renovation's ring all at once.
+   */
+  private homeLeads(): boolean {
+    const { game } = this.host;
+    return !!game.special && game.specialHere() && !this.wantsPackage(this.story.open);
+  }
+
   /** Whether chapter `n`'s next step is a station's package for its home (not a stop beside the home). */
   private wantsPackage(n: number): boolean {
     const h = this.host.homes();
@@ -432,7 +457,10 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
-    if (covered || !this.host.game.run.over || this.onMission() || this.screenBusy()) return;
+    // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
+    // player (a ring, its paper and a little after; the way there once tapped, until they have been met), nor while
+    // a home here waits for a station's package that is not this chapter's (its green rings have the arrow)
+    if (covered || !this.host.game.run.over || this.host.doorHolds?.() || this.homeLeads() || this.onMission() || this.screenBusy()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();
@@ -504,7 +532,8 @@ export class StoryUi {
     const today = this.today();
     // asked for from the Story tab in chapter 9: again, even after "Not now" today
     const due = asked ? this.story.open === FIND_CHAPTER && !!this.story.opened : findDue(this.story, today);
-    if (!due || !this.atHome() || game.job || game.party || game.find || !game.run.over || !game.world || game.auto) return false;
+    // not on the way to a door someone rang at (`doorbellUi.ts`): that comes first
+    if (!due || !this.atHome() || game.job || game.party || game.find || game.bell || !game.run.over || !game.world || game.auto) return false;
     // one card at a time (the tenants' may have opened this moment), and one thing at a time: not while a
     // home waits for a station's package here
     if ((!asked && this.host.blocked()) || (game.special && game.specialHere())) return false;
@@ -942,7 +971,8 @@ export class StoryUi {
     const homes = this.host.homes();
     if (!quiet) {
       this.host.closeMenu();
-      // asked for: the open chapter is the mission followed from now (`followTick`)
+      // asked for: the open chapter is the mission followed from now (`followTick`), before a run that is on
+      this.host.leaveRun?.();
       this.following = { chapter: n };
     }
     const toast = (t: string) => (quiet ? undefined : this.host.show(messageEl('game', '', t), 4500));
@@ -1058,7 +1088,10 @@ export class StoryUi {
     const homes = this.host.homes();
     const close = (run: () => boolean, ok: string) => () => {
       this.host.closeMenu();
-      this.host.show(messageEl('game', '', run() ? ok : T.noStation), 4500);
+      const found = run();
+      // the way found: a run of three that is on is put down for it (one mission at a time)
+      if (found) this.host.leaveRun?.();
+      this.host.show(messageEl('game', '', found ? ok : T.noStation), 4500);
     };
     if (m.who === 'tenants') {
       const d = homes?.dispute();
@@ -1092,7 +1125,9 @@ export class StoryUi {
     const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
     this.host.closeMenu();
     this.followTenants(d.home);
-    this.host.show(messageEl('game', '', this.toStation(kinds) ? T.wayStation : T.noStation), 4500);
+    const found = this.toStation(kinds);
+    if (found) this.host.leaveRun?.();
+    this.host.show(messageEl('game', '', found ? T.wayStation : T.noStation), 4500);
     return true;
   }
 

@@ -37,6 +37,12 @@ export function randomLook(shirt?: string): Look {
   return { shirt: shirt ?? pick(SHIRTS), trousers: pick(TROUSERS), skin: pick(SKIN), hair: pick(HAIR) };
 }
 
+/** Someone made from a number, the same each time: the people waiting at a door (`doorbell.ts`) keep their look. */
+export function lookOf(n: number): Look {
+  const at = <T>(list: T[], k: number): T => list[Math.floor(Math.abs(n) / k) % list.length];
+  return { shirt: at(SHIRTS, 1), trousers: at(TROUSERS, 11), skin: at(SKIN, 131), hair: at(HAIR, 1543) };
+}
+
 /** A police officer: blue, with a dark blue cap where the hair would be. */
 export function officerLook(): Look {
   return { shirt: '#1d3f8f', trousers: '#1a2233', skin: pick(SKIN), hair: '#16234a' };

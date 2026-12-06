@@ -27,7 +27,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { turnSigns } from './upright';
-import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Pose } from './figures';
+import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
 import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
@@ -232,7 +232,7 @@ export interface Hud {
    * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
    * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
    */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string; way: [number, number] | null } | null;
+  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -479,6 +479,17 @@ export class Game {
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
+  /**
+   * The door someone rang at, once the doorbell was tapped (`doorbellUi.ts`): from that moment the arrow leads
+   * there before anything else, and no package is offered on the way (the owner, 6 December 2026: "Important
+   * that we tie the arrow to it from the moment the reminder is clicked"). A place on the earth, so it holds
+   * from the next part of town too. Any new way of playing (a run, a party, a car to find) ends it.
+   */
+  bell: LngLat | null = null;
+  /** the way to `bell` as a marker, for the little map's line: made again when the bell's door changes */
+  private bellMark: { for: LngLat; m: Marker } | null = null;
+  /** people waiting at a door (the doorbell's callers): figures standing in a ring, at a place on the earth */
+  private waiting: { at: LngLat; group: Group; ring: Group; people: Group[]; colour: string } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
   private readonly startMesh = markerMesh('#ffd400');
@@ -580,7 +591,7 @@ export class Game {
    * A station's job is offered on a card before it is taken (the owner, 23 November): `special` is the
    * line of a mission's package, when it goes to one. Without it, a package is taken by driving onto it.
    */
-  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void, pay?: number, endsRun?: boolean) => void) | null = null;
+  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void, pay?: number) => void) | null = null;
   /** the stations' packages the player said no to, each until they drive off */
   private declined = new Set<Marker>();
   /** the station spot where moving a package there found no way, so it is not tried again while there */
@@ -614,6 +625,7 @@ export class Game {
   openPlay(): void {
     this.party = null;
     this.order = null;
+    this.bell = null;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
@@ -632,6 +644,7 @@ export class Game {
   newRun(course: Course | null = null): void {
     this.party = null;
     this.order = null;
+    this.bell = null;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
@@ -673,6 +686,45 @@ export class Game {
     this.party = null;
     if (this.job?.party) this.endJob(false);
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+  }
+
+  /**
+   * The doorbell is answered (`doorbellUi.ts`): whatever was on is put down, as a new way of playing puts it down
+   * (a run of three, a package on board, a car looked for, a party), and the arrow leads to the door `at`.
+   */
+  answerBell(at: LngLat): void {
+    this.openPlay();
+    this.bell = { lat: at.lat, lon: at.lon };
+    this.routeT = 0;
+  }
+
+  /** The arrow's colour on the way to a door someone rang at: of the ring they wait in (green for tenants, pink for friends). */
+  private bellColour(): string {
+    return this.waiting?.colour ?? RING.home;
+  }
+
+  /**
+   * People waiting at a door (the doorbell's callers): figures of these looks, standing side by side in a ring
+   * of `colour`, facing the player. Null: nobody waits.
+   */
+  waitAt(at: LngLat | null, looks: Look[] = [], colour: string = RING.home): void {
+    const w = this.waiting;
+    if (w && at && w.at.lat === at.lat && w.at.lon === at.lon && w.people.length === looks.length && w.colour === colour) return;
+    if (w) {
+      this.scene.remove(w.group);
+      this.waiting = null;
+    }
+    if (!at || !looks.length) return;
+    const group = new Group();
+    const ring = markerMesh(colour);
+    group.add(ring);
+    const people = looks.map((l) => {
+      const f = figureGroup(l);
+      group.add(f);
+      return f;
+    });
+    this.scene.add(group);
+    this.waiting = { at: { lat: at.lat, lon: at.lon }, group, ring, people, colour };
   }
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly small: boolean) {
@@ -2280,6 +2332,11 @@ export class Game {
       return;
     }
     if (!this.moved && this.speed() > 3) this.moved = true;
+    // on the way to a door someone rang at: no package on the way, so the arrow stays the door's
+    if (this.bell) {
+      for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+      return;
+    }
     // a car to find: nothing else
     if (this.find) {
       this.findTick(dt);
@@ -2301,6 +2358,9 @@ export class Game {
       if (Math.hypot(x - px, y - py) < 6.5) this.takeOrder(m);
       return;
     }
+    // one mission at a time (the owner, 6 December 2026: "Only one mission a time meaning only one gps a time is
+    // necessary"): on a run, only the run's packages. A home's stations, and every other station's, wait until it is over
+    if (!this.run.over) for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
     // in a run someone sent there is one package at a time, where theirs was
     const sent = this.run.over ? null : this.set?.legs[this.run.done] ?? null;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -2338,8 +2398,7 @@ export class Game {
     // a run is three plain packages from street corners near you, the same game for everyone, so
     // that runs compare
     if (!this.run.over) {
-      this.missionStations(dt);
-      if (this.pickups.filter((m) => !m.kind).length < 3) {
+      if (this.pickups.length < 3) {
         const p = w.roads.randomPlace('traffic', px, py, 90, 520);
         if (p) {
           const [x, y] = w.roads.point(p.line, p.s);
@@ -2404,57 +2463,6 @@ export class Game {
     }
   }
 
-  /**
-   * On a run of three, while a home waits for a station's package (`missionInRun`): a ring at the nearest
-   * station of each kind it takes, flashing green, as in open play. Taking its job ends the run (`offerJob`).
-   * The owner, 1 December 2026: "it says it will blink where you need to go but I never reached it": on a
-   * run, the tenants' part (and every package for a home) waited at the stations with no ring at all.
-   */
-  private missionStations(dt: number): void {
-    const w = this.world;
-    const on = this.missionInRun();
-    // the mission is done, or no longer here: its rings go, the run's own packages stay
-    if (!on) {
-      for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
-      return;
-    }
-    this.offerT -= dt;
-    if (this.offerT > 0) return;
-    this.offerT = 0.6;
-    const [px, py] = this.pos();
-    for (const kind of ['fuel', 'fire', 'police'] as const) {
-      const job = JOB_OF[kind];
-      const want = !this.special!.kinds || this.special!.kinds.includes(job);
-      const i = this.pickups.findIndex((m) => m.kind === job);
-      if (!want) {
-        if (i >= 0) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
-        continue;
-      }
-      if (i >= 0) continue;
-      const near: Array<{ d: number; p: PathState }> = [];
-      for (const st of w.services) {
-        if (st.kind !== kind) continue;
-        const n = w.roads.nearest(st.x, st.y, 150, 'traffic');
-        if (!n) continue;
-        const [x, y] = w.roads.point(n.line, n.s);
-        const d = Math.hypot(x - px, y - py);
-        if (d < 1000) near.push({ d, p: { line: n.line, s: n.s, dir: 1 } });
-      }
-      near.sort((a, b) => a.d - b.d);
-      let m: Marker | null = null;
-      for (const c of near.slice(0, 4)) if ((m = this.pickupAt(c.p, job))) break;
-      if (m) this.pickups.push(m);
-    }
-  }
-
-  /**
-   * Whether a run of three is on while a home waits for a station's package that can be taken here: the
-   * stations' rings flash green on the run too. Not on a run a friend sent, which compares only as it was.
-   */
-  private missionInRun(): boolean {
-    return !this.run.over && !this.set && !this.party && !this.find && !!this.onOffer && !this.auto && this.specialHere();
-  }
-
   /** The party's food on board: to the door, on its clock. */
   private takeParty(m: Marker): void {
     const p = this.party!;
@@ -2513,7 +2521,7 @@ export class Game {
 
   /** Whether a package is a station's job, which is offered on a card before it is taken. */
   private asks(m: Marker): boolean {
-    return !!m.kind && (this.run.over || this.missionInRun()) && !!this.onOffer && !this.auto;
+    return !!m.kind && this.run.over && !!this.onOffer && !this.auto;
   }
 
   /** Whether the player is at the station whose package this is: parked by its symbol, set back from the road. */
@@ -2533,8 +2541,7 @@ export class Game {
     // the mission's package goes to its place only when that is in the part of town loaded now (`take`)
     const sp = this.special && (!this.special.kinds || this.special.kinds.includes(kind)) ? this.special : null;
     const there = sp && (this.inSquare(sp.at) || !!this.doorOf(sp));
-    // on a run, only the mission's packages have rings at the stations: taking one ends the run
-    const endsRun = !this.run.over;
+    // a station's package is offered only when no run is on (`asks`): one mission at a time
     this.onOffer!(
       kind,
       there ? sp!.say[kind] : null,
@@ -2545,14 +2552,7 @@ export class Game {
         for (const o of this.pickups) if (o.kind && Math.hypot(this.local(o)[0] - px, this.local(o)[1] - py) < 160) this.declined.add(o);
         return;
       }
-      if (this.job || !this.pickups.includes(m)) return;
-      if (endsRun && !this.run.over) {
-        // the run is off, as for a garage's job; this station's package is kept for the mission
-        this.openPlay();
-        this.scene.add(m.mesh);
-        this.pickups.push(m);
-        this.onToast(T.missionRunOff, 'info');
-      }
+      if (this.job || !this.pickups.includes(m) || !this.run.over) return;
       if (!this.take(m)) {
         this.onToast(T.noDropOff, 'bad');
         return;
@@ -2562,7 +2562,6 @@ export class Game {
       if (there && !(this.job as Job | null)?.special) this.onToast(T.noRoadHome, 'info');
       },
       sp ? undefined : m.plan?.pay,
-      endsRun,
     );
   }
 
@@ -2732,11 +2731,18 @@ export class Game {
   /** The way to the drop-off, as a yellow line on the road ahead of you. */
   /** Where you're headed: the drop-off, or else the nearest package. */
   private goal(): Marker | null {
+    if (this.bell) {
+      // the colour of the ring they wait in: pink for friends, so that it is not taken for a home's green rings
+      const colour = this.bellColour();
+      if (this.bellMark?.for !== this.bell || this.bellMark.m.colour !== colour) this.bellMark = { for: this.bell, m: { at: this.bell, mesh: new Group(), colour } };
+      return this.bellMark.m;
+    }
     if (this.job) return this.job.to;
     if (this.find) return this.findStage === 'back' ? this.findDrop : this.findRing;
     // a way asked for (a home, the bank, a station): the little map shows it too, not the nearest package
-    // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead)
-    if (this.guide && !this.party) {
+    // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead). Not on a run of
+    // three: one mission at a time, and the run is it (a way asked for in the menu puts the run down first)
+    if (this.guide && !this.party && this.run.over) {
       if (this.guideMark?.for !== this.guide) {
         const at = this.world.proj.toLngLat(this.guide.x, this.guide.y);
         this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: RING.home } };
@@ -2763,7 +2769,7 @@ export class Game {
    * 2 December 2026: "the navigation still shows a different mission after accepting the tenants' task").
    */
   private aimed(): Marker[] {
-    const waits = !this.job && this.specialHere() && (this.run.over || this.missionInRun());
+    const waits = !this.job && this.specialHere() && this.run.over;
     const wanted = waits ? this.pickups.filter((m) => this.wanted(m)) : [];
     return wanted.length ? wanted : this.pickups;
   }
@@ -3346,9 +3352,10 @@ export class Game {
       // a door's ring: about a person wide, not a car's
       this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
     }
+    this.placeWaiting(pulse);
     // a home waits for a package from a station: those rings are green, the colour of homes (steady: the
     // arrow and the way no longer flash with them)
-    this.flash = this.specialHere() && (this.run.over || this.missionInRun()) && !this.job;
+    this.flash = this.specialHere() && this.run.over && !this.job;
     // the ring the arrow points to, chosen: it flashes white and is bigger, the others stay as they are (the
     // owner, 2 December 2026: "sometimes it's not quite clear which mission or side mission is selected")
     const chosen = this.job || this.find ? null : this.goal();
@@ -3374,6 +3381,32 @@ export class Game {
       const grow = sel ? 1.3 + 0.12 * Math.sin(this.clock * 7) : 1;
       m.mesh.scale.set(pulse * grow, 1, pulse * grow);
     }
+  }
+
+  /** The people waiting at a door: side by side in their ring, turned to the player, in the square being played. */
+  private placeWaiting(pulse: number): void {
+    const wt = this.waiting;
+    if (!wt) return;
+    const [x, y] = this.world.proj.toLocal(wt.at.lon, wt.at.lat);
+    const h = this.world.half;
+    wt.group.visible = Math.abs(x) < h && Math.abs(y) < h;
+    if (!wt.group.visible) return;
+    const g = this.world.groundY(x, y);
+    wt.group.position.set(x, g + 0.05, -y);
+    // a ring a little wider for each one waiting, about a person wide for one, never a car's
+    const n = wt.people.length;
+    const r = (0.42 + 0.14 * (n - 1)) * pulse;
+    wt.ring.scale.set(r, 1, r);
+    const [px, py] = this.pos();
+    const th = Math.atan2(py - y, px - x);
+    // they stand across the way they look, a little apart
+    const sx = -Math.sin(th);
+    const sy = Math.cos(th);
+    wt.people.forEach((f, i) => {
+      const off = (i - (n - 1) / 2) * 1.25;
+      f.position.set(sx * off, 0, -sy * off);
+      f.rotation.y = th;
+    });
   }
 
   // ------------------------------------------------------------------ the frame
@@ -3794,14 +3827,17 @@ export class Game {
   hud(): Hud {
     const [px, py] = this.pos();
     let target: Hud['target'] = null;
-    let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null = null;
-    if (this.job) {
+    let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string } | null = null;
+    if (this.bell) {
+      const [x, y] = this.world.proj.toLocal(this.bell.lon, this.bell.lat);
+      best = { x, y, d: Math.hypot(x - px, y - py), kind: 'bell', colour: this.bellColour() };
+    } else if (this.job) {
       const [x, y] = this.local(this.job.to);
       best = { x, y, d: Math.hypot(x - px, y - py), kind: 'drop', colour: DROP };
     } else if (this.find) {
       const t = this.findTarget();
       if (t) best = { x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), kind: t.drop ? 'drop' : 'guide', colour: t.drop ? DROP : RING.supply };
-    } else if (this.guide && !this.party) {
+    } else if (this.guide && !this.party && this.run.over) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
       for (const m of this.aimed()) {

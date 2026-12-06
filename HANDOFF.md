@@ -4,10 +4,25 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Roof colours from the satellite, for the places people play: the plan (6 December 2026, afternoon)
+
+- **The owner's way for the buildings data**, described on 6 December: read the houses' roofs once from a
+  satellite picture, per square of about 200 m, as the game's defaults; and only for places played more than
+  ten times, from a wishlist a job looks at daily. **The plan and the steps: `docs/roof-squares.md`.** Nothing
+  of it is built; the owner asked for the plan, not yet for step 1.
+- **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
+  CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
+  Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo
+  (`docs/roof-squares-rostock.png`).
+- **Today's wishlist:** 13 places with more than ten plays, 20 one-degree squares (listed in the plan).
+- **Also measured on the way:** Overture's release 2026-11-18.0 has 2,544,125,628 buildings, of them 8.1 %
+  with a height, 5.9 % a kind, 2.0 % floors, 0.4 % a roof shape, 0.1 % a roof colour (read from its files'
+  indexes only); a slim file of a square's houses would be 10 to 14 bytes a house.
+
 ## Old towns with red roofs, village houses two floors; Overture left out (6 December 2026)
 
 - **Decided by the owner (6 December):** Overture is left out: "leave it out, we do it differently". The owner's
-  own way for the buildings data is not described yet: ask before building anything on it.
+  own way is now described: see the section above and `docs/roof-squares.md`.
 - **Open, for the owner's word:** (1) a pull request for a preview of `a4551f8` (old towns and village heights);
   (2) whether village houses' rent doubles with the two floors (now it does) or stays as at 5 m. Nothing of
   this is merged or live.

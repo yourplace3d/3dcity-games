@@ -432,7 +432,7 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
-    if (covered || !this.host.game.run.over || this.onMission()) return;
+    if (covered || !this.host.game.run.over || this.onMission() || this.screenBusy()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();
@@ -844,6 +844,16 @@ export class StoryUi {
     const { game } = this.host;
     const j = game.job;
     return !!(game.empty || game.party || game.find || game.order || (j && (j.care || j.gem || j.special || j.order)));
+  }
+
+  /**
+   * Something else is being read: another line over the game, or a building's panel (the owner, 6 December 2026:
+   * chapter 9's line, a "flat renovated" line and a for-sale panel all at once). The story's next line waits.
+   */
+  private screenBusy(): boolean {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+    const panel = document.querySelector<HTMLElement>('#forsale');
+    return !!document.querySelector('#toasts > .toast') || (!!panel && !panel.hidden);
   }
 
   private line(head: string, text: string, again = false): void {

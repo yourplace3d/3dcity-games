@@ -184,7 +184,10 @@ try {
   assert.equal(gives.length, 1);
   await page.locator('#forsale > button.staff').first().click();
   await page.waitForFunction(() => document.querySelectorAll('#forsale > button.staff.route').length === 1);
-  const pick = await page.evaluate(() => document.querySelector('#forsale > button.staff.route').textContent);
+  const pick = await page.locator('#forsale > button.staff.route').first().textContent({ timeout: 10000 }).catch(async (e) => {
+    console.log(JSON.stringify(await page.evaluate(() => ({ title: document.querySelector('#forsale > b')?.textContent, buttons: [...document.querySelectorAll('#forsale button')].map((b) => b.className + ':' + b.textContent), picking: garage.picking }))));
+    throw e;
+  });
   console.log(`  ${pick}`);
   assert.match(pick, /^Line: .+ → .+ · .+ · \$\d+ a day$/);
   await shot('04-line', page.locator('#forsale'));

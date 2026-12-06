@@ -7,7 +7,6 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -28,7 +27,9 @@ import {
   WebGLRenderer,
 } from 'three';
 import { turnSigns } from './upright';
+import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
+import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind, type CarLook } from './cars';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
@@ -56,6 +57,9 @@ const TRAFFIC = 13;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
+/** how much room someone on foot takes (m): the player, and the people in the street */
+const ME_R = 0.4;
+const PERSON_R = 0.35;
 const MAX_HEAT = 4;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
@@ -90,7 +94,10 @@ interface Person {
   path: PathState | null;
   side: number;
   pace: number;
-  mesh: Group;
+  /** their slot in `Game.crowd` */
+  fig: number;
+  /** where they are in their step */
+  pose: Pose;
 }
 
 interface Marker {
@@ -205,7 +212,11 @@ export interface Hud {
   job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
+  /**
+   * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
+   * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
+   */
+  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -263,28 +274,13 @@ const RUN_STEPS: Array<[number, number, number]> = [
   [650, 1200, 9],
 ];
 
-const SHIRTS = ['#d9534f', '#3f7fbf', '#e8c547', '#5aa469', '#8e6bbf', '#e07b39', '#f2f2f2', '#3a3f47', '#4fb3bf', '#d87ca8'];
-const personBody = new CylinderGeometry(0.3, 0.26, 1.15, 10);
-const personHead = new SphereGeometry(0.24, 12, 8);
-const skin = new MeshStandardMaterial({ color: '#e8c9a8', roughness: 0.8 });
-
-function personMesh(colour: string, you = false): Group {
-  const g = new Group();
-  // people are drawn larger than life, so you can see them from the air
-  g.scale.setScalar(1.5);
-  const body = new Mesh(personBody, new MeshStandardMaterial({ color: colour, roughness: 0.8 }));
-  body.position.y = 0.6;
-  body.castShadow = true;
-  const head = new Mesh(personHead, skin);
-  head.position.y = 1.42;
-  head.castShadow = true;
-  g.add(body, head);
-  if (you) {
-    const ring = new Mesh(new RingGeometry(0.75, 1.05, 28), new MeshBasicMaterial({ color: '#ffd400', side: DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.4;
-    g.add(ring);
-  }
+/** you, on foot: a figure in yellow with a yellow ring round it */
+function playerMesh(): Group {
+  const g = figureGroup({ shirt: '#ffd400', trousers: '#2b3a55', skin: '#e6bd98', hair: '#4a3020' });
+  const ring = new Mesh(new RingGeometry(1.25, 1.75, 28), new MeshBasicMaterial({ color: '#ffd400', side: DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.6;
+  g.add(ring);
   return g;
 }
 
@@ -328,8 +324,10 @@ export class Game {
   world!: World;
   readonly cars: Car[] = [];
   readonly people: Person[] = [];
+  /** how the people in `people` are drawn: all at once */
+  private readonly crowd = new Crowd(PEOPLE + 24);
   /** you, on foot */
-  readonly me = { x: 0, y: 0, th: 0, vx: 0, vy: 0, hp: 100, mesh: personMesh('#ffd400', true) };
+  readonly me = { x: 0, y: 0, th: 0, vx: 0, vy: 0, hp: 100, mesh: playerMesh(), pose: { phase: 0, swing: 0 } as Pose };
   /** the car you are driving, or null on foot */
   car: Car | null = null;
   private money = 0;
@@ -381,6 +379,8 @@ export class Game {
   private blown: Car | null = null;
   private routeT = 0;
   private routePts: Pt[] | null = null;
+  /** where the goal stood that `routePts` leads to, to tell it from another goal the arrow shows */
+  private routeAt: Pt | null = null;
   /** the ring the way leads to (null: the drop-off), for its colour */
   private routeTo: Marker | null = null;
   private readonly routeLine = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), new MeshBasicMaterial({ color: DROP, transparent: true, opacity: 0.6, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
@@ -648,7 +648,7 @@ export class Game {
     this.sun.shadow.radius = 2;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.25;
-    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.routeLine, this.mineRing, this.ghost);
+    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.crowd.group, this.routeLine, this.mineRing, this.ghost);
     this.ghost.renderOrder = 20;
     this.ghost.visible = false;
     this.mineRing.rotation.x = -Math.PI / 2;
@@ -813,7 +813,8 @@ export class Game {
       this.world.dispose();
     }
     for (const c of this.cars.splice(0)) this.scene.remove(c.mesh);
-    for (const p of this.people.splice(0)) this.scene.remove(p.mesh);
+    this.people.splice(0);
+    this.crowd.clear();
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
     if (this.job) this.scene.remove(this.job.to.mesh);
     this.job = null;
@@ -1532,13 +1533,13 @@ export class Game {
     const side = line.kind === 'path' ? 0 : line.w / 2 + 1.4;
     const [x, y] = w.roads.lanePoint(p, side);
     if (!w.free(x, y, 0.4)) return;
-    const mesh = personMesh(pickOne(SHIRTS));
-    this.scene.add(mesh);
-    this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, mesh });
+    const fig = this.crowd.add(randomLook());
+    if (fig < 0) return;
+    this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, fig, pose: { phase: Math.random() * 6, swing: 0 } });
   }
 
   private dropPerson(i: number): void {
-    this.scene.remove(this.people[i].mesh);
+    this.crowd.remove(this.people[i].fig);
     this.people.splice(i, 1);
   }
 
@@ -1618,16 +1619,15 @@ export class Game {
           p.x += (dx / d) * speed * dt;
           p.y += (dy / d) * speed * dt;
           p.th = Math.atan2(dy, dx);
-        }
+          stepAlong(p.pose, speed * dt, speed);
+        } else stepAlong(p.pose, 0, 0);
       }
       w.solids.push(p, 0.35);
       if (w.water.at(p.x, p.y) && !net.onRoad(p.x, p.y)) {
         this.dropPerson(i);
         continue;
       }
-      p.mesh.position.set(p.x, w.groundY(p.x, p.y), -p.y);
-      p.mesh.rotation.set(0, p.th, p.state === 'down' ? Math.PI / 2 : 0);
-      if (p.state === 'down') p.mesh.position.y += 0.3;
+      this.crowd.place(p.fig, p.x, w.groundY(p.x, p.y), -p.y, p.th, p.pose, p.state === 'down');
     }
   }
 
@@ -1764,10 +1764,9 @@ export class Game {
     }
     if (c.driver !== 'none') {
       // the driver gets out and runs
-      const mesh = personMesh(c.driver === 'cop' ? '#1d3f8f' : pickOne(SHIRTS));
-      this.scene.add(mesh);
+      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook());
       const side = c.r + 1;
-      this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, mesh });
+      if (fig >= 0) this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, fig, pose: { phase: 0, swing: 0 } });
       this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? T.tookPolice : c.kind === 'bus' ? T.tookBus : T.tookCar);
     }
     c.driver = 'player';
@@ -1883,6 +1882,21 @@ export class Game {
     const y0 = me.y;
     me.x += (input.moveX * WALK_SPEED + me.vx) * dt;
     me.y += (input.moveY * WALK_SPEED + me.vy) * dt;
+    // other people are solid to someone on foot: you step round them, and they give a little way (a player
+    // on r/WebGames, 5 December 2026: "As pedestrian (i.e. not in a car), you can walk through other
+    // pedestrians"). Before the water's edge is looked at, so that nobody nudges you into a river.
+    for (const p of this.people) {
+      if (p.state === 'down') continue;
+      const dx = me.x - p.x;
+      const dy = me.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const gap = ME_R + PERSON_R - d;
+      if (gap <= 0 || d < 1e-6) continue;
+      me.x += (dx / d) * gap * 0.75;
+      me.y += (dy / d) * gap * 0.75;
+      p.x -= (dx / d) * gap * 0.25;
+      p.y -= (dy / d) * gap * 0.25;
+    }
     if (w.inWater(me.x, me.y) && !w.inWater(x0, y0)) {
       me.x = x0;
       me.y = y0;
@@ -1890,10 +1904,13 @@ export class Game {
     me.vx *= Math.exp(-5 * dt);
     me.vy *= Math.exp(-5 * dt);
     if (m > 0.05) me.th = Math.atan2(input.moveY, input.moveX);
-    w.solids.push(me, 0.4);
+    w.solids.push(me, ME_R);
     const edge = w.half - 4;
     me.x = clamp(me.x, -edge, edge);
     me.y = clamp(me.y, -edge, edge);
+    const moved = Math.hypot(me.x - x0, me.y - y0);
+    stepAlong(me.pose, moved, dt > 0 ? moved / dt : 0);
+    poseFigure(me.mesh, me.pose);
     me.hp = Math.min(100, me.hp + 1.5 * dt);
   }
 
@@ -2657,6 +2674,7 @@ export class Game {
     const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
+    this.routeAt = to && this.routePts ? this.local(to) : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
     if (!this.routeLine.visible || !r) return;
     this.routeLine.material.color.set(colour);
@@ -3689,8 +3707,21 @@ export class Game {
       }
     }
     if (best) {
-      const v = new Vector3(best.x, this.world.groundY(clamp(best.x, -this.world.half, this.world.half), clamp(best.y, -this.world.half, this.world.half)), -best.y).project(this.camera);
-      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour };
+      const h = this.world.half;
+      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.camera);
+      const v = ndc(best.x, best.y);
+      // in a car, where the way goes next: only a route to this same goal (it is worked out a moment apart)
+      let way: [number, number] | null = null;
+      const at = this.routeAt;
+      if (this.car && at && Math.hypot(at[0] - best.x, at[1] - best.y) < 25) {
+        const next = wayAhead(this.routePts, px, py, aheadOf(this.speed()));
+        if (next) {
+          const a = ndc(next[0], next[1]);
+          const me = ndc(px, py);
+          if (Math.hypot(a.x - me.x, a.y - me.y) > 1e-4) way = [a.x - me.x, a.y - me.y];
+        }
+      }
+      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour, way };
     }
     let hint = '';
     if (!this.car) {

@@ -35,7 +35,7 @@ export const en = {
   // ---------------------------------------------------------------- the page (index.html)
   pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
-  mapNote: '1.5 km across · north is up · the game waits',
+  mapNote: '1.5 km across · pinch to zoom · the game waits',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',
   mapNoteHomeNear: 'your home blinks · you are right beside it',
   keyYou: 'you',
@@ -271,6 +271,12 @@ export const en = {
   noHomes: 'No homes yet.',
   estateAria: (points: number, free: number) => `Real estate and trophies: ${points} home ${points === 1 ? 'point' : 'points'}${free ? `, you may buy ${free} ${free === 1 ? 'flat' : 'flats'} now` : ''}`,
   replaceGame: (name: string) => `Replace the game on this device with ${name}'s saved game? The game and scoreboard here would be lost.`,
+  /** the start screen, to a browser with no home: a game from before the move to mindmacher.com (`bringOver.ts`) */
+  bringLine: 'Played before 29 November? Your game is still at the old address.',
+  bringLink: 'Bring your game over',
+  bringAsk: 'Bring your earlier game over? It takes the place of the game in this browser.',
+  bringDone: 'Your earlier game is here again.',
+  bringNone: 'No earlier game was found in this browser.',
   /** the city buttons on the start screen, where the language names them otherwise */
   cityNames: {} as Record<string, string>,
 
@@ -505,6 +511,19 @@ export const en = {
   talkTenants: 'Talk to the tenants',
   tenantsGetOut: 'Get out and walk to your tenants’ door: the small green ring.',
   colourLater: 'The colour you choose goes on once it is renovated.',
+  // one owner per home (claims.ts, homesUi.ts)
+  sold: 'Sold',
+  soldText: (kind: 'house' | 'building' | 'flats', name: string | null, since: string) =>
+    `${kind === 'house' ? 'This house' : kind === 'building' ? 'This building' : 'Every flat here'} ${kind === 'flats' ? 'belongs to other players' : `belongs to ${name ?? 'another player'}`}${since ? ` since ${since}` : ''}. Homes here can be bought only once.`,
+  flatsTaken: (n: number, of: number) => `${n} of ${of} ${of === 1 ? 'flat is' : 'flats are'} owned by other players.`,
+  btnOthersFlat: (text: string) => `${text}: other players own flats here`,
+  btnChecking: (text: string) => `${text}: asking the realtor…`,
+  justSold: 'Just sold to another player. Another home nearby is still for sale.',
+  claimLimit: 'The realtor has done enough sales for you today. Try again tomorrow.',
+  realtorOffline: 'Can’t reach the realtor right now. Try again in a moment.',
+  homeLost: (what: string, paid: string) => `Another player bought it first: ${what}. You got your ${paid} back.`,
+  showMyName: 'Show my name on my homes',
+  showMyNameNote: (name: string) => `Other players then see “${name}” on your houses and buildings. Off: they see only your paint and a Sold sign.`,
   forSale: 'For sale',
   forSaleWorn: 'For sale, worn down',
   saleWorn: (floors: number, street: string, units: number, price: string, full: string | null) =>

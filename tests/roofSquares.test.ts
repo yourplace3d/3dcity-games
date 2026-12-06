@@ -255,12 +255,28 @@ describe('loading the roof squares', () => {
     expect(asked.filter((u) => u.includes('.bin'))).toHaveLength(1);
   });
 
+  it('reads the list from a server that does not call it JSON (the trailer kit sends it as bytes)', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = url.split('?')[0];
+      if (path === '/roofs/index.json') return new Response(index, { headers: { 'content-type': 'application/octet-stream' } });
+      if (path === '/roofs/54_12.bin') return new Response(new Blob([rostockFile() as Uint8Array<ArrayBuffer>]));
+      return new Response('', { status: 404 });
+    });
+    const { loadRoofSquares } = await import('../src/geo/roofSquares');
+    expect((await loadRoofSquares(ROSTOCK, 1500))?.houses(ROSTOCK.lon, ROSTOCK.lat)?.share).toBeCloseTo(0.6, 2);
+  });
+
   it('has none without a list, or with the page in its place (a dev server), or turned off', async () => {
     serve({ '/roofs/54_12.bin': rostockFile() });
     expect(await (await import('../src/geo/roofSquares')).loadRoofSquares(ROSTOCK, 1500)).toBeNull();
     vi.resetModules();
     serve({ '/roofs/index.json': new TextEncoder().encode('<!doctype html>') });
     expect(await (await import('../src/geo/roofSquares')).loadRoofSquares(ROSTOCK, 1500)).toBeNull();
+    vi.resetModules();
+    // the page, called a page: not even read
+    vi.stubGlobal('fetch', async () => new Response(index, { headers: { 'content-type': 'text/html' } }));
+    expect(await (await import('../src/geo/roofSquares')).loadRoofSquares(ROSTOCK, 1500)).toBeNull();
+    vi.unstubAllGlobals();
     vi.resetModules();
     serve({ '/roofs/index.json': index, '/roofs/54_12.bin': rostockFile() });
     vi.stubGlobal('location', { search: '?try=noroofsquares' });

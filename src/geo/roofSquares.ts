@@ -186,8 +186,9 @@ const files = new Map<string, Promise<RoofFile | null>>();
 async function readIndex(): Promise<RoofIndex | null> {
   try {
     const res = await freshFetch(`${folder()}index.json`);
-    // a dev server answers a missing file with the page itself
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
+    // a dev server answers a missing file with the page itself (which then fails to parse, whatever it is
+    // called). Not every server calls the list JSON: the trailer kit's sends it as bytes.
+    if (!res.ok || (res.headers.get('content-type') ?? '').includes('html')) return null;
     const got = (await res.json()) as RoofIndex;
     return got?.format === FORMAT && got.squares && typeof got.squares === 'object' ? got : null;
   } catch {

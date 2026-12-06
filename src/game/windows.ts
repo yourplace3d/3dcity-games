@@ -5,7 +5,8 @@
  * nothing of windows.
  *
  * Buildings differ. Each gets a pattern by its size and by a number worked out from where it
- * stands, so it looks the same on every visit:
+ * stands on the earth, so it looks the same on every visit and stays the same when the next square
+ * loads (the bays are counted from the building's own middle, not from the square's):
  * - small houses: few, squarish windows, often with a cross of glazing bars, sometimes shutters;
  * - houses of several floors: taller windows closer together, some with bars or shutters;
  * - tall or very large buildings: a tight grid, or bands of glass running round each floor.
@@ -15,29 +16,37 @@
  * are likelier in Britain, shutters and a rail below the window in France and around the
  * Mediterranean, a plain square grid in eastern Europe, wide windows in East Asia, and so on.
  *
- * A trial for now, switched on with `?try=windows` in the address and remembered by the browser
- * until `?try=nowindows`.
+ * On for everyone (it was a trial with `?try=windows` until December 2026). `?try=nowindows` in the
+ * address switches them off in that browser, remembered until `?try=windows`.
  */
 
 import { BufferAttribute, type BufferGeometry, type MeshStandardMaterial } from 'three';
+import { makeProjector } from '../geo/projection';
 
+/** '0': switched off in this browser; '1' (kept from the trial) or nothing: on */
 const KEPT = '3da-windows';
 
-/** Whether the trial is on in this browser. Reads the address once and remembers. */
+/** Whether windows are drawn in this browser. Reads the address once and remembers. */
 export function windowsOn(): boolean {
   try {
     const tries = (new URLSearchParams(location.search).get('try') ?? '').split(',');
     if (tries.includes('windows')) localStorage.setItem(KEPT, '1');
-    if (tries.includes('nowindows')) localStorage.removeItem(KEPT);
-    return localStorage.getItem(KEPT) === '1';
+    if (tries.includes('nowindows')) localStorage.setItem(KEPT, '0');
+    return localStorage.getItem(KEPT) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
-/** A number from 0 to 1 out of a spot and a salt, always the same for the same spot. */
-function hash(x: number, z: number, salt: number): number {
-  let h = (Math.imul(Math.round(x * 4), 0x9e3779b1) ^ Math.imul(Math.round(z * 4), 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0;
+/** how finely a building's place is told apart: 1e5 a degree, about a metre */
+const PER_DEG = 1e5;
+
+/**
+ * A number from 0 to 1 out of a place on the earth (whole steps of `PER_DEG`) and a salt, always the
+ * same for the same place, whichever square it is seen from.
+ */
+function hash(ix: number, iz: number, salt: number): number {
+  let h = (Math.imul(ix, 0x9e3779b1) ^ Math.imul(iz, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
@@ -118,10 +127,12 @@ function habitsAt(lat: number, lon: number): Array<{ habit: Habit; share: number
  * `aWinA` = bay width (m; 0 = no windows), floor height (m), left and right edge of the glass in a bay;
  * `aWinB` = bottom and top edge of the glass in a floor, the kind of bars, a number for small differences.
  * `sights` are spots (metres east and north of the middle) whose building stays bare.
- * `lat`, `lon`: where on the earth the square lies, for the habits of the region.
+ * `lat`, `lon`: the square's middle on the earth, for the habits of the region and for the place of
+ * each building, which picks its pattern.
  */
 export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number; y: number }>, lat = 0, lon = 0): void {
   const habits = habitsAt(lat, lon);
+  const proj = makeProjector({ lat, lon });
   /** The habit a building follows: one of the region's, picked by the building's own number. */
   const habitFor = (r: number): Habit | null => {
     let upTo = 0;
@@ -164,10 +175,15 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
       to++;
     }
     const ground = (x1 - x0) * (z1 - z0);
-    const r1 = hash(fx, fz, 1);
-    const r2 = hash(fx, fz, 2);
-    const r3 = hash(fx, fz, 3);
-    const habit = habitFor(hash(fx, fz, 4));
+    // the middle of the footprint on the earth (scene z runs south): the same building, whichever
+    // square drew it, gets the same numbers
+    const at = proj.toLngLat(fx, -fz);
+    const ix = Math.round(at.lon * PER_DEG);
+    const iz = Math.round(at.lat * PER_DEG);
+    const r1 = hash(ix, iz, 1);
+    const r2 = hash(ix, iz, 2);
+    const r3 = hash(ix, iz, 3);
+    const habit = habitFor(hash(ix, iz, 4));
     // scene z runs south: a sight's north is -z
     const bare = sights.some((s) => s.x > x0 - 10 && s.x < x1 + 10 && -s.y > z0 - 10 && -s.y < z1 + 10);
     let A: [number, number, number, number];
@@ -218,24 +234,27 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
 /** Add windows and doors to the buildings' material, on top of what it already does. */
 export function addWindows(mat: MeshStandardMaterial): void {
   const before = mat.onBeforeCompile;
-  mat.customProgramCacheKey = () => 'bldg-ao-windows-3';
+  mat.customProgramCacheKey = () => 'bldg-ao-windows-4';
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aWinA;\nattribute vec4 aWinB;\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec3 vWinPos;\nvarying vec3 vWinNrm;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aWinA;\nattribute vec4 aWinB;\nattribute vec2 aFoot;\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;')
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvWinA = aWinA;\nvWinB = aWinB;\nvWinPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWinNrm = normalize(mat3(modelMatrix) * objectNormal);',
+        // where the point lies from the middle of its building's footprint: the bays are counted from
+        // there, so they stay put when the next square (with its own middle) loads
+        '#include <begin_vertex>\nvWinA = aWinA;\nvWinB = aWinB;\nvWinRel = (modelMatrix * vec4(transformed.x - aFoot.x, 0.0, transformed.z - aFoot.y, 0.0)).xz;\nvWinNrm = normalize(mat3(modelMatrix) * objectNormal);',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec3 vWinPos;\nvarying vec3 vWinNrm;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5) {
-  // along the wall and up it, counted in bays and floors
+  // along the wall and up it, counted in bays and floors; along the wall from the building's middle,
+  // half a bay on, so that a bay (and on the ground floor a door) sits in the middle of a front
   vec2 along = normalize(vec2(-vWinNrm.z, vWinNrm.x));
-  float u = dot(vWinPos.xz, along) / vWinA.x;
+  float u = dot(vWinRel, along) / vWinA.x + 0.5;
   float v = vHag / vWinA.y;
   float fu = fract(u);
   float fv = fract(v);

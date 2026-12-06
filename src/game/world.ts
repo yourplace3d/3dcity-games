@@ -22,7 +22,7 @@ import { deckMesh, takeDecks } from './docks';
 import { bridgeMesh, levelUnderWater, onBridgeDeck, waterBodies, waterMesh, waterTest } from './river';
 import type { AreaFeature } from '../geo/osm';
 import { sightsIn, type Sight } from '../landmarks';
-import { LOW_PLACE, localColours } from './localColours';
+import { LOW_PLACE, localColours, tiledRoofs } from './localColours';
 import { localHeights } from './localHeights';
 import { calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
@@ -435,7 +435,13 @@ export class World {
     }
     await breathe();
     // a building with no recorded height takes its neighbours', before tall ones are squashed
-    const heightCounts = localHeights(data.buildings, data.heights, makeProjector(centre));
+    // a place of low houses where roofs are tiled: a village's houses have two floors and red roofs
+    const lowPlace = (tile: string) => (data.tallShare.get(tile) ?? 1) < LOW_PLACE;
+    const squareProj = makeProjector(centre);
+    const heightCounts = localHeights(data.buildings, data.heights, squareProj, (tile, e, n) => {
+      const ll = squareProj.toLngLat(e, n);
+      return lowPlace(tile) && tiledRoofs(ll.lat, ll.lon);
+    });
     const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
     calmGround(grid, buildings, data.features.sea);
@@ -472,7 +478,7 @@ export class World {
     // parks, gardens and water with sharp edges, not stretched soft
     if (!softGroundWanted()) sharpenGround(model.terrain.surface.material, texturePx);
     await breathe();
-    // a trial: windows and doors on the walls
+    // windows and doors on the walls (`?try=nowindows` leaves them out in that browser)
     if (windowsOn()) {
       // a building at a well-known sight stays bare
       const famous = sightsIn(makeProjector(centre), AREA_SIZE_M / 2);
@@ -486,7 +492,7 @@ export class World {
     // sports grounds too: turf with sharp edges and white lines
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
-    const colours = localColours(data.colours, makeProjector(centre), (tile) => (data.tallShare.get(tile) ?? 1) < LOW_PLACE);
+    const colours = localColours(data.colours, makeProjector(centre), lowPlace);
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
     // number, and its outline as a whole; a guess is made for the whole building, from its own tile.
     // A low house where roofs are tiled gets a red one (`LocalColours.house`).

@@ -9,6 +9,10 @@
  *
  * Until the server has these functions, the game finds them missing and buys homes as before, each player
  * in their own copy of the world. A preview reads the homes of others but claims nothing.
+ *
+ * A building is its map number and its place (`docs/supabase/home_claims_positions.sql`, 6 December 2026): the
+ * map gives one number to a group of buildings (133 around Times Square share one), so a claim is put on the
+ * nearest building with its number, as a home is (`homesIn`). Before, one claim took the whole group.
  */
 
 import { call, CallError, newCode, savedName } from './cloud';
@@ -19,7 +23,7 @@ const OWNER = '3da-owner';
 /** '1': the player chose to show their name on their homes */
 export const SHOW_NAME = '3da-owner-show';
 
-/** Another player's claim on a building, as `homes_taken` answers. */
+/** Another player's claims on a building, as the game puts them together (`claimsIn`). */
 export interface Taken {
   /** 'house' or 'building': one player has it all; 'flats': some flats are taken */
   kind: 'house' | 'building' | 'flats';
@@ -31,6 +35,26 @@ export interface Taken {
   name: string | null;
   /** when it was bought (ms) */
   since: number;
+}
+
+/** Another player's claim, as `homes_taken_at` answers it: one a claim, with the place of its building. */
+export interface Claim {
+  /** the map's number for the building */
+  building: string;
+  kind: 'flat' | 'house' | 'building';
+  lat: number;
+  lon: number;
+  colour: string | null;
+  name: string | null;
+  /** when it was bought (ms) */
+  since: number;
+}
+
+/** A home of the player's that someone else bought first: its map number and its place. */
+export interface Lost {
+  id: string;
+  lat: number;
+  lon: number;
 }
 
 /** 'unknown' until the server has answered once; 'off': it has no claims yet (the functions are missing). */
@@ -76,24 +100,78 @@ export const claimsOn = (): boolean => state === 'on';
 export const showsName = (): boolean => store.get(SHOW_NAME) === '1';
 
 /**
- * The homes of other players in a box of the map, by the map's number for the building. Null when the
- * server can't be reached or has no claims.
+ * The claims of other players in a box of the map, each with its building's place. Null when the server can't
+ * be reached or has no claims (nor the reading by place: no grey signs then rather than wrong ones).
  */
-export async function takenNear(s: number, w: number, n: number, e: number): Promise<Map<string, Taken> | null> {
+export async function takenNear(s: number, w: number, n: number, e: number): Promise<Claim[] | null> {
   if (state === 'off') return null;
-  type Row = { building: string; kind: Taken['kind']; others: number; colour: string | null; name: string | null; since: string };
+  type Row = { building: string; kind: Claim['kind']; lat: number; lon: number; colour: string | null; name: string | null; since: string };
   try {
-    const rows = await call<Row[]>('homes_taken', { code: owner(false) ?? '', s, w, n, e }, false, 8000);
+    const rows = await call<Row[]>('homes_taken_at', { code: owner(false) ?? '', s, w, n, e }, false, 8000);
     state = 'on';
-    const out = new Map<string, Taken>();
-    for (const r of rows ?? []) {
-      out.set(r.building, { kind: r.kind, others: r.others, colour: r.colour, name: r.name, since: Date.parse(r.since) || 0 });
-    }
-    return out;
-  } catch (err) {
-    if (missing(err)) state = 'off';
+    return (rows ?? [])
+      .filter((r) => typeof r.building === 'string' && Number.isFinite(r.lat) && Number.isFinite(r.lon) && ['flat', 'house', 'building'].includes(r.kind))
+      .map((r) => ({ building: r.building, kind: r.kind, lat: r.lat, lon: r.lon, colour: r.colour ?? null, name: r.name ?? null, since: Date.parse(r.since) || 0 }));
+  } catch {
     return null;
   }
+}
+
+/**
+ * Which building each claim is on, in a square: the nearest building with the claim's map number within
+ * 30 m, or failing that (the map has redrawn it under a new number) the nearest within 4 m of its place, as
+ * a home is found (`homesIn`). Several claims on one building are its flats held by others; a house or a
+ * whole building is one player's.
+ */
+export function claimsIn<L extends { id: string; x: number; y: number }>(claims: Claim[], lots: L[], toLocal: (lon: number, lat: number) => [number, number]): Map<L, Taken> {
+  const byId = new Map<string, L[]>();
+  for (const l of lots) {
+    if (!l.id) continue;
+    const list = byId.get(l.id);
+    if (list) list.push(l);
+    else byId.set(l.id, [l]);
+  }
+  const out = new Map<L, Taken>();
+  for (const c of claims) {
+    const [cx, cy] = toLocal(c.lon, c.lat);
+    let lot: L | null = null;
+    let best = 30;
+    for (const l of byId.get(c.building) ?? []) {
+      const d = Math.hypot(l.x - cx, l.y - cy);
+      if (d < best) {
+        lot = l;
+        best = d;
+      }
+    }
+    if (!lot) {
+      best = 4;
+      for (const l of lots) {
+        const d = Math.hypot(l.x - cx, l.y - cy);
+        if (d < best) {
+          lot = l;
+          best = d;
+        }
+      }
+    }
+    if (!lot) continue;
+    const t = out.get(lot);
+    const whole = c.kind !== 'flat';
+    if (!t) {
+      out.set(lot, { kind: c.kind === 'flat' ? 'flats' : c.kind, others: 1, colour: whole ? c.colour : null, name: whole ? c.name : null, since: c.since });
+      continue;
+    }
+    t.others++;
+    t.since = Math.min(t.since, c.since);
+    // a whole building goes before a house, and either before flats
+    if (whole && (t.kind === 'flats' || c.kind === 'building')) Object.assign(t, { kind: c.kind, colour: c.colour, name: c.name });
+  }
+  return out;
+}
+
+/** Metres between two places a few metres apart. */
+export function metresApart(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const k = 111195;
+  return Math.hypot((lat1 - lat2) * k, (lon1 - lon2) * k * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180));
 }
 
 /**
@@ -119,11 +197,12 @@ export async function claim(building: string, kind: Home['kind'], units: number,
 }
 
 /**
- * Send the player's homes as the game has them, with the name switch. Answers the map numbers of homes
- * lost to someone who bought them first, [] when none, and null when nothing was sent (no server, no
- * homes and no owner code yet, a preview).
+ * Send the player's homes as the game has them, with the name switch. Answers the homes lost to someone who
+ * bought them first, each by its number and place, [] when none, and null when nothing was sent (no server,
+ * no homes and no owner code yet, a preview). A home is never let go by its number alone: the number may be
+ * that of many buildings.
  */
-export async function sync(homes: Home[]): Promise<string[] | null> {
+export async function sync(homes: Home[]): Promise<Lost[] | null> {
   if (state === 'off' || isPreview()) return null;
   const mine = homes.filter((h) => h.id !== '');
   const code = owner(mine.length > 0);
@@ -131,9 +210,14 @@ export async function sync(homes: Home[]): Promise<string[] | null> {
   // a home does not keep the flats in its building: a flat is sent as one of many, so it never counts as one too many
   const list = mine.slice(0, 2000).map((h) => ({ b: h.id, k: h.kind, u: h.kind === 'flat' ? 400 : 1, la: h.lat, lo: h.lon, c: h.colour ?? null, t: h.at }));
   try {
-    const lost = await call<string[]>('homes_sync', { code, name: savedName(), show: showsName(), homes: list }, false, 15000);
+    const lost = await call<unknown[]>('homes_sync', { code, name: savedName(), show: showsName(), homes: list }, false, 15000);
     state = 'on';
-    return Array.isArray(lost) ? lost.filter((b) => typeof b === 'string') : [];
+    const out: Lost[] = [];
+    for (const l of Array.isArray(lost) ? lost : []) {
+      const o = l as { b?: unknown; la?: unknown; lo?: unknown };
+      if (o && typeof o === 'object' && typeof o.b === 'string' && typeof o.la === 'number' && typeof o.lo === 'number') out.push({ id: o.b, lat: o.la, lon: o.lo });
+    }
+    return out;
   } catch (err) {
     if (missing(err)) state = 'off';
     return null;

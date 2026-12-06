@@ -5,6 +5,10 @@
 //    player has a flat says so, sells a flat only after the server says yes, and not the whole building; a
 //    home from before the start that another player bought first is taken back and paid for; the name
 //    switch sends the name. (The stand-in map has only blocks of flats, no houses.)
+// 3. A building is its number and its place (home_claims_positions.sql, 6 December 2026): the stand-in map's
+//    numbers repeat from tile to tile, as the real map gives one number to groups of buildings. Another building
+//    under the number of one sold stays for sale, with no grey sign; the grey sign is above the building only,
+//    not on the maps; a home lost to someone who bought first goes, and another home under its number stays.
 // Needs Playwright (see tools/ui-test.mjs) and a Postgres the test may write to:
 //   PGHOST=/tmp/pgd PGPORT=5544 PGUSER=pg PGDATABASE=postgres node tools/claims-test.mjs
 // The database's public schema is dropped and made again.
@@ -22,13 +26,14 @@ const fresh = () => {
   sql(`create function public.code_hash(code text) returns text language sql immutable set search_path = '' as $f$
     select case when code ~ '^[A-Za-z0-9]{32,64}$' then encode(sha256(convert_to(code, 'utf8')), 'hex') end; $f$;`);
   execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', '-f', new URL('../docs/supabase/home_claims.sql', import.meta.url).pathname]);
+  execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', '-f', new URL('../docs/supabase/home_claims_positions.sql', import.meta.url).pathname]);
   // switched on an hour ago: homes bought before that are from before the start
   sql(`update public.home_claims_start set at = now() - interval '1 hour'`);
 };
 /** a call of the game's, answered by the local database */
 const answer = (fn, args) => {
   const named = Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}${k === 'homes' ? '::jsonb' : ''}`).join(', ');
-  if (fn === 'homes_taken') return JSON.parse(sql(`select coalesce(json_agg(x), '[]') from public.homes_taken(${named}) x`));
+  if (fn === 'homes_taken' || fn === 'homes_taken_at') return JSON.parse(sql(`select coalesce(json_agg(x), '[]') from public.${fn}(${named}) x`));
   return JSON.parse(sql(`select to_json(public.${fn}(${named}))`));
 };
 
@@ -47,7 +52,7 @@ try {
   // never the live service: claims go to the local database, or are missing; the save is offline
   await page.route('**/*.supabase.co/**', async (route) => {
     const fn = new URL(route.request().url()).pathname.split('/').pop();
-    if (!['homes_taken', 'home_claim', 'homes_sync'].includes(fn)) return route.fulfill({ status: 503, json: { message: 'Offline for this test' } });
+    if (!['homes_taken', 'homes_taken_at', 'home_claim', 'homes_sync'].includes(fn)) return route.fulfill({ status: 503, json: { message: 'Offline for this test' } });
     calls.push(fn);
     if (mode === 'missing') return route.fulfill({ status: 404, json: { code: 'PGRST202', message: `Could not find the function public.${fn}` } });
     try {
@@ -100,6 +105,16 @@ try {
         .slice(0, 4)
         .map(({ l, i }) => ({ i, id: l.id, units: l.units, price: l.price, ...w.proj.toLngLat(l.x, l.y) }));
     });
+  /** another building under the same number, at least 60 m away (the stand-in map repeats its numbers) */
+  const twinOf = (i) =>
+    page.evaluate((i) => {
+      const w = game.world;
+      const l = w.lots[i];
+      const j = w.lots.findIndex((m, k) => k !== i && m.id === l.id && m.kind === l.kind && Math.hypot(m.x - l.x, m.y - l.y) > 60);
+      if (j < 0) return null;
+      const m = w.lots[j];
+      return { i: j, id: m.id, units: m.units, ...w.proj.toLngLat(m.x, m.y) };
+    }, i);
   const buyAt = (i, what) => page.evaluate(([i, what]) => homes.buy(game.world.lots[i], what), [i, what]);
   const owns = (id) => page.evaluate((id) => homes.homes.homes.some((h) => h.id === id), id);
   /** stop beside the lot: the panel's text and buttons */
@@ -149,13 +164,13 @@ try {
   console.log('   C, bought first by another player before the start: taken back. Said:', said.match(/Another player bought it first[^|]*/)?.[0]);
   await page.waitForFunction(() => homes.taken.size > 0, null, { timeout: 30000 });
   const sold = await panelAt(a.i);
-  await page.screenshot({ path: '/tmp/claims-sold.png' });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claims-sold.png` });
   assert.match(sold.text, /Sold/);
   assert.match(sold.text, /Mia/);
   assert.equal(sold.buttons.filter((x) => /Buy/.test(x.text)).length, 0, 'no buy button on a sold building');
   console.log('   A:', sold.text.replace(/\n/g, ' / '));
   const part = await panelAt(b.i);
-  await page.screenshot({ path: '/tmp/claims-partly.png' });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claims-partly.png` });
   assert.match(part.text, new RegExp(`1 of ${b.units} flats are owned by other players`));
   const all = part.buttons.find((x) => /Buy all/.test(x.text));
   assert.ok(all?.disabled && /other players own flats here/.test(all.text), JSON.stringify(part.buttons));
@@ -176,11 +191,69 @@ try {
   await page.click('#tab-estate');
   await page.waitForSelector('#estate-name:not([hidden])');
   await page.locator('#estate-name').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: '/tmp/claims-estate.png' });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claims-estate.png` });
   await page.check('#estate-name-on');
   await page.waitForTimeout(4500);
   assert.equal(sql(`select count(*) from public.home_owners where name = 'Tester'`), '1');
   console.log('   the name switch sends the name');
+
+  console.log('3. A building is its number and its place');
+  fresh();
+  calls.length = 0;
+  await load(seed(filler));
+  const [d] = await blocks();
+  // two more blocks of flats at least 60 m from D: the stand-in map repeats a number only from tile to tile, wider
+  // than a square, so here they are given D's number, as the real map gives one number to a group of buildings
+  const far = await page.evaluate((di) => {
+    const w = game.world;
+    const a = w.lots[di];
+    return w.lots
+      .map((l, i) => ({ l, i }))
+      .filter(({ l, i }) => i !== di && l.kind === 'flats' && !homes.owned.has(l) && Math.hypot(l.x - a.x, l.y - a.y) > 60)
+      .sort((p, q) => Math.hypot(p.l.x - a.x, p.l.y - a.y) - Math.hypot(q.l.x - a.x, q.l.y - a.y))
+      .slice(0, 2)
+      .map(({ l, i }) => ({ i, units: l.units, ...w.proj.toLngLat(l.x, l.y) }));
+  }, d.i);
+  assert.equal(far.length, 2, 'two more blocks of flats');
+  const [twin, third] = far;
+  // another player owns the whole of D, from before the start; this player had a flat in D (bought later, before
+  // the start: lost to them) and a flat in the twin, under D's number
+  answer('homes_sync', { code: other, name: '', show: false, homes: [{ b: d.id, k: 'building', u: d.units, la: d.lat, lo: d.lon, c: null, t: Date.now() - 30 * 86400000 }] });
+  const inD = { id: d.id, lat: d.lat, lon: d.lon, kind: 'flat', paid: 2222, rent: 222, street: '', place: 'Here', at: Date.now() - 5 * 86400000 };
+  const inTwin = { id: d.id, lat: twin.lat, lon: twin.lon, kind: 'flat', paid: 3333, rent: 333, street: '', place: 'Here', at: Date.now() - 5 * 86400000 };
+  await load(seed([...filler, inD, inTwin]));
+  // each home known by what it cost (a save keeps places to 5 decimals, so not by an exact place)
+  await page.waitForFunction(() => !homes.homes.homes.some((h) => h.paid === 2222), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const kept = await page.evaluate(() => homes.homes.homes.some((h) => h.paid === 3333));
+  assert.ok(kept, 'the flat in the twin, under the same number, stays');
+  assert.equal(sql(`select count(*) from public.home_claims where building = '${d.id}'`), '2', 'the other player\'s building and this player\'s flat in the twin');
+  console.log('   the flat in D, lost to the one who bought first, went; the flat in its twin under the same number stayed');
+  // the twin and a third block carry D's number, as on the real map; the claims are read again
+  await page.evaluate(async ([ti, ki, id]) => {
+    game.world.lots[ti].id = id;
+    game.world.lots[ki].id = id;
+    await homes.loadTaken(game.world);
+  }, [twin.i, third.i, d.id]);
+  await page.waitForFunction(() => homes.taken.size > 0, null, { timeout: 30000 });
+  const marks = await page.evaluate(([di, ki]) => {
+    const w = game.world;
+    const at = w.lots[di];
+    return { d: homes.soldOut(at), third: homes.taken.has(w.lots[ki]), grey: homes.takenMarks.length, onMapsAtD: w.marks.filter((m) => Math.hypot(m.x - at.x, m.y - at.y) < 1).length, sameNumber: w.lots.filter((l) => l.id === at.id).length };
+  }, [d.i, third.i]);
+  console.log('  ', JSON.stringify(marks));
+  assert.equal(marks.sameNumber >= 3, true, 'three buildings under one number');
+  assert.equal(marks.d, true, 'D is sold');
+  assert.equal(marks.third, false, 'a third building under its number is not taken');
+  assert.equal(marks.grey, 1, 'one grey sign, above D');
+  // the grey sign is above the building only: nothing on the maps where D stands
+  assert.equal(marks.onMapsAtD, 0, 'no grey sign on the maps');
+  const panel = await panelAt(third.i);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claims-same-number.png` });
+  assert.ok(!/Sold/.test(panel.text) && panel.buttons.some((x) => /Buy/.test(x.text) && !x.disabled), JSON.stringify(panel));
+  console.log('   a third building under the same number is for sale:', panel.text.split('\n')[0]);
+  // and the server sells a flat there
+  assert.equal(answer('home_claim', { code: 't'.repeat(40), building: d.id, kind: 'flat', units: third.units, lat: third.lat, lon: third.lon }), 'ok');
   assert.deepEqual(errors, []);
   console.log('All good.');
 } finally {

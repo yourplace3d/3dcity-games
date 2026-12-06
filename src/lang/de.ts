@@ -93,6 +93,7 @@ export const de: Texts = {
   keyPolice: 'Polizei',
   keyBank: 'Bank, in deiner Heimatstadt',
   keyGarage: 'Garage',
+  keyMyHome: 'dein Zuhause',
   keyInvented: 'gestrichelt: nicht auf der Karte',
   lineOn: 'Linie auf der Straße: an',
   lineOff: 'Linie auf der Straße: aus',

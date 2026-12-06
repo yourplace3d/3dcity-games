@@ -65,6 +65,8 @@ export const en = {
   keyPolice: 'police',
   keyBank: 'bank, in your home town',
   keyGarage: 'garage',
+  /** the yellow house sign on the maps and roofs */
+  keyMyHome: 'your home',
   keyInvented: 'dashed ring: not on the map',
   lineOn: 'Line on the road: on',
   lineOff: 'Line on the road: off',

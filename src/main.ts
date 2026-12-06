@@ -2113,7 +2113,9 @@ if (baked) {
   });
 }
 // the map's key shows the same symbols the map does
-for (const el of document.querySelectorAll<HTMLElement>('#bigmap-key .ico, #openjobs .ico')) el.style.backgroundImage = `url(${serviceIcon(el.dataset.kind as ServiceKind, !!el.dataset.invented).toDataURL()})`;
+// the maps' key: the stations' signs, and the yellow house of the player's homes (the owner, 6 December 2026: "Are these
+// homes all owned?", of signs the key did not explain)
+for (const el of document.querySelectorAll<HTMLElement>('#bigmap-key .ico, #openjobs .ico')) el.style.backgroundImage = `url(${(el.dataset.kind === 'home' ? homeIcon() : serviceIcon(el.dataset.kind as ServiceKind, !!el.dataset.invented)).toDataURL()})`;
 // ------------------------------------------------------------------ pause, and what to play
 
 type MenuTab = 'game' | 'story' | 'estate' | 'trophies';

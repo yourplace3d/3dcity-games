@@ -65,7 +65,11 @@ what's going on. Important that we tie the arrow to it from the moment the remin
   down first (`leaveRun` in `src/main.ts`, given to `StoryUi` and `HomesUi`; a line, `T.runLeft`, says so);
   under the bell, who rang (`T.bellWho`), not how far; the friends ring only at a home with nothing open
   (`HomesUi.eventNote`); and `DoorbellUi.holds()` (a ring about to sound, 45 s of play after it, and from the
-  tap until they are met) keeps `StoryUi.tick` and the homes' events quiet. **A choice made here:** a ring
+  tap until they are met) keeps `StoryUi.tick` and the homes' events quiet. Replayed again, after the run came
+  the chapter's line ("At the pump they need your help"), the open jobs' note (orange, red or blue) and the
+  arrow to the renovation's green ring at once (`052ab28`): `StoryUi.homeLeads()` (a home here waits for a
+  station's package that is not the open chapter's own, as `offerFind` already had it) keeps the story quiet,
+  and `closeBoard` does not show the note then. **A choice made here:** a ring
   left untapped holds the rest for 45 s only, not until they are met: a dispute's tenants can wait for days,
   and the story would have stopped with them. A tap still puts down whatever began since.
 - **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with

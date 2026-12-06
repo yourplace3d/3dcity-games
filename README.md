@@ -17,7 +17,9 @@ the streets, buildings, water and hills come from the same map squares as
   6 December they had rings on a run too, and taking one ended the run). A way asked for in the menu meanwhile
   (a chapter of the story, a home in Real estate, the bank, a station from a message) puts the run down first,
   and a line says so; a way that comes by itself waits for the run's end. While someone at your door has your
-  attention (the doorbell, below), the story and the homes announce nothing new.
+  attention (the doorbell, below), the story and the homes announce nothing new. While a home here waits for a
+  station's package (its green rings have the arrow) that is not the open chapter's own step, the story says
+  nothing new and the open jobs' note after a run is not shown: the chapter's line comes once the package is in.
 - **A story in ten chapters** (chapters 9, A stolen car, and 10, Your own garage, added 3 December 2026: the pump's scene and the garage, as chapters; and since then each chapter opens as soon as the one before is done, on any day, so the story plays through in one sitting. Only rent, the daily home point and the scenes that come round again stay tied to days. Below, where it says "one new chapter on each new day", that is no longer so.) Before that, **a story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
   has in order: Arrival, Making rent, A roof over your head (the worn-down flat), Safe money (the bank), The
   regulars (a job at each kind of station), Housewarming (a party), The whole building, and Landlord (the

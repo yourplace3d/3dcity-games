@@ -381,7 +381,7 @@ export class World {
   readonly marks: Array<{ x: number; y: number; icon: HTMLCanvasElement }> = [];
 
   /** For add-ons: a symbol flat on the roof at a spot (on the ground where there is none), and on the maps. */
-  mark(icon: HTMLCanvasElement, x: number, y: number): { remove: () => void } {
+  mark(icon: HTMLCanvasElement, x: number, y: number, onMaps = true): { remove: () => void } {
     let mat = markMats.get(icon);
     if (!mat) {
       const map = upright(new CanvasTexture(icon));
@@ -393,7 +393,9 @@ export class World {
     m.position.set(x, this.groundY(x, y) + riseUnder((gx, gy) => this.groundY(gx, gy), x, y, SIGN_R) + this.solids.tallestNear(x, y, 5) + 0.8, -y);
     const entry = { x, y, icon };
     this.signs.add(m);
-    this.marks.push(entry);
+    // `onMaps` false: over the roof only, not on the little and big maps (other players' homes, which can be
+    // hundreds in a busy town and bury what the maps are for)
+    if (onMaps) this.marks.push(entry);
     return {
       remove: () => {
         this.signs.remove(m);

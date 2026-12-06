@@ -43,8 +43,12 @@ export const SPOTS = 3;
 export const CITY_KM = 25;
 /** what a garage costs (the owner, 29 November: "I'd say 5000") */
 export const GARAGE_PRICE = 5000;
-/** the day's fee for each car kept (the owner: "per day like 100") */
-export const FEE = 100;
+/**
+ * the day's fee for each car kept: none for now (the owner, 3 December 2026: "100$ per car take it out for
+ * now", with drivers' wages in the game). It was $100 ("per day like 100"); the rules for a fee stay, so
+ * setting it again brings it back, and the texts leave it out while it is 0.
+ */
+export const FEE = 0;
 /** the most garages owned, and cars kept, in all: far more cities than anyone plays */
 const OWNED_MAX = 100;
 const CARS_MAX = OWNED_MAX * SPOTS;
@@ -236,12 +240,14 @@ export function park(g: Garage, make: Make, lat: number, lon: number, now: numbe
 /**
  * The fee a garage is owed for today: `FEE` for each car kept there since before today, once for a day the
  * player is in its city. Nothing where today's is paid, nothing for a car parked today, and nothing for
- * days away: like rent, it is counted by the days one comes back.
+ * days away: like rent, it is counted by the days one comes back. `working`: a car out on a route with a
+ * driver, which costs nothing. `fee`: for each car, `FEE` unless given (none for now).
  */
-export function feeDue(g: Garage, own: Own, now: number): number {
+export function feeDue(g: Garage, own: Own, now: number, working: (id: number) => boolean = () => false, fee = FEE): number {
   const today = dayOf(now);
   if (own.paid === today) return 0;
-  return carsOf(g, own).filter((c) => dayOf(c.at) !== today).length * FEE;
+  // a car out on a route with a driver costs no fee (`staff.ts`; the owner, 3 December 2026)
+  return carsOf(g, own).filter((c) => dayOf(c.at) !== today && !working(c.id)).length * fee;
 }
 
 /** Today's fee is paid at a garage: its cars can be taken out again. */

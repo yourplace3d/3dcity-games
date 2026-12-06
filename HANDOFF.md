@@ -464,6 +464,77 @@ session is unmerged or waiting in a pull request but this note.
   12 m/s are guesses. The German is this session's.
 - **Open, for the owner:** jobs of their own for the cars (ideas in section 24); the delivery's pay of
   $215/$245/$275; how fast the racer may be (the map loads 400 m ahead at most, enough to 50 m/s).
+## The depot and its orders board, vans only (6 December 2026)
+
+Adam's go of 6 December 2026: "Build the depot as you recommended but keep in mind that it could get the stock
+added later". The plan is the section "Next: from drivers to a transport company" of the Claude Doc "Plan: hired
+drivers and house staff" (with his answers: one driver per home, a depot is one of your homes, vans first and
+bigger vehicles slowly, no money while the game is closed, stock later).
+
+- `src/game/depot.ts` (rules, `3da-depot`): one depot, a home of the player's by `homeKey`, level 1. Up to 4
+  orders a day (`ORDERS_DAY`) between two businesses of different kinds (the places `cargo.ts` reads), 0.3 to
+  1.2 km apart, the same board for the same day; pay $60 + $160 a km in tens, never above `JOB_MAX`. Each order
+  has `flow` ('in' from a supplier, 'out' otherwise), kept for the stock that is planned and not built.
+- `src/depotUi.ts`: in the panel of a home in the home town (`HomesHost.depot`), "Make this your depot"; at the
+  depot, today's orders as orange buttons, "Drive it" starts `Game.startOrder` (an `OrderRun`: orange ring at the
+  first business, then the yellow drop-off on a supply clock; pays its own pay plus time left, like any job).
+  "Call the order off" ends it.
+- A delivered order carries `order` on the `delivered` event; the garage keeps it as a route with `line`
+  (`staff.ts`), which only a van can work (`fits`). The garage's route buttons say "Line: Bakery → Café".
+- Tests: `tests/depot.test.ts`; browser: `tools/depot-test.mjs` (stand-in map, businesses put in by hand).
+- Not yet: depot levels 2 and 3, trucks, the company panel, a second city, stock, and story chapters for it.
+- Big map (Adam, 6 December: "The depot must be available to put into navi ... the garage and the owned
+  houses as clickable in the enlarged minimap"): `mapTargets` in `main.ts` lists the homes in the square (the
+  depot named "Depot", with an orange ring on both maps, `Minimap.depot`), and the player's garages
+  (`GarageUi.ownSpots`). A tap within 24 px of one (`Minimap.screenOf`) shows the way: `HomesUi.showWay`, or
+  `GarageUi.showWay` (held in `wayTick` until 30 m away from it). The names are drawn under the marks (`labels`).
+- The big map's pumps, fire and police stations, and (in the home town) banks can be tapped too (Adam: "Police
+  fire station banks and gas posts maybe should go in there as well"); their symbols carry no name. The way is
+  `navi` in `main.ts`, held by `naviTick` like the garage's.
+- Chapter 1 is now the map tutorial, "Running on empty" / "Auf Reserve" (Adam: "It's a tutorial mission so name
+  it chapter 1"; fuel is a "story moment only"). `src/tankUi.ts` (`3da-tank`: `empty`, `fills`): while chapter 1
+  is open and not filled since it came (`StoryUi.tankDue`) and no run is on, the tank is empty, `Game.empty`
+  makes the player's car crawl (`Car.dry`, `DRY_TOP` 0.3 of its top speed), and a line says to tap the little
+  map, tap the nearest pump, and fill up. Stopped at a pump (`Game.atStation('fuel')`) it is filled for $20
+  (free without the cash). Chapter 1 is done by a fill since it came (`Snapshot.fills`, `Base.fills`); the old
+  chapter 1 (a first delivery) is gone, and chapters 2 to 11 keep their numbers. The first home's offer and its
+  10-minute clock wait while the tank is empty. Story lines wait too (`onMission`). Test: `tools/tank-test.mjs`.
+- Story lines and messages now wait while a mission of its own is on (`StoryUi.onMission`: a car delivery, a
+  hidden gem's, a mission's package, a party, a search, a depot order). Adam's screenshot had chapter 9's line
+  over a hidden gem's mission. Ordinary jobs still let them through.
+
+## Staff, step 1: chapter 11 and hired drivers (3 December 2026)
+
+- **Branch `claude/project-thread-to4gis`, a pull request, not merged, nothing live.** The plan, with the owner's
+  answers: the Claude Doc "Plan: hired drivers and house staff". The owner's favourite part: "drive it first
+  yourself one time": a driver only works a route the player has delivered.
+- **Built:** `game/staff.ts` (rules, kept under `3da-staff`): the last 10 deliveries in the home town are routes
+  (the `delivered` event now carries `route`: from, to, the job's own pay). At the player's garage in the home
+  town a kept car (not a police car) can be given to a tenant of one of their homes (one per home,
+  `HomesUi.staffPeople`), on one of those routes. The car is "out with" them: no "Take it", no sale, no fee
+  (`feeDue`'s `working`), "Bring back" frees it. Pay comes once a day with the rent (`HomesUi.payRent` asks
+  `GarageUi.payStaff`): each trip the route's pay less a 40 % wage, a van or bus two trips, at most $600 a day
+  in all; a driver hired today brings from tomorrow; a driver whose car was sold is let go.
+  Chapter 11 "Your first hire" (`BUILT` 11): a tenant writes as it opens; its goal goes car, route, then a car
+  given; done when a driver is hired. The pump's car-find comes round again after chapter 10 as before
+  (`FIND_AGAIN_AFTER`), not only after the new last chapter.
+- **Tests:** `tests/staff.test.ts`, chapter 11 in `tests/story.test.ts`, the story's end in `tests/storyUi.test.ts`;
+  in a browser `tools/staff-test.mjs` (stand-in map; `STAND_IN=0` for real tiles).
+- **Answered:** when drivers pay: "both" (the owner, 3 December, evening). **Asked, not answered:** whether to
+  drop the $100 garage fee altogether (the owner: "maybe ...
+  obsolete" with payroll). Numbers to tune: `WAGE` 0.4, `DAY_MAX` 600, two trips for a van or bus.
+- **Step 2, built the same evening (the owner chose "both" for when drivers pay):** `src/crewUi.ts`. In the
+  home town, a driver whose whole route lies in the part of town being played drives it in the kept car's
+  paint (`Driver` 'staff': steered by `Game.pilotTo`, cannot be taken), out and back, with a dot on the little
+  map (`mapView().staff`). Each arrival at the drop-off pays the trip at once (`GarageUi.trip`, `tripDone`),
+  "Julia delivered: +$140". Trips and the day's pay on return share one cap of $600 a day (`Staff.earned`).
+  A car stuck 12 s is put a little further along. Untried on real tiles: how well the cars take real corners.
+- **Also fixed:** the job offer's card showed "Bringt <b>392 $</b>" (`offerPays` had tags; the card is text).
+- **The garage fee is out for now** (the owner, 3 December 2026, evening: "100$ per car take it out for now"):
+  `FEE` is 0, so nothing is due and the texts leave the fee out; the rules stay (`feeDue` takes a fee, tested
+  with the $100 it was), so setting `FEE` again brings it back. `tools/garage-test.mjs` follows (not run here:
+  it needs real tiles).
+- **Next:** step 3, caretakers.
 
 ## Three things taken from Svrljig Auto Theft (2 December 2026)
 

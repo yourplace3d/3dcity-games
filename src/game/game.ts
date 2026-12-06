@@ -38,7 +38,7 @@ import { Strip, boreEdges, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
 import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
-import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
+import { DROP, JOB_MAX, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
@@ -149,6 +149,8 @@ export interface Job {
   car0?: Car | null;
   /** a party's food (`Game.party`): no pay, and the time from pickup to door is what counts */
   party?: boolean;
+  /** a business's order from the depot's board (`Game.order`): its id; it pays the order's own pay */
+  order?: string;
   /** the clock it started with (s) */
   clock0?: number;
   /** what the package is, where it goes to a place of a kind (`cargo.ts`): "Flour for the bakery" */
@@ -179,6 +181,20 @@ export interface PartyRun {
   say: string;
   /** the last metres to the door on foot, up a lane too narrow for a car: they get time on the clock */
   walk?: number;
+}
+
+/**
+ * An order from the depot's board (`depot.ts`): the goods are picked up at `pick` and go to `drop`, on a clock
+ * that starts at the pickup. While it is on there are no other jobs and no run. It pays `pay`, with the time
+ * left on top as any job.
+ */
+export interface OrderRun {
+  id: string;
+  pick: LngLat;
+  drop: LngLat;
+  pay: number;
+  /** said as the goods come on board */
+  say: string;
 }
 
 /**
@@ -236,7 +252,18 @@ export interface Hud {
 
 /** What happened in play, for whoever listens (the trophies). */
 export type GameEvent =
-  | { kind: 'delivered'; job: JobKind; left: number; special: boolean; /** the car the load came on board in took harm on the way */ dented?: boolean }
+  | {
+      kind: 'delivered';
+      job: JobKind;
+      left: number;
+      special: boolean;
+      /** the car the load came on board in took harm on the way */
+      dented?: boolean;
+      /** where an ordinary job's package came from and went, and its own pay: a route a driver can work (`staff.ts`) */
+      route?: { from: LngLat; to: LngLat; pay: number };
+      /** an order from the depot's board, by its id (`depot.ts`) */
+      order?: string;
+    }
   | { kind: 'fined' }
   | { kind: 'lost' }
   | { kind: 'run'; fined: boolean }
@@ -530,6 +557,10 @@ export class Game {
   onRunEnd: (score: number, seconds: number) => void = () => undefined;
   /** The party run being played, if any. */
   party: PartyRun | null = null;
+  /** the tank is empty (`tankUi.ts`): the car the player drives only crawls, until it is filled at a pump */
+  empty = false;
+  /** The depot's order being driven, if any (`depot.ts`). */
+  order: OrderRun | null = null;
   /** The car being looked for (`FindRun`): while it is on, no other jobs and no run. */
   find: FindRun | null = null;
   /** What happened with the car looked for; `metres`: for 'done', how far it was driven back. */
@@ -593,6 +624,7 @@ export class Game {
   /** No run: the open jobs from the start, as many as one likes. */
   openPlay(): void {
     this.party = null;
+    this.order = null;
     this.bell = null;
     this.comeDown();
     this.declined.clear();
@@ -611,6 +643,7 @@ export class Game {
   /** Start counting a new run of deliveries; with a course, the run goes to its places. */
   newRun(course: Course | null = null): void {
     this.party = null;
+    this.order = null;
     this.bell = null;
     this.comeDown();
     this.declined.clear();
@@ -631,6 +664,20 @@ export class Game {
   startParty(p: PartyRun): void {
     this.openPlay();
     this.party = p;
+  }
+
+  /** An order from the depot's board, from here: no run and no other jobs, only its goods from its place to the next. */
+  startOrder(o: OrderRun): void {
+    this.openPlay();
+    this.order = o;
+  }
+
+  /** The order is called off: its goods and its drop-off go, and the open jobs come back. */
+  endOrder(): void {
+    if (!this.order) return;
+    this.order = null;
+    if (this.job?.order) this.endJob(false);
+    for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
   }
 
   /** The party is called off: its food and its drop-off go, and the open jobs come back. */
@@ -1021,6 +1068,15 @@ export class Game {
     }
     c.driver = 'player';
     this.car = c;
+  }
+
+  /**
+   * One of the player's drivers (`staff.ts`) steers `c` towards a point (local metres), at no more than `limit`
+   * (m/s), slowing for what is ahead as the town's drivers do.
+   */
+  pilotTo(c: Car, tx: number, ty: number, limit: number, dt: number): void {
+    c.controls.handbrake = false;
+    this.pilot(c, tx, ty, limit, true, false, dt);
   }
 
   /** For add-ons: a ring on the ground of the loaded square, like the ring of a package. It goes when the square goes. */
@@ -1760,8 +1816,8 @@ export class Game {
     let best: Car | null = null;
     let bd = Infinity;
     for (const c of this.cars) {
-      // trams and trains stay on their rails: you can't take one
-      if (c.gone || railsOf(c.kind) || c.under) continue;
+      // trams and trains stay on their rails: you can't take one; nor one of your drivers' cars, at work
+      if (c.gone || railsOf(c.kind) || c.under || c.driver === 'staff') continue;
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
       if (d < 2.2 && d < bd && c.speed < 9) {
         bd = d;
@@ -2237,6 +2293,10 @@ export class Game {
         const harmed = !!j.car0 && j.car0.hp < j.hp0 - 1;
         const dented = harmed || (!!j.car0 && !!this.car && this.car !== j.car0);
         const r = this.run;
+        // an ordinary job, from a place to a place: a route a driver can work later (`staff.ts`)
+        // an order keeps its own pay, which went by its distance
+        const route = this.from && !j.special ? { from: this.from, to: j.to.at, pay: j.order ? Math.min(JOB_MAX, j.pay) : openPay(j.kind, j.pay) } : undefined;
+        if (j.order) this.order = null;
         if (!r.over) {
           r.done++;
           r.score += worth;
@@ -2247,7 +2307,7 @@ export class Game {
         this.arrived(x, y, `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
-        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed });
+        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}) });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")
         if (!dented && j.clock0 && j.left >= PERFECT_LEFT * j.clock0) this.skillBonus('perfect', j.special ? 2 : j.kind === 'rush' ? 1.5 : 1);
@@ -2263,7 +2323,11 @@ export class Game {
         if (j.party) {
           this.party = null;
           this.onPartyEnd('cold', 0);
-        } else this.onToast(T.tooLate, 'bad');
+        } else {
+          // an order too late: it goes back on the board, to be driven again
+          if (j.order) this.order = null;
+          this.onToast(T.tooLate, 'bad');
+        }
       }
       return;
     }
@@ -2284,6 +2348,14 @@ export class Game {
       const m = this.pickups[0];
       const [x, y] = this.local(m);
       if (Math.hypot(x - px, y - py) < 6.5) this.takeParty(m);
+      return;
+    }
+    // an order from the depot's board: one ring, at the business, and nothing else
+    if (this.order) {
+      if (!this.pickups.length) this.pickups.push(this.markerAt(RING.supply, this.order.pick));
+      const m = this.pickups[0];
+      const [x, y] = this.local(m);
+      if (Math.hypot(x - px, y - py) < 6.5) this.takeOrder(m);
       return;
     }
     // one mission at a time (the owner, 6 December 2026: "Only one mission a time meaning only one gps a time is
@@ -2410,6 +2482,29 @@ export class Game {
     this.routePts = null;
     for (const o of this.pickups.splice(0)) this.scene.remove(o.mesh);
     this.onToast(p.say, 'info');
+    this.onSound('pickup');
+  }
+
+  /** The order's goods on board: to the next business, on a supply run's clock. */
+  private takeOrder(m: Marker): void {
+    const o = this.order!;
+    const w = this.world;
+    const [px, py] = this.pos();
+    const to = this.markerAt(DROP, o.drop);
+    const f = this.fieldOf(to);
+    const [tx, ty] = this.local(to);
+    const inside = Math.abs(tx) < w.half - 10 && Math.abs(ty) < w.half - 10;
+    const r = inside && f ? w.roads.route(f, px, py) : null;
+    const metres = r ? r.metres : Math.hypot(tx - px, ty - py) * 1.35;
+    const [clock] = this.terms('supply', metres, RUN_STEPS[2][2]);
+    const left = clock + 15;
+    this.job = { to, metres, left, clock0: left, pay: Math.min(JOB_MAX, o.pay), kind: 'supply', hp0: this.car ? this.car.hp : 100, car0: this.car, order: o.id };
+    this.from = m.at;
+    this.lastFrom = m.at;
+    this.routeT = 0;
+    this.routePts = null;
+    for (const p of this.pickups.splice(0)) this.scene.remove(p.mesh);
+    this.onToast(o.say, 'info');
     this.onSound('pickup');
   }
 
@@ -2604,6 +2699,11 @@ export class Game {
    * The spot on the road beside a station of a kind, when the player is at it: within `STATION_M` of that
    * spot or of the symbol itself. Null when not at one.
    */
+  /** Whether the player is at a station of this kind: by its symbol, or on the road beside it. */
+  atStation(kind: 'fuel' | 'fire' | 'police'): boolean {
+    return !!this.stationHere(kind);
+  }
+
   private stationHere(kind: 'fuel' | 'fire' | 'police'): PathState | null {
     const w = this.world;
     const [px, py] = this.pos();
@@ -3344,6 +3444,7 @@ export class Game {
     const steps = Math.max(1, Math.ceil((fastest * dt) / 0.45));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
+      if (this.car) this.car.dry = this.empty;
       for (const c of this.cars) if (!c.gone && !c.asleep) c.step(h, w);
       for (let i = 0; i < this.cars.length; i++) {
         const p = this.cars[i];
@@ -3693,6 +3794,8 @@ export class Game {
     pickups: Array<{ at: Pt; colour: string }>;
     drop: Pt | null;
     cops: Pt[];
+    /** the player's drivers at work (`staff.ts`), each in its car's paint */
+    staff: Array<{ at: Pt; colour: string }>;
     route: Pt[] | null;
     routeColour: string;
     /** the circle to search for a car, and the car once seen */
@@ -3714,6 +3817,7 @@ export class Game {
       zone,
       sought,
       cops: this.heat > 0 ? this.cars.filter((c) => c.driver === 'cop' && !c.gone).map((c): Pt => [c.x, c.y]) : [],
+      staff: this.cars.filter((c) => c.driver === 'staff' && !c.gone).map((c) => ({ at: [c.x, c.y] as Pt, colour: c.colour })),
       route: this.routePts,
       routeColour: this.routeColour(),
     };

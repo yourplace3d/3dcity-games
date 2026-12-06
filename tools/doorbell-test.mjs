@@ -249,13 +249,14 @@ const card = await page.evaluate(() => ({ title: document.querySelector('#missio
 console.log('their card:', JSON.stringify(card));
 await shot('7-their-card');
 await press('#btn-mission-later');
-await page.waitForTimeout(3000);
+await page.waitForFunction(() => document.querySelector('#btn-bell').hidden && !game.bell, null, { timeout: 30000 }).catch(() => {});
 const later = await page.evaluate(() => ({ hidden: document.querySelector('#btn-bell').hidden, met: doorbell.waiting?.met, bell: !!game.bell }));
 console.log('put off:', JSON.stringify(later));
 assert.ok(later.hidden && later.met && !later.bell, 'put off: the bell is quiet until tomorrow, the arrow let go');
 
 // the friends, for a party: their dispute settled first (as if the choice was made), then they ring; back in
-// the car, some way off; the bell itself tapped
+// the car, some way off; this time the bell on the big map tapped (the owner, 6 December 2026: "move the bell
+// ... as clickable in the enlarged minimap")
 await page.evaluate(() => game.seat(window.carLeft));
 await byDoor(120);
 await settled();
@@ -270,7 +271,20 @@ await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden && 
 await page.waitForTimeout(1500);
 console.log('the friends rang:', await lines());
 await shot('8-friends-ring');
-await press('#btn-bell');
+await page.evaluate(() => showMap(true));
+await page.waitForFunction(() => !document.querySelector('#bigmap').hidden && !!bigmap.bell, null, { timeout: 15000 });
+const onMap = await page.evaluate(() => bigmap.labels.map((l) => l.text));
+console.log('on the big map:', onMap.join(' / '));
+assert.ok(onMap.includes(lang === 'de' ? 'Türklingel' : 'Doorbell'), 'the bell is on the big map, named');
+await page.waitForTimeout(800);
+await shot('8b-bell-on-big-map');
+const bellAt = await page.evaluate(() => {
+  const p = bigmap.screenOf(bigmap.bell.x, bigmap.bell.y);
+  const r = document.querySelector('#bigmap-canvas').getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+});
+await tapAt({ x: bellAt.x - 1, y: bellAt.y - 1, width: 2, height: 2 });
+await page.waitForFunction(() => document.querySelector('#bigmap').hidden, null, { timeout: 10000 });
 // the line at the top shown again, for them (it keeps the tenants' words while hidden: wait for it to be painted)
 await page.waitForFunction(() => !document.querySelector('#job').hidden && document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 30000 });
 const friendsTapped = await page.evaluate(() => ({ target: game.hud().target?.kind, line: document.querySelector('#job').innerText }));

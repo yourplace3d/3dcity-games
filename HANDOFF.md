@@ -14,8 +14,9 @@ really only starts when driven home. But a tap on the doorbell will start the pr
 what's going on. Important that we tie the arrow to it from the moment the reminder is clicked".
 
 - **Pull request #92 (`claude/doorbell`, from `main` at `d31a1c0`), opened on the owner's "Do it"** (preview:
-  https://yourplace3d.github.io/3dcity-games/preview/pr-92/). Not merged, not live: the owner plays the
-  preview first, and merging and deploying are their word, each. No database change.
+  https://yourplace3d.github.io/3dcity-games/preview/pr-92/), **going live on the owner's word of 6 December
+  ("Put it live now")**, after the Paris replay and the changes below. Merged, and published by the first
+  "Deploy the game" run after the merge (Actions tab, `pages.yml`). No database change.
 - **What it is** (README, "The doorbell"): a bell pops up with a ding-dong and the callers' note, whatever is
   on except a run of three (then it waits for the run's result). Tapped (or T, or the note's *Go there now*), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
   package on board, a car looked for, a party) and sets `Game.bell`, a place on the earth that comes before

@@ -18,7 +18,7 @@ import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
 import { countPlay } from './linkCount';
-import { claim, mustClaim, sync as syncClaims, takenNear, type Taken } from './claims';
+import { claim, claimsIn, metresApart, mustClaim, sync as syncClaims, takenNear, type Lost, type Taken } from './claims';
 import { lang, money, T } from './i18n';
 import type { Case } from './lang/en';
 
@@ -52,8 +52,8 @@ const POINTS_NOTE_S = 9;
 
 let homeIcon: HTMLCanvasElement | null = null;
 
-/** A house on a yellow disc, for the roof of an owned building and the maps. */
-function icon(): HTMLCanvasElement {
+/** A house on a yellow disc, for the roof of an owned building, the maps and the maps' key. */
+export function icon(): HTMLCanvasElement {
   if (homeIcon) return homeIcon;
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -804,23 +804,25 @@ export class HomesUi {
     const h = world.half;
     const a = world.proj.toLngLat(-h, -h);
     const b = world.proj.toLngLat(h, h);
-    const got = await takenNear(Math.min(a.lat, b.lat), Math.min(a.lon, b.lon), Math.max(a.lat, b.lat), Math.max(a.lon, b.lon));
-    if (!got || this.world !== world) return;
-    this.showTaken(world, got);
+    const claims = await takenNear(Math.min(a.lat, b.lat), Math.min(a.lon, b.lon), Math.max(a.lat, b.lat), Math.max(a.lon, b.lon));
+    if (!claims || this.world !== world) return;
+    // each claim on its own building: the map's number is shared by groups of buildings (the owner, 6 December
+    // 2026: one building bought near Times Square put a grey sign on 138)
+    this.showTaken(world, claimsIn(claims, world.lots, (lon, lat) => world.proj.toLocal(lon, lat)));
   }
 
-  private showTaken(world: World, got: Map<string, Taken>): void {
+  private showTaken(world: World, got: Map<Lot, Taken>): void {
     for (const m of this.takenMarks) m.remove();
     this.takenMarks = [];
     this.taken = new Map();
-    for (const lot of world.lots) {
-      const t = lot.id ? got.get(lot.id) : undefined;
-      if (!t) continue;
+    for (const [lot, t] of got) {
       this.taken.set(lot, t);
       const mine = this.homeOf(lot);
       // a building of the player's own keeps its own look; flats of others in it show only on the panel
       if (mine || !this.soldOut(lot)) continue;
-      this.takenMarks.push(world.mark(soldIcon(), lot.x, lot.y));
+      // the grey sign only above the building, not on the maps (the owner's choice, 6 December 2026): its
+      // panel says "Sold" when the player stops beside it
+      this.takenMarks.push(world.mark(soldIcon(), lot.x, lot.y, false));
       if (t.colour) world.model.paintBuilding(lot.poly, t.colour);
     }
     // the first-home mission's worn-down flats: none another player has
@@ -834,7 +836,7 @@ export class HomesUi {
    */
   private async sendHomes(): Promise<void> {
     const lost = await syncClaims(this.homes.homes);
-    if (lost?.length) this.lose(new Set(lost));
+    if (lost?.length) this.lose(lost);
   }
 
   /** The homes changed in a way others see (paint, the name switch): sent a moment later. */
@@ -844,9 +846,10 @@ export class HomesUi {
   }
 
   /** Homes another player bought first, before one owner per home: gone, and what was paid comes back. */
-  private lose(ids: Set<string>): void {
+  /** Homes someone else bought first, each by its number and place: only those go (never all under a number). */
+  private lose(lost: Lost[]): void {
     const { game } = this.host;
-    const gone = this.homes.homes.filter((h) => h.id !== '' && ids.has(h.id));
+    const gone = this.homes.homes.filter((h) => h.id !== '' && lost.some((l) => l.id === h.id && metresApart(l.lat, l.lon, h.lat, h.lon) < 5));
     if (!gone.length) return;
     const first = this.homes.homes[0];
     this.homes.homes = this.homes.homes.filter((h) => !gone.includes(h));

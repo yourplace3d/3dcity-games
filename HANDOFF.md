@@ -4,6 +4,27 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Windows for everyone; the old towns' red roofs (6 December 2026, night)
+
+From the 3DA Shorts session (session_01SDAhzLoSg65PA6CLdRUJn, in `Adam2kg/3da-trailer-kit`), on the owner's OK.
+The Shorts are filmed with the windows on (their trailer files set `3da-windows`), and a Short may only show what
+a player sees; the owner liked the old towns' red roofs (a4551f8) in a side-by-side film of Dinkelsbühl ("Looks
+good"). So one pull request from `main` at `3458609`, branch `claude/modest-noether-w3tul1`:
+
+- **a4551f8, cherry-picked** (as c375b3b) from `claude/houses-color-shape-square-ccnjms`: old towns get red pitched
+  roofs (a house up to 15 m), village houses with nothing recorded two floors (their rent counts two floors).
+  The roof session (session_01SDAhzJxynBD432TKJXH3ZQ) knows; the rest of that branch (the satellite's roof colours,
+  e667e3d) stays there: the owner's verdict was "a small gain, ship it once the roof files cover the places people
+  play".
+- **Windows on for everyone** (`windowsOn` in `src/game/windows.ts`): `?try=nowindows` switches them off in that
+  browser (`3da-windows` = `0`) until `?try=windows`; a browser that had the trial on (`1`) keeps them.
+- **A building keeps its windows when the next square loads** (cause 5 of the entry "houses keep their colour and
+  height at a change of square" below): the pattern's number comes from the footprint's middle on the earth
+  (`toLngLat`, whole steps of 1e-5 degree), and the shader counts the bays from the building's own middle
+  (`aFoot`, now an attribute of the windows' program), half a bay on, so a bay and the ground floor's door sit in
+  the middle of a front. `tools/square-change-test.mjs` in Dresden, whole buildings whose windows changed: east
+  433 of 433 on main, 0 now; north 811 of 812 on main, 0 now. `tests/windows.test.ts`.
+- Nothing is live until the owner merges and runs "Deploy the game".
 ## One owner per home, by number and place (6 December 2026, evening)
 
 The owner, on the live game in New York, with the big map open: "Are these homes all owned?", then "The

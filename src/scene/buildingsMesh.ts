@@ -431,15 +431,18 @@ export function roofRidge(outer: readonly Pt[]): { x: number; y: number; ax: num
       hi2 = Math.max(hi2, b);
     }
     const area = (hi - lo) * (hi2 - lo2);
-    if (area < best.area - 1e-6) best = { area, ux, uy, lo, hi, lo2, hi2 };
+    // only a clearly smaller one: each square's metres stretch east and north a hair differently, which
+    // must not tip two nearly as small (the outline's own order, the same everywhere, decides those)
+    if (area < best.area * 0.995) best = { area, ux, uy, lo, hi, lo2, hi2 };
   }
   const { ux, uy, lo, hi, lo2, hi2 } = best;
   const ma = (lo + hi) / 2;
   const mb = (lo2 + hi2) / 2;
   const x = ma * ux - mb * uy;
   const y = ma * uy + mb * ux;
-  // the ridge runs along the longer side: across it is the other way
-  let [ax, ay] = hi - lo >= hi2 - lo2 ? [-uy, ux] : [ux, uy];
+  // the ridge runs along the longer side (along the edge, unless the other side is clearly longer):
+  // across it is the other way
+  let [ax, ay] = hi - lo >= (hi2 - lo2) * 0.99 ? [-uy, ux] : [ux, uy];
   if (ax * SUN_SIDE[0] + ay * SUN_SIDE[1] < 0) [ax, ay] = [-ax, -ay];
   return { x, y, ax, ay };
 }

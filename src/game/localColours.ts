@@ -37,10 +37,13 @@ function tiles(r1: number, r2: number, r3: number): Color {
 }
 /** and its walls, where nothing is recorded around it: light plaster */
 const PLASTER = ['#efe8da', '#e8dfcb', '#f2ede3', '#e4d9c4', '#ebe2cf', '#e1d8ca'].map((c) => new Color(c));
-/** a house: up to two floors under its roof (m), and a footprint between a garage's and a barn's (m²) */
-const HOUSE_HIGH = 9;
+/**
+ * a house: up to four floors (m: an old town's houses stand three or four, 11 to 15 m, Lübeck's 15 where
+ * recorded), and a footprint between a garage's and a barn's (m²)
+ */
+const HOUSE_HIGH = 15;
 const HOUSE_SMALL = 25;
-const HOUSE_LARGE = 600;
+export const HOUSE_LARGE = 600;
 
 /** a place of low houses: under this share of its tile's built area stands 12 m or more (`TileData.tallShare`) */
 export const LOW_PLACE = 0.15;
@@ -198,8 +201,15 @@ export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: 
     if (spreads(p)) file(spreadCells, i);
   });
   const none = new Map<number, number[]>();
-  /** as far off: the one further west, then south, not the one read first */
-  const nearer = (p: { d: number; i: number }, q: { d: number; i: number }) => p.d - q.d || pts[p.i].x - pts[q.i].x || pts[p.i].y - pts[q.i].y;
+  /**
+   * as far off, to the millimetre: the one further west, then south, then by its shade, not the one
+   * read first (each square's metres differ in the last digits, which must not order them)
+   */
+  const mm = (v: number) => Math.round(v * 1000);
+  const nearer = (p: { d: number; i: number }, q: { d: number; i: number }) => {
+    const [a, b] = [pts[p.i], pts[q.i]];
+    return mm(p.d) - mm(q.d) || mm(a.x) - mm(b.x) || mm(a.y) - mm(b.y) || (a.own.key < b.own.key ? -1 : a.own.key > b.own.key ? 1 : 0);
+  };
   // a tile's own mix, for buildings with too few recorded neighbours
   const mixes = new Map<string, { mix: Map<Shade, number>; n: number }>();
   const mixOf = (tile: string) => {

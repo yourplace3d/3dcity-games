@@ -35,10 +35,21 @@ what's going on. Important that we tie the arrow to it from the moment the remin
   bell only in the home's town (6 km). Not built from the earlier design: the note left on the door when
   nobody came (the bell itself now waits instead), the other missions that fit (the planned daily episodes,
   the wedding car), and players knocking at each other's doors.
+- **Since the first commit, from the pictures:** the callers stand 2.5 m out from the door towards the street
+  (on the wall, the building hid half of them and their ring), and the arrow and arriving go by where they
+  stand; the building's own panel is put away while they speak (on foot at the door it opened over their
+  note); after a tap the arrow stays on them until their card is answered (it jumped to a package at once); a
+  new ring chimes at once, and only a ring from an earlier visit waits 8 s of play.
 - **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with
-  stand-ins), all 600 unit tests, `tsc`, the build. The browser check on the stand-in map,
-  `tools/doorbell-test.mjs` (pictures with `SHOTS=<folder>`, `PHONE=1`, `LANG2=de`), has **not passed yet**: its
-  first run timed out waiting for the bell; being looked into.
+  stand-ins), all 601 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
+  (`SHOTS=<folder>` for pictures, `PHONE=1`, `LANG2=de`) passes on a computer in English and on a phone in
+  German: the ring during a run with a package on board, the tap, the tenant at the door on foot, their note
+  and card, "Not now", then the friends met in the car without a tap, and the party begun; no page errors.
+  `tools/preview-steps.mjs` now pictures the doorbell in the preview check's city.
+- **What cost time:** the software renderer draws about a frame a second, and game time runs at a fraction of
+  real time: a check must wait for the screen (and for the camera to reach a car moved by hand), never for a
+  fixed time. On a phone the check must tap: the game tells a touch screen by its taps, and a click makes it
+  a computer (the bell moves to the corner, the line says "Click").
 - **Not checked by play:** nobody has played it on real tiles or a tablet; the positions (bottom right on a
   computer, beside the pedal on a touch screen) and 150 s / 30 m / 2.4 s are guesses.
 

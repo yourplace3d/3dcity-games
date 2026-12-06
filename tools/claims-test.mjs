@@ -202,43 +202,58 @@ try {
   calls.length = 0;
   await load(seed(filler));
   const [d] = await blocks();
-  const twin = await twinOf(d.i);
-  assert.ok(twin, 'a second building under the number of the first (the stand-in map repeats its numbers)');
+  // two more blocks of flats at least 60 m from D: the stand-in map repeats a number only from tile to tile, wider
+  // than a square, so here they are given D's number, as the real map gives one number to a group of buildings
+  const far = await page.evaluate((di) => {
+    const w = game.world;
+    const a = w.lots[di];
+    return w.lots
+      .map((l, i) => ({ l, i }))
+      .filter(({ l, i }) => i !== di && l.kind === 'flats' && !homes.owned.has(l) && Math.hypot(l.x - a.x, l.y - a.y) > 60)
+      .sort((p, q) => Math.hypot(p.l.x - a.x, p.l.y - a.y) - Math.hypot(q.l.x - a.x, q.l.y - a.y))
+      .slice(0, 2)
+      .map(({ l, i }) => ({ i, units: l.units, ...w.proj.toLngLat(l.x, l.y) }));
+  }, d.i);
+  assert.equal(far.length, 2, 'two more blocks of flats');
+  const [twin, third] = far;
   // another player owns the whole of D, from before the start; this player had a flat in D (bought later, before
-  // the start: lost to them) and a flat in D's twin, under the same number
+  // the start: lost to them) and a flat in the twin, under D's number
   answer('homes_sync', { code: other, name: '', show: false, homes: [{ b: d.id, k: 'building', u: d.units, la: d.lat, lo: d.lon, c: null, t: Date.now() - 30 * 86400000 }] });
   const inD = { id: d.id, lat: d.lat, lon: d.lon, kind: 'flat', paid: 2222, rent: 222, street: '', place: 'Here', at: Date.now() - 5 * 86400000 };
-  const inTwin = { id: twin.id, lat: twin.lat, lon: twin.lon, kind: 'flat', paid: 3333, rent: 333, street: '', place: 'Here', at: Date.now() - 5 * 86400000 };
+  const inTwin = { id: d.id, lat: twin.lat, lon: twin.lon, kind: 'flat', paid: 3333, rent: 333, street: '', place: 'Here', at: Date.now() - 5 * 86400000 };
   await load(seed([...filler, inD, inTwin]));
-  await page.waitForFunction(([la, lo]) => !homes.homes.homes.some((h) => h.lat === la && h.lon === lo), [d.lat, d.lon], { timeout: 30000 });
-  const kept = await page.evaluate(([la, lo]) => homes.homes.homes.some((h) => h.lat === la && h.lon === lo), [twin.lat, twin.lon]);
+  // each home known by what it cost (a save keeps places to 5 decimals, so not by an exact place)
+  await page.waitForFunction(() => !homes.homes.homes.some((h) => h.paid === 2222), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const kept = await page.evaluate(() => homes.homes.homes.some((h) => h.paid === 3333));
   assert.ok(kept, 'the flat in the twin, under the same number, stays');
   assert.equal(sql(`select count(*) from public.home_claims where building = '${d.id}'`), '2', 'the other player\'s building and this player\'s flat in the twin');
   console.log('   the flat in D, lost to the one who bought first, went; the flat in its twin under the same number stayed');
+  // the twin and a third block carry D's number, as on the real map; the claims are read again
+  await page.evaluate(async ([ti, ki, id]) => {
+    game.world.lots[ti].id = id;
+    game.world.lots[ki].id = id;
+    await homes.loadTaken(game.world);
+  }, [twin.i, third.i, d.id]);
   await page.waitForFunction(() => homes.taken.size > 0, null, { timeout: 30000 });
-  const marks = await page.evaluate(([di, ti]) => {
+  const marks = await page.evaluate(([di, ki]) => {
     const w = game.world;
     const at = w.lots[di];
-    return { d: homes.soldOut(at), twin: homes.taken.has(w.lots[ti]) && homes.soldOut(w.lots[ti]), grey: homes.takenMarks.length, onMapsAtD: w.marks.filter((m) => Math.hypot(m.x - at.x, m.y - at.y) < 1).length, sameNumber: w.lots.filter((l) => l.id === at.id).length };
-  }, [d.i, twin.i]);
+    return { d: homes.soldOut(at), third: homes.taken.has(w.lots[ki]), grey: homes.takenMarks.length, onMapsAtD: w.marks.filter((m) => Math.hypot(m.x - at.x, m.y - at.y) < 1).length, sameNumber: w.lots.filter((l) => l.id === at.id).length };
+  }, [d.i, third.i]);
   console.log('  ', JSON.stringify(marks));
+  assert.equal(marks.sameNumber >= 3, true, 'three buildings under one number');
   assert.equal(marks.d, true, 'D is sold');
-  assert.equal(marks.twin, false, 'its twin under the same number is not');
+  assert.equal(marks.third, false, 'a third building under its number is not taken');
   assert.equal(marks.grey, 1, 'one grey sign, above D');
   // the grey sign is above the building only: nothing on the maps where D stands
   assert.equal(marks.onMapsAtD, 0, 'no grey sign on the maps');
-  // a third building under the number: still for sale to this player
-  const third = await page.evaluate(([di, ti]) => {
-    const w = game.world;
-    const a = w.lots[di];
-    const j = w.lots.findIndex((m, k) => k !== di && k !== ti && m.id === a.id && m.kind === 'flats' && !homes.owned.has(m) && Math.hypot(m.x - a.x, m.y - a.y) > 60);
-    return j;
-  }, [d.i, twin.i]);
-  if (third >= 0) {
-    const panel = await panelAt(third);
-    assert.ok(!/Sold/.test(panel.text) && panel.buttons.some((x) => /Buy/.test(x.text) && !x.disabled), JSON.stringify(panel));
-    console.log('   a third building under the same number is for sale:', panel.text.split('\n')[0]);
-  } else console.log('   (no third building under that number in this square)');
+  const panel = await panelAt(third.i);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claims-same-number.png` });
+  assert.ok(!/Sold/.test(panel.text) && panel.buttons.some((x) => /Buy/.test(x.text) && !x.disabled), JSON.stringify(panel));
+  console.log('   a third building under the same number is for sale:', panel.text.split('\n')[0]);
+  // and the server sells a flat there
+  assert.equal(answer('home_claim', { code: 't'.repeat(40), building: d.id, kind: 'flat', units: third.units, lat: third.lat, lon: third.lon }), 'ok');
   assert.deepEqual(errors, []);
   console.log('All good.');
 } finally {

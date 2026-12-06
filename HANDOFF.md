@@ -4,6 +4,44 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## One owner per home, by number and place (6 December 2026, evening)
+
+The owner, on the live game in New York, with the big map open: "Are these homes all owned?", then "The
+question is why are they there? Necessary?" About 140 grey "another player owns it" signs around Times Square.
+
+- **Why:** one owner per home (5 December, `docs/supabase/home_claims.sql`) knew a building by the map's number
+  alone, and the map gives one number to groups of buildings it has as one thing: 133 buildings around Times
+  Square share `506037800` (in the square: 1,715 buildings, 413 numbers). One player's purchase of one 5-flat
+  building on West 40th Street took all 133: a grey sign on each (on the roofs and the maps) and "Sold" with no
+  Buy. Checked after the fix with the owner's save on the live server's claims: one grey sign, none on the maps.
+  The game's own homes were never matched that way (`homesIn`: the nearest building with the number within
+  30 m; its comment had the 87 buildings of a Nuremberg square under one number). Also wrong, the same way: an
+  owner kept one claim under a number (the owner's Paris homes share numbers), and a sync's "lost" answer was
+  a number, so the game let go of every home under it and paid them back. **Whether that hit anyone at the
+  5 December switch-over can't be known:** nothing kept the answers. On the server on 6 December only flats of
+  different owners share a number (two numbers, 120 m and 900 m apart), which never clash.
+- **The owner's choices** (asked): fix it, a change to the server's functions ("Yes, fix it"); the grey sign
+  only at the building, not on the maps ("Only at the building"); its panel still says "Sold".
+- **Server** (`docs/supabase/home_claims_positions.sql`, after `home_claims.sql`): a claim id as the key, so an
+  owner holds several claims under one number; `home_claim` and `homes_sync` take a building as the same number
+  within 5 m (a building's place is its middle as the game works it out, the same for every player; a save
+  keeps places to 5 decimals, under a metre off); `homes_sync` answers lost homes as `{b, la, lo}`; the new
+  `homes_taken_at` gives each claim with its place. `homes_taken` is left as it was for pages opened before.
+  At their next visit's sync, owners whose homes shared a number get the missing claims (within the 20 a day).
+  **On the server since 6 December 2026, about 16:10 UTC** (the connector's migration `home_claims_by_position`,
+  on the owner's word). Before it, the live functions were checked to be `home_claims.sql` exactly (the
+  fingerprint of each function's text); after it, each is the one tested locally, and the 73 claims of 11
+  owners are all there.
+- **Game:** `claimsIn` (`src/claims.ts`) puts each claim on its building as `homesIn` does a home; the grey
+  sign is made with `World.mark(…, false)`, above the building and not on the maps; `lose` lets go only of the
+  home at the lost place; the maps' key has "your home" (the yellow sign).
+- **Tested:** `tests/claims.test.ts` (133 buildings under one number, one claim: one building), all unit tests,
+  `tsc`, the build; the server functions on a local Postgres 16 (a SQL check of each rule, from claims made
+  under the old rule) and `tools/claims-test.mjs` in a browser against it (a third step: another building
+  under a sold one's number stays for sale, no grey sign on the maps, a lost home goes and its twin stays).
+  The local Postgres: `initdb` as the `postgres` user in `/var/lib/postgresql/3da-test`, socket in
+  `/var/run/postgresql`, port 5544 (`PGHOST=/var/run/postgresql PGPORT=5544 PGUSER=pg`).
+
 ## The doorbell: someone rings, and a mission begins at the door (6 December 2026)
 
 Built by session_01SDAhzGaCW8qR45aAFdkhtu on the owner's design, in their words: "You need to be rung...

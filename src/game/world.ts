@@ -380,8 +380,11 @@ export class World {
   /** symbols an add-on has put on this square, for the maps */
   readonly marks: Array<{ x: number; y: number; icon: HTMLCanvasElement }> = [];
 
-  /** For add-ons: a symbol flat on the roof at a spot (on the ground where there is none), and on the maps. */
-  mark(icon: HTMLCanvasElement, x: number, y: number): { remove: () => void } {
+  /**
+   * For add-ons: a symbol flat on the roof at a spot (on the ground where there is none), and on the maps
+   * unless `onMaps` is false (a home another player owns: only above the building).
+   */
+  mark(icon: HTMLCanvasElement, x: number, y: number, onMaps = true): { remove: () => void } {
     let mat = markMats.get(icon);
     if (!mat) {
       const map = upright(new CanvasTexture(icon));
@@ -393,7 +396,7 @@ export class World {
     m.position.set(x, this.groundY(x, y) + riseUnder((gx, gy) => this.groundY(gx, gy), x, y, SIGN_R) + this.solids.tallestNear(x, y, 5) + 0.8, -y);
     const entry = { x, y, icon };
     this.signs.add(m);
-    this.marks.push(entry);
+    if (onMaps) this.marks.push(entry);
     return {
       remove: () => {
         this.signs.remove(m);

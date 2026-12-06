@@ -4,12 +4,18 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Roof colours from the satellite, for the places people play: the plan (6 December 2026, afternoon)
+## Roof colours from the satellite, for the places people play: the plan and step 1 (6 December 2026)
 
 - **The owner's way for the buildings data**, described on 6 December: read the houses' roofs once from a
   satellite picture, per square of about 200 m, as the game's defaults; and only for places played more than
-  ten times, from a wishlist a job looks at daily. **The plan and the steps: `docs/roof-squares.md`.** Nothing
-  of it is built; the owner asked for the plan, not yet for step 1.
+  ten times, from a wishlist a job looks at daily. **The plan and the steps: `docs/roof-squares.md`.**
+- **Step 1 is built** (the owner's "yes, start it"): `tools/roof-squares/bake.mjs` makes a one-degree square's
+  file, `draw.mjs` draws it. Rostock's square: 101 KB, 32 s with the tiles kept (97 s the first time);
+  Dresden's 272 KB, 65 s (125 s). New against the trial: the garden in a village house's pixel is taken out
+  instead of the whole pixel left out, so 99 % of Rostock's houses get an estimate instead of 62 % (the
+  check and the numbers in the plan). With the trial's own rule the file gives the trial's Rostock map
+  (correlation 0.80). The files are only in the scratchpad: none is in `public/` or the game (steps 2 and 3).
+  Next: step 2, the game reading them.
 - **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
   CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
   Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo

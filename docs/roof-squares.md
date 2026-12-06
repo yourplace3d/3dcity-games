@@ -1,6 +1,7 @@
 # Roof colours from the satellite, for the places people play
 
-*Written 6 December 2026 as the plan to start. Nothing of it is built yet; the trial below is.*
+*Written 6 December 2026 as the plan to start. Built so far: the trial below, and step 1 (the tool that makes
+a square's file, `tools/roof-squares/`). No file is in the game yet.*
 
 ## The idea (owner, 6 December 2026)
 
@@ -113,12 +114,14 @@ of the game's squares and on every visit.
 exist, when they were made, from which picture, and the plays that brought them. Because they are in
 `public/`, every build carries them: the previews of pull requests and the live game alike. No new hosting.
 
-**What a square holds**, for houses (25 to 600 m², the game's `HOUSE_SMALL` and `HOUSE_LARGE`) and, apart,
-for large buildings (over 600 m²): how many were read, the share of red-brown roofs, the middle red and the
-middle other colour. A square with fewer than 6 readings takes them from the 3 × 3 squares around it; with
-still fewer it has no estimate and the game's rules apply there. The colours go into the file as the
-satellite saw them (converted roughly to sRGB: `(min(1, v / 10000 × 3.2))^(1 / 2.2)`); how bright and how red
-they are drawn is the game's business and will need tuning against pictures.
+**What a square holds**, for houses (25 to 600 m² and up to 15 m high: the game's `HOUSE_SMALL`,
+`HOUSE_LARGE` and `HOUSE_HIGH`) and, apart, for large buildings (the rest): how many were read, the share of
+red-brown roofs, the middle red and the middle other colour. A roof is read from the pixel under the middle
+of a building of 60 m² or more, with the garden in that pixel taken out (see step 1). A square with fewer
+than 6 readings takes them from the 3 × 3 squares around it, or from the 5 × 5 where those have too few;
+with still fewer it has no estimate and the game's rules apply there. The colours go into the file as the
+satellite saw them, garden taken out (converted roughly to sRGB: `(min(1, v / 10000 × 3.2))^(1 / 2.2)`); how
+bright and how red they are drawn is the game's business and will need tuning against pictures.
 
 **How the game uses it**, in `LocalColours.house` (`src/game/localColours.ts`):
 
@@ -134,17 +137,88 @@ they are drawn is the game's business and will need tuning against pictures.
 
 ## The steps
 
-### Step 1: the tool that makes a square's file (`tools/roof-squares/bake.mjs`)
+### Step 1: the tool that makes a square's file (`tools/roof-squares/bake.mjs`): built
 
-- `node tools/roof-squares/bake.mjs public/roofs 53,9 54,12 …` makes the files for those one-degree squares.
-- **Buildings:** the game's own tiles, OpenFreeMap at zoom 14, every tile of the square (some 2,000 to
-  3,500). It is a free service: at most 8 downloads at a time, and the tiles kept in a folder between runs.
-- **The picture:** the square's file on ESA's bucket (up to some 700 MB where a square is mostly land), read
-  in pieces with `geotiff@2.1.3` as the trial does, not kept.
-- **Reading and sharing out:** as in the trial and "How it works" above.
-- **Done when:** Rostock's square (54,12) is made, a picture drawn from the file matches
-  `docs/roof-squares-rostock.png`, and the file's size and the time a square takes are written into this
-  document. A guess before measuring: a few hundred KB, some minutes.
+*Built 6 December 2026 and run here for Rostock's and Dresden's squares. Not yet run in GitHub, and no file is
+in `public/` yet (that is step 3).*
+
+```
+npm i --no-save geotiff@2.1.3 undici@6
+node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 …
+node tools/roof-squares/draw.mjs public/roofs rostock.png 12.085,54.071,12.165,54.100 --scale 0.268
+```
+
+- `bake.mjs` makes `<lat>_<lon>.bin` for each one-degree square given and adds it to `index.json` (when it
+  was made, from which map and which picture, its size). `draw.mjs` draws the files over the buildings of an
+  area, to look at them. `format.mjs` is the file (described at its top, version 1), `sources.mjs` the
+  reading.
+- **Buildings:** the game's own tiles, OpenFreeMap at zoom 14, every tile of the square, 8 downloads at a
+  time. What was read from each tile is kept in `.cache/roof-squares/` (a few KB a tile, not in git), so a
+  second run downloads no tiles. A building counts in the tile its middle is in: the tiles cut buildings at
+  their edges, and join several into one feature.
+- **The picture:** only its pieces (1024 × 1024 pixels) with buildings in them are read, and nothing is kept.
+- **The file:** 6 to 12 bytes for each square of about 200 m with an estimate: where it is, what it holds,
+  then for houses and for large buildings the readings, the share and the two colours (as numbers into a
+  palette of at most 256 colours).
+
+**The garden taken out.** The trial left out every pixel greener than NDVI 0.3, as trees over the roof. In the
+whole of Rostock's square that left out 85,000 of 102,000 houses: a 10 m pixel of a village house is half
+lawn and trees, and only 62 % of the houses ended in a square with an estimate. Letting the greener pixels in
+as they are does not work: the green makes red roofs look grey-olive, and the share of red-brown falls the
+greener the pixel is. So each pixel is read as roof plus some garden. How much garden: from how far its
+infrared is above a roof's (a roof is taken to reflect 1.4 times its red in infrared, a garden reflects some
+8 times; 1.2 and 1.6 were tried too, and do about the same). The garden's colour: the middle of the clearly
+green pixels (NDVI 0.75 or more) 20 m around the square's houses. That much garden is taken out of the
+pixel's red, green and blue (`roofOf` in `sources.mjs`). Pixels of NDVI 0.6 or more are still left out: there
+the garden is more than half of the pixel.
+
+The check: the greener houses against the clean ones (NDVI under 0.25) in the same square of about 200 m. The
+share of red-brown among them, in points more (+) or less (−):
+
+| NDVI of the pixel | Rostock, as the trial | Rostock, garden out | Dresden, as the trial | Dresden, garden out |
+|---|---|---|---|---|
+| 0.25 to 0.30 | −1 | +3 | −3 | +1 |
+| 0.30 to 0.35 | −4 | +5 | −10 | −2 |
+| 0.35 to 0.40 | −11 | +2 | −18 | −5 |
+| 0.40 to 0.45 | −20 | −1 | −29 | −8 |
+| 0.45 to 0.50 | −27 | −1 | −39 | −11 |
+| 0.50 to 0.55 | −36 | +1 | −50 | −14 |
+| 0.55 to 0.60 | −43 | −1 | −59 | −16 |
+
+In Rostock the garden-out reading gives the greener houses the share of the clean ones beside them. In
+Dresden the greener houses stay less red by any reading that holds up under green (red against blue alone
+says the same), so there it is most likely the houses themselves, such as the villa quarters' slate roofs,
+not the reading. Sharp aerial photos would settle it; their services cannot be reached from here.
+
+**Measured** (in a cloud session; a first run downloads the tiles, a second only the picture):
+
+| | Rostock (54,12) | Dresden (51,13) |
+|---|---|---|
+| buildings of 25 m² or more | 169,011 from 3,634 tiles (19 MB) | 539,801 from 3,478 tiles (55 MB) |
+| pieces of the picture read | 74 of 144 (about half of its 239 MB; the rest is mostly sea) | all 144 (the whole file, 485 MB) |
+| time, first run | 97 s (tiles 65 s, picture 31 s) | 125 s (tiles 61 s, picture 62 s) |
+| time, tiles kept | 32 s | 65 s |
+| houses read (60 m² or more) | 93,209 (with the trial's rule 20,248) | 354,013 (129,058) |
+| red-brown among them | 50 % | 59 % |
+| houses with an estimate | 99 % (62 %) | 100 % (91 %) |
+| houses with an estimate from their own square (not the ones around) | 74 % (22 %) | 87 % (50 %) |
+| large buildings with an estimate | 85 % (71 %) | 87 % (70 %) |
+| squares of about 200 m in the file | 13,407 | 34,544 |
+| the file | 100,953 bytes (40,225) | 272,073 bytes (186,071) |
+| memory | at most 225 MB | at most 256 MB |
+
+So a square is some 100 to 300 KB and one to two minutes, most of it the picture; today's 20 wished squares
+would be a few MB.
+
+**Against the trial** (`docs/roof-squares-rostock.png`, Rostock's middle, 12.085 to 12.165 E, 54.071 to
+54.100 N). With the trial's own rule, the file gives the trial's map: for its 7,043 houses a share of 31 %
+against the trial's 31 %, correlation 0.80, 89 % of the houses on the same side of a half. The rest comes from
+the squares (the trial's were 200 m in metres, the file's are the map's) and the houses (the trial's were
+under 400 m²). With the garden taken out: correlation 0.72, the same in the old town (64 % against 61 %) and
+the dense blocks (16 %, 16 %), redder at the leafy edges (the rows of houses top left 81 % against 71 %, the
+slab estates 21 % against 12 %), and estimates where the trial had none. Drawn from the file:
+`docs/roof-squares-rostock-file.png` (above the share per square, below the colours this gives the
+buildings, red made stronger to see it).
 
 ### Step 2: the game reads them
 

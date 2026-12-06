@@ -174,6 +174,20 @@ describe('the doorbell in the game', () => {
     expect(g.bell).toBeNull();
   });
 
+  it("the arrow to their door has the colour of the ring they wait in: pink for friends, not a home's green", async () => {
+    // the owner's Paris game, 6 December 2026: after the tap the green arrow looked like the renovation's green rings
+    const { g } = await playing();
+    g.answerBell(door);
+    expect(g.hud().target?.colour).toBe(RING.home);
+    g.waitAt(door, [lookOf(1), lookOf(2), lookOf(3)], RING.party);
+    expect(g.hud().target?.kind).toBe('bell');
+    expect(g.hud().target?.colour).toBe(RING.party);
+    expect((g as unknown as { goal: () => { colour?: string } | null }).goal.call(g)?.colour).toBe(RING.party);
+    // the tenants: green
+    g.waitAt(door, [lookOf(1)], RING.home);
+    expect(g.hud().target?.colour).toBe(RING.home);
+  });
+
   it('the people waiting stand at the door, side by side in their ring, turned to the player', async () => {
     const { g, inner } = await playing();
     g.waitAt(door, [lookOf(1), lookOf(2)], RING.party);

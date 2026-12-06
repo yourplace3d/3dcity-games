@@ -462,7 +462,7 @@ export class Game {
   /** the way to `bell` as a marker, for the little map's line: made again when the bell's door changes */
   private bellMark: { for: LngLat; m: Marker } | null = null;
   /** people waiting at a door (the doorbell's callers): figures standing in a ring, at a place on the earth */
-  private waiting: { at: LngLat; group: Group; ring: Group; people: Group[] } | null = null;
+  private waiting: { at: LngLat; group: Group; ring: Group; people: Group[]; colour: string } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
   private readonly startMesh = markerMesh('#ffd400');
@@ -651,13 +651,18 @@ export class Game {
     this.routeT = 0;
   }
 
+  /** The arrow's colour on the way to a door someone rang at: of the ring they wait in (green for tenants, pink for friends). */
+  private bellColour(): string {
+    return this.waiting?.colour ?? RING.home;
+  }
+
   /**
    * People waiting at a door (the doorbell's callers): figures of these looks, standing side by side in a ring
    * of `colour`, facing the player. Null: nobody waits.
    */
   waitAt(at: LngLat | null, looks: Look[] = [], colour: string = RING.home): void {
     const w = this.waiting;
-    if (w && at && w.at.lat === at.lat && w.at.lon === at.lon && w.people.length === looks.length) return;
+    if (w && at && w.at.lat === at.lat && w.at.lon === at.lon && w.people.length === looks.length && w.colour === colour) return;
     if (w) {
       this.scene.remove(w.group);
       this.waiting = null;
@@ -672,7 +677,7 @@ export class Game {
       return f;
     });
     this.scene.add(group);
-    this.waiting = { at: { lat: at.lat, lon: at.lon }, group, ring, people };
+    this.waiting = { at: { lat: at.lat, lon: at.lon }, group, ring, people, colour };
   }
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly small: boolean) {
@@ -2627,7 +2632,9 @@ export class Game {
   /** Where you're headed: the drop-off, or else the nearest package. */
   private goal(): Marker | null {
     if (this.bell) {
-      if (this.bellMark?.for !== this.bell) this.bellMark = { for: this.bell, m: { at: this.bell, mesh: new Group(), colour: RING.home } };
+      // the colour of the ring they wait in: pink for friends, so that it is not taken for a home's green rings
+      const colour = this.bellColour();
+      if (this.bellMark?.for !== this.bell || this.bellMark.m.colour !== colour) this.bellMark = { for: this.bell, m: { at: this.bell, mesh: new Group(), colour } };
       return this.bellMark.m;
     }
     if (this.job) return this.job.to;
@@ -3719,7 +3726,7 @@ export class Game {
     let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string } | null = null;
     if (this.bell) {
       const [x, y] = this.world.proj.toLocal(this.bell.lon, this.bell.lat);
-      best = { x, y, d: Math.hypot(x - px, y - py), kind: 'bell', colour: RING.home };
+      best = { x, y, d: Math.hypot(x - px, y - py), kind: 'bell', colour: this.bellColour() };
     } else if (this.job) {
       const [x, y] = this.local(this.job.to);
       best = { x, y, d: Math.hypot(x - px, y - py), kind: 'drop', colour: DROP };

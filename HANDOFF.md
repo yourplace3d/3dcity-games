@@ -399,6 +399,10 @@ bigger vehicles slowly, no money while the game is closed, stock later).
   depot named "Depot", with an orange ring on both maps, `Minimap.depot`), and the player's garages
   (`GarageUi.ownSpots`). A tap within 24 px of one (`Minimap.screenOf`) shows the way: `HomesUi.showWay`, or
   `GarageUi.showWay` (held in `wayTick` until 30 m away from it). The names are drawn under the marks (`labels`).
+- The big map's pumps, fire and police stations, and (in the home town) banks can be tapped too (Adam: "Police
+  fire station banks and gas posts maybe should go in there as well"); their symbols carry no name. The way is
+  `navi` in `main.ts`, held by `naviTick` like the garage's. Asked next and not built yet: a map tutorial after
+  the three runs (empty tank, find the nearest pump on the big map); Adam is choosing how fuel works.
 - Story lines and messages now wait while a mission of its own is on (`StoryUi.onMission`: a car delivery, a
   hidden gem's, a mission's package, a party, a search, a depot order). Adam's screenshot had chapter 9's line
   over a hidden gem's mission. Ordinary jobs still let them through.

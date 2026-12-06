@@ -64,7 +64,8 @@ export const de: Texts = {
   // ---------------------------------------------------------------- die Seite (index.html)
   pageTitle: '3DA: Fahr durch jede echte Stadt in 3D, kostenlos im Browser',
   mapLabel: 'Karte',
-  mapNote: '1,5 km breit · mit zwei Fingern zoomen · tipp auf ein Zuhause oder die Garage für den Weg',
+  mapNote: '1,5 km breit · mit zwei Fingern zoomen · tipp auf einen Ort für den Weg',
+  wayTo: (kind: 'fuel' | 'fire' | 'police' | 'bank') => `Der Pfeil zeigt den Weg ${{ fuel: 'zur Tankstelle', fire: 'zur Feuerwache', police: 'zur Polizei', bank: 'zur Bank' }[kind]}.`,
   mapDepot: 'Depot',
   mapHome: 'Zuhause',
   wayDepot: 'Der Pfeil zeigt dir den Weg zu deinem Depot.',

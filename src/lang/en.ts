@@ -35,7 +35,8 @@ export const en = {
   // ---------------------------------------------------------------- the page (index.html)
   pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
-  mapNote: '1.5 km across · pinch to zoom · tap a home or garage for the way there',
+  mapNote: '1.5 km across · pinch to zoom · tap a place for the way there',
+  wayTo: (kind: 'fuel' | 'fire' | 'police' | 'bank') => `The arrow shows the way to the ${{ fuel: 'pump', fire: 'fire station', police: 'police station', bank: 'bank' }[kind]}.`,
   mapDepot: 'Depot',
   mapHome: 'Home',
   wayDepot: 'The arrow shows the way to your depot.',

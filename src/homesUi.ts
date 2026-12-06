@@ -456,6 +456,11 @@ export class HomesUi {
     return a.here ? 'here' : 'arrow';
   }
 
+  /** The banks whose symbol is up in this part of town (the home town's), for the big map: where each is, and the road beside it. */
+  bankSpots(): Array<{ x: number; y: number; rx: number; ry: number }> {
+    return this.banks.map((b) => ({ x: b.x, y: b.y, rx: b.rx, ry: b.ry }));
+  }
+
   /** Where the home town is: the first home's place, which the banks and the story go by. */
   homeTownAt(): { lat: number; lon: number } | null {
     return this.plate ? { lat: this.plate.lat, lon: this.plate.lon } : null;

@@ -266,10 +266,21 @@ function mapTargets(): MapTarget[] {
       said: isDepot ? T.wayDepot : T.wayHome,
       go: () => {
         garage?.dropWay();
+        dropNavi();
         return h0.showWay(h);
       },
     });
   }
+  // the stations and the banks (the owner, 6 December 2026: "Police fire station banks and gas posts maybe should
+  // go in there as well"): their symbols are drawn already, so they get no name
+  const w = game.world;
+  const station = (x: number, y: number, said: string) => {
+    const n = w.roads.nearest(x, y, 150, 'traffic');
+    const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
+    out.push({ x, y, text: '', said, go: () => wayTo(rx, ry) });
+  };
+  for (const st of w.services) station(st.x, st.y, T.wayTo(st.kind));
+  for (const b of h0.bankSpots()) out.push({ x: b.x, y: b.y, text: '', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
   for (const g of garage?.ownSpots() ?? []) {
     out.push({
       ...g,
@@ -277,6 +288,7 @@ function mapTargets(): MapTarget[] {
       said: T.wayGarage,
       go: () => {
         h0.dropWay();
+        dropNavi();
         return !!garage?.showWay(g.x, g.y);
       },
     });
@@ -284,12 +296,38 @@ function mapTargets(): MapTarget[] {
   return out;
 }
 let targets: MapTarget[] = [];
+/** a way asked for on the big map to a station or a bank: the spot on the road beside it, until there */
+let navi: { x: number; y: number } | null = null;
+function dropNavi(): void {
+  if (navi && game?.guide === navi) game.guide = null;
+  navi = null;
+}
+function wayTo(x: number, y: number): boolean {
+  homes?.dropWay();
+  garage?.dropWay();
+  navi = { x, y };
+  return true;
+}
+/** The arrow to the station or bank asked for: held while nothing else is on, gone once there. */
+function naviTick(): void {
+  if (!navi || !game) return;
+  const [px, py] = game.pos();
+  if (Math.hypot(navi.x - px, navi.y - py) < 30) {
+    if (game.guide === navi) game.guide = null;
+    navi = null;
+    return;
+  }
+  if (!game.job && !game.party && !game.find && !game.order) game.guide = navi;
+  else if (game.guide === navi) game.guide = null;
+}
 /** The depot's ring on both maps, and on the big map the names of what can be tapped. */
 function markTargets(): void {
   targets = mapTargets();
+  // a new part of town: the way asked for there is gone
+  if (navi && game && Math.hypot(navi.x - game.pos()[0], navi.y - game.pos()[1]) > 3000) navi = null;
   const d = targets.find((t) => t.depot) ?? null;
   minimap.depot = bigmap.depot = d ? { x: d.x, y: d.y } : null;
-  bigmap.labels = targets.map((t) => ({ x: t.x, y: t.y, text: t.text }));
+  bigmap.labels = targets.filter((t) => t.text).map((t) => ({ x: t.x, y: t.y, text: t.text }));
 }
 let markT = 0;
 
@@ -1817,6 +1855,7 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  naviTick();
   markT -= dt;
   if (markT <= 0) {
     markT = 1;

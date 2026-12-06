@@ -250,6 +250,20 @@ try {
   assert.equal(await page.evaluate(() => garage.wayTo), null);
   assert.ok(await page.evaluate(() => !!homes.wayTo), 'the way to the depot');
 
+  // a pump: the stations and banks can be tapped too (their symbols carry no name)
+  await page.evaluate(() => showMap(true));
+  await page.waitForFunction(() => !document.querySelector('#bigmap').hidden);
+  tap = await page.evaluate(() => {
+    const [px, py] = game.pos();
+    const st = game.world.services.filter((x) => x.kind === 'fuel').sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+    const p = bigmap.screenOf(st.x, st.y);
+    const r = document.querySelector('#bigmap-canvas').getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  });
+  await page.mouse.click(tap.x, tap.y);
+  await said('The arrow shows the way to the pump.');
+  assert.equal(await page.evaluate(() => homes.wayTo), null, 'the way to the depot gave the arrow up');
+  await page.waitForFunction(() => !!game.guide, null, { timeout: 8000 });
   assert.deepEqual(errors, []);
   console.log('All good');
 } finally {

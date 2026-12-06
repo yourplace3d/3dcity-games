@@ -64,7 +64,7 @@ export const de: Texts = {
   // ---------------------------------------------------------------- die Seite (index.html)
   pageTitle: '3DA: Fahr durch jede echte Stadt in 3D, kostenlos im Browser',
   mapLabel: 'Karte',
-  mapNote: '1,5 km breit · Norden ist oben · das Spiel wartet',
+  mapNote: '1,5 km breit · mit zwei Fingern zoomen · das Spiel wartet',
   mapNoteHome: 'dein Zuhause blinkt · der Pfeil zeigt den Weg, wenn du die Karte schließt',
   mapNoteHomeNear: 'dein Zuhause blinkt · du stehst direkt davor',
   keyYou: 'du',
@@ -300,6 +300,11 @@ export const de: Texts = {
   noHomes: 'Noch kein Zuhause.',
   estateAria: (points, free) => `Immobilien und Trophäen: ${points} ${points === 1 ? 'Wohnpunkt' : 'Wohnpunkte'}${free ? `, du kannst jetzt ${free === 1 ? 'eine Wohnung' : `${free} Wohnungen`} kaufen` : ''}`,
   replaceGame: (name) => `Das Spiel auf diesem Gerät durch das gespeicherte Spiel von ${name} ersetzen? Das Spiel und die Bestenliste hier gingen verloren.`,
+  bringLine: 'Schon vor dem 29. November gespielt? Dein Spiel liegt noch unter der alten Adresse.',
+  bringLink: 'Spiel herüberholen',
+  bringAsk: 'Dein früheres Spiel herüberholen? Es ersetzt das Spiel in diesem Browser.',
+  bringDone: 'Dein früheres Spiel ist wieder da.',
+  bringNone: 'In diesem Browser wurde kein früheres Spiel gefunden.',
   cityNames: { Tokyo: 'Tokio' },
 
   // ---------------------------------------------------------------- das Spiel selbst (game.ts)
@@ -525,6 +530,19 @@ export const de: Texts = {
   talkTenants: 'Mit den Mietern reden',
   tenantsGetOut: 'Steig aus und geh zur Tür deiner Mieter: dem kleinen grünen Ring.',
   colourLater: 'Die gewählte Farbe kommt drauf, sobald es renoviert ist.',
+  // ein Zuhause hat nur einen Besitzer (claims.ts, homesUi.ts)
+  sold: 'Verkauft',
+  soldText: (kind, name, since) =>
+    `${kind === 'house' ? 'Dieses Haus gehört' : kind === 'building' ? 'Dieses Gebäude gehört' : 'Alle Wohnungen hier gehören'} ${kind === 'flats' ? 'anderen Spielern' : (name ?? 'einem anderen Spieler')}${since ? ` seit dem ${since}` : ''}. Jedes Zuhause hier lässt sich nur einmal kaufen.`,
+  flatsTaken: (n, of) => `${n} von ${of} Wohnungen ${n === 1 ? 'gehört' : 'gehören'} anderen Spielern.`,
+  btnOthersFlat: (text) => `${text}: andere Spieler haben hier Wohnungen`,
+  btnChecking: (text) => `${text}: Makler wird gefragt …`,
+  justSold: 'Gerade an einen anderen Spieler verkauft. In der Nähe ist noch etwas zu haben.',
+  claimLimit: 'Der Makler hat heute genug für dich verkauft. Versuch es morgen wieder.',
+  realtorOffline: 'Der Makler ist gerade nicht zu erreichen. Versuch es gleich noch einmal.',
+  homeLost: (what, paid) => `Ein anderer Spieler hat es zuerst gekauft: ${what}. Du hast deine ${paid} zurückbekommen.`,
+  showMyName: 'Meinen Namen an meinen Häusern zeigen',
+  showMyNameNote: (name) => `Andere Spieler sehen dann „${name}“ an deinen Häusern und Gebäuden. Aus: nur deine Farbe und ein Verkauft-Schild.`,
   forSale: 'Zu verkaufen',
   forSaleWorn: 'Zu verkaufen, abgewohnt',
   saleWorn: (floors, street, units, price, full) =>

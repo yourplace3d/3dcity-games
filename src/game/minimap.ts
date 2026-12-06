@@ -4,9 +4,14 @@
  * after you, and the circle to search when a car is to be found. The streets of a square are painted once; each frame only moves that picture.
  *
  * The same drawing makes the big map a tap on the little one opens: the whole loaded square,
- * standing still, with you moving on it.
+ * standing still, with you moving on it. Two fingers (or the mouse wheel) bring it closer, up to
+ * three times, or further, as far again the other way (4.5 km across), and a finger moves it about.
+ * Around the loaded square, the streets are fetched for the map alone (`fetchMapStreets`).
  */
 
+import { fetchMapStreets } from '../geo/tiles';
+import type { LineKind } from '../geo/osm';
+import type { Pt } from '../geo/polygon';
 import type { Game } from './game';
 import type { World } from './world';
 import { serviceIcon } from './services';
@@ -18,6 +23,37 @@ const BASE_PX = 1200;
 
 const MAJOR = new Set(['motorway', 'primary', 'secondary', 'tertiary']);
 
+/** How close the big map comes: three times the whole square, some 500 m across; and as far again the other way. */
+export const MAX_ZOOM = 3;
+export const MIN_ZOOM = 1 / 3;
+
+/** A street the map draws: `drive` false (a path) is left out. */
+interface MapLine {
+  kind: LineKind;
+  pts: Pt[];
+  drive?: boolean;
+}
+
+/** each line's box, for drawing only those in sight */
+const lineBoxes = new WeakMap<readonly MapLine[], Float32Array>();
+function boxesOf(lines: readonly MapLine[]): Float32Array {
+  let b = lineBoxes.get(lines);
+  if (b) return b;
+  b = new Float32Array(lines.length * 4);
+  lines.forEach((l, i) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of l.pts) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    b!.set([x0, y0, x1, y1], i * 4);
+  });
+  lineBoxes.set(lines, b);
+  return b;
+}
+
 export class Minimap {
   private readonly ctx: CanvasRenderingContext2D;
   private base: HTMLCanvasElement | null = null;
@@ -26,10 +62,162 @@ export class Minimap {
   secret = false;
   /** a point that blinks: a home picked from the side menu */
   spot: { x: number; y: number } | null = null;
+  /** the big map: how close it is (1: the whole square), where its middle is (m), and the square it was last drawn for */
+  private zoom = 1;
+  private mid: [number, number] = [0, 0];
+  private half = 750;
+  private world: World | null = null;
+  /** the streets around the square, for the big map from further off, once they have come */
+  private around: { of: World; half: number; lines: MapLine[] } | null = null;
+  private aroundAsked: World | null = null;
+  /** the big map's streets as last drawn, and for which view: drawn again only when that changes */
+  private view: HTMLCanvasElement | null = null;
+  private viewKey = '';
+  private viewOf: World | null = null;
 
   /** `whole`: show the whole loaded square instead of the streets around you. */
   constructor(private readonly canvas: HTMLCanvasElement, private readonly whole = false) {
     this.ctx = canvas.getContext('2d')!;
+  }
+
+  /** The big map back to the whole square. */
+  resetView(): void {
+    this.zoom = 1;
+    this.mid = [0, 0];
+  }
+
+  /** Whether the big map is closer than the whole square. */
+  get zoomed(): boolean {
+    return this.zoom > 1.01;
+  }
+
+  /** Fetch the streets around a square for the big map, once per square; it goes on without them. */
+  loadAround(world: World): void {
+    if (this.aroundAsked === world) return;
+    this.aroundAsked = world;
+    const half = world.half / MIN_ZOOM;
+    fetchMapStreets(world.centre, half * 2)
+      .then((lines) => {
+        if (this.aroundAsked !== world) return;
+        this.around = { of: world, half, lines };
+        this.keepInside();
+      })
+      .catch(() => {
+        /* the map shows the loaded square alone */
+      });
+  }
+
+  /** Metres per CSS pixel of the big map. */
+  private perPx(): number {
+    return (this.half * 2) / (Math.max(1, this.canvas.clientWidth) * this.zoom);
+  }
+
+  /** How far from the square's middle the big map may show: the streets around it once they are here, else the square. */
+  private reach(): number {
+    return this.around && this.around.of === this.world ? this.around.half : this.half;
+  }
+
+  /** Keep the big map's middle where the view stays inside what there is to show. */
+  private keepInside(): void {
+    const room = Math.max(0, this.reach() - this.half / this.zoom);
+    this.mid = [Math.max(-room, Math.min(room, this.mid[0])), Math.max(-room, Math.min(room, this.mid[1]))];
+  }
+
+  /** Closer (`f` > 1) or further, keeping the spot under (sx, sy) (CSS pixels on the canvas) where it is. */
+  zoomAt(f: number, sx: number, sy: number): void {
+    const css = Math.max(1, this.canvas.clientWidth);
+    const before = this.perPx();
+    const x = this.mid[0] + (sx - css / 2) * before;
+    const y = this.mid[1] - (sy - css / 2) * before;
+    this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.zoom * f));
+    const after = this.perPx();
+    this.mid = [x - (sx - css / 2) * after, y + (sy - css / 2) * after];
+    this.keepInside();
+  }
+
+  /** Move the big map with a finger by (dx, dy) CSS pixels. */
+  pan(dx: number, dy: number): void {
+    const k = this.perPx();
+    this.mid = [this.mid[0] - dx * k, this.mid[1] + dy * k];
+    this.keepInside();
+  }
+
+  /**
+   * Streets in sight, drawn as lines (the painted picture of the square goes soft close up): `colours`
+   * for the small streets and the main ones, `px` the main ones' width in canvas pixels.
+   */
+  private strokeLines(ctx: CanvasRenderingContext2D, lines: readonly MapLine[], cx: number, cy: number, m: number, W: number, colours: [string, string], px: number): void {
+    const box = boxesOf(lines);
+    const r = W / (2 * m) + 10;
+    ctx.setTransform(m, 0, 0, -m, W / 2 - cx * m, W / 2 + cy * m);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const major of [false, true]) {
+      ctx.strokeStyle = colours[major ? 1 : 0];
+      ctx.lineWidth = ((major ? 1 : 0.5) * px) / m;
+      ctx.beginPath();
+      lines.forEach((l, i) => {
+        if (l.drive === false || l.kind === 'service' || MAJOR.has(l.kind) !== major) return;
+        if (box[i * 4 + 2] < cx - r || box[i * 4] > cx + r || box[i * 4 + 3] < cy - r || box[i * 4 + 1] > cy + r) return;
+        ctx.moveTo(l.pts[0][0], l.pts[0][1]);
+        for (let k = 1; k < l.pts.length; k++) ctx.lineTo(l.pts[k][0], l.pts[k][1]);
+      });
+      ctx.stroke();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /**
+   * The big map's streets for a view, drawn once and kept while the view stays: the streets around
+   * the square where it shows beyond it (a little dimmer, with the square's edge marked), and the
+   * square's own, from its painted picture or, close up, as lines.
+   */
+  private bigStreets(world: World, W: number, cx: number, cy: number, m: number): HTMLCanvasElement {
+    const around = this.around && this.around.of === world ? this.around : null;
+    const key = `${W}|${this.zoom}|${cx}|${cy}|${around ? 1 : 0}`;
+    if (this.view && this.viewKey === key && this.viewOf === world) return this.view;
+    const c = this.view ?? document.createElement('canvas');
+    if (c.width !== W || c.height !== W) {
+      c.width = W;
+      c.height = W;
+    }
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // outside what was fetched: open ground
+    ctx.fillStyle = '#20242a';
+    ctx.fillRect(0, 0, W, W);
+    const h = world.half;
+    const beyond = W / (2 * m) + Math.max(Math.abs(cx), Math.abs(cy)) > h + 1;
+    const px = (W / BASE_PX) * Math.sqrt(this.zoom) * 3.4;
+    if (around && beyond) {
+      const a = around.half;
+      ctx.fillStyle = '#252a31';
+      ctx.fillRect(W / 2 - (cx + a) * m, W / 2 - (a - cy) * m, a * 2 * m, a * 2 * m);
+      this.strokeLines(ctx, around.lines, cx, cy, m, W, ['#5c636d', '#a7acb3'], Math.max(px, 2));
+    }
+    // the loaded square: its painted picture at its own size, else its streets as lines
+    if (Math.abs(this.zoom - 1) > 0.01) {
+      ctx.fillStyle = '#2a2f37';
+      ctx.fillRect(W / 2 - (cx + h) * m, W / 2 - (h - cy) * m, h * 2 * m, h * 2 * m);
+      this.strokeLines(ctx, world.roads.lines, cx, cy, m, W, ['#7f8792', '#d5d9df'], px);
+    } else {
+      const k = (m * h * 2) / BASE_PX;
+      ctx.setTransform(k, 0, 0, k, W / 2 - ((cx + h) / (h * 2)) * BASE_PX * k, W / 2 - ((h - cy) / (h * 2)) * BASE_PX * k);
+      ctx.drawImage(this.streets(world), 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    if (beyond) {
+      // where the game is: the loaded square's edge
+      ctx.strokeStyle = 'rgba(255, 212, 0, 0.55)';
+      ctx.lineWidth = Math.max(1.5, W / 600);
+      ctx.setLineDash([W / 90, W / 120]);
+      ctx.strokeRect(W / 2 - (cx + h) * m, W / 2 - (h - cy) * m, h * 2 * m, h * 2 * m);
+      ctx.setLineDash([]);
+    }
+    this.view = c;
+    this.viewKey = key;
+    this.viewOf = world;
+    return c;
   }
 
   /** The streets of a square, painted once. */
@@ -77,20 +265,28 @@ export class Minimap {
     const ctx = this.ctx;
     const view = game.mapView();
     const world = game.world;
-    const m = W / (2 * (this.whole ? world.half : RANGE_M));
-    // the middle of the picture: you, or the middle of the square
-    const cx = this.whole ? 0 : view.x;
-    const cy = this.whole ? 0 : view.y;
+    if (this.whole && (world.half !== this.half || world !== this.world)) {
+      this.half = world.half;
+      this.world = world;
+      this.keepInside();
+    }
+    const m = (this.whole ? this.zoom : 1) * (W / (2 * (this.whole ? world.half : RANGE_M)));
+    // the middle of the picture: you, or the middle of the square (where the big map was moved to)
+    const cx = this.whole ? this.mid[0] : view.x;
+    const cy = this.whole ? this.mid[1] : view.y;
     /** marks are a little bigger on the big map */
     const big = this.whole ? 1.35 : 1;
-    const base = this.streets(world);
-    const k = (m * world.half * 2) / BASE_PX;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // outside the loaded square: open ground
-    ctx.fillStyle = '#20242a';
-    ctx.fillRect(0, 0, W, W);
-    ctx.setTransform(k, 0, 0, k, W / 2 - ((cx + world.half) / (world.half * 2)) * BASE_PX * k, W / 2 - ((world.half - cy) / (world.half * 2)) * BASE_PX * k);
-    ctx.drawImage(base, 0, 0);
+    if (this.whole) {
+      ctx.drawImage(this.bigStreets(world, W, cx, cy, m), 0, 0);
+    } else {
+      // outside the loaded square: open ground
+      ctx.fillStyle = '#20242a';
+      ctx.fillRect(0, 0, W, W);
+      const k = (m * world.half * 2) / BASE_PX;
+      ctx.setTransform(k, 0, 0, k, W / 2 - ((cx + world.half) / (world.half * 2)) * BASE_PX * k, W / 2 - ((world.half - cy) / (world.half * 2)) * BASE_PX * k);
+      ctx.drawImage(this.streets(world), 0, 0);
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const at = (x: number, y: number): [number, number] => [W / 2 + (x - cx) * m, W / 2 - (y - cy) * m];
     /** A point kept inside the frame: what is further away sits at the edge, in its direction. */

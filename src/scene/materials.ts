@@ -68,13 +68,17 @@ if (uContour > 0.0) {
 
 /** Darken building walls close to their base: a cheap stand-in for baked ambient occlusion. */
 export function patchBuildingMaterial(mat: MeshStandardMaterial): void {
-  mat.customProgramCacheKey = () => 'bldg-ao';
+  mat.customProgramCacheKey = () => 'bldg-ao-ridge';
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aHag;\nvarying float vHag;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHag = aHag;');
+      .replace('#include <common>', '#include <common>\nattribute float aHag;\nvarying float vHag;\nattribute vec4 aRidge;\nvarying vec4 vRidge;\nvarying vec2 vRoofXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHag = aHag;\nvRidge = aRidge;\nvRoofXZ = position.xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vHag;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 7.0, vHag));');
+      .replace('#include <common>', '#include <common>\nvarying float vHag;\nvarying vec4 vRidge;\nvarying vec2 vRoofXZ;')
+      .replace(
+        '#include <color_fragment>',
+        // a pitched roof (`roofRidge`): the slope away from the sun darker, so that from above it reads as a roof
+        '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 7.0, vHag));\nif (dot(vRidge.xy, vRidge.xy) > 0.5 && dot(vRoofXZ - vRidge.zw, vRidge.xy) < 0.0) diffuseColor.rgb *= 0.72;',
+      );
   };
 }

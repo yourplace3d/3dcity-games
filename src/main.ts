@@ -10,11 +10,13 @@ import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
+import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
 import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
+import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
@@ -63,6 +65,8 @@ const SAVE = 'drive-it-3d';
 
 const canvas = $<HTMLCanvasElement>('scene');
 const status = $('status');
+// a game from before the move to mindmacher.com: the start screen says how to bring it over (bringOver.ts)
+const drawBring = wireBring($('bring'), () => ({ homes: loadHomes().homes.length, delivered: load().delivered }), !!BAKED);
 // the legends on the page in the colours of the rings in the game
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
@@ -221,6 +225,9 @@ function showMap(open: boolean): void {
   if (open) {
     $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
+    // it opens on the whole square; the streets around it come for zooming out
+    bigmap.resetView();
+    if (game?.world) bigmap.loadAround(game.world);
   }
 }
 
@@ -1484,13 +1491,15 @@ function paint(h: Hud): void {
       arrow.style.setProperty('--ly', '-34px');
       put('arrow-m', '');
     } else {
-      const k = Math.min((w / 2 - margin) / Math.abs(ndcX * w / 2 || 1e-6), (hh / 2 - margin) / Math.abs(ndcY * hh / 2 || 1e-6));
-      let x = w / 2 + (ndcX * w / 2) * k;
-      const y = hh / 2 - (ndcY * hh / 2) * k;
+      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
+      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
+      let x = w / 2 + dx * k;
+      const y = hh / 2 - dy * k;
       // keep clear of the touch buttons in the bottom right corner
       if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
       arrow.style.transform = `translate(${x}px, ${y}px)`;
-      arrow.style.setProperty('--rot', `${(Math.atan2(ndcX * w, ndcY * hh) * 180) / Math.PI}deg`);
+      arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
       arrow.style.setProperty('--ly', y > hh / 2 ? '-30px' : '20px');
       put('arrow-m', fmtM(h.target.metres));
     }
@@ -1936,6 +1945,8 @@ function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
   $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
+  // with a home here there is nothing to bring over any more
+  drawBring();
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */
@@ -2003,6 +2014,11 @@ function drawEstate(): void {
   const plate = towns.find((t) => t.plate)?.place ?? T.yourHomeTown;
   $('btn-bank-way').hidden = !playing || !homes?.hasBanks();
   $('homes-line').textContent = n ? T.homesLine(n, towns.length, rent ? fmtMoney(rent) : null, fmtMoney(game ? game.cash : load().cash), mine.saved ? fmtMoney(mine.saved) : null, plate) : T.noHomes;
+  // one owner per home: whether others see the player's name on their homes (only with a name, and once the server has claims)
+  const name = savedName();
+  $('estate-name').hidden = !n || !name || !claimsOn();
+  ($('estate-name-on') as HTMLInputElement).checked = showsName();
+  $('estate-name-note').textContent = T.showMyNameNote(name);
   drawHomes($('homes-list'), towns, {
     party: (h) => (playing && !secret && party?.can(h) ? T.party : null),
     throwParty: (h) => {
@@ -2077,6 +2093,17 @@ $('saved').addEventListener('keydown', (e) => {
   if (!e.repeat) bankWay();
 });
 $('btn-bank-way').addEventListener('click', bankWay);
+$('estate-name-on').addEventListener('change', () => {
+  const on = ($('estate-name-on') as HTMLInputElement).checked;
+  try {
+    if (on) localStorage.setItem(SHOW_NAME, '1');
+    else localStorage.removeItem(SHOW_NAME);
+  } catch {
+    /* private window: nothing kept */
+  }
+  changed();
+  homes?.homesChanged();
+});
 $('btn-homes').addEventListener('click', () => setPause(true, owned().homes.length ? 'estate' : 'trophies'));
 
 const soundButton = (): void => {
@@ -2155,7 +2182,67 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     showMap(true);
   });
 }
-$('bigmap-canvas').addEventListener('click', () => showMap(false));
+// The big map comes closer or goes further with two fingers (or the mouse wheel) and is moved about
+// with one. A tap that moved nothing still closes it.
+{
+  const canvas = $<HTMLCanvasElement>('bigmap-canvas');
+  const fingers = new Map<number, { x: number; y: number }>();
+  let start: { x: number; y: number } | null = null;
+  let moved = false;
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const p = local(e);
+    fingers.set(e.pointerId, p);
+    if (fingers.size === 1) {
+      start = p;
+      moved = false;
+    } else moved = true;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const now = local(e);
+    if (fingers.size >= 2) {
+      const [a, b] = [...fingers.entries()].slice(0, 2).map(([id, q]) => (id === e.pointerId ? now : q));
+      const [a0, b0] = [...fingers.entries()].slice(0, 2).map(([, q]) => q);
+      const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y);
+      const d1 = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      if (d0 > 4) bigmap.zoomAt(d1 / d0, mx, my);
+      bigmap.pan(mx - (a0.x + b0.x) / 2, my - (a0.y + b0.y) / 2);
+    } else {
+      if (!moved && start && Math.hypot(now.x - start.x, now.y - start.y) < 8) return;
+      moved = true;
+      bigmap.pan(now.x - was.x, now.y - was.y);
+    }
+    fingers.set(e.pointerId, now);
+  });
+  const lift = (e: PointerEvent) => void fingers.delete(e.pointerId);
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const p = local(e);
+      bigmap.zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+    },
+    { passive: false },
+  );
+  canvas.addEventListener('click', () => {
+    // the press that moved or zoomed the map is not a tap
+    if (moved) {
+      moved = false;
+      return;
+    }
+    showMap(false);
+  });
+}
 $('btn-map-close').addEventListener('click', () => showMap(false));
 $('btn-line').addEventListener('click', toggleRoute);
 // a tap beside the card closes it too

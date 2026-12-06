@@ -21,6 +21,237 @@ lives.
 - **Not yet:** 3, 4, 7 and 10 in rounds (the plan's step 2), and harder steps for 5 and 8.
 - **Tests:** `tests/rounds.test.ts`; in a browser `tools/rounds-test.mjs` (stand-in map).
 
+## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
+
+Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since 4
+December it read the play counts with the owner, passed their "The home owner aspect needs to get a better
+focus" to the special cars session, and put #82 and #89 live. The entries below say what each is; this one
+says where things stand. Nothing of this session is unmerged but this note.
+
+- **Live: `main` at `f748cdb`, deploy run 117** (5 December, 23:00 to 23:01 UTC): #82 (a game from before
+  the move, run 116) and #89 (the arrow in a car, people solid on foot). After each deploy the live page and
+  its three files were byte for byte those of a build of `main`, and the live game was played in a fresh
+  test browser with the counts answered 503, no page errors:
+  - #82: the start screen's line, and its link through the real old address and back ("No earlier game was
+    found in this browser.").
+  - #89, in Berlin on real tiles: walked straight into someone and stopped 0.75 m off; the car 317 m from a
+    package out of the picture, the arrow at 122° where the package lay at -50°. That street has a
+    carriageway each way, so the way goes on to the next place to turn round first, as the little map draws
+    it. A player may find that odd; it is the route.
+- **The owner's r/WebGames post (5 December):** 1.5k views and three comments by about 23:30 UTC.
+  - The counts of 5 December, to 23:35 UTC: 61 new browsers, 40 of them by `link` (the most in a day since
+    the move), 6 return visits. Of 57 tour starts, 51 got into the car and 21 made a first delivery (30
+    November to 4 December: 67 and 34 of 100). One day: read the week before judging.
+  - RejoyHQ: the objective, and walking through people. Both built and live in #89; the reply is above.
+  - 4LostSoulsinaBowl: "Completely unrealistic. I was able to get an apartment in a San Francisco suburb for
+    $410." A joke; the owner answered it in their own words. The fact behind it: the worn-down first flat
+    sells for whatever cash the player has when it is offered (`price` in `src/game/renovation.ts`); every
+    other price comes from the building's size on the map, the same rule everywhere.
+- **Asked of the owner, not answered:**
+  - Wishes for Christmas or New Year's Eve (the reminder fired 5 December, 21:31 UTC; told, with what there
+    is to build on): both or one, who builds it, what happens in the link. Christmas Eve is 19 days off as
+    of 5 December. The birthday wish's session ("Shareable birthday wish and party links") is a project
+    thread's: it cannot be messaged from a cloud session.
+  - An arrow over a ring near the top edge sits partly under the house button (seen in the preview check,
+    older than #89): offered, not built.
+  - From 4 December, still open: a garage's job ending a run of three; the car delivery's $215, $245 and
+    $275; the German of the garage's texts.
+- **Said to the owner, nothing built:** Safari on iPhone, iPad and Mac deletes what a site stored once the
+  browser has been used on seven days without a tap on that site (WebKit's rule since 2020, looked up, not
+  tried on a device). A Safari player who stays away longer than that comes back to an empty game unless it
+  is saved online, and is counted as new: the home owners this is about. Making "Save my game online"
+  harder to miss at the first home would be the step.
+- **Other sessions, for orientation** (from their pull requests, not checked further): the special cars
+  session (session_01SDAhzG1VVibD73J7vT3cCP) planned the cars' own jobs with the owner (section 24, round 8,
+  of `docs/brainstorm-story.md` on `claude/special-cars`) and builds piece 1 as #83 ("Your own car goes with
+  you; hidden gems at a home"); the story's missions coming round again are #81 (#77 is in it); staff is
+  #76; one owner per home (#87) and village roofs (#88) went live in run 115.
+- **What cost time, so it need not again:**
+  - A message to a project thread's session (#76's, #77's, the birthday wish's) is not delivered from a
+    cloud session ("the requested resource was not found"): give the owner a text to put into that thread.
+  - Keys did not move the player in a browser test: step the game by hand, `game.update(0.02, input)`, as
+    `tools/camera-test.mjs` does. A picture in the slow test browser wants a timeout of 180 s.
+  - A party invitation uses `bring=` in the address (`src/game/invite.ts`): look there before adding a word
+    to the query.
+  - A car put somewhere far by script makes the next part of town load and keeps the camera high: an arrow
+    check needs the ring out of the picture (`max(|ndcX|, |ndcY|) >= 0.86`), else the arrow sits over the
+    ring as it should.
+  - Another session's `list_events` comes back as hundreds of KB: save it and read the conversation out of
+    it with a short script.
+- **Branches that can go:** `claude/handoff-garage-session` (#80), `claude/bring-game-over` (#82) and
+  `claude/reddit-arrow-people` (#89), all merged.
+
+## From a player on r/WebGames: the arrow, and people one walked through (5 December 2026, night)
+
+- **Live since 5 December, 23:01 UTC: pull request #89, deploy run 117** (23:00 to 23:01 UTC, `main` at
+  `f748cdb`), on the owner's "Looks good put it on" after the preview; checked live (the entry above). The
+  owner sent the comment (a player, RejoyHQ, under their r/WebGames post) with "Maybe some resolved with
+  this pr": neither was, by #82 or anything else merged. The owner answered in the thread that they would
+  say when it is live; once it was, they were given a reply saying both are fixed and live.
+- **The preview check on real tiles (Hamburg), here and on GitHub:** on the phone the arrow at the edge
+  pointed along the way (111°, the package at 106°); on the tablet the package was in the picture (the camera
+  was high while the next part of town loaded after the car was put there by script), so the arrow sat over
+  its ring as before. Seen there, older than this: an arrow over a ring near the top edge sits partly under
+  the house button. Offered to the owner, not built.
+- **The comment:** "It was not entirely clear to me at first what the objective is. It is easy to miss that
+  this is pointed on the minimap. Maybe add an arrow on the large map as well, pointing in the next
+  direction." and "As pedestrian (i.e. not in a car), you can walk through other pedestrians."
+- **Read as:** "the large map" is the street view, which has the yellow arrow already; but it pointed at the
+  goal as the crow flies, so in a town it pointed across blocks while the way was only on the little map.
+  The player asks for the next direction. (If they meant the big map: it draws the way as the little map
+  does.)
+- **Built:**
+  - *The arrow in a car points the way the road goes next* (`src/game/wayAhead.ts`, `Hud.target.way`): a
+    spot 25 to 70 m along the route the little map draws (further the faster), counted from where the car
+    is now. Only while the goal is out of the picture; over the ring as before once it is in it. On foot
+    it points straight, as before. Steady yellow, one arrow, no line on the road: the owner's rules for it
+    stay. The distance by it is still as the crow flies.
+  - *People are solid to someone on foot:* you step round them, and they give a quarter of the way. Before
+    the water's edge is looked at, so nobody nudges you into a river. Knocked-over people can be stepped
+    over.
+- **Tests:** `tests/wayAhead.test.ts` (7); `node tools/arrow-people-test.mjs` on the stand-in map: walking
+  straight into someone standing still never comes closer than 0.75 m; a car 323 m from the nearest
+  package, out of the picture: the arrow turns -90° (the way goes west first), where the package lies 7°
+  (north); back on foot the arrow has no way ahead. `tools/preview-steps.mjs` pictures the arrow in a car
+  on real tiles, with both directions in the notes.
+- **Not done:** the first point of the comment, what the objective is at first. The tour's first card says
+  it; whether more is wanted is the owner's call. Not tried on a device: how the arrow feels at speed
+  through a town (it moves along at each corner), and whether the people feel in the way.
+
+## Village roofs and a big map that zooms (5 December 2026)
+
+- **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
+  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below). Not merged, not
+  live: merging and deploying are the owner's word, each.
+
+- **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
+  merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two
+  tools, then the roofs pitched in two tones. **Pushed. No pull request, nothing merged, nothing live**: the owner was asked whether to open a pull
+  request for a preview on the iPad; merging and deploying stay their word, each.
+- **The owner's ask:** "make the mini map when opened scrollable, only a little bit at least" and "in small
+  villages like Altenmarkt there are mainly buildings of one or two floors: a rule that they read with a red roof
+  on top like typical village buildings".
+
+### Village roofs (`LocalColours.house`, `localColours.ts`)
+
+- **Why villages looked like boxes:** in both Altenmarkts (an der Alz, 48.0006,12.5378; im Pongau,
+  47.3828,13.4199) not one building has a recorded colour, and the tiles give all houses with nothing recorded
+  *one number* (the tile builder joins buildings with the same attributes). The colour was picked by that number,
+  so the whole village came out in one pale beige.
+- **The rule:** a building gets a red tiled roof (seven shades, brick red to terracotta) when it is up to 9 m (two
+  floors under a roof), 25 to 600 m² (no garden sheds, no halls), has no colour recorded for itself, stands where
+  roofs are tiled (`tiledRoofs`: Europe, lat 35 to 62, lon -10.5 to 32, but not Britain and Ireland, mostly grey
+  slate), and in a *place of low houses*: under 15 % (`LOW_PLACE`) of its tile's built area stands 12 m or more
+  (`TileData.tallShare`, measured over the whole tile in `parseTiles`, so the same from every square). Its walls
+  keep the colour guessed for them, light plaster (`PLASTER`) where nothing is recorded around. The shades are
+  picked by each house's own outline (area in its tile's metres, corners) and its number, so houses under one
+  number differ, and each is the same from every square.
+- **The mesh:** a tint can now give a building two colours (`BuildingTint`: `{ walls, roof, pitched }`);
+  `tintBuildings` paints the faces looking up (normal y > 0.5) with the roof's.
+- **Pitched, in two tones** (the owner, 5 December: "they only seem red and flat; two tones of red should make a
+  3D effect, that's enough"): no new geometry. A pitched roof's ridge (`roofRidge`: along the long side of the
+  smallest rectangle around the whole outline, through its middle) goes into the `aRidge` attribute of the
+  roof's vertices (across it towards the sun, which `Game` puts in the north-west, `SUN_SIDE`; and a point on
+  it), and the building shader (`materials.ts`) draws the slope away from the sun at 0.72. A plain style clears
+  it (`applyBuildingStyle`). The reds vary continuously from house to house (hue 5 to 19°, some weathered
+  darker: `tiles` in `localColours.ts`), as a city's houses do.
+- **Measured** (share of built area 12 m or more, per tile): Altenmarkt, Rothenburg, Bad Tölz 0 to 4 %;
+  Dresden-Blasewitz (villas) 0 to 14 %; Munich-Pasing and Bielefeld 0 to 53 % by tile; Dresden's centre, Paris,
+  Vienna 43 to 97 %; London's terraces 2 to 8 % (hence Britain left out). Red-roofed houses: Altenmarkt an der
+  Alz 545 of 643, im Pongau 645 of 761, Blasewitz 910 of 2,076, Dresden's centre, Paris and New York 0. Without the
+  low-place limit, low wings inside Dresden's and Paris's blocks went red too (the Zwinger's pavilions): that is
+  why it is there.
+- **The square-change test now compares roofs as well** (`tools/square-change-test.mjs`: walls/roof where a
+  building has two colours, and the ridge, the same within 5°: each square's metres turn it by a hair): 0
+  changes in colour and ridge for whole buildings in both Altenmarkts and Blasewitz; Dresden, New York and Paris
+  as before.
+- **Ideas, not built:** a hipped look for near-square houses and a ridge per wing of an L (one ridge through the
+  middle now); a share of anthracite roofs for newer houses; grey slate for Britain.
+
+### The big map zooms in and out (`minimap.ts`, `main.ts`)
+
+- **Out as far as in** (`MIN_ZOOM` = 1/3, 4.5 km across): beyond the loaded square the game has no map, so when
+  the big map opens the streets around it are fetched for the map alone (`fetchMapStreets`, `tiles.ts`: tiles one
+  zoom coarser, the streets cars use, some 5,000 to 8,500 lines), drawn dimmer, with the square's edge dashed in
+  yellow; a finger moves the map as far as they reach. Offline, the square alone as before. The map's streets are
+  drawn once per view (`bigStreets`, kept while zoom, middle and size stay): 12 to 20 ms at the widest in a
+  headless browser, only while the view changes.
+
+- Two fingers (or the mouse wheel) bring it closer, up to `MAX_ZOOM` = 3 (some 500 m across); a finger then moves
+  it about, never past the loaded square (nothing beyond it is loaded). Close up, the streets in sight are drawn
+  as lines (`streetLines`) instead of the 1,200 px picture blown up, and more names fit. A tap that moved nothing
+  still closes it; it opens on the whole square each time (`resetView` in `showMap`). The canvas has
+  `touch-action: none`, so the page itself is not pinched. The note: "1.5 km across · pinch to come closer · the
+  game waits", since the zoom-out "pinch to zoom" (de: "mit zwei Fingern zoomen").
+
+### Checks
+
+- `tsc`, all 550 unit tests (new: `tests/villageRoofs.test.ts`) and `npm run build` pass.
+- `node tools/bigmap-test.mjs <out> 51.0504,13.7373`: wheel, mouse drag, the square's edge, a two-finger pinch
+  and a finger drag through the browser's touch input (CDP), taps that close it. "all good" on Dresden and
+  Altenmarkt.
+- `node tools/village-shot.mjs <out> Name=lat,lon ...`: the play view and two looks straight down, with the
+  counts (`houses` is the red-roofed ones).
+
+## A game from before the move: the way back to it (4 December 2026, evening)
+
+- **Live since 5 December, 22:23 UTC: pull request #82, deploy run 116** (22:21 to 22:23 UTC), `main` at
+  `5073c7e`, on the owner's "Put it live looks good" of 5 December. Checked after it: the live page and its
+  three files were byte for byte those of a build of `main`; in a fresh test browser the live start screen
+  showed the line, its link went through the real old address and back ("No earlier game was found in this
+  browser."), a city loaded into play, and the page had no errors. The counts were answered 503 for it.
+- **What was wrong, played in a test browser before anything was changed:** the old address hands a
+  browser's game to the new one in the link (`tools/site/forwarder.html`, `tools/carry-in.js`). Someone who
+  comes back by a mindmacher.com link, from a post or a video, never passes the old address and finds a
+  start screen with nothing of theirs. Nothing is saved while they only look at it; **once they begin to
+  play, a game is saved there (no cash, no delivery), and from then on the new address took nothing
+  over**, even from a bookmark of the old address. (The note of the afternoon said "that first load";
+  it is the first play.)
+- **Now, in `tools/carry-in.js`:** a carried game is taken where there is no game, and also in place of
+  one that is untouched: no home, no delivery, not saved online. A game with deliveries is replaced only
+  when the player asked, never with a home or a save code here, and never by a carried game that is no
+  further on (someone carried over on 30 November who played on here has the newer game here). **Asked
+  is `?bringover=1` in the address together with a note the start screen leaves in the tab**
+  (`3da-bring-ask`): the address alone replaces nothing, or a link someone posts could wipe the game of
+  whoever opens it. (`bringover`, not `bring`: a party invitation's `bring=` says what a guest brings.) It comes as a whole, in place of what was there; today's counted visit and a
+  language picked here stay, a tester's `3da-full-key` is never taken away. As since 29 November, a
+  link can still hand a game to a browser that has none, or now an untouched one: nothing is lost by it.
+- **Now, on the start screen (`src/bringOver.ts`):** for a browser with no home and no save code, one
+  small line under the Scoreboard button: "Played before 29 November? Your game is still at the old
+  address. Bring your game over" (German too). The link goes to the old address with `?bringover=1`, which
+  forwards back with the game; where deliveries were made here it asks first. Back here it says "Your
+  earlier game is here again." or "No earlier game was found in this browser.", once, and the line is not
+  offered again in that browser (`3da-bring`). It goes by itself after 31 January 2027 (`UNTIL`).
+- **Not done, on purpose:** sending every first visit through the old address by itself. It would find
+  every earlier game, at the price of a detour for each new player in the first seconds, where half
+  leave already.
+- **Tests:** `tests/bringOver.test.ts` (the rules of `carry-in.js`, run as the page runs it, and when the
+  line shows); `npm run build && node tools/bring-test.mjs` in a browser, the two addresses stood in for
+  so that each has a store of its own: through the old address, by a mindmacher.com link, a game begun
+  and then the old address, the line pressed, deliveries here and the question, nothing at the old
+  address, a home here, a made-up link, German. `tools/preview-steps.mjs` pictures the line; a preview takes no game over
+  (it has a store of its own), so the way itself is only in that test.
+- **Not known:** how many players this reaches. A count would need a kind of its own on the server (a
+  migration, the owner's yes): `bring` with `yes` or `none`. Not built. **Not tried on a real phone**, and
+  not inside an app's own browser (Reddit, YouTube): there the link opens the old address in the same
+  in-app browser, whose store may be another one than the browser the game was played in.
+- **The forwarder is unchanged**, so nothing at the old address needs a new deploy: `?bringover=1` passes
+  through it as any query does.
+- **With one owner per home (#87, live 5 December):** a game brought over comes without this browser's
+  owner code (`3da-owner`). The server takes homes from before its start (5 December, 19:59 UTC) only at
+  an owner code's first sync, within 60 days; a code that synced once with no homes would refuse them, a
+  fresh one made when the brought homes are first sent takes them in, and whoever bought first keeps a
+  house. The line ends 31 January 2027, inside those 60 days. Tested in `tests/bringOver.test.ts`; the
+  server part not played.
+- **Time matters for Safari, and not only here** (looked up 4 December, from WebKit's bug tracker and
+  write-ups of its 2020 rule; not tried on a device): Safari on iPhone, iPad and Mac deletes what a site's
+  scripts have stored once the browser has been used on seven days without a tap or key on that site. The
+  old address only forwards since 29 November, so nobody can touch it any more: a Safari player's game
+  there goes after their next seven days of browsing. The same rule holds for the game's own address: **a
+  Safari player who stays away for more than a week of browsing comes back to an empty game unless it is
+  saved online**, and is counted as new. Saving online opens with the first home; said to the owner, as
+  it bears on home owners coming back. Nothing built for it.
+
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
 The same session, after the note below. The numbers are the owner's: internal, not for anything public.
@@ -63,18 +294,12 @@ The same session, after the note below. The numbers are the owner's: internal, n
   builds it in pieces, each a pull request with a preview.
 - **The ten missions are to come round again** (the owner, in that planning: "I originally planned to do
   the ten missions over and over again. Maybe in other cities but probably even in the same", with no limit
-  a day). Not built: a chapter played stays done. It is the story's work, and **the story's session has not
-  been told** (pull request #77, session_01SDAhzFWq5XLi9ZApv3Vrmw): a message to a project thread's session
-  cannot be delivered from a cloud session ("the requested resource was not found"; #76's session the
-  same). The owner has a text to put into that thread.
-- **Found while reading the counts: a player from before the move can land without their game.** The old
-  address hands a browser's game to the new one (`tools/site/forwarder.html`, `tools/carry-in.js`), but
-  someone who comes back by a mindmacher.com link never passes the old address: they start with nothing
-  and are counted as new. That first load saves a game at once, and from then on the new address takes
-  nothing over. Read from the code, not yet played. On the owner's "Ok" of 4 December it is being checked
-  in a test browser and mended on `claude/bring-game-over` (the new address also takes a carried game
-  while the one there is untouched; a line on the start screen leads through the old address), as a pull
-  request with a preview; live only on the owner's word.
+  a day). It is the story's work. A message to a project thread's session cannot be delivered from a cloud
+  session ("the requested resource was not found"; #76's and #77's the same), so the owner passed it on:
+  **pull request #81** (4 December, 17:14 UTC), "Story missions come round again: rounds after the story
+  (step 1)", with #77 merged into it.
+- **Found while reading the counts: a player from before the move can land without their game.** Mended
+  in the entry above ("A game from before the move").
 
 ## Handoff from the garage session (4 December 2026)
 
@@ -108,9 +333,12 @@ session is unmerged or waiting in a pull request but this note.
 - **An idea of the owner's, kept for later** (3 December: "Great idea wishes for Christmas or New Year's Eve
   for later remember me in two days"): greeting links for Christmas or New Year's Eve, in the manner of the
   birthday wish (`?wish=birthday`, #78; its session is "Create birthday party invite links", with #79 open
-  on 4 December). Nothing is built. **A reminder is set for 5 December, 21:31 UTC** (the scheduled task
-  "Idea: wishes for Christmas or New Year's Eve"); it fires into the garage session only. Whoever reads
-  this after that date and finds no word of it since should tell the owner.
+  on 4 December). Nothing is built. **The reminder fired on 5 December, 21:31 UTC** (the scheduled task
+  "Idea: wishes for Christmas or New Year's Eve") and the owner was told, with what there is to build on
+  (the birthday wish, live since run 112; its session is "Shareable birthday wish and party links",
+  session_01SDAhzFKTDTBgiJ32X8JgD1, a project thread's, waiting for the owner to run the "Landing page"
+  workflow in `yourplace3d/.github`). Asked: both or one, who builds it, what happens in the link. No answer
+  yet.
 - **What cost time, so it need not again:**
   - **A garage that "does nothing": ask first what is on.** It was shut during a run of three until 29
     November, and a run is what a visit begins with unless "Do jobs" was chosen; the owner stopped at one

@@ -1,6 +1,6 @@
 /**
  * The card that makes a birthday invitation (`game/invite.ts`), for someone who writes no code: the game's
- * address with `?invite=birthday` (or `?einladen`) shows it. Whose birthday, who invites, and the address of the
+ * address with `?wish=birthday` (or `?invite=birthday`, `?einladen`) shows it. Whose birthday, who invites, and the address of the
  * party; the address is looked up as the search box does, and the link carries where it was found, so the
  * friend starts exactly there. "Try it yourself" opens the link here.
  */

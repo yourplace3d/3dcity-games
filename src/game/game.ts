@@ -7,7 +7,6 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -28,7 +27,9 @@ import {
   WebGLRenderer,
 } from 'three';
 import { turnSigns } from './upright';
+import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
+import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind, type CarLook } from './cars';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
@@ -41,6 +42,7 @@ import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
+import { gemClock, STOP_WAY } from './specials';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -55,6 +57,9 @@ const TRAFFIC = 13;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
+/** how much room someone on foot takes (m): the player, and the people in the street */
+const ME_R = 0.4;
+const PERSON_R = 0.35;
 const MAX_HEAT = 4;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
@@ -89,7 +94,10 @@ interface Person {
   path: PathState | null;
   side: number;
   pace: number;
-  mesh: Group;
+  /** their slot in `Game.crowd` */
+  fig: number;
+  /** where they are in their step */
+  pose: Pose;
 }
 
 interface Marker {
@@ -150,6 +158,14 @@ export interface Job {
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
    */
   care?: Car;
+  /**
+   * a hidden gem's mission (`specials.ts`): a car delivery whose car is won, not handed over. `need` near
+   * misses on the way, or `need` stops of a round, are asked for, and `got` are done; nothing is paid.
+   * Won at the ring, the car still has to be brought `home`, to the player's garage: `back` is that way,
+   * the same job, so that nothing else begins before the car is parked (the owner, 3 December: "only one
+   * mission at a time").
+   */
+  gem?: { what: 'near' | 'stops' | 'clock'; need: number; got: number; home?: LngLat; back?: boolean };
 }
 
 /**
@@ -193,10 +209,14 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
+  /**
+   * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
+   * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
+   */
+  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -263,28 +283,13 @@ const RUN_STEPS: Array<[number, number, number]> = [
   [650, 1200, 9],
 ];
 
-const SHIRTS = ['#d9534f', '#3f7fbf', '#e8c547', '#5aa469', '#8e6bbf', '#e07b39', '#f2f2f2', '#3a3f47', '#4fb3bf', '#d87ca8'];
-const personBody = new CylinderGeometry(0.3, 0.26, 1.15, 10);
-const personHead = new SphereGeometry(0.24, 12, 8);
-const skin = new MeshStandardMaterial({ color: '#e8c9a8', roughness: 0.8 });
-
-function personMesh(colour: string, you = false): Group {
-  const g = new Group();
-  // people are drawn larger than life, so you can see them from the air
-  g.scale.setScalar(1.5);
-  const body = new Mesh(personBody, new MeshStandardMaterial({ color: colour, roughness: 0.8 }));
-  body.position.y = 0.6;
-  body.castShadow = true;
-  const head = new Mesh(personHead, skin);
-  head.position.y = 1.42;
-  head.castShadow = true;
-  g.add(body, head);
-  if (you) {
-    const ring = new Mesh(new RingGeometry(0.75, 1.05, 28), new MeshBasicMaterial({ color: '#ffd400', side: DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.4;
-    g.add(ring);
-  }
+/** you, on foot: a figure in yellow with a yellow ring round it */
+function playerMesh(): Group {
+  const g = figureGroup({ shirt: '#ffd400', trousers: '#2b3a55', skin: '#e6bd98', hair: '#4a3020' });
+  const ring = new Mesh(new RingGeometry(1.25, 1.75, 28), new MeshBasicMaterial({ color: '#ffd400', side: DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.6;
+  g.add(ring);
   return g;
 }
 
@@ -328,8 +333,10 @@ export class Game {
   world!: World;
   readonly cars: Car[] = [];
   readonly people: Person[] = [];
+  /** how the people in `people` are drawn: all at once */
+  private readonly crowd = new Crowd(PEOPLE + 24);
   /** you, on foot */
-  readonly me = { x: 0, y: 0, th: 0, vx: 0, vy: 0, hp: 100, mesh: personMesh('#ffd400', true) };
+  readonly me = { x: 0, y: 0, th: 0, vx: 0, vy: 0, hp: 100, mesh: playerMesh(), pose: { phase: 0, swing: 0 } as Pose };
   /** the car you are driving, or null on foot */
   car: Car | null = null;
   private money = 0;
@@ -381,6 +388,8 @@ export class Game {
   private blown: Car | null = null;
   private routeT = 0;
   private routePts: Pt[] | null = null;
+  /** where the goal stood that `routePts` leads to, to tell it from another goal the arrow shows */
+  private routeAt: Pt | null = null;
   /** the ring the way leads to (null: the drop-off), for its colour */
   private routeTo: Marker | null = null;
   private readonly routeLine = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), new MeshBasicMaterial({ color: DROP, transparent: true, opacity: 0.6, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
@@ -528,7 +537,7 @@ export class Game {
    * (wrecked, sunk, or put off by whatever else began). `car`: the car it was, which stays in the world
    * unless it was handed over.
    */
-  onCare: (e: 'done' | 'dented' | 'lost', car: Car, cash: number) => void = () => undefined;
+  onCare: (e: 'done' | 'dented' | 'lost' | 'late' | 'won', car: Car, cash: number) => void = () => undefined;
   private findStage: 'search' | 'seen' | 'back' = 'search';
   private findCar: Car | null = null;
   /** seconds of searching since the circle last closed in */
@@ -648,7 +657,7 @@ export class Game {
     this.sun.shadow.radius = 2;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.25;
-    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.routeLine, this.mineRing, this.ghost);
+    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.crowd.group, this.routeLine, this.mineRing, this.ghost);
     this.ghost.renderOrder = 20;
     this.ghost.visible = false;
     this.mineRing.rotation.x = -Math.PI / 2;
@@ -813,7 +822,8 @@ export class Game {
       this.world.dispose();
     }
     for (const c of this.cars.splice(0)) this.scene.remove(c.mesh);
-    for (const p of this.people.splice(0)) this.scene.remove(p.mesh);
+    this.people.splice(0);
+    this.crowd.clear();
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
     if (this.job) this.scene.remove(this.job.to.mesh);
     this.job = null;
@@ -1541,13 +1551,13 @@ export class Game {
     const side = line.kind === 'path' ? 0 : line.w / 2 + 1.4;
     const [x, y] = w.roads.lanePoint(p, side);
     if (!w.free(x, y, 0.4)) return;
-    const mesh = personMesh(pickOne(SHIRTS));
-    this.scene.add(mesh);
-    this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, mesh });
+    const fig = this.crowd.add(randomLook());
+    if (fig < 0) return;
+    this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, fig, pose: { phase: Math.random() * 6, swing: 0 } });
   }
 
   private dropPerson(i: number): void {
-    this.scene.remove(this.people[i].mesh);
+    this.crowd.remove(this.people[i].fig);
     this.people.splice(i, 1);
   }
 
@@ -1627,16 +1637,15 @@ export class Game {
           p.x += (dx / d) * speed * dt;
           p.y += (dy / d) * speed * dt;
           p.th = Math.atan2(dy, dx);
-        }
+          stepAlong(p.pose, speed * dt, speed);
+        } else stepAlong(p.pose, 0, 0);
       }
       w.solids.push(p, 0.35);
       if (w.water.at(p.x, p.y) && !net.onRoad(p.x, p.y)) {
         this.dropPerson(i);
         continue;
       }
-      p.mesh.position.set(p.x, w.groundY(p.x, p.y), -p.y);
-      p.mesh.rotation.set(0, p.th, p.state === 'down' ? Math.PI / 2 : 0);
-      if (p.state === 'down') p.mesh.position.y += 0.3;
+      this.crowd.place(p.fig, p.x, w.groundY(p.x, p.y), -p.y, p.th, p.pose, p.state === 'down');
     }
   }
 
@@ -1773,10 +1782,9 @@ export class Game {
     }
     if (c.driver !== 'none') {
       // the driver gets out and runs
-      const mesh = personMesh(c.driver === 'cop' ? '#1d3f8f' : pickOne(SHIRTS));
-      this.scene.add(mesh);
+      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook());
       const side = c.r + 1;
-      this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, mesh });
+      if (fig >= 0) this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, fig, pose: { phase: 0, swing: 0 } });
       this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? T.tookPolice : c.kind === 'bus' ? T.tookBus : T.tookCar);
     }
     c.driver = 'player';
@@ -1892,6 +1900,21 @@ export class Game {
     const y0 = me.y;
     me.x += (input.moveX * WALK_SPEED + me.vx) * dt;
     me.y += (input.moveY * WALK_SPEED + me.vy) * dt;
+    // other people are solid to someone on foot: you step round them, and they give a little way (a player
+    // on r/WebGames, 5 December 2026: "As pedestrian (i.e. not in a car), you can walk through other
+    // pedestrians"). Before the water's edge is looked at, so that nobody nudges you into a river.
+    for (const p of this.people) {
+      if (p.state === 'down') continue;
+      const dx = me.x - p.x;
+      const dy = me.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const gap = ME_R + PERSON_R - d;
+      if (gap <= 0 || d < 1e-6) continue;
+      me.x += (dx / d) * gap * 0.75;
+      me.y += (dy / d) * gap * 0.75;
+      p.x -= (dx / d) * gap * 0.25;
+      p.y -= (dy / d) * gap * 0.25;
+    }
     if (w.inWater(me.x, me.y) && !w.inWater(x0, y0)) {
       me.x = x0;
       me.y = y0;
@@ -1899,10 +1922,13 @@ export class Game {
     me.vx *= Math.exp(-5 * dt);
     me.vy *= Math.exp(-5 * dt);
     if (m > 0.05) me.th = Math.atan2(input.moveY, input.moveX);
-    w.solids.push(me, 0.4);
+    w.solids.push(me, ME_R);
     const edge = w.half - 4;
     me.x = clamp(me.x, -edge, edge);
     me.y = clamp(me.y, -edge, edge);
+    const moved = Math.hypot(me.x - x0, me.y - y0);
+    stepAlong(me.pose, moved, dt > 0 ? moved / dt : 0);
+    poseFigure(me.mesh, me.pose);
     me.hp = Math.min(100, me.hp + 1.5 * dt);
   }
 
@@ -2149,7 +2175,7 @@ export class Game {
       const j = this.job;
       const [x, y] = this.local(j.to);
       if (j.care) {
-        this.careTick(j, x, y);
+        this.careTick(j, x, y, dt);
         return;
       }
       j.metres = Math.hypot(x - px, y - py);
@@ -2668,6 +2694,7 @@ export class Game {
     const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
+    this.routeAt = to && this.routePts ? this.local(to) : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
     if (!this.routeLine.visible || !r) return;
     this.routeLine.material.color.set(colour);
@@ -2985,7 +3012,7 @@ export class Game {
     this.job = null;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -2996,36 +3023,29 @@ export class Game {
    * A run of three that is on ends with it, as it does when a car is looked for (`startFind`).
    */
   startCare(
-    make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
+    make: { kind: 'sedan' | 'sport' | 'van'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
     stand: { x: number; y: number; th: number },
     near: number,
     far: number,
     pay: number,
+    /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
+    task?: { what: 'near' | 'stops' | 'clock'; n: number; /** the player's garage, where the car won is brought */ home?: LngLat },
   ): Car | null {
     if (this.job || this.party || this.find) return null;
-    const w = this.world;
-    let marker: Marker | null = null;
-    let metres = 0;
-    for (let k = 0; k < 12 && !marker; k++) {
-      // the last tries look nearer and further, where the town has little at the distance asked for
-      const place = w.roads.randomPlace('traffic', stand.x, stand.y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
-      const to = place && this.standOn(place);
-      if (!to) continue;
-      const cand = this.newMarker(DROP, to);
-      const f = this.fieldOf(cand);
-      const r = f && w.roads.route(f, stand.x, stand.y);
-      if (r && r.metres < 2400) {
-        marker = cand;
-        metres = r.metres;
-      } else this.scene.remove(cand.mesh);
-    }
-    if (!marker) return null;
+    const ring = this.careRing(stand.x, stand.y, near, far);
+    if (!ring) return null;
+    const { marker, metres } = ring;
     // a run of three that was on is over: the garage's job is taken in its place
     if (!this.run.over) this.openPlay();
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;
-    this.job = { to: marker, metres, left: 0, pay, kind: 'plain', hp0: c.hp, car0: c, care: c };
+    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0, ...(task.home ? { home: task.home } : {}) } } : {}) };
+    if (task?.what === 'clock') {
+      // the clock goes by the way by road, at the pace the mission asks
+      this.job.left = gemClock(metres, task.n);
+      this.job.gem!.need = this.job.left;
+    }
     this.careSlow = false;
     this.routeT = 0;
     this.routePts = null;
@@ -3034,11 +3054,28 @@ export class Game {
     return c;
   }
 
+  /** A ring for a car delivery, `near` to `far` metres from (x, y) where a way by road leads there; null where there is none. */
+  private careRing(x: number, y: number, near: number, far: number): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    for (let k = 0; k < 12; k++) {
+      // the last tries look nearer and further, where the town has little at the distance asked for
+      const place = w.roads.randomPlace('traffic', x, y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, x, y);
+      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      this.scene.remove(cand.mesh);
+    }
+    return null;
+  }
+
   /** "Stop at the ring" has been said for this delivery */
   private careSlow = false;
 
   /** A car delivery, step by step: lost with the car, gone at a new dent, handed over stopped at the ring. */
-  private careTick(j: Job, x: number, y: number): void {
+  private careTick(j: Job, x: number, y: number, dt: number): void {
     const c = j.care!;
     // how far the car still has to go, wherever you are
     j.metres = Math.hypot(x - c.x, y - c.y);
@@ -3046,19 +3083,79 @@ export class Game {
       this.endJob(false, 'wrecked');
       return;
     }
-    if (c.hp < j.hp0 - 1) {
+    // (a gem that is won and on its way home may take a dent: the garage makes it whole)
+    if (c.hp < j.hp0 - 1 && !j.gem?.back) {
       this.onSound('late');
       this.endJob(false, 'dented');
       return;
     }
+    // a gem's mission against a clock: it runs from the start, and at nought the mission is off
+    if (j.gem?.what === 'clock' && !j.gem.back) {
+      j.left -= dt;
+      if (j.left <= 0) {
+        j.left = 0;
+        this.onSound('late');
+        this.endJob(false, 'late');
+        return;
+      }
+    }
     if (this.car !== c || j.metres >= HAND_M) return;
-    if (c.speed >= HAND_SPEED) {
+    // a gem's mission: its near misses come first
+    if (j.gem?.what === 'near' && !j.gem.back && j.gem.got < j.gem.need) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(T.stopToHand, 'info');
+        this.onToast(T.gemNotYet(j.gem.need - j.gem.got), 'info');
       }
       return;
     }
+    if (c.speed >= HAND_SPEED) {
+      if (!this.careSlow) {
+        this.careSlow = true;
+        this.onToast(j.gem?.back ? T.gemSlowHome : j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
+      }
+      return;
+    }
+    if (j.gem?.what === 'stops' && !j.gem.back) {
+      // a round: this stop is done, and the next ring is a little further on; after the last, the car is won
+      j.gem.got++;
+      const next = j.gem.got < j.gem.need ? this.careRing(c.x, c.y, STOP_WAY[0], STOP_WAY[1]) : null;
+      if (next) {
+        this.scene.remove(j.to.mesh);
+        j.to = next.marker;
+        this.routePts = null;
+        this.routeT = 0;
+        this.careSlow = false;
+        this.onSound('pickup');
+        this.onToast(T.gemStop(j.gem.got, j.gem.need), 'good');
+        return;
+      }
+      // (where the town has no further place for a ring, the round ends here)
+      j.gem.got = j.gem.need;
+    }
+    if (j.gem?.home && !j.gem.back) {
+      // won: the car is the player's, and the same job now leads it home to their garage, so nothing else begins
+      j.gem.back = true;
+      this.scene.remove(j.to.mesh);
+      j.to = this.markerAt(DROP, j.gem.home);
+      this.routePts = null;
+      this.routeT = 0;
+      this.careSlow = false;
+      this.onSound('deliver');
+      this.arrived(x, y, '★', false);
+      this.onCare('won', c, 0);
+      this.onSave();
+      return;
+    }
+    if (j.gem) {
+      // at the garage (or won where no garage was named): the car stays, and whoever handed it out keeps it
+      this.onSound('deliver');
+      if (!j.gem.back) this.arrived(x, y, '★', false);
+      this.endJob(true);
+      this.onSave();
+      return;
+    }
+    // a customer's car handed over without a dent is a perfect delivery (the owner, 29 November: "Yes")
+    this.skillBonus('perfect');
     this.cash += jobCash(j.pay, this.payLevel());
     this.delivered++;
     this.onSound('deliver');
@@ -3633,8 +3730,21 @@ export class Game {
       }
     }
     if (best) {
-      const v = new Vector3(best.x, this.world.groundY(clamp(best.x, -this.world.half, this.world.half), clamp(best.y, -this.world.half, this.world.half)), -best.y).project(this.camera);
-      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour };
+      const h = this.world.half;
+      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.camera);
+      const v = ndc(best.x, best.y);
+      // in a car, where the way goes next: only a route to this same goal (it is worked out a moment apart)
+      let way: [number, number] | null = null;
+      const at = this.routeAt;
+      if (this.car && at && Math.hypot(at[0] - best.x, at[1] - best.y) < 25) {
+        const next = wayAhead(this.routePts, px, py, aheadOf(this.speed()));
+        if (next) {
+          const a = ndc(next[0], next[1]);
+          const me = ndc(px, py);
+          if (Math.hypot(a.x - me.x, a.y - me.y) > 1e-4) way = [a.x - me.x, a.y - me.y];
+        }
+      }
+      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour, way };
     }
     let hint = '';
     if (!this.car) {
@@ -3657,7 +3767,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,
@@ -3712,7 +3822,21 @@ export class Game {
     const me = c && !this.auto && (!down || crash) ? c : null;
     const others: Array<[object, Car]> = [];
     if (me) for (const o of this.cars) if (o !== me && !o.gone && o.hp > 0 && (o.driver === 'ai' || o.driver === 'cop') && o.speed > 1.5 && Math.abs(o.x - me.x) < 20 && Math.abs(o.y - me.y) < 20) others.push([o, o]);
-    this.skill.step(dt, me, others, (e) => this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null), crash);
+    this.skill.step(
+      dt,
+      me,
+      others,
+      (e) => {
+        // a gem's mission counts the near misses done in that car
+        const g = this.job?.gem;
+        if (g?.what === 'near' && e.kind === 'move' && e.move === 'near' && c === this.job?.care && g.got < g.need) {
+          g.got++;
+          this.careSlow = false;
+        }
+        this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null);
+      },
+      crash,
+    );
   }
 
   /** Driving skill that comes on its own (`SkillTracker.bonus`): from the car you drive, or from you on foot. */

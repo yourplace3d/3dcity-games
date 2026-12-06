@@ -45,7 +45,7 @@
 
     <div id="bigmap" hidden>
       <div class="panel" id="bigmap-card" role="dialog" aria-label="Map" data-ta="aria-label:mapLabel">
-        <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · north is up · the game waits</small></div>
+        <div id="bigmap-top"><b id="bigmap-place"></b><small id="bigmap-note" data-t="mapNote">1.5 km across · pinch to zoom · the game waits</small></div>
         <canvas id="bigmap-canvas"></canvas>
         <div id="bigmap-key">
           <span><i class="dot me"></i><span data-t="keyYou">you</span></span>
@@ -157,6 +157,8 @@
         <div id="account" hidden></div>
         <p class="small" id="where" hidden data-t="bakedWhere">This page carries the map of central Berlin, about 3 km across. The full game loads any city.</p>
         <div class="row"><button id="btn-resume" hidden data-t="backToGame">Back to the game</button><button id="btn-scores" data-t="scoreboard">Scoreboard</button><button id="btn-homes" hidden data-t="trophiesBtn">Your homes</button></div>
+        <!-- a game from before the move to mindmacher.com, for a browser with no home here: filled in by bringOver.ts -->
+        <p class="small" id="bring" hidden></p>
         <div class="row lang" id="lang" role="group" aria-label="Language" data-ta="aria-label:language"></div>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <div id="busy" hidden><b id="busy-text" data-t="searching">Searching</b><i aria-hidden="true"></i></div>
@@ -202,6 +204,7 @@
           <p id="homes-line"></p>
           <button id="btn-bank-way" hidden data-t="bankWay">Show the way to the nearest bank</button>
           <div id="homes-list"></div>
+          <label class="showname" id="estate-name" hidden><input type="checkbox" id="estate-name-on"> <span data-t="showMyName">Show my name on my homes</span><small id="estate-name-note"></small></label>
           <p class="small" data-t="estateKept">Your cash, homes and trophies are kept in this browser and come along to every place you play. Each home pays rent on your first visit of a day, wherever you are.</p>
         </div>
         <div id="pane-trophies" role="tabpanel" hidden>
@@ -244,8 +247,9 @@
     </section>
     <section id="maker" class="over" hidden>
       <form class="card" id="maker-form" autocomplete="off" data-kind="bday">
-        <small class="kicker" data-t="invitation">Invitation</small>
-        <h2 class="for-bday" data-t="makerTitle">Birthday invitation</h2>
+        <small class="kicker for-bday" data-t="birthdayWish">Birthday wish</small>
+        <small class="kicker for-party" data-t="invitation">Invitation</small>
+        <h2 class="for-bday" data-t="makerTitle">Birthday wish</h2>
         <h2 class="for-party" data-t="makerTitleParty">Party invitation</h2>
         <p class="small for-bday" data-t="makerIntro"></p>
         <p class="small for-party" data-t="makerIntroParty"></p>
@@ -254,7 +258,7 @@
         <label class="for-party"><span data-t="makerPlan">What's planned?</span><input id="maker-plan" type="text" maxlength="80" data-ta="placeholder:makerPlanHint" enterkeyhint="next" /></label>
         <label class="for-party"><span data-t="makerBring">What should they bring? (optional)</span><input id="maker-bring" type="text" maxlength="30" data-ta="placeholder:makerBringHint" enterkeyhint="next" /></label>
         <p class="small for-party" data-t="makerBringNote"></p>
-        <label><span data-t="makerAddress">Address of the party</span><input id="maker-address" type="text" maxlength="120" data-ta="placeholder:makerAddressHint" enterkeyhint="go" /></label>
+        <label><span class="for-bday" data-t="makerAddressBday">Their address</span><span class="for-party" data-t="makerAddress">Address of the party</span><input id="maker-address" type="text" maxlength="120" data-ta="placeholder:makerAddressHint" enterkeyhint="go" /></label>
         <div class="row"><button class="primary" id="btn-maker-make" type="submit" data-t="makerMake">Make the link</button><button id="btn-maker-back" type="button" data-t="makerBack">To the game</button></div>
         <p class="small" id="maker-status" role="status"></p>
         <div id="maker-done" hidden>

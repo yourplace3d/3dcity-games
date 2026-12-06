@@ -1,6 +1,7 @@
 /**
- * A birthday invitation (the owner, 29 November 2026): "I'd send a link, the one who opens it is at the
- * address I give, invited to drive to pick up the pizza", with Happy Birthday on the car radio.
+ * A birthday wish (the owner, 29 November 2026, and 3 December: "about wishing someone happy birthday… the
+ * person opens it, gets in the car and picks up the pizza for their own party"): the one who opens the link
+ * is the birthday person, at the address given, with Happy Birthday on the car radio.
  *
  * The link is the game's address with `?bday=` (the birthday person's name, may be empty) and `from=` (who
  * invites, may be left out), and the place after `#`, as any link to a place: coordinates, or an address
@@ -15,7 +16,7 @@
  * brings them to the party; the card at the end says what is planned. `bring=` names what this guest brings
  * ("Kartoffelsalat"): the host makes a link for each guest, and each fetches their own thing on the way.
  *
- * Such a link can be made without code: the address with `?invite=birthday` (or `?einladen`) shows a small card to
+ * Such a link can be made without code: the address with `?wish=birthday` (or `?invite=birthday`, `?einladen`) shows a small card to
  * fill in (`inviteUi.ts`).
  */
 
@@ -52,12 +53,15 @@ export function readInvite(q: URLSearchParams): Invite | null {
 }
 
 /**
- * Which card that makes an invitation the link asks for, if any: `?invite=party` the party's, `?invite=birthday`
- * (or `?invite` alone) the birthday's. The links given out are these English ones (the owner, 30 November); the
+ * Which card that makes a link the address asks for, if any: `?wish=birthday` (or `?wish` alone) the birthday
+ * wish's (the owner, 3 December: the one who opens it is the birthday person, fetching the pizza for their own
+ * party), `?invite=party` the party invitation's. `?invite=birthday` and `?invite` alone still open the birthday's. The links given out are these English ones (the owner, 30 November); the
  * German `?einladen=party`, `?einladen=geburtstag` and `?einladen` still work the same. Two cards of their own,
  * each reached only by its own link: the game shows no button for either.
  */
 export function wantsMaker(q: URLSearchParams): 'bday' | 'party' | null {
+  // a wish: only the birthday one so far, whatever follows `wish=`
+  if (q.has('wish')) return 'bday';
   const v = q.get('einladen') ?? q.get('invite');
   if (v === null) return null;
   return v.trim().toLowerCase() === 'party' ? 'party' : 'bday';

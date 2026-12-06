@@ -11,9 +11,9 @@ import type { TrophyId } from '../trophies';
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 /** a car a garage keeps, in words: a kind of car, or a special car (`game/specials.ts`) */
-const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports car', van: 'van', police: 'police car', bus: 'bus', convertible: 'convertible', limo: 'limousine', coupe: 'coupé' };
+const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports car', van: 'van', police: 'police car', bus: 'bus', convertible: 'convertible', limo: 'limousine', coupe: 'coupé', round: 'little round car', truck: 'rubbish truck', roadster: 'roadster' };
 /** a special car as it is first spoken of: plain words, no makes */
-const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé' };
+const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé', round: 'a small round old car', truck: 'a rubbish truck', roadster: 'a light yellow roadster' };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 /** "three deliveries", for a run of that many */
@@ -35,7 +35,7 @@ export const en = {
   // ---------------------------------------------------------------- the page (index.html)
   pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
-  mapNote: '1.5 km across · north is up · the game waits',
+  mapNote: '1.5 km across · pinch to zoom · the game waits',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',
   mapNoteHomeNear: 'your home blinks · you are right beside it',
   keyYou: 'you',
@@ -271,6 +271,12 @@ export const en = {
   noHomes: 'No homes yet.',
   estateAria: (points: number, free: number) => `Real estate and trophies: ${points} home ${points === 1 ? 'point' : 'points'}${free ? `, you may buy ${free} ${free === 1 ? 'flat' : 'flats'} now` : ''}`,
   replaceGame: (name: string) => `Replace the game on this device with ${name}'s saved game? The game and scoreboard here would be lost.`,
+  /** the start screen, to a browser with no home: a game from before the move to mindmacher.com (`bringOver.ts`) */
+  bringLine: 'Played before 29 November? Your game is still at the old address.',
+  bringLink: 'Bring your game over',
+  bringAsk: 'Bring your earlier game over? It takes the place of the game in this browser.',
+  bringDone: 'Your earlier game is here again.',
+  bringNone: 'No earlier game was found in this browser.',
   /** the city buttons on the start screen, where the language names them otherwise */
   cityNames: {} as Record<string, string>,
 
@@ -505,6 +511,19 @@ export const en = {
   talkTenants: 'Talk to the tenants',
   tenantsGetOut: 'Get out and walk to your tenants’ door: the small green ring.',
   colourLater: 'The colour you choose goes on once it is renovated.',
+  // one owner per home (claims.ts, homesUi.ts)
+  sold: 'Sold',
+  soldText: (kind: 'house' | 'building' | 'flats', name: string | null, since: string) =>
+    `${kind === 'house' ? 'This house' : kind === 'building' ? 'This building' : 'Every flat here'} ${kind === 'flats' ? 'belongs to other players' : `belongs to ${name ?? 'another player'}`}${since ? ` since ${since}` : ''}. Homes here can be bought only once.`,
+  flatsTaken: (n: number, of: number) => `${n} of ${of} ${of === 1 ? 'flat is' : 'flats are'} owned by other players.`,
+  btnOthersFlat: (text: string) => `${text}: other players own flats here`,
+  btnChecking: (text: string) => `${text}: asking the realtor…`,
+  justSold: 'Just sold to another player. Another home nearby is still for sale.',
+  claimLimit: 'The realtor has done enough sales for you today. Try again tomorrow.',
+  realtorOffline: 'Can’t reach the realtor right now. Try again in a moment.',
+  homeLost: (what: string, paid: string) => `Another player bought it first: ${what}. You got your ${paid} back.`,
+  showMyName: 'Show my name on my homes',
+  showMyNameNote: (name: string) => `Other players then see “${name}” on your houses and buildings. Off: they see only your paint and a Sold sign.`,
   forSale: 'For sale',
   forSaleWorn: 'For sale, worn down',
   saleWorn: (floors: number, street: string, units: number, price: string, full: string | null) =>
@@ -606,31 +625,34 @@ export const en = {
   partyAgainHost: 'Send it to someone else',
   partyAgainGuest: 'Send it again',
   partyDoneHost: 'That’s everyone',
-  // ---------------------------------------------------------------- birthday invitations (game/invite.ts, inviteUi.ts)
-  inviteNoRoute: 'No way by road from here to a restaurant: this invitation can’t start here. Try an address on a street.',
-  inviteWhere: (name: string) => (name ? `${name}’s birthday party` : 'the birthday party'),
+  // ---------------------------------------------------------------- birthday wishes (game/invite.ts, inviteUi.ts)
+  birthdayWish: 'Birthday wish',
+  wishNoteBack: 'The link is your birthday party again, with your time.',
+  inviteNoRoute: 'No way by road from here to a restaurant: this link can’t start here. Try an address on a street.',
+  inviteWhere: (_name: string) => 'your birthday party',
   inviteTitle: (name: string) => (name ? `${name}’s birthday 🎂` : 'A birthday party 🎂'),
   inviteText: (name: string, from: string, invented: boolean, lane: string) =>
-    `${from ? `${from} invites you!` : 'You are invited!'} ${name ? `It’s ${name}’s birthday` : 'It’s a birthday'}, the guests are here, and the pizza is still missing. Take a car, fetch it from the restaurant${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring it back here before it gets cold. The car radio knows what to play.${lane}`,
+    `${from ? `${from} wishes you a happy birthday${name ? `, ${name}` : ''}!` : `Happy birthday${name ? `, ${name}` : ''}!`} Your guests are here, and the pizza is still missing. Take a car, fetch it from the restaurant${invented ? ' around the corner' : ''} with the pink sign (the arrow shows the way), and bring it back to your party before it gets cold. The car radio knows what to play.${lane}`,
   inviteDone: (name: string, time: string) => `The pizza got there in ${time} from the pickup, still warm. Happy birthday${name ? `, ${name}` : ''}! 🎉`,
   inviteSong: (name: string) => `♪ Happy Birthday${name ? `, ${name}` : ''}`,
-  inviteArrive: (name: string) => `${name ? `${name}’s birthday party` : 'A birthday party'}: you are invited`,
-  makerTitle: 'Birthday invitation',
-  makerIntro: 'Whoever opens the link starts at the party’s address and drives to fetch the pizza, with Happy Birthday on the car radio.',
+  inviteArrive: (name: string) => `Happy birthday${name ? `, ${name}` : ''}! Your party is waiting`,
+  makerTitle: 'Birthday wish',
+  makerIntro: 'Send it to the one whose birthday it is: they start at their own party, the guests are there, and they drive to fetch the pizza, with Happy Birthday on the car radio.',
   makerName: 'Whose birthday?',
   makerFrom: 'Your name',
   makerAddress: 'Address of the party',
+  makerAddressBday: 'Their address',
   makerAddressHint: 'Street, number, town',
   makerMake: 'Make the link',
   makerLooking: 'Looking up the address…',
   makerFound: (place: string) => `Found: ${place}`,
   makerNone: 'That address wasn’t found. Try it with the town’s name.',
   makerSilent: 'The address search didn’t answer. Try again in a moment.',
-  makerEmpty: 'Write the address of the party first.',
+  makerEmpty: 'Write the address first.',
   makerShare: 'Send the link',
   makerTry: 'Try it yourself',
   makerCopied: 'Link copied.',
-  makerShareText: (name: string) => `You’re invited to ${name ? `${name}’s` : 'a'} birthday party! Fetch the pizza:`,
+  makerShareText: (name: string) => (name ? `Happy birthday, ${name}! Your guests are waiting for the pizza. Go fetch it:` : 'Happy birthday!'),
   makerBack: 'To the game',
   inviteToRuns: 'Play on: a run of three deliveries',
   partyInviteWhere: (from: string) => (from ? `${from}’s party` : 'the party'),
@@ -965,6 +987,31 @@ export const en = {
   saleHead: 'For sale',
   saleBuy: (price: string) => `Buy ${price}`,
   saleBought: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. It is kept here.`,
+  // hidden gems: cars that driving skill opens and their own mission wins (`game/specials.ts`)
+  gemHead: 'Hidden gems',
+  gemHidden: (level: number) => `A car under a cover. Driving skill level ${level} opens it.`,
+  /** what a gem's mission asks: so many near misses on the way, or a round of so many stops */
+  gemAsk: (what: 'near' | 'stops' | 'clock', n: number) => (what === 'near' ? `${n} near misses on the way to the ring` : what === 'stops' ? `a round of ${n} stops, a bin at each` : 'across town to the ring before the clock runs out'),
+  gemText: (id: SpecialId, what: 'near' | 'stops' | 'clock', n: number) => `${cap(SPECIAL_A[id])}. Its mission: ${en.gemAsk(what, n)}, and not a dent. Then it is yours.`,
+  gemOffer: 'Try it',
+  gemFull: 'Free a spot first',
+  gemStart: (id: SpecialId, what: 'near' | 'stops' | 'clock', n: number) => `${cap(SPECIAL_A[id])}: ${en.gemAsk(what, n)}, and not a dent. ${what === 'stops' ? 'Stop at each yellow ring. ' : ''}Then it is yours.`,
+  /** the mission's line on the screen while it is on */
+  gemLine: (what: 'near' | 'stops' | 'clock', got: number, need: number) => (what === 'clock' ? 'Against the clock, no dent' : `${what === 'near' ? 'Near misses' : 'Bins'} ${got}/${need}, no dent`),
+  /** too fast at a ring of a gem's mission: nothing is handed over there, so not the delivery's line */
+  gemSlow: (what: 'near' | 'stops' | 'clock') => (what === 'stops' ? 'Stop at the ring for the bin' : 'Stop at the ring, and the car is yours'),
+  gemStop: (got: number, need: number) => `Bin ${got} of ${need}. On to the next ring.`,
+  gemNotYet: (n: number) => (n === 1 ? 'One more near miss first.' : `${n} more near misses first.`),
+  gemWon: (id: SpecialId) => `Yours: ${SPECIAL_A[id]}. Now bring it to your garage: stop at the yellow ring there and it is kept. If it does not get there, it is gone.`,
+  /** the line on the screen on the way home with a gem that is won, and "too fast" at the garage's ring */
+  gemHomeLine: 'Yours: to your garage',
+  gemSlowHome: 'Stop at the ring to park it',
+  gemGone: 'It did not reach your garage. This one is gone.',
+  gemNoSpot: 'No free spot at your garage. Free one, then park the car here yourself.',
+  gemDented: 'A dent. The car goes back under its cover: try again at your garage.',
+  gemLost: 'The mission is off. Try again at your garage.',
+  gemLate: 'Too late. The car goes back under its cover: try again at your garage.',
+  garageGemNote: 'A hidden gem cannot be sold. Give it up to free its spot, and it is gone for good.',
 
   // ---------------------------------------------------------------- driving skill (skill.ts, main.ts)
   skillLabel: 'Driving skill',

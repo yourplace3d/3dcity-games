@@ -191,13 +191,13 @@ the streets, buildings, water and hills come from the same map squares as
   we're a full house". Whoever opens the link (`?p=…`) starts at that home and fetches the same food, against
   the time in it, and can send their time back. Nothing is paid for sending, and party links are not
   counted (`src/game/party.ts`, `src/partyUi.ts`, kept as `3da-party`).
-- **Birthday invitations** (`src/game/invite.ts`, `src/inviteUi.ts`). A link such as
+- **Birthday wishes** (`src/game/invite.ts`, `src/inviteUi.ts`). Sent to the one whose birthday it is: a link such as
   `…/3da/?bday=Mia&from=Sam#53.55030,9.99350` (or `#Jungfernstieg 1, Hamburg`, looked up like a search)
-  starts at that address with a card: "Sam invites you! It's Mia's birthday… the pizza is still missing."
-  Fetch the pizza from a restaurant near it and bring it back to the door before it gets cold; while it is
+  starts at that address with a card: "Sam wishes you a happy birthday, Mia! Your guests are here, and the pizza
+  is still missing." Fetch the pizza from a restaurant near it and bring it back to your own party before it gets cold; while it is
   on, the car radio plays Happy Birthday, made by the game's own synthesizer (`Sound.song`; the tune is in the
-  public domain). Such a link is made without code: the game's address with `?invite=birthday` (or the
-  German `?einladen=geburtstag`) shows a card for the name, who invites, and the address. Nothing is paid; only how many are made, opened and finished is counted.
+  public domain). Such a link is made without code: the game's address with `?wish=birthday` (the older
+  `?invite=birthday` and `?einladen=geburtstag` too) shows a card for the name, who wishes, and the address. Nothing is paid; only how many are made, opened and finished is counted.
   The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, made with a card
   of its own at `?invite=party`): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
   and brings them to the party; the card at the end says what is planned. With `bring=Kartoffelsalat` (the card's "What should they
@@ -205,6 +205,17 @@ the streets, buildings, water and hills come from the same map squares as
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
   has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.
+- **One owner per home** (the owner's decision of 5 December 2026; `src/claims.ts`, server side in
+  `docs/supabase/home_claims.sql`, on the server since 5 December 2026, 19:59 UTC). Before a
+  purchase the game asks the server; a house or whole building another player owns shows a grey mark and
+  their paint, and its panel says "Sold" with no buy button. A block of flats can have several owners ("8
+  of 12 flats are owned by other players"); a whole building only when no one else has a flat in it. The
+  first-home mission's worn-down flat keeps its whole building for the player, as the story goes on to it.
+  No connection: "Can't reach the realtor", and the purchase waits. Homes from before the switch are sent
+  once: whoever bought first keeps a house or whole building, the other gets the price back. Homes are
+  never released. The owner's name shows only if they tick "Show my name on my homes" in Real estate (with
+  saving on), after a word check on the server. Buildings the map has no number for are bought as before.
+  Tried in a browser against a local Postgres with `tools/claims-test.mjs`.
 - **Banks.** The town of your first home is your home plate. Its banks carry a symbol (made up, with a
   dashed ring, where a part of town has none); stop at one to pay in your cash. Money in the bank is safe
   from fines and pays for homes in the home plate, after the cash you carry. No interest, and rent comes in
@@ -270,7 +281,11 @@ the streets, buildings, water and hills come from the same map squares as
   the right way again or stop for them, and they let it go with a warning: no fine, and what you carry stays on board (a clean run is
   gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. More heat brings more police cars. Stay out of their sight and it cools off; stop next to
   one in a chase and you're caught and fined.
-- An arrow at the edge of the screen points to the drop-off (yellow), or to the nearest package (blue).
+- **The yellow arrow** shows where to go: over the ring while it is in the picture, else at the edge of the
+  screen with the distance. In a car it points the way the road goes next, a spot 25 to 70 m along the way
+  to the goal (further the faster you go), so it turns before a corner and points back for a turnaround;
+  on foot it points straight at the goal, as one can cut across a square (`src/game/wayAhead.ts`).
+- **People in the street are solid to someone on foot:** you step round them, and they give a little way.
 - **The little map can be moved:** press it and drag it to any corner; it stays there on that device. A
   short tap still opens the big map. **The big map names the main streets** (the bigger streets and
   avenues, written along them); the street view and the little map stay without names.
@@ -421,8 +436,11 @@ back to the full one when there is room (`Game.tune`).
 https://mindmacher.com/3da/ (Hostinger, by FTP), only when run by hand from the Actions tab, so that nothing
 goes live before it has been looked at. It then puts a forwarder at the old address,
 https://yourplace3d.github.io/3dcity-games/, that sends visitors on with the place, any challenge and the
-browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` only where the new address
-has no game yet). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
+browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` where the new address
+has no game yet, or one with no home, no delivery and no save online). A player who comes back by a link to
+the new address never passes the old one, so until the end of January 2027 the start screen of a browser
+with no home says where the earlier game is, and its link fetches it through the old address
+(`src/bringOver.ts`; played in `tools/bring-test.mjs`). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
 the repository secrets `FTP_SERVER`, `FTP_USERNAME` and `FTP_PASSWORD` (an FTP account in hPanel limited to
 `public_html/3da`).
 

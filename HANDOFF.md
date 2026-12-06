@@ -394,6 +394,14 @@ bigger vehicles slowly, no money while the game is closed, stock later).
   (`staff.ts`), which only a van can work (`fits`). The garage's route buttons say "Line: Bakery → Café".
 - Tests: `tests/depot.test.ts`; browser: `tools/depot-test.mjs` (stand-in map, businesses put in by hand).
 - Not yet: depot levels 2 and 3, trucks, the company panel, a second city, stock, and story chapters for it.
+- Big map (Adam, 6 December: "The depot must be available to put into navi ... the garage and the owned
+  houses as clickable in the enlarged minimap"): `mapTargets` in `main.ts` lists the homes in the square (the
+  depot named "Depot", with an orange ring on both maps, `Minimap.depot`), and the player's garages
+  (`GarageUi.ownSpots`). A tap within 24 px of one (`Minimap.screenOf`) shows the way: `HomesUi.showWay`, or
+  `GarageUi.showWay` (held in `wayTick` until 30 m away from it). The names are drawn under the marks (`labels`).
+- Story lines and messages now wait while a mission of its own is on (`StoryUi.onMission`: a car delivery, a
+  hidden gem's, a mission's package, a party, a search, a depot order). Adam's screenshot had chapter 9's line
+  over a hidden gem's mission. Ordinary jobs still let them through.
 
 ## Staff, step 1: chapter 11 and hired drivers (3 December 2026)
 

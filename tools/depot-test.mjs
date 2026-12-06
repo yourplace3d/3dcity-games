@@ -194,6 +194,62 @@ try {
   assert.equal(hires.length, 1);
   assert.equal(hires[0].car, 2);
   assert.deepEqual(hires[0].route.line, [o.from.kind, o.to.kind]);
+  console.log('The big map: the depot, the homes and the garage can be tapped for the way there');
+  // the part of town may still be loading anew round where the order went: wait until it stays
+  await page.evaluate(async () => {
+    let last = '';
+    let same = 0;
+    while (same < 8) {
+      const now = JSON.stringify(game.world.centre);
+      same = now === last ? same + 1 : 0;
+      last = now;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  });
+  // further off, so the arrow has a way to show
+  // some 200 m from the garage, on a street
+  await page.evaluate(() => {
+    if (game.car) game.action();
+    const g = garage.ownSpots()[0];
+    const n = game.world.roads.nearest(g.x, g.y + 200, 200, 'traffic');
+    const [x, y] = game.world.roads.point(n.line, n.s);
+    Object.assign(game.me, { x, y, vx: 0, vy: 0 });
+  });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => showMap(true));
+  await page.waitForFunction(() => !document.querySelector('#bigmap').hidden);
+  const labels = await page.evaluate(() => bigmap.labels.map((l) => l.text));
+  console.log(`  ${labels.join(' / ')}`);
+  // (the first home has no building of its own on the stand-in map: only the depot's home is in it)
+  assert.ok(labels.includes('Depot') && labels.includes('Garage'), 'the depot and the garage');
+  assert.ok(await page.evaluate(() => !!bigmap.depot), 'the depot has its ring');
+  await page.waitForTimeout(800);
+  await shot('05-bigmap', page.locator('#bigmap-canvas'));
+  const tapOn = (text) =>
+    page.evaluate((text) => {
+      const t = bigmap.labels.find((l) => l.text === text);
+      const p = bigmap.screenOf(t.x, t.y);
+      const r = document.querySelector('#bigmap-canvas').getBoundingClientRect();
+      return { x: r.left + p.x, y: r.top + p.y };
+    }, text);
+  // the garage: the arrow leads to the spot on the road beside it
+  let tap = await tapOn('Garage');
+  await page.mouse.click(tap.x, tap.y);
+  await said('The arrow shows the way to the garage.');
+  assert.equal(await page.locator('#bigmap').isHidden(), true);
+  await page.waitForFunction(() => !!game.guide, null, { timeout: 8000 }).catch(() => undefined);
+  const g = await page.evaluate(() => ({ guide: game.guide, way: garage.wayTo, me: game.pos(), c: game.world.centre }));
+  console.log(`  ${JSON.stringify(g)}`);
+  assert.ok(g.way && g.guide && g.guide.x === g.way.x, 'the arrow leads to the garage');
+  // the depot: the way to its home, and the garage's way gives the arrow up
+  await page.evaluate(() => showMap(true));
+  await page.waitForFunction(() => !document.querySelector('#bigmap').hidden && bigmap.labels.some((l) => l.text === 'Depot'));
+  tap = await tapOn('Depot');
+  await page.mouse.click(tap.x, tap.y);
+  await said('The arrow shows the way to your depot.');
+  assert.equal(await page.evaluate(() => garage.wayTo), null);
+  assert.ok(await page.evaluate(() => !!homes.wayTo), 'the way to the depot');
+
   assert.deepEqual(errors, []);
   console.log('All good');
 } finally {

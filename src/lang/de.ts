@@ -64,7 +64,10 @@ export const de: Texts = {
   // ---------------------------------------------------------------- die Seite (index.html)
   pageTitle: '3DA: Fahr durch jede echte Stadt in 3D, kostenlos im Browser',
   mapLabel: 'Karte',
-  mapNote: '1,5 km breit · mit zwei Fingern zoomen · das Spiel wartet',
+  mapNote: '1,5 km breit · mit zwei Fingern zoomen · tipp auf ein Zuhause oder die Garage für den Weg',
+  mapDepot: 'Depot',
+  mapHome: 'Zuhause',
+  wayDepot: 'Der Pfeil zeigt dir den Weg zu deinem Depot.',
   mapNoteHome: 'dein Zuhause blinkt · der Pfeil zeigt den Weg, wenn du die Karte schließt',
   mapNoteHomeNear: 'dein Zuhause blinkt · du stehst direkt davor',
   keyYou: 'du',

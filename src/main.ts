@@ -24,6 +24,7 @@ import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
 import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
+import { homeKey } from './game/events';
 import { HomesUi } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
@@ -87,6 +88,7 @@ let game: Game | null = null;
 let homes: HomesUi | null = null;
 /** parties at the player's homes (`partyUi.ts`) */
 let party: PartyUi | null = null;
+let depot: DepotUi | null = null;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
@@ -113,6 +115,7 @@ let placeKnown = false;
 let arrived = false;
 const minimap = new Minimap($<HTMLCanvasElement>('minimap'));
 const bigmap = new Minimap($<HTMLCanvasElement>('bigmap-canvas'), true);
+(window as unknown as { bigmap: Minimap; showMap: (open: boolean) => void }).bigmap = bigmap;
 /** The cards of the stations' jobs: what each asks of the player. */
 const JOB_CARDS = {
   supply: { title: T.jobSupply, text: T.jobSupplyText, rule: T.jobSupplyRule },
@@ -230,9 +233,67 @@ function showMap(open: boolean): void {
     // it opens on the whole square; the streets around it come for zooming out
     bigmap.resetView();
     if (game?.world) bigmap.loadAround(game.world);
+    markTargets();
   }
 }
 
+/**
+ * What the big map lets one tap for the way there (the owner, 6 December 2026: "The depot must be available to
+ * put into navi ... the garage and the owned houses as clickable in the enlarged minimap"): the player's homes in
+ * this part of town, the depot among them, and their garages.
+ */
+interface MapTarget {
+  x: number;
+  y: number;
+  text: string;
+  depot?: boolean;
+  go: () => boolean;
+  said: string;
+}
+function mapTargets(): MapTarget[] {
+  const out: MapTarget[] = [];
+  if (!game?.world || secret || !homes) return out;
+  const h0 = homes;
+  const key = depot?.depot().depot?.home ?? '';
+  for (const h of h0.mine().homes) {
+    const at = h0.spotOf(h);
+    if (!at) continue;
+    const isDepot = !!key && homeKey(h) === key;
+    out.push({
+      ...at,
+      text: isDepot ? T.mapDepot : T.mapHome,
+      depot: isDepot,
+      said: isDepot ? T.wayDepot : T.wayHome,
+      go: () => {
+        garage?.dropWay();
+        return h0.showWay(h);
+      },
+    });
+  }
+  for (const g of garage?.ownSpots() ?? []) {
+    out.push({
+      ...g,
+      text: T.garage,
+      said: T.wayGarage,
+      go: () => {
+        h0.dropWay();
+        return !!garage?.showWay(g.x, g.y);
+      },
+    });
+  }
+  return out;
+}
+let targets: MapTarget[] = [];
+/** The depot's ring on both maps, and on the big map the names of what can be tapped. */
+function markTargets(): void {
+  targets = mapTargets();
+  const d = targets.find((t) => t.depot) ?? null;
+  minimap.depot = bigmap.depot = d ? { x: d.x, y: d.y } : null;
+  bigmap.labels = targets.map((t) => ({ x: t.x, y: t.y, text: t.text }));
+}
+let markT = 0;
+
+(window as unknown as { showMap: (open: boolean) => void }).showMap = showMap;
 const controls = new Controls($('pad'), $('knob'), $('btn-action'), $('btn-brake'));
 
 function load(): { cash: number; delivered: number; at?: LngLat } {
@@ -431,10 +492,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
       // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
-      const depot = new DepotUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
-      (window as unknown as { depot: DepotUi }).depot = depot;
+      const dep = new DepotUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
+      depot = dep;
+      (window as unknown as { depot: DepotUi }).depot = dep;
       homes = new HomesUi({
-        depot: { draw: (h, panel) => depot.draw(h, panel), tag: () => depot.tag() },
+        depot: { draw: (h, panel) => dep.draw(h, panel), tag: () => dep.tag() },
         game,
         // the drivers' pay, with the rent (`staff.ts`)
         staffPay: () => garage?.payStaff() ?? { amount: 0, drivers: 0 },
@@ -488,7 +550,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         homeTown: () => homes?.homeTownAt() ?? null,
         people: () => homes?.staffPeople() ?? [],
         // an order from the depot's board, driven: a line for a van (`depot.ts`)
-        lineOf: (id) => depot.lineOf(id),
+        lineOf: (id) => dep.lineOf(id),
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
@@ -1755,6 +1817,11 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  markT -= dt;
+  if (markT <= 0) {
+    markT = 1;
+    markTargets();
+  }
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2252,10 +2319,21 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     },
     { passive: false },
   );
-  canvas.addEventListener('click', () => {
+  canvas.addEventListener('click', (e) => {
     // the press that moved or zoomed the map is not a tap
     if (moved) {
       moved = false;
+      return;
+    }
+    // a home, the depot or a garage tapped: the arrow shows the way there once the map is closed
+    const p = local(e);
+    const hit = targets
+      .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
+      .filter((h) => h.d < 24)
+      .sort((a, b) => a.d - b.d)[0];
+    if (hit && hit.t.go()) {
+      showMap(false);
+      toast(hit.t.said, 'info', 4000);
       return;
     }
     showMap(false);

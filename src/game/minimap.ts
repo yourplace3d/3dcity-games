@@ -62,6 +62,10 @@ export class Minimap {
   secret = false;
   /** a point that blinks: a home picked from the side menu */
   spot: { x: number; y: number } | null = null;
+  /** the player's depot (`depot.ts`): an orange ring round its home's mark */
+  depot: { x: number; y: number } | null = null;
+  /** on the big map, what can be tapped for the way there: a short name under its mark */
+  labels: Array<{ x: number; y: number; text: string }> = [];
   /** the big map: how close it is (1: the whole square), where its middle is (m), and the square it was last drawn for */
   private zoom = 1;
   private mid: [number, number] = [0, 0];
@@ -133,6 +137,13 @@ export class Minimap {
     const after = this.perPx();
     this.mid = [x - (sx - css / 2) * after, y + (sy - css / 2) * after];
     this.keepInside();
+  }
+
+  /** Where a point (local metres) is on the big map, in CSS pixels from its top left. */
+  screenOf(x: number, y: number): { x: number; y: number } {
+    const css = Math.max(1, this.canvas.clientWidth);
+    const k = this.perPx();
+    return { x: css / 2 + (x - this.mid[0]) / k, y: css / 2 - (y - this.mid[1]) / k };
   }
 
   /** Move the big map with a finger by (dx, dy) CSS pixels. */
@@ -440,6 +451,33 @@ export class Minimap {
       for (const [x, y] of view.cops) {
         const [sx, sy, far] = pinned(x, y);
         if (!far) dot(sx, sy, 3.5, '#ff5a4d', '#fff');
+      }
+    }
+    // the depot: an orange ring round its home's mark
+    if (this.depot) {
+      const [sx, sy, far] = pinned(this.depot.x, this.depot.y);
+      if (!far) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, (this.whole ? 12 : 9.5) * dpr, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5 * dpr;
+        ctx.strokeStyle = '#ff8a1f';
+        ctx.stroke();
+      }
+    }
+    // on the big map: the names of what can be tapped for the way there
+    if (this.whole && this.labels.length) {
+      ctx.font = `600 ${11 * dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round';
+      for (const l of this.labels) {
+        const [sx, sy] = at(l.x, l.y);
+        if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
+        ctx.lineWidth = 3 * dpr;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.strokeText(l.text, sx, sy + 13 * dpr);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(l.text, sx, sy + 13 * dpr);
       }
     }
     // a home picked from the side menu: a yellow ring that pulses around it

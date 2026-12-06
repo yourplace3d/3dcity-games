@@ -203,9 +203,50 @@ export class GarageUi {
     return near ? world.proj.toLngLat(near.x, near.y) : null;
   }
 
+  /** Where the player's own garages stand in this part of town, for the big map (local metres). */
+  ownSpots(): Array<{ x: number; y: number }> {
+    return this.spots.filter((b) => ownAt(this.garage, b.lat, b.lon)).map((b) => ({ x: b.x, y: b.y }));
+  }
+
+  /** the way asked for from the big map: to the spot on the road beside a garage of the player's, until there */
+  private wayTo: { x: number; y: number } | null = null;
+
+  /** The arrow points the way to the player's garage nearest (x, y), until they get there. False where none is in this part of town. */
+  showWay(x: number, y: number): boolean {
+    const b = this.spots.filter((g) => ownAt(this.garage, g.lat, g.lon)).sort((a, c) => Math.hypot(a.x - x, a.y - y) - Math.hypot(c.x - x, c.y - y))[0];
+    if (!b) return false;
+    this.wayTo = { x: b.rx, y: b.ry };
+    return true;
+  }
+
+  /** The way to the garage gives the arrow up (another way was asked for). */
+  dropWay(): void {
+    if (this.wayTo && this.host.game.guide === this.wayTo) this.host.game.guide = null;
+    this.wayTo = null;
+  }
+
+  /** The arrow to the garage asked for: held while nothing else is on, gone once there. */
+  private wayTick(): void {
+    const { game } = this.host;
+    const w = this.wayTo;
+    if (!w) return;
+    const [px, py] = game.pos();
+    if (Math.hypot(w.x - px, w.y - py) < 30) {
+      this.dropWay();
+      return;
+    }
+    // on a job, a party, a search or an order, the arrow is theirs: the way to the garage waits
+    if (!game.job && !game.party && !game.find && !game.order) game.guide = w;
+    else if (game.guide === w) game.guide = null;
+  }
+
   private tick(dt: number): void {
     const world = this.host.game.world;
-    if (world && world !== this.world) this.enter(world);
+    if (world && world !== this.world) {
+      this.wayTo = null;
+      this.enter(world);
+    }
+    this.wayTick();
     this.arrive(dt);
     this.offering();
     this.look();

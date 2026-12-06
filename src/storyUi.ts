@@ -417,7 +417,7 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
-    if (covered || !this.host.game.run.over) return;
+    if (covered || !this.host.game.run.over || this.onMission()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();
@@ -817,6 +817,18 @@ export class StoryUi {
     const home = this.atHome();
     const friends = home || !!this.homeHere();
     return this.queue.findIndex((q) => q.who === 'game' || q.anywhere || home || (q.who === 'friends' && friends));
+  }
+
+  /**
+   * A mission of its own is on: a car delivery or a hidden gem's, a mission's package, a party, a car to find, a
+   * depot's order. The story's lines and messages wait until it is over (the owner, 3 December 2026: "only one
+   * mission at a time"; 6 December, chapter 9's line came up over a hidden gem's mission). An ordinary job lets
+   * them through, as they did.
+   */
+  private onMission(): boolean {
+    const { game } = this.host;
+    const j = game.job;
+    return !!(game.party || game.find || game.order || (j && (j.care || j.gem || j.special || j.order)));
   }
 
   private line(head: string, text: string, again = false): void {

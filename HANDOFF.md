@@ -35,6 +35,15 @@ lives.
   three minutes each in this container; the steps allow 180 s, as on GitHub.
 - **Not changed:** landmark names (★ Hamburg City Hall) can still lie over the little map; the arrow was not
   tried on a device.
+- **What cost time, so it need not again:**
+  - A ring laid somewhere else by script, or the car moved past several rings, makes the game work out a way
+    to each ring that becomes the nearest (`fieldOf`). In the slow test browser that took up to 90 s a frame,
+    and the pictures after it ran out of time, on GitHub too. Give the rings no way first (`m.field = null`,
+    `m.fieldIn = g.world`): the arrow then points straight at them.
+  - The game moves its camera when it draws (`view`), not in `update`: a script that steps the game by hand
+    calls both, else the camera stays where it was.
+  - A Playwright tap on "Skip the tour" waited out its 30 s on GitHub for the button to hold still, and a
+    click turns a touch screen's layout to mouse and keys: press it from inside the page (`el.click()`).
 
 ## Windows for everyone; the old towns' red roofs (6 December 2026, night)
 

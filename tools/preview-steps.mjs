@@ -41,7 +41,12 @@ const describe = (scene, set, s) =>
   `${scene === 'top-ring' ? `a ring ${set.metres} m ahead near the top edge, the arrow ${s.rot === '0deg' ? 'below it, pointing up' : `turned ${s.rot}`}` : `the goal ${set.metres} m north, the arrow at ${s.at.join(', ')} px`}; ` +
   `${s.arrowUnder} px² of the arrow under a box or button`;
 
-/** In the page: the car on a street, the nearest package's ring where the scene wants it, the camera over the car. */
+/**
+ * In the page: the car on a street, the nearest package's ring where the scene wants it, the camera over the car.
+ * Cheap on purpose: the game is stepped only until the camera has come to rest, and no way to a ring is worked
+ * out (the rings get none, so the arrow points straight at them): in the slow test browser working one out took
+ * up to 90 s a frame, and the pictures after it ran out of time.
+ */
 function placeScene(scene) {
   const g = window.game;
   if (!g.car) {
@@ -50,13 +55,21 @@ function placeScene(scene) {
   }
   if (!g.car) return { error: 'no car to get into' };
   if (!g.pickups.length) return { error: 'no package waiting' };
+  // no way to any ring (`fieldOf` keeps what it has for this part of town)
+  for (const m of g.pickups) {
+    m.field = null;
+    m.fieldIn = g.world;
+  }
   const input = { moveX: 0, moveY: 0, stick: false, throttle: 0, steer: 0, brake: false, handbrake: false };
-  // the game moves its camera as it draws (`view`): both stepped, so the camera is over the car
+  // the car put there, and the game stepped until the camera is over it and at its height (`view` moves it)
   const settle = (x, y) => {
-    for (let i = 0; i < 80; i++) {
+    Object.assign(g.cam, { x, y });
+    for (let i = 0; i < 500; i++) {
       Object.assign(g.car, { x, y, vx: 0, vy: 0, th: 0 });
+      const h0 = g.cam.h;
       g.update(0.02, input);
       g.view(0.02);
+      if (i >= 5 && Math.abs(g.cam.h - h0) < 0.02 && Math.hypot(g.cam.x - x, g.cam.y - y) < 0.05) break;
     }
     g.camera.updateMatrixWorld();
   };
@@ -78,16 +91,14 @@ function placeScene(scene) {
   };
   const lay = (m, x, y) => (m.at = g.world.proj.toLngLat(x, y));
   if (scene === 'top-edge') {
-    // the car on a street that runs north, south of the middle (so that in a car, where the arrow follows the
-    // road, the way goes north too); every package far to the north, the nearest 260 m off
+    // the car on a street south of the middle; every package far to the north, the nearest 260 m off
     let car = null;
     const from = (p) => Math.hypot(p[0], p[1] + 150);
     for (const [[ax, ay], [bx, by]] of segs) {
-      if (Math.abs(bx - ax) > 0.3 * Math.abs(by - ay) || Math.abs(by - ay) < 20) continue;
       const mid = [(ax + bx) / 2, (ay + by) / 2];
       if (from(mid) < 200 && (!car || from(mid) < from(car))) car = mid;
     }
-    if (!car) return { error: 'no street running north near the middle' };
+    if (!car) return { error: 'no street near the middle' };
     g.pickups.forEach((m, i) => lay(m, car[0] + i * 20, car[1] + 260 + i * 40));
     settle(car[0], car[1]);
     const t = g.hud().target;
@@ -105,32 +116,28 @@ function placeScene(scene) {
   };
   settle(g.car.x, g.car.y);
   const off0 = offset();
-  // spots on a street for the car, near the middle of the square, with another street where the ring goes
-  const spots = [];
+  // a spot on a street for the car, near the middle of the square, with another street where the ring goes
+  let spot = null;
   for (const [[ax, ay], [bx, by]] of segs) {
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 3));
     for (let i = 0; i <= n; i++) {
       const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n;
-      if (Math.hypot(x, y) > 300) continue;
+      const c = Math.hypot(x, y);
+      if (c > 300 || (spot && c >= spot.c)) continue;
       const s = onStreet(x + off0[0], y + off0[1]);
-      if (s && s.d < 1.5) spots.push({ x, y, c: Math.hypot(x, y) });
+      if (s && s.d < 1.5) spot = { x, y, c };
     }
   }
-  spots.sort((a, b) => a.c - b.c);
-  if (!spots.length) return { error: 'no two streets at the right spacing' };
+  if (!spot) return { error: 'no two streets at the right spacing' };
   // the camera stands higher where buildings are tall: measured again with the car there, the ring laid there
-  for (const sp of spots.slice(0, 40)) {
-    settle(sp.x, sp.y);
-    const off = offset();
-    const s = onStreet(sp.x + off[0], sp.y + off[1]);
-    if (s && s.d < 2) {
-      lay(g.pickups[0], s.x, s.y);
-      settle(sp.x, sp.y);
-      const t = g.hud().target;
-      return { metres: t ? Math.round(t.metres) : null };
-    }
-  }
-  return { error: 'no spot found for the ring' };
+  settle(spot.x, spot.y);
+  const off = offset();
+  const s = onStreet(spot.x + off[0], spot.y + off[1]);
+  const ring = s && s.d < 2 ? [s.x, s.y] : [spot.x + off[0], spot.y + off[1]];
+  lay(g.pickups[0], ring[0], ring[1]);
+  settle(spot.x, spot.y);
+  const t = g.hud().target;
+  return { metres: t ? Math.round(t.metres) : null };
 }
 
 /** In the page: where the arrow is, which way it points, and how much of it lies under the boxes and buttons. */

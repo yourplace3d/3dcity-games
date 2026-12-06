@@ -1,7 +1,8 @@
 # Roof colours from the satellite, for the places people play
 
-*Written 6 December 2026 as the plan to start. Built so far: the trial below, and step 1 (the tool that makes
-a square's file, `tools/roof-squares/`). No file is in the game yet.*
+*Written 6 December 2026 as the plan to start. Built so far: the trial below, step 1 (the tool that makes a
+square's file, `tools/roof-squares/`), step 2 (the game reads the files) and the files of step 3: the 20 wished
+squares and Rostock's, in `public/roofs/`. Not yet: the pull request of step 3 (on the owner's word), step 4.*
 
 ## The idea (owner, 6 December 2026)
 
@@ -98,8 +99,8 @@ Nothing is needed from you for steps 1 to 3. Then:
    - And your yes to the new database function (step 4), as for every change to the database.
 3. **Decisions, whenever you like:**
    - Houses outside Europe: their colours come from the satellite, but do they get pitched roofs too? The
-     picture tells colour, not shape. Suggested: shape as today (pitched only where `tiledRoofs`), colour
-     from the satellite everywhere.
+     picture tells colour, not shape. Suggested, and built so in step 2: shape as today (pitched only where
+     `tiledRoofs`), colour from the satellite everywhere. Say if they should be pitched.
    - Later, should new places go live without you (the daily job uploading the files itself)? Suggested:
      not before a few weeks of pull requests that looked right.
 
@@ -111,8 +112,10 @@ of the game's squares and on every visit.
 
 **A file per one-degree square**, named as in the play counts: `public/roofs/53_9.bin` for "53,9" (Hamburg),
 `public/roofs/-24_-44.bin` for Rio's southern part. Beside them `public/roofs/index.json`: which squares
-exist, when they were made, from which picture, and the plays that brought them. Because they are in
-`public/`, every build carries them: the previews of pull requests and the live game alike. No new hosting.
+exist, when they were made, from which map and which picture, how many squares of about 200 m each holds, its
+size, and a checksum (the game asks for a file by it, so a square made again is fetched again and not taken
+from the device). Because they are in `public/`, every build carries them: the previews of pull requests and
+the live game alike. No new hosting.
 
 **What a square holds**, for houses (25 to 600 m² and up to 15 m high: the game's `HOUSE_SMALL`,
 `HOUSE_LARGE` and `HOUSE_HIGH`) and, apart, for large buildings (the rest): how many were read, the share of
@@ -127,8 +130,17 @@ bright and how red they are drawn is the game's business and will need tuning ag
 
 - A colour recorded on the map wins, as now.
 - Else, with an estimate for the house's square: red-brown with the chance of the square's share, picked by
-  the house's own number (the same `seed` as now, so it never changes), in the square's red, varied a little
-  from house to house as `tiles()` does now; otherwise the square's other colour.
+  the house's own number (from the same `seed` as now, so it never changes), otherwise not.
+- A red-brown roof is the game's own tiled red (`tiles()`, as now, varied from house to house), its hue moved
+  by how far the square's red is from the satellite's usual one (up to 8°: browner, or more orange) and its
+  lightness a little. Not by the satellite's colour as it is: a 10 m pixel mixes the roof with what is around
+  it, so the satellite's colours are far paler than the roofs, and how pale says more about the mixing than
+  about the roof.
+- Any other roof is a grey as light or dark as the square's other colour (the satellite's usual one as a
+  mid-grey), a little different from house to house.
+- The shape as now: pitched only where roofs are tiled (`tiledRoofs`) in a place of low houses. Elsewhere a
+  house with an estimate gets a flat roof in that colour, toned as the recorded colours of the flat roofs
+  around it, over the walls it had.
 - Without an estimate: exactly today's rules.
 - Walls as now. Large buildings stay as now in this first round.
 - Within one visit, a one-degree square's file is used for every square of the game or for none: it is
@@ -139,8 +151,8 @@ bright and how red they are drawn is the game's business and will need tuning ag
 
 ### Step 1: the tool that makes a square's file (`tools/roof-squares/bake.mjs`): built
 
-*Built 6 December 2026 and run here for Rostock's and Dresden's squares. Not yet run in GitHub, and no file is
-in `public/` yet (that is step 3).*
+*Built 6 December 2026 and run here, first for Rostock's and Dresden's squares, then for all 21 (step 3). Not
+yet run in GitHub (step 4).*
 
 ```
 npm i --no-save geotiff@2.1.3 undici@6
@@ -220,28 +232,119 @@ slab estates 21 % against 12 %), and estimates where the trial had none. Drawn f
 `docs/roof-squares-rostock-file.png` (above the share per square, below the colours this gives the
 buildings, red made stronger to see it).
 
-### Step 2: the game reads them
+### Step 2: the game reads them: built
 
-- A new `src/geo/roofSquares.ts`: reads `roofs/index.json`, then the files of the one-degree squares a
-  square of the game touches (one, sometimes up to four), through `mapFetch` so they are kept on the device
-  like the tiles. Not in a build with the map shipped beside the page (`VITE_BAKED_AT`). An answer for a spot:
-  the estimate for houses or for large buildings, or none.
-- `src/game/world.ts`: load them before `localColours` and hand them in; `LocalColours.house` as above.
-- `?try=noroofsquares` turns it off, to compare (as `?try=softground`).
-- The credit, in `src/lang/en.ts`, `src/lang/de.ts` and `index.html`: "Roof colours from ESA WorldCover 2021
-  (contains modified Copernicus Sentinel data)".
-- **Checks:**
-  - `npm test` (new tests: reading a file, the square at a spot near the edges, the pick staying the same),
-    `npm run build`.
-  - `tools/square-change-test.mjs` on Rostock, Lübeck and São Paulo: no whole building may change colour.
-  - `tools/village-shot.mjs` before and after for Rostock, Lübeck, Altenmarkt, São Paulo, Mexico City,
-    Queens and Tokyo.
+*Built 6 December 2026.*
 
-### Step 3: the first places, as a pull request
+- **`src/geo/roofSquares.ts`** reads `roofs/index.json`, then the files of the one-degree squares a square of
+  the game touches, with 500 m around it (one, at an edge up to four). The list is asked for afresh on each
+  visit (`freshFetch` in `src/geo/mapCache.ts`: from the network and kept on the device; the device's copy
+  only without a network). The files go through `mapFetch`, asked for by their checksum, so they are kept on
+  the device like the tiles and fetched again only once made again. Not in a build with the map shipped
+  beside the page (`VITE_BAKED_AT`). Its answer for a spot: the estimate for houses or for large buildings, or
+  none.
+- **Once a visit:** a file is asked for once, and what came of it (the file, or nothing) is kept for the rest
+  of the visit, so a roof never changes colour when the next square loads.
+- **`src/game/world.ts`** loads them beside the tiles and the ground cover and hands them to `localColours`;
+  `LocalColours.house` (`src/game/localColours.ts`) as in "How the game uses it" above. The houses coloured
+  from the satellite are counted in the square's `roofCounts` (`satellite`, and `satelliteRed` of them
+  red-brown), as the other rules are.
+- `?try=noroofsquares` leaves them out, to compare.
+- **The credit,** in `src/lang/en.ts`, `src/lang/de.ts` and `index.html`, as ESA's licence asks: "roof colours:
+  ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover
+  consortium".
+- `tools/roof-squares/format.d.mts`: the format's types, for the tests, which make their files with the tool's
+  own `encode`. `bake.mjs` now also writes each file's checksum into `index.json`.
 
-- Make the files for the wishlist above (the 20 squares) and put them in `public/roofs/`.
-- A pull request with steps 1 and 2 and these files; its preview to be played on the iPad, with pictures of
-  before and after in the pull request. Merging and going live: the owner.
+**Checked** (6 December, with the 21 files of step 3):
+
+- `npm test`: 599 tests, 14 of them new (`tests/roofSquares.test.ts`): a file read as the tool wrote it, and
+  anything else refused (a page, a file cut short, another version); a spot answered from the file that holds
+  its square of about 200 m, also across a one-degree edge; the one-degree squares around a square of the
+  game, also at the date line; red-brown in about the share the satellite saw, the same from every square,
+  nothing changed without an estimate, a recorded colour kept, tall and large buildings left alone, flat
+  roofs where roofs are not tiled; a file asked for once a visit by its checksum, a failure kept, none
+  without a list, with a page in its place or with `?try=noroofsquares`. `npx tsc --noEmit` and
+  `npm run build` pass.
+- **The next square** (`tools/square-change-test.mjs`: a square of the game against the squares east and
+  north of it): no whole building changes colour, with the files as without.
+
+  | place | buildings in both squares, whole / cut (east; north) | colour changed, whole | colour changed, cut: with the files (without) |
+  |---|---|---|---|
+  | Rostock, old town | 1,465 / 35; 1,597 / 29 | 0 | 0 (0) |
+  | Dresden, Blasewitz | 1,041 / 44; 885 / 27 | 0 | 1 (1) |
+  | Cologne, Deutz | 1,776 / 43; 1,396 / 24 | 0 | 1 (0) |
+
+  The cut ones are buildings the map's own tiles cut at a square's edge: the next square holds another piece
+  of the building, so another size and outline, and both go into the house's pick. Cologne's is a grey a
+  shade different (#706966 and #706d66); today's rules do the same (Blasewitz, without the files).
+- **Pictures** (`tools/village-shot.mjs`, before with `TRY=noroofsquares`): the houses of a square of the
+  game coloured from the satellite, and the red-brown ones among them.
+
+  | place | houses from the satellite | red-brown | what changes |
+  |---|---|---|---|
+  | Rostock, old town | 1,332 | 540 | the red of the tiled roofs a little browner or more orange street by street |
+  | Rostock, Kröpeliner-Tor-Vorstadt | 1,070 | 205 | |
+  | Dresden, Altstadt | 214 | 63 | |
+  | Dresden, Blasewitz | 1,826 | 601 | was 1,382 tiled red: now a third red, the villas' slate grey |
+  | Kritzmow (village by Rostock) | 979 | 468 | |
+  | Weinböhla (village by Dresden) | 2,078 | 1,215 | |
+  | Altenmarkt im Pongau | 669 | 360 | |
+  | Salzburg, old town | 1,104 | 163 | |
+  | Lübeck, old town | 3,351 | 2,118 | stays mostly red, the rest grey |
+  | Paris, Marais | 588 | 24 | a little greyer, as its zinc roofs |
+  | Hamburg | 282 | 21 | |
+  | Queens, New York | 4,424 | 812 | today's tan, green and grey flat roofs become greys, one in six red-brown |
+  | Setagaya, Tokyo | 8,370 | 846 | today's mostly terracotta becomes grey, one in ten red-brown |
+  | Ealing, London | 3,715 | 1,302 | whole streets of red tile beside streets of grey slate |
+  | Madureira, Rio de Janeiro | 306 | 95 | (few houses on the map there) |
+  | Sunset, San Francisco | 5,393 | 430 | today's blocks of crimson and orange (taken from the recorded walls around) become grey, one in twelve red-brown; the pastel walls stay |
+
+  Without a file (São Paulo, Mexico City) nothing changes. Walls stay as they were everywhere. Six of them
+  side by side: `docs/roof-squares-before-after.jpg`.
+
+### Step 3: the first places, as a pull request: the files made
+
+*Made 6 December 2026, here, in one run of 34 minutes, from the map of 22 November (`20261122_124456_pt`): the
+20 wished squares and Rostock's (54,12, the test square). In `public/roofs/`, 8.1 MB together. The pull
+request is still to come, on the owner's word.*
+
+```
+node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6 50,7 51,6 51,7 52,13 53,9 \
+  53,10 48,2 51,-1 51,0 40,-74 40,-75 35,139 37,-123 -23,-44 -24,-44
+```
+
+| square | for | buildings | houses read | red-brown: houses / large | squares of about 200 m with a houses' estimate | file | time |
+|---|---|---|---|---|---|---|---|
+| 54,12 | Rostock (the test square) | 169,011 | 93,209 | 50 % / 23 % | 13,371 of 14,223 | 101 KB | 29 s (tiles kept) |
+| 51,13 | Dresden's area | 539,801 | 354,013 | 59 % / 28 % | 34,407 of 35,733 | 272 KB | 58 s (tiles kept) |
+| 47,13 | Salzburg's area | 316,365 | 206,514 | 46 % / 28 % | 33,170 of 37,956 | 250 KB | 107 s |
+| 48,10 | the square around Augsburg | 828,299 | 583,555 | 68 % / 44 % | 42,187 of 45,304 | 362 KB | 119 s |
+| 51,10 | the square of the Harz and northern Thuringia | 489,143 | 341,341 | 79 % / 39 % | 25,312 of 27,421 | 206 KB | 120 s |
+| 50,6 | Cologne | 1,140,351 | 692,994 | 18 % / 10 % | 47,158 of 49,378 | 371 KB | 116 s |
+| 50,7 | Cologne | 1,212,164 | 811,412 | 18 % / 9 % | 55,092 of 57,073 | 421 KB | 111 s |
+| 51,6 | Cologne | 2,230,156 | 1,358,473 | 20 % / 12 % | 95,327 of 96,739 | 790 KB | 105 s |
+| 51,7 | Cologne | 1,945,801 | 1,269,435 | 26 % / 15 % | 91,091 of 92,695 | 751 KB | 110 s |
+| 52,13 | Berlin | 1,008,802 | 623,738 | 50 % / 26 % | 51,633 of 53,461 | 426 KB | 113 s |
+| 53,9 | Hamburg | 758,957 | 478,942 | 31 % / 19 % | 50,626 of 53,356 | 408 KB | 126 s |
+| 53,10 | Hamburg (and Lübeck) | 703,708 | 478,408 | 36 % / 20 % | 43,812 of 45,584 | 351 KB | 134 s |
+| 48,2 | Paris | 1,883,228 | 1,202,066 | 66 % / 16 % | 66,089 of 67,762 | 569 KB | 106 s |
+| 51,-1 | London | 1,949,705 | 1,150,042 | 40 % / 15 % | 79,692 of 82,725 | 647 KB | 102 s |
+| 51,0 | London | 833,703 | 463,451 | 45 % / 17 % | 44,602 of 49,039 | 345 KB | 109 s |
+| 40,-74 | New York | 1,765,394 | 1,285,746 | 19 % / 10 % | 43,131 of 43,408 | 388 KB | 65 s |
+| 40,-75 | New York | 1,052,435 | 729,931 | 22 % / 15 % | 56,432 of 60,461 | 497 KB | 90 s |
+| 35,139 | Tokyo | 5,476,468 | 3,202,707 | 16 % / 6 % | 67,503 of 68,548 | 644 KB | 108 s |
+| 37,-123 | San Francisco | 1,000,653 | 827,740 | 33 % / 18 % | 26,172 of 27,141 | 240 KB | 72 s |
+| -23,-44 | Rio de Janeiro | 379,492 | 234,469 | 46 % / 22 % | 8,560 of 9,878 | 80 KB | 102 s |
+| -24,-44 | Rio de Janeiro (its south) | 5,421 | 3,557 | 38 % / 19 % | 461 of 499 | 5 KB | 47 s |
+
+- The map's tiles took 1.8 GB to download (Tokyo's 235 MB the most; Rostock's and Dresden's were kept from
+  step 1); the picture's pieces were read and not kept. One process for all of them used at most 925 MB (on Tokyo's 5.5 million buildings), so GitHub's
+  runners (7 GB or more) will do.
+- Paris's square reads 66 % red-brown on its houses because most of them stand in the suburbs, where tiled
+  roofs are common; its large buildings read 16 %, and in the Marais only 24 of 588 houses come out red-brown.
+- Still to do: a pull request with steps 1 and 2 and these files, its preview to be played on the iPad, with
+  the pictures of before and after from step 2. Merging and going live: the owner.
 
 ### Step 4: the daily wishlist (`.github/workflows/roof-squares.yml`)
 

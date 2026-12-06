@@ -5,8 +5,9 @@
  *   npm i --no-save geotiff@2.1.3 undici@6
  *   node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 …  [--cache .cache/roof-squares] [--concurrency 8]
  *
- * Writes <out>/<lat>_<lon>.bin (see format.mjs) for each, and adds it to <out>/index.json. The one-degree
- * squares are named as in the play counts, by their south-west corner ("54,12" holds Rostock).
+ * Writes <out>/<lat>_<lon>.bin (see format.mjs) for each, and adds it to <out>/index.json, with the start of
+ * the file's SHA-256: the game asks for the file by it, so a device that keeps files gets one made again. The
+ * one-degree squares are named as in the play counts, by their south-west corner ("54,12" holds Rostock).
  *
  * How a roof is read: the picture's pixel under the middle of each building of the game's map tiles
  * (sources.mjs), with the garden in it taken out (`roofOf`: a 10 m pixel of a village house is often half
@@ -24,6 +25,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { encode, decode, cellX, cellY, squareOfCell, squareName, fileName, parseSquare, ZOOM, VERSION } from './format.mjs';
 import { buildingsOfSquare, sampleSquare, tileTemplate, roofOf, isRed, srgb, PICTURE_YEAR, pictureName } from './sources.mjs';
 
@@ -188,6 +190,8 @@ for (const [name, [lat0, lon0]] of squares) {
     picture: pictureName(lat0, lon0),
     cells: cells.length,
     bytes: bytes.length,
+    // the game asks for the file with this, so a device that keeps it gets a file made again
+    sha: createHash('sha256').update(bytes).digest('hex').slice(0, 12),
   };
   index.squares = Object.fromEntries(Object.entries(index.squares).sort(([p], [q]) => {
     const [a, c] = p.split(',').map(Number);

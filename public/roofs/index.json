@@ -1,0 +1,196 @@
+{
+  "format": 1,
+  "zoom": 17,
+  "credit": "Roof colours from ESA WorldCover 2021 (contains modified Copernicus Sentinel data processed by ESA WorldCover consortium), CC BY 4.0; buildings © OpenStreetMap contributors, ODbL",
+  "squares": {
+    "-24,-44": {
+      "file": "-24_-44.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_S24W044_S2RGBNIR.tif",
+      "cells": 465,
+      "bytes": 5039,
+      "sha": "7a4475da8b8f"
+    },
+    "-23,-44": {
+      "file": "-23_-44.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_S23W044_S2RGBNIR.tif",
+      "cells": 8885,
+      "bytes": 79827,
+      "sha": "2b526a23326b"
+    },
+    "35,139": {
+      "file": "35_139.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N35E139_S2RGBNIR.tif",
+      "cells": 67678,
+      "bytes": 644114,
+      "sha": "0ea9f767005c"
+    },
+    "37,-123": {
+      "file": "37_-123.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N37W123_S2RGBNIR.tif",
+      "cells": 26253,
+      "bytes": 239564,
+      "sha": "2446cbdd3ed6"
+    },
+    "40,-75": {
+      "file": "40_-75.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N40W075_S2RGBNIR.tif",
+      "cells": 58165,
+      "bytes": 497329,
+      "sha": "b2c31ffe6045"
+    },
+    "40,-74": {
+      "file": "40_-74.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N40W074_S2RGBNIR.tif",
+      "cells": 43233,
+      "bytes": 388100,
+      "sha": "075918037308"
+    },
+    "47,13": {
+      "file": "47_13.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N47E013_S2RGBNIR.tif",
+      "cells": 33173,
+      "bytes": 250054,
+      "sha": "baaebea47abf"
+    },
+    "48,2": {
+      "file": "48_2.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N48E002_S2RGBNIR.tif",
+      "cells": 66192,
+      "bytes": 568795,
+      "sha": "1b71e30946bc"
+    },
+    "48,10": {
+      "file": "48_10.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N48E010_S2RGBNIR.tif",
+      "cells": 42302,
+      "bytes": 362191,
+      "sha": "65467b137398"
+    },
+    "50,6": {
+      "file": "50_6.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N50E006_S2RGBNIR.tif",
+      "cells": 47257,
+      "bytes": 370847,
+      "sha": "13b47b76c78a"
+    },
+    "50,7": {
+      "file": "50_7.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N50E007_S2RGBNIR.tif",
+      "cells": 55118,
+      "bytes": 420956,
+      "sha": "3784562d44ae"
+    },
+    "51,-1": {
+      "file": "51_-1.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51W001_S2RGBNIR.tif",
+      "cells": 79786,
+      "bytes": 646525,
+      "sha": "3c712aa330c0"
+    },
+    "51,0": {
+      "file": "51_0.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E000_S2RGBNIR.tif",
+      "cells": 44852,
+      "bytes": 344505,
+      "sha": "8757992ca88d"
+    },
+    "51,6": {
+      "file": "51_6.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E006_S2RGBNIR.tif",
+      "cells": 95528,
+      "bytes": 790408,
+      "sha": "5baf8fa8b1f3"
+    },
+    "51,7": {
+      "file": "51_7.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E007_S2RGBNIR.tif",
+      "cells": 91144,
+      "bytes": 750520,
+      "sha": "6235d1682c58"
+    },
+    "51,10": {
+      "file": "51_10.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E010_S2RGBNIR.tif",
+      "cells": 25377,
+      "bytes": 206141,
+      "sha": "adb6327ff9c9"
+    },
+    "51,13": {
+      "file": "51_13.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E013_S2RGBNIR.tif",
+      "cells": 34544,
+      "bytes": 272073,
+      "sha": "a0f7e8ddf29b"
+    },
+    "52,13": {
+      "file": "52_13.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N52E013_S2RGBNIR.tif",
+      "cells": 51856,
+      "bytes": 425930,
+      "sha": "a8c07be3f950"
+    },
+    "53,9": {
+      "file": "53_9.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N53E009_S2RGBNIR.tif",
+      "cells": 50788,
+      "bytes": 408168,
+      "sha": "f818e8a3203b"
+    },
+    "53,10": {
+      "file": "53_10.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N53E010_S2RGBNIR.tif",
+      "cells": 43883,
+      "bytes": 350984,
+      "sha": "498e65cd5d52"
+    },
+    "54,12": {
+      "file": "54_12.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N54E012_S2RGBNIR.tif",
+      "cells": 13407,
+      "bytes": 100953,
+      "sha": "75b20cb4e30c"
+    }
+  }
+}

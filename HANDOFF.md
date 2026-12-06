@@ -4,18 +4,27 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Roof colours from the satellite, for the places people play: the plan and step 1 (6 December 2026)
+## Roof colours from the satellite, for the places people play: steps 1 to 3 built (6 December 2026)
 
 - **The owner's way for the buildings data**, described on 6 December: read the houses' roofs once from a
   satellite picture, per square of about 200 m, as the game's defaults; and only for places played more than
-  ten times, from a wishlist a job looks at daily. **The plan and the steps: `docs/roof-squares.md`.**
-- **Step 1 is built** (the owner's "yes, start it"): `tools/roof-squares/bake.mjs` makes a one-degree square's
-  file, `draw.mjs` draws it. Rostock's square: 101 KB, 32 s with the tiles kept (97 s the first time);
-  Dresden's 272 KB, 65 s (125 s). New against the trial: the garden in a village house's pixel is taken out
-  instead of the whole pixel left out, so 99 % of Rostock's houses get an estimate instead of 62 % (the
-  check and the numbers in the plan). With the trial's own rule the file gives the trial's Rostock map
-  (correlation 0.80). The files are only in the scratchpad: none is in `public/` or the game (steps 2 and 3).
-  Next: step 2, the game reading them.
+  ten times, from a wishlist a job looks at daily. **The plan, the steps and every number: `docs/roof-squares.md`.**
+- **Step 1, the tool** (the owner's "yes, start it"): `tools/roof-squares/bake.mjs` makes a one-degree square's
+  file, `draw.mjs` draws it. New against the trial: the garden in a village house's pixel is taken out instead
+  of the whole pixel left out, so 99 % of Rostock's houses get an estimate instead of 62 %.
+- **Step 2, the game reads them** (the owner's "continue with building"): `src/geo/roofSquares.ts` loads
+  `public/roofs/index.json` and the files a square needs, once a visit, kept on the device like the tiles;
+  `LocalColours.house` gives a house without a recorded colour a red-brown roof with the chance of its
+  square's share (the game's tiled red, its hue moved a little towards the satellite's) and otherwise a grey
+  as light as the satellite's. Shape as before: pitched only where roofs are tiled, flat elsewhere; walls and
+  large buildings as before. `?try=noroofsquares` turns it off. Credit added to the credits line (en, de,
+  `index.html`). 14 new tests; no whole building changes colour at a change of square.
+- **Step 3, the files:** the 20 wished squares and Rostock's are in `public/roofs/` (8.1 MB, made in 34
+  minutes). Before and after: `docs/roof-squares-before-after.jpg` (Blasewitz a third red instead of all red,
+  Lübeck still mostly red, Ealing's streets of red tile and grey slate, Queens, San Francisco and Tokyo grey
+  with some red instead of today's colours). **Not yet:** the pull request for the iPad preview (on the
+  owner's word), and step 4 (the daily job: needs the owner's three settings, listed in the plan).
+- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries these files too, 8.1 MB more.
 - **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
   CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
   Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo

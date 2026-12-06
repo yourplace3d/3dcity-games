@@ -69,6 +69,14 @@ export class Minimap {
   depot: { x: number; y: number } | null = null;
   /** a door where someone has rung (`doorbellUi.ts`): a gold bell there, to tap on the big map for the way */
   bell: { x: number; y: number } | null = null;
+  /**
+   * The big map shows only what matters (the owner, 6 December 2026: "It s way too many different small symbols
+   * there. Only show the important ones and the actual selected"): no subway entrances, and of the stations, banks
+   * and other marks only those at `keep` (the places named on it, the one picked) or of a kind in `keepKinds`.
+   */
+  quiet = false;
+  keep: Array<{ x: number; y: number }> = [];
+  keepKinds = new Set<string>();
   /** on the big map, what can be tapped for the way there: a short name under its mark */
   labels: Array<{ x: number; y: number; text: string }> = [];
   /** the big map: how close it is (1: the whole square), where its middle is (m), and the square it was last drawn for */
@@ -341,8 +349,11 @@ export class Minimap {
         ctx.stroke();
       }
     }
+    /** a symbol the quiet big map leaves out */
+    const hush = (x: number, y: number, kind = ''): boolean =>
+      this.whole && this.quiet && !this.keepKinds.has(kind) && !this.keep.some((k) => Math.hypot(k.x - x, k.y - y) < 30);
     for (const s of world.stops) {
-      if (s.kind !== 'subway') continue;
+      if (s.kind !== 'subway' || (this.whole && this.quiet)) continue;
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
       const r = (this.whole ? 8 : 5.5) * dpr;
@@ -379,6 +390,7 @@ export class Minimap {
     }
     // fuel, fire and police stations: their symbol
     for (const s of world.services) {
+      if (hush(s.x, s.y, s.kind)) continue;
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
       const r = (this.whole ? 9 : 7) * dpr;
@@ -386,6 +398,7 @@ export class Minimap {
     }
     // what an add-on has marked
     for (const s of world.marks) {
+      if (hush(s.x, s.y)) continue;
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
       const r = (this.whole ? 9 : 7) * dpr;

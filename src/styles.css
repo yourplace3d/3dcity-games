@@ -186,6 +186,15 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 #bigmap-key .dot.ring.home { background: var(--ring-home); border-color: #10161c; }
 #bigmap-key .dot.ring + .dot.ring { margin-left: -3px; }
 #bigmap-key .dot.sub { border-radius: 2px; }
+#bigmap-go-head { color: var(--ink); font-size: 14px; }
+#bigmap-go { display: grid; gap: 6px; }
+#bigmap-go button { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-align: left; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 40px; cursor: pointer; }
+#bigmap-go button small { margin-left: auto; color: var(--dim); font-weight: 500; white-space: nowrap; }
+#bigmap-go button .ico { flex: none; width: 18px; height: 18px; background-size: contain; background-repeat: no-repeat; }
+#bigmap-go button.bell { background: var(--yellow); color: #1a1a1a; border-color: transparent; }
+#bigmap-go button.bell small { color: #3a3300; }
+#bigmap-go button.picked { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow) inset; }
+#bigmap-dots { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; }
 #bigmap-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #bigmap-buttons button { font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 11px 8px; min-height: 44px; cursor: pointer; }
 #bigmap-buttons #btn-map-close { background: var(--yellow); color: #1a1a1a; border-color: transparent; }

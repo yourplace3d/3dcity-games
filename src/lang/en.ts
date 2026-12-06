@@ -43,6 +43,9 @@ export const en = {
   tankFullFree: 'Tank full: this one is on the house. Off you go!',
   mapDepot: 'Depot',
   mapBell: 'Doorbell',
+  mapGoHead: 'Tap for the way',
+  goName: (kind: 'bell' | 'depot' | 'home' | 'garage' | 'fuel' | 'fire' | 'police' | 'bank', street = '') =>
+    ({ bell: 'Doorbell: someone is at your door', depot: 'Depot', home: street ? `Home · ${street}` : 'Home', garage: 'Garage', fuel: 'Nearest pump', fire: 'Nearest fire station', police: 'Nearest police', bank: 'Nearest bank' })[kind],
   mapHome: 'Home',
   wayDepot: 'The arrow shows the way to your depot.',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',

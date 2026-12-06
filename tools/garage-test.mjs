@@ -103,8 +103,8 @@ try {
   });
   await page.keyboard.press('KeyM');
   await page.waitForTimeout(1500);
-  assert.match(await page.locator('#bigmap-key').textContent(), /garage/);
-  assert.match(await page.locator('#bigmap-key .ico[data-kind="garage"]').evaluate((el) => el.style.backgroundImage), /^url\("data:image\/png/);
+  // the side of the big map lists where to go (the garages' own symbols are on the map, the legend is gone)
+  assert.equal(await page.locator('#bigmap').isHidden(), false);
   await shot('01-map');
   await page.keyboard.press('Escape');
 

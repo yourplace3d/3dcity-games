@@ -71,6 +71,9 @@ export const de: Texts = {
   tankFullFree: 'Tank voll: Das geht aufs Haus. Los geht’s!',
   mapDepot: 'Depot',
   mapBell: 'Türklingel',
+  mapGoHead: 'Tippen für den Weg',
+  goName: (kind, street = '') =>
+    ({ bell: 'Türklingel: Jemand steht an deiner Tür', depot: 'Depot', home: street ? `Zuhause · ${street}` : 'Zuhause', garage: 'Garage', fuel: 'Nächste Tankstelle', fire: 'Nächste Feuerwache', police: 'Nächste Polizei', bank: 'Nächste Bank' })[kind],
   mapHome: 'Zuhause',
   wayDepot: 'Der Pfeil zeigt dir den Weg zu deinem Depot.',
   mapNoteHome: 'dein Zuhause blinkt · der Pfeil zeigt den Weg, wenn du die Karte schließt',

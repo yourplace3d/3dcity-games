@@ -253,9 +253,14 @@ interface MapTarget {
   depot?: boolean;
   /** the doorbell: it wins a tap over a home beside it */
   bell?: boolean;
+  /** what it is, for its button beside the big map */
+  kind: GoKind;
+  /** the street of a home, for its button */
+  street?: string;
   go: () => boolean;
   said: string;
 }
+type GoKind = 'bell' | 'depot' | 'home' | 'garage' | 'fuel' | 'fire' | 'police' | 'bank';
 function mapTargets(): MapTarget[] {
   const out: MapTarget[] = [];
   if (!game?.world || secret || !homes) return out;
@@ -269,6 +274,8 @@ function mapTargets(): MapTarget[] {
       ...at,
       text: isDepot ? T.mapDepot : T.mapHome,
       depot: isDepot,
+      kind: isDepot ? 'depot' : 'home',
+      street: h.street,
       said: isDepot ? T.wayDepot : T.wayHome,
       go: () => {
         garage?.dropWay();
@@ -288,22 +295,32 @@ function mapTargets(): MapTarget[] {
       d.tap();
       return true;
     };
-    out.push({ ...bell, text: T.mapBell, bell: true, said: '', go });
+    out.push({ ...bell, text: T.mapBell, bell: true, kind: 'bell', said: '', go });
   }
   // the stations and the banks (the owner, 6 December 2026: "Police fire station banks and gas posts maybe should
-  // go in there as well"): their symbols are drawn already, so they get no name
+  // go in there as well"): their symbols are drawn already, so they get no name. Only the nearest of each kind
+  // ("Only show the important ones and the actual selected"), but every pump while the tank is empty (chapter 1)
   const w = game.world;
-  const station = (x: number, y: number, said: string) => {
+  const [px, py] = game.pos();
+  const near = <P extends { x: number; y: number }>(list: P[]): P[] => {
+    const best = list.reduce<P | null>((b, p) => (!b || Math.hypot(p.x - px, p.y - py) < Math.hypot(b.x - px, b.y - py) ? p : b), null);
+    return best ? [best] : [];
+  };
+  const station = (x: number, y: number, kind: 'fuel' | 'fire' | 'police') => {
     const n = w.roads.nearest(x, y, 150, 'traffic');
     const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
-    out.push({ x, y, text: '', said, go: () => wayTo(rx, ry) });
+    out.push({ x, y, text: '', kind, said: T.wayTo(kind), go: () => wayTo(rx, ry) });
   };
-  for (const st of w.services) station(st.x, st.y, T.wayTo(st.kind));
-  for (const b of h0.bankSpots()) out.push({ x: b.x, y: b.y, text: '', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
+  for (const kind of ['fuel', 'police', 'fire'] as const) {
+    const all = w.services.filter((st) => st.kind === kind);
+    for (const st of kind === 'fuel' && game.empty ? all : near(all)) station(st.x, st.y, kind);
+  }
+  for (const b of near(h0.bankSpots())) out.push({ x: b.x, y: b.y, text: '', kind: 'bank', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
   for (const g of garage?.ownSpots() ?? []) {
     out.push({
       ...g,
       text: T.garage,
+      kind: 'garage',
       said: T.wayGarage,
       go: () => {
         h0.dropWay();
@@ -349,6 +366,68 @@ function markTargets(): void {
   const b = targets.find((t) => t.bell) ?? null;
   minimap.bell = bigmap.bell = b ? { x: b.x, y: b.y } : null;
   bigmap.labels = targets.filter((t) => t.text).map((t) => ({ x: t.x, y: t.y, text: t.text }));
+  // the place picked stays on the quiet big map until reached
+  if (picked && game && Math.hypot(picked.x - game.pos()[0], picked.y - game.pos()[1]) < 40) picked = null;
+  bigmap.quiet = true;
+  bigmap.keep = [...targets.map((t) => ({ x: t.x, y: t.y })), ...(picked ? [picked] : [])];
+  bigmap.keepKinds = new Set(game?.empty ? ['fuel'] : []);
+  if (mapOpen) goList();
+}
+/** the place last picked on the big map or beside it */
+let picked: { x: number; y: number } | null = null;
+const GO_ORDER: GoKind[] = ['bell', 'depot', 'home', 'garage', 'fuel', 'police', 'fire', 'bank'];
+let goShown = '';
+/** Beside the big map: the important places as buttons, nearest first in each kind, a tap for the way there. */
+function goList(): void {
+  if (!game) return;
+  const [px, py] = game.pos();
+  const metres = (t: MapTarget) => Math.hypot(t.x - px, t.y - py);
+  const seen = new Set<GoKind>();
+  const list = targets
+    .slice()
+    .sort((a, b) => GO_ORDER.indexOf(a.kind) - GO_ORDER.indexOf(b.kind) || metres(a) - metres(b))
+    // one pump on the list, even while every pump is on the map; homes up to three
+    .filter((t) => {
+      if (t.kind === 'home') return [...targets].filter((o) => o.kind === 'home' && metres(o) < metres(t)).length < 3;
+      if (seen.has(t.kind)) return false;
+      seen.add(t.kind);
+      return true;
+    });
+  const far = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+  const key = list.map((t) => `${t.kind}${t.street ?? ''}${far(metres(t))}${picked && picked.x === t.x && picked.y === t.y ? '*' : ''}`).join('|');
+  if (key === goShown) return;
+  goShown = key;
+  const box = $('bigmap-go');
+  box.replaceChildren(
+    ...list.map((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = t.kind === 'bell' ? 'bell' : '';
+      if (picked && picked.x === t.x && picked.y === t.y) b.classList.add('picked');
+      if (t.kind === 'fuel' || t.kind === 'fire' || t.kind === 'police' || t.kind === 'bank' || t.kind === 'garage') {
+        const i = document.createElement('i');
+        i.className = 'ico';
+        i.style.backgroundImage = `url(${serviceIcon(t.kind as ServiceKind).toDataURL()})`;
+        b.append(i);
+      }
+      const name = document.createElement('span');
+      name.textContent = T.goName(t.kind, t.street ?? '');
+      const d = document.createElement('small');
+      d.textContent = far(metres(t));
+      b.append(name, d);
+      b.addEventListener('click', () => goTo(t));
+      return b;
+    }),
+  );
+  $('bigmap-go-head').hidden = !list.length;
+}
+/** A place tapped on the big map or beside it: the way there once the map is closed. */
+function goTo(t: MapTarget): boolean {
+  if (!t.go()) return false;
+  picked = { x: t.x, y: t.y };
+  showMap(false);
+  if (t.said) toast(t.said, 'info', 4000);
+  return true;
 }
 let markT = 0;
 
@@ -2446,11 +2525,7 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
       .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
       .filter((h) => h.d < 24)
       .sort((a, b) => Number(!!b.t.bell) - Number(!!a.t.bell) || a.d - b.d)[0];
-    if (hit && hit.t.go()) {
-      showMap(false);
-      if (hit.t.said) toast(hit.t.said, 'info', 4000);
-      return;
-    }
+    if (hit && goTo(hit.t)) return;
     showMap(false);
   });
 }

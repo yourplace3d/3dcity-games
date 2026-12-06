@@ -6,7 +6,62 @@
 import type { KeptKind } from '../game/garage';
 import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
+import type { ErrandKind, SpotKind } from '../game/errands';
 import type { Case, Kind, Texts } from './en';
+
+/** wo eine Besorgung erledigt wird: „im Schwimmbad“ (wo) und „Zum Schwimmbad“ (wohin); null: der ausgedachte Ort */
+const PLACE_DE: Record<SpotKind, { at: string; to: string }> = {
+  pool: { at: 'im Schwimmbad', to: 'Zum Schwimmbad' },
+  river: { at: 'im Fluss', to: 'Zum Fluss' },
+  lake: { at: 'im See', to: 'Zum See' },
+  sea: { at: 'im Meer', to: 'Zum Meer' },
+  bakery: { at: 'von der Bäckerei', to: 'Zur Bäckerei' },
+  cafe: { at: 'vom Café', to: 'Zum Café' },
+  supermarket: { at: 'im Supermarkt', to: 'Zum Supermarkt' },
+  market: { at: 'auf dem Markt', to: 'Zum Markt' },
+  corner: { at: 'im Laden an der Ecke', to: 'Zum Laden an der Ecke' },
+  park: { at: 'im Park', to: 'Zum Park' },
+  garden: { at: 'in der Gartenanlage', to: 'Zur Gartenanlage' },
+  forest: { at: 'im Wald', to: 'Zum Wald' },
+  pharmacy: { at: 'in der Apotheke', to: 'Zur Apotheke' },
+  doctors: { at: 'in der Arztpraxis', to: 'Zur Arztpraxis' },
+};
+const MADE_UP_DE: Record<ErrandKind, { at: string; to: string }> = {
+  swim: { at: 'im Hallenbad', to: 'Zum Hallenbad' },
+  bread: { at: 'von der Bäckerei', to: 'Zur Bäckerei' },
+  park: { at: 'im Dachgarten', to: 'Zum Dachgarten' },
+  pharmacy: { at: 'in der Apotheke', to: 'Zur Apotheke' },
+  groceries: { at: 'im Laden', to: 'Zum Laden' },
+};
+const placeDe = (k: ErrandKind, s: SpotKind | null) => (s ? PLACE_DE[s] : MADE_UP_DE[k]);
+const ERRAND_LINE_DE: Record<ErrandKind, string> = { swim: 'Schwimmen', bread: 'Brot', park: 'Spaziergang', pharmacy: 'Rezept', groceries: 'Einkauf' };
+const ERRAND_ASK_DE: Record<ErrandKind, (s: SpotKind | null) => string> = {
+  swim: (s) =>
+    s === 'pool' ? 'Lust auf eine Runde schwimmen? Wir treffen uns im Schwimmbad.'
+      : s === 'river' ? 'Es ist so heiß. Komm, wir springen in den Fluss!'
+        : s === 'lake' ? 'Schwimmen im See? Wer zuletzt drin ist, zahlt das Eis.'
+          : s === 'sea' ? 'Das Meer sieht heute herrlich aus. Kommst du schwimmen?'
+            : 'In einem Haus hier ist ein Hallenbad, das kaum jemand kennt. Schwimmen?',
+  bread: (s) => `Könntest du mir frisches Brot ${placeDe('bread', s).at} holen? Meine Knie wollen nicht mehr so.`,
+  park: (s) =>
+    s === 'forest' ? 'Ein Spaziergang im Wald? Ich bring Kaffee mit.'
+      : s === null ? 'Jemand hat in der Stadt einen Garten auf einem Dach angelegt. Schauen wir ihn uns an?'
+        : `Ein Spaziergang ${placeDe('park', s).at}? Ich brauch frische Luft.`,
+  pharmacy: (s) => `Mein Rezept liegt ${placeDe('pharmacy', s).at} bereit. Könntest du es für mich abholen?`,
+  groceries: (s) => `Könntest du ${placeDe('groceries', s).at} für mich einkaufen? Der Zettel liegt in deinem Briefkasten.`,
+};
+const ERRAND_DONE_DE: Record<ErrandKind, (s: SpotKind | null) => string> = {
+  swim: (s) =>
+    s === 'pool' ? 'Zwanzig Bahnen! Nächste Woche wieder?'
+      : s === 'river' ? 'Kalt! Aber ich fühl mich wie neu.'
+        : s === 'lake' ? 'Du schuldest mir ein Eis.'
+          : s === 'sea' ? 'Salz im Haar und überall Sand. Perfekt.'
+            : 'Wer hätte das gedacht? Ein Becken ganz für uns.',
+  bread: () => 'Noch warm! Danke dir.',
+  park: () => 'Das hat gutgetan. Danke, dass du gekommen bist.',
+  pharmacy: () => 'Danke, du rettest mir den Tag.',
+  groceries: () => 'Alles vom Zettel! Danke dir.',
+};
 
 const COUNT = ['keine', 'eine', 'zwei', 'drei', 'vier', 'fünf'];
 /** die Arten von Auto, die eine Garage aufnimmt: ihr Name, und „dieses …“ im Nominativ und im Akkusativ */
@@ -923,6 +978,17 @@ export const de: Texts = {
   runLeft: 'Deine Runde ist beendet: Der Pfeil zeigt den Weg, den du gewählt hast.',
   bellLine: (friends, far) => `${friends ? 'Deine Freunde' : 'Deine Mieter'} an der Tür${far}`,
   bellWalk: 'Steig aus und geh zur Tür: Dort warten sie.',
+
+  // ---------------------------------------------------------------- Besorgungen (errandsUi.ts)
+  yourNeighbour: 'Von nebenan',
+  errandAsk: (k, s) => ERRAND_ASK_DE[k](s),
+  errandGoBtn: 'Hinfahren',
+  errandNoBtn: 'Jetzt nicht',
+  errandGo: (k, s) => `${placeDe(k, s).to}: Der Pfeil zeigt den Weg. Halte am Ring.`,
+  errandLater: 'Mach erst fertig, was du gerade tust. Sie fragen wieder.',
+  errandLine: (k, s, far) => `${ERRAND_LINE_DE[k]} ${placeDe(k, s).at}${far}`,
+  errandDone: (k, s) => ERRAND_DONE_DE[k](s),
+  errandPaid: (amount) => `Besorgung erledigt: +${amount}`,
   friendsAtDoor: (first) => (first ? 'Da bist du ja! Keiner hat Essen für die Einweihung besorgt.' : 'Da bist du ja! Keiner hat Essen besorgt.'),
   tenantsMeet: (two) => (two ? 'Danke, dass du kommst. Wir müssen reden.' : 'Danke, dass du kommst. Ich muss mit dir reden.'),
 

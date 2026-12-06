@@ -28,6 +28,7 @@ import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
 import { DoorbellUi } from './doorbellUi';
+import { ErrandsUi } from './errandsUi';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
@@ -91,6 +92,7 @@ let garage: GarageUi | null = null;
 let story: StoryUi | null = null;
 /** someone rings at one of the player's homes (`doorbellUi.ts`) */
 let doorbell: DoorbellUi | null = null;
+let errands: ErrandsUi | null = null;
 /** a run of three has just ended and its result is about to show: cards and messages wait for it */
 let resultDue = false;
 /** a friend's party from the link the page was opened with, until it starts */
@@ -500,6 +502,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         garage: (back) => garage?.handOver(back) ?? null,
         leaveRun,
         doorHolds: () => !!doorbell?.holds(),
+        errandHolds: () => !!errands?.holds(),
       });
       (window as unknown as { story: StoryUi }).story = story;
       doorbell = new DoorbellUi({
@@ -519,6 +522,20 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         asideOff: () => openJobs(false),
       });
       (window as unknown as { doorbell: DoorbellUi }).doorbell = doorbell;
+      // errands: small missions at places every town has, after a quiet pause (`errandsUi.ts`)
+      errands = new ErrandsUi({
+        game,
+        hasHome: () => !!homes?.mine().homes.length,
+        story: () => story,
+        doorHolds: () => !!doorbell?.holds(),
+        toast,
+        show: (el, ms) => showEl(el, ms, undefined, false),
+        cover,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
+        quiet: () => storyQuiet() || step >= 0 || (!!rival && !game!.run.over),
+        save: () => save(),
+      });
+      (window as unknown as { errands: ErrandsUi }).errands = errands;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
       {
         const g = game;
@@ -1451,7 +1468,9 @@ function paint(h: Hud): void {
   // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
-  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  // on the way to an errand's place (`errandsUi.ts`)
+  const errandTask = !h.job && !h.find && h.target?.kind === 'guide' && errands?.leads() ? errands.taskLine(far(h.target.metres)) : null;
+  const storyTask = errandTask ?? (!h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null);
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(h.target.metres)) ?? null : null;
   paintSkill(h);
@@ -1466,7 +1485,7 @@ function paint(h: Hud): void {
     put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres), !!game?.find?.garage));
   } else if (!h.job && storyTask) {
     $('job').classList.remove('late');
-    $('job').dataset.kind = 'story';
+    $('job').dataset.kind = errandTask ? 'errand' : 'story';
     put('job', storyTask);
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);

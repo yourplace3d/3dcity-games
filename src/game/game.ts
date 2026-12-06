@@ -449,6 +449,11 @@ export class Game {
   held = false;
   /** A spot an add-on sends the player to (a mission's): the arrow points there, unless a package is on board. */
   guide: { x: number; y: number } | null = null;
+  /** the colour of the arrow and the way to `guide`, while `for` is the guide (an errand's own colour); else a home's green */
+  guideColour: { for: { x: number; y: number }; colour: string } | null = null;
+  private guideHue(): string {
+    return this.guide && this.guideColour?.for === this.guide ? this.guideColour.colour : RING.home;
+  }
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
@@ -2645,7 +2650,7 @@ export class Game {
     if (this.guide && !this.party && this.run.over) {
       if (this.guideMark?.for !== this.guide) {
         const at = this.world.proj.toLngLat(this.guide.x, this.guide.y);
-        this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: RING.home } };
+        this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: this.guideHue() } };
       }
       return this.guideMark.m;
     }
@@ -3734,7 +3739,7 @@ export class Game {
       const t = this.findTarget();
       if (t) best = { x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), kind: t.drop ? 'drop' : 'guide', colour: t.drop ? DROP : RING.supply };
     } else if (this.guide && !this.party && this.run.over) {
-      best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
+      best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: this.guideHue() };
     } else {
       for (const m of this.aimed()) {
         const [x, y] = this.local(m);

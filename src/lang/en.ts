@@ -7,7 +7,46 @@
 import type { KeptKind } from '../game/garage';
 import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
+import type { ErrandKind, SpotKind } from '../game/errands';
 import type { TrophyId } from '../trophies';
+
+/** where an errand is done, as a sentence names it: the kind of place found, or the one made up (null) */
+const PLACE_EN: Record<SpotKind, string> = {
+  pool: 'the pool', river: 'the river', lake: 'the lake', sea: 'the sea',
+  bakery: 'the bakery', cafe: 'the café', supermarket: 'the supermarket', market: 'the market', corner: 'the corner shop',
+  park: 'the park', garden: 'the gardens', forest: 'the woods',
+  pharmacy: 'the pharmacy', doctors: "the doctor's",
+};
+const MADE_UP_EN: Record<ErrandKind, string> = { swim: 'the indoor pool', bread: 'the bakery', park: 'the roof garden', pharmacy: 'the pharmacy', groceries: 'the shop' };
+const placeEn = (k: ErrandKind, s: SpotKind | null): string => (s ? PLACE_EN[s] : MADE_UP_EN[k]);
+const ERRAND_LINE_EN: Record<ErrandKind, string> = { swim: 'Swim at', bread: 'Bread from', park: 'Walk at', pharmacy: 'Prescription at', groceries: 'Shopping at' };
+const ERRAND_ASK_EN: Record<ErrandKind, (s: SpotKind | null) => string> = {
+  swim: (s) =>
+    s === 'pool' ? "Fancy a swim? I'll meet you at the pool."
+      : s === 'river' ? "It's so hot. Let's jump in the river!"
+        : s === 'lake' ? 'Swim in the lake? Last one in buys the ice cream.'
+          : s === 'sea' ? 'The sea looks lovely today. Coming for a swim?'
+            : "There's an indoor pool in a building nobody notices. Fancy a swim?",
+  bread: (s) => `Could you bring me fresh bread from ${placeEn('bread', s)}? My knees aren't what they were.`,
+  park: (s) =>
+    s === 'forest' ? "A walk in the woods? I'll bring coffee."
+      : s === null ? 'Someone made a garden on a roof in town. Shall we have a look?'
+        : `Walk at ${placeEn('park', s)}? I need some air.`,
+  pharmacy: (s) => `My prescription is ready at ${placeEn('pharmacy', s)}. Could you pick it up for me?`,
+  groceries: (s) => `Could you do my shopping at ${placeEn('groceries', s)}? The list is in your letterbox.`,
+};
+const ERRAND_DONE_EN: Record<ErrandKind, (s: SpotKind | null) => string> = {
+  swim: (s) =>
+    s === 'pool' ? 'Twenty lengths! Same time next week?'
+      : s === 'river' ? 'Cold! But I feel brand new.'
+        : s === 'lake' ? 'You owe me an ice cream.'
+          : s === 'sea' ? 'Salt in my hair and sand everywhere. Perfect.'
+            : 'Who knew? A pool all to ourselves.',
+  bread: () => 'Still warm! Thank you, dear.',
+  park: () => 'That did me good. Thanks for coming.',
+  pharmacy: () => "Thank you, you're a lifesaver.",
+  groceries: () => 'Everything on the list! Thank you.',
+};
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 /** a car a garage keeps, in words: a kind of car, or a special car (`game/specials.ts`) */
@@ -913,6 +952,19 @@ export const en = {
   /** the line over the game on the way to the door */
   bellLine: (friends: boolean, far: string) => `${friends ? 'Your friends' : 'Your tenants'} at the door${far}`,
   bellWalk: 'Get out and walk to the door: they are waiting there.',
+
+  // ---------------------------------------------------------------- errands (errandsUi.ts)
+  yourNeighbour: 'Your neighbour',
+  /** the ask, by the errand and the kind of place found (null: one made up on a building) */
+  errandAsk: (k: ErrandKind, s: SpotKind | null) => ERRAND_ASK_EN[k](s),
+  errandGoBtn: 'Go there',
+  errandNoBtn: 'Not now',
+  errandGo: (k: ErrandKind, s: SpotKind | null) => `To ${placeEn(k, s)}: the arrow shows the way. Stop at the ring.`,
+  errandLater: 'Finish what you are doing first. They will ask again.',
+  /** the line over the game on the way; `far` is " · 420 m" */
+  errandLine: (k: ErrandKind, s: SpotKind | null, far: string) => `${ERRAND_LINE_EN[k]} ${placeEn(k, s)}${far}`,
+  errandDone: (k: ErrandKind, s: SpotKind | null) => ERRAND_DONE_EN[k](s),
+  errandPaid: (amount: string) => `Errand done: +${amount}`,
   /** the friends at the door; `first`: no party thrown yet, the story's housewarming */
   friendsAtDoor: (first: boolean) => (first ? 'There you are! Nobody got the food for the housewarming.' : 'There you are! Nobody got the food.'),
   /** a dispute's tenants at their door; `two`: two of them */

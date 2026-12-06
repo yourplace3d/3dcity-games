@@ -9,14 +9,15 @@
  * Within a visit a one-degree square's file is used for every square of the game or for none: it is asked
  * for once, and what came of it (the file, or nothing) is kept, so a roof never changes colour when the next
  * square loads. The files are kept on the device as the map's tiles are (`mapFetch`), asked for by their
- * checksum, so one made again is fetched again; the list of them is asked for afresh on each visit, and the
- * device's copy used only without a network (`freshFetch`). Not in a build with the map shipped beside the
- * page (`BAKED`).
+ * checksum, so one made again is fetched again; the list of them is kept for 12 hours, as the map's style is,
+ * and waited for a few seconds at most (`readIndex`). Not in a build with the map shipped beside the page
+ * (`BAKED`).
  *
  * `?try=noroofsquares` leaves them out, to compare.
  */
 
-import { BAKED, freshFetch, mapFetch } from './mapCache';
+import { cacheGet, cacheSet } from './cache';
+import { BAKED, mapFetch } from './mapCache';
 import type { LngLat } from './projection';
 
 /** sRGB, 0 to 255 */
@@ -147,7 +148,8 @@ export function readRoofFile(bytes: Uint8Array): RoofFile {
 export function roofSquaresOf(files: readonly RoofFile[]): RoofSquares {
   const bySquare = new Map(files.map((f) => [f.square, f]));
   const look = (lon: number, lat: number) => {
-    const cx = cellX(lon);
+    // a square of the game across the date line has spots east of 180° (`squaresNear` wraps the same way)
+    const cx = cellX(((((lon + 180) % 360) + 360) % 360) - 180);
     const cy = cellY(lat);
     return bySquare.get(squareOfCell(cx, cy))?.at(cx, cy) ?? null;
   };
@@ -183,17 +185,54 @@ const folder = (): string => `${import.meta.env.BASE_URL}roofs/`;
 let index: Promise<RoofIndex | null> | null = null;
 const files = new Map<string, Promise<RoofFile | null>>();
 
-async function readIndex(): Promise<RoofIndex | null> {
+/** the list is kept on the device and asked for again after this long, as the map's style (`tileTemplate`) */
+const LIST_KEPT_MS = 12 * 3600 * 1000;
+/** how long the first square waits for the list from the network, where the device has none from the last 12 hours */
+export const LIST_WAIT_MS = 4000;
+const LIST_KEY = 'roofs:index';
+
+function parseIndex(text: string | null | undefined): RoofIndex | null {
+  if (!text) return null;
   try {
-    const res = await freshFetch(`${folder()}index.json`);
-    // a dev server answers a missing file with the page itself (which then fails to parse, whatever it is
-    // called). Not every server calls the list JSON: the trailer kit's sends it as bytes.
-    if (!res.ok || (res.headers.get('content-type') ?? '').includes('html')) return null;
-    const got = (await res.json()) as RoofIndex;
+    const got = JSON.parse(text) as RoofIndex;
     return got?.format === FORMAT && got.squares && typeof got.squares === 'object' ? got : null;
   } catch {
     return null;
   }
+}
+
+/** The list as the network has it, or null: no answer within `LIST_WAIT_MS`, an error, or a page in its place. */
+async function listFromNetwork(): Promise<string | null> {
+  const stop = typeof AbortController === 'undefined' ? null : new AbortController();
+  const timer = stop ? setTimeout(() => stop.abort(), LIST_WAIT_MS) : null;
+  try {
+    const res = await fetch(`${folder()}index.json`, { cache: 'no-cache', signal: stop?.signal });
+    // a dev server answers a missing file with the page itself, a hotel's network with its login page (one
+    // not called a page fails to parse). Not every server calls the list JSON: the trailer kit's sends bytes.
+    if (!res.ok || (res.headers.get('content-type') ?? '').includes('html')) return null;
+    return await res.text();
+  } catch {
+    return null;
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+/**
+ * The list of the roof squares: the device's copy from the last 12 hours, else the network's (then kept), else
+ * the device's copy however old. A network that holds requests (weak signal, a hotel's login) delays the first
+ * square by `LIST_WAIT_MS` at most.
+ */
+async function readIndex(): Promise<RoofIndex | null> {
+  const kept = parseIndex(await cacheGet<string>(LIST_KEY, LIST_KEPT_MS));
+  if (kept) return kept;
+  const text = await listFromNetwork();
+  const got = parseIndex(text);
+  if (got) {
+    void cacheSet(LIST_KEY, text);
+    return got;
+  }
+  return parseIndex(await cacheGet<string>(LIST_KEY, Infinity));
 }
 
 function fileOf(square: string, entry: { file: string; sha?: string }): Promise<RoofFile | null> {

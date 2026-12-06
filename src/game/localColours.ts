@@ -156,14 +156,19 @@ function middleOf(key: string): string {
   return key.length === 3 ? `#${key[0]}8${key[1]}8${key[2]}8` : key;
 }
 
-/** A colour as a flat roof seen from above: toned down, never a signal colour. */
-function toned(c: Color): Color {
+/**
+ * A colour as a flat roof seen from above: toned down, never a signal colour. Measured in the working
+ * (linear) space for the colours recorded for buildings, as always. The satellite's are measured in sRGB
+ * (`space`), so its dark roofs stay darker than its light ones and house differs from house: in the working
+ * space every roof darker than a mid-grey came out the same light grey, and every red the same pale salmon.
+ */
+function toned(c: Color, space?: string): Color {
   const hsl = { h: 0, s: 0, l: 0 };
-  c.getHSL(hsl);
+  c.getHSL(hsl, space);
   // pure yellow turns olive when darkened: keep it light and warm
   const s = Math.min(hsl.s, 0.42);
   const l = Math.min(0.86, Math.max(0.42, hsl.l * 0.8 + 0.16));
-  return new Color().setHSL(hsl.h, s, l);
+  return new Color().setHSL(hsl.h, s, l, space);
 }
 
 /** A recorded colour as a roof seen from above (`toned`). */
@@ -377,6 +382,8 @@ export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: 
     house(e0, n0, b) {
       const ll = proj.toLngLat(e0, n0);
       const tile = b.tile ?? '';
+      // not asked where it starts: a piece raised off the ground (over a passage the game cuts, a gateway, an
+      // upper floor) is the house's as much as the rest of it, the same roof from the same number
       if (b.height > HOUSE_HIGH) return null;
       const tiled = tiledRoofs(ll.lat, ll.lon) && lowPlace(tile);
       // what the satellite saw of the houses' roofs around it
@@ -408,8 +415,8 @@ export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: 
           counts.satelliteRed++;
           roof = satelliteTiles(seen, r, r3, r4);
         } else roof = satelliteOther(seen.other, r2);
-        // a flat roof as the flat roofs around it
-        if (!tiled) roof = toned(roof);
+        // a flat roof toned as the recorded flat roofs are, but keeping the satellite's light and dark
+        if (!tiled) roof = toned(roof, SRGBColorSpace);
       }
       return { walls: tiled && g.how === 'plain' ? PLASTER[Math.floor(r2 * PLASTER.length)] : g.colour, roof, pitched: tiled };
     },

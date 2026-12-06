@@ -19,7 +19,7 @@ for (const [name,[lat,lon]] of Object.entries(places)) {
   const pts=[];
   for (let x=x0;x<=x1;x++) for (let y=y0;y<=y1;y++) {
     const f=`tiles/${z}-${x}-${y}.pbf`;
-    if (!fs.existsSync(f)) fs.mkdirSync('tiles',{recursive:true}); execFileSync('curl',['-s','--compressed','-o',f,`https://tiles.openfreemap.org/planet/20261122_124456_pt/${z}/${x}/${y}.pbf`]);
+    if (!fs.existsSync(f)) { fs.mkdirSync('tiles',{recursive:true}); execFileSync('curl',['-s','--compressed','-o',f,`https://tiles.openfreemap.org/planet/20261122_124456_pt/${z}/${x}/${y}.pbf`]); }
     const vt=new VectorTile(new Pbf(fs.readFileSync(f))); const L=vt.layers.building; if(!L) continue;
     const mpu = 40075016.7*Math.cos(lat*Math.PI/180)/n2/L.extent; // metres per tile unit
     for (let i=0;i<L.length;i++){ const ft=L.feature(i);

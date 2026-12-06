@@ -119,34 +119,6 @@ export async function mapFetch(url: string, init: RequestInit = {}): Promise<Res
   return res;
 }
 
-/**
- * fetch for what may change between visits (the list of roof squares, `roofSquares.ts`): from the network,
- * and kept; the device's copy only when the network fails.
- */
-export async function freshFetch(url: string): Promise<Response> {
-  const cache = BAKED ? null : await openCache();
-  try {
-    const res = await fetch(url, { cache: 'no-cache' });
-    if (cache && res.ok) {
-      try {
-        await cache.put(url, res.clone());
-      } catch {
-        /* storage full or refused */
-      }
-    }
-    return res;
-  } catch (err) {
-    let hit: Response | undefined;
-    try {
-      hit = await cache?.match(url);
-    } catch {
-      hit = undefined;
-    }
-    if (hit) return hit;
-    throw err;
-  }
-}
-
 /** How many tiles are kept, and roughly how much space they take (bytes, when the browser says). */
 export async function mapCacheSize(): Promise<{ tiles: number; bytes: number | null }> {
   const cache = await openCache();

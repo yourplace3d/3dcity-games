@@ -139,8 +139,12 @@ bright and how red they are drawn is the game's business and will need tuning ag
 - Any other roof is a grey as light or dark as the square's other colour (the satellite's usual one as a
   mid-grey), a little different from house to house.
 - The shape as now: pitched only where roofs are tiled (`tiledRoofs`) in a place of low houses. Elsewhere a
-  house with an estimate gets a flat roof in that colour, toned as the recorded colours of the flat roofs
-  around it, over the walls it had.
+  house with an estimate gets a flat roof in that colour over the walls it had, toned as the recorded flat
+  roofs are (a little lighter, never a signal colour) but measured in sRGB, as the eye sees colour, so the
+  satellite's dark roofs stay darker than its light ones and the reds stay brick (see "The review" below).
+- A piece of a house raised off the ground (over a passage the game cuts through it, a gateway, an upper
+  floor mapped on its own) gets the house's roof, as the rest of it. The tool reads only what stands on the
+  ground.
 - Without an estimate: exactly today's rules.
 - Walls as now. Large buildings stay as now in this first round.
 - Within one visit, a one-degree square's file is used for every square of the game or for none: it is
@@ -237,10 +241,11 @@ buildings, red made stronger to see it).
 *Built 6 December 2026.*
 
 - **`src/geo/roofSquares.ts`** reads `roofs/index.json`, then the files of the one-degree squares a square of
-  the game touches, with 500 m around it (one, at an edge up to four). The list is asked for afresh on each
-  visit (`freshFetch` in `src/geo/mapCache.ts`: from the network and kept on the device; the device's copy
-  only without a network). The files go through `mapFetch`, asked for by their checksum, so they are kept on
-  the device like the tiles and fetched again only once made again. Not in a build with the map shipped
+  the game touches, with 500 m around it (one, at an edge up to four). The list is kept on the device for 12
+  hours, as the map's style is (`cache.ts`); after that it is asked for again, and waited for 4 seconds at
+  most (then the device's copy however old, or none this visit). A page in its place (a hotel's login) is
+  never kept. The files go through `mapFetch`, asked for by their checksum, so they are kept on the device
+  like the tiles and fetched again only once made again. Not in a build with the map shipped
   beside the page (`VITE_BAKED_AT`). Its answer for a spot: the estimate for houses or for large buildings, or
   none.
 - **Once a visit:** a file is asked for once, and what came of it (the file, or nothing) is kept for the rest
@@ -258,7 +263,8 @@ buildings, red made stronger to see it).
 
 **Checked** (6 December, with the 21 files of step 3):
 
-- `npm test`: 600 tests, 15 of them new (`tests/roofSquares.test.ts`): a file read as the tool wrote it, and
+- `npm test`: 600 tests then, 15 of them new (606, 21 of them for the roof squares, after the review below)
+  (`tests/roofSquares.test.ts`): a file read as the tool wrote it, and
   anything else refused (a page, a file cut short, another version); a spot answered from the file that holds
   its square of about 200 m, also across a one-degree edge; the one-degree squares around a square of the
   game, also at the date line; red-brown in about the share the satellite saw, the same from every square,
@@ -304,6 +310,40 @@ buildings, red made stronger to see it).
 
   Without a file (São Paulo, Mexico City) nothing changes. Walls stay as they were everywhere. Six of them
   side by side: `docs/roof-squares-before-after.jpg`.
+
+**The review** (6 December, before going live: the code review over everything the branch adds to `main`,
+each finding checked again by hand), and what was fixed:
+
+1. **Flat roofs lost the satellite's light and dark.** `toned()` works in three.js's working space, where its
+   floor of 0.42 is about 0.68 in sRGB: on a flat roof every satellite grey darker than a mid-grey came out
+   the same light grey (#ababb0, #b0aeab) and every red-brown the same pale salmon (#cb8b87), house like
+   house. Most of the "greyer" in the video of Rostock. Now toned in sRGB: dark #707074, usual #908f8c to
+   #a09f9c, light #c0bfbd to #d0cfcd; reds brick to terracotta (#b45249 to #ad5b47). Pitched roofs were
+   right and are unchanged.
+2. **The first square waited on the network for the list**, with no limit, even with everything else on the
+   device: on a network that holds requests the start waited until the browser gave up, and a hotel's
+   login page could replace the device's copy. Now as above (12 hours on the device, 4 seconds at most).
+3. **Raised parts** could get a house's roof: 3 of Lübeck's 3,556 red roofs, none in Rostock's or
+   Dinkelsbühl's (`tools/roof-misfits.mjs`). Fixed first by leaving them out, then taken back: the pictures
+   showed that this took the house's roof off pieces of houses (35 in Rostock's old town, 58 in Lübeck's, 66
+   in the Marais). Where the game cuts a passage through a house, the piece over it starts 4 m up, and it
+   came out in another colour than the rest of the house. A piece off the ground is the house's as much as
+   the rest; a test now cuts a passage through a house and keeps it one colour. So this stays as it was.
+4. **At the date line** a house east of 180° was looked up under a square no file has. No file is near it
+   yet. Now wrapped, as `squaresNear` does.
+5. The trial scripts downloaded their tiles again on every run. Now only when missing.
+
+Checked after: 606 tests (21 for the roof squares; each new one fails without its fix, the passage one with
+the first fix for raised parts), `npx tsc --noEmit`, `npm run build`; merged with `main` as a test (the
+doorbell, #92, and one owner per home, #93): `npx tsc --noEmit`, 637 tests and the build pass; only `HANDOFF.md`
+to merge by hand (one place: both added a section at the top, keep both).
+
+Pictures after the fixes (`tools/village-shot.mjs`, ten of the places above): every place gets its roofs from
+the satellite on as many houses as in the table above. Rostock's old town, Queens, Setagaya, Ealing and the
+Sunset get brick reds and greys from dark to light where the video had one pale grey and salmon; the
+Marais, Hamburg and Salzburg change little (few flat roofs from the satellite there); Lübeck's pitched roofs,
+the control, are as they were. Four of them: `docs/roof-squares-review-fix.jpg`; the pieces over passages
+with the first fix for raised parts and now: `docs/roof-squares-passages.jpg`.
 
 ### Step 3: the first places, as a pull request: the files made
 

@@ -25,6 +25,13 @@ lives.
   Lübeck still mostly red, Ealing's streets of red tile and grey slate, Queens, San Francisco and Tokyo grey
   with some red instead of today's colours). **Not yet:** the pull request for the iPad preview (on the
   owner's word), and step 4 (the daily job: needs the owner's three settings, listed in the plan).
+- **The review before going live** (the owner's "do a review", then "do the fixing"): flat roofs from the
+  satellite were toned in the wrong colour space, so every dark grey came out one light grey and every red
+  one pale salmon; now toned in sRGB, and Rostock's old town reads as brick again
+  (`docs/roof-squares-review-fix.jpg`). The list of the files is kept on the device for 12 hours and waited
+  for 4 seconds at most, and a hotel's login page never replaces it; a house across the date line finds its
+  file; the trial scripts keep their tiles. One fix was taken back: leaving raised parts out gave a house the
+  game cuts a passage through two roof colours. Details: "The review" in the plan.
 - **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries these files too, 8.1 MB more.
 - **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
   CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,

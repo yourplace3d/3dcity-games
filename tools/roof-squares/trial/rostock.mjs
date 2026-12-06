@@ -17,7 +17,7 @@ const sat=(la,lo)=>{const i=(py(la)-win[1])*ww+(px(lo)-win[0]); return [ras[0][i
 const blds=[];
 for (let x=tx(W); x<=tx(E); x++) for (let y=ty(N); y<=ty(Sth); y++) {
   const f=`tiles/${z}-${x}-${y}.pbf`;
-  if (!fs.existsSync(f)) fs.mkdirSync('tiles',{recursive:true}); execFileSync('curl',['-s','--compressed','-o',f,`https://tiles.openfreemap.org/planet/20261122_124456_pt/${z}/${x}/${y}.pbf`]);
+  if (!fs.existsSync(f)) { fs.mkdirSync('tiles',{recursive:true}); execFileSync('curl',['-s','--compressed','-o',f,`https://tiles.openfreemap.org/planet/20261122_124456_pt/${z}/${x}/${y}.pbf`]); }
   const L=new VectorTile(new Pbf(fs.readFileSync(f))).layers.building; if(!L) continue;
   for (let i=0;i<L.length;i++){ const ft=L.feature(i);
     for (const g of classifyRings(ft.loadGeometry())) {

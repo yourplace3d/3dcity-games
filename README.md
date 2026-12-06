@@ -247,6 +247,14 @@ the streets, buildings, water and hills come from the same map squares as
   never released. The owner's name shows only if they tick "Show my name on my homes" in Real estate (with
   saving on), after a word check on the server. Buildings the map has no number for are bought as before.
   Tried in a browser against a local Postgres with `tools/claims-test.mjs`.
+  **A building is its map number and its place** (6 December 2026, `docs/supabase/home_claims_positions.sql`):
+  the map gives one number to groups of buildings (133 around Times Square share one), and until then one
+  purchase took the whole group, grey sign and "Sold" on every building in it. Now a claim is the building at
+  its place, found as a home is (the nearest building with its number within 30 m); two claims are on the same
+  building when they have the same number and stand within 5 m. A player can hold several homes under one
+  number, and a home lost to someone who bought it first is named by its place, so no other home goes with it.
+  The grey sign of another player's home is above the building only, not on the maps (the owner's choice); the
+  maps' key explains the yellow sign of the player's own homes.
 - **Banks.** The town of your first home is your home plate. Its banks carry a symbol (made up, with a
   dashed ring, where a part of town has none); stop at one to pay in your cash. Money in the bank is safe
   from fines and pays for homes in the home plate, after the cash you carry. No interest, and rent comes in

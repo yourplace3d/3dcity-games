@@ -43,6 +43,27 @@ await fakeMap(page);
 const tag = `${phone ? 'phone' : 'desk'}-${lang}`;
 const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` });
 const lines = () => page.evaluate(() => [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent));
+/** the camera has come to the player: this browser draws about a frame a second, and a car moved by hand is far ahead of it */
+const settled = () => page.waitForFunction(() => { const [x, y] = game.pos(); return Math.hypot(game.cam.x - x, game.cam.y - y) < 2; }, null, { timeout: 120000 }).catch(() => console.log('(the camera did not settle)'));
+/** where the people at the door stand on the screen (-1 … 1 each way), and how far from the player */
+const onScreen = () =>
+  page.evaluate(() => {
+    const w = game.waiting;
+    if (!w) return null;
+    const v = w.group.position.clone().project(game.camera);
+    const [px, py] = game.pos();
+    return { x: +v.x.toFixed(2), y: +v.y.toFixed(2), metres: Math.round(Math.hypot(w.group.position.x - px, -w.group.position.z - py)), people: w.people.length, visible: w.group.visible };
+  });
+/** the car on the street by the door, `back` metres along it from the spot nearest the door */
+const byDoor = (back) =>
+  page.evaluate(([dx, dy, b]) => {
+    const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
+    const len = game.world.roads.lines[n.line].len;
+    const s = !b ? n.s : n.s > b + 5 ? n.s - b : Math.min(len, n.s + b);
+    const [x, y] = game.world.roads.point(n.line, s);
+    Object.assign(game.car, { x, y, vx: 0, vy: 0 });
+  }, [...door, back]);
+let door = [0, 0];
 await page.goto(base);
 await page.waitForTimeout(1000);
 await page.locator('#start .places button').first().click();
@@ -94,31 +115,41 @@ assert.equal(tapped.pickups, 0);
 assert.match(tapped.line, lang === 'de' ? /Deine Mieter an der Tür · \d/ : /Your tenants at the door · \d/);
 await shot('2-tapped');
 
-// near the door, in the car, still moving: the tenant waits there in the green ring
-const door = await page.evaluate(() => {
+// out of the car, on foot near the door: the tenant waits there in the green ring
+door = await page.evaluate(() => {
   const d = doorbell.waiting.door;
   return game.world.proj.toLocal(d.lon, d.lat);
 });
-await page.evaluate(([dx, dy]) => {
-  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
-  // on the street some 45 m back from the spot by the door
-  const len = game.world.roads.lines[n.line].len;
-  const [bx, by] = game.world.roads.point(n.line, n.s > 50 ? n.s - 45 : Math.min(len, n.s + 45));
-  Object.assign(game.car, { x: bx, y: by, vx: 0, vy: 0 });
-}, door);
-await page.waitForFunction(() => game.waiting?.people.length === 1, null, { timeout: 30000 }).catch(() => undefined);
-await page.waitForTimeout(2500);
-await shot('3-on-the-way');
-const waiting = await page.evaluate(() => ({ people: game.waiting?.people.length, visible: game.waiting?.group.visible }));
-console.log('waiting at the door:', JSON.stringify(waiting));
-assert.equal(waiting.people, 1);
-
-// stopped at the door: their words, then their card
-await page.evaluate(([dx, dy]) => {
+const walkIn = await page.evaluate(([dx, dy]) => {
+  window.carLeft = game.car;
+  game.action();
   const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
   const [rx, ry] = game.world.roads.point(n.line, n.s);
-  Object.assign(game.car, { x: rx, y: ry, vx: 0, vy: 0 });
+  return { out: !game.car, street: Math.round(Math.hypot(rx - dx, ry - dy)) };
 }, door);
+console.log('out of the car:', JSON.stringify(walkIn));
+assert.ok(walkIn.out, 'out of the car');
+/** on foot, `m` metres from the door, on the way from it to the street */
+const nearDoor = (m) =>
+  page.evaluate(([dx, dy, m]) => {
+    const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
+    const [rx, ry] = game.world.roads.point(n.line, n.s);
+    const d = Math.hypot(rx - dx, ry - dy) || 1;
+    const k = Math.min(1, m / d);
+    Object.assign(game.me, { x: dx + (rx - dx) * k, y: dy + (ry - dy) * k, vx: 0, vy: 0 });
+  }, [...door, m]);
+await nearDoor(12);
+await page.waitForFunction(() => game.waiting?.people.length === 1, null, { timeout: 30000 }).catch(() => undefined);
+await settled();
+await page.waitForTimeout(1500);
+await shot('3-on-the-way');
+const waiting = await onScreen();
+console.log('waiting at the door:', JSON.stringify(waiting));
+assert.equal(waiting.people, 1);
+assert.ok(waiting.visible && Math.abs(waiting.x) < 1 && Math.abs(waiting.y) < 1, 'the tenant at the door is in the picture');
+
+// at the door, on foot: their words, then their card
+await nearDoor(2.5);
 await page.waitForFunction(() => document.querySelector('.msg[data-who="tenants"]'), null, { timeout: 20000 });
 await page.waitForTimeout(500);
 console.log('at the door:', await lines());
@@ -135,37 +166,32 @@ const later = await page.evaluate(() => ({ hidden: document.querySelector('#btn-
 console.log('put off:', JSON.stringify(later));
 assert.ok(later.hidden && later.met, 'put off: the bell is quiet until tomorrow');
 
-// the friends, for a party: their dispute settled first (as if the choice was made), then they ring
+// the friends, for a party: their dispute settled first (as if the choice was made), then they ring; back in
+// the car, some way off
+await page.evaluate(() => game.seat(window.carLeft));
+await byDoor(120);
+await settled();
 await page.evaluate(() => {
   const h = homes.homes.homes.at(-1);
   homes.events.open = [];
   homes.syncSpecial();
   doorbell.bell = { ring: null, friends: '' };
-  // driven off a little way
-  Object.assign(game.car, { x: game.car.x + 120, vx: 0, vy: 0 });
   doorbell.ring('friends', h);
 });
 await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden && doorbell.waiting?.who === 'friends', null, { timeout: 30000 });
 await page.waitForTimeout(700);
 console.log('friends rang:', await lines());
-await page.evaluate(([dx, dy]) => {
-  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
-  const len = game.world.roads.lines[n.line].len;
-  const [bx, by] = game.world.roads.point(n.line, n.s > 50 ? n.s - 40 : Math.min(len, n.s + 40));
-  Object.assign(game.car, { x: bx, y: by, vx: 0, vy: 0 });
-}, door);
+await byDoor(35);
 await page.waitForFunction(() => game.waiting?.people.length === 3, null, { timeout: 30000 }).catch(() => undefined);
-await page.waitForTimeout(2500);
-const friends = await page.evaluate(() => ({ people: game.waiting?.people.length, bell: !document.querySelector('#btn-bell').hidden }));
+await settled();
+await page.waitForTimeout(1500);
+const friends = { ...(await onScreen()), bell: await page.evaluate(() => !document.querySelector('#btn-bell').hidden) };
 console.log('friends at the door:', JSON.stringify(friends));
 assert.equal(friends.people, 3);
+assert.ok(friends.visible && Math.abs(friends.x) < 1 && Math.abs(friends.y) < 1, 'the friends at the door are in the picture');
 await shot('6-friends-at-the-door');
-// met there without tapping
-await page.evaluate(([dx, dy]) => {
-  const n = game.world.roads.nearest(dx, dy, 200, 'traffic');
-  const [rx, ry] = game.world.roads.point(n.line, n.s);
-  Object.assign(game.car, { x: rx, y: ry, vx: 0, vy: 0 });
-}, door);
+// met there without tapping, stopped in the car on the street by the door
+await byDoor(0);
 await page.waitForFunction(() => document.querySelector('.msg[data-who="friends"]'), null, { timeout: 20000 });
 await page.waitForTimeout(400);
 await shot('7-friends-say');

@@ -86,7 +86,9 @@ html #bigmap-buttons #btn-map-close,
 html #bigmap-go button.bell,
 html #openjobs button,
 html #hud #btn-menu { --f: var(--kit-yellow); --l: var(--kit-yellow-lip); --i: var(--kit-dark-ink); --ts: none; --hi: 0.45; }
-html #bigmap-go button.bell small { color: #3a3300; }
+/* the big map's keys to places (PR 76) are square, 48 px, an icon alone: the look adds no padding or size.
+   The depot's key keeps its orange, as its lip */
+html #bigmap-go button.depot { --l: var(--kit-orange); --e: var(--kit-orange-lip); }
 
 /* green: money and homes. A panel beside a building leads with a green key; the one after it (not now,
    leave it) is asphalt, unless it is for something of its own */

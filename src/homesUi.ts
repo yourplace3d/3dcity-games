@@ -1778,6 +1778,16 @@ export class HomesUi {
     this.shown = '';
   }
 
+  /**
+   * Previews only (`?try=tenants`, `doorbellUi.ts`): the tenants of a home here begin a dispute now, as the story's
+   * chapter 8 begins one. False where something is open at that home already.
+   */
+  tryDispute(h: Home): boolean {
+    if (this.eventOf(h) || !this.lotOf(h)) return false;
+    this.beginDispute(h, false);
+    return true;
+  }
+
   /** At their door: the tenants' card, with the choice. False when they no longer wait to talk. */
   talkAt(h: Home): boolean {
     if (!this.tenantsAtDoor(h)) return false;

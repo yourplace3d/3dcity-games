@@ -29,6 +29,10 @@ what's going on. Important that we tie the arrow to it from the moment the remin
   for a party (once a day from chapter 6, while a party still pays, after 150 s and a delivery on a visit;
   `PartyUi.offer` now reports its answer). The texts on the green ring and walking in were changed to "stop at
   their door" (EN and DE: `goal8`, `wayTenants`, `disputeNote.talk`).
+- **Previews only:** `?try=bell` (the friends) and `?try=tenants` (a dispute begins) ring at the nearest home of
+  the player's in the part of town played, 8 s into play, whatever the rules say (`TRY` in `src/doorbellUi.ts`,
+  as the gems' `?try=` in `src/garageUi.ts`). Asked for by the owner's first try of the preview: "It started with
+  the three run mission, was it supposed to do so? Tell me what to do" (yes: a visit starts with a run of three).
 - **Choices made here, for the owner to look at:** a tap is not kept over a reload (the bell waits again,
   untapped, so nothing is put down unasked); a won gem on its way home is never put down for the bell (a line
   says to park it first); "Not now" to the tenants keeps them at the door and the bell quiet until the next

@@ -228,7 +228,7 @@ describe('the doorbell on screen', () => {
   const flat: Home = { id: 'w2', lat: 20, lon: -200, kind: 'flat', paid: 1600, rent: 400, street: 'Lindenstraße', place: 'Nuremberg', at: 0 };
   const door = { lat: 20, lon: -200 };
 
-  async function setup(o: { talking?: boolean } = {}) {
+  async function setup(o: { talking?: boolean; tried?: 'friends' | 'tenants' } = {}) {
     vi.useFakeTimers();
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
@@ -239,6 +239,7 @@ describe('the doorbell on screen', () => {
     const sounds: string[] = [];
     g.onSound = (s) => void sounds.push(s);
     let talking = o.talking ?? true;
+    let made!: DoorbellUi;
     const homes = {
       homeByKey: (k: string) => (k === homeKey(flat) ? flat : null),
       dispute: () => (talking ? { stage: 'talk', home: flat, chapter: true, here: true } : null),
@@ -247,6 +248,12 @@ describe('the doorbell on screen', () => {
       dayRent: () => 400,
       talkAt: vi.fn(() => talking),
       closePanel: vi.fn(),
+      // as the homes do: the dispute begins, and its tenants ring
+      tryDispute: vi.fn((h: Home) => {
+        talking = true;
+        made.ring('tenants', h);
+        return true;
+      }),
       mine: () => ({ homes: [flat], reno: null, saved: 0 }),
       isHere: () => true,
       wornDown: () => false,
@@ -266,7 +273,8 @@ describe('the doorbell on screen', () => {
       runOver: vi.fn(),
       save: vi.fn(),
     };
-    const ui = new DoorbellUi(host);
+    const ui = new DoorbellUi(host, o.tried ?? null);
+    made = ui;
     const inner = ui as unknown as { look: () => void; playedS: number; deliveredBefore: number };
     // a while into the visit
     inner.playedS = 60;
@@ -394,6 +402,23 @@ describe('the doorbell on screen', () => {
     // and not again today
     look();
     expect(ui.waiting).toBeNull();
+  });
+
+  it('in a preview, ?try=bell rings the friends a few seconds into play, whatever the rules say; ?try=tenants begins a dispute', async () => {
+    const friends = await setup({ talking: false, tried: 'friends' });
+    friends.inner.playedS = 1;
+    friends.look();
+    expect(friends.ui.waiting).toBeNull();
+    // a few seconds in: no delivery made, the day's party not asked about, still they ring
+    friends.inner.playedS = 9;
+    friends.look();
+    expect(friends.ui.waiting?.who).toBe('friends');
+    expect(friends.sounds).toContain('bell');
+    const tenants = await setup({ talking: false, tried: 'tenants' });
+    tenants.inner.playedS = 9;
+    tenants.look();
+    expect(tenants.homes.tryDispute).toHaveBeenCalledWith(expect.objectContaining({ id: 'w2' }));
+    expect(tenants.ui.waiting?.who).toBe('tenants');
   });
 
   it('a car won and on its way home is not left behind for the bell', async () => {

@@ -20,6 +20,7 @@ import { lookOf, type Look } from './game/figures';
 import { RING } from './game/services';
 import type { Mumble } from './sound';
 import { messageEl } from './storyUi';
+import { isPreview } from './preview';
 import { metres, money, T } from './i18n';
 import type { Case } from './lang/en';
 
@@ -54,6 +55,22 @@ export interface DoorbellHost {
 
 const keyOf = (r: Ring) => `${r.who}|${r.home}|${r.day}`;
 
+/**
+ * Trying the doorbell without waiting for it: `?try=bell` (the friends, for a party) or `?try=tenants` (a dispute
+ * begins) rings at the nearest home of the player's in the part of town being played, a few seconds into play.
+ * Only in a preview of a pull request and on a developer's machine, never in the live game. Read once, as the
+ * page opens, before the address is tidied.
+ */
+const TRY: Caller | null = ((): Caller | null => {
+  try {
+    if (!isPreview() && !import.meta.env.DEV) return null;
+    const asked = (new URLSearchParams(location.search).get('try') ?? '').split(',');
+    return asked.includes('bell') || asked.includes('friends') ? 'friends' : asked.includes('tenants') ? 'tenants' : null;
+  } catch {
+    return null;
+  }
+})();
+
 export class DoorbellUi {
   private bell: Bell = loadBell();
   private readonly btn = document.getElementById('btn-bell') as HTMLButtonElement | null;
@@ -78,7 +95,11 @@ export class DoorbellUi {
   /** the door of the ring's home, as last worked out for the square loaded, and where the callers stand by it */
   private doorIn: { world: unknown; key: string; door: { lat: number; lon: number } | null; stand: { lat: number; lon: number } | null } | null = null;
 
-  constructor(private readonly host: DoorbellHost) {
+  /** `?try=bell` or `?try=tenants`, still to ring (`TRY`) */
+  private tried: Caller | null;
+
+  constructor(private readonly host: DoorbellHost, tried: Caller | null = TRY) {
+    this.tried = tried;
     // a tap from before the page was closed is not kept: the bell waits again, and nothing is put down unasked
     const r = this.bell.ring;
     if (r?.answered) this.bell = { ...this.bell, ring: { ...r, answered: false } };
@@ -144,6 +165,24 @@ export class DoorbellUi {
     return this.ring('tenants', d.home) ? this.bell.ring : null;
   }
 
+  /** `?try=` (previews only): the friends or the tenants ring now at the nearest home here, whatever the rules say. */
+  private tryRing(): void {
+    const { game } = this.host;
+    const homes = this.host.homes();
+    if (!homes || this.host.blocked()) return;
+    const [px, py] = game.pos();
+    const dist = (x: Home) => {
+      const [hx, hy] = game.world.proj.toLocal(x.lon, x.lat);
+      return Math.hypot(hx - px, hy - py);
+    };
+    const h = homes.mine().homes.filter((x) => homes.isHere(x) && !homes.wornDown(x)).sort((a, b) => dist(a) - dist(b))[0];
+    if (!h) return;
+    const who = this.tried;
+    this.tried = null;
+    if (who === 'tenants') homes.tryDispute(h);
+    else this.ring('friends', h);
+  }
+
   /** The friends, for a party: once a day from the story's chapter 6, at a home here, while a party still pays. */
   private friendsCome(today: string): Ring | null {
     const { game } = this.host;
@@ -191,10 +230,12 @@ export class DoorbellUi {
       r = null;
       h = null;
     }
+    if (!r && this.tried && this.playedS >= AGAIN_AFTER_S) this.tryRing();
+    r = this.bell.ring;
     if (!r) {
       r = this.tenantsWaiting() ?? this.friendsCome(today);
-      h = r ? homes.homeByKey(r.home) : null;
     }
+    h = r ? homes.homeByKey(r.home) : null;
     if (!r || !h) {
       this.away();
       return;

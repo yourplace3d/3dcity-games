@@ -188,8 +188,12 @@ export interface HomesHost {
   /**
    * The doorbell (`doorbellUi.ts`): a home's tenants who want to talk ring at its door, instead of a card at once,
    * and they are met at the door (no walk inside). Without it, the card and the walk to the green ring as before.
+   * `holds`: the door has the player now (its ring just sounded, or it was tapped): nothing new begins at the homes
+   * meanwhile (one mission at a time).
    */
-  doorbell?: { tenants: (h: Home) => void };
+  doorbell?: { tenants: (h: Home) => void; holds?: () => boolean };
+  /** a way was asked for while a run of three is on: the run is put down for it (one mission at a time) */
+  leaveRun?: () => void;
 }
 
 export class HomesUi {
@@ -1034,9 +1038,10 @@ export class HomesUi {
       toast(T.bankWayOff, 'info', 3000);
       return;
     }
-    // asked for: it goes before the way to a home, whose arrow goes too
+    // asked for: it goes before the way to a home, whose arrow goes too, and before a run of three that is on
     if (this.wayTo && this.host.game.guide && this.host.game.guide !== this.bankGuide) this.host.game.guide = null;
     this.wayTo = null;
+    this.host.leaveRun?.();
     this.bankWay = true;
     this.bankTarget = null;
     this.guideBank(true);
@@ -1257,8 +1262,8 @@ export class HomesUi {
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       sinceCardS: this.playedS - this.cardAtS,
       // the first-home mission has the stations' packages while it wants one
-      // and not on the way to a door someone rang at (`doorbellUi.ts`)
-      busy: !!game.job || !!game.party || !!game.find || !!game.bell || this.rentLine !== null || wantsJob(this.reno),
+      // and not on the way to a door someone rang at, nor just as someone rang at one (`doorbellUi.ts`)
+      busy: !!game.job || !!game.party || !!game.find || !!game.bell || !!this.host.doorbell?.holds?.() || this.rentLine !== null || wantsJob(this.reno),
     };
     if (!eventDue(this.events, n)) return;
     // one thing at a time in a part of town: the stations' packages go to one home, and a dispute takes only one kind

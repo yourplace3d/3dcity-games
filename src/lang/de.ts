@@ -479,7 +479,7 @@ export const de: Texts = {
   nOfYourHomes: (n, c = 'nom') => `${n} ${c === 'dat' ? 'deiner' : c === 'gen' ? 'deiner' : 'deiner'} Immobilien`,
   needsRenovatingTitle: (kind) => `${cap(POSS[kind].nom)} muss renoviert werden`,
   needsRenovatingText: (home, rent, over) =>
-    `Die Wände ${home} sind abgewohnt. Bis zur Renovierung wartet die Miete von ${rent} am Tag beim Gebäude: Sie geht nicht verloren. Ein Paket von irgendeiner Tankstelle, Feuerwache oder der Polizei bringt, was fehlt${over ? ': Ihre Ringe blinken jetzt grün' : ': Ihre Ringe blinken jetzt grün, und ein Auftrag von dort beendet deine Runde'}. Liefere es ans Gebäude, und die Miete, die gewartet hat, gehört dir.`,
+    `Die Wände ${home} sind abgewohnt. Bis zur Renovierung wartet die Miete von ${rent} am Tag beim Gebäude: Sie geht nicht verloren. Ein Paket von irgendeiner Tankstelle, Feuerwache oder der Polizei bringt, was fehlt${over ? ': Ihre Ringe blinken jetzt grün' : ': Ihre Ringe blinken grün, sobald deine Runde vorbei ist'}. Liefere es ans Gebäude, und die Miete, die gewartet hat, gehört dir.`,
   repairLines: (stage, n, units) => {
     if (stage === 'paint') {
       const line = 'Farbe für die Fassade deines Gebäudes: Bring sie hin und wähl dann die Farbe';
@@ -888,7 +888,7 @@ export const de: Texts = {
   talkTitle: 'Deine Mieter wollen reden',
   insistAll: 'Auf allem bestehen',
   acceptPart: 'Einen Teil annehmen',
-  ringsGreen: (over) => (over ? 'Ihre Ringe blinken grün' : 'Ihre Ringe blinken grün, und ein Auftrag von dort beendet deine Runde'),
+  ringsGreen: (over) => (over ? 'Ihre Ringe blinken grün' : 'Ihre Ringe blinken grün, sobald deine Runde vorbei ist'),
   choseInsist: (when, fit) => `Du bestehst auf allem. Das Ersatzteil kommt von einer Feuerwache, als Eilauftrag: ${when}.${fit ? ' Das brauchen sie am meisten: etwas mehr Zeit auf der Uhr.' : ''}`,
   choseAccept: (flat, when, fit) => `Du nimmst einen Teil an. Was ${flat ? 'die Wohnung' : 'das Haus'} braucht, kommt von einer Tankstelle, als Versorgungsfahrt: ${when}.${fit ? ' Das brauchen sie am meisten: eine leichtere Ladung.' : ''}`,
   courtDone: (names, home, bill, how, unpaid) =>
@@ -915,9 +915,11 @@ export const de: Texts = {
   bellStill: (friends) => (friends ? 'Wir warten immer noch vor deiner Tür!' : 'Wir warten immer noch darauf, mit dir zu reden.'),
   bellRent: (rent) => `Ihre Miete von ${rent} am Tag wartet, bis es geklärt ist.`,
   bellGoBtn: 'Jetzt hinfahren',
+  bellWho: (friends) => (friends ? 'Freunde' : 'Mieter'),
   bellOr: 'oder fahr hin, wenn du fertig bist',
   bellGo: (at) => `Zu ${at('dat')}: Alles andere bleibt liegen, und der Pfeil zeigt den Weg zur Tür.`,
   bellGemFirst: 'Bring zuerst das gewonnene Auto in deine Garage. Dann die Tür.',
+  runLeft: 'Deine Runde ist beendet: Der Pfeil zeigt den Weg, den du gewählt hast.',
   bellLine: (friends, far) => `${friends ? 'Deine Freunde' : 'Deine Mieter'} an der Tür${far}`,
   bellWalk: 'Steig aus und geh zur Tür: Dort warten sie.',
   friendsAtDoor: (first) => (first ? 'Da bist du ja! Keiner hat Essen für die Einweihung besorgt.' : 'Da bist du ja! Keiner hat Essen besorgt.'),
@@ -938,8 +940,6 @@ export const de: Texts = {
   garageNoJobs: 'Ohne eigene Garage kannst du ihre Aufträge nicht annehmen.',
   garageEndsRun: 'Ein Auftrag von hier beendet deine Runde aus drei Lieferungen.',
   garageRunOff: 'Deine Runde ist beendet: Der Auftrag der Garage geht vor.',
-  missionEndsRun: 'Wenn du ihn annimmst, endet deine Runde aus drei Lieferungen.',
-  missionRunOff: 'Deine Runde ist beendet: Dein Zuhause geht vor.',
   garageOfferTitle: 'Diese Garage steht zum Verkauf',
   garageOfferText: (price, fee, have) =>
     `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos: Stell ein Auto hier ab, und es gehört dir. Ihre Aufträge sind für den Besitzer. ${price}, dann ${fee} am Tag für jedes abgestellte Auto.${have ? ` Du hast ${have}.` : ''}`,

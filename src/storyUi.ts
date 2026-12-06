@@ -92,6 +92,10 @@ export interface StoryHost {
    * nearest `back`; null where none stands on a street here, and the car goes back to the pump
    */
   garage?: (back: LngLat | null) => LngLat | null;
+  /** a way was asked for while a run of three is on: the run is put down for it (one mission at a time) */
+  leaveRun?: () => void;
+  /** the door has the player now (`doorbellUi.ts`: its ring just sounded, or it was tapped): the story says nothing meanwhile */
+  doorHolds?: () => boolean;
 }
 
 /** seconds a person's message shows, and the game's line */
@@ -407,7 +411,9 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
-    if (covered || !this.host.game.run.over) return;
+    // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
+    // player (a ring, its paper and a little after; the way there once tapped, until they have been met)
+    if (covered || !this.host.game.run.over || this.host.doorHolds?.()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();
@@ -891,7 +897,8 @@ export class StoryUi {
     const homes = this.host.homes();
     if (!quiet) {
       this.host.closeMenu();
-      // asked for: the open chapter is the mission followed from now (`followTick`)
+      // asked for: the open chapter is the mission followed from now (`followTick`), before a run that is on
+      this.host.leaveRun?.();
       this.following = { chapter: n };
     }
     const toast = (t: string) => (quiet ? undefined : this.host.show(messageEl('game', '', t), 4500));
@@ -1007,6 +1014,7 @@ export class StoryUi {
     const homes = this.host.homes();
     const close = (run: () => boolean, ok: string) => () => {
       this.host.closeMenu();
+      this.host.leaveRun?.();
       this.host.show(messageEl('game', '', run() ? ok : T.noStation), 4500);
     };
     if (m.who === 'tenants') {
@@ -1040,6 +1048,7 @@ export class StoryUi {
     if (!d || !theirs || d.stage === 'talk' || d.stage === 'moving') return false;
     const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
     this.host.closeMenu();
+    this.host.leaveRun?.();
     this.followTenants(d.home);
     this.host.show(messageEl('game', '', this.toStation(kinds) ? T.wayStation : T.noStation), 4500);
     return true;

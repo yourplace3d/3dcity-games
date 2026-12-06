@@ -48,11 +48,32 @@ await fakeMap(page);
 const tag = `${device}-${lang}`;
 const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` });
 /** a press as a player makes it: a touch where the element is on a touch screen (the game tells a touch screen by its taps), else a click */
+const tapAt = async (box) => {
+  if (touch) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+};
 const press = async (sel) => {
   const box = await page.locator(sel).first().boundingBox();
   assert.ok(box, `${sel} is on the screen`);
-  if (touch) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await tapAt(box);
+};
+/**
+ * The ring answered as a player answers it: on the callers' note while it is up, else on the bell. The note stays
+ * 13 s and this browser draws about a frame a second, so it can go just as it is pressed: then the bell, once more.
+ */
+const answer = async (who) => {
+  const note = `#toasts .msg[data-who="${who}"] .bell-go`;
+  for (let k = 0; k < 2; k++) {
+    const noteBox = k === 0 && (await page.locator(note).count()) ? await page.locator(note).first().boundingBox({ timeout: 3000 }).catch(() => null) : null;
+    const box = noteBox ?? (await page.locator('#btn-bell').boundingBox({ timeout: 10000 }));
+    assert.ok(box, 'their note or the bell is on the screen');
+    await tapAt(box);
+    const ok = await page
+      .waitForFunction(() => document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 20000 })
+      .then(() => true, () => false);
+    if (ok) return noteBox ? 'their note' : 'the bell';
+  }
+  throw new Error('neither their note nor the bell answered the ring');
 };
 const lines = () => page.evaluate(() => [...document.querySelectorAll('#toasts > *')].map((t) => `${t.dataset.who ?? 'line'}: ${t.innerText.replace(/\n+/g, ' / ')}`));
 /** the camera has come to the player: this browser draws about a frame a second, and a car moved by hand is far ahead of it */
@@ -174,6 +195,9 @@ console.log('rang after the run:', JSON.stringify(rang));
 assert.equal(rang.sfx, 1, 'the ding-dong, once');
 assert.ok(!rang.openJobs, 'no note on the open jobs while the bell rings');
 assert.match(rang.paper, lang === 'de' ? /Jetzt hinfahren/ : /Go there now/);
+// under the bell, who rang: not how far, a second way to follow beside the arrow's (the owner: "only one gps a time")
+assert.match(rang.label, lang === 'de' ? /Mieter/ : /Tenants/);
+assert.doesNotMatch(rang.label, /\d/);
 if (touch && rang.brake) {
   // the bell clear of the brake pedal: a thumb on the brake never rings it
   const [bx, by, bw, bh] = rang.bell;
@@ -185,10 +209,7 @@ if (touch && rang.brake) {
 await shot('3-bell-rings-after-run');
 
 // tapped, on their note while it is up (it stays 13 s, and this browser is slow), else on the bell
-const onNote = await page.locator('#toasts .msg[data-who="tenants"] .bell-go').count();
-await press(onNote ? '#toasts .msg[data-who="tenants"] .bell-go' : '#btn-bell');
-console.log('tapped on', onNote ? 'their note' : 'the bell');
-await page.waitForFunction(() => document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 30000 });
+console.log('tapped on', await answer('tenants'));
 await page.waitForTimeout(600);
 const tapped = await page.evaluate(() => ({ bell: !!game.bell, target: game.hud().target?.kind, line: document.querySelector('#job').innerText, openJobs: !document.querySelector('#openjobs').hidden, pickups: game.pickups.length, paperGone: !document.querySelector('#toasts .msg[data-who="tenants"]') }));
 console.log('tapped:', JSON.stringify(tapped), '\n lines:', await lines());

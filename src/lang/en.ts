@@ -460,7 +460,7 @@ export const en = {
   nOfYourHomes: (n: number, _c: Case = 'nom') => `${n} of your homes`,
   needsRenovatingTitle: (kind: Kind) => `Your ${kind} needs renovating`,
   needsRenovatingText: (home: string, rent: string, over: boolean) =>
-    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green now, and a job from one ends your run of three'}. Deliver it to the building, and the rent that waited is yours.`,
+    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green once your run of three is over'}. Deliver it to the building, and the rent that waited is yours.`,
   /** the lines as a package for the first-home mission is picked up: `n` the flat it repairs, of `units` */
   repairLines: (stage: 'flat' | 'rest' | 'paint', n: number, units: number): Record<'plain' | 'supply' | 'rush' | 'clean', string> => {
     if (stage === 'paint') {
@@ -872,7 +872,7 @@ export const en = {
   talkTitle: 'Your tenants want to talk',
   insistAll: 'Insist on all of it',
   acceptPart: 'Accept part of it',
-  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green, and a job from one ends your run of three'),
+  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green once your run of three is over'),
   choseInsist: (when: string, fit: boolean) => `You insist on all of it. The part comes from a fire station, on a rush job: ${when}.${fit ? ' It’s what they need most: a little more time on the clock.' : ''}`,
   choseAccept: (flat: boolean, when: string, fit: boolean) => `You accept part of it. What the ${flat ? 'flat' : 'house'} needs comes from a fuel station, on a supply run: ${when}.${fit ? ' It’s what they need most: a lighter load.' : ''}`,
   courtDone: (names: string, home: string, bill: string, how: 'rent' | 'both' | 'money', unpaid: string | null) =>
@@ -901,9 +901,13 @@ export const en = {
   bellStill: (friends: boolean) => (friends ? "We're still waiting at your door!" : "We're still waiting to talk to you."),
   bellRent: (rent: string) => `Their rent of ${rent} a day waits until it is settled.`,
   bellGoBtn: 'Go there now',
+  /** under the bell: who rang */
+  bellWho: (friends: boolean) => (friends ? 'Friends' : 'Tenants'),
   bellOr: 'or drive there when you are done',
   bellGo: (at: (c: Case) => string) => `To ${at('acc')}: everything else is put down, and the arrow shows the way to the door.`,
   bellGemFirst: 'First bring the car you won home to your garage. Then the door.',
+  /** a way asked for in the menu while a run of three was on: the run is put down for it */
+  runLeft: 'Your run of three is put down: the arrow shows the way you asked for.',
   /** the line over the game on the way to the door */
   bellLine: (friends: boolean, far: string) => `${friends ? 'Your friends' : 'Your tenants'} at the door${far}`,
   bellWalk: 'Get out and walk to the door: they are waiting there.',
@@ -930,9 +934,6 @@ export const en = {
   /** on a run of three, above the garage's jobs; and said as one is taken */
   garageEndsRun: 'A job from here ends your run of three.',
   garageRunOff: 'Your run of three is off: the garage’s job comes first.',
-  /** a home waits for a station's package while a run of three is on: its card, and said as one is taken */
-  missionEndsRun: 'Taking it ends your run of three.',
-  missionRunOff: 'Your run of three is off: your home comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>

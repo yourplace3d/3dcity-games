@@ -285,6 +285,7 @@ describe('the doorbell on screen', () => {
       mine: () => ({ homes: [flat], reno: null, saved: 0 }),
       isHere: () => true,
       wornDown: () => false,
+      eventNote: () => '',
     };
     let answered: ((began: boolean) => void) | undefined;
     const party = { paysToday: () => true, thrown: () => false, offer: vi.fn((_h: Home, a?: (began: boolean) => void) => ((answered = a), true)) };
@@ -363,6 +364,35 @@ describe('the doorbell on screen', () => {
     expect(sounds).toEqual(['bell']);
     expect(btn.hidden).toBe(false);
     expect(shown()[0].dataset.who).toBe('tenants');
+  });
+
+  it('the door holds the rest (the story, a home’s news) as it rings and a little after, and from the tap until they are met; a ring left for later lets it go on', async () => {
+    // one mission at a time (the owner, 6 December 2026: "the message carried already another mission")
+    const { g, ui, look, inner, sounds } = await setup();
+    // their ring waits for a run to end, about to sound
+    g.newRun();
+    ui.ring('tenants', flat);
+    look();
+    expect(ui.holds()).toBe(true);
+    g.run.over = true;
+    look();
+    expect(sounds).toEqual(['bell']);
+    // rung: while its paper shows, and a little after
+    expect(ui.holds()).toBe(true);
+    inner.playedS += 44;
+    expect(ui.holds()).toBe(true);
+    // left for later: the rest goes on, the bell still there
+    inner.playedS += 2;
+    expect(ui.holds()).toBe(false);
+    expect(ui.waitsHere()).toBe(true);
+    // tapped: on the way to them, until they have been met
+    ui.tap();
+    look();
+    expect(g.bell).not.toBeNull();
+    expect(ui.holds()).toBe(true);
+    inner.playedS += 600;
+    look();
+    expect(ui.holds()).toBe(true);
   });
 
   it('a ring that began now chimes at once; one that waited from before chimes a few seconds into the visit, with "still waiting"', async () => {

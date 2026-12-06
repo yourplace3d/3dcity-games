@@ -21,13 +21,18 @@ import { RING } from './game/services';
 import type { Mumble } from './sound';
 import { messageEl } from './storyUi';
 import { isPreview } from './preview';
-import { metres, money, T } from './i18n';
+import { money, T } from './i18n';
 import type { Case } from './lang/en';
 
 /** seconds their message shows at the door, with the game waiting, before the mission's card */
 const MEET_S = 2.4;
 /** how long the line said as the bell rings stays (ms) */
 const RANG_MS = 13000;
+/**
+ * seconds of play after a ring in which nothing else is announced (the story's lines, a home's news): its paper and a
+ * little after it. A ring left for later then lets the rest go on, and a tap on the bell still puts that down
+ */
+const HOLD_S = 45;
 /** the callers stand this far out from the door, towards the street (m): clear of the wall, with their ring */
 const STEP_OUT_M = 2.5;
 
@@ -85,6 +90,8 @@ export class DoorbellUi {
   private deliveredBefore = -1;
   /** the ring whose chime has sounded on this visit (`keyOf`): the bell shows from then on */
   private rang = '';
+  /** `playedS` when the bell last rang */
+  private rangAtS = -Infinity;
   /** rings that began on this visit: their first line says what they want, a ring that waited says they still wait */
   private fresh = new Set<string>();
   /** the door the arrow was tied to (`Game.bell`), to tell when something else has taken it since */
@@ -180,7 +187,7 @@ export class DoorbellUi {
       const [hx, hy] = game.world.proj.toLocal(x.lon, x.lat);
       return Math.hypot(hx - px, hy - py);
     };
-    const h = homes.mine().homes.filter((x) => homes.isHere(x) && !homes.wornDown(x)).sort((a, b) => dist(a) - dist(b))[0];
+    const h = homes.mine().homes.filter((x) => homes.isHere(x) && !homes.wornDown(x) && !homes.eventNote(x)).sort((a, b) => dist(a) - dist(b))[0];
     if (!h) return;
     const who = this.tried;
     this.tried = null;
@@ -196,7 +203,8 @@ export class DoorbellUi {
     const story = this.host.story();
     if (!homes || !party || !story || game.party || this.host.blocked()) return null;
     const mine = homes.mine().homes;
-    const here = mine.filter((x) => homes.isHere(x) && !homes.wornDown(x));
+    // a home with nothing open: not one being renovated, nor one whose tenants are in a dispute (one mission at a door)
+    const here = mine.filter((x) => homes.isHere(x) && !homes.wornDown(x) && !homes.eventNote(x));
     const due = friendsDue(this.bell, {
       today,
       playedS: this.playedS,
@@ -295,7 +303,7 @@ export class DoorbellUi {
       this.rang = key;
       this.chime(r, h);
     }
-    if (shows && this.rang === key) this.showBell(d, !!r.answered);
+    if (shows && this.rang === key) this.showBell(r.who === 'friends', !!r.answered);
     else this.hideBell();
     // at the door
     if (d > LEFT_M) this.left = true;
@@ -319,6 +327,17 @@ export class DoorbellUi {
     const [x, y] = game.world.proj.toLocal(at.lon, at.lat);
     const [px, py] = game.pos();
     return Math.hypot(x - px, y - py) <= TOWN_M;
+  }
+
+  /**
+   * Whether the door has the player now, so that nothing else is announced meanwhile (one mission at a time, the
+   * owner, 6 December 2026: "the message carried already another mission"): a ring about to sound, its paper and a
+   * little after it (`HOLD_S`), and from the tap until they have been met. A ring left for later lets the rest go on.
+   */
+  holds(): boolean {
+    const r = this.bell.ring;
+    if (!r || !this.waitsHere()) return false;
+    return this.rang !== keyOf(r) || !!r.answered || this.playedS - this.rangAtS < HOLD_S;
   }
 
   /** No bell here now (another town, no ring, a city guessed, a run on): the people at the door and the arrow go too. */
@@ -376,6 +395,7 @@ export class DoorbellUi {
    * text was not written in the notepad style"), with the way there on it as a button, beside the bell.
    */
   private chime(r: Ring, h: Home): void {
+    this.rangAtS = this.playedS;
     this.host.game.onSound('bell');
     const b = this.btn;
     if (b) {
@@ -426,13 +446,14 @@ export class DoorbellUi {
     return el;
   }
 
-  private showBell(d: number, answered: boolean): void {
+  /** The bell, and who rang under it: not how far, which would be a second way to follow beside the arrow's (the owner: "only one gps a time") */
+  private showBell(friends: boolean, answered: boolean): void {
     const b = this.btn;
     if (!b) return;
     b.hidden = false;
     b.classList.toggle('on', answered);
     const m = b.querySelector<HTMLElement>('.m');
-    const text = metres(d);
+    const text = T.bellWho(friends);
     if (m && m.textContent !== text) m.textContent = text;
   }
 

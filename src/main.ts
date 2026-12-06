@@ -385,12 +385,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
       game.onSave = () => save();
       // a station's job: a card, and the player takes it or not
-      game.onOffer = (kind, special, answer, pay, endsRun) => {
+      game.onOffer = (kind, special, answer, pay) => {
         const job = JOB_CARDS[kind as keyof typeof JOB_CARDS];
         if (!job) return answer(true);
         missionCard(
           job.title,
-          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}${endsRun ? ` ${T.missionEndsRun}` : ''}`,
+          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}`,
           T.takeJob,
           T.notNow,
           answer,
@@ -453,7 +453,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           names: () => story?.peopleNames() ?? [],
         },
         // a dispute's tenants ring at the door; with another ring waiting, they ring once it is over
-        doorbell: { tenants: (h) => void doorbell?.ring('tenants', h) },
+        doorbell: { tenants: (h) => void doorbell?.ring('tenants', h), holds: () => !!doorbell?.holds() },
+        leaveRun,
       });
       (window as unknown as { homes: HomesUi }).homes = homes;
       // garages: not while a city is being guessed (their symbols would be on the map all the same, as the
@@ -497,6 +498,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         stored: () => changed(),
         card: missionCard,
         garage: (back) => garage?.handOver(back) ?? null,
+        leaveRun,
+        doorHolds: () => !!doorbell?.holds(),
       });
       (window as unknown as { story: StoryUi }).story = story;
       doorbell = new DoorbellUi({
@@ -792,6 +795,17 @@ function cover(on: boolean): void {
 }
 /** a new player came by a party's link: how to take a car is said as the party starts */
 let carHint = false;
+/**
+ * A way was asked for in the menu while a run of three is on (the Story tab, a home in the list, the bank): the run
+ * is put down for it, as the doorbell's tap puts it down. One mission at a time (the owner, 6 December 2026: "Only
+ * one mission a time meaning only one gps a time is necessary"): on a run, the arrow is the run's.
+ */
+function leaveRun(): void {
+  if (!game || game.run.over) return;
+  game.openPlay();
+  runOver();
+  toast(T.runLeft, 'info', 5000);
+}
 /** A party has started: a run a friend sent is over, and leaves the address, so a reload does not bring it back. */
 function runOver(): void {
   rival = null;
@@ -2060,7 +2074,8 @@ function drawEstate(): void {
       setScreen('play');
       // a task open at this home that leads elsewhere (the tenants' part from a station): that way
       if (story?.homeTask(h)) return;
-      // the big map, with the home blinking; the arrow points the way once it is closed
+      // the big map, with the home blinking; the arrow points the way once it is closed, a run put down for it
+      if (homes?.isHere(h)) leaveRun();
       const at = homes?.spotOf(h);
       if (!homes?.showWay(h) || !at) return;
       bigmap.spot = at;

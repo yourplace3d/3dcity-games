@@ -212,7 +212,7 @@ describe("a station's job on a card", () => {
     pickups.splice(0);
     pickups.push({ at: { lon: 0, lat: 0 }, mesh: new Group(), kind: 'rush' });
     const answers: Array<(yes: boolean) => void> = [];
-    const offer = vi.fn((_kind: string, _special: string | null, answer: (yes: boolean) => void, _pay?: number, _endsRun?: boolean) => void answers.push(answer));
+    const offer = vi.fn((_kind: string, _special: string | null, answer: (yes: boolean) => void, _pay?: number) => void answers.push(answer));
     g.onOffer = offer;
     // the player has got going since the start
     (g as unknown as { moved: boolean }).moved = true;
@@ -288,28 +288,34 @@ describe("a station's job on a card", () => {
     (g as unknown as { moved: boolean }).moved = true;
   }
 
-  it("on a run of three, a home waiting for a station's package is asked for there, and taking it ends the run", async () => {
-    // the owner, 1 December 2026: on a run the tenants' part had no ring to go to
+  it("on a run of three, a home waiting for a station's package waits for the run: no ring, no card, until it is over", async () => {
+    // the owner, 6 December 2026, having played it in Paris: "Only one mission a time meaning only one gps a time
+    // is necessary". Until then (1 December) the home's stations had rings on a run, and taking one ended the run
     const { g, offer, answers, jobs } = await atStation();
     onRun(g);
     g.special = { at: { lon: 0, lat: 0 }, say: { plain: '', supply: '', rush: 'The part for the boiler', clean: '' }, kinds: ['rush'] };
     jobs();
-    expect(offer).toHaveBeenCalledOnce();
-    expect(offer.mock.calls[0][4]).toBe(true);
+    const { pickups } = g as unknown as { pickups: Pickup[] };
+    expect(offer).not.toHaveBeenCalled();
+    expect(pickups.filter((p) => p.kind)).toEqual([]);
     expect(g.run.over).toBe(false);
+    // the run is over: the station's package is asked for there, as in open play
+    g.run.over = true;
+    pickups.push({ at: { lon: 0, lat: 0 }, mesh: new Group(), kind: 'rush' });
+    jobs();
+    expect(offer).toHaveBeenCalledOnce();
     answers[0](true);
-    expect(g.run.over).toBe(true);
     expect(g.job?.kind).toBe('rush');
   });
 
-  it('"Not now" on a run keeps the run', async () => {
-    const { g, answers, jobs } = await atStation();
+  it('on a run of three the arrow is the run’s: a way asked for (a home, a station) waits until the run is over', async () => {
+    const { g, jobs } = await atStation();
     onRun(g);
-    g.special = { at: { lon: 0, lat: 0 }, say: { plain: '', supply: '', rush: 'The part', clean: '' }, kinds: ['rush'] };
+    g.guide = { x: 300, y: 0 };
     jobs();
-    answers[0](false);
-    expect(g.run.over).toBe(false);
-    expect(g.job).toBeNull();
+    expect(g.hud().target?.kind).not.toBe('guide');
+    g.run.over = true;
+    expect(g.hud().target?.kind).toBe('guide');
   });
 
   it("while a home waits for a station's package, the way leads to its ring, not to a nearer one", async () => {

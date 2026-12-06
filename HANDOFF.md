@@ -13,8 +13,9 @@ start but have a doorbell symbol popping up and then it's not a problem if it ha
 really only starts when driven home. But a tap on the doorbell will start the pre-mission part and cancel
 what's going on. Important that we tie the arrow to it from the moment the reminder is clicked".
 
-- **Branch `claude/doorbell`, from `main` at `d31a1c0`. Not merged, not live, no pull request yet** (a pull
-  request is what brings the preview link; ask the owner first). No database change.
+- **Pull request #92 (`claude/doorbell`, from `main` at `d31a1c0`), opened on the owner's "Do it"** (preview:
+  https://yourplace3d.github.io/3dcity-games/preview/pr-92/). Not merged, not live: the owner plays the
+  preview first, and merging and deploying are their word, each. No database change.
 - **What it is** (README, "The doorbell"): a bell pops up at the bottom right with a ding-dong, whatever is on.
   Tapped (or T), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
   package on board, a car looked for, a party) and sets `Game.bell`, a place on the earth that comes before

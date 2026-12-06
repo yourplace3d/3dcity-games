@@ -911,16 +911,17 @@ export const de: Texts = {
   // ---------------------------------------------------------------- die Türklingel (doorbellUi.ts)
   bellLabel: 'Türklingel: Jemand steht an deiner Tür',
   bellTitle: 'Jemand hat bei dir geklingelt: jetzt hinfahren (T)',
-  bellTenants: (at, rent, touch) =>
-    `Ding-dong! Deine Mieter in ${at('dat')} zahlen nicht mehr und wollen reden: Die Miete von ${rent} am Tag wartet dort, bis es geklärt ist. ${touch ? 'Tipp auf die Klingel' : 'Klick auf die Klingel oder drück T'}, um gleich hinzufahren, oder fahr hin, wenn du fertig bist.`,
-  bellFriends: (at, touch) =>
-    `Ding-dong! Deine Freunde stehen an der Tür ${at('gen')}. ${touch ? 'Tipp auf die Klingel' : 'Klick auf die Klingel oder drück T'}, um gleich hinzufahren, oder fahr hin, wenn du fertig bist.`,
-  bellAgain: (friends, at) => `${friends ? 'Deine Freunde warten' : 'Deine Mieter warten'} noch an der Tür ${at('gen')}.`,
+  friendsRing: (at, first) => (first ? `Überraschung! Wir stehen vor ${at('dat')}, zur Einweihung.` : `Ding-dong! Wir stehen vor ${at('dat')}.`),
+  bellStill: (friends) => (friends ? 'Wir warten immer noch vor deiner Tür!' : 'Wir warten immer noch darauf, mit dir zu reden.'),
+  bellRent: (rent) => `Ihre Miete von ${rent} am Tag wartet, bis es geklärt ist.`,
+  bellGoBtn: 'Jetzt hinfahren',
+  bellOr: 'oder fahr hin, wenn du fertig bist',
   bellGo: (at) => `Zu ${at('dat')}: Alles andere bleibt liegen, und der Pfeil zeigt den Weg zur Tür.`,
   bellGemFirst: 'Bring zuerst das gewonnene Auto in deine Garage. Dann die Tür.',
   bellLine: (friends, far) => `${friends ? 'Deine Freunde' : 'Deine Mieter'} an der Tür${far}`,
   bellWalk: 'Steig aus und geh zur Tür: Dort warten sie.',
-  friendsAtDoor: (first) => (first ? 'Überraschung! Wir sind zur Einweihung da. Keiner hat Essen besorgt.' : 'Wir stehen vor deiner Tür. Keiner hat Essen besorgt!'),
+  friendsAtDoor: (first) => (first ? 'Da bist du ja! Keiner hat Essen für die Einweihung besorgt.' : 'Da bist du ja! Keiner hat Essen besorgt.'),
+  tenantsMeet: (two) => (two ? 'Danke, dass du kommst. Wir müssen reden.' : 'Danke, dass du kommst. Ich muss mit dir reden.'),
 
   // ---------------------------------------------------------------- die Garage (garageUi.ts)
   garage: 'Garage',

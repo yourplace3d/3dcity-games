@@ -210,14 +210,39 @@ class El {
     contains: (c: string) => this.classes.has(c),
   };
   constructor(readonly tag: string) {}
-  append(...c: El[]): void {
-    this.children.push(...c);
+  append(...c: Array<El | string>): void {
+    for (const x of c) {
+      if (typeof x === 'string') {
+        const t = new El('#text');
+        t.textContent = x;
+        this.children.push(t);
+      } else this.children.push(x);
+    }
   }
+  removed = false;
+  remove(): void {
+    this.removed = true;
+  }
+  clicks: Array<(e: { stopPropagation: () => void }) => void> = [];
   querySelector(): El {
     if (!this.children.length) this.children.push(new El('span'));
     return this.children[0];
   }
-  addEventListener(): void {}
+  addEventListener(ev: string, f: (e: { stopPropagation: () => void }) => void): void {
+    if (ev === 'click') this.clicks.push(f);
+  }
+  click(): void {
+    for (const f of this.clicks) f({ stopPropagation: () => undefined });
+  }
+  /** the first element of this tag in it */
+  find(tag: string): El | undefined {
+    for (const c of this.children) {
+      if (c.tag === tag) return c;
+      const d = c.find(tag);
+      if (d) return d;
+    }
+    return undefined;
+  }
   blur(): void {}
   get text(): string {
     return [this.textContent, ...this.children.map((c) => c.text)].filter(Boolean).join(' ');
@@ -226,7 +251,8 @@ class El {
 
 describe('the doorbell on screen', () => {
   const flat: Home = { id: 'w2', lat: 20, lon: -200, kind: 'flat', paid: 1600, rent: 400, street: 'Lindenstraße', place: 'Nuremberg', at: 0 };
-  const door = { lat: 20, lon: -200 };
+  /** where the callers stand and the arrow leads: a step out from the door, towards the street */
+  const stand = { lat: 17.5, lon: -200 };
 
   async function setup(o: { talking?: boolean; tried?: 'friends' | 'tenants' } = {}) {
     vi.useFakeTimers();
@@ -235,7 +261,9 @@ describe('the doorbell on screen', () => {
     const btn = new El('button');
     vi.stubGlobal('document', { getElementById: (id: string) => (id === 'btn-bell' ? btn : null), createElement: (tag: string) => new El(tag), body: { classList: { contains: () => false } } });
     vi.stubGlobal('addEventListener', vi.fn());
-    const { g } = await playing();
+    const { g, inner: gi } = await playing();
+    // open play: no run of three on
+    g.openPlay();
     const sounds: string[] = [];
     g.onSound = (s) => void sounds.push(s);
     let talking = o.talking ?? true;
@@ -243,7 +271,7 @@ describe('the doorbell on screen', () => {
     const homes = {
       homeByKey: (k: string) => (k === homeKey(flat) ? flat : null),
       dispute: () => (talking ? { stage: 'talk', home: flat, chapter: true, here: true } : null),
-      doorAt: () => door,
+      doorAt: () => ({ lat: 20, lon: -200 }),
       tenantsAtDoor: () => (talking ? { from: 'Lena · your flat on Lindenstraße', text: 'The heating has been broken for three weeks.', names: 'Lena', two: false, mood: 'broken' as const } : null),
       dayRent: () => 400,
       talkAt: vi.fn(() => talking),
@@ -272,6 +300,7 @@ describe('the doorbell on screen', () => {
       quiet: () => false,
       runOver: vi.fn(),
       save: vi.fn(),
+      asideOff: vi.fn(),
     };
     const ui = new DoorbellUi(host, o.tried ?? null);
     made = ui;
@@ -279,29 +308,65 @@ describe('the doorbell on screen', () => {
     // a while into the visit
     inner.playedS = 60;
     const look = () => inner.look();
-    return { g, ui, host, homes, party, btn, sounds, look, inner, answered: () => answered, stopTalking: () => (talking = false) };
+    /** what was shown over the game: each a paper, by who wrote it */
+    const shown = () => host.show.mock.calls.map((c) => c[0] as unknown as El);
+    /** a package on board, in open play */
+    const onBoard = () => {
+      const m = gi.markerAt(RING.plain, { lon: 50, lat: 0 });
+      expect(gi.take(m)).toBe(true);
+    };
+    return { g, gi, ui, host, homes, party, btn, sounds, look, inner, shown, onBoard, answered: () => answered, stopTalking: () => (talking = false) };
   }
 
-  it('the tenants ring: a chime, the bell pops up, a line says who and where; nothing is put down yet', async () => {
-    const { g, ui, host, btn, sounds, look } = await setup();
-    g.newRun();
+  it('the tenants ring with a package on board: a chime, the bell, their note on their paper with the way there; nothing is put down', async () => {
+    const { g, ui, host, btn, sounds, look, shown, onBoard } = await setup();
+    onBoard();
     look();
     expect(ui.waiting?.who).toBe('tenants');
-    expect(sounds).toContain('bell');
+    expect(sounds).toEqual(['pickup', 'bell']);
     expect(btn.hidden).toBe(false);
     expect(btn.classes.has('ring')).toBe(true);
-    expect(host.toast.mock.calls[0][0]).toMatch(/^Ding dong! Your tenants at your flat on Lindenstraße have stopped paying/);
-    expect(g.run.over).toBe(false);
+    // their own note, the rent that waits, and a button to go there now
+    const paper = shown()[0];
+    expect(paper.dataset.who).toBe('tenants');
+    expect(paper.text).toContain('Lena · your flat on Lindenstraße');
+    expect(paper.text).toContain('The heating has been broken for three weeks.');
+    expect(paper.text).toContain('Their rent of $400 a day waits until it is settled.');
+    expect(paper.find('button')?.text).toContain('Go there now');
+    expect(host.toast).not.toHaveBeenCalled();
+    // the open jobs' note after a run would speak of another mission: it goes
+    expect(host.asideOff).toHaveBeenCalled();
+    expect(g.job).not.toBeNull();
     expect(g.bell).toBeNull();
-    // the tenant waits at the door: a step out from it, towards the street, clear of the wall
+    // the tenant waits a step out from the door, towards the street, clear of the wall
     const w = (g as unknown as { waiting: { people: unknown[]; at: { lat: number; lon: number } } | null }).waiting;
     expect(w?.people.length).toBe(1);
     expect(w?.at.lon).toBeCloseTo(-200);
     expect(w?.at.lat).toBeCloseTo(17.5);
   });
 
-  it('a ring that began now chimes at once; one that waited from before chimes a few seconds into the visit', async () => {
-    const { ui, host, btn, sounds, look, inner } = await setup();
+  it('no ring during a run of three: it rings once the run is over (the owner, having played it)', async () => {
+    const { g, ui, btn, sounds, look, shown } = await setup();
+    g.newRun();
+    // their dispute begins during the run, and they ring
+    ui.ring('tenants', flat);
+    look();
+    // but nothing shows while the run is on: no chime, no bell, nobody at the door
+    expect(sounds).toEqual([]);
+    expect(btn.hidden).toBe(true);
+    expect(shown()).toEqual([]);
+    expect((g as unknown as { waiting: unknown }).waiting).toBeNull();
+    expect(ui.waitsHere()).toBe(true);
+    // the run's last delivery is in
+    g.run.over = true;
+    look();
+    expect(sounds).toEqual(['bell']);
+    expect(btn.hidden).toBe(false);
+    expect(shown()[0].dataset.who).toBe('tenants');
+  });
+
+  it('a ring that began now chimes at once; one that waited from before chimes a few seconds into the visit, with "still waiting"', async () => {
+    const { ui, host, btn, sounds, look, inner, shown } = await setup();
     // their dispute has just begun, a second into the visit
     inner.playedS = 1;
     look();
@@ -318,17 +383,19 @@ describe('the doorbell on screen', () => {
     later.playedS = 9;
     later.look();
     expect(btn.hidden).toBe(false);
-    expect(host.toast.mock.calls.at(-1)![0]).toBe('Your tenants are still waiting at the door of your flat on Lindenstraße.');
+    expect(shown().at(-1)!.text).toContain("We're still waiting to talk to you.");
   });
 
-  it('tapped: the run is put down and the arrow is tied to the door at once; the line over the game says who waits', async () => {
-    const { g, ui, host, btn, look } = await setup();
-    g.newRun();
+  it('tapped, on the bell or on their paper: the package is put down and the arrow is tied to them at once', async () => {
+    const { g, ui, host, btn, look, shown, onBoard } = await setup();
+    onBoard();
     look();
-    ui.tap();
-    expect(g.run.over).toBe(true);
-    // where they stand, a step out from the door
-    expect(g.bell).toEqual({ lat: 17.5, lon: -200 });
+    // the button on their paper is the bell too
+    const paper = shown()[0];
+    paper.find('button')!.click();
+    expect(paper.removed).toBe(true);
+    expect(g.job).toBeNull();
+    expect(g.bell).toEqual(stand);
     expect(g.hud().target?.kind).toBe('bell');
     expect(host.runOver).toHaveBeenCalled();
     look();
@@ -343,27 +410,32 @@ describe('the doorbell on screen', () => {
     look();
     g.newRun();
     look();
+    // during the run, nothing
+    expect(btn.hidden).toBe(true);
     expect(ui.waiting?.answered).toBeFalsy();
     expect(g.bell).toBeNull();
+    // after it, the bell again, untapped
+    g.run.over = true;
+    look();
     expect(btn.hidden).toBe(false);
     expect(btn.classes.has('on')).toBe(false);
   });
 
   it('at the door: their words on their own paper while the game waits, then their card; put off, they ring again tomorrow', async () => {
-    const { g, ui, host, homes, btn, look } = await setup();
+    const { g, ui, host, homes, btn, look, shown } = await setup();
     look();
     ui.tap();
-    // on foot at the door
+    // on foot, by them at the door
     g.me.x = -202;
     g.me.y = 18;
     look();
     // while they speak and their card is up, the arrow stays on them
-    expect(g.bell).toEqual({ lat: 17.5, lon: -200 });
-    expect(host.show).toHaveBeenCalledTimes(1);
-    const paper = host.show.mock.calls[0][0] as unknown as El;
+    expect(g.bell).toEqual(stand);
+    const paper = shown().at(-1)!;
     expect(paper.dataset.who).toBe('tenants');
-    expect(paper.text).toContain('The heating has been broken');
+    expect(paper.text).toContain('Thanks for coming. I need to talk to you.');
     expect(host.cover).toHaveBeenCalledWith(true);
+    expect(homes.closePanel).toHaveBeenCalled();
     expect(homes.talkAt).not.toHaveBeenCalled();
     vi.advanceTimersByTime(2500);
     expect(host.cover).toHaveBeenLastCalledWith(false);
@@ -378,8 +450,8 @@ describe('the doorbell on screen', () => {
     expect(homes.talkAt).toHaveBeenCalledTimes(1);
   });
 
-  it('the friends ring for a party, from chapter 6: at the door, the party’s card; either way they go home', async () => {
-    const { g, ui, party, host, look, inner, answered } = await setup({ talking: false });
+  it('the friends ring for a party, from chapter 6: their text, met at the door without a tap, the party’s card; either way they go home', async () => {
+    const { g, ui, party, look, inner, shown, answered } = await setup({ talking: false });
     // not before a delivery on this visit, and a while into it
     look();
     expect(ui.waiting).toBeNull();
@@ -387,13 +459,17 @@ describe('the doorbell on screen', () => {
     inner.playedS = 200;
     look();
     expect(ui.waiting?.who).toBe('friends');
-    expect(host.toast.mock.calls.at(-1)![0]).toMatch(/^Ding dong! Your friends are at the door of your flat on Lindenstraße/);
+    const ring = shown()[0];
+    expect(ring.dataset.who).toBe('friends');
+    expect(ring.text).toContain('Nicole');
+    expect(ring.text).toContain("Surprise! We're outside your flat on Lindenstraße, for the housewarming.");
     expect((g as unknown as { waiting: { people: unknown[] } | null }).waiting?.people.length).toBe(3);
     // driven home without tapping: the same meeting, in the car stopped on the street by the door
     g.seat(g.place('sedan', -190, 0, 0));
     look();
-    expect((host.show.mock.calls[0][0] as unknown as El).dataset.who).toBe('friends');
-    expect((host.show.mock.calls[0][0] as unknown as El).text).toContain('Nobody got the food');
+    const met = shown().at(-1)!;
+    expect(met.dataset.who).toBe('friends');
+    expect(met.text).toContain('There you are! Nobody got the food for the housewarming.');
     vi.advanceTimersByTime(2500);
     expect(party.offer).toHaveBeenCalled();
     answered()!(false);

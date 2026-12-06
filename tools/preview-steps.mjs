@@ -4,10 +4,11 @@
 //   export default async (page, { size, place, out, note }) => { … }
 //
 // Now: the doorbell (6 December 2026, the owner's design). A building of the player's some way from the start;
-// during a run of three, with a package on board, its tenants ring: the bell pops up and nothing is put down.
-// Tapped: the run and the package go, and the arrow is the door's. Near the door the tenant waits in a green
-// ring; stopped there, their words on their note, then their card. The whole of it, the friends' ring for a
-// party too, is played in tools/doorbell-test.mjs on the stand-in map.
+// during a run of three, with a package on board, its tenants ring: nothing shows while the run is on (the owner,
+// having played it). The run put down for the open jobs: the ding-dong, the bell, and their note with "Go there
+// now" on it. Tapped: the package goes, and the arrow is the door's. Near the door the tenant waits in a green
+// ring; stopped there, their words, then their card. The whole of it, the run finished and its result closed,
+// the friends' ring for a party too, is played in tools/doorbell-test.mjs on the stand-in map.
 
 export default async function steps(page, { size, out, note }) {
   if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
@@ -38,16 +39,24 @@ export default async function steps(page, { size, out, note }) {
   note(`a building of the player's on ${home.street || 'a street with no name'}, ${home.metres} m from the start`);
   await page.waitForFunction(() => window.game.pickups.length >= 1, null, { timeout: 60000 }).catch(() => undefined);
   await page.evaluate(() => window.game.pickups.length && window.game.take(window.game.pickups[0]));
-  // the tenants ring
+  // the tenants ring during the run: nothing shows
   await page.evaluate(() => window.homes.beginDispute(window.homes.homes.homes.at(-1), false));
-  const rang = await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden, null, { timeout: 60000 }).then(() => true, () => false);
-  await page.waitForTimeout(800);
-  const s1 = await page.evaluate(() => ({ run: !window.game.run.over, job: !!window.game.job, line: [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent).join(' | ') }));
-  note(rang ? `the bell rang: run on ${s1.run}, package on board ${s1.job}; "${s1.line}"` : 'the bell did not show');
+  await page.waitForTimeout(5000);
+  const quiet = await page.evaluate(() => document.querySelector('#btn-bell').hidden);
+  note(quiet ? 'during the run: no bell' : 'during the run: the bell showed (it should wait)');
+  await shot('doorbell-quiet-in-run');
+  // the run put down for the open jobs, the package kept: the bell rings
+  await page.evaluate(() => {
+    window.game.run.over = true;
+  });
+  const rang = await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden && document.querySelector('#toasts .bell-go'), null, { timeout: 60000 }).then(() => true, () => false);
+  await page.waitForTimeout(1500);
+  const s1 = await page.evaluate(() => ({ job: !!window.game.job, line: [...document.querySelectorAll('#toasts > *')].map((t) => t.innerText.replace(/\n+/g, ' / ')).join(' | ') }));
+  note(rang ? `the bell rang: package on board ${s1.job}; "${s1.line}"` : 'the bell did not show');
   await shot('doorbell-rings');
   if (!rang) return;
-  // tapped
-  await page.locator('#btn-bell').click();
+  // tapped, on their note
+  await page.locator('#toasts .bell-go').click();
   await page.waitForTimeout(1500);
   const s2 = await page.evaluate(() => ({ run: !window.game.run.over, job: !!window.game.job, target: window.game.hud().target?.kind, line: document.querySelector('#job').innerText }));
   note(`tapped: run on ${s2.run}, package on board ${s2.job}, the arrow's goal ${s2.target}; the line "${s2.line}"`);

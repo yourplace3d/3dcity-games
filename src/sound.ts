@@ -433,10 +433,12 @@ export class Sound {
         this.burst(0.07, 0.2, 700);
         break;
       case 'bell':
-        // a doorbell: ding, dong, each a bell's tone (a note and its bright overtone, dying away)
-        for (const [hz, at] of [[659, 0], [523, 0.42]]) {
-          this.note(hz, at, 1.3, 0.16, 'sine');
-          this.note(hz * 2.76, at, 0.5, 0.035, 'sine');
+        // a doorbell: ding-dong, twice, each a bell's tone (a note, its octave and a bright overtone, dying
+        // away), louder than the other notes: it must carry over the car radio, which cannot be turned down
+        for (const [hz, at] of [[659, 0], [523, 0.45], [659, 1.25], [523, 1.7]]) {
+          this.note(hz, at, 1.2, 0.3, 'triangle');
+          this.note(hz * 2, at, 0.8, 0.09, 'sine');
+          this.note(hz * 2.76, at, 0.4, 0.05, 'sine');
         }
         break;
       case 'subway':

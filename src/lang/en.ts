@@ -895,20 +895,22 @@ export const en = {
   // ---------------------------------------------------------------- the doorbell (doorbellUi.ts)
   bellLabel: 'Doorbell: someone is at your door',
   bellTitle: 'Someone rang at your door: go there now (T)',
-  /** the tenants of a dispute ring: where (`homeRef`, in the case asked), the rent that waits, and how to go */
-  bellTenants: (at: (c: Case) => string, rent: string, touch: boolean) =>
-    `Ding dong! Your tenants at ${at('dat')} have stopped paying and want to talk: its rent of ${rent} a day waits there until it is settled. ${touch ? 'Tap the bell' : 'Click the bell, or press T,'} to go there now, or drive there when you are done.`,
-  bellFriends: (at: (c: Case) => string, touch: boolean) =>
-    `Ding dong! Your friends are at the door of ${at('gen')}. ${touch ? 'Tap the bell' : 'Click the bell, or press T,'} to go there now, or drive there when you are done.`,
-  /** the bell rings again on a later visit: they still wait */
-  bellAgain: (friends: boolean, at: (c: Case) => string) => `${friends ? 'Your friends are' : 'Your tenants are'} still waiting at the door of ${at('gen')}.`,
+  /** the friends' text as the bell rings (`homeRef`, in the case asked); `first`: no party thrown yet, the story's housewarming */
+  friendsRing: (at: (c: Case) => string, first: boolean) => (first ? `Surprise! We're outside ${at('nom')}, for the housewarming.` : `Ding dong! We're outside ${at('nom')}.`),
+  /** said again as the bell rings on a later visit */
+  bellStill: (friends: boolean) => (friends ? "We're still waiting at your door!" : "We're still waiting to talk to you."),
+  bellRent: (rent: string) => `Their rent of ${rent} a day waits until it is settled.`,
+  bellGoBtn: 'Go there now',
+  bellOr: 'or drive there when you are done',
   bellGo: (at: (c: Case) => string) => `To ${at('acc')}: everything else is put down, and the arrow shows the way to the door.`,
   bellGemFirst: 'First bring the car you won home to your garage. Then the door.',
   /** the line over the game on the way to the door */
   bellLine: (friends: boolean, far: string) => `${friends ? 'Your friends' : 'Your tenants'} at the door${far}`,
   bellWalk: 'Get out and walk to the door: they are waiting there.',
   /** the friends at the door; `first`: no party thrown yet, the story's housewarming */
-  friendsAtDoor: (first: boolean) => (first ? "Surprise! We're here for your housewarming. Nobody got the food." : "We're at your door. Nobody got the food!"),
+  friendsAtDoor: (first: boolean) => (first ? 'There you are! Nobody got the food for the housewarming.' : 'There you are! Nobody got the food.'),
+  /** a dispute's tenants at their door; `two`: two of them */
+  tenantsMeet: (two: boolean) => (two ? 'Thanks for coming. We need to talk.' : 'Thanks for coming. I need to talk to you.'),
 
   // ---------------------------------------------------------------- the garage (garageUi.ts)
   garage: 'Garage',

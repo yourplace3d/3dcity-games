@@ -51,9 +51,14 @@ export interface DoorbellHost {
   runOver: () => void;
   /** something kept changed (for saving online) */
   save: () => void;
+  /** the note on the open jobs after a run is put away: the bell's way is the next step, not the stations' */
+  asideOff?: () => void;
 }
 
 const keyOf = (r: Ring) => `${r.who}|${r.home}|${r.day}`;
+/** the bell, as drawn on its button in `index.html` */
+const BELL_D = 'M12 2.4c.8 0 1.45.65 1.45 1.45v.62a6.3 6.3 0 0 1 4.85 6.13v3.9l1.95 2.45v1.05H3.75V17l1.95-2.45v-3.9a6.3 6.3 0 0 1 4.85-6.13v-.62c0-.8.65-1.45 1.45-1.45z';
+const CLAPPER_D = 'M9.55 19.25h4.9a2.45 2.45 0 0 1-4.9 0z';
 
 /**
  * Trying the doorbell without waiting for it: `?try=bell` (the friends, for a party) or `?try=tenants` (a dispute
@@ -217,7 +222,9 @@ export class DoorbellUi {
     const { game } = this.host;
     const homes = this.host.homes();
     if (!homes || !game.world || this.meeting) return;
-    if (this.host.quiet()) {
+    // no ring while a city is guessed, and none during a run of three (the owner, 6 December 2026, having played
+    // it: the friends rang during a run's last delivery). The bell rings once the run's result has been seen
+    if (this.host.quiet() || !game.run.over) {
       this.away();
       return;
     }
@@ -259,6 +266,7 @@ export class DoorbellUi {
       this.away();
       return;
     }
+
     // they stand at the door, in a ring: green for the tenants, pink for a party
     if (r.door) game.waitAt(at, this.looks(r, h), r.who === 'friends' ? RING.party : RING.home);
     else game.waitAt(null);
@@ -301,7 +309,19 @@ export class DoorbellUi {
     }
   }
 
-  /** No bell here now (another town, no ring, a city guessed): the people at the door and the arrow go too. */
+  /** Whether someone waits at a door in this town, and the bell shows or rings next: the run's end then says nothing of the open jobs. */
+  waitsHere(): boolean {
+    const { game } = this.host;
+    const r = this.bell.ring;
+    const h = r && this.host.homes()?.homeByKey(r.home);
+    if (!r || !h || !game.world || this.host.quiet() || !rings(r, dayOf(Date.now()))) return false;
+    const at = this.spot(r, h);
+    const [x, y] = game.world.proj.toLocal(at.lon, at.lat);
+    const [px, py] = game.pos();
+    return Math.hypot(x - px, y - py) <= TOWN_M;
+  }
+
+  /** No bell here now (another town, no ring, a city guessed, a run on): the people at the door and the arrow go too. */
   private away(): void {
     const { game } = this.host;
     this.hideBell();
@@ -351,7 +371,10 @@ export class DoorbellUi {
 
   // ------------------------------------------------------------ the bell
 
-  /** It rings: the chime, the bell popping up, and a line saying who is at which door. */
+  /**
+   * It rings: the chime, the bell popping up, and the callers' own words on their own paper (the owner: "The
+   * text was not written in the notepad style"), with the way there on it as a button, beside the bell.
+   */
   private chime(r: Ring, h: Home): void {
     this.host.game.onSound('bell');
     const b = this.btn;
@@ -360,13 +383,47 @@ export class DoorbellUi {
       void b.offsetWidth;
       b.classList.add('ring');
     }
-    const touch = document.body.classList.contains('touch');
-    const friends = r.who === 'friends';
-    let text: string;
-    if (!this.fresh.has(keyOf(r))) text = T.bellAgain(friends, this.at(h));
-    else if (friends) text = T.bellFriends(this.at(h), touch);
-    else text = T.bellTenants(this.at(h), money(this.host.homes()?.dayRent(h) ?? 0), touch);
-    this.host.toast(text, 'info', RANG_MS);
+    // the open jobs' note after a run would speak of another mission
+    this.host.asideOff?.();
+    this.host.show(this.paper(r, h), RANG_MS);
+  }
+
+  /** The callers' message as the bell rings: the friends' text, the tenants' note; then the button to go there now. */
+  private paper(r: Ring, h: Home): HTMLElement {
+    const homes = this.host.homes();
+    const fresh = this.fresh.has(keyOf(r));
+    let el: HTMLElement;
+    if (r.who === 'friends') {
+      const from = this.host.story()?.friendFrom() || T.yourFriends;
+      el = messageEl('friends', from, fresh ? T.friendsRing(this.at(h), !this.host.party()?.thrown()) : T.bellStill(true));
+    } else {
+      const t = homes?.tenantsAtDoor(h);
+      el = messageEl('tenants', t?.from ?? T.yourTenants, fresh ? (t?.text ?? T.bellStill(false)) : T.bellStill(false));
+      // what it costs meanwhile, in the game's voice
+      const rent = document.createElement('small');
+      rent.className = 'bell-note';
+      rent.textContent = T.bellRent(money(homes?.dayRent(h) ?? 0));
+      el.append(rent);
+    }
+    const row = document.createElement('div');
+    row.className = 'bell-row';
+    const go = document.createElement('button');
+    go.className = 'bell-go';
+    go.type = 'button';
+    go.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BELL_D}"/><path d="${CLAPPER_D}"/></svg>`;
+    go.append(T.bellGoBtn);
+    go.title = T.bellTitle;
+    go.addEventListener('click', (e) => {
+      e.stopPropagation();
+      go.blur();
+      this.tap();
+      el.remove();
+    });
+    const or = document.createElement('small');
+    or.textContent = T.bellOr;
+    row.append(go, or);
+    el.append(row);
+    return el;
   }
 
   private showBell(d: number, answered: boolean): void {
@@ -405,6 +462,7 @@ export class DoorbellUi {
       this.host.runOver();
       this.set({ ...this.bell, ring: { ...r, answered: true } });
     }
+    this.host.asideOff?.();
     this.host.toast(T.bellGo(this.at(h)), 'info', 6000);
     this.lookT = 0;
   }
@@ -426,7 +484,7 @@ export class DoorbellUi {
     if (r.who === 'tenants') {
       const t = homes.tenantsAtDoor(h);
       if (!t) return;
-      el = messageEl('tenants', t.from, t.text);
+      el = messageEl('tenants', t.from, T.tenantsMeet(t.two));
       voice = t.mood === 'tight' ? 'mumbleSad' : 'mumbleAngry';
     } else {
       const from = this.host.story()?.friendFrom() || T.yourFriends;

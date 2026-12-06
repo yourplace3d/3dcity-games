@@ -512,6 +512,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => storyQuiet() || step >= 0,
         runOver,
         save: () => save(),
+        // the note on the open jobs after a run speaks of another mission than the bell's
+        asideOff: () => openJobs(false),
       });
       (window as unknown as { doorbell: DoorbellUi }).doorbell = doorbell;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
@@ -1287,7 +1289,8 @@ function closeBoard(): void {
   game?.comeDown();
   // from a run's result on into the open jobs: say where they are
   // (not while the story goes on: its next step leads, and the stations wait until later)
-  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary')) openJobs(true);
+  // (nor while someone waits at a door here: the doorbell rings now, and its way is the next step)
+  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary') && !doorbell?.waitsHere()) openJobs(true);
   $('result').hidden = true;
   fresh = null;
   setScreen(document.body.dataset.screen === 'play' ? 'play' : 'start');

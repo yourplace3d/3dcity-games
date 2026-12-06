@@ -181,7 +181,9 @@ await page.evaluate(() => {
 await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden && doorbell.waiting?.who === 'friends', null, { timeout: 30000 });
 await page.waitForTimeout(700);
 console.log('friends rang:', await lines());
-await byDoor(35);
+// out of the car again, on foot near the door: the friends wait there in a pink ring
+await page.evaluate(() => game.action());
+await nearDoor(12);
 await page.waitForFunction(() => game.waiting?.people.length === 3, null, { timeout: 30000 }).catch(() => undefined);
 await settled();
 await page.waitForTimeout(1500);
@@ -190,7 +192,8 @@ console.log('friends at the door:', JSON.stringify(friends));
 assert.equal(friends.people, 3);
 assert.ok(friends.visible && Math.abs(friends.x) < 1 && Math.abs(friends.y) < 1, 'the friends at the door are in the picture');
 await shot('6-friends-at-the-door');
-// met there without tapping, stopped in the car on the street by the door
+// met there without tapping: back in the car, stopped on the street by the door
+await page.evaluate(() => game.seat(window.carLeft));
 await byDoor(0);
 await page.waitForFunction(() => document.querySelector('.msg[data-who="friends"]'), null, { timeout: 20000 });
 await page.waitForTimeout(400);

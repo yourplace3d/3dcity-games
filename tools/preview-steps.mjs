@@ -14,14 +14,16 @@
 // their place says, each frame).
 
 export default async function steps(page, { size, out, note }) {
-  const touch = await page.evaluate(() => document.body.classList.contains('touch'));
-  // a tap on a touch screen: a click would turn the game to its mouse-and-keys layout
+  // pressed from inside the page, as the check presses the menu: no wait for the button to hold still (a tap
+  // waited out its 30 s on GitHub), and no pointer, which would turn a touch screen's layout to mouse and keys
   const press = async (sel) => {
-    const l = page.locator(sel);
-    if (await l.isVisible()) {
-      await (touch ? l.tap() : l.click());
-      await page.waitForTimeout(500);
-    }
+    const pressed = await page.evaluate((sel) => {
+      const b = document.querySelector(sel);
+      if (!b || b.hidden || !b.getClientRects().length || b.closest('[hidden]')) return false;
+      b.click();
+      return true;
+    }, sel);
+    if (pressed) await page.waitForTimeout(500);
   };
   await press('#coach-skip');
   for (const scene of ['top-ring', 'top-edge']) {

@@ -258,14 +258,16 @@ buildings, red made stronger to see it).
 
 **Checked** (6 December, with the 21 files of step 3):
 
-- `npm test`: 599 tests, 14 of them new (`tests/roofSquares.test.ts`): a file read as the tool wrote it, and
+- `npm test`: 600 tests, 15 of them new (`tests/roofSquares.test.ts`): a file read as the tool wrote it, and
   anything else refused (a page, a file cut short, another version); a spot answered from the file that holds
   its square of about 200 m, also across a one-degree edge; the one-degree squares around a square of the
   game, also at the date line; red-brown in about the share the satellite saw, the same from every square,
   nothing changed without an estimate, a recorded colour kept, tall and large buildings left alone, flat
-  roofs where roofs are not tiled; a file asked for once a visit by its checksum, a failure kept, none
-  without a list, with a page in its place or with `?try=noroofsquares`. `npx tsc --noEmit` and
-  `npm run build` pass.
+  roofs where roofs are not tiled; a file asked for once a visit by its checksum, a failure kept, the list
+  read also from a server that sends it as bytes (as the trailer kit's does), none without a list, with a
+  page in its place or with `?try=noroofsquares`. `npx tsc --noEmit` and `npm run build` pass.
+- **With the trailer kit's server** (its own content types, `.json` and `.bin` as `application/octet-stream`):
+  Rostock's old town gets the same 1,332 roofs from the satellite as on the dev server.
 - **The next square** (`tools/square-change-test.mjs`: a square of the game against the squares east and
   north of it): no whole building changes colour, with the files as without.
 

@@ -18,7 +18,8 @@ lives.
   square's share (the game's tiled red, its hue moved a little towards the satellite's) and otherwise a grey
   as light as the satellite's. Shape as before: pitched only where roofs are tiled, flat elsewhere; walls and
   large buildings as before. `?try=noroofsquares` turns it off. Credit added to the credits line (en, de,
-  `index.html`). 14 new tests; no whole building changes colour at a change of square.
+  `index.html`). 15 new tests; no whole building changes colour at a change of square. Works with the
+  trailer kit's server too (it sends the list as bytes, not as JSON: fixed in `ecdbf4e`).
 - **Step 3, the files:** the 20 wished squares and Rostock's are in `public/roofs/` (8.1 MB, made in 34
   minutes). Before and after: `docs/roof-squares-before-after.jpg` (Blasewitz a third red instead of all red,
   Lübeck still mostly red, Ealing's streets of red tile and grey slate, Queens, San Francisco and Tokyo grey

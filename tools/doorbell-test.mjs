@@ -271,10 +271,12 @@ await page.waitForTimeout(1500);
 console.log('the friends rang:', await lines());
 await shot('8-friends-ring');
 await press('#btn-bell');
-await page.waitForFunction(() => document.querySelector('#job').dataset.kind === 'bell', null, { timeout: 30000 });
+// the line at the top shown again, for them (it keeps the tenants' words while hidden: wait for it to be painted)
+await page.waitForFunction(() => !document.querySelector('#job').hidden && document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 30000 });
 const friendsTapped = await page.evaluate(() => ({ target: game.hud().target?.kind, line: document.querySelector('#job').innerText }));
 console.log('the bell tapped:', JSON.stringify(friendsTapped));
 assert.equal(friendsTapped.target, 'bell');
+assert.match(friendsTapped.line, lang === 'de' ? /Deine Freunde an der Tür/ : /Your friends at the door/);
 // stopped in the car on the street by the door: their words, then the party's card
 await byDoor(0);
 await page.waitForFunction(() => document.querySelector('#toasts .msg[data-who="friends"]')?.innerText.match(/There you are|Da bist du ja/), null, { timeout: 20000 });

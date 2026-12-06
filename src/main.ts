@@ -2075,9 +2075,9 @@ function drawEstate(): void {
       // a task open at this home that leads elsewhere (the tenants' part from a station): that way
       if (story?.homeTask(h)) return;
       // the big map, with the home blinking; the arrow points the way once it is closed, a run put down for it
-      if (homes?.isHere(h)) leaveRun();
       const at = homes?.spotOf(h);
       if (!homes?.showWay(h) || !at) return;
+      leaveRun();
       bigmap.spot = at;
       showMap(true);
     },

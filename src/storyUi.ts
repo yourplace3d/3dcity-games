@@ -1014,8 +1014,10 @@ export class StoryUi {
     const homes = this.host.homes();
     const close = (run: () => boolean, ok: string) => () => {
       this.host.closeMenu();
-      this.host.leaveRun?.();
-      this.host.show(messageEl('game', '', run() ? ok : T.noStation), 4500);
+      const found = run();
+      // the way found: a run of three that is on is put down for it (one mission at a time)
+      if (found) this.host.leaveRun?.();
+      this.host.show(messageEl('game', '', found ? ok : T.noStation), 4500);
     };
     if (m.who === 'tenants') {
       const d = homes?.dispute();
@@ -1048,9 +1050,10 @@ export class StoryUi {
     if (!d || !theirs || d.stage === 'talk' || d.stage === 'moving') return false;
     const kinds = (kindsFor(d.stage) ?? STATION_JOBS).filter((k): k is Exclude<JobKind, 'plain'> => k !== 'plain');
     this.host.closeMenu();
-    this.host.leaveRun?.();
     this.followTenants(d.home);
-    this.host.show(messageEl('game', '', this.toStation(kinds) ? T.wayStation : T.noStation), 4500);
+    const found = this.toStation(kinds);
+    if (found) this.host.leaveRun?.();
+    this.host.show(messageEl('game', '', found ? T.wayStation : T.noStation), 4500);
     return true;
   }
 

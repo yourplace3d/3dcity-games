@@ -1,0 +1,174 @@
+/*
+ * Buttons: the "road kit" (the owner, 6 December 2026: "it looks pretty generic so far").
+ *
+ * Every button is a solid key, like the brake pedal the game already had: a dark outline round it, a
+ * lip of a darker shade under it, a light edge along its top, bold rounded type. Pressed, it sinks
+ * onto its lip. One bright colour says what a button is for:
+ *   yellow  go on: the main step on a card, back to the game, get in or out
+ *   green   money and homes: buy, collect, look after
+ *   pink    parties
+ *   orange  the depot's orders
+ *   red     the brake
+ *   asphalt everything else, the dark grey of the road
+ * Something chosen (a way to play, a tab, a language) is an asphalt key pressed in, with a yellow
+ * outline and a yellow line under it, like the edge of a road.
+ *
+ * Loaded after styles.css: its rules win where both style the same button. The press uses the
+ * `translate` property, not `transform`, so it adds to a button's own placing and animations.
+ */
+
+:root {
+  --kit-edge: #0d0f12;
+  --kit-asphalt: #3b414b;
+  --kit-asphalt-lip: #1c1f25;
+  --kit-yellow: #ffd400;
+  --kit-yellow-lip: #a88a00;
+  --kit-green: #5fd38a;
+  --kit-green-lip: #2a8650;
+  --kit-pink: #e2559a;
+  --kit-pink-lip: #8c2457;
+  --kit-orange: #ff8a1f;
+  --kit-orange-lip: #a5520a;
+  --kit-dark-ink: #17191d;
+}
+
+/* ------------------------------------------------------------------ every key */
+
+/*
+ * One look for all, set by a few variables, so that a colour or a state is changed by setting them and
+ * never has to outweigh the look itself: --f the face, --l the lip, --i the ink, --e the outline,
+ * --lip how deep the lip is, --sink how far the key has gone down, --ts the shadow under the words.
+ */
+html .card button:not(#btn-modes):not(.swatch),
+html #bigmap-buttons button,
+html #bigmap-go button,
+html #forsale button:not(.swatch),
+html #openjobs button,
+html #maker a.button,
+html #hud button.panel,
+html #radio-bar button {
+  background: var(--g, linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 60%)), var(--f, var(--kit-asphalt));
+  color: var(--i, var(--ink));
+  border: 2px solid var(--e, var(--kit-edge));
+  border-radius: 14px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, var(--hi, 0.2)), 0 var(--lip, 4px) 0 var(--l, var(--kit-asphalt-lip)), 0 calc(var(--lip, 4px) + 2px) 12px var(--drop, rgba(0, 0, 0, 0.35));
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: var(--ts, 0 1px 0 rgba(0, 0, 0, 0.35));
+  translate: 0 var(--sink, 0px);
+  transition: translate 0.06s, box-shadow 0.06s, filter 0.12s;
+  -webkit-tap-highlight-color: transparent;
+}
+html .card button:not(#btn-modes):not(.swatch):active,
+html #bigmap-buttons button:active,
+html #bigmap-go button:active,
+html #forsale button:not(.swatch):active,
+html #openjobs button:active,
+html #maker a.button:active,
+html #hud button.panel:active,
+html #radio-bar button:active { --lip: 1px; --sink: 3px; }
+@media (hover: hover) {
+  html .card button:not(#btn-modes):not(.swatch):hover:not(:disabled),
+  html #bigmap-buttons button:hover,
+  html #bigmap-go button:hover,
+  html #forsale button:not(.swatch):hover:not(:disabled),
+  html #openjobs button:hover,
+  html #hud button.panel:hover { filter: brightness(1.08); }
+}
+html .card button:disabled,
+html #forsale button:disabled { opacity: 0.45; --lip: 1px; --sink: 3px; }
+
+/* ------------------------------------------------------------------ colours by what a key is for */
+
+/* yellow: go on */
+html .card button.primary,
+html #bigmap-buttons #btn-map-close,
+html #bigmap-go button.bell,
+html #openjobs button,
+html #hud #btn-menu { --f: var(--kit-yellow); --l: var(--kit-yellow-lip); --i: var(--kit-dark-ink); --ts: none; --hi: 0.45; }
+html #bigmap-go button.bell small { color: #3a3300; }
+
+/* green: money and homes. A panel beside a building leads with a green key; the one after it (not now,
+   leave it) is asphalt, unless it is for something of its own */
+html #result-home button.buy,
+html #forsale button { --f: var(--kit-green); --l: var(--kit-green-lip); --i: var(--kit-dark-ink); --ts: none; --hi: 0.4; }
+html #forsale button + button { --f: var(--kit-asphalt); --l: var(--kit-asphalt-lip); --i: var(--ink); --ts: 0 1px 0 rgba(0, 0, 0, 0.35); --hi: 0.2; }
+html #forsale button.care { --f: var(--kit-green); --l: var(--kit-green-lip); --i: var(--kit-dark-ink); --ts: none; --hi: 0.4; }
+
+/* pink: parties */
+html #forsale button.party,
+html .card button.party { --f: var(--kit-pink); --l: var(--kit-pink-lip); --i: #fff; --hi: 0.35; }
+
+/* the panel's own asphalt keys, and the depot's orange order */
+html #forsale .kept.sale button,
+html #forsale button.staff.route,
+html #forsale button.depot.off { --f: var(--kit-asphalt); --l: var(--kit-asphalt-lip); --i: var(--ink); --ts: 0 1px 0 rgba(0, 0, 0, 0.35); --hi: 0.2; }
+html #forsale button.depot.order { --f: var(--kit-orange); --l: var(--kit-orange-lip); --i: var(--kit-dark-ink); --ts: none; --hi: 0.4; }
+
+/* ------------------------------------------------------------------ chosen: pressed in, a yellow road edge */
+
+html #modes button[aria-pressed='true'],
+html #lang button[aria-pressed='true'],
+html #bigmap-buttons #btn-line[aria-pressed='true'],
+html #bigmap-go button.picked,
+html #guess-options button.right { --f: #2d2b1f; --l: var(--kit-yellow); --i: var(--kit-yellow); --e: var(--kit-yellow); --lip: 2px; --sink: 2px; --hi: 0.08; }
+html #modes button[aria-pressed='true'] span { color: #d9d2a8; }
+
+/* the ways to play: big keys with a title and a line under it */
+html #modes button { border-radius: 16px; padding: 12px 14px 13px; }
+html #modes button span { font-weight: 500; text-shadow: none; }
+
+/* the cities: round-ended keys; on a first visit the first city is the one big yellow key */
+html .card .places button:not(.primary) { border-radius: 999px; padding: 8px 15px 9px; }
+html .card .places button.primary { border-radius: 16px; padding: 13px 18px 14px; font-size: 18px; }
+html .card .places { gap: 10px 8px; }
+
+/* the menu's tabs: flat words in a dark trough; the open one is a key standing up out of it */
+html #pause .menu-head .tabs { background: #14161a; border: 2px solid var(--kit-edge); padding: 5px 5px 8px; gap: 5px; }
+html #pause .menu-head .tabs button { font-weight: 700; letter-spacing: 0; --g: linear-gradient(transparent, transparent); --f: transparent; --e: transparent; --i: var(--dim); --ts: none; --hi: 0; --lip: 0px; --drop: transparent; }
+html #pause .menu-head .tabs button[aria-selected='true'] { --g: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 60%); --f: var(--kit-asphalt); --e: var(--kit-edge); --l: var(--kit-yellow); --i: var(--ink); --hi: 0.2; --lip: 3px; --drop: rgba(0, 0, 0, 0.3); }
+
+@media (max-width: 480px) {
+  html #pause .menu-head .tabs { padding: 3px 3px 6px; gap: 2px; }
+  html #pause .menu-head .tabs button { font-weight: 600; }
+}
+
+/* where am I: a wrong name, crossed out and down */
+html #guess-options button.wrong { opacity: 0.45; --e: var(--red); --lip: 0px; --sink: 3px; }
+
+/* a garage's paint pots: round, with the outline */
+html #forsale .paints button.swatch { border: 2px solid var(--kit-edge); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 rgba(0, 0, 0, 0.45); }
+html #forsale .paints button.swatch.on { border-color: var(--kit-yellow); box-shadow: 0 0 0 2px var(--kit-yellow), 0 3px 0 rgba(0, 0, 0, 0.45); }
+
+/* ------------------------------------------------------------------ the keys over the game */
+
+/* the menu, sound, homes and radio keys top right: square keycaps; the menu key is the yellow one */
+html #hud button.panel { backdrop-filter: none; }
+html #hud #btn-sound.off { --i: var(--dim); }
+html #hud #btn-radio.on { --i: var(--kit-yellow); --e: var(--kit-yellow); }
+html #hud #btn-guess { --e: var(--kit-yellow); }
+/* the doorbell: the green of homes under it; waiting, a glow round it that keeps the lip */
+html #hud #btn-bell { --f: #24382c; --l: var(--ring-home); animation-name: kit-bell-wait; }
+html #hud #btn-bell.on { --f: #3a3520; --e: var(--kit-yellow); --l: var(--kit-yellow); animation: none; }
+@keyframes kit-bell-wait {
+  0%, 100% { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 4px 0 var(--ring-home), 0 6px 12px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 4px 0 var(--ring-home), 0 0 0 8px rgba(95, 208, 138, 0.35), 0 6px 12px rgba(0, 0, 0, 0.35); }
+}
+
+/* get in, get out, and the other things to do: a big yellow key under the red pedal */
+#touch #btn-action {
+  border: 2px solid var(--kit-edge);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 55%), var(--kit-yellow);
+  color: var(--kit-dark-ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 5px 0 var(--kit-yellow-lip), 0 8px 18px rgba(0, 0, 0, 0.4);
+  backdrop-filter: none;
+  font-weight: 800;
+  translate: 0 0;
+}
+#touch #btn-action svg { stroke: var(--kit-dark-ink); }
+#touch #btn-action .knob { fill: var(--kit-dark-ink); }
+#touch #btn-action:active { background: var(--kit-yellow); translate: 0 4px; transform: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 1px 0 var(--kit-yellow-lip), 0 3px 8px rgba(0, 0, 0, 0.4); }
+@keyframes act-pulse { 50% { transform: scale(1.08); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 5px 0 var(--kit-yellow-lip), 0 0 0 9px rgba(255, 212, 0, 0.4), 0 8px 18px rgba(0, 0, 0, 0.4); } }
+/* the brake keeps its look, with the same outline as every other key */
+#touch #btn-brake { border: 2px solid var(--kit-edge); }

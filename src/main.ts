@@ -16,6 +16,7 @@ import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
+import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
@@ -64,6 +65,8 @@ const SAVE = 'drive-it-3d';
 
 const canvas = $<HTMLCanvasElement>('scene');
 const status = $('status');
+// a game from before the move to mindmacher.com: the start screen says how to bring it over (bringOver.ts)
+const drawBring = wireBring($('bring'), () => ({ homes: loadHomes().homes.length, delivered: load().delivered }), !!BAKED);
 // the legends on the page in the colours of the rings in the game
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
@@ -1487,13 +1490,15 @@ function paint(h: Hud): void {
       arrow.style.setProperty('--ly', '-34px');
       put('arrow-m', '');
     } else {
-      const k = Math.min((w / 2 - margin) / Math.abs(ndcX * w / 2 || 1e-6), (hh / 2 - margin) / Math.abs(ndcY * hh / 2 || 1e-6));
-      let x = w / 2 + (ndcX * w / 2) * k;
-      const y = hh / 2 - (ndcY * hh / 2) * k;
+      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
+      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
+      let x = w / 2 + dx * k;
+      const y = hh / 2 - dy * k;
       // keep clear of the touch buttons in the bottom right corner
       if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
       arrow.style.transform = `translate(${x}px, ${y}px)`;
-      arrow.style.setProperty('--rot', `${(Math.atan2(ndcX * w, ndcY * hh) * 180) / Math.PI}deg`);
+      arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
       arrow.style.setProperty('--ly', y > hh / 2 ? '-30px' : '20px');
       put('arrow-m', fmtM(h.target.metres));
     }
@@ -1939,6 +1944,8 @@ function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
   $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
+  // with a home here there is nothing to bring over any more
+  drawBring();
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */

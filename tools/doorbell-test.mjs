@@ -83,6 +83,8 @@ await shot('1-bell-rings');
 
 // tapped: everything put down, the arrow tied to the door at once
 await page.locator('#btn-bell').click();
+// this browser draws about a frame a second: wait for the screen, not for a time
+await page.waitForFunction(() => document.querySelector('#job').dataset.kind === 'bell' && document.querySelector('#btn-bell').classList.contains('on'), null, { timeout: 30000 }).catch(() => undefined);
 await page.waitForTimeout(600);
 const tapped = await page.evaluate(() => ({ run: !game.run.over, job: !!game.job, bell: game.bell, target: game.hud().target?.kind, line: document.querySelector('#job').innerText, on: document.querySelector('#btn-bell').classList.contains('on'), pickups: game.pickups.length }));
 console.log('tapped:', JSON.stringify(tapped), '\n lines:', await lines());
@@ -104,7 +106,8 @@ await page.evaluate(([dx, dy]) => {
   const [bx, by] = game.world.roads.point(n.line, n.s > 50 ? n.s - 45 : Math.min(len, n.s + 45));
   Object.assign(game.car, { x: bx, y: by, vx: 0, vy: 0 });
 }, door);
-await page.waitForTimeout(400);
+await page.waitForFunction(() => game.waiting?.people.length === 1, null, { timeout: 30000 }).catch(() => undefined);
+await page.waitForTimeout(2500);
 await shot('3-on-the-way');
 const waiting = await page.evaluate(() => ({ people: game.waiting?.people.length, visible: game.waiting?.group.visible }));
 console.log('waiting at the door:', JSON.stringify(waiting));
@@ -127,7 +130,7 @@ console.log('card:', JSON.stringify(card));
 await shot('5-their-card');
 // "Not now": the bell is quiet, they still stand at the door
 await page.locator('#btn-mission-later').click();
-await page.waitForTimeout(800);
+await page.waitForTimeout(3000);
 const later = await page.evaluate(() => ({ hidden: document.querySelector('#btn-bell').hidden, met: doorbell.waiting?.met, people: game.waiting?.people.length }));
 console.log('put off:', JSON.stringify(later));
 assert.ok(later.hidden && later.met, 'put off: the bell is quiet until tomorrow');
@@ -151,7 +154,8 @@ await page.evaluate(([dx, dy]) => {
   const [bx, by] = game.world.roads.point(n.line, n.s > 50 ? n.s - 40 : Math.min(len, n.s + 40));
   Object.assign(game.car, { x: bx, y: by, vx: 0, vy: 0 });
 }, door);
-await page.waitForTimeout(400);
+await page.waitForFunction(() => game.waiting?.people.length === 3, null, { timeout: 30000 }).catch(() => undefined);
+await page.waitForTimeout(2500);
 const friends = await page.evaluate(() => ({ people: game.waiting?.people.length, bell: !document.querySelector('#btn-bell').hidden }));
 console.log('friends at the door:', JSON.stringify(friends));
 assert.equal(friends.people, 3);
@@ -171,7 +175,7 @@ const party = await page.evaluate(() => ({ title: document.querySelector('#missi
 console.log('party card:', JSON.stringify(party));
 await shot('8-party-card');
 await page.locator('#btn-mission-yes').click();
-await page.waitForTimeout(800);
+await page.waitForFunction(() => !!game.party && !game.waiting, null, { timeout: 30000 }).catch(() => undefined);
 const began = await page.evaluate(() => ({ party: !!game.party, ring: doorbell.waiting, people: !!game.waiting }));
 console.log('party began:', JSON.stringify(began));
 assert.ok(began.party && !began.ring && !began.people, 'the party is on and the friends have gone in');

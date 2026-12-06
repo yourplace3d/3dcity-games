@@ -288,6 +288,27 @@ describe('the doorbell on screen', () => {
     expect((g as unknown as { waiting: { people: unknown[] } | null }).waiting?.people.length).toBe(1);
   });
 
+  it('a ring that began now chimes at once; one that waited from before chimes a few seconds into the visit', async () => {
+    const { ui, host, btn, sounds, look, inner } = await setup();
+    // their dispute has just begun, a second into the visit
+    inner.playedS = 1;
+    look();
+    expect(ui.waiting?.who).toBe('tenants');
+    expect(sounds).toEqual(['bell']);
+    expect(btn.hidden).toBe(false);
+    // the page opened again: the same ring waits from before
+    const again = new DoorbellUi(host);
+    const later = again as unknown as { look: () => void; playedS: number };
+    later.playedS = 1;
+    btn.hidden = true;
+    later.look();
+    expect(btn.hidden).toBe(true);
+    later.playedS = 9;
+    later.look();
+    expect(btn.hidden).toBe(false);
+    expect(host.toast.mock.calls.at(-1)![0]).toBe('Your tenants are still waiting at the door of your flat on Lindenstraße.');
+  });
+
   it('tapped: the run is put down and the arrow is tied to the door at once; the line over the game says who waits', async () => {
     const { g, ui, host, btn, look } = await setup();
     g.newRun();

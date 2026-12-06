@@ -229,10 +229,11 @@ export class DoorbellUi {
         this.applied = game.bell;
       }
     }
-    // the chime: at once for a ring that just began, a few seconds into a visit for one that waited
+    // the chime: at once for a ring that just began, a few seconds into a visit for one that waited from before
+    // it (after the place's name has been read)
     const shows = rings(r, today);
     const key = keyOf(r);
-    if (shows && this.rang !== key && this.playedS >= AGAIN_AFTER_S && !this.host.blocked()) {
+    if (shows && this.rang !== key && (this.fresh.has(key) || this.playedS >= AGAIN_AFTER_S) && !this.host.blocked()) {
       this.rang = key;
       this.chime(r, h);
     }

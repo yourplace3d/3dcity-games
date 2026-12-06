@@ -27,6 +27,10 @@ question is why are they there? Necessary?" About 140 grey "another player owns 
   keeps places to 5 decimals, under a metre off); `homes_sync` answers lost homes as `{b, la, lo}`; the new
   `homes_taken_at` gives each claim with its place. `homes_taken` is left as it was for pages opened before.
   At their next visit's sync, owners whose homes shared a number get the missing claims (within the 20 a day).
+  **On the server since 6 December 2026, about 16:10 UTC** (the connector's migration `home_claims_by_position`,
+  on the owner's word). Before it, the live functions were checked to be `home_claims.sql` exactly (the
+  fingerprint of each function's text); after it, each is the one tested locally, and the 73 claims of 11
+  owners are all there.
 - **Game:** `claimsIn` (`src/claims.ts`) puts each claim on its building as `homesIn` does a home; the grey
   sign is made with `World.mark(…, false)`, above the building and not on the maps; `lose` lets go only of the
   home at the lost place; the maps' key has "your home" (the yellow sign).

@@ -128,6 +128,154 @@ where created_at >= …` (counts only, never names or contents). A change is pro
   250 ms `setTimeout`). Answer `home_claim` with "ok" in the page's routes, or a purchase waits for the realtor
   (503 everywhere else). `game.loading` says a square is on its way.
 
+## Roof colours from the satellite, for the places people play: live in five places (7 December 2026)
+
+- **Live since 7 December** (the owner's "deploy to the game", after the test in five places): the roof squares
+  of the Salzburg area, the Dresden area, Berlin, Cologne (its four squares) and Paris, 8 files, 3.8 MB in
+  `public/roofs/`. The other 13 files of step 3 (Rostock, Augsburg's square, the Harz, Hamburg, London, New York,
+  San Francisco, Tokyo, Rio) wait in `tools/roof-squares/waiting/`; `docs/roof-squares.md`, step 3, says how one
+  goes live. `?try=noroofsquares` turns them off in a browser.
+- **The test in five places** (two spots each, 13,379 houses against open aerial photos; all of it in the plan):
+  per square of about 200 m the game's share of red-brown roofs was 56 points off the photo's, now 9; the right
+  kind of roof on 69 % of houses instead of 33 %; grey roofs in the centres mid-grey instead of nearly white.
+  Cost: one file a region, 0.25 to 0.57 MB, once a device; no difference on a fast connection, +1.2 to +2.9 s
+  on the first start on a slow line; memory and frame rate unchanged. Still too red where roofs are brownish
+  or dark (Altenmarkt, Saint-Maur, Salzburg's old town), and Dresden's old town got redder than it is.
+- **Play counts stay out of this repository** (the owner, 7 December: "Take the numbers out if they can be read
+  somewhere else than here"). The repository is public, and so are its pull requests and its jobs' logs: the
+  wishlist is kept as names, and the daily job of step 4 must not print counts either.
+- **The owner's way for the buildings data**, described on 6 December: read the houses' roofs once from a
+  satellite picture, per square of about 200 m, as the game's defaults; and only for places played more than
+  ten times, from a wishlist a job looks at daily. **The plan, the steps and every number: `docs/roof-squares.md`.**
+- **Step 1, the tool** (the owner's "yes, start it"): `tools/roof-squares/bake.mjs` makes a one-degree square's
+  file, `draw.mjs` draws it. New against the trial: the garden in a village house's pixel is taken out instead
+  of the whole pixel left out, so 99 % of Rostock's houses get an estimate instead of 62 %.
+- **Step 2, the game reads them** (the owner's "continue with building"): `src/geo/roofSquares.ts` loads
+  `public/roofs/index.json` and the files a square needs, once a visit, kept on the device like the tiles;
+  `LocalColours.house` gives a house without a recorded colour a red-brown roof with the chance of its
+  square's share (the game's tiled red, its hue moved a little towards the satellite's) and otherwise a grey
+  as light as the satellite's. Shape as before: pitched only where roofs are tiled, flat elsewhere; walls and
+  large buildings as before. `?try=noroofsquares` turns it off. Credit added to the credits line (en, de,
+  `index.html`). 15 new tests; no whole building changes colour at a change of square. Works with the
+  trailer kit's server too (it sends the list as bytes, not as JSON: fixed in `ecdbf4e`).
+- **Step 3, the files:** the 20 wished squares and Rostock's were made in 34 minutes (8.1 MB); eight are
+  live (above). Before and after: `docs/roof-squares-before-after.jpg` (Blasewitz a third red instead of all red,
+  Lübeck still mostly red, Ealing's streets of red tile and grey slate, Queens, San Francisco and Tokyo grey
+  with some red instead of today's colours). **Not yet:** step 4 (the daily job: needs the owner's three
+  settings, listed in the plan).
+- **The review before going live** (the owner's "do a review", then "do the fixing"): flat roofs from the
+  satellite were toned in the wrong colour space, so every dark grey came out one light grey and every red
+  one pale salmon; now toned in sRGB, and Rostock's old town reads as brick again
+  (`docs/roof-squares-review-fix.jpg`). The list of the files is kept on the device for 12 hours and waited
+  for 4 seconds at most, and a hotel's login page never replaces it; a house across the date line finds its
+  file; the trial scripts keep their tiles. One fix was taken back: leaving raised parts out gave a house the
+  game cuts a passage through two roof colours. Details: "The review" in the plan.
+- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries the live files too, 3.8 MB more.
+- **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
+  CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
+  Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo
+  (`docs/roof-squares-rostock.png`).
+- **The first wishlist:** the places played more than ten times, 20 one-degree squares (named in the plan,
+  without their counts).
+- **Also measured on the way:** Overture's release 2026-11-18.0 has 2,544,125,628 buildings, of them 8.1 %
+  with a height, 5.9 % a kind, 2.0 % floors, 0.4 % a roof shape, 0.1 % a roof colour (read from its files'
+  indexes only); a slim file of a square's houses would be 10 to 14 bytes a house.
+
+## Old towns with red roofs, village houses two floors; Overture left out (6 December 2026)
+
+- **Decided by the owner (6 December):** Overture is left out: "leave it out, we do it differently". The owner's
+  own way is now described: see the section above and `docs/roof-squares.md`.
+- **Open, for the owner's word:** (1) a pull request for a preview of `a4551f8` (old towns and village heights);
+  (2) whether village houses' rent doubles with the two floors (now it does) or stays as at 5 m. Nothing of
+  this is merged or live.
+- **Branch `claude/houses-color-shape-square-ccnjms`**, from `main` at `4dd49bb` (#88 live), with `main` merged
+  in on 6 December (#82, #89, #90: their handoff sections follow this one). Commit `a4551f8`: red
+  pitched roofs up to 15 m (old towns: Lübeck's square 1,527 red roofs to 3,346, over its light-red brick, which
+  the owner liked in the Shorts grid), and village houses with nothing recorded around at two floors, 6 to 8.5 m,
+  instead of 5 m (Altenmarkt 428), both only where roofs are tiled and most houses are low (Mexico City, Dresden's
+  centre, Paris unchanged). Their rent counts two floors (`floorsOf`): Margaretenstraße $290 to $580; **the owner
+  is asked whether to keep that**. Also fixed: ties in the neighbour search ordered by each square's last digits,
+  a tower's top counted as a neighbour's height, and the ridge turned on nearly equal rectangles. Pushed; **no
+  pull request, nothing merged or live.**
+- **Old towns' heights**, within 300 m of the middle: Lübeck 12 m (15 m where recorded), Stralsund, Dinkelsbühl,
+  Bamberg 11 m, Meißen 11.4 m, Wernigerode 8.9 m; more than half guessed from neighbours (not Bamberg). A height
+  from floors is about 3.66 m a floor without the roof (values 4, 7, 11, 15, 18); a measured height includes it.
+
+### The Overture test (`tools/overture-test/`)
+
+Overture's buildings (release 2026-11-18.0) against our tiles, for the same 1.5 km squares:
+
+| place | our map | Overture | added by machine detection | kind | height | floors | roof shape |
+|---|---|---|---|---|---|---|---|
+| Altenmarkt | 864 | 949 | 102 (Microsoft) | 15 % | 36 % (Microsoft's estimates; ours 2 %) | 2 % | 2 % |
+| Dresden-Blasewitz | 1,804 | 2,289 | 573 (Esri 513) | 89 % | 55 % | 54 % | 53 % |
+| Queens | 8,339 | 8,324 | 29 | 14 % | 100 % | 0 | 0 |
+| São Paulo | 6,265 | 6,646 | 449 (Google) | 2 % | 88 % | 1 % | 0 |
+| Tokyo | 8,715 | 8,857 | 471 | 43 % | 49 % | 42 % | 0 |
+| Mexico City (Coyoacán) | 432 | 5,478 | 5,055 (Microsoft, Google) | 2 % | 0 | 0 | 0 |
+
+- **Roofs:** shape or colour only where OpenStreetMap is richly tagged (Blasewitz); elsewhere none. Kind of
+  building good only in Blasewitz and Tokyo. So rules stay needed everywhere.
+- **What it would add:** buildings where nobody mapped (Mexico City twelve times as many; the machine-detected
+  ones have no kind and no height), and Microsoft's estimated heights on mapped buildings (Altenmarkt).
+- **Cost:** Overture's hosted tiles (`overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles`,
+  181 GB, readable from a page: CORS open) are 5 to 11 times our whole map's tiles for a square (Altenmarkt 853 KB
+  against 123 KB, Tokyo 18.6 MB against 1.7 MB), and Overture calls them for inspection, not production. Used
+  for real, it means slim tiles of our own (outline, kind, height) hosted beside the game, the same hosting
+  question as the trees' land cover.
+- **Licences:** OpenStreetMap, Microsoft and Google parts ODbL 1.0 (as now, with credit), Esri and the Japanese
+  dataset CC BY 4.0.
+- **Recommended:** no switch. Later, if wanted, two targeted uses: the machine-detected buildings for cities our
+  map leaves empty (Mexico City), and Microsoft's heights for villages, both as baked tiles of our own.
+  **The owner left Overture out** (see above); the tools stay for the record.
+
+## Roofs by region: what the data can tell, researched (5 December 2026, evening)
+
+- **Live:** #88 (village roofs, big map zoom in and out) merged and deployed on the owner's word, 5 December
+  20:05 UTC (`Deploy the game`, run 47563209706). The live page loads `assets/index-B_lkeMiR.js`, the same as a
+  build of `main` at `4dd49bb`. The deploy also carried #87 (one owner per home), merged by the owner at 20:03;
+  its server part has been on Supabase since 19:59 UTC.
+- **The owner's worry:** one-storey buildings differ enormously between countries and continents (Brazil,
+  Queens); a red roof on every small building, bridges and sheds among them, would be unwanted design. Asked
+  for research on what can be done. **Nothing was built since: the owner's choice of the next step is open.**
+
+### What was found
+
+- **Today's rule only touches Europe** (not Britain and Ireland), in places of low houses; Brazil, Queens and
+  everywhere else keep their guessed colours.
+- **Misfits in Europe, measured** (`tools/roof-misfits.mjs`): of the red-roofed houses, probably no plain house
+  were 6 % in Altenmarkt an der Alz (49 of 768), 12 % in Dresden-Blasewitz (99 of 858), 6 % in Bad Tölz (81 of
+  1,271): in industrial, commercial, school, kindergarten or hospital land 13 to 31, long and thin like a row of
+  garages (smallest rectangle over 3:1) 20 to 51, with a shop or service inside 18 to 47 (a village shop is often
+  in a house, so not all wrong). Raised parts (bridges): none. The tool centres its square on the point given,
+  not on the game's grid, so its counts differ from the game's (545 in Altenmarkt).
+- **What our tiles say about a building** (OpenFreeMap, OpenMapTiles schema): only `render_height`,
+  `render_min_height`, `colour` (mostly the walls) and `hide_3d`. No kind (house, garage, shed), nothing of the
+  roof. The `landuse` layer has industrial, commercial, retail, school, hospital, railway, garages and more
+  (residential is thin: one area a tile at most, none in Queens); the `poi` layer has shops and services. The
+  game reads neither for buildings today (`LANDUSE_KIND` keeps only greens).
+- **The world, with sources** (in the chat of 5 December): USA about 80 % of homes asphalt shingle (ARMA, an
+  industry estimate); Brazil (IBGE PNAD 2025) 48.9 % tiles without a slab, 32.7 % tiles over a concrete slab,
+  15.6 % a flat slab alone, the Southeast (São Paulo, Rio) 49.1 % tiles over a slab; red clay against grey
+  fibre-cement not told apart. Queens: no source for flat-roofed rows (the sources found describe gabled ones).
+  Japan: no reliable shares found. So a table by country made by hand would be partly guesswork.
+- **Better data:** Overture Maps buildings carry a kind (`class`: house, detached, terrace, garage, shed,
+  apartments…), `num_floors`, `roof_shape`, `roof_color` where known, also as PMTiles each release; many outside
+  Europe and North America are machine-learned footprints without a kind, coverage for our places unmeasured.
+  Real data for some regions: Bavaria's DOP40 aerial photos and Austria's basemap.at orthophoto (both CC BY 4.0),
+  Germany's states' LoD2 3D buildings with roof types (Bavaria some 10 million buildings; Lower Saxony,
+  Baden-Württemberg too).
+
+### Recommended to the owner (no answer yet)
+
+1. **Small, now:** tighten the European rule with what the tiles have: no red roof in industrial, commercial,
+   retail, school, hospital, railway or garage land, nor on long thin footprints or raised parts. Not to other
+   continents yet.
+2. **A short trial:** Overture buildings for six places (Altenmarkt, Blasewitz, Queens, São Paulo, Tokyo,
+   London): how many come with a kind, floors, roof shape or colour. If enough, decide house or not, pitched or
+   flat, from data, with colours by region only where none is known.
+3. **Later, if wanted:** real aerial photos or LoD2 for chosen regions (a bake beside the game, as for the trees).
+
 ## Windows for everyone; the old towns' red roofs (6 December 2026, night)
 
 From the 3DA Shorts session (session_01SDAhzLoSg65PA6CLdRUJn, in `Adam2kg/3da-trailer-kit`), on the owner's OK.
@@ -294,9 +442,10 @@ says where things stand. Nothing of this session is unmerged but this note.
     carriageway each way, so the way goes on to the next place to turn round first, as the little map draws
     it. A player may find that odd; it is the route.
 - **The owner's r/WebGames post (5 December):** 1.5k views and three comments by about 23:30 UTC.
-  - The counts of 5 December, to 23:35 UTC: 61 new browsers, 40 of them by `link` (the most in a day since
-    the move), 6 return visits. Of 57 tour starts, 51 got into the car and 21 made a first delivery (30
-    November to 4 December: 67 and 34 of 100). One day: read the week before judging.
+  - The counts of 5 December, to 23:35 UTC (in `play_counts`; the numbers stay there and in the owner's
+    dashboard, not in this public repository): the most new browsers in a day since the move, most of them
+    by `link`. More tour starts got into the car than in the week before, and about as many made a first
+    delivery. One day: read the week before judging.
   - RejoyHQ: the objective, and walking through people. Both built and live in #89; the reply is above.
   - 4LostSoulsinaBowl: "Completely unrealistic. I was able to get an apartment in a San Francisco suburb for
     $410." A joke; the owner answered it in their own words. The fact behind it: the worn-down first flat
@@ -375,9 +524,8 @@ says where things stand. Nothing of this session is unmerged but this note.
 
 ## Village roofs and a big map that zooms (5 December 2026)
 
-- **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
-  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below). Not merged, not
-  live: merging and deploying are the owner's word, each.
+- **Pull request #88**, merged and live since 5 December 2026, 20:05 UTC (see the entry above). The owner on the
+  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below).
 
 - **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
   merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two
@@ -509,28 +657,21 @@ says where things stand. Nothing of this session is unmerged but this note.
 
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
-The same session, after the note below. The numbers are the owner's: internal, not for anything public.
+The same session, after the note below. The counts are the owner's and stay out of this public repository:
+read them in Supabase (`play_counts`) or in the owner's dashboard "3DA Play Counts". What they showed:
 
-- **The counts** (`play_counts`, read 4 December, 13:17 UTC, with the queries of the owner's dashboard "3DA
-  Play Counts"; nothing was posted anywhere for about a week):
-
-  | | 21–27 Nov (posts) | 28 Nov–4 Dec (none) |
-  |---|---|---|
-  | New browsers | 673 | 201 |
-  | Return visits | 64 | 48 |
-  | Runs started, finished | 472, 169 | 170, 75 |
-  | Homes bought | 214 | 105 |
-  | Timed visits under a minute | 43 % | 49 % |
-
-  - New browsers follow the posts: 44, 53, 39, 23, 16, 19 a day from 28 November on.
-  - Return visits stay at 5 to 8 a day whatever comes in new, and rent is collected 5 to 7 times a day:
+- **The counts** (read 4 December, 13:17 UTC, with the dashboard's queries; nothing was posted anywhere for
+  about a week), 21–27 November (with posts) against 28 November–4 December (none):
+  - New browsers follow the posts: far fewer in the week without, falling day by day. Runs started and
+    finished, and homes bought, fell with them; a few more timed visits ended in under a minute.
+  - Return visits stay at a handful a day whatever comes in new, and rent is collected about as often:
     **those who come back are nearly all home owners.**
-  - The tour, 30 November to 4 December: of 100 page loads, 67 got into the car and 34 made a first
-    delivery (28 November, before #59: 16 and 6 of 35).
-  - Of the week's 201 new browsers, 69 finished chapter 1, 53 chapter 2, 22 chapter 3. **Chapter 3 is a
-    first flat bought and repaired**, not bought; flats bought are counted per purchase, so how many new
-    players buy a first flat is not known. Since the launch of 3 December (#74): 12, 7 and none, too few
-    to judge.
+  - The tour, 30 November to 4 December: about two in three page loads got into the car and one in three
+    made a first delivery (28 November, before #59: far fewer).
+  - Of the week's new browsers, about a third finished chapter 1, a quarter chapter 2, a tenth chapter 3.
+    **Chapter 3 is a first flat bought and repaired**, not bought; flats bought are counted per purchase, so
+    how many new players buy a first flat is not known. Since the launch of 3 December (#74): too few to
+    judge.
   - Not counted at all: driving levels, garages bought, gems, car jobs.
 - **What bends the picture:**
   - "youtube" as a source cannot be compared across 29 November. Before the move it was everyone who came
@@ -1028,10 +1169,9 @@ both meet.
 - **Live: the first minute for new players** ("Keep part 3 and put it live", 28 November; pull request #47,
   `main` at `ad99dc2`, Pages run 88, 14:47 UTC; the `site` branch's files byte-identical to a local build of
   `ad99dc2`; its migration was on the server first). Then the German police line of step 4 in the owner's
-  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: about
-  4 in 10 timed visits end in under a minute (277 of 672, 22–27 Nov), and on 27 Nov 37 browsers finished
-  chapter 1 (a first delivery) while 96 new ones arrived; nothing was counted between a city loaded and that
-  delivery. One commit per part:
+  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: many
+  timed visits end in under a minute (22–27 Nov), and on 27 Nov far fewer browsers finished chapter 1 (a
+  first delivery) than new ones arrived; nothing was counted between a city loaded and that delivery. One commit per part:
   1. **The tour's steps counted:** `tour` with '1' to '4' (once a page load for each step shown: a city loaded,
      in a car, a package on board, the first delivery) or 'skip' ("Skip the tour" before the last step).
      **The migration `play_counts_tour` is on the server** (the owner's "Yes", applied 28 Nov, 14:31 UTC,

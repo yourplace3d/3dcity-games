@@ -1,6 +1,7 @@
 // Pictures of places on real tiles: the play view, and straight down from 160 m and 380 m, with the roof and height
 // counts. For the village roofs (`LocalColours.house`). From the repository:
 //   node tools/village-shot.mjs <out folder> AltenmarktAlz=48.0006,12.5378 AltenmarktPongau=47.3828,13.4199 ...
+// TRY=noroofsquares (or any of the game's `?try=` words, comma-separated) to take pictures with them.
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -20,7 +21,7 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline' } }));
-    await page.goto(`${base}?check=1#${at}`);
+    await page.goto(`${base}?check=1${process.env.TRY ? `&try=${process.env.TRY}` : ''}#${at}`);
     await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 180000 });
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${OUT}/${name}-play.png` });

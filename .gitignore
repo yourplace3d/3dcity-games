@@ -4,3 +4,6 @@ node_modules
 dist/
 .DS_Store
 dist-baked/
+
+# what the roof squares tool read from the map tiles (tools/roof-squares/bake.mjs)
+.cache/

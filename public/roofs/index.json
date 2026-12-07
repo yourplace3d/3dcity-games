@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "zoom": 17,
+  "credit": "Roof colours from ESA WorldCover 2021 (contains modified Copernicus Sentinel data processed by ESA WorldCover consortium), CC BY 4.0; buildings © OpenStreetMap contributors, ODbL",
+  "squares": {
+    "47,13": {
+      "file": "47_13.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N47E013_S2RGBNIR.tif",
+      "cells": 33173,
+      "bytes": 250054,
+      "sha": "baaebea47abf"
+    },
+    "48,2": {
+      "file": "48_2.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N48E002_S2RGBNIR.tif",
+      "cells": 66192,
+      "bytes": 568795,
+      "sha": "1b71e30946bc"
+    },
+    "50,6": {
+      "file": "50_6.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N50E006_S2RGBNIR.tif",
+      "cells": 47257,
+      "bytes": 370847,
+      "sha": "13b47b76c78a"
+    },
+    "50,7": {
+      "file": "50_7.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N50E007_S2RGBNIR.tif",
+      "cells": 55118,
+      "bytes": 420956,
+      "sha": "3784562d44ae"
+    },
+    "51,6": {
+      "file": "51_6.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E006_S2RGBNIR.tif",
+      "cells": 95528,
+      "bytes": 790408,
+      "sha": "5baf8fa8b1f3"
+    },
+    "51,7": {
+      "file": "51_7.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E007_S2RGBNIR.tif",
+      "cells": 91144,
+      "bytes": 750520,
+      "sha": "6235d1682c58"
+    },
+    "51,13": {
+      "file": "51_13.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E013_S2RGBNIR.tif",
+      "cells": 34544,
+      "bytes": 272073,
+      "sha": "a0f7e8ddf29b"
+    },
+    "52,13": {
+      "file": "52_13.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N52E013_S2RGBNIR.tif",
+      "cells": 51856,
+      "bytes": 425930,
+      "sha": "a8c07be3f950"
+    }
+  }
+}

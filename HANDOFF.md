@@ -4,8 +4,22 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Roof colours from the satellite, for the places people play: steps 1 to 3 built (6 December 2026)
+## Roof colours from the satellite, for the places people play: live in five places (7 December 2026)
 
+- **Live since 7 December** (the owner's "deploy to the game", after the test in five places): the roof squares
+  of the Salzburg area, the Dresden area, Berlin, Cologne (its four squares) and Paris, 8 files, 3.8 MB in
+  `public/roofs/`. The other 13 files of step 3 (Rostock, Augsburg's square, the Harz, Hamburg, London, New York,
+  San Francisco, Tokyo, Rio) wait in `tools/roof-squares/waiting/`; `docs/roof-squares.md`, step 3, says how one
+  goes live. `?try=noroofsquares` turns them off in a browser.
+- **The test in five places** (two spots each, 13,379 houses against open aerial photos; all of it in the plan):
+  per square of about 200 m the game's share of red-brown roofs was 56 points off the photo's, now 9; the right
+  kind of roof on 69 % of houses instead of 33 %; grey roofs in the centres mid-grey instead of nearly white.
+  Cost: one file a region, 0.25 to 0.57 MB, once a device; no difference on a fast connection, +1.2 to +2.9 s
+  on the first start on a slow line; memory and frame rate unchanged. Still too red where roofs are brownish
+  or dark (Altenmarkt, Saint-Maur, Salzburg's old town), and Dresden's old town got redder than it is.
+- **Play counts stay out of this repository** (the owner, 7 December: "Take the numbers out if they can be read
+  somewhere else than here"). The repository is public, and so are its pull requests and its jobs' logs: the
+  wishlist is kept as names, and the daily job of step 4 must not print counts either.
 - **The owner's way for the buildings data**, described on 6 December: read the houses' roofs once from a
   satellite picture, per square of about 200 m, as the game's defaults; and only for places played more than
   ten times, from a wishlist a job looks at daily. **The plan, the steps and every number: `docs/roof-squares.md`.**
@@ -20,11 +34,11 @@ lives.
   large buildings as before. `?try=noroofsquares` turns it off. Credit added to the credits line (en, de,
   `index.html`). 15 new tests; no whole building changes colour at a change of square. Works with the
   trailer kit's server too (it sends the list as bytes, not as JSON: fixed in `ecdbf4e`).
-- **Step 3, the files:** the 20 wished squares and Rostock's are in `public/roofs/` (8.1 MB, made in 34
-  minutes). Before and after: `docs/roof-squares-before-after.jpg` (Blasewitz a third red instead of all red,
+- **Step 3, the files:** the 20 wished squares and Rostock's were made in 34 minutes (8.1 MB); eight are
+  live (above). Before and after: `docs/roof-squares-before-after.jpg` (Blasewitz a third red instead of all red,
   Lübeck still mostly red, Ealing's streets of red tile and grey slate, Queens, San Francisco and Tokyo grey
-  with some red instead of today's colours). **Not yet:** the pull request for the iPad preview (on the
-  owner's word), and step 4 (the daily job: needs the owner's three settings, listed in the plan).
+  with some red instead of today's colours). **Not yet:** step 4 (the daily job: needs the owner's three
+  settings, listed in the plan).
 - **The review before going live** (the owner's "do a review", then "do the fixing"): flat roofs from the
   satellite were toned in the wrong colour space, so every dark grey came out one light grey and every red
   one pale salmon; now toned in sRGB, and Rostock's old town reads as brick again
@@ -32,12 +46,13 @@ lives.
   for 4 seconds at most, and a hotel's login page never replaces it; a house across the date line finds its
   file; the trial scripts keep their tiles. One fix was taken back: leaving raised parts out gave a house the
   game cuts a passage through two roof colours. Details: "The review" in the plan.
-- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries these files too, 8.1 MB more.
+- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries the live files too, 3.8 MB more.
 - **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
   CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
   Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo
   (`docs/roof-squares-rostock.png`).
-- **Today's wishlist:** 13 places with more than ten plays, 20 one-degree squares (listed in the plan).
+- **The first wishlist:** the places played more than ten times, 20 one-degree squares (named in the plan,
+  without their counts).
 - **Also measured on the way:** Overture's release 2026-11-18.0 has 2,544,125,628 buildings, of them 8.1 %
   with a height, 5.9 % a kind, 2.0 % floors, 0.4 % a roof shape, 0.1 % a roof colour (read from its files'
   indexes only); a slim file of a square's houses would be 10 to 14 bytes a house.
@@ -303,9 +318,10 @@ says where things stand. Nothing of this session is unmerged but this note.
     carriageway each way, so the way goes on to the next place to turn round first, as the little map draws
     it. A player may find that odd; it is the route.
 - **The owner's r/WebGames post (5 December):** 1.5k views and three comments by about 23:30 UTC.
-  - The counts of 5 December, to 23:35 UTC: 61 new browsers, 40 of them by `link` (the most in a day since
-    the move), 6 return visits. Of 57 tour starts, 51 got into the car and 21 made a first delivery (30
-    November to 4 December: 67 and 34 of 100). One day: read the week before judging.
+  - The counts of 5 December, to 23:35 UTC (in `play_counts`; the numbers stay there and in the owner's
+    dashboard, not in this public repository): the most new browsers in a day since the move, most of them
+    by `link`. More tour starts got into the car than in the week before, and about as many made a first
+    delivery. One day: read the week before judging.
   - RejoyHQ: the objective, and walking through people. Both built and live in #89; the reply is above.
   - 4LostSoulsinaBowl: "Completely unrealistic. I was able to get an apartment in a San Francisco suburb for
     $410." A joke; the owner answered it in their own words. The fact behind it: the worn-down first flat
@@ -517,28 +533,21 @@ says where things stand. Nothing of this session is unmerged but this note.
 
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
-The same session, after the note below. The numbers are the owner's: internal, not for anything public.
+The same session, after the note below. The counts are the owner's and stay out of this public repository:
+read them in Supabase (`play_counts`) or in the owner's dashboard "3DA Play Counts". What they showed:
 
-- **The counts** (`play_counts`, read 4 December, 13:17 UTC, with the queries of the owner's dashboard "3DA
-  Play Counts"; nothing was posted anywhere for about a week):
-
-  | | 21–27 Nov (posts) | 28 Nov–4 Dec (none) |
-  |---|---|---|
-  | New browsers | 673 | 201 |
-  | Return visits | 64 | 48 |
-  | Runs started, finished | 472, 169 | 170, 75 |
-  | Homes bought | 214 | 105 |
-  | Timed visits under a minute | 43 % | 49 % |
-
-  - New browsers follow the posts: 44, 53, 39, 23, 16, 19 a day from 28 November on.
-  - Return visits stay at 5 to 8 a day whatever comes in new, and rent is collected 5 to 7 times a day:
+- **The counts** (read 4 December, 13:17 UTC, with the dashboard's queries; nothing was posted anywhere for
+  about a week), 21–27 November (with posts) against 28 November–4 December (none):
+  - New browsers follow the posts: far fewer in the week without, falling day by day. Runs started and
+    finished, and homes bought, fell with them; a few more timed visits ended in under a minute.
+  - Return visits stay at a handful a day whatever comes in new, and rent is collected about as often:
     **those who come back are nearly all home owners.**
-  - The tour, 30 November to 4 December: of 100 page loads, 67 got into the car and 34 made a first
-    delivery (28 November, before #59: 16 and 6 of 35).
-  - Of the week's 201 new browsers, 69 finished chapter 1, 53 chapter 2, 22 chapter 3. **Chapter 3 is a
-    first flat bought and repaired**, not bought; flats bought are counted per purchase, so how many new
-    players buy a first flat is not known. Since the launch of 3 December (#74): 12, 7 and none, too few
-    to judge.
+  - The tour, 30 November to 4 December: about two in three page loads got into the car and one in three
+    made a first delivery (28 November, before #59: far fewer).
+  - Of the week's new browsers, about a third finished chapter 1, a quarter chapter 2, a tenth chapter 3.
+    **Chapter 3 is a first flat bought and repaired**, not bought; flats bought are counted per purchase, so
+    how many new players buy a first flat is not known. Since the launch of 3 December (#74): too few to
+    judge.
   - Not counted at all: driving levels, garages bought, gems, car jobs.
 - **What bends the picture:**
   - "youtube" as a source cannot be compared across 29 November. Before the move it was everyone who came
@@ -1036,10 +1045,9 @@ both meet.
 - **Live: the first minute for new players** ("Keep part 3 and put it live", 28 November; pull request #47,
   `main` at `ad99dc2`, Pages run 88, 14:47 UTC; the `site` branch's files byte-identical to a local build of
   `ad99dc2`; its migration was on the server first). Then the German police line of step 4 in the owner's
-  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: about
-  4 in 10 timed visits end in under a minute (277 of 672, 22–27 Nov), and on 27 Nov 37 browsers finished
-  chapter 1 (a first delivery) while 96 new ones arrived; nothing was counted between a city loaded and that
-  delivery. One commit per part:
+  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: many
+  timed visits end in under a minute (22–27 Nov), and on 27 Nov far fewer browsers finished chapter 1 (a
+  first delivery) than new ones arrived; nothing was counted between a city loaded and that delivery. One commit per part:
   1. **The tour's steps counted:** `tour` with '1' to '4' (once a page load for each step shown: a city loaded,
      in a car, a package on board, the first delivery) or 'skip' ("Skip the tour" before the last step).
      **The migration `play_counts_tour` is on the server** (the owner's "Yes", applied 28 Nov, 14:31 UTC,

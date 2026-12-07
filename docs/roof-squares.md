@@ -435,6 +435,8 @@ photo's share is a range, from that rule to a looser one with brown and burgundy
 - **Still wrong:** too red where real roofs are brownish or dark (Altenmarkt, Saint-Maur, Salzburg's old town):
   the bake's rule for red-brown is probably too loose, and these photos could tune it. In Dresden's old town,
   small flat buildings take the red of the big tiled roofs around them.
+- **The scripts** of this test, to run it again after a change to the bake or the game:
+  `tools/roof-squares/photo-check/` (its README says how).
 
 ### Step 4: the daily wishlist (`.github/workflows/roof-squares.yml`)
 

@@ -10,7 +10,8 @@ By session_01SDAhzGaCW8qR45aAFdkhtu, on the owner's brief "3DA: more new players
 first visit. First measure where they stop, then shorten that step." The owner's play counts behind it are
 theirs and internal: they are not in this file, the pull request or the commits.
 
-- **Pull request PR_NUMBER** (`claude/count-first-home`, from `main` at `2add7cc`). Nothing on screen changes. **Not
+- **Pull request #100** (`claude/count-first-home`, from `main` at `2add7cc`, `main` at `56897c2` merged in; preview:
+  https://yourplace3d.github.io/3dcity-games/preview/pr-100/). Nothing on screen changes. **Not
   live, and the database change is not applied:** both wait for the owner's word, the database first (a word the
   server does not list is dropped, so the game's new counts would be lost until it is applied).
 - **What is counted** (`countFirstHome` at the end of `src/linkCount.ts`, called from five places in

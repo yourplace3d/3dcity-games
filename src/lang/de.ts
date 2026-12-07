@@ -352,7 +352,7 @@ export const de: Texts = {
     post: { to: 'für die Post', cargo: ['Pakete', 'Briefe'] },
     bikes: { to: 'für den Fahrradladen', cargo: ['Fahrradreifen', 'Ein Fahrrad'] },
   } as Record<PlaceKind, { to: string; cargo: string[] }>,
-  offerPays: (pay: string) => `Bringt <b>${pay}</b>, mehr für übrige Zeit.`,
+  offerPays: (pay: string) => `Bringt ${pay}, mehr für übrige Zeit.`,
   moveInLine: (clock: string, have: string, need: string) => `Eigene Wohnung in <b class="time">${clock}</b> · ${have} von ${need}`,
   moveInReady: (clock: string) => `Eigene Wohnung in <b class="time">${clock}</b> · das Geld hast du`,
   moveInMade: (time: string) => `Deine eigene Wohnung, in ${time}!`,

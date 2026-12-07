@@ -329,7 +329,8 @@ export const en = {
     bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
   } as Record<PlaceKind, { to: string; cargo: string[] }>,
   /** a station's card: what the job pays, before the time left on top */
-  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  // shown in the mission card, which is plain text: no marks
+  offerPays: (pay: string) => `Pays ${pay}, more for time left.`,
   /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
   moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
   moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,

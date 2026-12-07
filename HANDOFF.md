@@ -137,6 +137,154 @@ Overture's buildings (release 2026-11-18.0) against our tiles, for the same 1.5 
    flat, from data, with colours by region only where none is known.
 3. **Later, if wanted:** real aerial photos or LoD2 for chosen regions (a bake beside the game, as for the trees).
 
+## Windows for everyone; the old towns' red roofs (6 December 2026, night)
+
+From the 3DA Shorts session (session_01SDAhzLoSg65PA6CLdRUJn, in `Adam2kg/3da-trailer-kit`), on the owner's OK.
+The Shorts are filmed with the windows on (their trailer files set `3da-windows`), and a Short may only show what
+a player sees; the owner liked the old towns' red roofs (a4551f8) in a side-by-side film of Dinkelsbühl ("Looks
+good"). So one pull request from `main` at `3458609`, branch `claude/modest-noether-w3tul1`:
+
+- **a4551f8, cherry-picked** (as c375b3b) from `claude/houses-color-shape-square-ccnjms`: old towns get red pitched
+  roofs (a house up to 15 m), village houses with nothing recorded two floors (their rent counts two floors).
+  The roof session (session_01SDAhzJxynBD432TKJXH3ZQ) knows; the rest of that branch (the satellite's roof colours,
+  e667e3d) stays there: the owner's verdict was "a small gain, ship it once the roof files cover the places people
+  play".
+- **Windows on for everyone** (`windowsOn` in `src/game/windows.ts`): `?try=nowindows` switches them off in that
+  browser (`3da-windows` = `0`) until `?try=windows`; a browser that had the trial on (`1`) keeps them.
+- **A building keeps its windows when the next square loads** (cause 5 of the entry "houses keep their colour and
+  height at a change of square" below): the pattern's number comes from the footprint's middle on the earth
+  (`toLngLat`, whole steps of 1e-5 degree), and the shader counts the bays from the building's own middle
+  (`aFoot`, now an attribute of the windows' program), half a bay on, so a bay and the ground floor's door sit in
+  the middle of a front. `tools/square-change-test.mjs` in Dresden, whole buildings whose windows changed: east
+  433 of 433 on main, 0 now; north 811 of 812 on main, 0 now. `tests/windows.test.ts`.
+- Nothing is live until the owner merges and runs "Deploy the game".
+## One owner per home, by number and place (6 December 2026, evening)
+
+The owner, on the live game in New York, with the big map open: "Are these homes all owned?", then "The
+question is why are they there? Necessary?" About 140 grey "another player owns it" signs around Times Square.
+
+- **Why:** one owner per home (5 December, `docs/supabase/home_claims.sql`) knew a building by the map's number
+  alone, and the map gives one number to groups of buildings it has as one thing: 133 buildings around Times
+  Square share `506037800` (in the square: 1,715 buildings, 413 numbers). One player's purchase of one 5-flat
+  building on West 40th Street took all 133: a grey sign on each (on the roofs and the maps) and "Sold" with no
+  Buy. Checked after the fix with the owner's save on the live server's claims: one grey sign, none on the maps.
+  The game's own homes were never matched that way (`homesIn`: the nearest building with the number within
+  30 m; its comment had the 87 buildings of a Nuremberg square under one number). Also wrong, the same way: an
+  owner kept one claim under a number (the owner's Paris homes share numbers), and a sync's "lost" answer was
+  a number, so the game let go of every home under it and paid them back. **Whether that hit anyone at the
+  5 December switch-over can't be known:** nothing kept the answers. On the server on 6 December only flats of
+  different owners share a number (two numbers, 120 m and 900 m apart), which never clash.
+- **The owner's choices** (asked): fix it, a change to the server's functions ("Yes, fix it"); the grey sign
+  only at the building, not on the maps ("Only at the building"); its panel still says "Sold".
+- **Server** (`docs/supabase/home_claims_positions.sql`, after `home_claims.sql`): a claim id as the key, so an
+  owner holds several claims under one number; `home_claim` and `homes_sync` take a building as the same number
+  within 5 m (a building's place is its middle as the game works it out, the same for every player; a save
+  keeps places to 5 decimals, under a metre off); `homes_sync` answers lost homes as `{b, la, lo}`; the new
+  `homes_taken_at` gives each claim with its place. `homes_taken` is left as it was for pages opened before.
+  At their next visit's sync, owners whose homes shared a number get the missing claims (within the 20 a day).
+  **On the server since 6 December 2026, about 16:10 UTC** (the connector's migration `home_claims_by_position`,
+  on the owner's word). Before it, the live functions were checked to be `home_claims.sql` exactly (the
+  fingerprint of each function's text); after it, each is the one tested locally, and the 73 claims of 11
+  owners are all there.
+- **Game:** `claimsIn` (`src/claims.ts`) puts each claim on its building as `homesIn` does a home; the grey
+  sign is made with `World.mark(…, false)`, above the building and not on the maps; `lose` lets go only of the
+  home at the lost place; the maps' key has "your home" (the yellow sign).
+- **Tested:** `tests/claims.test.ts` (133 buildings under one number, one claim: one building), all unit tests,
+  `tsc`, the build; the server functions on a local Postgres 16 (a SQL check of each rule, from claims made
+  under the old rule) and `tools/claims-test.mjs` in a browser against it (a third step: another building
+  under a sold one's number stays for sale, no grey sign on the maps, a lost home goes and its twin stays).
+  The local Postgres: `initdb` as the `postgres` user in `/var/lib/postgresql/3da-test`, socket in
+  `/var/run/postgresql`, port 5544 (`PGHOST=/var/run/postgresql PGPORT=5544 PGUSER=pg`).
+
+## The doorbell: someone rings, and a mission begins at the door (6 December 2026)
+
+Built by session_01SDAhzGaCW8qR45aAFdkhtu on the owner's design, in their words: "You need to be rung...
+someone waiting at your door. You drive there, message is there. It's an additional mission step. Should not
+come to after but would be an intro for missions that fit"; then "Can we not make the mission immediately
+start but have a doorbell symbol popping up and then it's not a problem if it happens during other tasks as it
+really only starts when driven home. But a tap on the doorbell will start the pre-mission part and cancel
+what's going on. Important that we tie the arrow to it from the moment the reminder is clicked".
+
+- **Pull request #92 (`claude/doorbell`, from `main` at `d31a1c0`), opened on the owner's "Do it"** (preview:
+  https://yourplace3d.github.io/3dcity-games/preview/pr-92/), **going live on the owner's word of 6 December
+  ("Put it live now")**, after the Paris replay and the changes below. Merged, and published by the first
+  "Deploy the game" run after the merge (Actions tab, `pages.yml`). No database change.
+- **What it is** (README, "The doorbell"): a bell pops up with a ding-dong and the callers' note, whatever is
+  on except a run of three (then it waits for the run's result). Tapped (or T, or the note's *Go there now*), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
+  package on board, a car looked for, a party) and sets `Game.bell`, a place on the earth that comes before
+  every other arrow in `goal()` and `hud()` (target kind `bell`), with no station's package while it is set.
+  Any new way of playing (`openPlay`, `newRun`, a party, a car to find) clears it, and the bell then waits
+  again, untapped. At the door the callers stand in a ring (`Game.waitAt`, figures of `lookOf`); stopped there
+  (30 m in the car, 5 m on foot), their message on their own paper (`messageEl`) while the game waits 2.4 s,
+  then the mission's card. Driving there without tapping does the same.
+- **Hooked up:** the tenants' dispute (its note card at the start is replaced by the ring; its walk inside with
+  the voices by the meeting at the door; `HomesHost.doorbell`, without which the old way stays), and friends
+  for a party (once a day from chapter 6, while a party still pays, after 150 s and a delivery on a visit;
+  `PartyUi.offer` now reports its answer). The texts on the green ring and walking in were changed to "stop at
+  their door" (EN and DE: `goal8`, `wayTenants`, `disputeNote.talk`).
+- **Previews only:** `?try=bell` (the friends) and `?try=tenants` (a dispute begins) ring at the nearest home of
+  the player's in the part of town played, 8 s into play, whatever the rules say (`TRY` in `src/doorbellUi.ts`,
+  as the gems' `?try=` in `src/garageUi.ts`). Asked for by the owner's first try of the preview: "It started with
+  the three run mission, was it supposed to do so? Tell me what to do" (yes: a visit starts with a run of three).
+- **Choices made here, for the owner to look at:** a tap is not kept over a reload (the bell waits again,
+  untapped, so nothing is put down unasked); a won gem on its way home is never put down for the bell (a line
+  says to park it first); "Not now" to the tenants keeps them at the door and the bell quiet until the next
+  day; the friends go home at the end of the day or after their card, either way; one ring at a time; the
+  bell only in the home's town (6 km). Not built from the earlier design: the note left on the door when
+  nobody came (the bell itself now waits instead), the other missions that fit (the planned daily episodes,
+  the wedding car), and players knocking at each other's doors.
+- **Since the first commit, from the pictures:** the callers stand 2.5 m out from the door towards the street
+  (on the wall, the building hid half of them and their ring), and the arrow and arriving go by where they
+  stand; the building's own panel is put away while they speak (on foot at the door it opened over their
+  note); after a tap the arrow stays on them until their card is answered (it jumped to a package at once); a
+  new ring chimes at once, and only a ring from an earlier visit waits 8 s of play.
+- **The owner's first play of the preview (a dev report, "Mission interference", 6 December), and what
+  changed (`93efc21`):** the friends rang during a run's last delivery, no ding-dong was heard, the ring was
+  not on the callers' paper, the bell was not seen and could not be tapped, the arrow led to other missions,
+  and once tapped "the message carried already another mission". Asked, the owner chose: the bell waits
+  during a run, and rings after its result. Now: no ring, bell or chime during a run (`look()` returns while
+  `!game.run.over`); the ding-dong twice and louder (`'bell'` in `src/sound.ts`); the callers' note on their
+  own paper (`messageEl`) with a *Go there now* button; the open jobs' note after a run is not shown while the
+  bell rings (`closeBoard`, `asideOff`); on a touch screen the bell sits above the brake pedal, 16 px clear.
+- **Then, having replayed their Paris save on the preview: "Replay Paris and you will see it's too confusing.
+  Only one mission a time meaning only one gps a time is necessary" (`6f16da3`).** The replay (their save's
+  keys from the dev report, real tiles, an iPad's screen, German; a script in the session's scratchpad, not
+  kept) showed: at a run's start the arrow led to the green rings of a renovation in Paris (1 December's rule:
+  a home's stations had rings on a run, and taking one ended it), so two missions had rings at once; after
+  the run the friends' paper and the story's chapter 9 line came at the same moment; the bell showed its own
+  distance beside the arrow's. Changed: on a run only the run's packages (`missionStations`, `missionInRun` and
+  the card's "Taking it ends your run of three" are gone, with the texts `missionEndsRun`, `missionRunOff`); a
+  way (`Game.guide`) leads the arrow only once the run is over, and a way asked for in the menu puts the run
+  down first (`leaveRun` in `src/main.ts`, given to `StoryUi` and `HomesUi`; a line, `T.runLeft`, says so);
+  under the bell, who rang (`T.bellWho`), not how far; the friends ring only at a home with nothing open
+  (`HomesUi.eventNote`); and `DoorbellUi.holds()` (a ring about to sound, 45 s of play after it, and from the
+  tap until they are met) keeps `StoryUi.tick` and the homes' events quiet. Replayed again, after the run came
+  the chapter's line ("At the pump they need your help"), the open jobs' note (orange, red or blue) and the
+  arrow to the renovation's green ring at once (`052ab28`): `StoryUi.homeLeads()` (a home here waits for a
+  station's package that is not the open chapter's own, as `offerFind` already had it) keeps the story quiet,
+  and `closeBoard` does not show the note then. After the tap the arrow and the way to the friends' door
+  were green, like the renovation's rings just left: they now take the colour of the callers' ring
+  (`Game.bellColour`, `55c6013`). **A choice made here:** a ring
+  left untapped holds the rest for 45 s only, not until they are met: a dispute's tenants can wait for days,
+  and the story would have stopped with them. A tap still puts down whatever began since.
+- **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with
+  stand-ins, the hold), `tests/game.test.ts` (on a run, a home's stations wait: no ring, no card; a way asked
+  for waits for the run's end), `tests/storyUi.test.ts` (a run is put down only once the way asked for is
+  found), all 605 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
+  (`SHOTS=<folder>` for pictures, `DEVICE=ipad|phone`, `LANG2=de`) passed on a computer in English and on a
+  phone in German before the owner's play, and on an iPad's screen in German after both changes: silent
+  during the run with a package on board, one ding-dong after its result, the tenants' note with *Jetzt
+  hinfahren*, "Mieter" under the bell 28 px clear of the brake, the tap (on the bell: the note had gone), the
+  tenant at the door on foot, their card, "Not now", the friends' note and "Freunde", their tap, met in the
+  car, the party begun; no page errors. `tools/preview-steps.mjs` pictures the doorbell in the preview
+  check's city.
+- **What cost time:** the software renderer draws about a frame a second, and game time runs at a fraction of
+  real time: a check must wait for the screen (and for the camera to reach a car moved by hand), never for a
+  fixed time. On a phone the check must tap: the game tells a touch screen by its taps, and a click makes it
+  a computer (the bell moves to the corner, the line says "Click").
+- **Not checked by play:** nobody has played it on real tiles or a tablet; the positions (bottom right on a
+  computer, beside the pedal on a touch screen) and 150 s / 30 m / 2.4 s are guesses.
+
 ## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
 
 Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since 4

@@ -9,7 +9,7 @@
 
 import { HAPPY_BIRTHDAY, HAPPY_BIRTHDAY_BEATS, HAPPY_BIRTHDAY_CHORDS } from './game/invite';
 
-export type Sfx = 'pickup' | 'deliver' | 'run' | 'late' | 'fine' | 'splash' | 'crash' | 'door' | 'subway' | Mumble | Skill;
+export type Sfx = 'pickup' | 'deliver' | 'run' | 'late' | 'fine' | 'splash' | 'crash' | 'door' | 'bell' | 'subway' | Mumble | Skill;
 /** driving skill (`game/skill.ts`): a move (higher with each in the chain), a chain banked, a chain lost, a new level */
 export type Skill = 'skill' | 'bank' | 'chainLost' | 'level';
 /** voices behind a door, words not to be made out (`Sound.mumble`): cross, worried, or glad */
@@ -431,6 +431,15 @@ export class Sound {
       }
       case 'door':
         this.burst(0.07, 0.2, 700);
+        break;
+      case 'bell':
+        // a doorbell: ding-dong, twice, each a bell's tone (a note, its octave and a bright overtone, dying
+        // away), louder than the other notes: it must carry over the car radio, which cannot be turned down
+        for (const [hz, at] of [[659, 0], [523, 0.45], [659, 1.25], [523, 1.7]]) {
+          this.note(hz, at, 1.2, 0.3, 'triangle');
+          this.note(hz * 2, at, 0.8, 0.09, 'sine');
+          this.note(hz * 2.76, at, 0.4, 0.05, 'sine');
+        }
         break;
       case 'subway':
         this.burst(1.3, 0.14, 420);

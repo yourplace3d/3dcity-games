@@ -53,6 +53,8 @@ export const en = {
   keyPolice: 'police',
   keyBank: 'bank, in your home town',
   keyGarage: 'garage',
+  /** the yellow house sign on the maps and roofs */
+  keyMyHome: 'your home',
   keyInvented: 'dashed ring: not on the map',
   lineOn: 'Line on the road: on',
   lineOff: 'Line on the road: off',
@@ -453,14 +455,14 @@ export const en = {
   seeHomes: (text: string, how: string) => `${text} ${how} to see your homes.`,
   soFar: (money: string) => ` (${money} so far)`,
   needsRenovating: (so: string) => `Needs renovating: its rent waits until then${so}. A package from any station in its part of town renovates it`,
-  disputeNote: { talk: 'Park near it, get out and walk to their door (the small green ring) to talk to them', insist: 'They wait for the part: a rush job from a fire station', accept: 'They wait for what it needs: a supply run from a fuel station, with no new dent', court: 'The court’s order: drive the officers from a police station to it, by the book', replace: 'The old boiler gave up: a package from any station brings a new one', moving: 'New tenants move in with your next delivery' } as Record<string, string>,
+  disputeNote: { talk: 'They rang at its door: stop there to talk to them', insist: 'They wait for the part: a rush job from a fire station', accept: 'They wait for what it needs: a supply run from a fuel station, with no new dent', court: 'The court’s order: drive the officers from a police station to it, by the book', replace: 'The old boiler gave up: a package from any station brings a new one', moving: 'New tenants move in with your next delivery' } as Record<string, string>,
   tenantsNote: (moved: boolean, so: string, rest: string) => `${moved ? 'The tenants have moved out' : 'The tenants have stopped paying'}: its rent waits until it is settled${so}. ${rest}`,
   heldLine: (held: string, where: string, many: boolean, done: 'renovate' | 'dispute' | 'mixed') =>
     ` ${held} waits at ${where} until ${many ? 'they are' : 'it is'} ${done === 'renovate' ? 'renovated' : done === 'dispute' ? 'settled' : 'sorted out'}.`,
   nOfYourHomes: (n: number, _c: Case = 'nom') => `${n} of your homes`,
   needsRenovatingTitle: (kind: Kind) => `Your ${kind} needs renovating`,
   needsRenovatingText: (home: string, rent: string, over: boolean) =>
-    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green now, and a job from one ends your run of three'}. Deliver it to the building, and the rent that waited is yours.`,
+    `The walls of ${home} are worn down. Until it is renovated, its rent of ${rent} a day waits at the building: it is not lost. A package from any fuel, fire or police station brings what it needs${over ? ': their rings flash green now' : ': their rings flash green once your run of three is over'}. Deliver it to the building, and the rent that waited is yours.`,
   /** the lines as a package for the first-home mission is picked up: `n` the flat it repairs, of `units` */
   repairLines: (stage: 'flat' | 'rest' | 'paint', n: number, units: number): Record<'plain' | 'supply' | 'rush' | 'clean', string> => {
     if (stage === 'paint') {
@@ -726,7 +728,7 @@ export const en = {
   /** chapter 8, by the dispute's stage; `at` is the home, as the lines name it (`homeRef`), in the case each needs */
   goal8: (stage: string, at: (c: Case) => string, town: string, first: string) =>
     ({
-      talk: `The tenants in ${at('dat')} have stopped paying: park near it, get out and walk to their door, the small green ring, to talk to them.`,
+      talk: `The tenants in ${at('dat')} have stopped paying and rang at its door: stop there to talk to them.`,
       insist: `Bring the part for ${at('acc')} from a fire station, in time.`,
       accept: `Bring what ${at('nom')} needs from a fuel station, with no new dent.`,
       court: `Drive the officers from a police station to ${at('dat')}, by the book.`,
@@ -800,7 +802,7 @@ export const en = {
   wayFlatsNone: 'No worn-down flats near here: drive on, and the arrow shows the next.',
   wayElsewhere: (where: string) => `That is ${where}: the menu's Story tab takes you there.`,
   noHomeHere: 'None of your homes is in this part of town.',
-  wayTenants: 'The arrow shows the way to your tenants’ door. Park near it, get out and walk into the small green ring.',
+  wayTenants: 'The arrow shows the way to your tenants’ door: stop there, they are waiting at it.',
   /** the line over the game while a customer's car is looked for, by the step the player is at */
   findLine: (stage: 'search' | 'look' | 'seen' | 'back', car: (c: Case) => string, far: string, garage: boolean) =>
     ({
@@ -872,7 +874,7 @@ export const en = {
   talkTitle: 'Your tenants want to talk',
   insistAll: 'Insist on all of it',
   acceptPart: 'Accept part of it',
-  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green, and a job from one ends your run of three'),
+  ringsGreen: (over: boolean) => (over ? 'their rings flash green' : 'their rings flash green once your run of three is over'),
   choseInsist: (when: string, fit: boolean) => `You insist on all of it. The part comes from a fire station, on a rush job: ${when}.${fit ? ' It’s what they need most: a little more time on the clock.' : ''}`,
   choseAccept: (flat: boolean, when: string, fit: boolean) => `You accept part of it. What the ${flat ? 'flat' : 'house'} needs comes from a fuel station, on a supply run: ${when}.${fit ? ' It’s what they need most: a lighter load.' : ''}`,
   courtDone: (names: string, home: string, bill: string, how: 'rent' | 'both' | 'money', unpaid: string | null) =>
@@ -892,6 +894,30 @@ export const en = {
   newTenants: (home: string, names: string, what: string, waited: string | null, extra: string) => `New tenants in ${home}: ${names}, ${what}.${waited ? ` The ${waited} rent that waited there is yours.` : ''}${extra}`,
   guests: (names: string, two: boolean) => `${names}, your tenant${two ? 's' : ''}, came too, and brought dessert.`,
 
+  // ---------------------------------------------------------------- the doorbell (doorbellUi.ts)
+  bellLabel: 'Doorbell: someone is at your door',
+  bellTitle: 'Someone rang at your door: go there now (T)',
+  /** the friends' text as the bell rings (`homeRef`, in the case asked); `first`: no party thrown yet, the story's housewarming */
+  friendsRing: (at: (c: Case) => string, first: boolean) => (first ? `Surprise! We're outside ${at('nom')}, for the housewarming.` : `Ding dong! We're outside ${at('nom')}.`),
+  /** said again as the bell rings on a later visit */
+  bellStill: (friends: boolean) => (friends ? "We're still waiting at your door!" : "We're still waiting to talk to you."),
+  bellRent: (rent: string) => `Their rent of ${rent} a day waits until it is settled.`,
+  bellGoBtn: 'Go there now',
+  /** under the bell: who rang */
+  bellWho: (friends: boolean) => (friends ? 'Friends' : 'Tenants'),
+  bellOr: 'or drive there when you are done',
+  bellGo: (at: (c: Case) => string) => `To ${at('acc')}: everything else is put down, and the arrow shows the way to the door.`,
+  bellGemFirst: 'First bring the car you won home to your garage. Then the door.',
+  /** a way asked for in the menu while a run of three was on: the run is put down for it */
+  runLeft: 'Your run of three is put down: the arrow shows the way you asked for.',
+  /** the line over the game on the way to the door */
+  bellLine: (friends: boolean, far: string) => `${friends ? 'Your friends' : 'Your tenants'} at the door${far}`,
+  bellWalk: 'Get out and walk to the door: they are waiting there.',
+  /** the friends at the door; `first`: no party thrown yet, the story's housewarming */
+  friendsAtDoor: (first: boolean) => (first ? 'There you are! Nobody got the food for the housewarming.' : 'There you are! Nobody got the food.'),
+  /** a dispute's tenants at their door; `two`: two of them */
+  tenantsMeet: (two: boolean) => (two ? 'Thanks for coming. We need to talk.' : 'Thanks for coming. I need to talk to you.'),
+
   // ---------------------------------------------------------------- the garage (garageUi.ts)
   garage: 'Garage',
   garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken. Each costs ${fee} a day.`,
@@ -910,9 +936,6 @@ export const en = {
   /** on a run of three, above the garage's jobs; and said as one is taken */
   garageEndsRun: 'A job from here ends your run of three.',
   garageRunOff: 'Your run of three is off: the garage’s job comes first.',
-  /** a home waits for a station's package while a run of three is on: its card, and said as one is taken */
-  missionEndsRun: 'Taking it ends your run of three.',
-  missionRunOff: 'Your run of three is off: your home comes first.',
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>

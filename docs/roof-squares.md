@@ -1,8 +1,10 @@
 # Roof colours from the satellite, for the places people play
 
 *Written 6 December 2026 as the plan to start. Built so far: the trial below, step 1 (the tool that makes a
-square's file, `tools/roof-squares/`), step 2 (the game reads the files) and the files of step 3: the 20 wished
-squares and Rostock's, in `public/roofs/`. Not yet: the pull request of step 3 (on the owner's word), step 4.*
+square's file, `tools/roof-squares/`), step 2 (the game reads the files) and step 3, the files. **Live since 7
+December 2026 in the five places tested against aerial photos** (the Salzburg area, the Dresden area, Berlin,
+Cologne and Paris: 8 files, 3.8 MB, in `public/roofs/`; "The test in five places" below). The other 13 files of
+step 3 wait in `tools/roof-squares/waiting/`. Not yet: step 4.*
 
 ## The idea (owner, 6 December 2026)
 
@@ -61,34 +63,26 @@ Red-brown also catches brown metal and bare ground; Mexico City's 84 % is not ch
 `rostock.mjs` and `draw.py` for the picture). They need `npm i --no-save geotiff@2.1.3 undici@6` in the
 repository first; `undici` only so node's downloads go through the cloud session's proxy.
 
-## Today's wishlist (6 December 2026, about 13:45 UTC)
+## The first wishlist (6 December 2026)
 
-Places with more than ten plays counted since 21 November (`play_counts`, kind `city`):
+The places played more than ten times from 21 November to 6 December (`play_counts`, kind `city`). Their counts
+stay in Supabase: this repository is public. In alphabetical order: Berlin, Cologne, Hamburg, London, New York,
+Paris, Rio de Janeiro, San Francisco, Tokyo, and the one-degree squares 47,13 (the Salzburg area), 48,10 (around
+Augsburg), 51,10 (the Harz and northern Thuringia) and 51,13 (the Dresden area).
 
-| place | plays | | place | plays |
-|---|---|---|---|---|
-| 51,13 (Dresden area) | 433 | | New York | 16 |
-| Cologne | 149 | | Tokyo | 13 |
-| 47,13 (Salzburg area) | 98 | | San Francisco | 12 |
-| 48,10 | 83 | | Rio de Janeiro | 12 |
-| Berlin | 60 | | London | 11 |
-| 51,10 | 27 | | | |
-| Hamburg | 23 | | | |
-| Paris | 19 | | | |
-
-Next in line: 36,-96 with 10. A place outside the 60 named cities is counted only by its one-degree square
-(about 110 × 70 km in Germany), so the whole square is made. A named city counts everything within 15 km of
-its point in `CITIES` (`nearCity`, `src/places.ts`), so every one-degree square that circle touches is made
-(Cologne touches four; Hamburg, New York, Rio and London two). 20 squares in all:
-51,13 47,13 48,10 51,10 50,6 50,7 51,6 51,7 52,13 53,9 53,10 48,2 40,-74 40,-75 35,139 37,-123 -23,-44
--24,-44 51,-1 51,0.
+A place outside the 60 named cities is counted only by its one-degree square (about 110 × 70 km in Germany), so
+the whole square is made. A named city counts everything within 15 km of its point in `CITIES` (`nearCity`,
+`src/places.ts`), so every one-degree square that circle touches is made (Cologne touches four; Hamburg, New
+York, Rio and London two). 20 squares in all: -24,-44 -23,-44 35,139 37,-123 40,-75 40,-74 47,13 48,2 48,10
+50,6 50,7 51,-1 51,0 51,6 51,7 51,10 51,13 52,13 53,9 53,10.
 
 ## For the owner
 
 Nothing is needed from you for steps 1 to 3. Then:
 
-1. **Step 3:** play the preview on the iPad, as with every pull request, and say whether it goes live.
-   Going live stays your "Deploy the game", as now.
+1. **Step 3: live in five places** since 7 December (your "deploy to the game" after the test in five places).
+   The waiting squares go live the same way when you want them: a pull request that moves their files (step 3
+   says how), its preview on the iPad, then your "Deploy the game".
 2. **Before step 4, three things on GitHub and Supabase** (step 4 says what each is for):
    - **Supabase:** Project Settings → API Keys → the **secret key** (on older screens "service_role", under
      "Legacy API keys"). Copy it.
@@ -348,8 +342,8 @@ with the first fix for raised parts and now: `docs/roof-squares-passages.jpg`.
 ### Step 3: the first places, as a pull request: the files made
 
 *Made 6 December 2026, here, in one run of 34 minutes, from the map of 22 November (`20261122_124456_pt`): the
-20 wished squares and Rostock's (54,12, the test square). In `public/roofs/`, 8.1 MB together. The pull
-request is still to come, on the owner's word.*
+20 wished squares and Rostock's (54,12, the test square), 8.1 MB together. Eight of them are live since 7
+December (below); the other 13 wait in `tools/roof-squares/waiting/`.*
 
 ```
 node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6 50,7 51,6 51,7 52,13 53,9 \
@@ -385,27 +379,79 @@ node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6
   runners (7 GB or more) will do.
 - Paris's square reads 66 % red-brown on its houses because most of them stand in the suburbs, where tiled
   roofs are common; its large buildings read 16 %, and in the Marais only 24 of 588 houses come out red-brown.
-- Still to do: a pull request with steps 1 and 2 and these files, its preview to be played on the iPad, with
-  the pictures of before and after from step 2. Merging and going live: the owner.
+- **Live since 7 December 2026:** 47,13, 51,13, 52,13, 48,2 and Cologne's four (50,6, 50,7, 51,6, 51,7), in
+  `public/roofs/` and its `index.json`: the five places tested against aerial photos (below), 3.8 MB.
+- **The other 13 wait** in `tools/roof-squares/waiting/` with their entries in its own `index.json` (the same
+  form): Rostock's test square, 48,10, 51,10, Hamburg's two, London's two, New York's two, San Francisco,
+  Tokyo and Rio's two. To bring one live, `git mv` its file into `public/roofs/`, move its entry into
+  `public/roofs/index.json`, and deploy as usual. The game asks only for the squares that list names.
+
+### The test in five places (7 December 2026)
+
+Five of the places played most, two spots each (the centre, and a suburb or village): the Salzburg area
+(Salzburg's old town, Altenmarkt im Pongau), Berlin (Mitte, Zehlendorf), Cologne (the centre, Rodenkirchen),
+the Dresden area (the old town, Blasewitz) and Paris (the centre, Saint-Maur-des-Fossés).
+
+**What it costs.** The built game in a fresh browser, with and without the roof squares:
+
+| place | its file | fast connection | slow line (1.6 Mbit/s), first start |
+|---|---|---|---|
+| the Salzburg area (47,13) | 0.25 MB | no difference | +1.2 s (9.9 → 11.1 s) |
+| the Dresden area (51,13) | 0.27 MB | no difference | +1.5 s |
+| Cologne (50,6) | 0.37 MB | no difference | +2.0 s |
+| Berlin (52,13) | 0.43 MB | no difference | +2.4 s |
+| Paris (48,2) | 0.57 MB | no difference | +2.9 s (21.5 → 24.4 s) |
+
+A region's file is downloaded once a device and kept, so only the first start there pays: 12 to 20 % longer
+on a slow line. Memory and frame rate do not change (the same buildings, in other colours).
+
+**What it brings.** 13,379 houses against open aerial photos (Berlin's, North Rhine-Westphalia's, Saxony's,
+basemap.at, IGN's). A house reads red-brown in the photo where 30 % of its lit roof is (the bake's rule); the
+photo's share is a range, from that rule to a looser one with brown and burgundy:
+
+| spot | red-brown in the photo | the game before | with the roof squares |
+|---|---|---|---|
+| Cologne-Rodenkirchen | 2–6 % | 100 % | 11 % |
+| Berlin-Zehlendorf | 30–38 % | 100 % | 42 % |
+| Dresden-Blasewitz | 20–29 % | 76 % | 36 % |
+| Saint-Maur (Paris) | 26–51 % | 100 % | 65 % |
+| Altenmarkt im Pongau | 6–14 % | 100 % | 46 % |
+| Cologne, centre | 1–2 % | 40 % | 4 % |
+| Berlin-Mitte | 29–35 % | 39 % | 39 %, now in the right blocks |
+| Salzburg, old town | 4–10 % | 8 % | 13 % |
+| Paris, centre | 2–6 % | 5 % | 3 % |
+| Dresden, old town | 5–9 % | 3 % | 27 % |
+
+- Per square of about 200 m, the game's share of red-brown roofs was 56 points off the photo's on average;
+  with the roof squares 9 (suburbs and villages 67 → 10, centres 21 → 5).
+- Per house, the right kind of roof (red-brown or not) 33 % → 69 %. Which house is red stays a draw; the mix
+  per square is what is now right.
+- The other roofs in the centres were nearly white; now mid-grey, as in the photos.
+- **Still wrong:** too red where real roofs are brownish or dark (Altenmarkt, Saint-Maur, Salzburg's old town):
+  the bake's rule for red-brown is probably too loose, and these photos could tune it. In Dresden's old town,
+  small flat buildings take the red of the big tiled roofs around them.
 
 ### Step 4: the daily wishlist (`.github/workflows/roof-squares.yml`)
 
-- **The database:** a function that returns only what the job needs, the places with more than a number of
-  plays, written to `docs/supabase/roof_wishlist.sql` and applied on the owner's yes:
+- **The database:** a function that returns only what the job needs: the places played often enough, without
+  their counts, since this repository, its pull requests and its job's logs are public. Written to
+  `docs/supabase/roof_wishlist.sql` and applied on the owner's yes:
 
   ```sql
   create or replace function public.roof_wishlist(min_plays int default 11)
-  returns table (detail text, plays bigint)
+  returns table (detail text)
   language sql stable security definer set search_path = public as $$
-    select detail, sum(n)::bigint from play_counts
+    select detail from play_counts
     where kind = 'city' and detail <> 'other'
-    group by detail having sum(n) >= min_plays order by 2 desc
+    group by detail having sum(n) >= min_plays order by 1
   $$;
   revoke all on function public.roof_wishlist(int) from public, anon, authenticated;
   grant execute on function public.roof_wishlist(int) to service_role;
   ```
 
-  Only the secret key can call it: the counts stay as private as now.
+  Only the secret key can call it, and it gives no counts: they stay as private as now. Which places count
+  (more than ten plays, as the owner said, or played on several days, so that one day's burst does not make a
+  place) is settled with the session that keeps the database.
 - **The job,** every day (say 04:17 UTC) and by hand from the Actions tab:
   1. asks Supabase for the wishlist (`POST` to `rpc/roof_wishlist` at the address in `src/linkCount.ts`,
      the key from `SUPABASE_SECRET_KEY` in the `apikey` header);
@@ -414,7 +460,7 @@ node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6
   3. leaves out those already in `public/roofs/index.json`;
   4. makes the new ones with the tool of step 1;
   5. puts them on the branch `roof-squares/daily` and opens a pull request (or adds to the open one) listing
-     the places, their plays, and a picture of each;
+     the places (never their plays) and a picture of each;
   6. with nothing new: no pull request; the run's summary shows the wishlist and what is already made.
 - Nothing goes live from the job itself: the owner merges and deploys as now (see "For the owner").
 
@@ -428,6 +474,10 @@ node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6
 - **Each house its own colour** for the places played most (say over 100 plays), from sharp aerial photos
   where they are open: Bavaria's DOP, Austria's basemap.at, France, the Netherlands, Switzerland, the USA.
 - **A new picture** once a year or when ESA publishes one; the files say which picture they came from.
+- **A tighter rule for red-brown**, tuned on the aerial photos of the test in five places, and the files made
+  again (about 1.5 minutes a square).
+- **Smaller files for slow lines:** a quarter of a degree instead of a whole one would cut the first start's
+  extra download by about four.
 
 ## Licences
 

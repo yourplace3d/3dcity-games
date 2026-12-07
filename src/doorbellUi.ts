@@ -329,6 +329,16 @@ export class DoorbellUi {
     return Math.hypot(x - px, y - py) <= TOWN_M;
   }
 
+  /** Where the bell shows on the maps (local metres): someone waits at a door in this town and the bell is up. */
+  mapSpot(): { x: number; y: number } | null {
+    const r = this.bell.ring;
+    const h = r && this.host.homes()?.homeByKey(r.home);
+    if (!r || !h || !this.btn || this.btn.hidden || !this.waitsHere()) return null;
+    const at = this.spot(r, h);
+    const [x, y] = this.host.game.world.proj.toLocal(at.lon, at.lat);
+    return { x, y };
+  }
+
   /**
    * Whether the door has the player now, so that nothing else is announced meanwhile (one mission at a time, the
    * owner, 6 December 2026: "the message carried already another mission"): a ring about to sound, its paper and a
@@ -484,6 +494,8 @@ export class DoorbellUi {
       this.set({ ...this.bell, ring: { ...r, answered: true } });
     }
     this.host.asideOff?.();
+    // their note is answered too, however the bell was tapped (on the note, the button or the big map)
+    if (typeof document.querySelectorAll === 'function') document.querySelectorAll(`#toasts .msg[data-who="${r.who}"]`).forEach((n) => n.remove());
     this.host.toast(T.bellGo(this.at(h)), 'info', 6000);
     this.lookT = 0;
   }

@@ -168,39 +168,42 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 /* the key scrolls inside the card, so the map and the buttons always fit on the screen (the key grew past it on an iPad, 2 December) */
 #bigmap { --vh: 100vh; }
 @supports (height: 100dvh) { #bigmap { --vh: 100dvh; } }
-#bigmap-card { position: static; display: grid; gap: 10px; padding: 12px; --side: min(calc(100vw - 48px), calc(var(--vh) - 300px), 720px); width: calc(var(--side) + 26px); box-sizing: border-box; max-height: 100%; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
-#bigmap-top { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; justify-content: space-between; }
+/* almost only the map (the owner, 6 December 2026: "almost only the map and as an overlay the badges
+   hoverable ... Try Only symbols"): the place's name, the keys and the rings' key float on it */
+#bigmap-card { position: relative; padding: 8px; --side: min(calc(100vw - 40px), calc(var(--vh) - 40px), 1100px); box-sizing: content-box; width: var(--side); height: var(--side); overflow: visible; }
+#bigmap-canvas { width: var(--side); height: var(--side); border-radius: 12px; background: #20242a; cursor: pointer; display: block; touch-action: none; }
+#bigmap-top { position: absolute; left: 18px; top: 18px; max-width: 55%; display: grid; gap: 2px; padding: 6px 12px; border-radius: 10px; background: rgba(14, 16, 20, 0.82); pointer-events: none; }
 #bigmap-top small { color: var(--dim); font-size: 12px; }
-#bigmap-canvas { width: var(--side); height: var(--side); border-radius: 10px; background: #20242a; cursor: pointer; display: block; touch-action: none; }
-#bigmap-key { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 14px; font-size: 13px; color: var(--dim); min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-#bigmap-key span { display: inline-flex; align-items: center; gap: 6px; }
-#bigmap-key .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; }
-#bigmap-key .dot.me { background: #fff; border: 0; }
-#bigmap-key .dot.ring { background: var(--cyan); border: 2px solid #0c2a2e; width: 12px; height: 12px; }
-#bigmap-key .dot.ring.drop { background: var(--yellow); border-color: #2a2400; }
-#bigmap-key .dot.zone { width: 14px; height: 14px; background: rgba(255, 138, 31, 0.25); border: 2px dashed var(--ring-fuel); }
-#bigmap-key .dot.ring.fuel { background: var(--ring-fuel); border-color: #10161c; }
-#bigmap-key .dot.ring.fire { background: var(--ring-fire); border-color: #10161c; }
-#bigmap-key .dot.ring.police { background: var(--ring-police); border-color: #10161c; }
-#bigmap-key .dot.ring.party { background: var(--ring-party); border-color: #10161c; }
-#bigmap-key .dot.ring.home { background: var(--ring-home); border-color: #10161c; }
-#bigmap-key .dot.ring + .dot.ring { margin-left: -3px; }
-#bigmap-key .dot.sub { border-radius: 2px; }
-#bigmap-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#bigmap-buttons button { font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 11px 8px; min-height: 44px; cursor: pointer; }
+#bigmap-buttons { position: absolute; right: 18px; top: 18px; display: flex; gap: 8px; }
+#bigmap-buttons button, #bigmap-go button { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; font: inherit; color: var(--ink); background: rgba(40, 44, 52, 0.95); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+#bigmap-buttons svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 #bigmap-buttons #btn-map-close { background: var(--yellow); color: #1a1a1a; border-color: transparent; }
 #btn-line[aria-pressed='true'] { border-color: var(--cyan); color: var(--cyan); }
-@media (max-width: 420px) {
-  #bigmap-buttons button { font-size: 14px; }
-}
-/* a screen held sideways (a phone or an iPad): the map on the left as tall as the screen, the rest beside it */
-@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
-  #bigmap-card { --side: min(calc(var(--vh) - 46px), calc(100vw - 270px), 900px); width: auto; grid-template-columns: var(--side) minmax(150px, 210px); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'map top' 'map key' 'map buttons'; }
-  #bigmap-canvas { grid-area: map; }
-  #bigmap-top { grid-area: top; display: grid; }
-  #bigmap-key { grid-area: key; display: grid; align-content: start; }
-  #bigmap-buttons { grid-area: buttons; grid-template-columns: 1fr; }
-}
+/* the places down the right of the map, nearest first in each kind; the doorbell on top only while someone rings */
+#bigmap-go { position: absolute; right: 18px; top: 82px; bottom: 18px; display: flex; flex-direction: column; flex-wrap: wrap-reverse; align-content: flex-start; gap: 8px; pointer-events: none; }
+#bigmap-go button { pointer-events: auto; }
+#bigmap-go button .ico { width: 30px; height: 30px; background-size: contain; background-repeat: no-repeat; background-position: center; }
+#bigmap-go button svg { width: 28px; height: 28px; fill: #1a1a1a; }
+#bigmap-go button.bell { background: var(--yellow); border-color: transparent; }
+#bigmap-go button.depot { box-shadow: 0 0 0 3px #ff8a1f inset; }
+#bigmap-go button.picked { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow) inset; }
+/* a key's name and how far: beside it, only while it is hovered, held or reached with the keyboard */
+#bigmap-card .tip { position: absolute; right: calc(100% + 8px); top: 50%; translate: 0 -50%; white-space: nowrap; pointer-events: none; font-size: 13px; font-weight: 700; letter-spacing: 0; color: #fff; background: rgba(12, 14, 18, 0.94); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; opacity: 0; transition: opacity 0.1s; text-shadow: none; }
+#bigmap-card button:active .tip, #bigmap-card button:focus-visible .tip { opacity: 1; }
+@media (hover: hover) { #bigmap-card button:hover .tip { opacity: 1; } }
+/* the rings' key: bottom left, and only the rings on the map now */
+#bigmap-dots { position: absolute; left: 18px; bottom: 18px; max-width: 60%; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 10px; border-radius: 10px; background: rgba(14, 16, 20, 0.82); font-size: 12px; color: var(--dim); pointer-events: none; }
+#bigmap-dots[hidden], #bigmap-dots [hidden] { display: none; }
+#bigmap-dots span { display: inline-flex; align-items: center; gap: 6px; }
+#bigmap-dots .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; background: var(--cyan); border: 2px solid #0c2a2e; }
+#bigmap-dots .dot.drop { background: var(--yellow); border-color: #2a2400; }
+#bigmap-dots .dot.zone { width: 14px; height: 14px; background: rgba(255, 138, 31, 0.25); border: 2px dashed var(--ring-fuel); }
+#bigmap-dots .dot.fuel { background: var(--ring-fuel); border-color: #10161c; }
+#bigmap-dots .dot.fire { background: var(--ring-fire); border-color: #10161c; }
+#bigmap-dots .dot.police { background: var(--ring-police); border-color: #10161c; }
+#bigmap-dots .dot.party { background: var(--ring-party); border-color: #10161c; }
+#bigmap-dots .dot.home { background: var(--ring-home); border-color: #10161c; }
+#bigmap-dots .dot + .dot { margin-left: -3px; }
 /* touch: the left of the screen is the stick, so the map sits under the numbers: under all of them, with
    the bank's line, the car's bar and a run's line shown (202 px on a tablet), so that none hides behind it */
 body.touch #minimap { left: calc(12px + env(safe-area-inset-left)); bottom: auto; top: calc(214px + env(safe-area-inset-top)); width: 132px; height: 132px; }
@@ -385,6 +388,12 @@ html body.touch.radio-on #minimap[data-corner='tr'] { top: calc(184px + env(safe
 /* a car for sale has one button, not two */
 #forsale .kept.sale { grid-template-columns: 14px 1fr auto; }
 #forsale .kept.sale button { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale button.staff.route { background: #30353e; color: var(--ink); border-color: var(--line); }
+/* the depot's orders board, in its home's panel (`depotUi.ts`): an order is orange, as a supply run's ring */
+#forsale b.depot-head { margin-top: 6px; }
+#forsale button.depot.order { background: #ff8a1f; color: #1c1f24; border-color: transparent; }
+#forsale button.depot.off { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale p.small.depot-done { opacity: 0.55; }
 /* a part of the garage's panel: its own job, what is for sale */
 #forsale b.part { margin-top: 6px; }
 #forsale button.care { background: var(--green); color: #1c1f24; border-color: transparent; }

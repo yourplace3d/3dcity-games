@@ -20,6 +20,8 @@ import { pointInRing } from './geo/polygon';
 import { countPlay } from './linkCount';
 import { claim, claimsIn, metresApart, mustClaim, sync as syncClaims, takenNear, type Lost, type Taken } from './claims';
 import { lang, money, T } from './i18n';
+import { kmBetween } from './game/bank';
+import { CITY_KM } from './game/garage';
 import type { Case } from './lang/en';
 
 /**
@@ -52,7 +54,7 @@ const POINTS_NOTE_S = 9;
 
 let homeIcon: HTMLCanvasElement | null = null;
 
-/** A house on a yellow disc, for the roof of an owned building, the maps and the maps' key. */
+/** A house on a yellow disc, for the roof of an owned building and the maps. */
 export function icon(): HTMLCanvasElement {
   if (homeIcon) return homeIcon;
   const c = document.createElement('canvas');
@@ -148,6 +150,10 @@ function describe(lot: Lot, what: 'flat' | 'house' | 'building'): string {
 
 export interface HomesHost {
   game: Game;
+  /** the drivers' pay for a new day, once (`GarageUi.payStaff`): paid with the rent */
+  staffPay?: () => { amount: number; drivers: number };
+  /** the depot's part of a home's panel (`depotUi.ts`), and what it depends on */
+  depot?: { draw: (home: Home, panel: HTMLElement) => void; tag: () => string };
   /** a tenants' task taken on: it becomes the mission followed, until it is done or another is picked */
   track?: (h: Home) => void;
   /** a line over the game; with `tap`, tapping it does that */
@@ -459,6 +465,11 @@ export class HomesUi {
     return a.here ? 'here' : 'arrow';
   }
 
+  /** The banks whose symbol is up in this part of town (the home town's), for the big map: where each is, and the road beside it. */
+  bankSpots(): Array<{ x: number; y: number; rx: number; ry: number }> {
+    return this.banks.map((b) => ({ x: b.x, y: b.y, rx: b.rx, ry: b.ry }));
+  }
+
   /** Where the home town is: the first home's place, which the banks and the story go by. */
   homeTownAt(): { lat: number; lon: number } | null {
     return this.plate ? { lat: this.plate.lat, lon: this.plate.lon } : null;
@@ -629,8 +640,9 @@ export class HomesUi {
       }
       return;
     }
-    // after a run, its result first: the card comes once it has been seen (and not over another card)
-    if (game.job || game.party || this.host.blocked?.()) return;
+    // after a run, its result first: the card comes once it has been seen (and not over another card); and
+    // chapter 1's empty tank first (`tankUi.ts`), one thing at a time
+    if (game.job || game.party || game.empty || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = this.cheapPrice();
     this.card(
@@ -820,8 +832,8 @@ export class HomesUi {
       const mine = this.homeOf(lot);
       // a building of the player's own keeps its own look; flats of others in it show only on the panel
       if (mine || !this.soldOut(lot)) continue;
-      // the grey sign only above the building, not on the maps (the owner's choice, 6 December 2026): its
-      // panel says "Sold" when the player stops beside it
+      // over its roof, not on the maps: in a busy town there are hundreds (the owner, 6 December 2026, San
+      // Francisco: the big map was buried under them)
       this.takenMarks.push(world.mark(soldIcon(), lot.x, lot.y, false));
       if (t.colour) world.model.paintBuilding(lot.poly, t.colour);
     }
@@ -1140,8 +1152,21 @@ export class HomesUi {
     // the day counts as paid even when nothing was due (a worn-down flat), so a repair pays from tomorrow
     this.homes.paidDay = today;
     saveHomes(this.homes);
+    // the drivers' pay comes with the rent (`staff.ts`), up to the most cash one can hold
+    const staff = this.host.staffPay?.() ?? { amount: 0, drivers: 0 };
+    let staffGot = 0;
+    if (staff.amount >= 1) {
+      const before = this.host.game.cash;
+      this.host.game.cash = Math.min(MAX_CASH, before + staff.amount);
+      staffGot = this.host.game.cash - before;
+      this.host.save();
+    }
+    const staffLine = staffGot >= 1 ? T.staffPaid(money(staffGot), staff.drivers) : '';
     const due = this.rentPerVisit();
-    if (due < 1) return 0;
+    if (due < 1) {
+      if (staffGot >= 1) this.host.toast(T.staffPaidAlone(money(staffGot), staff.drivers), 'good', 9000);
+      return 0;
+    }
     // the rent of a home with something to solve waits at it
     const held = this.holdRent();
     const before = this.host.game.cash;
@@ -1149,7 +1174,10 @@ export class HomesUi {
     this.host.save();
     // at the most cash one can hold, the rent is not added
     const got = this.host.game.cash - before;
-    if (got < 1 && !held) return 0;
+    if (got < 1 && !held) {
+      if (staffGot >= 1) this.host.toast(T.staffPaidAlone(money(staffGot), staff.drivers), 'good', 9000);
+      return 0;
+    }
     if (arriving && got >= 1) countPlay('rent');
     // rent came in on a return: the mission to the bank may come
     if (arriving && got >= 1 && !this.lesson.rent) this.setLesson({ ...this.lesson, rent: true });
@@ -1157,7 +1185,7 @@ export class HomesUi {
     const paying = this.homes.homes.length - this.events.open.filter((e) => this.homeOfEvent(e)).length;
     // worded when it is said: a city being guessed by then hides the street of a home
     const repairs = got >= 1 ? this.repairsPerVisit() : 0;
-    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null);
+    const text = () => T.rentLine(arriving, paying, got >= 1 ? money(got) : null, held ? this.heldLine(held) : '', repairs >= 1 ? money(repairs) : null) + staffLine;
     if (arriving) {
       // once the place's name has been read
       this.rentLine = text;
@@ -1440,6 +1468,23 @@ export class HomesUi {
     game.onSound('door');
     // the voices behind the door: cross over the cold flat, worried over the money
     game.onSound(this.eventOf(h)?.mood === 'tight' ? 'mumbleSad' : 'mumbleAngry');
+  }
+
+  /**
+   * Who can be hired as staff (`staff.ts`): one from each home of the player's in the home town, the first name
+   * of its tenants, with "Lena · your flat on Königstraße" for their message. Flats of one building are one home.
+   */
+  staffPeople(): Array<{ home: string; name: string; from: string }> {
+    const town = this.homeTownAt();
+    if (!town) return [];
+    const out: Array<{ home: string; name: string; from: string }> = [];
+    for (const h of this.homes.homes) {
+      const key = homeKey(h);
+      if (out.some((p) => p.home === key) || kmBetween(h.lat, h.lon, town.lat, town.lon) > CITY_KM) continue;
+      const name = this.tenantsAt(h).names.split(T.and)[0];
+      if (name) out.push({ home: key, name, from: `${name} · ${this.nameOf(h)}` });
+    }
+    return out;
   }
 
   /** A home's tenants: the same until the court's order brings new ones. */
@@ -2025,7 +2070,7 @@ export class HomesUi {
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();
-    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found}` : '';
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found} ${this.host.depot?.tag() ?? ''}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
@@ -2118,6 +2163,7 @@ export class HomesUi {
       }
       // after the buying and the paint, so those keep their look
       partyButton(had);
+      this.host.depot?.draw(had, this.panel);
       return;
     }
     const t = this.takenOf(found);

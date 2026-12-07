@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addNote, addPending, advance, begin, BUILT, finished, pick, pickable, playedIt, goal, hellosDue, keep, met, none, noteJob, readStory, record, REGULARS, SAID_MAX, say, SCENES, shown, type Snapshot, type Story } from '../src/game/story';
+import { addNote, addPending, advance, baseOf, begin, BUILT, CHAPTERS, finished, pick, pickable, playedIt, goal, hellosDue, keep, met, none, noteJob, readStory, record, REGULARS, SAID_MAX, say, SCENES, shown, type Snapshot, type Story } from '../src/game/story';
 import { namesFor } from '../src/game/names';
+import { en } from '../src/lang/en';
 
 const snap = (o: Partial<Snapshot> = {}): Snapshot => ({ delivered: 0, homes: 0, reno: null, saved: 0, partied: false, building: false, settled: 0, dispute: null, ...o });
 const D1 = '2026-11-26';
@@ -22,11 +23,13 @@ describe('the story', () => {
 
   it('plays straight through the chapters on the first visit, with no day to wait for', () => {
     let s = begin(snap(), D1);
-    let r = play(s, snap({ delivered: 1 }), D1);
+    // chapter 1, the tutorial: the run of three makes no difference, the tank filled at a pump does
+    expect(play(s, snap({ delivered: 3 }), D1).finished).toEqual([]);
+    let r = play(s, snap({ delivered: 3, fills: 1 }), D1);
     expect(r.finished).toEqual([1]);
     expect(r.opened).toBe(2);
     s = r.story;
-    r = play(s, snap({ delivered: 2 }), D1);
+    r = play(s, snap({ delivered: 4, fills: 1 }), D1);
     expect(r.finished).toEqual([2]);
     expect(r.opened).toBe(3);
     s = r.story;
@@ -70,14 +73,15 @@ describe('the story', () => {
   it('ticks what a player who is further on has, silently and as not played, and starts them at chapter 1', () => {
     const rich = snap({ delivered: 300, homes: 12, reno: 'done', saved: 5000, partied: true, building: true, buildings: 1, parties: 0 });
     const s = begin(rich, D1);
-    expect(Object.keys(s.done).map(Number)).toEqual([1, 2, 3, 4, 6, 7]);
+    expect(Object.keys(s.done).map(Number)).toEqual([2, 3, 4, 6, 7]);
     expect(Object.values(s.done).every((d) => d.silent)).toBe(true);
-    expect([1, 2, 3, 4, 6, 7].some((n) => playedIt(s, n))).toBe(false);
-    // what they hold plays nothing: chapter 1 is open, and stays so until a delivery is made
+    expect([2, 3, 4, 6, 7].some((n) => playedIt(s, n))).toBe(false);
+    // what they hold plays nothing: chapter 1, the tutorial, is open, and stays so until the tank is filled
     expect(s.open).toBe(1);
     expect(s.opened).toBe(D1);
     expect(play(s, rich, D1).finished).toEqual([]);
-    const r = play(s, { ...rich, delivered: 301 }, D1);
+    expect(play(s, { ...rich, delivered: 301 }, D1).finished).toEqual([]);
+    const r = play(s, { ...rich, fills: 1 }, D1);
     expect(r.finished).toEqual([1]);
     expect(playedIt(r.story, 1)).toBe(true);
     expect(r.opened).toBe(2);
@@ -95,8 +99,7 @@ describe('the story', () => {
   });
 
   it('has ten chapters: 9 is a customer\'s car found, 10 a car kept in a garage of your own, each counted from when it came', () => {
-    expect(BUILT).toBe(10);
-    const base = { delivered: 50, homes: 7, buildings: 1, settled: 1, paidIn: 1, parties: 1, reno: 'done' as const, finds: 0, garages: 0, kept: 0 };
+        const base = { delivered: 50, homes: 7, buildings: 1, settled: 1, paidIn: 1, parties: 1, reno: 'done' as const, finds: 0, garages: 0, kept: 0 };
     const at = (n: number): Story => ({ ...none(), open: n, opened: D1, last: D1, first: D1, base });
     const had = snap({ delivered: 50, homes: 7, finds: 0, garages: 0, kept: 0 });
     expect(finished(9, had, at(9))).toBe(false);
@@ -107,6 +110,30 @@ describe('the story', () => {
     expect(finished(10, { ...had, garages: 1, kept: 1 }, at(10))).toBe(true);
     expect(goal(9, { ...had, town: 'Nuremberg', buildingsAfter: 6 }, at(9)).way).toBe('find');
     expect(goal(10, { ...had, town: 'Nuremberg', buildingsAfter: 6 }, at(10)).way).toBe('garage');
+  });
+
+  it('has an eleventh chapter: a driver hired, counted from when it came (staff.ts)', () => {
+    expect(BUILT).toBe(11);
+    expect(CHAPTERS[10]).toBe('Your first hire');
+    const base = { delivered: 50, homes: 7, buildings: 1, settled: 1, paidIn: 1, parties: 1, reno: 'done' as const, finds: 1, garages: 1, kept: 1, hired: 0 };
+    const at11: Story = { ...none(), open: 11, opened: D1, last: D1, first: D1, base };
+    const had = snap({ delivered: 50, homes: 7, finds: 1, garages: 1, kept: 1, hired: 0, routes: 0 });
+    expect(finished(11, had, at11)).toBe(false);
+    expect(finished(11, { ...had, hired: 1 }, at11)).toBe(true);
+    // a driver hired before the chapter came does not play it
+    expect(finished(11, { ...had, hired: 1 }, { ...at11, base: { ...base, hired: 1 } })).toBe(false);
+    // without a base, by what the player has
+    expect(finished(11, { ...had, hired: 1 }, { ...at11, base: undefined })).toBe(true);
+    const state = { ...had, town: 'Nuremberg', buildingsAfter: 6 };
+    // the goal, step by step: a car at the garage, a route driven, then a car to a driver
+    expect(goal(11, { ...state, kept: 0 }, at11)).toEqual({ text: en.goal11Car, way: 'garage' });
+    expect(goal(11, state, at11)).toEqual({ text: en.goal11Route('Nuremberg'), way: null });
+    expect(goal(11, { ...state, routes: 2, driver: 'Lena' }, at11)).toEqual({ text: en.goal11('Lena'), way: 'garage' });
+    expect(en.goal11('Lena')).toContain('Lena, one of your tenants');
+    expect(en.goal11('')).toContain('One of your tenants');
+    // the base keeps the drivers hired; one kept before has none
+    expect(readStory(JSON.stringify({ ...at11, v: 2 })).base?.hired).toBe(0);
+    expect(baseOf({ ...had, hired: 3 }).hired).toBe(3);
   });
 
   it('opens a chapter picked on the Story tab now, and brings back the one it interrupted once it is done', () => {
@@ -230,7 +257,7 @@ describe('the story', () => {
     const s = begin(snap({ delivered: 1 }), D1);
     const r = play(s, snap({ delivered: 1 }), D1);
     expect(r.story).toBe(s);
-    expect(play(s, snap({ delivered: 2 }), D1).story).not.toBe(s);
+    expect(play(s, snap({ delivered: 2, fills: 1 }), D1).story).not.toBe(s);
     expect(noteJob(noteJob(s, 'rush'), 'rush').kinds).toEqual(['rush']);
     const once = noteJob(s, 'rush');
     expect(noteJob(once, 'rush')).toBe(once);
@@ -253,9 +280,9 @@ describe('the story', () => {
 
   it('never finishes chapter 5 before it opens: a new player who did every kind of station job on day 1 still meets the people', () => {
     let s = begin(snap(), D1);
-    s = play(s, snap({ delivered: 1 }), D1).story;
-    s = play(s, snap({ delivered: 2 }), D1).story;
-    s = play(s, snap({ delivered: 2, homes: 1, reno: 'flat' }), D1).story;
+    s = play(s, snap({ delivered: 1, fills: 1 }), D1).story;
+    s = play(s, snap({ delivered: 2, fills: 1 }), D1).story;
+    s = play(s, snap({ delivered: 2, fills: 1, homes: 1, reno: 'flat' }), D1).story;
     // the flat's repair came from the pump, who wrote; then open jobs at the fire station and the police
     s = keep(s, { who: 'pump', from: 'Mira · the pump', text: 'Here is your plaster', day: D1 });
     s = noteJob(noteJob(noteJob(s, 'supply'), 'rush'), 'clean');

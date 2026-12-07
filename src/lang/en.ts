@@ -35,7 +35,19 @@ export const en = {
   // ---------------------------------------------------------------- the page (index.html)
   pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',
-  mapNote: '1.5 km across · pinch to zoom · the game waits',
+  mapNote: '1.5 km across · pinch to zoom · tap a place for the way there',
+  wayTo: (kind: 'fuel' | 'fire' | 'police' | 'bank') => `The arrow shows the way to the ${{ fuel: 'pump', fire: 'fire station', police: 'police station', bank: 'bank' }[kind]}.`,
+  /** the empty tank after the first run (`tankUi.ts`) */
+  tankEmpty: 'Three runs emptied your tank: the car only crawls. Tap the little map to open the big one, find the nearest pump and tap it. The arrow shows the way. Stop at the pump to fill up.',
+  tankFull: (cost: string) => `Tank full, for ${cost}. Off you go!`,
+  tankFullFree: 'Tank full: this one is on the house. Off you go!',
+  mapDepot: 'Depot',
+  mapBell: 'Doorbell',
+  mapGoHead: 'Tap for the way',
+  goName: (kind: 'bell' | 'depot' | 'home' | 'garage' | 'fuel' | 'fire' | 'police' | 'bank', street = '') =>
+    ({ bell: 'Doorbell: someone is at your door', depot: 'Depot', home: street ? `Home · ${street}` : 'Home', garage: 'Garage', fuel: 'Nearest pump', fire: 'Nearest fire station', police: 'Nearest police', bank: 'Nearest bank' })[kind],
+  mapHome: 'Home',
+  wayDepot: 'The arrow shows the way to your depot.',
   mapNoteHome: 'your home blinks · the arrow shows the way when you close this',
   mapNoteHomeNear: 'your home blinks · you are right beside it',
   keyYou: 'you',
@@ -311,25 +323,25 @@ export const en = {
   cargoLine: (what: string, to: string) => `${what} for ${to}`,
   /** what each kind of place waits for, and how it is named after "for" */
   places: {
-    pharmacy: { to: 'the pharmacy', cargo: ['Medicine', 'Bandages', 'Cough syrup'] },
-    bakery: { to: 'the bakery', cargo: ['Flour', 'Yeast', 'Butter'] },
-    cafe: { to: 'the café', cargo: ['Coffee beans', 'Milk', 'Paper cups'] },
-    restaurant: { to: 'the restaurant', cargo: ['Vegetables', 'Cooking oil', 'Spices'] },
-    bar: { to: 'the bar', cargo: ['Beer crates', 'Ice', 'Lemons'] },
-    supermarket: { to: 'the shop', cargo: ['Eggs', 'Fruit', 'Bottled water'] },
-    florist: { to: 'the florist', cargo: ['Flowers', 'Seedlings', 'Flower pots'] },
-    hardware: { to: 'the hardware store', cargo: ['Paint', 'Screws', 'Cement'] },
-    school: { to: 'the school', cargo: ['Exercise books', 'Footballs', 'Chalk'] },
-    clinic: { to: 'the clinic', cargo: ['Medicine', 'Test samples', 'Blankets'] },
-    dentist: { to: 'the dentist', cargo: ['Dentures', 'Toothbrushes'] },
-    butcher: { to: 'the butcher', cargo: ['Half a pig', 'Sausage skins'] },
-    books: { to: 'the bookshop', cargo: ['Books', 'Newspapers'] },
-    hairdresser: { to: 'the hairdresser', cargo: ['Shampoo', 'Towels'] },
-    post: { to: 'the post office', cargo: ['Parcels', 'Letters'] },
-    bikes: { to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
-  } as Record<PlaceKind, { to: string; cargo: string[] }>,
+    pharmacy: { name: 'Pharmacy', to: 'the pharmacy', cargo: ['Medicine', 'Bandages', 'Cough syrup'] },
+    bakery: { name: 'Bakery', to: 'the bakery', cargo: ['Flour', 'Yeast', 'Butter'] },
+    cafe: { name: 'Café', to: 'the café', cargo: ['Coffee beans', 'Milk', 'Paper cups'] },
+    restaurant: { name: 'Restaurant', to: 'the restaurant', cargo: ['Vegetables', 'Cooking oil', 'Spices'] },
+    bar: { name: 'Bar', to: 'the bar', cargo: ['Beer crates', 'Ice', 'Lemons'] },
+    supermarket: { name: 'Shop', to: 'the shop', cargo: ['Eggs', 'Fruit', 'Bottled water'] },
+    florist: { name: 'Florist', to: 'the florist', cargo: ['Flowers', 'Seedlings', 'Flower pots'] },
+    hardware: { name: 'Hardware store', to: 'the hardware store', cargo: ['Paint', 'Screws', 'Cement'] },
+    school: { name: 'School', to: 'the school', cargo: ['Exercise books', 'Footballs', 'Chalk'] },
+    clinic: { name: 'Clinic', to: 'the clinic', cargo: ['Medicine', 'Test samples', 'Blankets'] },
+    dentist: { name: 'Dentist', to: 'the dentist', cargo: ['Dentures', 'Toothbrushes'] },
+    butcher: { name: 'Butcher', to: 'the butcher', cargo: ['Half a pig', 'Sausage skins'] },
+    books: { name: 'Bookshop', to: 'the bookshop', cargo: ['Books', 'Newspapers'] },
+    hairdresser: { name: 'Hairdresser', to: 'the hairdresser', cargo: ['Shampoo', 'Towels'] },
+    post: { name: 'Post office', to: 'the post office', cargo: ['Parcels', 'Letters'] },
+    bikes: { name: 'Bike shop', to: 'the bike shop', cargo: ['Bike tyres', 'A bike'] },
+  } as Record<PlaceKind, { name: string; to: string; cargo: string[] }>,
   /** a station's card: what the job pays, before the time left on top */
-  offerPays: (pay: string) => `Pays <b>${pay}</b>, more for time left.`,
+  offerPays: (pay: string) => `Pays ${pay}, more for time left.`,
   /** the first flat against the clock (`game/moveIn.ts`), on the line under the cash */
   moveInLine: (clock: string, have: string, need: string) => `Own flat in <b class="time">${clock}</b> · ${have} of ${need}`,
   moveInReady: (clock: string) => `Own flat in <b class="time">${clock}</b> · you have the money`,
@@ -685,7 +697,7 @@ export const en = {
   gapSeconds: (s: number) => `${Math.round(s)} s`,
 
   // ---------------------------------------------------------------- the story (story.ts, storyUi.ts, find.ts)
-  chapters: ['Arrival', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage'] as string[],
+  chapters: ['Running on empty', 'Making rent', 'A roof over your head', 'Safe money', 'The regulars', 'Housewarming', 'The whole building', 'Landlord', 'A stolen car', 'Your own garage', 'Your first hire'] as string[],
   heading: (n: number, of: number, name: string) => `Chapter ${n} of ${of} · ${name}`,
   chapterOf: (n: number, of: number) => `Chapter ${n} of ${of}`,
   chapterDone: (n: number, of: number) => `Chapter ${n} of ${of}: done`,
@@ -705,7 +717,8 @@ export const en = {
     return who ? `${who} at ${where}` : where;
   },
   aStation: { supply: 'a fuel station', rush: 'a fire station', clean: 'a police station' } as Record<string, string>,
-  goal1: 'Get in a car and deliver a package.',
+  goal1: 'Drive your first run of three. After it, your tank will need filling.',
+  goal1Tank: 'Your tank is empty. Tap the little map to open the big one, tap the nearest pump, then drive there and fill up.',
   goal2: 'One more delivery, and a flat of your own is in reach.',
   goal3Repair: 'Repair your flat: take a job at a fuel, fire or police station. Their rings flash green.',
   goal3Find: 'Buy a worn-down flat: stop beside a building with a green $ sign.',
@@ -741,6 +754,14 @@ export const en = {
   goal9: 'The pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back.',
   goal10Buy: 'The garage you brought the car to is for sale: buy it, then park a car there. It’s yours to keep.',
   goal10Park: 'Park a car at your garage: stop beside it in any car, and it’s yours to keep.',
+  /** chapter 11 (`staff.ts`): a tenant asks to drive; `name`, theirs, where one is free */
+  goal11: (name: string) =>
+    name ? `${name}, one of your tenants, would like to drive for you. At your garage, give ${name} a car and a route you have delivered.` : 'One of your tenants would like to drive for you. At your garage, give them a car and a route you have delivered.',
+  goal11Route: (town: string) => `Drivers work routes you have driven: deliver a job in ${town}, then give a car to a driver at your garage.`,
+  goal11Car: 'A driver needs a car: park one at your garage first.',
+  /** the tenant's message as chapter 11 opens */
+  staffAsk: 'I saw your car at the garage. I drive well and I’m free in the daytime. Could I take a route for you?',
+  staffEnd: 'Your first driver works for you now. Each of your homes in town can give you one more.',
   wayGarage: 'The arrow shows the way to the garage.',
   noGarage: 'No garage in this part of town: drive on, or try another part of town.',
   goalLater: 'Comes in a later update.',
@@ -920,10 +941,11 @@ export const en = {
 
   // ---------------------------------------------------------------- the garage (garageUi.ts)
   garage: 'Garage',
-  garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken. Each costs ${fee} a day.`,
-  garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots, ${fee} a day for each car.`,
+  /** `fee`: '' while there is none (`FEE`) */
+  garageCars: (n: number, spots: number, fee: string) => `Your cars here: ${n} of ${spots} spots taken.${fee ? ` Each costs ${fee} a day.` : ''}`,
+  garageEmpty: (spots: number, fee: string) => `Your garage. Park a car here and it is yours: ${spots} spots${fee ? `, ${fee} a day for each car` : ''}.`,
   /** a garage that is not the player's: what it is, what it costs, and the day's fee for each car */
-  garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}, then ${fee} a day for each car kept.`,
+  garageForSale: (price: string, fee: string) => `A repair and paint shop with room for three cars of yours. ${price}${fee ? `, then ${fee} a day for each car kept` : ''}.`,
   garageNotYet: 'Not for sale yet. Bring a customer’s car back here first.',
   /** the car to find, begun at a garage: its button, and what the garage says as it begins */
   findAtGarage: 'Find a customer’s car',
@@ -939,7 +961,7 @@ export const en = {
   garageOfferTitle: 'This garage is for sale',
   /** `have`: what the player has, said where it is too little */
   garageOfferText: (price: string, fee: string, have: string | null) =>
-    `A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. ${price}, then ${fee} a day for each car kept.${have ? ` You have ${have}.` : ''}`,
+    `A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. ${price}${fee ? `, then ${fee} a day for each car kept` : ''}.${have ? ` You have ${have}.` : ''}`,
   garageOfferYes: (price: string) => `Buy  ${price}`,
   garageOfferOk: 'OK',
   garageNotNow: 'Not now. Without a garage of your own you cannot take its jobs. It will be offered again.',
@@ -962,6 +984,39 @@ export const en = {
   garageNeverLost: 'A kept car is never lost: left anywhere, or wrecked, it is here again.',
   garageParked: (kind: KeptKind | SpecialId) => `Parked. This ${CAR[kind]} is yours now: take it out here whenever you like.`,
   garageNoRoom: 'No room on the street here for it just now. Try a few metres on.',
+  // ---------------------------------------------------------------- staff: drivers (garageUi.ts, staff.ts)
+  staffGive: (name: string) => `Give it to ${name} to drive`,
+  staffPick: (name: string) => `Which route should ${name} drive? One you have delivered:`,
+  /** a route to pick: what kind of job, how far, what it brings in a day */
+  staffRoute: (what: string, far: string, pay: string) => `${what} · ${far} · ${pay} a day`,
+  staffWith: (car: string, name: string) => `${car} · out with ${name}`,
+  staffBack: 'Bring back',
+  staffBackSaid: (name: string) => `${name} has brought the car back. It is in its spot again.`,
+  staffNoOne: 'Each of your homes here gives one driver, and all of them are at work. Another home brings another.',
+  staffHow: 'A driver from one of your homes works a route you have delivered. Each trip pays, less a wage, as it is done while you play here, and a day of trips comes with the rent when you are back (a van or a bus goes twice). At most $600 a day.',
+  staffHired: (name: string, pay: string) => `${name} is on the way: each trip pays as it is done, and about ${pay} comes with the rent on a day you are back.`,
+  /** after the rent line: what the drivers brought */
+  staffPaid: (amount: string, n: number) => ` Your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
+  /** a driver's trip done while one plays */
+  staffTrip: (name: string, amount: string) => `${name} delivered: +${amount}`,
+  /** the depot and its orders board (`depotUi.ts`) */
+  lineRoute: (from: string, to: string, far: string, pay: string) => `Line: ${from} → ${to} · ${far} · ${pay} a day`,
+  depotWhat: 'Make a home your depot, and businesses nearby post van orders here. Drive one yourself and it becomes a line a driver can work with a van.',
+  depotMake: 'Make this your depot',
+  depotMove: 'Make this your depot instead',
+  depotNamed: 'This home is your depot now: the businesses nearby post their orders here.',
+  depotMoved: 'Your depot is here now, with its own orders.',
+  depotTitle: 'Your depot: today\'s orders',
+  orderRow: (what: string, from: string, to: string, far: string, pay: string) => `${what}: ${from} → ${to} · ${far} · ${pay}`,
+  orderDriven: 'driven',
+  orderHow: 'Drive an order once, and it becomes a line: a driver can work it with a van from your garage.',
+  orderAllDone: 'All of today\'s orders are driven. New ones come tomorrow.',
+  orderNone: 'No business near here has an order today.',
+  orderStarted: (from: string) => `Order on: pick the goods up at the ${from.toLowerCase()}, at the orange ring.`,
+  orderOn: (from: string) => `An order is on: the goods wait at the ${from.toLowerCase()}.`,
+  orderOff: 'Call the order off',
+  orderLine: 'Order delivered. It is a line now: give it to a driver with a van at your garage.',
+  staffPaidAlone: (amount: string, n: number) => `A new day: your ${n === 1 ? 'driver' : `${n} drivers`} brought ${amount}.`,
   garageSold: (price: string) => `Sold: ${price}. Its spot is free.`,
   garagePoliceNote: 'A police car cannot be sold. Give it up to free its spot.',
   garageGiveUp: 'Give it up',

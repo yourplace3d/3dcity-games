@@ -13,7 +13,9 @@ import { homeName, type HomesUi } from './homesUi';
 import { BUILDINGS_AFTER, dayOf, type Home } from './game/homes';
 import { isCoords } from './homesList';
 import { loadParties } from './game/party';
-import { loadGarage } from './game/garage';
+import { loadTank } from './tankUi';
+import { CITY_KM, loadGarage } from './game/garage';
+import { loadStaff, routesNear } from './game/staff';
 import { namesFor } from './game/names';
 import { countPlay } from './linkCount';
 import { cardDue, inviteCard, loadSeen } from './discord';
@@ -231,6 +233,15 @@ export class StoryUi {
     return said(this.story, FIND_SCENE);
   }
 
+  /**
+   * Whether chapter 1's tank is to be empty (`tankUi.ts`): chapter 1 is open, and the tank has not been filled
+   * since it came. A fill not yet seen by the story keeps it full.
+   */
+  tankDue(): boolean {
+    if (this.story.open !== 1) return false;
+    return loadTank().fills <= (this.story.base?.fills ?? 0);
+  }
+
   /** The chapter open now, or the next one waiting; 0 before the story begins. */
   get open(): number {
     return this.story.open;
@@ -284,7 +295,32 @@ export class StoryUi {
       parties: this.story.tally.parties,
       finds: this.story.tally.finds ?? 0,
       ...this.garageCount(),
+      ...this.staffCount(),
+      // chapter 1: the tank filled at a pump (`tankUi.ts`)
+      ...(() => {
+        const t = loadTank();
+        return { fills: t.fills, empty: t.empty };
+      })(),
     };
+  }
+
+  /** drivers ever hired, and routes driven in the home town, read from what is stored at most once a second */
+  private staffAt = -Infinity;
+  private staffN = { hired: 0, routes: 0 };
+  private staffCount(): { hired: number; routes: number } {
+    if (performance.now() - this.staffAt > 1000) {
+      this.staffAt = performance.now();
+      const s = loadStaff();
+      const town = this.host.homes()?.homeTownAt();
+      this.staffN = { hired: s.hired, routes: town ? routesNear(s, town, CITY_KM).length : 0 };
+    }
+    return this.staffN;
+  }
+
+  /** The tenant free to drive (chapter 11): one from a home in the home town, not at work already. */
+  private driverFree(): { name: string; from: string } | null {
+    const hires = loadStaff().hires;
+    return this.host.homes()?.staffPeople().find((p) => !hires.some((h) => h.home === p.home)) ?? null;
   }
 
   /** garages owned and cars kept, read from what is stored at most once a second */
@@ -424,7 +460,7 @@ export class StoryUi {
     // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
     // player (a ring, its paper and a little after; the way there once tapped, until they have been met), nor while
     // a home here waits for a station's package that is not this chapter's (its green rings have the arrow)
-    if (covered || !this.host.game.run.over || this.host.doorHolds?.() || this.homeLeads()) return;
+    if (covered || !this.host.game.run.over || this.host.doorHolds?.() || this.homeLeads() || this.onMission() || this.screenBusy()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();
@@ -630,8 +666,8 @@ export class StoryUi {
       n === 5 && !early
         ? T.knowYou(this.three())
         : n === BUILT
-          ? // after a court's order the tenants are new: they don't know the player yet
-            T.storyEnd(!!s.building, town, !!s.moved)
+          ? // the first driver at work; and, after a court's order, the tenants are new: they don't know the player yet
+            `${n === 11 ? `${T.staffEnd} ` : ''}${T.storyEnd(!!s.building, town, !!s.moved)}`
           : '';
     if (body || after) this.line(T.chapterDone(n, ALL), [body, after].filter(Boolean).join(' '));
   }
@@ -646,6 +682,11 @@ export class StoryUi {
     this.visitSaid = true;
     if (n === 6) this.enqueue(SCENES.housewarming());
     if (n === 7) this.enqueue(SCENES.building(s));
+    // a tenant asks to drive: their message, from their home
+    if (n === 11) {
+      const who = this.driverFree();
+      if (who) this.note('tenants', who.from, T.staffAsk, true);
+    }
     if (this.waitsHome(n)) this.awayLine(n);
     else this.goalLine(n);
   }
@@ -665,7 +706,7 @@ export class StoryUi {
     const worn = n === 8 && !d && this.atHome() ? h?.renovatingHere() : null;
     return goal(
       n,
-      { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined },
+      { ...this.snapshot(), town: this.town(), buildingsAfter: BUILDINGS_AFTER, away: !this.atHome(), disputeAt: d ? (c) => homeName(d.home, c) : undefined, flatWaits, renovateFirst: worn ? homeName(worn) : undefined, driver: n === 11 ? (this.driverFree()?.name ?? '') : undefined },
       story,
     );
   }
@@ -820,6 +861,28 @@ export class StoryUi {
     const home = this.atHome();
     const friends = home || !!this.homeHere();
     return this.queue.findIndex((q) => q.who === 'game' || q.anywhere || home || (q.who === 'friends' && friends));
+  }
+
+  /**
+   * A mission of its own is on: a car delivery or a hidden gem's, a mission's package, a party, a car to find, a
+   * depot's order. The story's lines and messages wait until it is over (the owner, 3 December 2026: "only one
+   * mission at a time"; 6 December, chapter 9's line came up over a hidden gem's mission). An ordinary job lets
+   * them through, as they did.
+   */
+  private onMission(): boolean {
+    const { game } = this.host;
+    const j = game.job;
+    return !!(game.empty || game.party || game.find || game.order || (j && (j.care || j.gem || j.special || j.order)));
+  }
+
+  /**
+   * Something else is being read: another line over the game, or a building's panel (the owner, 6 December 2026:
+   * chapter 9's line, a "flat renovated" line and a for-sale panel all at once). The story's next line waits.
+   */
+  private screenBusy(): boolean {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
+    const panel = document.querySelector<HTMLElement>('#forsale');
+    return !!document.querySelector('#toasts > .toast') || (!!panel && !panel.hidden);
   }
 
   private line(head: string, text: string, again = false): void {

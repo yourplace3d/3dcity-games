@@ -22,7 +22,11 @@ import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
-import { HomesUi, icon as homeSign } from './homesUi';
+import { CrewUi } from './crewUi';
+import { DepotUi } from './depotUi';
+import { TankUi } from './tankUi';
+import { homeKey } from './game/events';
+import { HomesUi, icon as homeIcon } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
@@ -86,6 +90,7 @@ let game: Game | null = null;
 let homes: HomesUi | null = null;
 /** parties at the player's homes (`partyUi.ts`) */
 let party: PartyUi | null = null;
+let depot: DepotUi | null = null;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
@@ -114,6 +119,7 @@ let placeKnown = false;
 let arrived = false;
 const minimap = new Minimap($<HTMLCanvasElement>('minimap'));
 const bigmap = new Minimap($<HTMLCanvasElement>('bigmap-canvas'), true);
+(window as unknown as { bigmap: Minimap; showMap: (open: boolean) => void }).bigmap = bigmap;
 /** The cards of the stations' jobs: what each asks of the player. */
 const JOB_CARDS = {
   supply: { title: T.jobSupply, text: T.jobSupplyText, rule: T.jobSupplyRule },
@@ -205,7 +211,9 @@ function toggleRoute(): void {
 
 function lineButton(): void {
   const b = $('btn-line');
-  b.textContent = game?.showRoute ? T.lineOn : T.lineOff;
+  // a symbol only (the owner, 6 December 2026: "Try Only symbols"): its words for hover and screen readers
+  b.title = game?.showRoute ? T.lineOn : T.lineOff;
+  b.setAttribute('aria-label', b.title);
   b.setAttribute('aria-pressed', String(!!game?.showRoute));
 }
 
@@ -224,16 +232,233 @@ function showMap(open: boolean): void {
   const spot = open ? bigmap.spot : null;
   // the arrow stops pointing 40 m from the home (`HomesUi.missionTick`)
   const near = !!spot && !!game && Math.hypot(spot.x - game.pos()[0], spot.y - game.pos()[1]) < 40;
-  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : T.mapNote;
+  // the map speaks for itself: a line only for a home picked from the side menu
+  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : '';
+  $('bigmap-note').hidden = !spot;
   if (open) {
     $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
     // it opens on the whole square; the streets around it come for zooming out
     bigmap.resetView();
     if (game?.world) bigmap.loadAround(game.world);
+    markTargets();
   }
 }
 
+/**
+ * What the big map lets one tap for the way there (the owner, 6 December 2026: "The depot must be available to
+ * put into navi ... the garage and the owned houses as clickable in the enlarged minimap"): the player's homes in
+ * this part of town, the depot among them, and their garages.
+ */
+interface MapTarget {
+  x: number;
+  y: number;
+  text: string;
+  depot?: boolean;
+  /** the doorbell: it wins a tap over a home beside it */
+  bell?: boolean;
+  /** what it is, for its button beside the big map */
+  kind: GoKind;
+  /** the street of a home, for its button */
+  street?: string;
+  go: () => boolean;
+  said: string;
+}
+type GoKind = 'bell' | 'depot' | 'home' | 'garage' | 'fuel' | 'fire' | 'police' | 'bank';
+function mapTargets(): MapTarget[] {
+  const out: MapTarget[] = [];
+  if (!game?.world || secret || !homes) return out;
+  const h0 = homes;
+  const key = depot?.depot().depot?.home ?? '';
+  for (const h of h0.mine().homes) {
+    const at = h0.spotOf(h);
+    if (!at) continue;
+    const isDepot = !!key && homeKey(h) === key;
+    out.push({
+      ...at,
+      text: isDepot ? T.mapDepot : T.mapHome,
+      depot: isDepot,
+      kind: isDepot ? 'depot' : 'home',
+      street: h.street,
+      said: isDepot ? T.wayDepot : T.wayHome,
+      go: () => {
+        garage?.dropWay();
+        dropNavi();
+        return h0.showWay(h);
+      },
+    });
+  }
+  // the doorbell (the owner, 6 December 2026: "move the bell ... as clickable in the enlarged minimap"): a tap on
+  // it is a tap on the bell, which says the way itself
+  const bell = doorbell?.mapSpot();
+  if (bell && doorbell) {
+    const d = doorbell;
+    // the map is closed first: the bell takes no tap while it is open
+    const go = (): boolean => {
+      showMap(false);
+      d.tap();
+      return true;
+    };
+    out.push({ ...bell, text: T.mapBell, bell: true, kind: 'bell', said: '', go });
+  }
+  // the stations and the banks (the owner, 6 December 2026: "Police fire station banks and gas posts maybe should
+  // go in there as well"): their symbols are drawn already, so they get no name. Only the nearest of each kind
+  // ("Only show the important ones and the actual selected"), but every pump while the tank is empty (chapter 1)
+  const w = game.world;
+  const [px, py] = game.pos();
+  const near = <P extends { x: number; y: number }>(list: P[]): P[] => {
+    const best = list.reduce<P | null>((b, p) => (!b || Math.hypot(p.x - px, p.y - py) < Math.hypot(b.x - px, b.y - py) ? p : b), null);
+    return best ? [best] : [];
+  };
+  const station = (x: number, y: number, kind: 'fuel' | 'fire' | 'police') => {
+    const n = w.roads.nearest(x, y, 150, 'traffic');
+    const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
+    out.push({ x, y, text: '', kind, said: T.wayTo(kind), go: () => wayTo(rx, ry) });
+  };
+  for (const kind of ['fuel', 'police', 'fire'] as const) {
+    const all = w.services.filter((st) => st.kind === kind);
+    for (const st of kind === 'fuel' && game.empty ? all : near(all)) station(st.x, st.y, kind);
+  }
+  for (const b of near(h0.bankSpots())) out.push({ x: b.x, y: b.y, text: '', kind: 'bank', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
+  for (const g of garage?.ownSpots() ?? []) {
+    out.push({
+      ...g,
+      text: T.garage,
+      kind: 'garage',
+      said: T.wayGarage,
+      go: () => {
+        h0.dropWay();
+        dropNavi();
+        return !!garage?.showWay(g.x, g.y);
+      },
+    });
+  }
+  return out;
+}
+let targets: MapTarget[] = [];
+/** a way asked for on the big map to a station or a bank: the spot on the road beside it, until there */
+let navi: { x: number; y: number } | null = null;
+function dropNavi(): void {
+  if (navi && game?.guide === navi) game.guide = null;
+  navi = null;
+}
+function wayTo(x: number, y: number): boolean {
+  homes?.dropWay();
+  garage?.dropWay();
+  navi = { x, y };
+  return true;
+}
+/** The arrow to the station or bank asked for: held while nothing else is on, gone once there. */
+function naviTick(): void {
+  if (!navi || !game) return;
+  const [px, py] = game.pos();
+  if (Math.hypot(navi.x - px, navi.y - py) < 30) {
+    if (game.guide === navi) game.guide = null;
+    navi = null;
+    return;
+  }
+  if (!game.job && !game.party && !game.find && !game.order) game.guide = navi;
+  else if (game.guide === navi) game.guide = null;
+}
+/** The depot's ring on both maps, and on the big map the names of what can be tapped. */
+function markTargets(): void {
+  targets = mapTargets();
+  // a new part of town: the way asked for there is gone
+  if (navi && game && Math.hypot(navi.x - game.pos()[0], navi.y - game.pos()[1]) > 3000) navi = null;
+  const d = targets.find((t) => t.depot) ?? null;
+  minimap.depot = bigmap.depot = d ? { x: d.x, y: d.y } : null;
+  const b = targets.find((t) => t.bell) ?? null;
+  minimap.bell = bigmap.bell = b ? { x: b.x, y: b.y } : null;
+  bigmap.labels = targets.filter((t) => t.text).map((t) => ({ x: t.x, y: t.y, text: t.text }));
+  // the place picked stays on the quiet big map until reached
+  if (picked && game && Math.hypot(picked.x - game.pos()[0], picked.y - game.pos()[1]) < 40) picked = null;
+  bigmap.quiet = true;
+  bigmap.keep = [...targets.map((t) => ({ x: t.x, y: t.y })), ...(picked ? [picked] : [])];
+  bigmap.keepKinds = new Set(game?.empty ? ['fuel'] : []);
+  if (mapOpen) {
+    goList();
+    keyShown();
+  }
+}
+/** the place last picked on the big map or beside it */
+let picked: { x: number; y: number } | null = null;
+const GO_ORDER: GoKind[] = ['bell', 'depot', 'home', 'garage', 'fuel', 'police', 'fire', 'bank'];
+let goShown = '';
+/** Beside the big map: the important places as buttons, nearest first in each kind, a tap for the way there. */
+function goList(): void {
+  if (!game) return;
+  const [px, py] = game.pos();
+  const metres = (t: MapTarget) => Math.hypot(t.x - px, t.y - py);
+  const seen = new Set<GoKind>();
+  const list = targets
+    .slice()
+    .sort((a, b) => GO_ORDER.indexOf(a.kind) - GO_ORDER.indexOf(b.kind) || metres(a) - metres(b))
+    // one pump on the list, even while every pump is on the map; homes up to three
+    .filter((t) => {
+      if (t.kind === 'home') return [...targets].filter((o) => o.kind === 'home' && metres(o) < metres(t)).length < 3;
+      if (seen.has(t.kind)) return false;
+      seen.add(t.kind);
+      return true;
+    });
+  const far = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
+  const key = list.map((t) => `${t.kind}${t.street ?? ''}${far(metres(t))}${picked && picked.x === t.x && picked.y === t.y ? '*' : ''}`).join('|');
+  if (key === goShown) return;
+  goShown = key;
+  const box = $('bigmap-go');
+  // keys with only their symbol (the owner, 6 December 2026: "only there button badge only hovering reads
+  // them"): the name and how far show while one is hovered or pressed
+  box.replaceChildren(
+    ...list.map((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `go ${t.kind}`;
+      if (picked && picked.x === t.x && picked.y === t.y) b.classList.add('picked');
+      const said = `${T.goName(t.kind, t.street ?? '')} · ${far(metres(t))}`;
+      b.setAttribute('aria-label', said);
+      if (t.kind === 'bell') {
+        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BELL_PATH}"/></svg>`;
+      } else {
+        const i = document.createElement('i');
+        i.className = 'ico';
+        const art = t.kind === 'home' || t.kind === 'depot' ? homeIcon() : serviceIcon(t.kind as ServiceKind);
+        i.style.backgroundImage = `url(${art.toDataURL()})`;
+        b.append(i);
+      }
+      // its name beside it while it is hovered, held or reached with the keyboard
+      const tip = document.createElement('span');
+      tip.className = 'tip';
+      tip.textContent = said;
+      b.append(tip);
+      b.addEventListener('click', () => goTo(t));
+      return b;
+    }),
+  );
+}
+/** the doorbell's bell, as on its button */
+const BELL_PATH =
+  'M12 2.4c.8 0 1.45.65 1.45 1.45v.62a6.3 6.3 0 0 1 4.85 6.13v3.9l1.95 2.45v1.05H3.75V17l1.95-2.45v-3.9a6.3 6.3 0 0 1 4.85-6.13v-.62c0-.8.65-1.45 1.45-1.45zM9.55 19.25h4.9a2.45 2.45 0 0 1-4.9 0z';
+/** The key under the places names only the rings on the map now: a wanted car's circle only while one is looked for. */
+function keyShown(): void {
+  const on = game?.ringsShown() ?? new Set<string>();
+  let any = false;
+  for (const el of document.querySelectorAll<HTMLElement>('#bigmap-dots [data-ring]')) {
+    const shown = (el.dataset.ring ?? '').split(' ').some((k) => on.has(k));
+    el.hidden = !shown;
+    if (shown && el.parentElement?.id === 'bigmap-dots') any = true;
+  }
+  $('bigmap-dots').hidden = !any;
+}
+/** A place tapped on the big map or beside it: the way there once the map is closed. */
+function goTo(t: MapTarget): boolean {
+  if (!t.go()) return false;
+  picked = { x: t.x, y: t.y };
+  showMap(false);
+  if (t.said) toast(t.said, 'info', 4000);
+  return true;
+}
+let markT = 0;
+
+(window as unknown as { showMap: (open: boolean) => void }).showMap = showMap;
 const controls = new Controls($('pad'), $('knob'), $('btn-action'), $('btn-brake'));
 
 function load(): { cash: number; delivered: number; at?: LngLat } {
@@ -431,8 +656,26 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
-      homes = new HomesUi({
+      // chapter 1, the empty tank after the first run of three: the big map's tutorial (`tankUi.ts`). Before the homes,
+      // so the tank is empty before the first home's offer looks whether it may come
+      const tank = new TankUi({
         game,
+        toast,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
+        quiet: () => !!secret || !!rival,
+        chapterOne: () => !!story?.tankDue(),
+        stored: () => changed(),
+      });
+      (window as unknown as { tank: TankUi }).tank = tank;
+      // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
+      const dep = new DepotUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
+      depot = dep;
+      (window as unknown as { depot: DepotUi }).depot = dep;
+      homes = new HomesUi({
+        depot: { draw: (h, panel) => dep.draw(h, panel), tag: () => dep.tag() },
+        game,
+        // the drivers' pay, with the rent (`staff.ts`)
+        staffPay: () => garage?.payStaff() ?? { amount: 0, drivers: 0 },
         track: (h) => story?.followTenants(h),
         toast,
         save: () => save(),
@@ -482,8 +725,19 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
+        // staff (`staff.ts`): drivers from the homes in the home town, on routes driven there
+        homeTown: () => homes?.homeTownAt() ?? null,
+        people: () => homes?.staffPeople() ?? [],
+        // an order from the depot's board, driven: a line for a van (`depot.ts`)
+        lineOf: (id) => dep.lineOf(id),
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
+      {
+        const g = garage;
+        const crew = new CrewUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        (window as unknown as { crew: CrewUi }).crew = crew;
+      }
       story = new StoryUi({
         game,
         homes: () => homes,
@@ -570,7 +824,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             return;
           }
           // only in a city of the story, and only while it is played
-          if (!playing || menuOpen || mapOpen || storyQuiet()) return;
+          // (nor while chapter 1's tank is empty: its clock starts once the tank is filled)
+          if (!playing || menuOpen || mapOpen || storyQuiet() || g.empty) return;
           const [next, step] = stepMoveIn(m, dt, homes.mine().homes.length);
           m = next;
           keep -= dt;
@@ -1781,6 +2036,12 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  naviTick();
+  markT -= dt;
+  if (markT <= 0) {
+    markT = 1;
+    markTargets();
+  }
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -1851,7 +2112,7 @@ if (baked) {
 // the map's key shows the same symbols the map does
 // the maps' key: the stations' signs, and the yellow house of the player's homes (the owner, 6 December 2026: "Are these
 // homes all owned?", of signs the key did not explain)
-for (const el of document.querySelectorAll<HTMLElement>('#bigmap-key .ico, #openjobs .ico')) el.style.backgroundImage = `url(${(el.dataset.kind === 'home' ? homeSign() : serviceIcon(el.dataset.kind as ServiceKind, !!el.dataset.invented)).toDataURL()})`;
+for (const el of document.querySelectorAll<HTMLElement>('#bigmap-key .ico, #openjobs .ico')) el.style.backgroundImage = `url(${(el.dataset.kind === 'home' ? homeIcon() : serviceIcon(el.dataset.kind as ServiceKind, !!el.dataset.invented)).toDataURL()})`;
 // ------------------------------------------------------------------ pause, and what to play
 
 type MenuTab = 'game' | 'story' | 'estate' | 'trophies';
@@ -2281,12 +2542,19 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     },
     { passive: false },
   );
-  canvas.addEventListener('click', () => {
+  canvas.addEventListener('click', (e) => {
     // the press that moved or zoomed the map is not a tap
     if (moved) {
       moved = false;
       return;
     }
+    // a home, the depot or a garage tapped: the arrow shows the way there once the map is closed
+    const p = local(e);
+    const hit = targets
+      .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
+      .filter((h) => h.d < 24)
+      .sort((a, b) => Number(!!b.t.bell) - Number(!!a.t.bell) || a.d - b.d)[0];
+    if (hit && goTo(hit.t)) return;
     showMap(false);
   });
 }

@@ -18,6 +18,9 @@ import { serviceIcon } from './services';
 import { subwayIcon, subwayLetter } from './subwaySign';
 
 /** How far the map shows in each direction from you (m). */
+/** the doorbell's bell, as drawn on its button in `index.html` (body and clapper, a 24 by 24 box) */
+const BELL_PATH =
+  'M12 2.4c.8 0 1.45.65 1.45 1.45v.62a6.3 6.3 0 0 1 4.85 6.13v3.9l1.95 2.45v1.05H3.75V17l1.95-2.45v-3.9a6.3 6.3 0 0 1 4.85-6.13v-.62c0-.8.65-1.45 1.45-1.45zM9.55 19.25h4.9a2.45 2.45 0 0 1-4.9 0z';
 const RANGE_M = 260;
 const BASE_PX = 1200;
 
@@ -62,6 +65,20 @@ export class Minimap {
   secret = false;
   /** a point that blinks: a home picked from the side menu */
   spot: { x: number; y: number } | null = null;
+  /** the player's depot (`depot.ts`): an orange ring round its home's mark */
+  depot: { x: number; y: number } | null = null;
+  /** a door where someone has rung (`doorbellUi.ts`): a gold bell there, to tap on the big map for the way */
+  bell: { x: number; y: number } | null = null;
+  /**
+   * The big map shows only what matters (the owner, 6 December 2026: "It s way too many different small symbols
+   * there. Only show the important ones and the actual selected"): no subway entrances, and of the stations, banks
+   * and other marks only those at `keep` (the places named on it, the one picked) or of a kind in `keepKinds`.
+   */
+  quiet = false;
+  keep: Array<{ x: number; y: number }> = [];
+  keepKinds = new Set<string>();
+  /** on the big map, what can be tapped for the way there: a short name under its mark */
+  labels: Array<{ x: number; y: number; text: string }> = [];
   /** the big map: how close it is (1: the whole square), where its middle is (m), and the square it was last drawn for */
   private zoom = 1;
   private mid: [number, number] = [0, 0];
@@ -133,6 +150,13 @@ export class Minimap {
     const after = this.perPx();
     this.mid = [x - (sx - css / 2) * after, y + (sy - css / 2) * after];
     this.keepInside();
+  }
+
+  /** Where a point (local metres) is on the big map, in CSS pixels from its top left. */
+  screenOf(x: number, y: number): { x: number; y: number } {
+    const css = Math.max(1, this.canvas.clientWidth);
+    const k = this.perPx();
+    return { x: css / 2 + (x - this.mid[0]) / k, y: css / 2 - (y - this.mid[1]) / k };
   }
 
   /** Move the big map with a finger by (dx, dy) CSS pixels. */
@@ -325,8 +349,11 @@ export class Minimap {
         ctx.stroke();
       }
     }
+    /** a symbol the quiet big map leaves out */
+    const hush = (x: number, y: number, kind = ''): boolean =>
+      this.whole && this.quiet && !this.keepKinds.has(kind) && !this.keep.some((k) => Math.hypot(k.x - x, k.y - y) < 30);
     for (const s of world.stops) {
-      if (s.kind !== 'subway') continue;
+      if (s.kind !== 'subway' || (this.whole && this.quiet)) continue;
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
       const r = (this.whole ? 8 : 5.5) * dpr;
@@ -363,6 +390,7 @@ export class Minimap {
     }
     // fuel, fire and police stations: their symbol
     for (const s of world.services) {
+      if (hush(s.x, s.y, s.kind)) continue;
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
       const r = (this.whole ? 9 : 7) * dpr;
@@ -370,6 +398,7 @@ export class Minimap {
     }
     // what an add-on has marked
     for (const s of world.marks) {
+      if (hush(s.x, s.y)) continue;
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
       const r = (this.whole ? 9 : 7) * dpr;
@@ -431,10 +460,58 @@ export class Minimap {
       const [sx, sy] = pinned(view.drop[0], view.drop[1]);
       dot(sx, sy, 5.5, '#ffd400', '#2a2400');
     }
+    // the player's drivers at work: a small dot in their car's paint, ringed white
+    for (const s of view.staff ?? []) {
+      const [sx, sy, far] = pinned(s.at[0], s.at[1]);
+      if (!far) dot(sx, sy, 3.5, s.colour, '#fff');
+    }
     if (view.cops.length && Math.floor(performance.now() / 300) % 2 === 0) {
       for (const [x, y] of view.cops) {
         const [sx, sy, far] = pinned(x, y);
         if (!far) dot(sx, sy, 3.5, '#ff5a4d', '#fff');
+      }
+    }
+    // the depot: an orange ring round its home's mark
+    if (this.depot) {
+      const [sx, sy, far] = pinned(this.depot.x, this.depot.y);
+      if (!far) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, (this.whole ? 12 : 9.5) * dpr, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5 * dpr;
+        ctx.strokeStyle = '#ff8a1f';
+        ctx.stroke();
+      }
+    }
+    // the doorbell: a gold bell over the door where someone waits (the owner, 6 December 2026: "move the bell ...
+    // as clickable in the enlarged minimap")
+    if (this.bell && typeof Path2D !== 'undefined') {
+      const [sx, sy] = pinned(this.bell.x, this.bell.y);
+      const k = ((this.whole ? 20 : 15) * dpr) / 24;
+      ctx.save();
+      ctx.translate(sx - 12 * k, sy - 12 * k);
+      ctx.scale(k, k);
+      const p = new Path2D(BELL_PATH);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+      ctx.stroke(p);
+      ctx.fillStyle = '#ffd400';
+      ctx.fill(p);
+      ctx.restore();
+    }
+    // on the big map: the names of what can be tapped for the way there
+    if (this.whole && this.labels.length) {
+      ctx.font = `600 ${11 * dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round';
+      for (const l of this.labels) {
+        const [sx, sy] = at(l.x, l.y);
+        if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
+        ctx.lineWidth = 3 * dpr;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.strokeText(l.text, sx, sy + 13 * dpr);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(l.text, sx, sy + 13 * dpr);
       }
     }
     // a home picked from the side menu: a yellow ring that pulses around it

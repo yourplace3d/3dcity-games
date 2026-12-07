@@ -4,6 +4,79 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (7 December 2026)
+
+Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its last handoff (6 December, in
+#91) it checked the live game after the redirect fix, and on 7 December measured the way to the first flat (the
+entry below). This note says where everything of the session stands. Its earlier work (the Supabase project, the
+counts, saving online, one owner per home, the doorbell) is in the entries further down. Play counts are the
+owner's and internal: none are in this note, as the owner asked ("Take the numbers out if they can be read
+somewhere else than here", relayed by the roof squares session on 7 December).
+
+- **Two pull requests of this session are open, neither live:**
+  - **#100, the way to the first flat** (the entry below): the count of each step (`firsthome`), chapters 9 to 12
+    let through, and `tools/firsthome-time.mjs`. **Its database change waits for the owner's yes**
+    (`docs/supabase/play_counts_firsthome.sql`, tried on the live database inside a rolled-back transaction), and
+    goes before the game: apply it, then merge, then "Deploy the game". This note is in it.
+  - **#91, who arrives by `?wish=birthday`.** A visit whose address has `wish` is counted with the source `wish`
+    (`visitSource`, `src/linkCount.ts`), whoever sent the link; `?ref=youtube` and a challenge link still come
+    first. Its database half has been on the server since 4 December, 16:49 UTC (migration `play_counts_wish`,
+    on the owner's "Apply"); until the game sends the word, those visits are stored as `direct` or `link`. It also
+    holds the Discord's first posts, drafted in German and English (`docs/discord-first-posts.md`), not posted.
+    `main` at `56897c2` merged in on 7 December (644 tests, build clean). Its two notes moved into this one, and
+    the count behind "the most played named city" came out of the draft, so #91 and #100 no longer touch the
+    same lines: **either can be merged first.** It goes live as any change: the owner's word, then the deploy.
+- **Asked of the owner, not answered:**
+  - Apply `play_counts_firsthome.sql` (#100)?
+  - The way to the first flat: which of the three changes in the entry below (the run's last drop-off at the
+    cheap flats; the station nearest the flat with one green ring; a small rent before the repair, which changes
+    the owner's rule that the flat pays nothing until repaired). Measured, not chosen.
+  - From 6 December, about the Discord: one set of channels for both languages (advised; no German channel
+    yet); a second invite for YouTube, so the two can be told apart; the invite after a finished run instead of
+    after chapter 2 (offered, not built); `start` among the Discord's words in `count_play` (the main menu's
+    line is stored as `other` now): one more line, which could ride along with `play_counts_firsthome.sql` on
+    the owner's word. How many members the Discord has can only be asked (the cloud's network refuses discord.com).
+- **The Discord, read on 6 December (why it is not filling, read from the counts, not proven):** few players are
+  sent there. The card comes after chapter 2 and says "Stuck on a chapter, or found a bug?", which speaks only to
+  players with a problem; most players do not come back for the later chapters; the YouTube channel is German
+  and the places played most look German-speaking, while the welcome was English only. A click on the invite is
+  not a join.
+- **The live game, checked 6 December, 19:45 UTC** (after the redirect fix of #95, another session's handoff,
+  still open): it was the build of `main` at `7986af7`, byte for byte, but for the five PNG icons, packed again on
+  the way (most likely by Hostinger's CDN; not a pixel differs). One owner per home (#93) checked as a new player
+  at Times Square: one grey sign, on the West 40th Street building (`506037800`), whose panel says "Sold"; a
+  building 6 m away under the same number is for sale; other players' single flats in big blocks show on their
+  panels only. Not checked: the owner's own view, with their yellow house signs, which needs their save. This
+  check sat unmerged on `claude/handoff-live-check` (on top of #95's commit); it is here now.
+- **The roof squares session's findings for a daily wishlist (7 December, sent on the owner's word):** a job
+  that reads `play_counts` (kind `city`) and lists the one-degree squares that should get a roof file next. They
+  advise a place with 2 or more plays, or 2 or more days played (one player or one post makes a burst). A named
+  city counts all within 15 km of its point (`nearCity`), so it maps to every square that circle touches (Cologne
+  four); `other` cannot be used; squares made but waiting in `tools/roof-squares/waiting/` count as made. Their
+  design keeps counts out of public places: `roof_wishlist()` returns place names only (`returns table (detail
+  text)`, executable by `service_role` alone), and the job's summaries and pull requests list places, never plays.
+  **Nothing is built or applied.** It needs from the owner the `SUPABASE_SECRET_KEY` repository secret, the
+  Actions setting "Allow GitHub Actions to create and approve pull requests", and their yes to the function.
+  It only reads `play_counts`, so it does not touch `count_play` or #100.
+- **Branches:**
+  - Can go now: `claude/doorbell` (#92) and `claude/claims-by-position` (#93), squash-merged, nothing left in
+    them; `claude/handoff-live-check`, its note being here.
+  - Once merged: `claude/count-first-home` (#100), `claude/count-wish-visits` (#91).
+  - Parked since 14 to 16 November, never merged, kept until the owner says otherwise: `claude/account`
+    (sign-in by an emailed link, for a full version, switched off until accounts exist), `claude/battle-net`
+    (battle mode: the line between two players), `claude/saves-rooms` (saving with rooms for up to eight players;
+    saving went live without the rooms), `claude/waitlist-wiring` (the waiting list wired to its table, drafts of
+    an Impressum and a privacy page, a plan for what the paid version needs behind the scenes).
+- **What cost time, so it need not again:**
+  - A change to `count_play`: write it from the live text (`pg_get_functiondef`), compare by md5 (with
+    whitespace squeezed, `regexp_replace(…, '\s+', ' ', 'g')`, where an indented copy is compared), and try it
+    with `begin; … select …; rollback;` through the Supabase connector's `execute_sql`, which returns the
+    select's rows. A `do` block that ends in `raise exception` with the result does the same.
+  - `gh pr …` fails here (GraphQL is refused): `gh api` works. A preview whose Pages upload fails ("Fetching
+    artifact metadata failed") is not mended by re-running the failed job (the run then holds two uploads and
+    fails again); re-running the pull request's "Preview build" starts a fresh publish.
+  - Measuring the way in a test browser: see "What cost time" in the entry below.
+
 ## The way to the first flat: each step counted, and timed (7 December 2026)
 
 By session_01SDAhzGaCW8qR45aAFdkhtu, on the owner's brief "3DA: more new players to their first flat in their

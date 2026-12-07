@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addNote, addPending, advance, begin, BUILT, finished, pick, pickable, playedIt, goal, hellosDue, keep, met, none, noteJob, readStory, record, REGULARS, SAID_MAX, say, SCENES, shown, type Snapshot, type Story } from '../src/game/story';
+import { addNote, addPending, advance, baseOf, begin, BUILT, current, settle, finished, pick, pickable, playedIt, goal, hellosDue, keep, met, none, noteJob, readStory, record, REGULARS, SAID_MAX, say, SCENES, shown, type Snapshot, type Story } from '../src/game/story';
 import { namesFor } from '../src/game/names';
 
 const snap = (o: Partial<Snapshot> = {}): Snapshot => ({ delivered: 0, homes: 0, reno: null, saved: 0, partied: false, building: false, settled: 0, dispute: null, ...o });
@@ -109,10 +109,12 @@ describe('the story', () => {
     expect(goal(10, { ...had, town: 'Nuremberg', buildingsAfter: 6 }, at(10)).way).toBe('garage');
   });
 
-  it('opens a chapter picked on the Story tab now, and brings back the one it interrupted once it is done', () => {
+  it('plays a played chapter again when picked, and brings back the current one once it is done', () => {
     const had = snap({ delivered: 300, homes: 12, reno: 'done', saved: 5000, partied: true, building: true, buildings: 1, parties: 0 });
-    let s = begin(had, D1);
-    // chapter 1 is open; chapter 6 was ticked, not played: picked, it opens today, whatever the day
+    let s: Story = { ...begin(had, D1), done: { 6: { day: D1 } } };
+    s = settle(s);
+    // chapter 1 is current; chapter 6 was played: picked, it opens today
+    expect(s.open).toBe(1);
     expect(pickable(s, 6)).toBe(true);
     s = pick(s, 6, had, D1);
     expect(s.open).toBe(6);
@@ -121,7 +123,6 @@ describe('the story', () => {
     expect(play(s, had, D1).finished).toEqual([]);
     const r = play(s, { ...had, parties: 1 }, D1);
     expect(r.finished).toEqual([6]);
-    expect(playedIt(r.story, 6)).toBe(true);
     // chapter 1 is back, open as it was
     expect(r.story.open).toBe(1);
     expect(r.story.opened).toBe(D1);
@@ -130,9 +131,65 @@ describe('the story', () => {
     const again = pick(r.story, 6, { ...had, parties: 1 }, D2);
     expect(play(again, { ...had, parties: 1 }, D2).finished).toEqual([]);
     expect(play(again, { ...had, parties: 2 }, D2).story.done[6]).toEqual({ day: D2 });
-    // a chapter not reached yet can't be picked
+    // a chapter ahead of the current one can't be picked, even one ticked from what the player held
+    const ticked = begin(had, D1);
+    expect(ticked.done[6]?.silent).toBe(true);
+    expect(pickable(ticked, 6)).toBe(false);
+    expect(pickable(ticked, 2)).toBe(false);
+    expect(pickable(ticked, 1)).toBe(true);
     expect(pickable(none(), 3)).toBe(false);
     expect(pickable(none(), 1)).toBe(true);
+  });
+
+  it('plays in order from chapter 1: a story kept as through when more chapters came goes back to the first not played', () => {
+    // the owner's save (3 December 2026): 1 to 4, 6 and 7 ticked, 5 and 8 played, kept as through when 8
+    // chapters were built; with 10 built it read as chapter 9 open, with 1 to 4 not played
+    const kept = {
+      v: 2,
+      ...none(),
+      open: 9,
+      opened: D2,
+      last: D2,
+      first: D1,
+      base: { delivered: 300, homes: 12, buildings: 1, settled: 1, paidIn: 1, parties: 1, reno: 'done' },
+      done: { 1: { day: D1, silent: true }, 2: { day: D1, silent: true }, 3: { day: D1, silent: true }, 4: { day: D1, silent: true }, 5: { day: D2 }, 6: { day: D1, silent: true }, 7: { day: D1, silent: true }, 8: { day: D3 } },
+    };
+    const s = readStory(JSON.stringify(kept));
+    expect(current(s)).toBe(1);
+    expect(s.open).toBe(1);
+    // it opens afresh, counting from now
+    expect(s.opened).toBe('');
+    expect(s.base).toBeUndefined();
+    const had = snap({ delivered: 300, homes: 12, reno: 'done', saved: 5000, partied: true, building: true, buildings: 1, settled: 1, paidIn: 1, parties: 1 });
+    let st: Story = { ...s, base: baseOf(had) };
+    let r = play(st, had, D3);
+    expect(r.opened).toBe(1);
+    // then one after another: 1, 2, 3 ... each once played
+    r = play(r.story, { ...had, delivered: 301 }, D3);
+    expect(r.finished).toEqual([1]);
+    expect(r.story.open).toBe(2);
+    r = play(r.story, { ...had, delivered: 302 }, D3);
+    expect(r.finished).toEqual([2]);
+    expect(r.story.open).toBe(3);
+    // chapter 9 is not reachable from here
+    expect(pickable(r.story, 9)).toBe(false);
+    st = r.story;
+    expect(st.resume).toBeUndefined();
+  });
+
+  it('settles a story whose open chapter and played chapters disagree', () => {
+    // a chapter ahead open, not played: back to the current one
+    expect(settle({ ...none(), open: 7, opened: D1, done: { 1: { day: D1 } } })).toMatchObject({ open: 2, opened: '' });
+    // a played chapter open again with no current to come back to: it gets one
+    expect(settle({ ...none(), open: 1, opened: D1, done: { 1: { day: D1 } } }).resume).toEqual({ n: 2, opened: '' });
+    // every chapter played: through
+    const all: Story['done'] = {};
+    for (let n = 1; n <= BUILT; n++) all[n] = { day: D1 };
+    expect(settle({ ...none(), open: 3, opened: D1, done: all, resume: { n: 2, opened: D1 } })).toMatchObject({ open: 3, resume: { n: BUILT + 1 } });
+    expect(settle({ ...none(), open: 5, opened: D1, done: all }).resume?.n).toBe(BUILT + 1);
+    expect(settle({ ...none(), open: BUILT + 1, done: all }).open).toBe(BUILT + 1);
+    // not begun: left alone
+    expect(settle(none())).toEqual(none());
   });
 
   it('asks a job of each kind from now when chapter 5 is played again', () => {
@@ -361,7 +418,7 @@ describe('the story', () => {
     const s = begin(snap({ delivered: 2 }), D1);
     const t = keep({ ...s, names: namesFor(52.52, 13.405), kinds: ['rush'], said: ['x'] }, { who: 'friends', from: 'Jo', text: 'Hey', day: D1 });
     expect(readStory(JSON.stringify({ v: 2, ...t }))).toEqual(t);
-    expect(readStory('{"v": 2, "open": 99, "done": {"1": {"day": "nope"}}, "kinds": ["fly"], "inbox": [{"who": "x"}]}')).toEqual({ ...none(), open: BUILT + 1 });
+    expect(readStory('{"v": 2, "open": 99, "done": {"1": {"day": "nope"}}, "kinds": ["fly"], "inbox": [{"who": "x"}]}')).toEqual({ ...none(), open: 1 });
     expect(readStory('not json')).toEqual(none());
   });
 });

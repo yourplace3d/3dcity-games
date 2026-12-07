@@ -570,6 +570,12 @@ bridge pass the cars on it.
 - `tools/story-test.mjs`: the story played through in a browser on real map tiles: a first visit to the first flat,
   a chapter on each following day with the people's messages, a player who is further on, the story away from the
   home town, and a phone. `SHOTS=<folder>` keeps a screenshot of each step.
+- `tools/firsthome-time.mjs`: a new player's first visit timed on real map tiles, from getting into a car to the
+  first flat repaired: for each step (each package of the run of three, the card "Private mission: your first
+  home", the drive to the marked flats, buying one, a station's package and the drive back) the game seconds, the
+  metres driven and the way by road. The game drives itself and is stepped by hand with the picture off, so the
+  slow test browser does not matter; where the car makes no headway it is put on along its way, and that is
+  counted. `PLACES="Cologne;Dresden=51.0504,13.7373"`, `SHOTS=<folder>`, `OUT=<file.json>`.
 - `tools/trophies-test.mjs`: the trophies in a browser on real map tiles: a player who is further on earns what
   fits at once, in one line; the tab lists all 30, and says how far along a counting one is; the ones earned
   in play. `SHOTS=<folder>` keeps screenshots.

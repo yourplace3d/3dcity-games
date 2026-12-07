@@ -4,6 +4,130 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The way to the first flat: each step counted, and timed (7 December 2026)
+
+By session_01SDAhzGaCW8qR45aAFdkhtu, on the owner's brief "3DA: more new players to their first flat in their
+first visit. First measure where they stop, then shorten that step." The owner's play counts behind it are
+theirs and internal: they are not in this file, the pull request or the commits.
+
+- **Pull request PR_NUMBER** (`claude/count-first-home`, from `main` at `2add7cc`). Nothing on screen changes. **Not
+  live, and the database change is not applied:** both wait for the owner's word, the database first (a word the
+  server does not list is dropped, so the game's new counts would be lost until it is applied).
+- **What is counted** (`countFirstHome` at the end of `src/linkCount.ts`, called from five places in
+  `src/homesUi.ts`): kind `firsthome`, with `offered` (the card "Private mission: your first home" shown for the
+  first time in a browser), `again` (shown once more after a "Later", on any visit), `yes` ("Show me the place"),
+  `later`, `arrived` (within 110 m of the marked flats), `bought` (one of them), `otherflat` (a first flat that is
+  not one of them: chapter 3 at once, nothing to repair) and `repaired` (stage `flat` to `buy`, with chapter 3).
+  `again` and `later` each time, the rest once a browser: what was sent is kept in `3da-counted` as
+  `firsthome:offered` (the key and form #83's `countOnce` uses for its own words). A browser that saw the card
+  before this goes live counts it as `offered` at its next showing.
+- **The server change** (`docs/supabase/play_counts_firsthome.sql`): the kind, its eight words, and chapters 9 to
+  12 (the game has sent 9 and 10 since 3 December and the server dropped them; 11 comes with #76, 12 as #83's file
+  has it). Written from the live function (`pg_get_functiondef`; its md5, `6892574799ac78375c1b80e174be1ac4`, is
+  #91's `play_counts_wish.sql` exactly, so the `wish` source is in it). Three lines of the function change, and the
+  table's comment (it lacked `invite`). Tried on a local Postgres 16 (every word, wrong words dropped, the `anon`
+  grant kept, the header's queries run) and on the live database inside a transaction that was rolled back
+  (afterwards the live function's md5 was the old one and no row was left). **#83's `play_counts_cars.sql`
+  rewrites the same function:** whichever is applied second keeps the other's words (`garage`, `gem`, `level`,
+  `home` `first` there; `firsthome` here). `tests/playCounts.test.ts` reads this file: every kind the code sends
+  (found by reading `src/`), every `firsthome` word and every chapter must be in it, so the next change to
+  `count_play` points the test at its own file.
+- **Reading it:** the header of the SQL file has the funnel by week, beside `new` and chapters 1 to 3. Each step is
+  counted on its own day: read whole weeks.
+
+### The way timed (`tools/firsthome-time.mjs`)
+
+A fresh browser on real map tiles, the game driving itself (`game.auto`) and stepped by hand with the picture
+off; game seconds and metres, never wall time. Cards are answered at once, so no reading time is in it. Two
+things in the tool are there because the game's own driver is not a player: it goes for whichever ring is
+nearest as the crow flies at each moment, so where the nearer one by air is the further one by road it turned
+back and forth for 900 game seconds (Cologne); the tool holds it to the ring the arrow showed when the leg began.
+And where the car makes no headway for 20 game seconds it is put 25 m on along its way, counted as a nudge. While
+the next square loads the game is stepped at its own pace (stepped faster, the car waited at the square's edge
+for 40 game seconds). The game's driver lost packages and needed nudges in most places, so its seconds are only
+good on clean legs (there it drove about 10 m/s); **the ways by road are the measure** (the game's own route
+metres for each leg).
+
+The five first visits, by road (metres), from getting into the car:
+
+| | run of three | its 3rd package | to the marked flats, then the flat | to the arrow's green ring | back to the flat | after the run |
+|---|---|---|---|---|---|---|
+| Cologne | 4,130 | 605 + 720 | 579 + 137 | 452 (police) | 554 | 1,720 |
+| Berlin | 3,720 | 208 + 1,422 | 1,289 + 55 | 684 (fire) | 656 | 2,690 |
+| Dresden | 4,430 | 805 + 1,008 | 389 + 121 | 571 (police) | 550 | 1,630 |
+| Hamburg | 3,050 | 260 + 811 | 494 + 269 | 1,313 (police) | 981 | 3,060 |
+| Altenmarkt an der Alz | 2,570 | 142 + 947 | 980 + 82 | 1,627 (fuel) | not finished | about 4,300 |
+
+- **In minutes:** at 8 m/s (29 km/h through town, the pace the run's own clocks allow) the whole first visit is
+  12 to 14 minutes of driving, and from the second delivery to the repaired flat 6 to 11 (Cologne 3.0 km, Dresden
+  3.4, Hamburg 4.1, Berlin 4.3, the village about 5.4). On top: five or six cards in that stretch (the run's
+  result, the Discord card after chapter 2, the first-home card, "Your first home" with three paragraphs, the
+  station's job card, "Mission: repair your building").
+- **The longest part after the run is the station's round trip** in these five (Berlin a tie with the drive to
+  the flats); in the ten samples below the two are about even. The green rings are laid where the run ended and
+  stay there: after buying, they were 290 m to 1.1 km from the flat as the crow flies. In the three city centres
+  the run's third package is longer still, but it is part of the run.
+- **The drive to the marked flats** is picked within 800 m as the crow flies, and by road it is often two to four
+  times that (Berlin 550 m by air, 1,289 m by road; the rivers and one-way streets).
+- **The village's last leg did not finish in the tool:** the fuel station was 1.6 km from the flat by road, and on
+  the way back the flat lay in the square the car had left; the game's driver found no route there and stood
+  until the package's clock ran out. A player follows the arrow across; not looked into further.
+
+**The way after the run alone** (`AFTER_RUN=1`: the run put down where the player starts, two deliveries and
+$900 counted, as `tools/story-test.mjs` does), ten starting points, seven finished (Cologne west and Dresden
+Neustadt stalled at the last metres to the flat, the stop rule since fixed; Dresden centre on the way to a
+station). By road, metres; "nearest" is the nearest station of any kind to the bought flat by road, in the square
+loaded (a station of the square left behind is not in it):
+
+| start | to the flats | the flat | the arrow's ring | back | nearest | now | without the drive to the flats | with the nearest station | both |
+|---|---|---|---|---|---|---|---|---|---|
+| Cologne, centre | 1,897 | 10 | 1,547 | 866 | 868 | 4,320 | 2,423 | 3,643 | 1,746 |
+| Berlin, centre | 596 | 132 | 684 | 657 | 684 | 2,069 | 1,473 | 2,069 | 1,473 |
+| Berlin, Kreuzberg | 555 | 45 | 376 | 458 | 141 | 1,434 | 879 | 882 | 327 |
+| Hamburg, centre | 225 | 151 | 273 | 276 | 273 | 925 | 700 | 925 | 700 |
+| Hamburg, Schanze | 1,287 | 341 | 474 | 804 | 258 | 2,906 | 1,619 | 2,144 | 857 |
+| Altenmarkt an der Alz | 374 | 168 | 181 | 180 | 181 | 903 | 529 | 903 | 529 |
+| Rothenburg ob der Tauber | 1,271 | 164 | 210 | 158 | 210 | 1,803 | 532 | 1,803 | 532 |
+
+On average 2.1 km now (4.3 minutes at 8 m/s), 1.2 km without the drive to the flats, 0.9 km (under 2 minutes)
+with both. The arrow leads to the green ring nearest as the crow flies, laid where the run ended: in Cologne that
+ring was 614 m away by air and 1,547 m by road, while the police station was 868 m by road.
+
+### For the owner to choose (step 3), and what stays
+
+What stays, in every proposal: a visit starts with a run of three, the flat comes after the run, one mission and
+one arrow at a time.
+
+1. **The run's last drop-off at the cheap flats.** For a player with no home, the run's third package goes to the
+   street in front of a few worn-down flats, at the run's usual distance. When the run ends the card's "Show me
+   the place" finds them beside the car. The player notices: the last delivery ends in a street of grey
+   buildings; after the result the green $ signs are right there. Saves the whole drive to the flats: 0.2 to 1.9
+   km by road in the samples, 0.9 km on average.
+2. **The station nearest the flat, one green ring.** When the worn-down flat is bought, its package waits at the
+   station nearest the flat by road, whatever its kind, and only that ring flashes green until the flat is
+   repaired. The player notices: one green ring after "Your first home", nearer, and the arrow straight to it.
+   Saves 0.55 to 0.76 km where the ring nearest by air is far by road (three samples of seven), nothing where
+   the arrow's ring already is the nearest.
+3. **A small rent before the repair** (changes the owner's rule that the flat pays nothing until repaired: asked,
+   not decided). The player notices: a buyer who leaves before the repair gets "Welcome back" and some rent the
+   next day, with the repair named as what brings the full rent.
+
+### Step 4, saving at the first home
+
+The card "Your first home" (`welcomeHome`, `src/main.ts`) already offers "Save my game online". Once a week of
+`bought` is counted, compare it with the saved games made on the same days: `select count(*) from public.saves
+where created_at >= …` (counts only, never names or contents). A change is proposed only if few save.
+
+- **Tested:** `tsc`, all unit tests, `npm run build`; `tests/playCounts.test.ts` (7: the database's lists against
+  the code, the once-a-browser rule over a reload, a browser that keeps nothing, a test browser sends nothing);
+  the SQL on a local Postgres and inside a rolled-back transaction on the live database; the tool on real tiles
+  in the places above (`OUT` keeps the numbers; `SHOTS` the pictures).
+- **What cost time, so it need not again:** the test browser's frame step is capped at 0.05 s, so at a frame a
+  second the drive would take hours: step `game.update(0.05, …)` by hand with `game.render = false`, and slow the
+  page's own frames (the little map and the numbers are drawn on each, `requestAnimationFrame` through a
+  250 ms `setTimeout`). Answer `home_claim` with "ok" in the page's routes, or a purchase waits for the realtor
+  (503 everywhere else). `game.loading` says a square is on its way.
+
 ## Windows for everyone; the old towns' red roofs (6 December 2026, night)
 
 From the 3DA Shorts session (session_01SDAhzLoSg65PA6CLdRUJn, in `Adam2kg/3da-trailer-kit`), on the owner's OK.

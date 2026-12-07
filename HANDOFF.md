@@ -4,6 +4,78 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "Häuser-Farbwechsel bei Quadratwechsel" (7 December 2026)
+
+Written on the owner's "write handoff" by session_01SDAhzJxynBD432TKJXH3ZQ, which worked on the houses' colours
+and roofs from 30 November on: #66 (houses keep their colour and height when the next square loads), #88 (village
+roofs, and the big map), the research of 5 and 6 December (the sections below this one), and the roof squares,
+from the trial to live (#99, #101). Everything about the roof squares is in `docs/roof-squares.md`; this is what a
+next session needs on top.
+
+**Where things stand (7 December, 18:05 UTC)**
+
+- **Live:** the game as at `e2a470c` (#101), deployed by "Deploy the game" run 47885562817 (18:03 UTC); the
+  pull request of this handoff changes docs and tools only, nothing to deploy. 11 roof squares in `public/roofs/`,
+  4.8 MB:
+  - since #99, the five places tested against aerial photos: the Salzburg area 47,13, the Dresden area 51,13,
+    Berlin 52,13, Cologne 50,6 50,7 51,6 51,7, Paris 48,2;
+  - since #101, for the 3DA Shorts: Tokyo 35,139, Rostock 54,12 and the Harz with Wernigerode 51,10. These three
+    were looked at in the game, not checked against aerial photos.
+- **Checked on mindmacher.com after each deploy:** the list and the files are served (a square not live answers
+  404), and the game gives the houses their satellite roofs. Cologne-Rodenkirchen: 1,435 houses get them, 170 of
+  them red; with `?try=noroofsquares` none. After #101: Tokyo station 497 houses with satellite roofs, 7 of them
+  red; Rostock's old town 1,332, 540 red; Wernigerode 2,899, 2,591 red.
+- **Waiting, made but not live:** 10 squares in `tools/roof-squares/waiting/` (Augsburg's 48,10, Hamburg 53,9
+  53,10, London 51,-1 51,0, New York 40,-74 40,-75, San Francisco 37,-123, Rio -23,-44 -24,-44). To bring one
+  live: move its file and its entry into `public/roofs/` (`docs/roof-squares.md`, step 3), pull request, deploy.
+- **The test's scripts** are kept in `tools/roof-squares/photo-check/` (its README says how to run them): the
+  houses and their roofs before and after, the aerial photos, the reading of each roof, the comparison, the
+  pictures, and the cost test.
+
+**Open, most useful first**
+
+1. **Too red where roofs are brownish or dark:** Altenmarkt im Pongau 46 % red-brown in the game against 6–14 %
+   in the photos, Saint-Maur 65 % against 26–51 %, Salzburg's old town 13 % against 4–10 %. The bake's rule
+   (`isRed` in `tools/roof-squares/sources.mjs`) is probably too loose. Tune it on the photos
+   (`photo-check`), make the live squares again (about 1.5 minutes each with `bake.mjs`), check again, and
+   deploy. Asked of the owner on 7 December; not chosen yet.
+2. **Dresden's old town** got redder than it is (27 % against 5–9 %, 3 % before): small flat buildings take the
+   red of the big tiled roofs in their square. Not looked into.
+3. **Step 4, the daily wishlist,** waits on the owner's three settings (in `docs/roof-squares.md`, "For the
+   owner"). The session "3DA: connecting and getting online" (session_01SDAhzGaCW8qR45aAFdkhtu), which keeps
+   the database, has the findings for it: which rule covers how much of the next week's play, days played
+   rather than plays, a city to every square its 15 km circle touches, and that the waiting squares count as
+   made. The function and the job give place names only.
+4. **Slow lines:** a quarter of a degree a file instead of a whole one would cut the first start's extra
+   download by about four (1.2 to 2.9 s on 1.6 Mbit/s today).
+5. **Play counts in the public history.** The files and pull request #47's description no longer show them
+   (7 December, the owner: "Take the numbers out if they can be read somewhere else than here"), but older
+   commits on `main` and on the branches behind #66, #88 and #99 still do, and so does the edit history of #47's
+   description (the owner can delete that revision on GitHub: "edited", the old revision, "Delete revision from
+   history"). Removing the rest means rewriting `main`'s history or making the repository private, which ends
+   the free preview pages and the old github.io address's forwarding. Left as it is unless the owner says.
+
+**Sent to other sessions on 7 December** (so they are not sent twice)
+
+- To "3DA: connecting and getting online": the wishlist's findings, and that counts never go into this
+  repository, its pull requests or its jobs' logs.
+- To "3da Paris Tokyo Vienna videos" (session_01SDAhzKLoSg65PA6CLdRUJn, in `Adam2kg/3da-trailer-kit`): what is
+  live and how it looks, the photo comparison, `?try=noroofsquares` for side-by-sides, Paris's footage from
+  before no longer matching; then that Tokyo, Rostock and Wernigerode are live too.
+
+**Good to know**
+
+- The repository is public, and so are its pull requests and the logs of its jobs. Play counts are read in
+  Supabase or the owner's dashboard, never written here.
+- A browser test that loads the game answers `*.supabase.co` with "offline" (`page.route`), so that it counts
+  no plays and saves nothing.
+- The cloud's software renderer is slow: time a load in a small window (480 × 320), and wait for
+  `document.body.dataset.screen === 'play'`, never for a fixed time.
+- Deploying stays "Deploy the game" (`pages.yml`, by hand, on `main`); then check
+  `https://mindmacher.com/3da/roofs/index.json` and a square's file.
+- This session's environment ("3da-trailer-kit") allows the photo services' hosts the check needs, added on the
+  owner's yes on 7 December.
+
 ## Roof colours from the satellite, for the places people play: live in eight places (7 December 2026)
 
 - **Live since 7 December** (the owner's "deploy to the game", after the test in five places): the roof squares

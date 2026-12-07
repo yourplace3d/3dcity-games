@@ -95,9 +95,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-B-MFv6d9.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/events-ChAk9YFP.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DokW10hM.css">
+    <script type="module" crossorigin src="./assets/index-BdbFm3vv.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/events-NcCS8cVy.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-OuE10o7q.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
@@ -122,6 +122,7 @@
           <span><i class="ico" data-kind="police"></i><span data-t="keyPolice">police</span></span>
           <span><i class="ico" data-kind="bank"></i><span data-t="keyBank">bank, in your home town</span></span>
           <span><i class="ico" data-kind="garage"></i><span data-t="keyGarage">garage</span></span>
+          <span><i class="ico" data-kind="home"></i><span data-t="keyMyHome">your home</span></span>
           <span><i class="ico" data-kind="fuel" data-invented="1"></i><span data-t="keyInvented">dashed ring: not on the map</span></span>
         </div>
         <div id="bigmap-buttons">
@@ -172,6 +173,7 @@
       <button class="panel" id="btn-sound" aria-label="Sound" data-ta="aria-label:soundLabel">♪</button>
       <button class="panel" id="btn-estate" aria-label="Real estate and trophies" data-ta="aria-label:estateLabel"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="track" cx="22" cy="22" r="18.5"/><circle class="fill" cx="22" cy="22" r="18.5" pathLength="100" stroke-dasharray="0 100"/><path class="house" d="M22 11.5l10 9.2h-3V31H15V20.7h-3z"/></svg><b id="estate-free" hidden></b></button>
       <button class="panel" id="btn-radio" aria-label="Radio" data-ta="aria-label:radioLabel" hidden>FM</button>
+      <button class="panel" id="btn-bell" hidden aria-label="Doorbell: someone is at your door" title="Someone rang at your door: go there now (T)" data-ta="aria-label:bellLabel;title:bellTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bell" d="M12 2.4c.8 0 1.45.65 1.45 1.45v.62a6.3 6.3 0 0 1 4.85 6.13v3.9l1.95 2.45v1.05H3.75V17l1.95-2.45v-3.9a6.3 6.3 0 0 1 4.85-6.13v-.62c0-.8.65-1.45 1.45-1.45z"/><path class="clapper" d="M9.55 19.25h4.9a2.45 2.45 0 0 1-4.9 0z"/></svg><span class="m"></span></button>
       <div class="panel" id="song-bar" hidden></div>
       <div class="panel" id="radio-bar" hidden><span class="name"></span><button class="next" aria-label="Next station" data-ta="aria-label:radioNextLabel" data-t="radioNext">next ›</button></div>
     </div>
@@ -231,7 +233,7 @@
           <dt data-t="transitTitle">Transit</dt>
           <dd data-th="transitText"><span class="dot sub"></span> subway entrance (no rides for now) · buses stop at <span class="dot bus"></span>, trams at <span class="dot tram"></span></dd>
         </dl>
-        <p class="small" data-t="credits">Map data © OpenStreetMap contributors, tiles by OpenFreeMap; terrain: Mapzen on AWS. Stops and stations from OpenStreetMap. Search by Photon (komoot) and Nominatim. Built on the Your Place 3D engine.</p>
+        <p class="small" data-t="credits">Map data © OpenStreetMap contributors, tiles by OpenFreeMap; terrain: Mapzen on AWS; roof colours: ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Stops and stations from OpenStreetMap. Search by Photon (komoot) and Nominatim. Built on the Your Place 3D engine.</p>
         <p class="small" id="discord-start" hidden></p>
       </div>
     </section>

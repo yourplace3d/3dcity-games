@@ -4,13 +4,13 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Roof colours from the satellite, for the places people play: live in five places (7 December 2026)
+## Roof colours from the satellite, for the places people play: live in eight places (7 December 2026)
 
 - **Live since 7 December** (the owner's "deploy to the game", after the test in five places): the roof squares
-  of the Salzburg area, the Dresden area, Berlin, Cologne (its four squares) and Paris, 8 files, 3.8 MB in
-  `public/roofs/`. The other 13 files of step 3 (Rostock, Augsburg's square, the Harz, Hamburg, London, New York,
-  San Francisco, Tokyo, Rio) wait in `tools/roof-squares/waiting/`; `docs/roof-squares.md`, step 3, says how one
-  goes live. `?try=noroofsquares` turns them off in a browser.
+  of the Salzburg area, the Dresden area, Berlin, Cologne (its four squares) and Paris; then, on the owner's
+  "Bring it live", Tokyo, Rostock and the Harz with Wernigerode, for the videos. 11 files, 4.8 MB in
+  `public/roofs/`. The other 10 files of step 3 (Augsburg's square, Hamburg, London, New York, San Francisco,
+  Rio) wait in `tools/roof-squares/waiting/`; `docs/roof-squares.md`, step 3, says how one goes live. `?try=noroofsquares` turns them off in a browser.
 - **The test in five places** (two spots each, 13,379 houses against open aerial photos; all of it in the plan):
   per square of about 200 m the game's share of red-brown roofs was 56 points off the photo's, now 9; the right
   kind of roof on 69 % of houses instead of 33 %; grey roofs in the centres mid-grey instead of nearly white.
@@ -46,7 +46,7 @@ lives.
   for 4 seconds at most, and a hotel's login page never replaces it; a house across the date line finds its
   file; the trial scripts keep their tiles. One fix was taken back: leaving raised parts out gave a house the
   game cuts a passage through two roof colours. Details: "The review" in the plan.
-- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries the live files too, 3.8 MB more.
+- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries the live files too, 4.8 MB more.
 - **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
   CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
   Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo

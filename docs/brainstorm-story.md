@@ -33,7 +33,7 @@ decide are at the end (section 11), each with a recommendation.
 
 ## 2. Why a story, and what is missing today
 
-- 87 % of visits end within 5 minutes, and 12 of 98 new browsers came back (play counts, 17 to 19 November;
+- Most visits end within 5 minutes, and few new browsers came back (play counts, 17 to 19 November;
   the plan for returning players, section 1). The first visit has to reach something, and the second has to
   have a reason.
 - **The game has many good pieces, each on its own card:** the tour, the run of three, "Private mission: your

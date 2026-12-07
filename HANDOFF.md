@@ -4,77 +4,301 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (6 December 2026)
+## Roof colours from the satellite, for the places people play: live in five places (7 December 2026)
 
-Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. It covers what the session did since 30
-November, when the owner cleared it (its earlier work, the Supabase project and the counts, is in the entries
-further down): why the Discord is not filling, a draft of its first posts, and the count of who arrives by
-`?wish=birthday`. The entries below say what each is; this one says where things stand.
+- **Live since 7 December** (the owner's "deploy to the game", after the test in five places): the roof squares
+  of the Salzburg area, the Dresden area, Berlin, Cologne (its four squares) and Paris, 8 files, 3.8 MB in
+  `public/roofs/`. The other 13 files of step 3 (Rostock, Augsburg's square, the Harz, Hamburg, London, New York,
+  San Francisco, Tokyo, Rio) wait in `tools/roof-squares/waiting/`; `docs/roof-squares.md`, step 3, says how one
+  goes live. `?try=noroofsquares` turns them off in a browser.
+- **The test in five places** (two spots each, 13,379 houses against open aerial photos; all of it in the plan):
+  per square of about 200 m the game's share of red-brown roofs was 56 points off the photo's, now 9; the right
+  kind of roof on 69 % of houses instead of 33 %; grey roofs in the centres mid-grey instead of nearly white.
+  Cost: one file a region, 0.25 to 0.57 MB, once a device; no difference on a fast connection, +1.2 to +2.9 s
+  on the first start on a slow line; memory and frame rate unchanged. Still too red where roofs are brownish
+  or dark (Altenmarkt, Saint-Maur, Salzburg's old town), and Dresden's old town got redder than it is.
+- **Play counts stay out of this repository** (the owner, 7 December: "Take the numbers out if they can be read
+  somewhere else than here"). The repository is public, and so are its pull requests and its jobs' logs: the
+  wishlist is kept as names, and the daily job of step 4 must not print counts either.
+- **The owner's way for the buildings data**, described on 6 December: read the houses' roofs once from a
+  satellite picture, per square of about 200 m, as the game's defaults; and only for places played more than
+  ten times, from a wishlist a job looks at daily. **The plan, the steps and every number: `docs/roof-squares.md`.**
+- **Step 1, the tool** (the owner's "yes, start it"): `tools/roof-squares/bake.mjs` makes a one-degree square's
+  file, `draw.mjs` draws it. New against the trial: the garden in a village house's pixel is taken out instead
+  of the whole pixel left out, so 99 % of Rostock's houses get an estimate instead of 62 %.
+- **Step 2, the game reads them** (the owner's "continue with building"): `src/geo/roofSquares.ts` loads
+  `public/roofs/index.json` and the files a square needs, once a visit, kept on the device like the tiles;
+  `LocalColours.house` gives a house without a recorded colour a red-brown roof with the chance of its
+  square's share (the game's tiled red, its hue moved a little towards the satellite's) and otherwise a grey
+  as light as the satellite's. Shape as before: pitched only where roofs are tiled, flat elsewhere; walls and
+  large buildings as before. `?try=noroofsquares` turns it off. Credit added to the credits line (en, de,
+  `index.html`). 15 new tests; no whole building changes colour at a change of square. Works with the
+  trailer kit's server too (it sends the list as bytes, not as JSON: fixed in `ecdbf4e`).
+- **Step 3, the files:** the 20 wished squares and Rostock's were made in 34 minutes (8.1 MB); eight are
+  live (above). Before and after: `docs/roof-squares-before-after.jpg` (Blasewitz a third red instead of all red,
+  Lübeck still mostly red, Ealing's streets of red tile and grey slate, Queens, San Francisco and Tokyo grey
+  with some red instead of today's colours). **Not yet:** step 4 (the daily job: needs the owner's three
+  settings, listed in the plan).
+- **The review before going live** (the owner's "do a review", then "do the fixing"): flat roofs from the
+  satellite were toned in the wrong colour space, so every dark grey came out one light grey and every red
+  one pale salmon; now toned in sRGB, and Rostock's old town reads as brick again
+  (`docs/roof-squares-review-fix.jpg`). The list of the files is kept on the device for 12 hours and waited
+  for 4 seconds at most, and a hotel's login page never replaces it; a house across the date line finds its
+  file; the trial scripts keep their tiles. One fix was taken back: leaving raised parts out gave a house the
+  game cuts a passage through two roof colours. Details: "The review" in the plan.
+- **For the iPhone app** (`HANDOFF-ios.md`): an app that carries `dist/` carries the live files too, 3.8 MB more.
+- **The trial** (scripts in `tools/roof-squares/trial/`): ESA WorldCover's 2021 Sentinel-2 picture (10 m,
+  CC BY 4.0) tells red-brown roofs on houses: Mexico City 84 %, São Paulo 70 %, Lübeck 62 %, Queens 14 %,
+  Tokyo 8 %; Rostock's centre drawn per 200 m square matches the owner's Apple Maps photo
+  (`docs/roof-squares-rostock.png`).
+- **The first wishlist:** the places played more than ten times, 20 one-degree squares (named in the plan,
+  without their counts).
+- **Also measured on the way:** Overture's release 2026-11-18.0 has 2,544,125,628 buildings, of them 8.1 %
+  with a height, 5.9 % a kind, 2.0 % floors, 0.4 % a roof shape, 0.1 % a roof colour (read from its files'
+  indexes only); a slim file of a square's houses would be 10 to 14 bytes a house.
 
-- **Not live, and no pull request yet: branch `claude/count-wish-visits`.** It holds the count (the entry "Who
-  arrives by `?wish=birthday` is counted" below), the draft of the Discord's first posts
-  (`docs/discord-first-posts.md`) and this note. `main` at `d31a1c0` is merged into it (6 December; only this file
-  conflicted, both sides kept); 586 tests pass and the typecheck is clean on the result. It goes live as the
-  others do: a pull request, the owner's word, then "Deploy the game". **Ask the owner whether to open the pull
-  request.**
-- **The database half is already applied:** migration `play_counts_wish`, 4 December, 16:49 UTC (version
-  20261204164953). Until the game is deployed there are no `wish` rows (checked 6 December, morning). What the
-  link has brought can meanwhile be told only from the card's own counts: `invite` `bday-made` 3 and
-  `bday-opened` 2 on 4 and 5 December (the owner's own tests may be among them).
-- **The Discord, as of 6 December.** Read from `play_counts`; the server itself could not be looked at (the cloud's
-  network refuses discord.com), so ask the owner how many members it has.
-  - The invite has been in the game since 27 November, 22:36 UTC (the card after chapter 2, the menu's first tab,
-    the line at the bottom of the main menu). **7 clicks from then to 6 December:** 4 on the card, 1 on the menu
-    tab, 2 on the main menu's line, which the database stores as `other` because `start` is not in its list. A
-    click is not a join: at most 7 people came from the game.
-  - New browsers a day: 44 and 53 on 28 and 29 November, 16 to 23 from 1 to 4 December, 62 on 5 December (the
-    r/WebGames post). Return visits 5 to 14 a day.
-  - **Why it is not filling, read from those numbers, not proven.** Few are sent: the card shows after chapter 2
-    (52 finished it from 26 to 30 November) and says "Stuck on a chapter, or found a bug?", which speaks only to
-    players with a problem. Finishes of chapter 3 and then chapter 4 fell from 26 to 9 (to 30 November); a chapter
-    opens on each new day, so that reads more as "did not come back" than as "stuck". And the YouTube channel is
-    German (its posting pack: "Gratis im Browser spielen") and the places played most look German-speaking
-    (Cologne, squares around Dresden, Salzburg, Augsburg), while the plan's welcome is English only.
-  - **Drafted, not posted: `docs/discord-first-posts.md`.** German and English: topics for the four channels, the
-    welcome and the five rules, a first question, "what's new", a poll (building on top of a building one owns,
-    the owner's own idea of 17 November), a weekly challenge (Cologne first, the most played named city), pinned
-    help for the story and for bug reports, the YouTube pinned comment, and a question for each of three weeks.
-    It keeps the plan in the doc "3DA Discord: setup handoff": four channels, five rules, Community features off.
-  - **Open, the owner's:** one set of channels for both languages (advised, no German channel yet); a second
-    invite for YouTube (the posting pack uses the game's invite, so Discord cannot tell the two apart); the invite
-    after a finished run instead of after chapter 2 (offered, not answered, not built); `start` added to the
-    Discord's words in `count_play` (a one-line migration like `play_counts_wish`; the owner's word first).
-- **What cost time, so it need not again:**
-  - To try a change to `count_play` on the project: a `do $do$ … raise exception '…%', result … $do$;` block
-    through `execute_sql` does the work, rolls all of it back, and the error carries the result. Compare the
-    function with its live copy by hash with whitespace ignored
-    (`md5(regexp_replace(pg_get_functiondef('public.count_play(text,text)'::regprocedure), '\s+', ' ', 'g'))`):
-    a first comparison said "different" only because the test block indented the function.
-  - `gh pr …` fails here (GraphQL is refused); `gh api -X GET repos/yourplace3d/3dcity-games/pulls -f head=…` works.
-- **Branch that can go once merged:** `claude/count-wish-visits`.
+## Old towns with red roofs, village houses two floors; Overture left out (6 December 2026)
 
-## Who arrives by `?wish=birthday` is counted (owner, 4 December 2026)
+- **Decided by the owner (6 December):** Overture is left out: "leave it out, we do it differently". The owner's
+  own way is now described: see the section above and `docs/roof-squares.md`.
+- **Open, for the owner's word:** (1) a pull request for a preview of `a4551f8` (old towns and village heights);
+  (2) whether village houses' rent doubles with the two floors (now it does) or stays as at 5 m. Nothing of
+  this is merged or live.
+- **Branch `claude/houses-color-shape-square-ccnjms`**, from `main` at `4dd49bb` (#88 live), with `main` merged
+  in on 6 December (#82, #89, #90: their handoff sections follow this one). Commit `a4551f8`: red
+  pitched roofs up to 15 m (old towns: Lübeck's square 1,527 red roofs to 3,346, over its light-red brick, which
+  the owner liked in the Shorts grid), and village houses with nothing recorded around at two floors, 6 to 8.5 m,
+  instead of 5 m (Altenmarkt 428), both only where roofs are tiled and most houses are low (Mexico City, Dresden's
+  centre, Paris unchanged). Their rent counts two floors (`floorsOf`): Margaretenstraße $290 to $580; **the owner
+  is asked whether to keep that**. Also fixed: ties in the neighbour search ordered by each square's last digits,
+  a tower's top counted as a neighbour's height, and the ridge turned on nearly equal rectangles. Pushed; **no
+  pull request, nothing merged or live.**
+- **Old towns' heights**, within 300 m of the middle: Lübeck 12 m (15 m where recorded), Stralsund, Dinkelsbühl,
+  Bamberg 11 m, Meißen 11.4 m, Wernigerode 8.9 m; more than half guessed from neighbours (not Bamberg). A height
+  from floors is about 3.66 m a floor without the roof (values 4, 7, 11, 15, 18); a measured height includes it.
 
-- **Asked:** "Add who comes via https://mindmacher.com/3da/?wish=birthday", the address that opens the birthday-wish
-  card (#78, #79). A count, not a who: a visit (once a day for each browser, once the page is touched) is stored
-  as `new` or `back` with the source `wish` when its address has `wish` (`visitSource`, `src/linkCount.ts`),
-  whoever sent the link and wherever the click came from. The video's `?ref=youtube` and a challenge link (`?c=`)
-  still come first. Not counted by it, as not asked for: `?invite=party`, `?einladen`, and the `?bday=` link a
-  birthday person opens (that one is already counted as `invite`, `bday-opened`).
-- **Database:** migration "play_counts_wish" (`docs/supabase/play_counts_wish.sql`) adds `wish` to the words a
-  visit's source may be: one list item, the rest of `count_play` unchanged. Tried on the project inside a
-  transaction that was rolled back: the live function and the file's are identical apart from that word; before
-  it `wish` was stored as `other`, after it as `wish`, and an unknown word is still `other`.
-  **Applied on 4 December 2026 (16:49 UTC, migration version 20261204164953) on the owner's word ("Apply").**
-  Checked afterwards: the live function's text matches the file's, and a call inside a rolled-back transaction
-  stored `wish` as its own source and an unknown word as `other`. **The game that sends it is not live: that
-  waits for the owner's word.** Had it gone live first nothing would have been lost: its visits would have been
-  stored as `other` (nothing else sends an unknown source).
-  `tests/visitSource.test.ts` reads the file and fails if the game can send a source word that its line lacks.
-- **Read it:** `select day, sum(n) filter (where kind = 'new') as new_browsers, sum(n) filter (where kind = 'back') as back_visits from play_counts where kind in ('new', 'back') and detail = 'wish' group by day order by day desc;`
-  Visits by the link before the game sends the word can't be told from `direct` or `link`.
-- **Branch `claude/count-wish-visits`:** merged with `main` at `d31a1c0` on 6 December; 586 tests pass, typecheck
-  clean; the README's line on what is counted names the new word. No pull request yet.
+### The Overture test (`tools/overture-test/`)
+
+Overture's buildings (release 2026-11-18.0) against our tiles, for the same 1.5 km squares:
+
+| place | our map | Overture | added by machine detection | kind | height | floors | roof shape |
+|---|---|---|---|---|---|---|---|
+| Altenmarkt | 864 | 949 | 102 (Microsoft) | 15 % | 36 % (Microsoft's estimates; ours 2 %) | 2 % | 2 % |
+| Dresden-Blasewitz | 1,804 | 2,289 | 573 (Esri 513) | 89 % | 55 % | 54 % | 53 % |
+| Queens | 8,339 | 8,324 | 29 | 14 % | 100 % | 0 | 0 |
+| São Paulo | 6,265 | 6,646 | 449 (Google) | 2 % | 88 % | 1 % | 0 |
+| Tokyo | 8,715 | 8,857 | 471 | 43 % | 49 % | 42 % | 0 |
+| Mexico City (Coyoacán) | 432 | 5,478 | 5,055 (Microsoft, Google) | 2 % | 0 | 0 | 0 |
+
+- **Roofs:** shape or colour only where OpenStreetMap is richly tagged (Blasewitz); elsewhere none. Kind of
+  building good only in Blasewitz and Tokyo. So rules stay needed everywhere.
+- **What it would add:** buildings where nobody mapped (Mexico City twelve times as many; the machine-detected
+  ones have no kind and no height), and Microsoft's estimated heights on mapped buildings (Altenmarkt).
+- **Cost:** Overture's hosted tiles (`overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles`,
+  181 GB, readable from a page: CORS open) are 5 to 11 times our whole map's tiles for a square (Altenmarkt 853 KB
+  against 123 KB, Tokyo 18.6 MB against 1.7 MB), and Overture calls them for inspection, not production. Used
+  for real, it means slim tiles of our own (outline, kind, height) hosted beside the game, the same hosting
+  question as the trees' land cover.
+- **Licences:** OpenStreetMap, Microsoft and Google parts ODbL 1.0 (as now, with credit), Esri and the Japanese
+  dataset CC BY 4.0.
+- **Recommended:** no switch. Later, if wanted, two targeted uses: the machine-detected buildings for cities our
+  map leaves empty (Mexico City), and Microsoft's heights for villages, both as baked tiles of our own.
+  **The owner left Overture out** (see above); the tools stay for the record.
+
+## Roofs by region: what the data can tell, researched (5 December 2026, evening)
+
+- **Live:** #88 (village roofs, big map zoom in and out) merged and deployed on the owner's word, 5 December
+  20:05 UTC (`Deploy the game`, run 47563209706). The live page loads `assets/index-B_lkeMiR.js`, the same as a
+  build of `main` at `4dd49bb`. The deploy also carried #87 (one owner per home), merged by the owner at 20:03;
+  its server part has been on Supabase since 19:59 UTC.
+- **The owner's worry:** one-storey buildings differ enormously between countries and continents (Brazil,
+  Queens); a red roof on every small building, bridges and sheds among them, would be unwanted design. Asked
+  for research on what can be done. **Nothing was built since: the owner's choice of the next step is open.**
+
+### What was found
+
+- **Today's rule only touches Europe** (not Britain and Ireland), in places of low houses; Brazil, Queens and
+  everywhere else keep their guessed colours.
+- **Misfits in Europe, measured** (`tools/roof-misfits.mjs`): of the red-roofed houses, probably no plain house
+  were 6 % in Altenmarkt an der Alz (49 of 768), 12 % in Dresden-Blasewitz (99 of 858), 6 % in Bad Tölz (81 of
+  1,271): in industrial, commercial, school, kindergarten or hospital land 13 to 31, long and thin like a row of
+  garages (smallest rectangle over 3:1) 20 to 51, with a shop or service inside 18 to 47 (a village shop is often
+  in a house, so not all wrong). Raised parts (bridges): none. The tool centres its square on the point given,
+  not on the game's grid, so its counts differ from the game's (545 in Altenmarkt).
+- **What our tiles say about a building** (OpenFreeMap, OpenMapTiles schema): only `render_height`,
+  `render_min_height`, `colour` (mostly the walls) and `hide_3d`. No kind (house, garage, shed), nothing of the
+  roof. The `landuse` layer has industrial, commercial, retail, school, hospital, railway, garages and more
+  (residential is thin: one area a tile at most, none in Queens); the `poi` layer has shops and services. The
+  game reads neither for buildings today (`LANDUSE_KIND` keeps only greens).
+- **The world, with sources** (in the chat of 5 December): USA about 80 % of homes asphalt shingle (ARMA, an
+  industry estimate); Brazil (IBGE PNAD 2025) 48.9 % tiles without a slab, 32.7 % tiles over a concrete slab,
+  15.6 % a flat slab alone, the Southeast (São Paulo, Rio) 49.1 % tiles over a slab; red clay against grey
+  fibre-cement not told apart. Queens: no source for flat-roofed rows (the sources found describe gabled ones).
+  Japan: no reliable shares found. So a table by country made by hand would be partly guesswork.
+- **Better data:** Overture Maps buildings carry a kind (`class`: house, detached, terrace, garage, shed,
+  apartments…), `num_floors`, `roof_shape`, `roof_color` where known, also as PMTiles each release; many outside
+  Europe and North America are machine-learned footprints without a kind, coverage for our places unmeasured.
+  Real data for some regions: Bavaria's DOP40 aerial photos and Austria's basemap.at orthophoto (both CC BY 4.0),
+  Germany's states' LoD2 3D buildings with roof types (Bavaria some 10 million buildings; Lower Saxony,
+  Baden-Württemberg too).
+
+### Recommended to the owner (no answer yet)
+
+1. **Small, now:** tighten the European rule with what the tiles have: no red roof in industrial, commercial,
+   retail, school, hospital, railway or garage land, nor on long thin footprints or raised parts. Not to other
+   continents yet.
+2. **A short trial:** Overture buildings for six places (Altenmarkt, Blasewitz, Queens, São Paulo, Tokyo,
+   London): how many come with a kind, floors, roof shape or colour. If enough, decide house or not, pitched or
+   flat, from data, with colours by region only where none is known.
+3. **Later, if wanted:** real aerial photos or LoD2 for chosen regions (a bake beside the game, as for the trees).
+
+## Windows for everyone; the old towns' red roofs (6 December 2026, night)
+
+From the 3DA Shorts session (session_01SDAhzLoSg65PA6CLdRUJn, in `Adam2kg/3da-trailer-kit`), on the owner's OK.
+The Shorts are filmed with the windows on (their trailer files set `3da-windows`), and a Short may only show what
+a player sees; the owner liked the old towns' red roofs (a4551f8) in a side-by-side film of Dinkelsbühl ("Looks
+good"). So one pull request from `main` at `3458609`, branch `claude/modest-noether-w3tul1`:
+
+- **a4551f8, cherry-picked** (as c375b3b) from `claude/houses-color-shape-square-ccnjms`: old towns get red pitched
+  roofs (a house up to 15 m), village houses with nothing recorded two floors (their rent counts two floors).
+  The roof session (session_01SDAhzJxynBD432TKJXH3ZQ) knows; the rest of that branch (the satellite's roof colours,
+  e667e3d) stays there: the owner's verdict was "a small gain, ship it once the roof files cover the places people
+  play".
+- **Windows on for everyone** (`windowsOn` in `src/game/windows.ts`): `?try=nowindows` switches them off in that
+  browser (`3da-windows` = `0`) until `?try=windows`; a browser that had the trial on (`1`) keeps them.
+- **A building keeps its windows when the next square loads** (cause 5 of the entry "houses keep their colour and
+  height at a change of square" below): the pattern's number comes from the footprint's middle on the earth
+  (`toLngLat`, whole steps of 1e-5 degree), and the shader counts the bays from the building's own middle
+  (`aFoot`, now an attribute of the windows' program), half a bay on, so a bay and the ground floor's door sit in
+  the middle of a front. `tools/square-change-test.mjs` in Dresden, whole buildings whose windows changed: east
+  433 of 433 on main, 0 now; north 811 of 812 on main, 0 now. `tests/windows.test.ts`.
+- Nothing is live until the owner merges and runs "Deploy the game".
+## One owner per home, by number and place (6 December 2026, evening)
+
+The owner, on the live game in New York, with the big map open: "Are these homes all owned?", then "The
+question is why are they there? Necessary?" About 140 grey "another player owns it" signs around Times Square.
+
+- **Why:** one owner per home (5 December, `docs/supabase/home_claims.sql`) knew a building by the map's number
+  alone, and the map gives one number to groups of buildings it has as one thing: 133 buildings around Times
+  Square share `506037800` (in the square: 1,715 buildings, 413 numbers). One player's purchase of one 5-flat
+  building on West 40th Street took all 133: a grey sign on each (on the roofs and the maps) and "Sold" with no
+  Buy. Checked after the fix with the owner's save on the live server's claims: one grey sign, none on the maps.
+  The game's own homes were never matched that way (`homesIn`: the nearest building with the number within
+  30 m; its comment had the 87 buildings of a Nuremberg square under one number). Also wrong, the same way: an
+  owner kept one claim under a number (the owner's Paris homes share numbers), and a sync's "lost" answer was
+  a number, so the game let go of every home under it and paid them back. **Whether that hit anyone at the
+  5 December switch-over can't be known:** nothing kept the answers. On the server on 6 December only flats of
+  different owners share a number (two numbers, 120 m and 900 m apart), which never clash.
+- **The owner's choices** (asked): fix it, a change to the server's functions ("Yes, fix it"); the grey sign
+  only at the building, not on the maps ("Only at the building"); its panel still says "Sold".
+- **Server** (`docs/supabase/home_claims_positions.sql`, after `home_claims.sql`): a claim id as the key, so an
+  owner holds several claims under one number; `home_claim` and `homes_sync` take a building as the same number
+  within 5 m (a building's place is its middle as the game works it out, the same for every player; a save
+  keeps places to 5 decimals, under a metre off); `homes_sync` answers lost homes as `{b, la, lo}`; the new
+  `homes_taken_at` gives each claim with its place. `homes_taken` is left as it was for pages opened before.
+  At their next visit's sync, owners whose homes shared a number get the missing claims (within the 20 a day).
+  **On the server since 6 December 2026, about 16:10 UTC** (the connector's migration `home_claims_by_position`,
+  on the owner's word). Before it, the live functions were checked to be `home_claims.sql` exactly (the
+  fingerprint of each function's text); after it, each is the one tested locally, and the 73 claims of 11
+  owners are all there.
+- **Game:** `claimsIn` (`src/claims.ts`) puts each claim on its building as `homesIn` does a home; the grey
+  sign is made with `World.mark(…, false)`, above the building and not on the maps; `lose` lets go only of the
+  home at the lost place; the maps' key has "your home" (the yellow sign).
+- **Tested:** `tests/claims.test.ts` (133 buildings under one number, one claim: one building), all unit tests,
+  `tsc`, the build; the server functions on a local Postgres 16 (a SQL check of each rule, from claims made
+  under the old rule) and `tools/claims-test.mjs` in a browser against it (a third step: another building
+  under a sold one's number stays for sale, no grey sign on the maps, a lost home goes and its twin stays).
+  The local Postgres: `initdb` as the `postgres` user in `/var/lib/postgresql/3da-test`, socket in
+  `/var/run/postgresql`, port 5544 (`PGHOST=/var/run/postgresql PGPORT=5544 PGUSER=pg`).
+
+## The doorbell: someone rings, and a mission begins at the door (6 December 2026)
+
+Built by session_01SDAhzGaCW8qR45aAFdkhtu on the owner's design, in their words: "You need to be rung...
+someone waiting at your door. You drive there, message is there. It's an additional mission step. Should not
+come to after but would be an intro for missions that fit"; then "Can we not make the mission immediately
+start but have a doorbell symbol popping up and then it's not a problem if it happens during other tasks as it
+really only starts when driven home. But a tap on the doorbell will start the pre-mission part and cancel
+what's going on. Important that we tie the arrow to it from the moment the reminder is clicked".
+
+- **Pull request #92 (`claude/doorbell`, from `main` at `d31a1c0`), opened on the owner's "Do it"** (preview:
+  https://yourplace3d.github.io/3dcity-games/preview/pr-92/), **going live on the owner's word of 6 December
+  ("Put it live now")**, after the Paris replay and the changes below. Merged, and published by the first
+  "Deploy the game" run after the merge (Actions tab, `pages.yml`). No database change.
+- **What it is** (README, "The doorbell"): a bell pops up with a ding-dong and the callers' note, whatever is
+  on except a run of three (then it waits for the run's result). Tapped (or T, or the note's *Go there now*), `Game.answerBell` puts everything down as a new way of playing does (`openPlay`: a run, a
+  package on board, a car looked for, a party) and sets `Game.bell`, a place on the earth that comes before
+  every other arrow in `goal()` and `hud()` (target kind `bell`), with no station's package while it is set.
+  Any new way of playing (`openPlay`, `newRun`, a party, a car to find) clears it, and the bell then waits
+  again, untapped. At the door the callers stand in a ring (`Game.waitAt`, figures of `lookOf`); stopped there
+  (30 m in the car, 5 m on foot), their message on their own paper (`messageEl`) while the game waits 2.4 s,
+  then the mission's card. Driving there without tapping does the same.
+- **Hooked up:** the tenants' dispute (its note card at the start is replaced by the ring; its walk inside with
+  the voices by the meeting at the door; `HomesHost.doorbell`, without which the old way stays), and friends
+  for a party (once a day from chapter 6, while a party still pays, after 150 s and a delivery on a visit;
+  `PartyUi.offer` now reports its answer). The texts on the green ring and walking in were changed to "stop at
+  their door" (EN and DE: `goal8`, `wayTenants`, `disputeNote.talk`).
+- **Previews only:** `?try=bell` (the friends) and `?try=tenants` (a dispute begins) ring at the nearest home of
+  the player's in the part of town played, 8 s into play, whatever the rules say (`TRY` in `src/doorbellUi.ts`,
+  as the gems' `?try=` in `src/garageUi.ts`). Asked for by the owner's first try of the preview: "It started with
+  the three run mission, was it supposed to do so? Tell me what to do" (yes: a visit starts with a run of three).
+- **Choices made here, for the owner to look at:** a tap is not kept over a reload (the bell waits again,
+  untapped, so nothing is put down unasked); a won gem on its way home is never put down for the bell (a line
+  says to park it first); "Not now" to the tenants keeps them at the door and the bell quiet until the next
+  day; the friends go home at the end of the day or after their card, either way; one ring at a time; the
+  bell only in the home's town (6 km). Not built from the earlier design: the note left on the door when
+  nobody came (the bell itself now waits instead), the other missions that fit (the planned daily episodes,
+  the wedding car), and players knocking at each other's doors.
+- **Since the first commit, from the pictures:** the callers stand 2.5 m out from the door towards the street
+  (on the wall, the building hid half of them and their ring), and the arrow and arriving go by where they
+  stand; the building's own panel is put away while they speak (on foot at the door it opened over their
+  note); after a tap the arrow stays on them until their card is answered (it jumped to a package at once); a
+  new ring chimes at once, and only a ring from an earlier visit waits 8 s of play.
+- **The owner's first play of the preview (a dev report, "Mission interference", 6 December), and what
+  changed (`93efc21`):** the friends rang during a run's last delivery, no ding-dong was heard, the ring was
+  not on the callers' paper, the bell was not seen and could not be tapped, the arrow led to other missions,
+  and once tapped "the message carried already another mission". Asked, the owner chose: the bell waits
+  during a run, and rings after its result. Now: no ring, bell or chime during a run (`look()` returns while
+  `!game.run.over`); the ding-dong twice and louder (`'bell'` in `src/sound.ts`); the callers' note on their
+  own paper (`messageEl`) with a *Go there now* button; the open jobs' note after a run is not shown while the
+  bell rings (`closeBoard`, `asideOff`); on a touch screen the bell sits above the brake pedal, 16 px clear.
+- **Then, having replayed their Paris save on the preview: "Replay Paris and you will see it's too confusing.
+  Only one mission a time meaning only one gps a time is necessary" (`6f16da3`).** The replay (their save's
+  keys from the dev report, real tiles, an iPad's screen, German; a script in the session's scratchpad, not
+  kept) showed: at a run's start the arrow led to the green rings of a renovation in Paris (1 December's rule:
+  a home's stations had rings on a run, and taking one ended it), so two missions had rings at once; after
+  the run the friends' paper and the story's chapter 9 line came at the same moment; the bell showed its own
+  distance beside the arrow's. Changed: on a run only the run's packages (`missionStations`, `missionInRun` and
+  the card's "Taking it ends your run of three" are gone, with the texts `missionEndsRun`, `missionRunOff`); a
+  way (`Game.guide`) leads the arrow only once the run is over, and a way asked for in the menu puts the run
+  down first (`leaveRun` in `src/main.ts`, given to `StoryUi` and `HomesUi`; a line, `T.runLeft`, says so);
+  under the bell, who rang (`T.bellWho`), not how far; the friends ring only at a home with nothing open
+  (`HomesUi.eventNote`); and `DoorbellUi.holds()` (a ring about to sound, 45 s of play after it, and from the
+  tap until they are met) keeps `StoryUi.tick` and the homes' events quiet. Replayed again, after the run came
+  the chapter's line ("At the pump they need your help"), the open jobs' note (orange, red or blue) and the
+  arrow to the renovation's green ring at once (`052ab28`): `StoryUi.homeLeads()` (a home here waits for a
+  station's package that is not the open chapter's own, as `offerFind` already had it) keeps the story quiet,
+  and `closeBoard` does not show the note then. After the tap the arrow and the way to the friends' door
+  were green, like the renovation's rings just left: they now take the colour of the callers' ring
+  (`Game.bellColour`, `55c6013`). **A choice made here:** a ring
+  left untapped holds the rest for 45 s only, not until they are met: a dispute's tenants can wait for days,
+  and the story would have stopped with them. A tap still puts down whatever began since.
+- **Tested:** `tests/doorbell.test.ts` (rules, the game's arrow and packages, the bell on screen with
+  stand-ins, the hold), `tests/game.test.ts` (on a run, a home's stations wait: no ring, no card; a way asked
+  for waits for the run's end), `tests/storyUi.test.ts` (a run is put down only once the way asked for is
+  found), all 605 unit tests, `tsc`, the build. In a browser on the stand-in map, `tools/doorbell-test.mjs`
+  (`SHOTS=<folder>` for pictures, `DEVICE=ipad|phone`, `LANG2=de`) passed on a computer in English and on a
+  phone in German before the owner's play, and on an iPad's screen in German after both changes: silent
+  during the run with a package on board, one ding-dong after its result, the tenants' note with *Jetzt
+  hinfahren*, "Mieter" under the bell 28 px clear of the brake, the tap (on the bell: the note had gone), the
+  tenant at the door on foot, their card, "Not now", the friends' note and "Freunde", their tap, met in the
+  car, the party begun; no page errors. `tools/preview-steps.mjs` pictures the doorbell in the preview
+  check's city.
+- **What cost time:** the software renderer draws about a frame a second, and game time runs at a fraction of
+  real time: a check must wait for the screen (and for the camera to reach a car moved by hand), never for a
+  fixed time. On a phone the check must tap: the game tells a touch screen by its taps, and a click makes it
+  a computer (the bell moves to the corner, the line says "Click").
+- **Not checked by play:** nobody has played it on real tiles or a tablet; the positions (bottom right on a
+  computer, beside the pedal on a touch screen) and 150 s / 30 m / 2.4 s are guesses.
 
 ## Handoff from the session "3DA: what brings players back" (5 December 2026, night)
 
@@ -94,9 +318,10 @@ says where things stand. Nothing of this session is unmerged but this note.
     carriageway each way, so the way goes on to the next place to turn round first, as the little map draws
     it. A player may find that odd; it is the route.
 - **The owner's r/WebGames post (5 December):** 1.5k views and three comments by about 23:30 UTC.
-  - The counts of 5 December, to 23:35 UTC: 61 new browsers, 40 of them by `link` (the most in a day since
-    the move), 6 return visits. Of 57 tour starts, 51 got into the car and 21 made a first delivery (30
-    November to 4 December: 67 and 34 of 100). One day: read the week before judging.
+  - The counts of 5 December, to 23:35 UTC (in `play_counts`; the numbers stay there and in the owner's
+    dashboard, not in this public repository): the most new browsers in a day since the move, most of them
+    by `link`. More tour starts got into the car than in the week before, and about as many made a first
+    delivery. One day: read the week before judging.
   - RejoyHQ: the objective, and walking through people. Both built and live in #89; the reply is above.
   - 4LostSoulsinaBowl: "Completely unrealistic. I was able to get an apartment in a San Francisco suburb for
     $410." A joke; the owner answered it in their own words. The fact behind it: the worn-down first flat
@@ -175,9 +400,8 @@ says where things stand. Nothing of this session is unmerged but this note.
 
 ## Village roofs and a big map that zooms (5 December 2026)
 
-- **Pull request #88** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-88/). The owner on the
-  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below). Not merged, not
-  live: merging and deploying are the owner's word, each.
+- **Pull request #88**, merged and live since 5 December 2026, 20:05 UTC (see the entry above). The owner on the
+  preview: "roofs look good"; then "zoom in both directions, as far out as in" (built, below).
 
 - **Branch `claude/houses-color-shape-square-ccnjms`**, restarted from `main` at `ecaa018` (#86) after #66 was
   merged and deployed (30 November). Commits: `f436005` village roofs, `d5f12a6` big map, this entry and two
@@ -309,28 +533,21 @@ says where things stand. Nothing of this session is unmerged but this note.
 
 ## The play counts read, and what followed (4 December 2026, afternoon)
 
-The same session, after the note below. The numbers are the owner's: internal, not for anything public.
+The same session, after the note below. The counts are the owner's and stay out of this public repository:
+read them in Supabase (`play_counts`) or in the owner's dashboard "3DA Play Counts". What they showed:
 
-- **The counts** (`play_counts`, read 4 December, 13:17 UTC, with the queries of the owner's dashboard "3DA
-  Play Counts"; nothing was posted anywhere for about a week):
-
-  | | 21–27 Nov (posts) | 28 Nov–4 Dec (none) |
-  |---|---|---|
-  | New browsers | 673 | 201 |
-  | Return visits | 64 | 48 |
-  | Runs started, finished | 472, 169 | 170, 75 |
-  | Homes bought | 214 | 105 |
-  | Timed visits under a minute | 43 % | 49 % |
-
-  - New browsers follow the posts: 44, 53, 39, 23, 16, 19 a day from 28 November on.
-  - Return visits stay at 5 to 8 a day whatever comes in new, and rent is collected 5 to 7 times a day:
+- **The counts** (read 4 December, 13:17 UTC, with the dashboard's queries; nothing was posted anywhere for
+  about a week), 21–27 November (with posts) against 28 November–4 December (none):
+  - New browsers follow the posts: far fewer in the week without, falling day by day. Runs started and
+    finished, and homes bought, fell with them; a few more timed visits ended in under a minute.
+  - Return visits stay at a handful a day whatever comes in new, and rent is collected about as often:
     **those who come back are nearly all home owners.**
-  - The tour, 30 November to 4 December: of 100 page loads, 67 got into the car and 34 made a first
-    delivery (28 November, before #59: 16 and 6 of 35).
-  - Of the week's 201 new browsers, 69 finished chapter 1, 53 chapter 2, 22 chapter 3. **Chapter 3 is a
-    first flat bought and repaired**, not bought; flats bought are counted per purchase, so how many new
-    players buy a first flat is not known. Since the launch of 3 December (#74): 12, 7 and none, too few
-    to judge.
+  - The tour, 30 November to 4 December: about two in three page loads got into the car and one in three
+    made a first delivery (28 November, before #59: far fewer).
+  - Of the week's new browsers, about a third finished chapter 1, a quarter chapter 2, a tenth chapter 3.
+    **Chapter 3 is a first flat bought and repaired**, not bought; flats bought are counted per purchase, so
+    how many new players buy a first flat is not known. Since the launch of 3 December (#74): too few to
+    judge.
   - Not counted at all: driving levels, garages bought, gems, car jobs.
 - **What bends the picture:**
   - "youtube" as a source cannot be compared across 29 November. Before the move it was everyone who came
@@ -828,10 +1045,9 @@ both meet.
 - **Live: the first minute for new players** ("Keep part 3 and put it live", 28 November; pull request #47,
   `main` at `ad99dc2`, Pages run 88, 14:47 UTC; the `site` branch's files byte-identical to a local build of
   `ad99dc2`; its migration was on the server first). Then the German police line of step 4 in the owner's
-  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: about
-  4 in 10 timed visits end in under a minute (277 of 672, 22–27 Nov), and on 27 Nov 37 browsers finished
-  chapter 1 (a first delivery) while 96 new ones arrived; nothing was counted between a city loaded and that
-  delivery. One commit per part:
+  words, "…ruft Streifenwagen herbei" for "…holt Streifenwagen" (next pull request and Pages run). The owner's check of 28 November: many
+  timed visits end in under a minute (22–27 Nov), and on 27 Nov far fewer browsers finished chapter 1 (a
+  first delivery) than new ones arrived; nothing was counted between a city loaded and that delivery. One commit per part:
   1. **The tour's steps counted:** `tour` with '1' to '4' (once a page load for each step shown: a city loaded,
      in a car, a package on board, the first delivery) or 'skip' ("Skip the tour" before the last step).
      **The migration `play_counts_tour` is on the server** (the owner's "Yes", applied 28 Nov, 14:31 UTC,

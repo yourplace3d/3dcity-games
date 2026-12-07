@@ -7,7 +7,8 @@
 // Each place is compared with the square east of it and the square north of it, and, as a check on the
 // test, with itself loaded again, where nothing may differ (else it fails). Writes the counts as one line
 // of JSON per pair, and `square-change.json` with a few examples of each kind (with DUMP=1 every
-// building too) in the folder given by OUT, else the current one.
+// building too) in the folder given by OUT, else the current one. TRY=noroofsquares (or other `?try=` words)
+// to compare without them.
 //   whole: buildings drawn whole in both squares;  cut: cut at the edge of one of the two, so their
 //   outline differs by the cut, and their colour and height are compared with what they overlap.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -219,7 +220,7 @@ for (const place of places) {
   // never write to the live online save or the play counts
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this check' } }));
   // the windows trial on, so that the windows are compared as well
-  await page.goto(`${base}?check=1&try=windows#${c.lat},${c.lon}`);
+  await page.goto(`${base}?check=1&try=windows${process.env.TRY ? `,${process.env.TRY}` : ''}#${c.lat},${c.lon}`);
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 180000 });
   await page.evaluate(() => {
     window.game.render = false;

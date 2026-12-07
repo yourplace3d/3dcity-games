@@ -93,7 +93,7 @@ Frage: Auf ein eigenes Gebäude aufbauen (Stockwerk, Dachgarten)? / Build on top
 · Etwas anderes (antworte) / Something else (reply)
 ```
 
-The weekly challenge, Cologne first (the most played named city, 117 visits in the 14 days to 30 November). To make
+The weekly challenge, Cologne first (the most played named city in the two weeks to 30 November). To make
 the link: play one run in Cologne and press "Freunde herausfordern" / "Challenge a friend to beat this" on the
 result card. The score in a link is only as honest as its sender (a screenshot of the result keeps it honest).
 

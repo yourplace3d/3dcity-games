@@ -10,11 +10,17 @@
  * The neighbours are the recorded buildings of the tile the building stands in (all of it, not only
  * what the square shows), and the guess is made for the whole building: every square that draws it
  * has read that tile, so it comes out the same height in each.
+ *
+ * A village where nothing is recorded (Altenmarkt: 159 of 170 houses) came out as 5 m boxes, a floor
+ * and a half. Where `villageHouse` says so (roofs tiled, a place of low houses), a house-sized building
+ * with no recorded neighbours stands two floors instead, 6 to 8.5 m, a little different from house to
+ * house.
  */
 
 import { centroid, signedArea, type Polygon, type Pt } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import { tileMetres, type MappedHeight, type TileFrame } from '../geo/tiles';
+import { HOUSE_LARGE } from './localColours';
 
 /** a footprint under this is a shed, a garage or a kiosk (m²) */
 const SMALL = 45;
@@ -25,9 +31,10 @@ const ENOUGH = 4;
 const CELL = 80;
 
 export interface HeightCounts {
-  /** buildings with a recorded height, those raised to their neighbours', and those left at the tiles' 5 m */
+  /** buildings with a recorded height, those raised to their neighbours', village houses given two floors, and those left at the tiles' 5 m */
   mapped: number;
   neighbours: number;
+  village: number;
   low: number;
 }
 
@@ -42,9 +49,15 @@ function hash(a: number, b: number): number {
  * `recorded`, the recorded heights of the tiles read (`parseTiles`), each building's own tile's.
  * `whole`: the building's outline before it was cut to the square; `tile`: the tile it stands in.
  * Sizes and distances are measured in the tile's own metres (`tileMetres`), the same from every
- * square; `proj` is the square's.
+ * square; `proj` is the square's. `villageHouse(tile, e, n)`: whether a house at that spot (the
+ * square's metres) is one of a village, two floors where nothing is recorded around.
  */
-export function localHeights(buildings: Array<{ poly: Polygon; height: number; heightKnown: boolean; whole?: Polygon; tile?: string }>, recorded: readonly MappedHeight[], proj: Projector): HeightCounts {
+export function localHeights(
+  buildings: Array<{ poly: Polygon; height: number; heightKnown: boolean; whole?: Polygon; tile?: string }>,
+  recorded: readonly MappedHeight[],
+  proj: Projector,
+  villageHouse?: (tile: string, e: number, n: number) => boolean,
+): HeightCounts {
   const frames = new Map<string, TileFrame>();
   const frameOf = (tile: string) => {
     let f = frames.get(tile);
@@ -62,7 +75,7 @@ export function localHeights(buildings: Array<{ poly: Polygon; height: number; h
     if (list) list.push(i);
     else cells.set(k, [i]);
   });
-  const counts: HeightCounts = { mapped: 0, neighbours: 0, low: 0 };
+  const counts: HeightCounts = { mapped: 0, neighbours: 0, village: 0, low: 0 };
   const rings = Math.ceil(REACH / CELL);
   // the recorded heights are read before any is changed, so a guess never feeds the next guess
   const raised: Array<[number, number]> = [];
@@ -72,9 +85,12 @@ export function localHeights(buildings: Array<{ poly: Polygon; height: number; h
     const tile = b.tile ?? '';
     const toTile = frameOf(tile);
     const shape = (b.whole ?? b.poly).outer;
-    const [x, y] = toTile.at(...centroid(shape));
+    const middle = centroid(shape);
+    const [x, y] = toTile.at(...middle);
     const area = Math.abs(signedArea(shape)) * toTile.area;
     if (area < SMALL) return void counts.low++;
+    // the nudge comes from the building's shape and size, which are the same on every visit
+    const r = hash(Math.round(area * 10), shape.length);
     const near: Array<{ d: number; h: number }> = [];
     for (let dy = -rings; dy <= rings; dy++)
       for (let dx = -rings; dx <= rings; dx++)
@@ -82,14 +98,19 @@ export function localHeights(buildings: Array<{ poly: Polygon; height: number; h
           const d = Math.hypot(at[j][0] - x, at[j][1] - y);
           if (d <= REACH) near.push({ d, h: recorded[j].height });
         }
-    if (near.length < ENOUGH) return void counts.low++;
-    // as far off: the lower first, not the one read first
-    near.sort((p, q) => p.d - q.d || p.h - q.h);
+    if (near.length < ENOUGH) {
+      if (area <= HOUSE_LARGE && villageHouse?.(tile, middle[0], middle[1])) {
+        raised.push([i, Math.round((6 + 2.5 * r) * 10) / 10]);
+        return void counts.village++;
+      }
+      return void counts.low++;
+    }
+    // as far off, to the millimetre: the lower first, not the one read first. (Parts of one building
+    // stand at one spot; each square's metres differ in the last digits, which must not order them.)
+    near.sort((p, q) => Math.round(p.d * 1000) - Math.round(q.d * 1000) || p.h - q.h);
     const hs = near.slice(0, NEAREST).map((p) => p.h).sort((p, q) => p - q);
     const mid = hs[hs.length >> 1];
     if (mid <= b.height) return void counts.low++;
-    // the nudge comes from the building's shape and size, which are the same on every visit
-    const r = hash(Math.round(area * 10), shape.length);
     raised.push([i, Math.round(mid * (0.88 + 0.24 * r) * 10) / 10]);
     counts.neighbours++;
   });

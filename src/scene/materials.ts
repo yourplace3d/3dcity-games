@@ -7,6 +7,7 @@
  */
 
 import { Color, MeshStandardMaterial, type IUniform } from 'three';
+import { SNOW_FRAGMENT_HEAD, SNOW_VERTEX_HEAD, snowFragment, snowUniforms, snowVertex } from './snowCover';
 
 export interface ElevationUniforms {
   uEx: IUniform<number>;
@@ -66,19 +67,24 @@ if (uContour > 0.0) {
   };
 }
 
-/** Darken building walls close to their base: a cheap stand-in for baked ambient occlusion. */
+/**
+ * Darken building walls close to their base: a cheap stand-in for baked ambient occlusion. At Christmas, snow on
+ * the roofs (`snowCover.ts`).
+ */
 export function patchBuildingMaterial(mat: MeshStandardMaterial): void {
-  mat.customProgramCacheKey = () => 'bldg-ao-ridge';
+  mat.customProgramCacheKey = () => 'bldg-ao-ridge-snow';
   mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, snowUniforms());
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aHag;\nvarying float vHag;\nattribute vec4 aRidge;\nvarying vec4 vRidge;\nvarying vec2 vRoofXZ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHag = aHag;\nvRidge = aRidge;\nvRoofXZ = position.xz;');
+      .replace('#include <common>', `#include <common>\nattribute float aHag;\nvarying float vHag;\nattribute vec4 aRidge;\nvarying vec4 vRidge;\nvarying vec2 vRoofXZ;\n${SNOW_VERTEX_HEAD}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvHag = aHag;\nvRidge = aRidge;\nvRoofXZ = position.xz;\n${snowVertex(false)}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vHag;\nvarying vec4 vRidge;\nvarying vec2 vRoofXZ;')
+      .replace('#include <common>', `#include <common>\nvarying float vHag;\nvarying vec4 vRidge;\nvarying vec2 vRoofXZ;\n${SNOW_FRAGMENT_HEAD}`)
       .replace(
         '#include <color_fragment>',
-        // a pitched roof (`roofRidge`): the slope away from the sun darker, so that from above it reads as a roof
-        '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 7.0, vHag));\nif (dot(vRidge.xy, vRidge.xy) > 0.5 && dot(vRoofXZ - vRidge.zw, vRidge.xy) < 0.0) diffuseColor.rgb *= 0.72;',
+        // the snow after the darkening near the ground (a low garage's roof is white too), and before the pitched
+        // roof's slope away from the sun (`roofRidge`), so that from above a roof in snow still reads as a roof
+        `#include <color_fragment>\ndiffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 7.0, vHag));\n${snowFragment()}\nif (dot(vRidge.xy, vRidge.xy) > 0.5 && dot(vRoofXZ - vRidge.zw, vRidge.xy) < 0.0) diffuseColor.rgb *= 0.72;`,
       );
   };
 }

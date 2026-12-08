@@ -202,23 +202,31 @@ export function familyLot<L extends { x: number; y: number; kind: 'flats' | 'hou
 
 /** how far the tree stands from the wall it is by (m): its branches reach about this far */
 export const TREE_OFF_WALL = 2.2;
-/** how far from the door a spot for the tree is looked for (m) */
+/** how far from the door a spot for the tree is looked for first (m), in 16 directions */
 export const TREE_LOOK_M = 15;
+/**
+ * and then, where a lane of houses has none that near, how far along it (m): a courtyard, a gap between houses or
+ * a square, looked for every 2 m round. Without it the tree stood in the lane in front of the door (Nuremberg's old
+ * town, 8 December: "its trunk -1.5 m from the edge of the street").
+ */
+export const TREE_FAR_M = 40;
 
 /**
  * Where the tree stands at a home: the spot nearest the door where it has room (`room`: clear of walls and water
  * for its width) and its trunk is off the street cars drive on (`offStreet`), towards the street of the two where
  * two are as near; looked for up to `TREE_LOOK_M` from the door. A lane with the houses right on it has no such
- * spot at the door: then along the houses, or else in front of the door, a step out from the wall (`treeSpot`).
+ * spot at the door: then along the houses, up to `TREE_FAR_M`; only where there is none at all, in front of the
+ * door, a step out from the wall (`treeSpot`).
  */
 export function treeNear(door: Pt, street: Pt, room: (x: number, y: number) => boolean, offStreet: (x: number, y: number) => boolean): Pt {
   const len = Math.hypot(street[0] - door[0], street[1] - door[1]);
   const [ux, uy] = len > 0.01 ? [(street[0] - door[0]) / len, (street[1] - door[1]) / len] : [0, 0];
-  for (let r = 1.5; r <= TREE_LOOK_M; r += 1.5) {
+  for (let r = 1.5; r <= TREE_FAR_M; r += 1.5) {
     let best: Pt | null = null;
     let bd = Infinity;
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2;
+    const n = r <= TREE_LOOK_M ? 16 : Math.ceil(Math.PI * r);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
       const p: Pt = [door[0] + Math.cos(a) * r, door[1] + Math.sin(a) * r];
       // on the home's side of the street, never across it
       if (len > 0.01 && (p[0] - door[0]) * ux + (p[1] - door[1]) * uy > len) continue;

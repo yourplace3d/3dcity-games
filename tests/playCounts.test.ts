@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // the newest change to count_play: whichever file changes it next is read here in its place
-import sql from '../docs/supabase/play_counts_firsthome.sql?raw';
+import sql from '../docs/supabase/play_counts_xmas.sql?raw';
+import live from '../docs/supabase/play_counts_firsthome.sql?raw';
 import { ALL } from '../src/game/story';
 import { FIRST_HOME } from '../src/linkCount';
 
@@ -23,7 +24,7 @@ function kindsSent(): Set<string> {
   return kinds;
 }
 
-describe('the database knows every word the game sends (docs/supabase/play_counts_firsthome.sql)', () => {
+describe('the database knows every word the game sends (docs/supabase/play_counts_xmas.sql)', () => {
   it('lists every kind the code sends', () => {
     const known = listed('if count_play.kind not in');
     const sent = kindsSent();
@@ -39,6 +40,19 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     const chapters = listed("if count_play.kind = 'chapter'");
     expect(ALL).toBeGreaterThanOrEqual(10);
     for (let n = 1; n <= ALL; n++) expect(chapters, `count_play drops chapter ${n}`).toContain(String(n));
+  });
+  it('lists every invitation word the game sends: a birthday, a party and a Christmas wish, made, opened, done', () => {
+    const words = listed("if count_play.kind = 'invite'");
+    for (const kind of ['bday', 'party', 'xmas']) for (const what of ['made', 'opened', 'done']) expect(words).toContain(`${kind}-${what}`);
+    // the Christmas wish's, as the code sends them (main.ts; inviteUi.ts sends `${which}-made`)
+    for (const w of ['xmas-opened', 'xmas-done']) expect(sources['../src/main.ts']).toContain(`countPlay('invite', '${w}')`);
+    expect(sources['../src/inviteUi.ts']).toContain("countPlay('invite', `${which}-made`)");
+  });
+  it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
+    const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
+    const drop = (text: string) => text.split('\n').filter((l) => !l.includes("count_play.kind = 'invite'") && !l.includes('xmas-'));
+    expect(drop(fn(sql))).toEqual(drop(fn(live)));
+    expect(sql).toContain("is distinct from '57d598eebc88194efb74f330eeae337f' then");
   });
 });
 

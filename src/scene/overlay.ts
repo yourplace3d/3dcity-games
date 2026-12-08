@@ -27,6 +27,16 @@ export const PALETTE = {
 };
 
 /**
+ * At Christmas, in snow (`src/game/snow.ts`): fields, parks, lawns and woods white, a little blue as snow is in
+ * the shade, so they are not taken for the beige ground. The streets keep their colours, so that they stand out.
+ */
+export const SNOW_PALETTE: Partial<Record<keyof typeof PALETTE, string>> = {
+  farmland: '#eef1f2',
+  green: '#e8eef1',
+  forest: '#dbe4e6',
+};
+
+/**
  * 'lawn' is green that is grass itself (a lawn, a meadow), as against a park or garden around it.
  * Mappers often draw a square (Berlin's Rathausforum) over the lawns in it without cutting them out:
  * painted under the square, only the bits of lawn sticking out of it showed, as odd triangles.
@@ -71,6 +81,8 @@ export class Overlay {
    * see-through there, so the ground drawn with it has a hole for the water below.
    */
   cut: Polygon[] | null = null;
+  /** snow lies: fields, parks, lawns and woods painted white (`SNOW_PALETTE`) */
+  snow = false;
 
   constructor(readonly px: number) {
     this.canvas = document.createElement('canvas');
@@ -141,7 +153,8 @@ export class Overlay {
       if (!layers[AREA_LAYER[kind]]) continue;
       const list = byKind.get(kind);
       if (!list) continue;
-      ctx.fillStyle = PALETTE[kind === 'lawn' ? 'green' : kind];
+      const colour = kind === 'lawn' ? 'green' : kind;
+      ctx.fillStyle = (this.snow ? SNOW_PALETTE[colour] : undefined) ?? PALETTE[colour];
       ctx.beginPath();
       for (const a of list) {
         for (const p of a.polys) {

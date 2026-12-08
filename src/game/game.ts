@@ -45,6 +45,8 @@ import { money, T } from '../i18n';
 import { gemClock, STOP_WAY } from './specials';
 import type { Gift } from './christmas';
 import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
+import { Snowfall, snowing, SNOW_LYING } from './snow';
+import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -3740,7 +3742,25 @@ export class Game {
       this.sun.shadow.bias = -0.46 / (sc.far - sc.near);
       sc.updateProjectionMatrix();
     }
+    this.snow(dt, w, s);
     if (this.render) this.renderer.render(this.scene, this.camera);
+  }
+
+  /** the snowfall, made the first time it snows (`snow.ts`) */
+  private snowfall: Snowfall | null = null;
+  /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
+  private snowWhere: [World, number] | null = null;
+
+  /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
+  private snow(dt: number, w: World, s: Shot): void {
+    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
+    const on = snowing(this.snowWhere[1]);
+    SNOW_COVER.value = on ? SNOW_LYING : 0;
+    if (on && !this.snowfall) {
+      this.snowfall = new Snowfall(this.small);
+      this.scene.add(this.snowfall.points);
+    }
+    this.snowfall?.frame(dt, on && this.render, s, FOV, this.camera.aspect, this.canvas.height / 2);
   }
 
   /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */

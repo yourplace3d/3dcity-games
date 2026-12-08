@@ -56,6 +56,8 @@ async function make(): Promise<void> {
   if (!address && which === 'xmas' && here) {
     (document.activeElement as HTMLElement | null)?.blur();
     made(inviteLink(linkHome(location), { kind: 'xmas', name, from: field('maker-from'), plan: '' }, here), T.makerHere);
+    // counted as a wish with an address is (below): most are made this way, from the run's result
+    countPlay('invite', 'xmas-made');
     return;
   }
   if (!address) {

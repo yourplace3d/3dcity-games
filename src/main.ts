@@ -645,6 +645,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
     const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    if (wish && !xmasNow) {
+      // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
+      // game as usual. Kept, it said a tree was on the car beside them, kept the story quiet all visit and stayed
+      // in the address for a reload
+      linkInvite = null;
+      inviteShown = null;
+    }
     if (xmasNow) {
       xmasStarted = true;
       // a wish is played once: a reload is the game as usual

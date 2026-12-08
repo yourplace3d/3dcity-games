@@ -41,12 +41,13 @@ session. Maybe add some snow?"
   will be some seasonal ones"): a fifth group of trophies, "Seasons" ("Feste"), in red, its first "Christmas": the
   Christmas run finished, earned when Santa's sled comes home (the `gift` event, `earnedIn` in `src/trophies.ts`),
   a friend's Christmas run too. 32 trophies now. A season's next trophy (New Year's Eve, piece 3 of the plan) is
-  a line in that group, its id and its rule. Built on its own branch after snow, `claude/christmas-trophy`.
+  a line in that group, its id and its rule. #106, built after snow; the owner: "put it live": squash-merged and
+  deployed with "Deploy the game" once its checks were green (the run is in the Actions tab).
 - **The wish's card from the game's address** (found when the owner asked "Is the Christmas link live yet?"):
   `?wish=christmas` opens the card before the place in the address has loaded, so a wish with no address said
   "Write the address first", though the card says the friend then starts where the sender is. Where the sender is
   is now asked when the link is made (`openMaker`'s `here` may be a function, `inviteUi.ts`); with no place played
-  yet the card says to write the address or choose a place first (`makerXmasNowhere`). Same branch as the trophy.
+  yet the card says to write the address or choose a place first (`makerXmasNowhere`). Live with the trophy, #106.
 - **Snow live:** #105 squash-merged as `8e95f6f`, "Deploy the game" run 126, done 20:27 UTC; the live page loads
   `assets/index-0qIxIuY_.js`, the same as a build of `main`; played once in Nuremberg's old town: the Christmas
   run, snow lying and falling, no page errors.

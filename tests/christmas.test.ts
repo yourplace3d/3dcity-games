@@ -492,6 +492,55 @@ describe('a Christmas run in the game', () => {
     expect(g2.job?.gift).toBe('tree');
   });
 
+  it('the tree on the car standing where its leg begins, not on another parked within reach of it', async () => {
+    const { g } = await playing();
+    // parked cars stand 7 m apart at the least (`parkCars`): one 7.5 m off, earlier in the list
+    const beside = new Car('sedan');
+    Object.assign(beside, { x: 107.5, y: 0, driver: 'none' });
+    const start = new Car('sedan');
+    Object.assign(start, { x: 100, y: 0, driver: 'none' });
+    g.cars.push(beside, start);
+    g.newRun(course, { where: '' });
+    draw(g);
+    expect(load(g)?.mesh.parent).toBe(start.mesh);
+  });
+
+  it('the car with the tree lost before anyone got in: no longer said to be on the car beside them', async () => {
+    const { g, jobs } = await playing();
+    const car = new Car('sedan');
+    Object.assign(car, { x: 100, y: 0, driver: 'none' });
+    g.cars.push(car);
+    g.newRun(course, { where: 'a family' });
+    jobs();
+    expect(g.xmas?.onCar).toBe(true);
+    car.hp = 0;
+    jobs();
+    expect(g.xmas).toEqual({ where: 'a family' });
+  });
+
+  it('the next square in: the trees at homes stand in its metres at once, before a frame is drawn', async () => {
+    const { g } = await playing();
+    g.setTrees([{ lat: 0, lon: 50 }]);
+    draw(g);
+    const meshes = () => (g as unknown as { treeMeshes: Group[] }).treeMeshes;
+    expect(meshes()[0].position.x).toBe(50);
+    // a square 750 m east: the same tree is 700 m west of its middle
+    const next = {
+      half: 750,
+      model: { group: new Group() },
+      roads: new RoadNet([{ kind: 'minor', pts: [[-700, 0], [700, 0]], widthM: 6, bridge: false }], 750),
+      proj: { toLocal: (lon: number, lat: number): [number, number] => [lon - 750, lat], toLngLat: (x: number, y: number) => ({ lon: x + 750, lat: y }) },
+      free: () => true,
+      groundY: () => 0,
+      needsRecentre: () => null,
+      dispose: vi.fn(),
+      sights: [],
+      services: [],
+    } as unknown as World;
+    (g as unknown as { swap: (w: World) => void }).swap(next);
+    expect(meshes().map((m) => m.position.x)).toEqual([-700]);
+  });
+
   it('brought home: the tree is up, it is said, and the run keeps what each leg was for a link', async () => {
     const { g, jobs } = await playing();
     const said: string[] = [];

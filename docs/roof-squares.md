@@ -2,9 +2,10 @@
 
 *Written 6 December 2026 as the plan to start. Built so far: the trial below, step 1 (the tool that makes a
 square's file, `tools/roof-squares/`), step 2 (the game reads the files) and step 3, the files. **Live since 7
-December 2026 in the five places tested against aerial photos** (the Salzburg area, the Dresden area, Berlin,
-Cologne and Paris: 8 files, 3.8 MB, in `public/roofs/`; "The test in five places" below). The other 13 files of
-step 3 wait in `tools/roof-squares/waiting/`. Not yet: step 4.*
+December 2026 in eight places, 11 files, 4.8 MB, in `public/roofs/`:** the five tested against aerial photos
+(the Salzburg area, the Dresden area, Berlin, Cologne and Paris; "The test in five places" below), and Tokyo,
+Rostock and Wernigerode's square for the videos (later the same day, not checked against photos). The other 10
+files of step 3 wait in `tools/roof-squares/waiting/`. Not yet: step 4.*
 
 ## The idea (owner, 6 December 2026)
 
@@ -80,9 +81,10 @@ York, Rio and London two). 20 squares in all: -24,-44 -23,-44 35,139 37,-123 40,
 
 Nothing is needed from you for steps 1 to 3. Then:
 
-1. **Step 3: live in five places** since 7 December (your "deploy to the game" after the test in five places).
-   The waiting squares go live the same way when you want them: a pull request that moves their files (step 3
-   says how), its preview on the iPad, then your "Deploy the game".
+1. **Step 3: live in eight places** since 7 December: the five tested (your "deploy to the game" after the
+   test), then Tokyo, Rostock and Wernigerode's square for the videos (your "Bring it live"). The waiting
+   squares go live the same way when you want them: a pull request that moves their files (step 3 says how),
+   its preview on the iPad, then your "Deploy the game".
 2. **Before step 4, three things on GitHub and Supabase** (step 4 says what each is for):
    - **Supabase:** Project Settings → API Keys → the **secret key** (on older screens "service_role", under
      "Legacy API keys"). Copy it.
@@ -342,8 +344,8 @@ with the first fix for raised parts and now: `docs/roof-squares-passages.jpg`.
 ### Step 3: the first places, as a pull request: the files made
 
 *Made 6 December 2026, here, in one run of 34 minutes, from the map of 22 November (`20261122_124456_pt`): the
-20 wished squares and Rostock's (54,12, the test square), 8.1 MB together. Eight of them are live since 7
-December (below); the other 13 wait in `tools/roof-squares/waiting/`.*
+20 wished squares and Rostock's (54,12, the test square), 8.1 MB together. Eleven of them are live since 7
+December (below); the other 10 wait in `tools/roof-squares/waiting/`.*
 
 ```
 node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6 50,7 51,6 51,7 52,13 53,9 \
@@ -379,11 +381,14 @@ node tools/roof-squares/bake.mjs public/roofs 54,12 51,13 47,13 48,10 51,10 50,6
   runners (7 GB or more) will do.
 - Paris's square reads 66 % red-brown on its houses because most of them stand in the suburbs, where tiled
   roofs are common; its large buildings read 16 %, and in the Marais only 24 of 588 houses come out red-brown.
-- **Live since 7 December 2026:** 47,13, 51,13, 52,13, 48,2 and Cologne's four (50,6, 50,7, 51,6, 51,7), in
-  `public/roofs/` and its `index.json`: the five places tested against aerial photos (below), 3.8 MB.
-- **The other 13 wait** in `tools/roof-squares/waiting/` with their entries in its own `index.json` (the same
-  form): Rostock's test square, 48,10, 51,10, Hamburg's two, London's two, New York's two, San Francisco,
-  Tokyo and Rio's two. To bring one live, `git mv` its file into `public/roofs/`, move its entry into
+- **Live since 7 December 2026,** in `public/roofs/` and its `index.json`, 4.8 MB:
+  - 47,13, 51,13, 52,13, 48,2 and Cologne's four (50,6, 50,7, 51,6, 51,7): the five places tested against
+    aerial photos (below), 3.8 MB, from the first deploy;
+  - 35,139 (Tokyo), 54,12 (Rostock) and 51,10 (the Harz, with Wernigerode), for the videos of the 3DA Shorts,
+    from the second deploy the same day. Not checked against aerial photos; looked at in the game before
+    going live.
+- **The other 10 wait** in `tools/roof-squares/waiting/` with their entries in its own `index.json` (the same
+  form): 48,10, Hamburg's two, London's two, New York's two, San Francisco and Rio's two. To bring one live, `git mv` its file into `public/roofs/`, move its entry into
   `public/roofs/index.json`, and deploy as usual. The game asks only for the squares that list names.
 
 ### The test in five places (7 December 2026)
@@ -430,6 +435,8 @@ photo's share is a range, from that rule to a looser one with brown and burgundy
 - **Still wrong:** too red where real roofs are brownish or dark (Altenmarkt, Saint-Maur, Salzburg's old town):
   the bake's rule for red-brown is probably too loose, and these photos could tune it. In Dresden's old town,
   small flat buildings take the red of the big tiled roofs around them.
+- **The scripts** of this test, to run it again after a change to the bake or the game:
+  `tools/roof-squares/photo-check/` (its README says how).
 
 ### Step 4: the daily wishlist (`.github/workflows/roof-squares.yml`)
 

@@ -627,8 +627,12 @@ bridge pass the cars on it.
   slow test browser does not matter; where the car makes no headway it is put on along its way, and that is
   counted. `PLACES="Cologne;Dresden=51.0504,13.7373"`, `SHOTS=<folder>`, `OUT=<file.json>`.
 - `tools/trophies-test.mjs`: the trophies in a browser on real map tiles: a player who is further on earns what
-  fits at once, in one line; the tab lists all 30, and says how far along a counting one is; the ones earned
-  in play. `SHOTS=<folder>` keeps screenshots.
+  fits at once, in one line; the tab lists all 32, and says how far along a counting one is; the ones earned
+  in play, Christmas's too. `SHOTS=<folder>` keeps screenshots.
+- `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
+  real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin, the parks white
+  after Where am I?, a wish counted without an address, the trees at homes as the next square comes in. On the
+  code before the review each check fails.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

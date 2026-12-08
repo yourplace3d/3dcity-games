@@ -110,7 +110,10 @@ export class ChristmasUi {
     if (game.car) return;
     const n = w.roads.nearest(home.x, home.y, DOOR_FAR, 'traffic');
     if (!n) return;
-    const [rx, ry] = w.roads.point(n.line, n.s);
+    // the way as the run will have it (`layOut`): from where the car stands, at the kerb (`Game.moveStart`), to where
+    // the home's ring stands, moved along the street to room for it. Measured from the street's middle and the spot
+    // nearest the home, a way picked near the most came out longer (1,109 m in tools/christmas-test.mjs)
+    const [rx, ry] = w.roads.point(n.line, ringAlong(w.roads, (x, y, r) => w.free(x, y, r), n.line, n.s) ?? n.s);
     const f = w.roads.field(rx, ry);
     if (!f) return;
     const inside = w.half - 120;
@@ -118,7 +121,7 @@ export class ChristmasUi {
     for (let i = 0; i < 16; i++) {
       const at = w.roads.randomPlace('traffic', rx, ry, FAMILY_NEAR, FAMILY_FAR);
       if (!at) continue;
-      const [x, y] = w.roads.point(at.line, at.s);
+      const [x, y] = w.roads.lanePoint(at, w.roads.lines[at.line].w / 2 + 1);
       if (Math.abs(x) > inside || Math.abs(y) > inside) continue;
       const way = w.roads.route(f, x, y)?.metres;
       if (way === undefined || way < MIN_WAY || way > FAMILY_WAY_MAX) continue;

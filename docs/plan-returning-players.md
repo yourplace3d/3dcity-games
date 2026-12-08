@@ -844,3 +844,53 @@ Below is this session's reading of it against 3DA. Nothing of it is built, and n
 1. A yes or no on the Christmas plan: it has a date.
 2. Keep #98's errands without a clock, and let one be begun at its place.
 3. Count the interruptions in a returning owner's first five minutes.
+
+### The owner's answer (8 December): "Build on it", and of the three, "All three"
+
+1. **Christmas: built, piece 1** (pull request #104, with a preview; not live). From 1 to 26 December a run of
+   three is the tree, the presents and the Christmas food, all to the player's own home in the part of town
+   loaded, else a family's; the tree rides on the roof with O Tannenbaum on the car radio, and stands lit by the
+   door until 6 January. Clock, pay and score are a run's. In full: the README, "Christmas". Pieces 2 and 3 of
+   the plan of 8 December are not built: the Christmas link from the birthday wish's card, and New Year's Eve.
+2. **The plan fleshed out:** the proposals below. None of them is built or decided.
+3. **The interruptions counted:** below.
+
+### Proposals: what to build from it (8 December; none decided)
+
+**A. Things done for a home, that stay to be seen.** The tree is the first: brought home, it stands there for
+weeks, and the player sees it each time they drive past. The same pattern fits a few more, each built from parts
+the game has. Nothing wears out or dies while the player is away (the house rule: a missed day loses nothing);
+a thing stays until it is replaced, or its season ends.
+
+| # | What | How it comes | Stays | Built from | Build (estimate) |
+|---|---|---|---|---|---|
+| A1 | **Flowers by the door** | An errand of #98's kind, for your own home: flowers from the florist (or a garden centre), no clock | Until other flowers are brought; a tub of them by the door, in the colour picked | The tree's spot by the door (`treeNear`), the kept trees (`3da-xmas`, made general), #98's florist chain | 1 day |
+| A2 | **A party leaves its traces** | A party at a home (built) | Lanterns or balloons by the door, until the next day | The party's end, the same spot and store | half a day |
+| A3 | **A tree in the garden** | A house with a garden: a young tree from a garden centre, planted there | Grows a little with each day the player plays, never dies | Where the map has a garden at the house; the trees' shapes (`trees.ts`) | 1.5 days |
+| A4 | **The car at the door** | Pull request #83 (another session's) | The car the player drove last stands at the door at the next visit | Built there | (#83) |
+
+**B. Errands begun at their place.** In the essay the routines are the players' own (one gave his character a
+morning routine and a date night at six); the game only makes them possible. #98 hands its errands out by
+message: the neighbour wants
+bread, a friend asks you to swim. Proposed, on top of it:
+
+- Once an errand of a kind has been played (asked for once, as now), its place in the home town keeps its
+  symbol on the little and big maps (not on the roof: the town stays as it is).
+- Stopping beside it brings a small panel, as a garage's does: "The pool · Go for a swim", "The bakery · Fresh
+  bread for the neighbour". No clock. Taken, it is an errand as #98's: the arrow home, the thanks.
+- Pay for the first of each kind a day only, so that no errand is a way to earn (estimate; the swim pays least
+  already, "being for yourself").
+- It counts as play for the day's free home, as a party does.
+- Built from #98 (its places and chains), the garage's panel. 1 day (estimate), once #98 is in.
+
+**C. People, not only places.** What carries the essay's tone in 3DA has people in it. Two steps that build on
+what is there:
+
+- **The Christmas link** (piece 2 of the Christmas plan): on the birthday wish's card, a Christmas wish; the
+  friend who opens it fetches a tree and brings it home on their own street, with the presents. Built from the
+  birthday wish (`invite.ts`) and this pull request's run. 1 day (estimate).
+- **The neighbour remembers:** after a few of the neighbour's errands, the neighbour's card says so ("Third
+  loaf this week. You're spoiling me."), and once, they bring something to the player's door (a cake on the
+  doorstep: A1's spot). Built from #98's texts and the story's people. Half a day (estimate).
+
+**D. A limit on what speaks up on a return:** see the count below.

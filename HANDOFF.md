@@ -4,6 +4,32 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Christmas, piece 1, and the plan's section 13 (8 December 2026, afternoon)
+
+Pull request #104, by session_01SDAhzEu4XYHTEvAgqUSt1E, with a preview
+(https://yourplace3d.github.io/3dcity-games/preview/pr-104/). Not live. The owner pasted an essay on GTA VI's
+first weeks and asked what 3DA can learn from it: section 13 of `docs/plan-returning-players.md`. Then "Build on
+it", and of the three things offered, "All three": Christmas built (piece 1 of the plan of 8 December, below),
+the section fleshed out with proposals, and what speaks up on a return counted.
+
+- **Christmas** (README, "Christmas"): `src/game/christmas.ts` (the season, where each load is fetched, the
+  tree's spot, the trees kept, O Tannenbaum), `src/game/christmasTree.ts` (the trees' shapes),
+  `src/christmasUi.ts` (the run laid out from where the player is; the trees kept and shown). In `game.ts`: a
+  course's legs and a job carry `gift`; `newRun(course, { where })`; the `gift` event; the tree on the roof and
+  the trees at homes (`drawTrees`, `setTrees`, `hideTrees`); `RUN_BANDS`. `Sound.song` takes a tune. A run's link
+  marks the legs `t`, `g`, `f` (`challenge.ts`). Every new run in `main.ts` goes through `startRun()`.
+- **A Christmas run is laid out ahead, as a sent run is** (`Game.set`): one ring at a time, where it was laid
+  out. So its rings show no pay over them, as a sent run's don't (asked of the owner in #104).
+- **Tested:** 689 unit tests (28 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
+  Nuremberg tiles (a family's run, a friend's link, a player's own flat, out of season).
+- **What cost time:** a car put on a ring by script makes the next part of town load, and the town's metres move
+  under it: the test stands it there again until the ring is taken (`driveTo`). A load's clock ran out while the
+  slow test browser took a picture: the test gives it time (`noHurry`). A home made up for a test needs a real
+  building's number and place in the square (`homesIn` matches by the map's number within 30 m): the test takes
+  one from the square it loaded.
+- **Next, on the owner's word:** the Christmas link (`?wish=christmas`) and New Year's Eve (27 to 31 December),
+  pieces 2 and 3; of the proposals in section 13, whatever the owner picks.
+
 ## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (7 December 2026)
 
 Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its last handoff (6 December, in

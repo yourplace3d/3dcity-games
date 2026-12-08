@@ -194,8 +194,9 @@ try {
     ...[2, 3, 4].map((n) => home(`80${n}`, 49.45 + n * 0.002, 11.07, 'Nuremberg')),
     home('811', 49.8917, 10.8858, 'Bamberg'),
     home('812', 48.1372, 11.5755, 'Munich'),
-    // rent follows from the price paid (`rentFor`): $140 a day each, $840 for the six
-  ].map((h) => ({ ...h, paid: 583 }));
+    // rent follows from the price paid (`rentFor`): $140 a day each, $840 for the six. Bought in November, they
+    // keep the rent of before 1 December (24 %, `old`); without it they were new homes at 10 %, $348 for the six
+  ].map((h) => ({ ...h, paid: 583, old: true }));
   const sofar = ['car', 'delivery', 'run', 'home', 'bank', 'homes5', 'towns2', 'deliveries100'];
   await page.goto(base);
   await page.evaluate(

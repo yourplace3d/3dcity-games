@@ -76,9 +76,9 @@ async function make(): Promise<void> {
     ),
     T.makerFound(found.where ?? found.name ?? `${found.at.lat.toFixed(5)}, ${found.at.lon.toFixed(5)}`),
   );
-  // counted: that a link was made, and of which kind; nothing in it. Not a Christmas wish's: a new word for the
-  // counts needs the owner's yes on the server first
-  if (which !== 'xmas') countPlay('invite', `${which}-made`);
+  // counted: that a link was made, and of which kind; nothing in it. A Christmas wish's (xmas-made) only once the
+  // server lists the word (docs/supabase/play_counts_xmas.sql, the owner's to paste): until then it drops it
+  countPlay('invite', `${which}-made`);
 }
 
 /** The card's buttons and fields, once for the page, whichever kind it is opened for. */

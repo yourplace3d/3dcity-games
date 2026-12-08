@@ -29,6 +29,14 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     // Never write test saves to the live service.
     await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
+    // Every line the game shows, kept as it appears: a line is on screen for 3.3 s of the clock, and while the next
+    // part of town loads this browser may draw no frame for longer, so a line looked for on screen alone was missed.
+    await page.addInitScript(() => {
+      window.__lines = [];
+      new MutationObserver((changes) => {
+        for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1 && n.parentElement?.id === 'toasts') window.__lines.push(n.textContent);
+      }).observe(document, { childList: true, subtree: true });
+    });
     return page;
   }
   const shot = async (page, name) => {
@@ -36,9 +44,16 @@ try {
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
     console.log(`  ${name}`);
   };
-  /** a line from the game with `part` in it, on screen now or soon; its text */
+  /** a line from the game with `part` in it, shown since it was last looked for (once each), or soon; its text */
   const line = async (page, part) => {
-    const h = await page.waitForFunction((p) => [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent).find((t) => t.includes(p)), part, { timeout: 60000 });
+    const h = await page.waitForFunction(
+      (p) => {
+        const i = window.__lines.findIndex((t) => t.includes(p));
+        return i < 0 ? null : window.__lines.splice(i, 1)[0];
+      },
+      part,
+      { timeout: 60000 },
+    );
     return h.jsonValue();
   };
   const playing = (page) => page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });
@@ -120,6 +135,9 @@ try {
   // the tree on the roof of the car the player starts beside, before they are in it
   assert.equal(await page.evaluate(() => !game.job && game.load?.gift === 'tree' && game.load.mesh.parent === game.startCar.mesh), true, 'the tree on the start car');
   assert.equal(await line(page, 'Christmas tree on its roof'), 'The car beside you has a Christmas tree on its roof: press E to get in');
+  // snow in Nuremberg at Christmas (`snow.ts`): white on the parks and lawns, and, once the camera is down, falling
+  await page.waitForFunction(() => game.landed);
+  assert.deepEqual(await page.evaluate(() => [game.world.model.overlay.snow, !!game.snowfall?.points.visible]), [true, true], 'snow lies and falls');
   const legs = await page.evaluate(() => game.set.legs.map((l) => ({ gift: l.gift, to: l.to, from: game.local({ at: l.from }), home: game.local({ at: l.to }) })));
   assert.deepEqual(legs.map((l) => l.gift), ['tree', 'gifts', 'sled']);
   assert.ok(legs.every((l) => l.to.lat === legs[0].to.lat && l.to.lon === legs[0].to.lon), 'all three to one home');
@@ -315,8 +333,18 @@ try {
       await driveTo(page, 'pickup');
     }
     await page.waitForFunction((g) => game.job?.gift === g, gift);
-    // its pay by the way's length, as any run's delivery (`Game.terms`), before the time left on top
-    firstPaid.push(await page.evaluate(() => ({ metres: Math.round(game.job.metres), pay: Math.min(300, game.job.pay) })));
+    // its pay by the way's length by road, as any run's delivery (`Game.terms`), before the time left on top (the
+    // way measured from the course, as `take` does: the job's own `metres` is the way left, as the crow flies)
+    firstPaid.push(
+      await page.evaluate((n) => {
+        const leg = game.set.legs[n];
+        const [fx, fy] = game.local({ at: leg.from });
+        const [tx, ty] = game.local({ at: leg.to });
+        const f = game.world.roads.field(tx, ty);
+        const r = f && game.world.roads.route(f, fx, fy);
+        return { metres: r ? Math.round(r.metres) : -1, pay: Math.min(300, game.job.pay) };
+      }, i),
+    );
     await driveTo(page, 'drop');
     await page.waitForFunction((n) => game.delivered === n, i + 1);
   }
@@ -398,6 +426,9 @@ try {
   await playing(page);
   assert.equal(await page.evaluate(() => game.xmas), null);
   assert.equal(await page.locator('#arrive-line').textContent(), 'Three deliveries make a run');
+  // and no snow (`snow.ts`)
+  await page.waitForFunction(() => game.landed);
+  assert.deepEqual(await page.evaluate(() => [game.world.model.overlay.snow, !!game.snowfall?.points.visible]), [false, false], 'no snow');
   await page.close();
 
   assert.deepEqual(errors, [], 'no page errors');

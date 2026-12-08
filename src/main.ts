@@ -30,6 +30,7 @@ import { StoryUi } from './storyUi';
 import { DoorbellUi } from './doorbellUi';
 import { ChristmasUi } from './christmasUi';
 import { JINGLE_BELLS, O_TANNENBAUM } from './game/christmas';
+import { snowState } from './game/snow';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
@@ -114,6 +115,8 @@ function runToast(): string {
 
 /** the visit has begun with its Christmas run (only the first place of a visit does) */
 let xmasStarted = false;
+/** the run a Christmas wish from a link began, until it ends: counted when it is finished */
+let wishRun: Game['run'] | null = null;
 
 /** The Christmas run from here, if it can be laid out (`christmasUi.ts`): true when it began. `home`: a wish's address. */
 function startXmas(o: { home?: LngLat } = {}): boolean {
@@ -383,6 +386,8 @@ function setScreen(screen: 'start' | 'play'): void {
 async function go(at: LngLat, name?: string, sent: Challenge | null = null, here = false): Promise<void> {
   if (busy) return;
   busy = true;
+  // a city to guess is painted with no snow on its ground (`snow.ts`)
+  snowState.hidden = !!secret;
   // a friend's party from the link is for its own place only: going anywhere else drops it, and the link
   if (linkParty && (Math.abs(at.lat - linkParty.home.lat) > 1e-6 || Math.abs(at.lon - linkParty.home.lon) > 1e-6)) {
     linkParty = null;
@@ -645,6 +650,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       if (wish) {
         linkInvite = null;
         partyClosed();
+        // counted, as an invitation's: a wish opened, then its run finished (`runEnded`); nothing about who or where
+        wishRun = game.run;
+        if (!BAKED) countPlay('invite', 'xmas-opened');
       }
     }
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
@@ -1391,6 +1399,9 @@ function runEnded(score: number, seconds: number): void {
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
   if (!BAKED) countPlay('run');
+  // a Christmas wish's run, finished
+  if (wishRun && ended === wishRun && !BAKED) countPlay('invite', 'xmas-done');
+  wishRun = null;
   // beating a friend's run is driving skill too (the owner, 28 November), once for each run sent
   if (rival && beats(run, rival) && firstWin(packChallenge(rival))) game?.skillBonus('rival');
   // Save the completed run now, but let the final delivery's message be read. A new
@@ -1869,8 +1880,9 @@ function frame(now: number): void {
     return;
   }
   estateButton();
-  // a lit tree at the player's home would give a city being guessed away, as the homes would
-  game.hideTrees = !!secret;
+  // a lit tree at the player's home would give a city being guessed away, as the homes would; snow would tell it
+  // lies in the north
+  game.hideTrees = snowState.hidden = !!secret;
   game.tune(dt);
   game.update(dt, controls.read());
   if (secret) {

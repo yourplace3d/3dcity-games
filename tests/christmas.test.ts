@@ -16,6 +16,7 @@ import {
   treeNear,
   treeSpot,
   treeUntil,
+  TREE_FAR_M,
   TREE_OFF_WALL,
   TREES_KEPT,
   withTree,
@@ -225,6 +226,16 @@ describe('a spot with room for the tree', () => {
     const [x, y] = treeNear([0, 9.6], [0, 0], lane, offStreet);
     expect(x).toBeGreaterThan(7);
     expect(y).toBeGreaterThan(4);
+  });
+
+  it('further along a lane of houses, a courtyard 25 m off, rather than in the lane at the door', () => {
+    // the houses right on the lane: no room off the street but a courtyard 24 to 27 m along
+    const court = (x: number, y: number) => y < 8.7 && y > 4 && x > 24 && x < 27;
+    const [x, y] = treeNear([0, 9.6], [0, 0], court, offStreet);
+    expect(x).toBeGreaterThan(24);
+    expect(x).toBeLessThan(27);
+    expect(y).toBeGreaterThan(4);
+    expect(TREE_FAR_M).toBeGreaterThanOrEqual(27);
   });
 
   it('in front of the door, a step out, where there is no room near it', () => {

@@ -3,93 +3,155 @@
 // with your own change's steps; delete the file for none.
 //   export default async (page, { size, place, out, note }) => { … }
 //
-// Now: the doorbell (6 December 2026, the owner's design). A building of the player's some way from the start;
-// during a run of three, with a package on board, its tenants ring: nothing shows while the run is on (the owner,
-// having played it). The run put down for the open jobs: the ding-dong, the bell, and their note with "Go there
-// now" on it. Tapped: the package goes, and the arrow is the door's. Near the door the tenant waits in a green
-// ring; stopped there, their words, then their card. The whole of it, the run finished and its result closed,
-// the friends' ring for a party too, is played in tools/doorbell-test.mjs on the stand-in map.
+// Now: the arrow keeps clear of the boxes and buttons (6 December 2026, the owner's "Do 2. Now" on a picture
+// of the arrow half under the house button; `src/arrowClear.ts`). Two scenes on real tiles, each with its
+// picture and, in the notes, how much of the arrow lies under a box or a button:
+//   1. a ring near the top edge, just under the house button: the arrow used to sit half under the button;
+//      now it sits below the ring, pointing up;
+//   2. the goal some 260 m north, out of the picture: the arrow at the top edge comes in along its line until
+//      it is clear (on a phone, below the cash box, which fills the top middle).
+// The car stands on a street; a package's ring is laid where the scene needs it (rings are drawn where
+// their place says, each frame).
 
 export default async function steps(page, { size, out, note }) {
-  if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
-  const shot = (name) => page.screenshot({ path: `${out}/${size}-${name}.png`, timeout: 90000 });
-  const home = await page.evaluate(() => {
-    const g = window.game;
-    const homes = window.homes;
-    if (!homes || !window.doorbell) return null;
-    if (!g.car) {
-      const c = g.cars.filter((c) => c.driver === 'none').sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
-      if (c) g.seat(c);
+  // pressed from inside the page, as the check presses the menu: no wait for the button to hold still (a tap
+  // waited out its 30 s on GitHub), and no pointer, which would turn a touch screen's layout to mouse and keys
+  const press = async (sel) => {
+    const pressed = await page.evaluate((sel) => {
+      const b = document.querySelector(sel);
+      if (!b || b.hidden || !b.getClientRects().length || b.closest('[hidden]')) return false;
+      b.click();
+      return true;
+    }, sel);
+    if (pressed) await page.waitForTimeout(500);
+  };
+  await press('#coach-skip');
+  for (const scene of ['top-ring', 'top-edge']) {
+    const set = await page.evaluate(placeScene, scene);
+    // the tour's next card, once in a car
+    await press('#coach-skip');
+    await page.waitForTimeout(3000);
+    const seen = await page.evaluate(measure);
+    note(set.error ? `${scene}: ${set.error}` : `${scene}: ${describe(scene, set, seen)}`);
+    await page.screenshot({ path: `${out}/${size}-arrow-${scene}.png`, timeout: 180000 });
+  }
+}
+
+const describe = (scene, set, s) =>
+  `${scene === 'top-ring' ? `a ring ${set.metres} m ahead near the top edge, the arrow ${s.rot === '0deg' ? 'below it, pointing up' : `turned ${s.rot}`}` : `the goal ${set.metres} m north, the arrow at ${s.at.join(', ')} px`}; ` +
+  `${s.arrowUnder} px² of the arrow under a box or button`;
+
+/**
+ * In the page: the car on a street, the nearest package's ring where the scene wants it, the camera over the car.
+ * Cheap on purpose: the game is stepped only until the camera has come to rest, and no way to a ring is worked
+ * out (the rings get none, so the arrow points straight at them): in the slow test browser working one out took
+ * up to 90 s a frame, and the pictures after it ran out of time.
+ */
+function placeScene(scene) {
+  const g = window.game;
+  if (!g.car) {
+    const c = g.cars.filter((c) => c.driver === 'none' || c.driver === 'ai').sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
+    if (c) g.seat(c);
+  }
+  if (!g.car) return { error: 'no car to get into' };
+  if (!g.pickups.length) return { error: 'no package waiting' };
+  // no way to any ring (`fieldOf` keeps what it has for this part of town)
+  for (const m of g.pickups) {
+    m.field = null;
+    m.fieldIn = g.world;
+  }
+  const input = { moveX: 0, moveY: 0, stick: false, throttle: 0, steer: 0, brake: false, handbrake: false };
+  // the car put there, and the game stepped until the camera is over it and at its height (`view` moves it)
+  const settle = (x, y) => {
+    Object.assign(g.cam, { x, y });
+    for (let i = 0; i < 500; i++) {
+      Object.assign(g.car, { x, y, vx: 0, vy: 0, th: 0 });
+      const h0 = g.cam.h;
+      g.update(0.02, input);
+      g.view(0.02);
+      if (i >= 5 && Math.abs(g.cam.h - h0) < 0.02 && Math.hypot(g.cam.x - x, g.cam.y - y) < 0.05) break;
     }
-    const [px, py] = g.pos();
-    const lot = [...g.world.lots].filter((l) => Math.hypot(l.x - px, l.y - py) > 250 && Math.hypot(l.x - px, l.y - py) < 600 && Math.max(Math.abs(l.x), Math.abs(l.y)) < g.world.half - 150).sort((a, b) => b.units - a.units)[0];
-    if (!lot) return null;
-    const ll = g.world.proj.toLngLat(lot.x, lot.y);
-    const h = { id: lot.id, lat: ll.lat, lon: ll.lon, kind: 'building', paid: 9000, rent: 420, street: lot.street || '', place: '', at: Date.now() - 30 * 86400000 };
-    homes.homes.homes.push(h);
-    homes.reno = { stage: 'done' };
-    homes.enter(g.world);
-    g.newRun();
-    return { street: h.street, metres: Math.round(Math.hypot(lot.x - px, lot.y - py)) };
-  });
-  if (!home) {
-    note('no building found for a home some 250 to 600 m from the start');
-    return;
+    g.camera.updateMatrixWorld();
+  };
+  const segs = [];
+  for (const l of g.world.roads.lines) {
+    if (!l.drive || l.bridge || l.tunnel) continue;
+    for (let i = 1; i < l.pts.length; i++) segs.push([l.pts[i - 1], l.pts[i]]);
   }
-  note(`a building of the player's on ${home.street || 'a street with no name'}, ${home.metres} m from the start`);
-  await page.waitForFunction(() => window.game.pickups.length >= 1, null, { timeout: 60000 }).catch(() => undefined);
-  await page.evaluate(() => window.game.pickups.length && window.game.take(window.game.pickups[0]));
-  // the tenants ring during the run: nothing shows
-  await page.evaluate(() => window.homes.beginDispute(window.homes.homes.homes.at(-1), false));
-  await page.waitForTimeout(5000);
-  const quiet = await page.evaluate(() => document.querySelector('#btn-bell').hidden);
-  note(quiet ? 'during the run: no bell' : 'during the run: the bell showed (it should wait)');
-  await shot('doorbell-quiet-in-run');
-  // the run put down for the open jobs, the package kept: the bell rings
-  await page.evaluate(() => {
-    window.game.run.over = true;
-  });
-  const rang = await page.waitForFunction(() => !document.querySelector('#btn-bell').hidden && document.querySelector('#toasts .bell-go'), null, { timeout: 60000 }).then(() => true, () => false);
-  await page.waitForTimeout(1500);
-  const s1 = await page.evaluate(() => ({ job: !!window.game.job, line: [...document.querySelectorAll('#toasts > *')].map((t) => t.innerText.replace(/\n+/g, ' / ')).join(' | ') }));
-  note(rang ? `the bell rang: package on board ${s1.job}; "${s1.line}"` : 'the bell did not show');
-  await shot('doorbell-rings');
-  if (!rang) return;
-  // tapped, on their note
-  await page.locator('#toasts .bell-go').click();
-  await page.waitForTimeout(1500);
-  const s2 = await page.evaluate(() => ({ run: !window.game.run.over, job: !!window.game.job, target: window.game.hud().target?.kind, line: document.querySelector('#job').innerText }));
-  note(`tapped: run on ${s2.run}, package on board ${s2.job}, the arrow's goal ${s2.target}; the line "${s2.line}"`);
-  await shot('doorbell-tapped');
-  // near the door, then stopped at it
-  const near = await page.evaluate(() => {
-    const g = window.game;
-    const d = window.doorbell.waiting?.door;
-    if (!d) return null;
-    const [dx, dy] = g.world.proj.toLocal(d.lon, d.lat);
-    const n = g.world.roads.nearest(dx, dy, 200, 'traffic');
-    if (!n) return null;
-    const [rx, ry] = g.world.roads.point(n.line, n.s);
-    // some 45 m back along the street from the spot by the door
-    const len = g.world.roads.lines[n.line].len;
-    const [bx, by] = g.world.roads.point(n.line, n.s > 50 ? n.s - 45 : Math.min(len, n.s + 45));
-    Object.assign(g.car ?? g.me, { x: bx, y: by, vx: 0, vy: 0 });
-    return [rx, ry, Math.round(Math.hypot(dx - rx, dy - ry))];
-  });
-  if (!near) {
-    note('no door found for the home');
-    return;
+  const onStreet = (x, y) => {
+    let best = null;
+    for (const [[ax, ay], [bx, by]] of segs) {
+      if (Math.min(ax, bx) > x + 10 || Math.max(ax, bx) < x - 10 || Math.min(ay, by) > y + 10 || Math.max(ay, by) < y - 10) continue;
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1e-9)));
+      const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+      if (!best || d < best.d) best = { x: ax + dx * t, y: ay + dy * t, d };
+    }
+    return best;
+  };
+  const lay = (m, x, y) => (m.at = g.world.proj.toLngLat(x, y));
+  if (scene === 'top-edge') {
+    // the car on a street south of the middle; every package far to the north, the nearest 260 m off
+    let car = null;
+    const from = (p) => Math.hypot(p[0], p[1] + 150);
+    for (const [[ax, ay], [bx, by]] of segs) {
+      const mid = [(ax + bx) / 2, (ay + by) / 2];
+      if (from(mid) < 200 && (!car || from(mid) < from(car))) car = mid;
+    }
+    if (!car) return { error: 'no street near the middle' };
+    g.pickups.forEach((m, i) => lay(m, car[0] + i * 20, car[1] + 260 + i * 40));
+    settle(car[0], car[1]);
+    const t = g.hud().target;
+    return { metres: t ? Math.round(t.metres) : null };
   }
-  note(`the door is ${near[2]} m from the street`);
-  await page.waitForTimeout(2500);
-  await shot('doorbell-on-the-way');
-  await page.evaluate(([rx, ry]) => Object.assign(window.game.car ?? window.game.me, { x: rx, y: ry, vx: 0, vy: 0 }), near);
-  const met = await page.waitForFunction(() => document.querySelector('.msg[data-who="tenants"]'), null, { timeout: 30000 }).then(() => true, () => false);
-  await page.waitForTimeout(600);
-  note(met ? 'at the door: their words on their note' : 'stopped by the door: no meeting (the door may be further than 30 m from the street)');
-  await shot('doorbell-at-the-door');
-  if (!met) return;
-  await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 30000 }).catch(() => undefined);
-  await page.waitForTimeout(600);
-  await shot('doorbell-card');
+  // where the old spot of the arrow (46 px over the ring) would have been half under the house button
+  const b = document.querySelector('#btn-estate').getBoundingClientRect();
+  const want = [((b.left + b.width / 2 - 26) / innerWidth) * 2 - 1, 1 - ((b.top + b.height / 2 + 46) / innerHeight) * 2];
+  const offset = () => {
+    const V = g.camera.position.constructor;
+    const p = new V(want[0], want[1], 0.5).unproject(g.camera);
+    const o = g.camera.position;
+    const k = (g.world.groundY(g.car.x, g.car.y) - o.y) / (p.y - o.y);
+    return [o.x + (p.x - o.x) * k - g.car.x, -(o.z + (p.z - o.z) * k) - g.car.y];
+  };
+  settle(g.car.x, g.car.y);
+  const off0 = offset();
+  // a spot on a street for the car, near the middle of the square, with another street where the ring goes
+  let spot = null;
+  for (const [[ax, ay], [bx, by]] of segs) {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 3));
+    for (let i = 0; i <= n; i++) {
+      const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n;
+      const c = Math.hypot(x, y);
+      if (c > 300 || (spot && c >= spot.c)) continue;
+      const s = onStreet(x + off0[0], y + off0[1]);
+      if (s && s.d < 1.5) spot = { x, y, c };
+    }
+  }
+  if (!spot) return { error: 'no two streets at the right spacing' };
+  // the camera stands higher where buildings are tall: measured again with the car there, the ring laid there
+  settle(spot.x, spot.y);
+  const off = offset();
+  const s = onStreet(spot.x + off[0], spot.y + off[1]);
+  const ring = s && s.d < 2 ? [s.x, s.y] : [spot.x + off[0], spot.y + off[1]];
+  lay(g.pickups[0], ring[0], ring[1]);
+  settle(spot.x, spot.y);
+  const t = g.hud().target;
+  return { metres: t ? Math.round(t.metres) : null };
+}
+
+/** In the page: where the arrow is, which way it points, and how much of it lies under the boxes and buttons. */
+function measure() {
+  const boxes = [...document.querySelectorAll('#hud > .panel, #minimap, #touch button')]
+    .filter((el) => !el.classList.contains('off'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.height);
+  const under = (r) => boxes.reduce((s, b) => s + Math.max(0, Math.min(r.right, b.right) - Math.max(r.left, b.left)) * Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)), 0);
+  const arrow = document.querySelector('#arrow');
+  const path = document.querySelector('#arrow path').getBoundingClientRect();
+  return {
+    rot: arrow.style.getPropertyValue('--rot'),
+    at: [Math.round((path.left + path.right) / 2), Math.round((path.top + path.bottom) / 2)],
+    arrowUnder: Math.round(under(path)),
+  };
 }

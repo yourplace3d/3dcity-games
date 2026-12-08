@@ -6,7 +6,8 @@
  * of one degree, roughly 100 km across. The line under the challenge button and the README say so.
  *
  * Play (`count_play`): a visit, once a day for each browser: "new" the first time, "back" after that,
- * with where it came from in one word (direct, youtube, search, challenge, link); a run of three
+ * with where it came from in one word (direct, youtube, search, challenge, link, or wish: the address that
+ * opens the birthday-wish card, `?wish=birthday`, whoever sent it); a run of three
  * finished; a home bought (flat, house or building); rent collected on a return. Whether a browser
  * was here before is a date kept in it (`3da-visit-day`); that date is never sent.
  *
@@ -133,6 +134,10 @@ function send(kind: string, detail = ''): void {
 export function visitSource(query: URLSearchParams, referrer: string, here: string): string {
   if (query.get('ref') === 'youtube') return 'youtube';
   if (query.has('c')) return 'challenge';
+  // the address that opens the birthday-wish card (`?wish=birthday`, or `?wish` alone, as `wantsMaker` reads it):
+  // counted as that link, whoever sent it and wherever the click came from (the owner, 4 December 2026: "add
+  // who comes via ?wish=birthday"). The address is read as the page opens, before the card takes `wish` off it.
+  if (query.has('wish')) return 'wish';
   let host = '';
   try {
     host = referrer ? new URL(referrer).hostname : '';

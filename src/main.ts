@@ -34,7 +34,8 @@ import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
-import { keepClear } from './clearOf';
+import { keepClear, type Box } from './clearOf';
+import { inFromEdge, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
 import { levelOf, rankOf, type SkillEvent } from './game/skill';
@@ -1529,12 +1530,17 @@ function paint(h: Hud): void {
     // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
     if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
     const margin = 46;
+    const clear = hudBoxes();
     if (off < 0.86) {
-      arrow.style.transform = `translate(${((ndcX + 1) / 2) * w}px, ${((1 - ndcY) / 2) * hh - 46}px)`;
-      arrow.style.setProperty('--rot', '180deg');
+      // over the ring, pointing down; below or beside it where the boxes and buttons are (`arrowClear.ts`)
+      const s = overRing(((ndcX + 1) / 2) * w, ((1 - ndcY) / 2) * hh, clear, w, hh, arrowSide);
+      arrowSide = s.side;
+      arrow.style.transform = `translate(${s.x}px, ${s.y}px)`;
+      arrow.style.setProperty('--rot', `${s.rot}deg`);
       arrow.style.setProperty('--ly', '-34px');
       put('arrow-m', '');
     } else {
+      arrowSide = 0;
       // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
       const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
       const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
@@ -1542,12 +1548,38 @@ function paint(h: Hud): void {
       const y = hh / 2 - dy * k;
       // keep clear of the touch buttons in the bottom right corner
       if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
-      arrow.style.transform = `translate(${x}px, ${y}px)`;
+      // and of every box and button: in along its own line until clear (`arrowClear.ts`)
+      const p = inFromEdge(x, y, clear, w, hh);
+      arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
       arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
-      arrow.style.setProperty('--ly', y > hh / 2 ? '-30px' : '20px');
+      arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
       put('arrow-m', fmtM(h.target.metres));
     }
   }
+}
+
+/** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
+let arrowSide = 0;
+
+/**
+ * The game's boxes and buttons on the screen, for the arrow to keep clear of (`arrowClear.ts`): the panels
+ * (cash, the task, speed, the buttons, the radio's bar, a building's panel, the tour's card), the little map
+ * and the touch buttons. Looked up four times a second, as they seldom move.
+ */
+let boxes: Box[] = [];
+let boxesAt = -Infinity;
+function hudBoxes(): Box[] {
+  const now = performance.now();
+  if (now - boxesAt < 250) return boxes;
+  boxesAt = now;
+  boxes = [];
+  for (const el of document.querySelectorAll<HTMLElement>('#hud > .panel, #minimap, #touch button')) {
+    // a touch button fades out where it stands: gone, though it still has its size
+    if (el.classList.contains('off')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+  return boxes;
 }
 
 // ------------------------------------------------------------------ driving skill (game/skill.ts)

@@ -32,8 +32,10 @@ session. Maybe add some snow?"
   if #83's play_counts_cars.sql went in first). A visit by a wish's link (`?xmas=`) is counted as before, not as
   `wish`: as the birthday person's `?bday=` link (`tests/visitSource.test.ts`).
 - **The video session's handoff:** `docs/handoff-video-christmas.md` (what is live, how to film it: the `?try=`
-  words, German, a street of lit trees, the camera, the stills tool, the places that looked good). Given to the
-  owner to pass on, not sent to that session.
+  words, German, a street of lit trees, the camera, the stills tool, the places that looked good), also the owner's
+  doc "Handoff for the video session". Sent to "3da Paris Tokyo Vienna videos" (session_01SDAhzKLoSg65PA6CLdRUJn)
+  on the owner's "send the video handoff to the video session" (8 December, 20:41 UTC), with snow live, the
+  Christmas trophy going live (#106) and the wish card's fix: so it is not sent twice.
 - **Found:** the browser test's first-visit line printed `job.metres`, which is the way left as the crow flies
   once a frame has run (`Game.update`): it now measures each leg by road from the course. The pay was right: it is
   set as the load is taken, by the way by road.

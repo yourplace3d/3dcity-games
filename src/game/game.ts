@@ -598,8 +598,15 @@ export class Game {
   /**
    * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
+   * `onCar`: the tree was on a car from the start (`waitOn`).
    */
-  xmas: { where: string } | null = null;
+  xmas: { where: string; onCar?: true } | null = null;
+  /**
+   * The car a Christmas run's tree waits on until the player is in it (the owner, 8 December: "it starts
+   * immediately with the tree on top"): the one they start beside, or the one they are in. Null once taken, or
+   * where there is none: then the tree waits in a ring, as any run's package.
+   */
+  private waitOn: Car | null = null;
   /**
    * A Christmas run's load as it is carried (`christmasLoads.ts`): the tree or a present on the roof of the car it
    * rides in, or the car in Santa's sleigh; on foot, carried. Hung on what carries it (`holder`).
@@ -628,6 +635,7 @@ export class Game {
     this.run = { done: 0, score: 0, seconds: 0, over: true, of: RUN_JOBS };
     this.set = null;
     this.xmas = null;
+    this.waitOn = null;
     this.from = null;
     this.lastFrom = null;
     this.offerT = 0;
@@ -650,6 +658,15 @@ export class Game {
     this.lastFrom = null;
     this.set = course && course.legs.length >= 1 && course.legs.length <= RUN_STEPS.length ? course : null;
     this.xmas = this.set?.legs.some((l) => l.gift) ? { where: xmas?.where ?? '' } : null;
+    // at Christmas the tree is on a car from the start: the one standing where its leg begins (`treeCar`)
+    this.waitOn = null;
+    const first = this.set?.legs[0];
+    if (this.xmas && first?.gift === 'tree') {
+      const [fx, fy] = this.local({ at: first.from } as Marker);
+      const near = (c: Car) => !c.gone && c.hp > 0 && Math.hypot(c.x - fx, c.y - fy) < 8;
+      this.waitOn = this.car && near(this.car) ? this.car : (this.cars.find((c) => c.driver === 'none' && !railsOf(c.kind) && near(c)) ?? null);
+      if (this.waitOn && this.xmas) this.xmas.onCar = true;
+    }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
@@ -2324,6 +2341,25 @@ export class Game {
     // one mission at a time (the owner, 6 December 2026: "Only one mission a time meaning only one gps a time is
     // necessary"): on a run, only the run's packages. A home's stations, and every other station's, wait until it is over
     if (!this.run.over) for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
+    // at Christmas the tree waits on a car from the start: getting into it begins the drive home (`waitOn`)
+    if (this.waitOn && !this.run.over && this.run.done === 0) {
+      const c = this.waitOn;
+      if (c.gone || c.hp <= 0 || !this.cars.includes(c)) {
+        // that car is gone: the tree waits where it stood, in a ring as any run's package
+        this.waitOn = null;
+        for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+      } else {
+        const at = this.world.proj.toLngLat(c.x, c.y);
+        // a mark for the arrow, nothing drawn: the tree on the car is what is seen
+        if (!this.pickups.length) this.pickups.push({ at, mesh: new Group(), colour: RING.plain });
+        this.pickups[0].at = at;
+        if (this.car === c) {
+          this.waitOn = null;
+          this.take(this.pickups[0]);
+        }
+        return;
+      }
+    }
     // in a run someone sent there is one package at a time, where theirs was
     const sent = this.run.over ? null : this.set?.legs[this.run.done] ?? null;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -3531,14 +3567,17 @@ export class Game {
    */
   private drawTrees(dt: number): void {
     const w = this.world;
-    const gift = this.job?.gift ?? null;
-    const holder = !gift ? null : this.car ? this.car.mesh : this.me.mesh;
+    // a tree waiting on its car is on that car's roof; a load on board goes with whoever carries it
+    const waiting = !this.job && this.waitOn && !this.waitOn.gone ? this.waitOn : null;
+    const gift = this.job?.gift ?? (waiting ? 'tree' : null);
+    const carrier = this.job?.gift ? this.car : waiting;
+    const holder = !gift ? null : carrier ? carrier.mesh : this.me.mesh;
     if (this.load && (this.load.gift !== gift || this.load.holder !== holder)) {
       this.load.mesh.removeFromParent();
       this.load = null;
     }
     if (gift && holder && !this.load) {
-      const mesh = this.car ? carLoad(gift, this.car) : footLoad(gift);
+      const mesh = carrier ? carLoad(gift, carrier) : footLoad(gift);
       holder.add(mesh);
       this.load = { gift, holder, mesh };
     }
@@ -3566,6 +3605,19 @@ export class Game {
 
   /** the trees at homes are not shown: while a city is guessed, a tree at the player's home would give it away */
   hideTrees = false;
+
+  /**
+   * The car a Christmas run's tree goes on (`christmasUi.ts`): the one the player is in; else, standing near them,
+   * the one they started beside, the one they drove last, or the nearest parked car. Null where none is near.
+   */
+  treeCar(): Car | null {
+    if (this.car) return this.car;
+    const [px, py] = this.pos();
+    const ok = (c: Car | null): c is Car => !!c && !c.gone && c.hp > 0 && !railsOf(c.kind) && c.kind !== 'bus' && this.cars.includes(c) && Math.hypot(c.x - px, c.y - py) < 40;
+    if (ok(this.startCar)) return this.startCar;
+    if (ok(this.mine)) return this.mine;
+    return this.cars.filter((c) => c.driver === 'none' && ok(c)).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0] ?? null;
+  }
 
   /** The Christmas trees standing at homes now (`christmas.ts`): drawn where they are in the square loaded. */
   setTrees(trees: LngLat[]): void {

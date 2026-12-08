@@ -260,8 +260,27 @@ export const en = {
   /** whose home it all goes to, as it stands after "to" (the dative, in languages that have one) */
   xmasMine: (kind: Kind, street: string, _c: Case = 'dat') => `your ${kind}${on(street)}`,
   xmasFamily: (street: string, _c: Case = 'dat') => (street ? `a family${on(street)}` : 'a family round the corner'),
-  xmasArrive: (where: string) => `Christmas: the tree, the presents and Santa’s missing sled, all to ${where}`,
-  xmasRunToast: (where: string) => `Christmas run: the tree, the presents and Santa’s missing sled to ${where}`,
+  /** the line under the place's name; `onCar`: the tree is on the car from the start */
+  xmasArrive: (where: string, onCar = false) => (onCar ? `Christmas: the tree is on your car. Bring it to ${where}` : `Christmas: the tree, the presents and Santa’s missing sled, all to ${where}`),
+  xmasRunToast: (where: string, onCar = false) => (onCar ? `Christmas run: the tree is on your car. Bring it to ${where}` : `Christmas run: the tree, the presents and Santa’s missing sled to ${where}`),
+  /** where a Christmas wish's run goes, when it came with the friend's own address */
+  xmasYours: (_c: Case = 'dat') => 'your home',
+  /** the car the tree waits on, said as play begins: in the tour's card, and as a line instead of "Walk to a car and press E" */
+  tourXmasGetInKeys: 'The car beside you has a Christmas tree on its roof: press <kbd>E</kbd> to get in.',
+  tourXmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap <b>Get in</b>.',
+  xmasGetInKeys: 'The car beside you has a Christmas tree on its roof: press E to get in',
+  xmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap Get in',
+  /** a Christmas wish from a link: the line under the place's name */
+  xmasInviteArrive: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}! ${from ? `${from} sent you a tree` : 'A tree for you'}: it’s on the car beside you`,
+  /** on the result of a Christmas run */
+  xmasSend: 'Send Merry Christmas to…',
+  christmasWish: 'Christmas wish',
+  makerTitleXmas: 'Merry Christmas',
+  makerIntroXmas: 'Send a friend a Christmas tree. Whoever opens the link finds it on the car beside them and brings it home, then the presents and Santa’s missing sled. With their address, it’s their own home; without one, they start where you are.',
+  makerXmasName: 'Who is it for?',
+  makerAddressXmas: 'Their address (optional)',
+  makerHere: 'No address: they start where you are.',
+  makerShareTextXmas: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}!${from ? ` From ${from}:` : ''} a Christmas tree is waiting on your car. Bring it home:`,
   xmasComplete: 'Merry Christmas!',
   carolName: '♪ O Christmas Tree',
   /** on the car radio while the car is in Santa's sleigh */

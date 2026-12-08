@@ -109,7 +109,18 @@ function startRun(sent: Course | null = null): void {
 
 /** What a new run is, said as it begins. */
 function runToast(): string {
-  return game?.xmas?.where ? T.xmasRunToast(game.xmas.where) : T.newRunToast(RUN_JOBS);
+  return game?.xmas?.where ? T.xmasRunToast(game.xmas.where, !!game.xmas.onCar) : T.newRunToast(RUN_JOBS);
+}
+
+/** the visit has begun with its Christmas run (only the first place of a visit does) */
+let xmasStarted = false;
+
+/** The Christmas run from here, if it can be laid out (`christmasUi.ts`): true when it began. `home`: a wish's address. */
+function startXmas(o: { home?: LngLat } = {}): boolean {
+  const laid = game && !secret ? (xmas?.course(o) ?? null) : null;
+  if (!game || !laid) return false;
+  game.newRun(laid.course, { where: laid.where });
+  return true;
 }
 /** a run of three has just ended and its result is about to show: cards and messages wait for it */
 let resultDue = false;
@@ -622,8 +633,22 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     if (!dropping) trophies.visit(at.lat, at.lon);
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found
     if (!BAKED && !dropping && !here) countCity(at);
+    // Christmas: the first place of a visit begins with the Christmas run, the tree on the car beside the player,
+    // whatever way of playing was chosen (the owner, 8 December: "Each player who starts the game again starts
+    // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
+    // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
+    const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
+    const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    if (xmasNow) {
+      xmasStarted = true;
+      // a wish is played once: a reload is the game as usual
+      if (wish) {
+        linkInvite = null;
+        partyClosed();
+      }
+    }
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
-    if (linkParty || linkInvite) game.openPlay();
+    else if (linkParty || linkInvite) game.openPlay();
     else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
@@ -682,13 +707,13 @@ function arrive(): void {
     : partyShown
     ? arriveLine(partyShown)
     : inviteShown
-    ? inviteShown.kind === 'party' ? T.partyInviteArrive(inviteShown.from) : T.inviteArrive(inviteShown.name)
+    ? inviteShown.kind === 'party' ? T.partyInviteArrive(inviteShown.from) : inviteShown.kind === 'xmas' ? T.xmasInviteArrive(inviteShown.name, inviteShown.from) : T.inviteArrive(inviteShown.name)
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
       ? T.openJobsArrive
       : game?.xmas?.where
-        ? T.xmasArrive(game.xmas.where)
+        ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
         : T.runArrive(RUN_JOBS);
   const el = $('arrive');
   el.classList.toggle('sent', !!rival || !!partyShown || !!inviteShown || (!!secret && !!guessRival));
@@ -710,6 +735,8 @@ function withoutChallenge(): string {
   q.delete('party');
   q.delete('bring');
   q.delete('from');
+  q.delete('xmas');
+  q.delete('home');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   return location.pathname + (text ? `?${text}` : '');
 }
@@ -728,7 +755,7 @@ function begin(): void {
     return;
   }
   // a birthday invitation from the link: its card, then the pizza run, at the address it is for
-  if (linkInvite?.at && party) {
+  if (linkInvite?.at && party && linkInvite.inv.kind !== 'xmas') {
     const { inv, at } = linkInvite;
     linkInvite = null;
     if (party.startInvite(inv, at)) {
@@ -747,7 +774,9 @@ function begin(): void {
     setTimeout(() => playing && game?.run.over && openJobs(true), 3600);
     return;
   }
-  if (coached()) toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info');
+  // at Christmas the car beside them has the tree on its roof: that one
+  const touch = document.body.classList.contains('touch');
+  if (coached()) toast(game?.xmas?.onCar && !game.job ? (touch ? T.xmasGetInTouch : T.xmasGetInKeys) : touch ? T.walkTouch : T.walkKeys, 'info');
   else if (step < 0) step = 0;
 }
 
@@ -855,7 +884,7 @@ function inviteToRuns(): void {
 }
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {
-  if (!BAKED && ['p', 'bday', 'party'].some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', withoutChallenge() + location.hash);
+  if (!BAKED && ['p', 'bday', 'party', 'xmas'].some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', withoutChallenge() + location.hash);
 }
 function closeWelcome(): void {
   $('firsthome').hidden = true;
@@ -1187,7 +1216,15 @@ function tour(h: Hud, dt: number): void {
   // walked off from the car at the first step, out of its reach (the Get in button is gone): how to walk back
   const away = step === 0 && h.carHp === null && h.hint !== T.hintGetIn && h.hint !== T.hintTakeCar;
   // at Christmas the first thing fetched is the tree, and it goes on the roof
-  const xmasStep = game?.xmas && (step === 1 || step === 2) ? (step === 1 ? { keys: T.tourXmasDriveKeys, touch: T.tourXmasDriveTouch } : { keys: T.tourXmasDeliverKeys, touch: T.tourXmasDeliverTouch }) : null;
+  // at Christmas with the tree on the car from the start: get into that car, and it is on board at once
+  const onCar = !!game?.xmas?.onCar && !game.job && step <= 1;
+  const xmasStep = onCar
+    ? { keys: T.tourXmasGetInKeys, touch: T.tourXmasGetInTouch }
+    : game?.xmas && (step === 1 || step === 2)
+      ? step === 1
+        ? { keys: T.tourXmasDriveKeys, touch: T.tourXmasDriveTouch }
+        : { keys: T.tourXmasDeliverKeys, touch: T.tourXmasDeliverTouch }
+      : null;
   const said = xmasStep ?? TOUR[step];
   const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
   put('coach-text', text);
@@ -1293,6 +1330,10 @@ function showBoard(run: Score | null): void {
   // a Christmas run's end: Merry Christmas
   const xmasRun = !!run && !!freshCourse?.legs.some((l) => l.gift);
   $('result-title').textContent = !run ? T.scoreboard : !rival ? (xmasRun ? T.xmasComplete : T.runComplete) : won ? T.runBeat(rival.name) : T.runBehind(them);
+  // and a Christmas wish to send on (the owner, 8 December: "the player gets a send merry Christmas to... as an
+  // invite link"), before the run's own link
+  $('btn-xmas-wish').hidden = !xmasRun || !!BAKED;
+  $('btn-challenge').classList.toggle('primary', !xmasRun);
   $('result-run').hidden = !run;
   if (run) {
     $('result-score').textContent = fmtMoney(run.score);
@@ -1416,6 +1457,13 @@ $('btn-challenge').addEventListener('click', async () => {
   }
 });
 $('challenge-link').addEventListener('focus', (e) => (e.target as HTMLInputElement).select());
+// the Christmas wish's card over the result, and back to the result when it closes; without an address the friend
+// starts where the player is now
+$('btn-xmas-wish').addEventListener('click', () => {
+  $('result').hidden = true;
+  const here = game?.world ? game.world.proj.toLngLat(...game.pos()) : undefined;
+  openMaker('xmas', () => ($('result').hidden = false), { here, from: lastName() });
+});
 $('btn-newrun').addEventListener('click', () => {
   openJobs(false);
   rival = null;

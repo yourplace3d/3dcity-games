@@ -83,14 +83,15 @@ const APART_DEG = 60;
 const RINGS_APART = 80;
 
 /**
- * The three places to fetch from, for a home whose ring stands at `door`, the player at `me`. Each lies as far
- * from the door as a run's delivery of its number (`bands`: near and far, as the crow flies), and a road leads
- * from it to the door, between `MIN_WAY` and `MAX_WAY`. The tree's is the one nearest the player, so the run
- * begins where they are; the presents and the sled lie on other sides of the home where they can, so the run goes
- * round it. A place of the kind where the map has one, else a street at that distance. Null where no road leads
- * to the door, or no place for one of them was found.
+ * The places to fetch from (`only`: which of the three; all of them unless said), for a home whose ring stands
+ * at `door`, the player at `me`. Each lies as far from the door as a run's delivery of its number (`bands`: near
+ * and far, as the crow flies), and a road leads from it to the door, between `MIN_WAY` and `MAX_WAY`. The tree's
+ * is the one nearest the player, so the run begins where they are; the presents and the sled lie on other sides of
+ * the home where they can (than the tree's, or than the player, where the tree comes on their car), so the run
+ * goes round it. A place of the kind where the map has one, else a street at that distance. Null where no road
+ * leads to the door, or no place for one of them was found.
  */
-export function planGifts(sq: XmasSquare, door: Pt, me: Pt, bands: ReadonlyArray<readonly [number, number]>, rnd: () => number = Math.random): XmasLeg[] | null {
+export function planGifts(sq: XmasSquare, door: Pt, me: Pt, bands: ReadonlyArray<readonly [number, number]>, rnd: () => number = Math.random, only: readonly Gift[] = GIFTS): XmasLeg[] | null {
   const { roads } = sq;
   const f = roads.field(door[0], door[1]);
   if (!f) return null;
@@ -112,12 +113,14 @@ export function planGifts(sq: XmasSquare, door: Pt, me: Pt, bands: ReadonlyArray
     return r && r.metres >= MIN_WAY && r.metres <= MAX_WAY ? at : null;
   };
   const legs: XmasLeg[] = [];
-  for (let i = 0; i < GIFTS.length; i++) {
-    const gift = GIFTS[i];
+  // where the tree comes on the player's car, the run begins where they are: the others from other sides
+  const start: Pt[] = only.includes('tree') ? [] : [me];
+  for (const gift of only) {
+    const i = GIFTS.indexOf(gift);
     const [near, far] = bands[Math.min(i, bands.length - 1)];
-    const taken = legs.map((l) => l.at);
+    const taken = [...start, ...legs.map((l) => l.at)];
     const away = (p: Pt) => taken.every((t) => Math.hypot(t[0] - p[0], t[1] - p[1]) >= RINGS_APART) && Math.hypot(p[0] - door[0], p[1] - door[1]) >= RINGS_APART;
-    const sides = legs.map((l) => bearing(l.at));
+    const sides = taken.map(bearing);
     const apart = (p: Pt) => sides.every((b) => gap(b, bearing(p)) >= APART_DEG);
     // the order to try them in: the tree's nearest the player first; the others on another side first, then by kind
     const rank = (p: Pt, kind: number) => (i === 0 ? Math.hypot(p[0] - me[0], p[1] - me[1]) : (apart(p) ? 0 : 1e6) + kind * 1e4 + Math.abs(Math.hypot(p[0] - door[0], p[1] - door[1]) - (near + far) / 2));
@@ -157,9 +160,9 @@ export function planGifts(sq: XmasSquare, door: Pt, me: Pt, bands: ReadonlyArray
   return legs;
 }
 
-/** a family's home is this far from the player (m, as the crow flies), so the tree's place can be near them */
-export const FAMILY_NEAR = 200;
-export const FAMILY_FAR = 500;
+/** a family's home is as far from the player (m, as the crow flies) as a run's first delivery: the tree comes on their car */
+export const FAMILY_NEAR = 250;
+export const FAMILY_FAR = 550;
 
 /**
  * A family's home, where the player has none in the part of town loaded: a house, else a building of flats,
@@ -172,7 +175,7 @@ export function familyLot<L extends { x: number; y: number; kind: 'flats' | 'hou
     .filter((l) => Math.abs(l.x) < edge && Math.abs(l.y) < edge)
     .map((l) => ({ l, d: Math.hypot(l.x - me[0], l.y - me[1]) }))
     .filter((c) => c.d >= FAMILY_NEAR && c.d <= FAMILY_FAR)
-    .sort((a, b) => (a.l.street ? 0 : 1) - (b.l.street ? 0 : 1) || Math.abs(a.d - 350) - Math.abs(b.d - 350));
+    .sort((a, b) => (a.l.street ? 0 : 1) - (b.l.street ? 0 : 1) || Math.abs(a.d - 400) - Math.abs(b.d - 400));
   // houses where there are any, else buildings of flats
   const houses = fit.filter((c) => c.l.kind === 'house');
   const pool = houses.length ? houses : fit;

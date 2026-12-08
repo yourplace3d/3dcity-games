@@ -18,6 +18,17 @@ the section fleshed out with proposals, and what speaks up on a return counted.
   Christmas food left out. Built: the tree a fifth bigger on the roof and at the home; a present on the roof with
   the presents; the sled from the post office (else a bike shop or a hardware store), the car in Santa's sleigh
   with two reindeer, and Jingle Bells (4/4: `Tune.meter`). A link's legs: `t`, `g`, `l`.
+- **The owner, the same night:** "Each player who starts the game again starts automatically the Christmas's runs.
+  Therefore it s the other way to start it starts immediately with the tree on top. And in the first run it only
+  gets the decoration for driving home. So it s easy to recognize as a special. On he end of the run the player
+  gets a send merry Christmas to... as an invite link. Question is only if every new player should start with it
+  as well or it s only the returns and the inks sent. I think it should be all of them for the time being until
+  Christmas?" Agreed and built: every visit's first place begins with the Christmas run, for every player and
+  every way of playing, until 26 December (`xmasStarted`, `startXmas` in `main.ts`); the tree waits on the car
+  the player starts beside (`Game.waitOn`, `Game.treeCar`), and getting in begins the drive home; the result
+  offers "Send Merry Christmas to…", the wish's card (`openMaker('xmas')`), whose link (`?xmas=`, `home=1`)
+  starts a friend the same way, at their address. The card is now wired once (`inviteUi.ts`), as it opens more
+  than once a page. Read "For deciding the money" at the start of the message as "the mode": how the game starts.
 - **Christmas** (README, "Christmas"): `src/game/christmas.ts` (the season, where each load is fetched, the
   tree's spot, the trees kept, O Tannenbaum and Jingle Bells), `src/game/christmasLoads.ts` (the shapes: the
   trees, the present, the sleigh and its reindeer, `carLoad`, `footLoad`, `trot`),
@@ -28,8 +39,9 @@ the section fleshed out with proposals, and what speaks up on a return counted.
   (`challenge.ts`). Every new run in `main.ts` goes through `startRun()`.
 - **A Christmas run is laid out ahead, as a sent run is** (`Game.set`): one ring at a time, where it was laid
   out. So its rings show no pay over them, as a sent run's don't (asked of the owner in #104).
-- **Tested:** 690 unit tests (29 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
-  Nuremberg tiles (a family's run with each load on the car, a friend's link, a player's own flat, out of season).
+- **Tested:** 694 unit tests (33 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
+  Nuremberg tiles (a visit begun with the tree on the start car, each load on the car, the wish's card and link, a
+  friend's run link, a wish opened with and without an address, a player of open jobs with a flat, out of season).
 - **What speaks up on a return, counted** (section 13 of the plan): `node tools/interruptions-test.mjs` plays a
   returning owner's first minutes with the page's clock in its hands (profiles a, b, c; `PROFILES`, `MIN`, `FAST`,
   `JSON` to change them). About one thing a minute, in bunches: the first ten seconds, and a run's end. Found on
@@ -39,8 +51,8 @@ the section fleshed out with proposals, and what speaks up on a return counted.
   slow test browser took a picture: the test gives it time (`noHurry`). A home made up for a test needs a real
   building's number and place in the square (`homesIn` matches by the map's number within 30 m): the test takes
   one from the square it loaded.
-- **Next, on the owner's word:** the Christmas link (`?wish=christmas`) and New Year's Eve (27 to 31 December),
-  pieces 2 and 3; of the proposals in section 13, whatever the owner picks.
+- **Next, on the owner's word:** New Year's Eve (27 to 31 December), piece 3; counting the Christmas wishes made
+  and opened (a new count word for the server); of the proposals in section 13, whatever the owner picks.
 
 ## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (7 December 2026)
 

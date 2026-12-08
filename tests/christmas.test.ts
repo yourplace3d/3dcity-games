@@ -26,6 +26,7 @@ import { Game, RUN_BANDS, type GameEvent } from '../src/game/game';
 import { Car } from '../src/game/cars';
 import { World } from '../src/game/world';
 import { packChallenge, readChallenge } from '../src/challenge';
+import { inviteLink, readInvite, wantsMaker } from '../src/game/invite';
 import { en } from '../src/lang/en';
 import { de } from '../src/lang/de';
 
@@ -140,6 +141,23 @@ describe('where each is fetched', () => {
     ];
     const legs = planGifts(square(places), door, [250, 0], RUN_BANDS)!;
     expect(legs[1].at[0]).toBeLessThan(0);
+  });
+
+  it('with the tree on the player’s car, only the presents and the sled, from other sides than the player', () => {
+    const places: CargoPlace[] = [
+      // a bookshop on the player's side of the home, and one across it
+      { kind: 'books', x: 400, y: 0 },
+      { kind: 'books', x: -400, y: 0 },
+    ];
+    const legs = planGifts(square(places), door, [380, 0], RUN_BANDS, Math.random, ['gifts', 'sled'])!;
+    expect(legs.map((l) => l.gift)).toEqual(['gifts', 'sled']);
+    expect(legs[0]).toMatchObject({ from: 'books' });
+    expect(legs[0].at[0]).toBeLessThan(0);
+    legs.forEach((l, i) => {
+      const [near, far] = RUN_BANDS[i + 1];
+      expect(crow(l.at, door)).toBeGreaterThanOrEqual(near * 0.8 - 1);
+      expect(crow(l.at, door)).toBeLessThanOrEqual(far * 1.2 + 1);
+    });
   });
 
   it('none where no road leads to the home', () => {
@@ -266,6 +284,23 @@ describe('a Christmas run in a link', () => {
   });
 });
 
+describe('a Christmas wish in a link', () => {
+  it('whom it is for, who sends it, and whether the place in it is their own home', () => {
+    const link = inviteLink('https://example.test/3da/', { kind: 'xmas', name: 'Anna', from: 'Adam', plan: '', home: true }, { lat: 52.52, lon: 13.4 });
+    expect(link).toBe('https://example.test/3da/?xmas=Anna&from=Adam&home=1#52.52000,13.40000');
+    expect(readInvite(new URL(link).searchParams)).toEqual({ kind: 'xmas', name: 'Anna', from: 'Adam', plan: '', home: true });
+    const here = inviteLink('https://example.test/3da/', { kind: 'xmas', name: '', from: '', plan: '' }, { lat: 1, lon: 2 });
+    expect(readInvite(new URL(here).searchParams)).toEqual({ kind: 'xmas', name: '', from: '', plan: '' });
+  });
+
+  it('its card by its own link, the birthday’s as before', () => {
+    expect(wantsMaker(new URLSearchParams('wish=christmas'))).toBe('xmas');
+    expect(wantsMaker(new URLSearchParams('wish=Weihnachten'))).toBe('xmas');
+    expect(wantsMaker(new URLSearchParams('wish=birthday'))).toBe('bday');
+    expect(wantsMaker(new URLSearchParams('wish'))).toBe('bday');
+  });
+});
+
 describe('the words, in both languages', () => {
   it('for each load, on board and brought home', () => {
     for (const T of [en, de]) {
@@ -282,6 +317,10 @@ describe('the words, in both languages', () => {
     expect(de.xmasOnBoard('gifts', de.xmasFamily('Kaiserdamm'))).toBe('Die Geschenke sind an Bord, das größte auf dem Dach: Bring sie zu einer Familie am Kaiserdamm');
     expect(en.xmasOnBoard('sled', en.xmasFamily(''))).toBe('Santa’s sled, found! Your car is in it now: drive it to a family round the corner');
     expect(de.xmasOnBoard('sled', de.xmasMine('house', 'Lindenstraße'))).toBe('Der Schlitten des Weihnachtsmanns, gefunden! Dein Auto sitzt jetzt darin: Fahr ihn zu deinem Haus in der Lindenstraße');
+    expect(en.xmasArrive(en.xmasYours(), true)).toBe('Christmas: the tree is on your car. Bring it to your home');
+    expect(de.xmasArrive(de.xmasYours(), true)).toBe('Weihnachten: Der Baum ist auf deinem Auto. Bring ihn zu dir nach Hause');
+    expect(en.xmasInviteArrive('Anna', 'Adam')).toBe('Merry Christmas, Anna! Adam sent you a tree: it’s on the car beside you');
+    expect(de.xmasInviteArrive('', '')).toBe('Frohe Weihnachten! Ein Baum für dich: Er ist auf dem Auto neben dir');
   });
 });
 
@@ -389,6 +428,44 @@ describe('a Christmas run in the game', () => {
       expect(load(g)).toBeNull();
       expect(car.mesh.children.some((c) => c.userData.deer)).toBe(false);
     }
+  });
+
+  it('the tree on the car the player starts beside: seen on it, and on board as they get in', async () => {
+    const { g, jobs, pickups } = await playing();
+    const car = new Car('sedan', '#2f6fb5');
+    Object.assign(car, { x: 100, y: 0, driver: 'none' });
+    g.cars.push(car);
+    g.me.x = 97;
+    g.newRun(course, { where: 'a family on Wespennest' });
+    expect(g.xmas).toEqual({ where: 'a family on Wespennest', onCar: true });
+    // on foot beside it: nothing on board, the tree on the car's roof, the arrow to the car
+    jobs();
+    jobs();
+    expect(g.job).toBeNull();
+    draw(g);
+    expect(load(g)?.gift).toBe('tree');
+    expect(load(g)?.mesh.parent).toBe(car.mesh);
+    expect(pickups().map((m) => m.at)).toEqual([{ lon: 100, lat: 0 }]);
+    // in it: on board, the clock running, and the tree still on the same roof
+    g.car = car;
+    jobs();
+    expect(g.job?.gift).toBe('tree');
+    draw(g);
+    expect(load(g)?.mesh.parent).toBe(car.mesh);
+    // the car gone before anyone got in: the tree waits in a ring where it stood
+    const { g: g2, jobs: jobs2, pickups: pickups2 } = await playing();
+    const gone = new Car('sedan');
+    Object.assign(gone, { x: 100, y: 0, driver: 'none' });
+    g2.cars.push(gone);
+    g2.newRun(course, { where: '' });
+    jobs2();
+    gone.gone = true;
+    jobs2();
+    jobs2();
+    expect(pickups2().map((m) => m.at)).toEqual([{ lon: 100, lat: 0 }]);
+    g2.me.x = 100;
+    jobs2();
+    expect(g2.job?.gift).toBe('tree');
   });
 
   it('brought home: the tree is up, it is said, and the run keeps what each leg was for a link', async () => {

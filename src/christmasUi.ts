@@ -6,7 +6,7 @@
 
 import type { LngLat } from './geo/projection';
 import { RUN_BANDS, type Course, type Game, type GameEvent } from './game/game';
-import { christmasOn, familyLot, loadXmas, planGifts, standing, storeXmas, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
+import { christmasOn, familyLot, GIFTS, loadXmas, planGifts, standing, storeXmas, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
 import { dayOf, doorPoint, type Lot } from './game/homes';
 import { ringAlong } from './game/services';
 import type { World } from './game/world';
@@ -30,6 +30,8 @@ const RING_HOME_M = 60;
 const TREE_ROOM = 1.6;
 
 type Pt = [number, number];
+/** where a Christmas run goes: a building of the map's, or a spot where none stands (an address from a wish) */
+type Home = Lot | { x: number; y: number };
 
 /** metres between two places near each other */
 function apart(a: LngLat, b: LngLat): number {
@@ -52,20 +54,31 @@ export class ChristmasUi {
   }
 
   /**
-   * A Christmas run from where the player is: to their own home in the part of town loaded (the nearest), else
-   * to a family's. Null out of season, or where none can be laid out here (no home a road leads to): a run of
-   * plain packages then, as always.
+   * A Christmas run from where the player is. The tree is on a car from the start (the owner, 8 December: "it
+   * starts immediately with the tree on top"): the one they are in, or the one they start beside
+   * (`Game.treeCar`); only the presents and the sled are fetched. Where no car is near, the tree is fetched too.
+   * To their own home in the part of town loaded (the nearest), else to a family's; from a Christmas wish with an
+   * address (`home`), to the home at that address. Null out of season, or where none can be laid out here (no home
+   * a road leads to): then the run is as it would have been without Christmas.
    */
-  course(): { course: Course; where: string } | null {
+  course(o: { home?: LngLat } = {}): { course: Course; where: string } | null {
     const { game } = this.host;
     const w = game.world;
     this.laid = null;
     if (!w || !this.season()) return null;
-    const me = game.pos();
+    const car = game.treeCar();
+    const me: Pt = car ? [car.x, car.y] : game.pos();
+    const tries: Array<{ home: Home; where: string }> = [];
+    // a wish to someone's own address: the building there, else the street there
+    if (o.home) {
+      const [hx, hy] = w.proj.toLocal(o.home.lon, o.home.lat);
+      const lot = w.lots.filter((l) => Math.hypot(l.x - hx, l.y - hy) < RING_HOME_M).sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy))[0];
+      tries.push({ home: lot ?? { x: hx, y: hy }, where: T.xmasYours() });
+    }
     const own = this.host.homes()?.ownIn(w) ?? [];
     const dist = (l: Lot) => Math.hypot(l.x - me[0], l.y - me[1]);
     own.sort((a, b) => dist(a.lot) - dist(b.lot));
-    const tries: Array<{ lot: Lot; where: string }> = own.slice(0, 2).map(({ home, lot }) => ({ lot, where: T.xmasMine(home.kind, home.street) }));
+    tries.push(...own.slice(0, 2).map(({ home, lot }) => ({ home: lot, where: T.xmasMine(home.kind, home.street) })));
     // a family's, where the player has no home here (or none a run can be laid out to)
     const mine = new Set(own.map((o) => o.lot));
     const family = familyLot(
@@ -73,9 +86,9 @@ export class ChristmasUi {
       me,
       w.half,
     );
-    if (family) tries.push({ lot: family, where: T.xmasFamily(family.street) });
+    if (family) tries.push({ home: family, where: T.xmasFamily(family.street) });
     for (const t of tries) {
-      const laid = this.layOut(w, t.lot, me);
+      const laid = this.layOut(w, t.home, me, !!car);
       if (!laid) continue;
       this.laid = { drop: laid.drop, tree: laid.tree, where: t.where };
       return { course: { start: w.proj.toLngLat(me[0], me[1]), legs: laid.legs }, where: t.where };
@@ -83,22 +96,23 @@ export class ChristmasUi {
     return null;
   }
 
-  /** The way to a home: its ring on the street before it, the three places to fetch from, and where the tree will stand. */
-  private layOut(w: World, lot: Lot, me: Pt): { drop: LngLat; tree: LngLat; legs: Course['legs'] } | null {
+  /**
+   * The way to a home: its ring on the street before it, the places to fetch from, and where the tree will stand.
+   * `carFirst`: the tree is on the car at `me` (its leg begins there), and only the presents and the sled are fetched.
+   */
+  private layOut(w: World, home: Home, me: Pt, carFirst: boolean): { drop: LngLat; tree: LngLat; legs: Course['legs'] } | null {
     const free = (x: number, y: number, r: number) => w.free(x, y, r);
-    const n = w.roads.nearest(lot.x, lot.y, DOOR_FAR, 'traffic');
+    const n = w.roads.nearest(home.x, home.y, DOOR_FAR, 'traffic');
     const s = n ? ringAlong(w.roads, free, n.line, n.s) : null;
     if (!n || s === null) return null;
     const street = w.roads.point(n.line, s);
-    const plan = planGifts({ half: w.half, roads: w.roads, places: w.places ?? [], free }, street, me, RUN_BANDS);
+    const plan = planGifts({ half: w.half, roads: w.roads, places: w.places ?? [], free }, street, me, RUN_BANDS, Math.random, carFirst ? GIFTS.slice(1) : GIFTS);
     if (!plan) return null;
-    const [tx, ty] = this.treeBy(w, lot, street);
+    const [tx, ty] = 'poly' in home ? this.treeBy(w, home, street) : this.besideStreet(w, street);
     const drop = w.proj.toLngLat(street[0], street[1]);
-    return {
-      drop,
-      tree: w.proj.toLngLat(tx, ty),
-      legs: plan.map((l) => ({ from: w.proj.toLngLat(l.at[0], l.at[1]), to: drop, kind: 'plain' as const, gift: l.gift })),
-    };
+    const legs: Course['legs'] = plan.map((l) => ({ from: w.proj.toLngLat(l.at[0], l.at[1]), to: drop, kind: 'plain' as const, gift: l.gift }));
+    if (carFirst) legs.unshift({ from: w.proj.toLngLat(me[0], me[1]), to: drop, kind: 'plain', gift: 'tree' });
+    return { drop, tree: w.proj.toLngLat(tx, ty), legs };
   }
 
   /** The tree brought home: it stands there, lit, until 6 January. */
@@ -129,10 +143,12 @@ export class ChristmasUi {
         best = l;
       }
     }
-    if (best) {
-      const [tx, ty] = this.treeBy(w, best, [x, y]);
-      return w.proj.toLngLat(tx, ty);
-    }
+    const [tx, ty] = best ? this.treeBy(w, best, [x, y]) : this.besideStreet(w, [x, y]);
+    return w.proj.toLngLat(tx, ty);
+  }
+
+  /** Where a tree stands by a ring with no building to it: beside the street, off the road, where there is room. */
+  private besideStreet(w: World, [x, y]: Pt): Pt {
     const n = w.roads.nearest(x, y, 12, 'traffic');
     if (n) {
       const [hx, hy] = w.roads.heading({ line: n.line, s: n.s, dir: 1 });
@@ -140,10 +156,10 @@ export class ChristmasUi {
       for (const k of [1, -1]) {
         const cx = x + hy * side * k;
         const cy = y - hx * side * k;
-        if (w.free(cx, cy, 1.2)) return w.proj.toLngLat(cx, cy);
+        if (w.free(cx, cy, 1.2)) return [cx, cy];
       }
     }
-    return ring;
+    return [x, y];
   }
 
   /** Where the tree stands at a home whose ring is at `street`: near its door, with room, off the street cars drive on. */

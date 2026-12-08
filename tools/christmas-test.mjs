@@ -1,11 +1,11 @@
-// Christmas played in a browser, on real map tiles (Nuremberg): a player with no home there gets a family's
-// Christmas run (the tree, the presents and Santa's missing sled): the tree on the car's roof with O Tannenbaum on
-// the radio, then standing lit at the home; a present on the roof; the car in Santa's sleigh, two reindeer in front,
-// with Jingle Bells. The run ends with "Merry Christmas!", and its link keeps what each leg was, so a friend who
-// opens it brings the tree too. Then a player with a flat in the town: the run goes to their own flat, and the tree
-// they brought last time still stands. The player is moved by hand: the test browser runs too slowly to drive.
-// `?try=christmas` makes any day Christmas. SHOTS=<folder> keeps a screenshot of each step, and close ones of
-// each load from straight above.
+// Christmas played in a browser, on real map tiles (Nuremberg). A player with no home there: the visit begins with
+// a Christmas run to a family, the tree already on the car they start beside; in it, the tree rides home with
+// O Tannenbaum on the radio, then stands lit at the home; a present on the roof; the car in Santa's sleigh, two
+// reindeer in front, with Jingle Bells. The run ends with "Merry Christmas!" and "Send Merry Christmas to…", a
+// wish whose link starts a friend beside a car with a tree, as a run's link starts them on the same run. Then a
+// player with a flat in the town, who plays open jobs: the visit begins with the Christmas run all the same, to
+// their own flat. The player is moved by hand: the test browser runs too slowly to drive. `?try=christmas` makes
+// any day Christmas. SHOTS=<folder> keeps a screenshot of each step, and close ones of each load from above.
 // node tools/christmas-test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -103,7 +103,7 @@ try {
   };
 
   // ---------------------------------------------------------------- a player with no home here
-  console.log('A player with no home in Nuremberg: a Christmas run to a family');
+  console.log('A player with no home in Nuremberg: the visit begins with a Christmas run, the tree on the car beside them');
   let page = await newPage();
   await page.goto(base);
   await seed(page, { ...quiet, 'drive-it-3d': JSON.stringify({ cash: 120, delivered: 5 }) });
@@ -113,23 +113,29 @@ try {
   const where = await page.evaluate(() => game.xmas?.where);
   assert.match(where ?? '', /^a family/, `the run goes to a family: ${where}`);
   console.log('  to', where);
+  assert.deepEqual(await page.evaluate(() => game.xmas), { where, onCar: true });
   const arrive = await page.locator('#arrive-line').textContent();
-  assert.equal(arrive, `Christmas: the tree, the presents and Santa’s missing sled, all to ${where}`);
+  assert.equal(arrive, `Christmas: the tree is on your car. Bring it to ${where}`);
+  // the tree on the roof of the car the player starts beside, before they are in it
+  assert.equal(await page.evaluate(() => !game.job && game.load?.gift === 'tree' && game.load.mesh.parent === game.startCar.mesh), true, 'the tree on the start car');
+  assert.equal(await line(page, 'Christmas tree on its roof'), 'The car beside you has a Christmas tree on its roof: press E to get in');
   const legs = await page.evaluate(() => game.set.legs.map((l) => ({ gift: l.gift, to: l.to, from: game.local({ at: l.from }), home: game.local({ at: l.to }) })));
   assert.deepEqual(legs.map((l) => l.gift), ['tree', 'gifts', 'sled']);
   assert.ok(legs.every((l) => l.to.lat === legs[0].to.lat && l.to.lon === legs[0].to.lon), 'all three to one home');
   for (const [i, l] of legs.entries()) {
     const d = Math.hypot(l.from[0] - l.home[0], l.from[1] - l.home[1]);
     console.log(`  ${l.gift}: ${Math.round(d)} m from the home as the crow flies`);
-    // a place of its kind a little nearer or further than a street would be (`planGifts`), as a run's drop-offs at places are
+    // a place of its kind a little nearer or further than a street would be (`planGifts`), as a run's drop-offs at
+    // places are; the tree from the car, the family's home as far off as a run's first delivery, to its street
     assert.ok(d > [250, 350, 450][i] * 0.8 - 1 && d < [550, 700, 850][i] * 1.2 + 1, `${l.gift} as far as a run's delivery ${i + 1}`);
   }
-  assert.ok(await getIn(page), 'in a car');
-  await page.waitForFunction(() => game.pickups.length === 1);
-  await shot(page, '01-the-first-ring');
+  assert.ok(await page.evaluate(() => Math.hypot(game.startCar.x - game.local({ at: game.set.legs[0].from })[0], game.startCar.y - game.local({ at: game.set.legs[0].from })[1]) < 1), 'the tree’s leg begins at the start car');
+  await settled(page);
+  await shot(page, '01-tree-on-the-car-at-the-start');
+  await closeUp(page, '01b-tree-on-the-car-at-the-start-close', 16, await page.evaluate(() => [game.startCar.x, game.startCar.y]));
 
-  console.log('The tree: fetched, on the roof, O Tannenbaum on the radio');
-  await driveTo(page, 'pickup');
+  console.log('Into the car: the tree on board at once, O Tannenbaum on the radio');
+  assert.ok(await getIn(page), 'in a car');
   await page.waitForFunction(() => game.job?.gift === 'tree');
   await noHurry(page);
   assert.equal(await line(page, 'The tree is on the roof'), `The tree is on the roof: bring it to ${where}`);
@@ -198,10 +204,26 @@ try {
   assert.match(await line(page, 'just in time'), /^Santa’s sled is home, just in time \(3\/3\)/);
   assert.equal(await page.evaluate(() => !game.load), true, 'out of the sleigh');
 
-  console.log('Merry Christmas: the result, and a link that keeps the run');
+  console.log('Merry Christmas: the result, a Christmas wish to send, and a link that keeps the run');
   await page.waitForFunction(() => !document.querySelector('#result').hidden, null, { timeout: 60000 });
   assert.equal(await page.locator('#result-title').textContent(), 'Merry Christmas!');
+  assert.equal(await page.locator('#btn-xmas-wish').isVisible(), true, 'Send Merry Christmas to… on the result');
+  assert.equal(await page.locator('#btn-xmas-wish').textContent(), 'Send Merry Christmas to…');
   await shot(page, '05-result');
+  await page.locator('#btn-xmas-wish').click();
+  await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
+  assert.equal(await page.locator('#result').isHidden(), true, 'the card over the result');
+  assert.equal(await page.locator('#maker-form h2:visible').textContent(), 'Merry Christmas');
+  await page.locator('#maker-name').fill('Anna');
+  await page.locator('#maker-from').fill('Adam');
+  await page.locator('#btn-maker-make').click();
+  await page.waitForFunction(() => !document.querySelector('#maker-done').hidden);
+  assert.equal(await page.locator('#maker-status').textContent(), 'No address: they start where you are.');
+  const wish = await page.locator('#maker-link').inputValue();
+  assert.match(wish, /\?xmas=Anna&from=Adam#\d+\.\d{5},\d+\.\d{5}$/);
+  await shot(page, '05b-christmas-wish');
+  await page.locator('#btn-maker-back').click();
+  await page.waitForFunction(() => document.querySelector('#maker').hidden && !document.querySelector('#result').hidden);
   await page.locator('#btn-challenge').click();
   await page.waitForFunction(() => document.querySelector('#challenge-link').value.includes('?c='));
   const link = await page.locator('#challenge-link').inputValue();
@@ -216,19 +238,53 @@ try {
   await seed(page, { '3da-coached': '1' });
   await page.goto(link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base));
   await playing(page);
-  assert.deepEqual(await page.evaluate(() => game.xmas), { where: '' });
-  assert.ok(await getIn(page), 'in a car');
+  const theirs = await page.evaluate(() => game.xmas);
+  assert.equal(theirs.where, '');
+  console.log(`  the tree ${theirs.onCar ? 'on the car they start beside, as the sender’s' : 'in a ring where the sender’s car stood'}`);
   await page.waitForFunction(() => game.pickups.length === 1);
   const first = await page.evaluate(() => game.pickups[0].at);
   assert.ok(Math.abs(first.lat - sent.course.legs[0].from.lat) < 1e-4 && Math.abs(first.lon - sent.course.legs[0].from.lon) < 1e-4, 'where the tree waited for the sender');
-  await driveTo(page, 'pickup');
+  assert.ok(await getIn(page), 'in a car');
+  if (!theirs.onCar) await driveTo(page, 'pickup');
   await page.waitForFunction(() => game.job?.gift === 'tree');
   await noHurry(page);
   assert.equal(await line(page, 'The tree is on the roof'), 'The tree is on the roof: bring it to the yellow ring');
   await page.close();
 
+  // ---------------------------------------------------------------- a Christmas wish, opened
+  console.log('Anna opens the wish: a tree on the car beside her, to a family where Adam is');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1', '3da-mode': 'jobs' });
+  // `try=christmas`: the wish works on any day the test is run
+  await page.goto(wish.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base).replace('?', '?try=christmas&'));
+  await playing(page);
+  assert.equal(await page.locator('#arrive-line').textContent(), 'Merry Christmas, Anna! Adam sent you a tree: it’s on the car beside you');
+  const annas = await page.evaluate(() => game.xmas);
+  assert.equal(annas.onCar, true);
+  assert.match(annas.where, /^a family/);
+  assert.equal(new URL(page.url()).searchParams.has('xmas'), false, 'played once: the link leaves the address');
+  assert.ok(await getIn(page), 'in a car');
+  await page.waitForFunction(() => game.job?.gift === 'tree');
+  assert.equal(await line(page, 'The tree is on the roof'), `The tree is on the roof: bring it to ${annas.where}`);
+  // a wish to someone's own address: the run goes home there
+  const lot = await page.evaluate(() => {
+    const [px, py] = game.pos();
+    const l = game.world.lots.find((o) => Math.hypot(o.x - px, o.y - py) > 280 && Math.hypot(o.x - px, o.y - py) < 500);
+    return game.world.proj.toLngLat(l.x, l.y);
+  });
+  await page.close();
+  console.log('A wish with an address: the tree goes to that home');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(`${base}?xmas=Anna&from=Adam&home=1&try=christmas#${lot.lat.toFixed(5)},${lot.lon.toFixed(5)}`);
+  await playing(page);
+  assert.deepEqual(await page.evaluate(() => game.xmas), { where: 'your home', onCar: true });
+  await page.close();
+
   // ---------------------------------------------------------------- a player with a flat here
-  console.log('A player with a flat in Nuremberg: the run goes to their own flat');
+  console.log('A player with a flat in Nuremberg, who plays open jobs: the visit begins with Christmas, to their own flat');
   page = await newPage();
   await page.goto(base);
   await seed(page, { ...quiet, '3da-mode': 'jobs' });
@@ -244,6 +300,7 @@ try {
   });
   await seed(page, {
     ...quiet,
+    '3da-mode': 'jobs',
     'drive-it-3d': JSON.stringify({ cash: 1000, delivered: 40 }),
     '3da-homes': packHomes({ v: 1, homes: [{ id: flat.id, lat: flat.lat, lon: flat.lon, kind: 'flat', paid: 900, rent: 216, street: flat.street, place: 'Nuremberg', at: Date.now() - 86400000 }], paidDay: ymd }),
     '3da-reno': JSON.stringify({ stage: 'done' }),
@@ -259,8 +316,6 @@ try {
   assert.equal(mine, `your flat on ${flat.street}`);
   assert.equal(await page.evaluate(() => game.treeMeshes.length), 1, 'last time’s tree still stands');
   assert.ok(await getIn(page), 'in a car');
-  await page.waitForFunction(() => game.pickups.length === 1);
-  await driveTo(page, 'pickup');
   await page.waitForFunction(() => game.job?.gift === 'tree');
   await noHurry(page);
   assert.equal(await line(page, 'The tree is on the roof'), `The tree is on the roof: bring it to your flat on ${flat.street}`);

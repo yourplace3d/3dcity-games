@@ -15,15 +15,17 @@ session. Maybe add some snow?"
   in a headless browser as a new player in Nuremberg, with the play counts answered "offline": "Christmas: the
   tree is on your car. Bring it to a family on Jakobstraße", the tree on the start car, the three legs, no page
   errors.
-- **Snow, on branch `claude/christmas-snow`, not live:** README, "Snow at Christmas". `src/game/snow.ts` (when and where, the falling flakes),
+- **Snow, #105, not live:** README, "Snow at Christmas". `src/game/snow.ts` (when and where, the falling flakes),
   `src/scene/snowCover.ts` (snow on what faces the sky: the roofs through `patchBuildingMaterial`, the trees'
   crowns and firs through `snowOn`), `SNOW_PALETTE` in `src/scene/overlay.ts` (the ground's white, painted per
   square in `World.load`), `snowState.hidden` set in `main.ts` while a city is guessed. Looked at in Nuremberg's
   old town (Geiersberg), at the department stores on Karolinenstraße (a big flat roof fills the view there) and at
-  Berlin's Kulturforum (shown to the owner in the chat). Asked of the owner: a pull request with a preview first,
-  or live straight away? (No pull request is opened unasked.)
+  Berlin's Kulturforum (shown to the owner in the chat). Built first on a branch alone, as no pull request is
+  opened unasked; the owner then asked "Show me the preview": #105, preview at
+  https://yourplace3d.github.io/3dcity-games/preview/pr-105/ (played once there: Christmas, snow lying and falling,
+  no page errors). Asked of the owner: live?
 - **The Christmas wishes counted:** the game sends `invite` `xmas-made` (the card's link made), `xmas-opened` (a
-  wish's link opened, its run begun) and `xmas-done` (that run finished) once the snow's branch is live. The server drops them until
+  wish's link opened, its run begun) and `xmas-done` (that run finished) once #105 is live. The server drops them until
   the owner pastes `docs/supabase/play_counts_xmas.sql`, which was given to them in the chat. It first checks the
   live `count_play` is play_counts_firsthome.sql's (md5 of its body), else stops with nothing changed (as it would
   if #83's play_counts_cars.sql went in first). A visit by a wish's link (`?xmas=`) is counted as before, not as

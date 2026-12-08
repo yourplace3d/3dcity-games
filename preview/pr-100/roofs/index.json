@@ -74,6 +74,33 @@
       "cells": 51856,
       "bytes": 425930,
       "sha": "a8c07be3f950"
+    },
+    "35,139": {
+      "file": "35_139.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N35E139_S2RGBNIR.tif",
+      "cells": 67678,
+      "bytes": 644114,
+      "sha": "0ea9f767005c"
+    },
+    "54,12": {
+      "file": "54_12.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N54E012_S2RGBNIR.tif",
+      "cells": 13407,
+      "bytes": 100953,
+      "sha": "75b20cb4e30c"
+    },
+    "51,10": {
+      "file": "51_10.bin",
+      "made": "2026-12-06",
+      "map": "20261122_124456_pt",
+      "picture": "ESA_WorldCover_10m_2021_v200_N51E010_S2RGBNIR.tif",
+      "cells": 25377,
+      "bytes": 206141,
+      "sha": "adb6327ff9c9"
     }
   }
 }

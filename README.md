@@ -20,13 +20,17 @@ the streets, buildings, water and hills come from the same map squares as
   wish. **The tree is on the car the player starts beside**: getting in begins the drive home (in a car already,
   it is on that car at once; where no car is near, it is fetched as below). A run of three is the tree, the
   presents and Santa's missing sled, all to one home: the player's own in the part of town loaded, the nearest,
-  else a family's (a house 250 to 550 m off, as far as a run's first delivery, named by its street). The presents
-  and the sled are fetched from a place of their kind where the map has one as far from the home as a run's
+  else a family's (a house 250 to 550 m off, named by its street, and at most 1.1 km by road from the car with
+  the tree, as far as a run's first delivery goes; where no family's home is that near by road, the nearest a
+  way leads to). The presents and the sled are fetched from a place of their kind where the map has one as far from the home as a run's
   delivery of that number goes (the presents from a bookshop, else a shop; the sled from the post office, where
   the letters to Santa go, else a bike shop or a hardware store; a tree fetched: from a florist or garden centre,
   else a hardware store), else from a street there; one ring at a time, round the home. So the clock,
-  the pay and the score are a run's, and a Christmas run sent to a friend compares as any run does: its link
-  marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. On the way the tree lies
+  the pay and the score are a run's (the owner, 8 December: "it shouldn't work differently than the normal three
+  runs": measured on runs laid out from the same spots, about $880 a run before the time left, as a run of three;
+  a first visit has the first flat's $200 after it), and a Christmas run sent to a friend compares as any run
+  does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. On the way
+  the tree lies
   on the car's roof, tied down, then a present wrapped in red with a gold ribbon (in green on a red car), with
   O Tannenbaum on the car radio; with the sled the car sits in Santa's sleigh, red with a gold edge, two
   reindeer in front (the left one's nose red) trotting as fast as it goes, and Jingle Bells plays. On foot the
@@ -36,7 +40,8 @@ the streets, buildings, water and hills come from the same map squares as
   roof", and the run's result says "Merry Christmas!" with **"Send Merry Christmas to…"**: the wish's card (as the
   birthday wish's, `inviteUi.ts`), whom it is for, who sends it, and their address if known. The link
   (`?xmas=Anna&from=Adam`, with `home=1` where an address was given) starts the friend beside a car with a tree
-  on its roof, at that address, and their run goes home there ("your home"); with no address, where the sender
+  on its roof, a run's first delivery from that address (about 800 m by road), and their run goes home there
+  ("your home"); with no address, where the sender
   was, to a family's. Their run ends with the same card, so the wish goes on. `?wish=christmas` opens the card from
   the start, as `?wish=birthday` does the birthday's. Wishes are not counted (a new count word needs the owner's
   yes on the server first). `?try=christmas` turns it on on any day, `?try=nochristmas` off. In a browser:

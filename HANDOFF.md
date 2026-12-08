@@ -29,6 +29,21 @@ the section fleshed out with proposals, and what speaks up on a return counted.
   offers "Send Merry Christmas to…", the wish's card (`openMaker('xmas')`), whose link (`?xmas=`, `home=1`)
   starts a friend the same way, at their address. The card is now wired once (`inviteUi.ts`), as it opens more
   than once a page. Read "For deciding the money" at the start of the message as "the mode": how the game starts.
+- **The owner, on the money:** "No pay shown is ok but it shouldn t work differently than the normal three runs
+  or first players will have no money to start after the three runs right?" The rules were a run's already: pay
+  by the way's length and the delivery's number (`Game.terms`), the time left on top, at most $300 a delivery,
+  cash to the player. Measured on runs laid out from the same 24 spots (base pay before the time left, a script
+  not kept): one thing paid differently. The family's home was picked by distance as the crow flies, and a
+  house 400 m off can be 2 km round by road: the tree's way was 2,055 m on average in Nuremberg against a run's
+  first delivery's 1,052 m (more pay, at the $300 cap, and a longer drive). Now the family is picked by the way
+  by road, at most 1.1 km from the car with the tree (`familyLots`, `FAMILY_WAY_MAX`; where none is, the nearest
+  a way leads to): Nuremberg 972, 1,341, 1,367 m a leg against 1,197, 1,366, 1,535 m, $887 a run against $884
+  (the lowest $750 against $770); Berlin 645, 884, 1,074 m against 880, 1,140, 1,352 m, $878 against $890 (the
+  lowest $820 both). Found on the way: a wish with an address put the friend down at that door, the tree's way
+  under `MIN_WAY`, so it went to a family instead; now they start about 800 m away by road (`startAway`), as a
+  party's guest starts a little way off. A first visit ever (the browser test): $0 at the start; after the
+  Christmas run the cash for the first flat ($200, `FIXER_MIN`), "Next: your first home" on the result, then
+  the card "Private mission: your first home", as after a run of three.
 - **Christmas** (README, "Christmas"): `src/game/christmas.ts` (the season, where each load is fetched, the
   tree's spot, the trees kept, O Tannenbaum and Jingle Bells), `src/game/christmasLoads.ts` (the shapes: the
   trees, the present, the sleigh and its reindeer, `carLoad`, `footLoad`, `trot`),
@@ -38,10 +53,12 @@ the section fleshed out with proposals, and what speaks up on a return counted.
   `setTrees`, `hideTrees`); `RUN_BANDS`. `Sound.song` takes a tune. A run's link marks the legs `t`, `g`, `l`
   (`challenge.ts`). Every new run in `main.ts` goes through `startRun()`.
 - **A Christmas run is laid out ahead, as a sent run is** (`Game.set`): one ring at a time, where it was laid
-  out. So its rings show no pay over them, as a sent run's don't (asked of the owner in #104).
-- **Tested:** 694 unit tests (33 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
+  out. So its rings show no pay over them, as a sent run's don't (asked of the owner in #104; the owner: "No pay
+  shown is ok").
+- **Tested:** 695 unit tests (34 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
   Nuremberg tiles (a visit begun with the tree on the start car, each load on the car, the wish's card and link, a
-  friend's run link, a wish opened with and without an address, a player of open jobs with a flat, out of season).
+  friend's run link, a wish opened with and without an address, a first visit ever and its first flat, a player
+  of open jobs with a flat, out of season).
 - **What speaks up on a return, counted** (section 13 of the plan): `node tools/interruptions-test.mjs` plays a
   returning owner's first minutes with the page's clock in its hands (profiles a, b, c; `PROFILES`, `MIN`, `FAST`,
   `JSON` to change them). About one thing a minute, in bunches: the first ten seconds, and a run's end. Found on

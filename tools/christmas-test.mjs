@@ -4,7 +4,8 @@
 // reindeer in front, with Jingle Bells. The run ends with "Merry Christmas!" and "Send Merry Christmas to…", a
 // wish whose link starts a friend beside a car with a tree, as a run's link starts them on the same run. Then a
 // player with a flat in the town, who plays open jobs: the visit begins with the Christmas run all the same, to
-// their own flat. The player is moved by hand: the test browser runs too slowly to drive. `?try=christmas` makes
+// their own flat. And a first visit ever: the Christmas run pays as a run of three, and the first flat is offered
+// after it. The player is moved by hand: the test browser runs too slowly to drive. `?try=christmas` makes
 // any day Christmas. SHOTS=<folder> keeps a screenshot of each step, and close ones of each load from above.
 // node tools/christmas-test.mjs
 import assert from 'node:assert/strict';
@@ -274,13 +275,64 @@ try {
     return game.world.proj.toLngLat(l.x, l.y);
   });
   await page.close();
-  console.log('A wish with an address: the tree goes to that home');
+  console.log('A wish with an address: put down a little way off, and the tree goes to that home');
   page = await newPage();
   await page.goto(base);
   await seed(page, { '3da-coached': '1' });
   await page.goto(`${base}?xmas=Anna&from=Adam&home=1&try=christmas#${lot.lat.toFixed(5)},${lot.lon.toFixed(5)}`);
   await playing(page);
   assert.deepEqual(await page.evaluate(() => game.xmas), { where: 'your home', onCar: true });
+  // put down a little way off, as a party's guest is: the tree's way home by road as long as a run's first delivery
+  const homeWay = await page.evaluate(() => {
+    const [fx, fy] = game.local({ at: game.set.legs[0].from });
+    const [tx, ty] = game.local({ at: game.set.legs[0].to });
+    const f = game.world.roads.field(tx, ty);
+    return Math.round(game.world.roads.route(f, fx, fy).metres);
+  });
+  console.log(`  put down ${homeWay} m from that home by road`);
+  assert.ok(homeWay >= 150 && homeWay <= 1100, `a run's first delivery away: ${homeWay} m`);
+  await page.close();
+
+  // ---------------------------------------------------------------- a first visit ever
+  // the owner, 8 December: "it shouldn't work differently than the normal three runs or first players will have no
+  // money to start after the three runs": a new player's Christmas run pays as a run of three, and the first flat
+  // is offered after it, as after a run of three
+  console.log('A first visit ever: the Christmas run pays as a run of three does, and the first flat comes after it');
+  page = await newPage();
+  await page.goto(base);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${base}?try=christmas&n=${Math.random()}#Nuremberg`);
+  await playing(page);
+  // the tour's cards are read, not played: skipped, as in tools/story-test.mjs
+  await page.locator('#coach-skip').click({ timeout: 60000 }).catch(() => undefined);
+  assert.deepEqual(await page.evaluate(() => [game.cash, game.delivered]), [0, 0], 'nothing yet');
+  assert.equal(await page.evaluate(() => game.xmas?.onCar), true, 'the tree on the car beside them');
+  assert.ok(await getIn(page), 'in a car');
+  const firstPaid = [];
+  for (const [i, gift] of ['tree', 'gifts', 'sled'].entries()) {
+    if (i) {
+      await page.waitForFunction(() => game.pickups.length === 1);
+      await driveTo(page, 'pickup');
+    }
+    await page.waitForFunction((g) => game.job?.gift === g, gift);
+    // its pay by the way's length, as any run's delivery (`Game.terms`), before the time left on top
+    firstPaid.push(await page.evaluate(() => ({ metres: Math.round(game.job.metres), pay: Math.min(300, game.job.pay) })));
+    await driveTo(page, 'drop');
+    await page.waitForFunction((n) => game.delivered === n, i + 1);
+  }
+  const firstCash = await page.evaluate(() => game.cash);
+  const before = firstPaid.reduce((a, l) => a + l.pay, 0);
+  console.log(`  ${firstPaid.map((l) => `${l.metres} m: $${l.pay}`).join(', ')} before the time left ($${before}); $${firstCash} with it`);
+  // the first flat costs at least $200 (`FIXER_MIN`), offered after two deliveries (`FIXER_AFTER`)
+  assert.ok(before >= 200, `enough for the first flat even with no time left: $${before}`);
+  assert.ok(firstCash >= before, 'the time left on top');
+  await page.waitForFunction(() => !document.querySelector('#result').hidden, null, { timeout: 60000 });
+  assert.equal(await page.locator('#result-title').textContent(), 'Merry Christmas!');
+  assert.equal(await page.locator('#result-home b').textContent(), 'Next: your first home');
+  await page.locator('#btn-close').click();
+  await page.waitForFunction(() => !document.querySelector('#mission').hidden, null, { timeout: 90000 });
+  assert.equal(await page.locator('#mission-title').textContent(), 'Private mission: your first home');
+  console.log('  then the card: Private mission: your first home');
   await page.close();
 
   // ---------------------------------------------------------------- a player with a flat here

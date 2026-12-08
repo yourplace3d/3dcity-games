@@ -3,6 +3,7 @@ import { Group } from 'three';
 import {
   christmasOn,
   familyLot,
+  familyLots,
   FAMILY_FAR,
   FAMILY_NEAR,
   GIFTS,
@@ -173,6 +174,18 @@ describe('a family’s home, where the player has none here', () => {
     const houses = [lot(300, 0, 'house'), lot(0, 320, 'flats')];
     for (let k = 0; k < 20; k++) expect(familyLot(houses, [0, 0], 750)).toBe(houses[0]);
     expect(familyLot([lot(0, 320, 'flats')], [0, 0], 750)?.kind).toBe('flats');
+  });
+
+  it('a few to try, best first: the first four by chance, so it is not the same family each time', () => {
+    const many = [100, 260, 300, 340, 380, 400, 420, 460, 500, 540, 560].map((d, i) => lot(d, i, 'house'));
+    const tries = familyLots(many, [0, 0], 750);
+    expect(tries.length).toBe(8);
+    // never one too near or too far; those nearest the middle (400 m) among the first
+    expect(tries.every((l) => l.x >= FAMILY_NEAR && l.x <= FAMILY_FAR)).toBe(true);
+    expect(new Set(tries.slice(0, 4).map((l) => l.x))).toEqual(new Set([380, 400, 420, 340]));
+    // and in another order now and then
+    const orders = new Set(Array.from({ length: 30 }, () => familyLots(many, [0, 0], 750).slice(0, 4).map((l) => l.x).join()));
+    expect(orders.size).toBeGreaterThan(1);
   });
 
   it('none too near or too far, nor at the edge of the part of town', () => {

@@ -165,11 +165,18 @@ export const FAMILY_NEAR = 250;
 export const FAMILY_FAR = 550;
 
 /**
- * A family's home, where the player has none in the part of town loaded: a house, else a building of flats,
- * `FAMILY_NEAR` to `FAMILY_FAR` from the player and named after its street where the map names one. One of the
- * few best, by chance, so it is not the same family every time. Null where none is near.
+ * The way by road from the tree's car to a family's home is no longer than this (m): about a run's first delivery
+ * from a street corner (1,050 m on average in Nuremberg's old town, measured 8 December, where a straight 400 m
+ * can be 2 km round by road). A home of the player's own may be as far as any drop-off (`MAX_WAY`).
  */
-export function familyLot<L extends { x: number; y: number; kind: 'flats' | 'house'; street: string }>(lots: readonly L[], me: Pt, half: number, rnd: () => number = Math.random): L | null {
+export const FAMILY_WAY_MAX = 1100;
+
+/**
+ * Families' homes, where the player has none in the part of town loaded, best first: houses, else buildings of
+ * flats, `FAMILY_NEAR` to `FAMILY_FAR` from the player, those named after their street first, the nearest to the
+ * middle of that first. The first few in an order by chance, so it is not the same family every time. At most `n`.
+ */
+export function familyLots<L extends { x: number; y: number; kind: 'flats' | 'house'; street: string }>(lots: readonly L[], me: Pt, half: number, rnd: () => number = Math.random, n = 8): L[] {
   const edge = half - 60;
   const fit = lots
     .filter((l) => Math.abs(l.x) < edge && Math.abs(l.y) < edge)
@@ -178,9 +185,19 @@ export function familyLot<L extends { x: number; y: number; kind: 'flats' | 'hou
     .sort((a, b) => (a.l.street ? 0 : 1) - (b.l.street ? 0 : 1) || Math.abs(a.d - 400) - Math.abs(b.d - 400));
   // houses where there are any, else buildings of flats
   const houses = fit.filter((c) => c.l.kind === 'house');
-  const pool = houses.length ? houses : fit;
-  if (!pool.length) return null;
-  return pool[Math.floor(rnd() * Math.min(4, pool.length))].l;
+  const pool = (houses.length ? houses : fit).slice(0, n).map((c) => c.l);
+  // the first few by chance
+  const head = pool.slice(0, 4);
+  for (let i = head.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [head[i], head[j]] = [head[j], head[i]];
+  }
+  return [...head, ...pool.slice(4)];
+}
+
+/** A family's home (`familyLots`, the first): null where none is near. */
+export function familyLot<L extends { x: number; y: number; kind: 'flats' | 'house'; street: string }>(lots: readonly L[], me: Pt, half: number, rnd: () => number = Math.random): L | null {
+  return familyLots(lots, me, half, rnd)[0] ?? null;
 }
 
 /** how far the tree stands from the wall it is by (m): its branches reach about this far */

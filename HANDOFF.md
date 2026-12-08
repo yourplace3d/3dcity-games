@@ -22,6 +22,10 @@ the section fleshed out with proposals, and what speaks up on a return counted.
   out. So its rings show no pay over them, as a sent run's don't (asked of the owner in #104).
 - **Tested:** 689 unit tests (28 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
   Nuremberg tiles (a family's run, a friend's link, a player's own flat, out of season).
+- **What speaks up on a return, counted** (section 13 of the plan): `node tools/interruptions-test.mjs` plays a
+  returning owner's first minutes with the page's clock in its hands (profiles a, b, c; `PROFILES`, `MIN`, `FAST`,
+  `JSON` to change them). About one thing a minute, in bunches: the first ten seconds, and a run's end. Found on
+  the way, for #98: its first errand comes after 240 s of play, not 120 (`lastS` starts at 0).
 - **What cost time:** a car put on a ring by script makes the next part of town load, and the town's metres move
   under it: the test stands it there again until the ring is taken (`driveTo`). A load's clock ran out while the
   slow test browser took a picture: the test gives it time (`noHurry`). A home made up for a test needs a real

@@ -853,7 +853,7 @@ Below is this session's reading of it against 3DA. Nothing of it is built, and n
    door until 6 January. Clock, pay and score are a run's. In full: the README, "Christmas". Pieces 2 and 3 of
    the plan of 8 December are not built: the Christmas link from the birthday wish's card, and New Year's Eve.
 2. **The plan fleshed out:** the proposals below. None of them is built or decided.
-3. **The interruptions counted:** below.
+3. **The interruptions counted:** below, with `tools/interruptions-test.mjs` to count again.
 
 ### Proposals: what to build from it (8 December; none decided)
 
@@ -893,4 +893,58 @@ what is there:
   loaf this week. You're spoiling me."), and once, they bring something to the player's door (a cake on the
   doorstep: A1's spot). Built from #98's texts and the story's people. Half a day (estimate).
 
-**D. A limit on what speaks up on a return:** see the count below.
+**D. What speaks up on a return: spaced out, not fewer.** The count below finds about one thing a minute, which
+is not the essay's inbox; but they come in bunches: three or four in the first ten seconds of every visit, and
+four within four seconds at the end of a run. So the proposal is a rule of spacing, and a few things said once
+instead of every time:
+
+- **The first ten seconds, one voice.** The place's name and the rent line stay; the note on the open jobs
+  (which says again what the place's name has just said) only the first five times, as the rent line's "Tap
+  here" is; "Walk to a car and press E" only for a player with fewer than ten deliveries.
+- **One card at a time, with a breath between:** after a card, nothing new for 10 s of play (estimate); a
+  trophy earned meanwhile goes on the result card of a run instead of a line of its own.
+- **The bank's reminder not on the delivery itself:** 20 s after "Delivered" (estimate), and its arrow only when
+  the line is tapped, as the bank's way is asked for in the menu.
+- **The Safari card (proposed) not at the start,** the busiest moment, but at the first quiet minute after a
+  delivery.
+- **#98's first errand:** the count found that it comes after 4 minutes of play, not 2 (below): for #98.
+
+Built from the line queue and the cards (`main.ts`), with `tools/interruptions-test.mjs` to count again. 1 day
+(estimate).
+
+### What speaks up on a return, counted (8 December)
+
+`node tools/interruptions-test.mjs`, in headless Chromium on real Nuremberg tiles, the page's clock in the
+test's hands: a visit the day before (25 s, so the game keeps what it keeps), then 5 minutes of today's visit,
+the autopilot doing the jobs (helped along 2 or 3 times a visit where it wedged itself), a card that waits for
+an answer put off after 3 s. Counted: what the game brings up by itself (lines, the story's notes, the rent and
+bank lines, trophies, the doorbell, cards, the place's name, the note on the open jobs). Not counted: what the
+player's own driving brings (a job's line, "Delivered", a fine, the for-sale panel on stopping). Homes on real
+buildings for sale near the start. One visit for each profile.
+
+| Player | In 5 minutes | Longest quiet | Most at once | In the first 10 s |
+|---|---|---|---|---|
+| **a.** Story done, 3 homes bought 8 to 10 days ago, open jobs | 5 (1.0 a minute) | 2:44 | 2 | 3 |
+| **b.** Chapter 4 open, a flat bought yesterday, runs of three | 3 (0.6 a minute) | 4:57 | 2 | 3 |
+| **b**, a quicker driver (the run done in 3:36) | 8 | 3:33 | 3 | 3 |
+| **c.** Chapter 6 open, 2 flats, open jobs | 6 (1.2 a minute) | 2:30 | 3 | 4 |
+
+- **a:** 0:00 the place's name, 0:03 the rent line, 0:04 the note on the open jobs (up for 16 s), 2:12 the bank's
+  reminder (with "Delivered"), 4:56 the doorbell: the tenants, the heating broken. Nothing while a package was on
+  board.
+- **b:** 0:00 "Walk to a car and press E" and the place's name, 0:03 the rent line with "Click here to see your
+  homes"; then nothing, as nothing interrupts a run of three. With a quicker driver, at the run's end everything
+  that had waited came within 4 s: 3:37 a trophy, 3:38 the run's result (with a flat for sale), 3:41 the note of
+  chapter 4 and the bank's card: three up at once, and two cards one after the other held the game 7 s.
+- **c:** 0:00 the place's name, 0:03 the rent line, 0:04 the note on the open jobs, 0:09 chapter 6's note (with a
+  package on board), 1:52 the bank's reminder (with "Delivered"), whose arrow took the autopilot to the bank,
+  2:30 the doorbell: friends for the housewarming.
+- **What #98 would add:** at most one errand in the first five minutes, in a gap between jobs with no bell. Its
+  first errand comes after 240 s of play, not 120: the time since the last errand (`lastS`) starts at 0, so it
+  equals the time played, and `EVERY_S` decides, never `FIRST_S`. Played with profile a on #98's branch: no
+  errand in five minutes (the doorbell held it).
+- **The Safari card** (proposed, not built) would come at 0:04 to 0:06, the busiest moment: four or five things
+  in the first ten seconds.
+- **Not counted here:** a real player's driving (the autopilot made 1 or 2 deliveries in five minutes; what comes
+  with deliveries, the bank's reminder, events and errands, comes sooner for a player); more than one visit a
+  profile; a phone; German; a renovation, the car to find, the garage's fee.

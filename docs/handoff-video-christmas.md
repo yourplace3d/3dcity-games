@@ -1,6 +1,6 @@
 # Handoff to the video session: Christmas in 3DA (8 December 2026)
 
-From session_01SDAhzEu4XYHTEvAgqUSt1E, which built Christmas (#104) and the snow (#105), on the owner's "send me a
+From session_01SDAhzEu4XYHTEvAgqUSt1E, which built Christmas (#104) and the snow, on the owner's "send me a
 handoff for the video session". Everything here is what a player sees, so it fits the Shorts' rule. The details
 are in `README.md` ("Christmas", "Snow at Christmas") in `yourplace3d/3dcity-games`.
 
@@ -27,17 +27,17 @@ are in `README.md` ("Christmas", "Snow at Christmas") in `yourplace3d/3dcity-gam
   roof: "Merry Christmas, Anna! Adam sent you a tree: it's on the car beside you". `?wish=christmas` opens the
   card straight away.
 
-## Coming: snow (pull request #105, live when the owner says)
+## Coming: snow (built on branch `claude/christmas-snow`, live when the owner says)
 
 At Christmas, north of 35° (all of Europe, New York, Seoul, Tokyo; not Los Angeles, Rio or Sydney): flakes falling
 over the picture, bigger and faster near the camera as the car drives; snow on the roofs and on the trees' crowns;
 fields, parks, lawns and woods white. The streets stay as they are. In a leaned-back view the flakes fall down the
-picture. Preview: https://yourplace3d.github.io/3dcity-games/preview/pr-105/
+picture. Ask the owner whether it is live before filming it.
 
 ## Filming it
 
 - **Any day:** `?try=christmas` turns the Christmas runs on (after 26 December too), `?try=nochristmas` off.
-  `?try=snow` makes it snow anywhere on any day (once #105 is in), `?try=nosnow` never. Several at once with
+  `?try=snow` makes it snow anywhere on any day (once the snow is live), `?try=nosnow` never. Several at once with
   commas: `?try=christmas,nosnow`.
 - **A trailer script that expects a plain run of three:** in December the first run of every visit is the
   Christmas run. Add `?try=nochristmas` to keep a scene as it was.

@@ -788,3 +788,166 @@ in games". So nothing of the kind was invented:
 - **Tested:** `tests/trophies.test.ts` (each counting trophy earned exactly when its count is full; said for
   one on its way and not for one earned, not begun or that counts nothing); `node tools/trophies-test.mjs`
   now also plays a player on the way (6 homes in 3 towns, 312 deliveries) and reads the six bars.
+
+## 13. Ordinary life as the draw: an essay on GTA VI (the owner, 8 December)
+
+The owner pasted an essay from The New York Times on Grand Theft Auto VI's first three weeks (it came out on
+19 November) and asked: "Anything we can learn from this?" Its point: in the biggest open world yet, where every
+crime is allowed, the clips that spread were of ordinary life. Hanging drywall, a morning coffee, flowers and
+groceries for a partner, date night, keeping to the traffic laws. The game has no fast-forward and makes fast
+travel costly, and players take the slowness as a pleasure. The writer reads it as an escape from screens that
+never stop: "an interruption every two minutes".
+
+Below is this session's reading of it against 3DA. Nothing of it is built, and none of it is decided.
+
+### What carries over
+
+1. **The counts already say it: those who come back are nearly all home owners** (read 4 December, in
+   `HANDOFF.md`). But a home in 3DA is mostly something that pays: rent, home points, a price from the building's
+   size. Most of what happens at a home is a problem that holds its rent back: walls worn down, tenants who stop
+   paying, the court's bill. The essay's clips are about looking after a place. So: give the home things done
+   for it, and let them stay to be seen. A caveat: the counts can't tell whether owners come back for the home
+   or for the rent that comes in on a return, a reason of its own.
+2. **What spread were moments with a person, not pay for a task:** flowers for a partner, fries stolen off a
+   partner's plate, pressing a button to feel a baby kick. Most deliveries in 3DA go to shops that are never
+   named, or to street corners, and pay cash, home points and trophies. What already has the essay's tone has
+   people in it: the party, the birthday wish with Happy Birthday on the car radio, tenants who bring dessert to
+   the next party, the neighbour's bread in pull request #98. And 3DA has two things GTA cannot: real streets and
+   real friends. A Christmas link that has a friend fetch a tree and bring it home, on their own street, is a
+   moment of the same kind. So the essay argues for the Christmas plan (`HANDOFF.md`, 8 December), above all the
+   tree that stays lit at the home until 6 January, and the Christmas link. Christmas Eve is 16 days off as of
+   8 December.
+3. **Not everything needs a clock.** Nearly every package runs against one: a run's, the stations' jobs, the
+   party's pizza before it gets cold. The essay's players love having nowhere to be. The garage's car delivery
+   and the search for a customer's car have no clock, and neither do the errands of #98 (a swim, fresh bread, a
+   walk, a prescription, the shopping): keep it so. And let an errand be begun at its place, the pool or the
+   bakery, as "Find a customer's car" can be begun at a garage. In the essay the routines are the players' own;
+   #98 hands errands out only by message, up to 6 a day.
+4. **Not one more inbox.** A home owner coming back can already hear from the rent line, the bank reminder,
+   the story, the trophies and the doorbell. #98 adds an errand as often as every 4 minutes, and the Safari card
+   (proposed) would come on top. "One mission at a time, one arrow" (the owner, 6 December) and "shouldn't feel
+   spammed" (the owner, on the Safari reminder) are the same instinct. A check that costs little: play a
+   returning owner's first five minutes in the test browser, count the cards and lines shown, and agree on a
+   limit. Not done yet.
+
+### What does not carry over
+
+- **Clips spread because they surprise,** and the essay says nearly every player still commits crimes. The
+  calm works because the chase is next to it: add quiet beside the police and the clock, don't take them out.
+- **A different kind of game.** GTA VI is one people paid for and mean to play for a hundred hours or more
+  (estimate). 3DA is a free page where most visits end within 5 minutes (section 1). The first visit stays
+  quick: the car, a delivery, a flat. Slowness is for the visits after it, where section 1 says a player is
+  won or lost.
+
+### Suggested, in this order (the owner's to decide)
+
+1. A yes or no on the Christmas plan: it has a date.
+2. Keep #98's errands without a clock, and let one be begun at its place.
+3. Count the interruptions in a returning owner's first five minutes.
+
+### The owner's answer (8 December): "Build on it", and of the three, "All three"
+
+1. **Christmas: built, piece 1** (pull request #104, with a preview; not live). From 1 to 26 December a run of
+   three is the tree, the presents and Santa's missing sled, all to the player's own home in the part of town
+   loaded, else a family's: the tree on the roof with O Tannenbaum on the car radio, then a present on the roof,
+   then the car in Santa's sleigh with two reindeer and Jingle Bells (the owner, having played it, 8 December:
+   "a little bigger", "a present on top", "the missing sled"; the Christmas food left out). The tree stands lit
+   by the door until 6 January. Clock, pay and score are a run's. In full: the README, "Christmas". Pieces 2 and
+   3 of the plan of 8 December are not built: the Christmas link from the birthday wish's card, and New Year's
+   Eve.
+2. **The plan fleshed out:** the proposals below. None of them is built or decided.
+3. **The interruptions counted:** below, with `tools/interruptions-test.mjs` to count again.
+
+### Proposals: what to build from it (8 December; none decided)
+
+**A. Things done for a home, that stay to be seen.** The tree is the first: brought home, it stands there for
+weeks, and the player sees it each time they drive past. The same pattern fits a few more, each built from parts
+the game has. Nothing wears out or dies while the player is away (the house rule: a missed day loses nothing);
+a thing stays until it is replaced, or its season ends.
+
+| # | What | How it comes | Stays | Built from | Build (estimate) |
+|---|---|---|---|---|---|
+| A1 | **Flowers by the door** | An errand of #98's kind, for your own home: flowers from the florist (or a garden centre), no clock | Until other flowers are brought; a tub of them by the door, in the colour picked | The tree's spot by the door (`treeNear`), the kept trees (`3da-xmas`, made general), #98's florist chain | 1 day |
+| A2 | **A party leaves its traces** | A party at a home (built) | Lanterns or balloons by the door, until the next day | The party's end, the same spot and store | half a day |
+| A3 | **A tree in the garden** | A house with a garden: a young tree from a garden centre, planted there | Grows a little with each day the player plays, never dies | Where the map has a garden at the house; the trees' shapes (`trees.ts`) | 1.5 days |
+| A4 | **The car at the door** | Pull request #83 (another session's) | The car the player drove last stands at the door at the next visit | Built there | (#83) |
+
+**B. Errands begun at their place.** In the essay the routines are the players' own (one gave his character a
+morning routine and a date night at six); the game only makes them possible. #98 hands its errands out by
+message: the neighbour wants
+bread, a friend asks you to swim. Proposed, on top of it:
+
+- Once an errand of a kind has been played (asked for once, as now), its place in the home town keeps its
+  symbol on the little and big maps (not on the roof: the town stays as it is).
+- Stopping beside it brings a small panel, as a garage's does: "The pool · Go for a swim", "The bakery · Fresh
+  bread for the neighbour". No clock. Taken, it is an errand as #98's: the arrow home, the thanks.
+- Pay for the first of each kind a day only, so that no errand is a way to earn (estimate; the swim pays least
+  already, "being for yourself").
+- It counts as play for the day's free home, as a party does.
+- Built from #98 (its places and chains), the garage's panel. 1 day (estimate), once #98 is in.
+
+**C. People, not only places.** What carries the essay's tone in 3DA has people in it. Two steps that build on
+what is there:
+
+- **The Christmas link** (piece 2 of the Christmas plan): on the birthday wish's card, a Christmas wish; the
+  friend who opens it fetches a tree and brings it home on their own street, with the presents. Built from the
+  birthday wish (`invite.ts`) and this pull request's run. 1 day (estimate).
+- **The neighbour remembers:** after a few of the neighbour's errands, the neighbour's card says so ("Third
+  loaf this week. You're spoiling me."), and once, they bring something to the player's door (a cake on the
+  doorstep: A1's spot). Built from #98's texts and the story's people. Half a day (estimate).
+
+**D. What speaks up on a return: spaced out, not fewer.** The count below finds about one thing a minute, which
+is not the essay's inbox; but they come in bunches: three or four in the first ten seconds of every visit, and
+four within four seconds at the end of a run. So the proposal is a rule of spacing, and a few things said once
+instead of every time:
+
+- **The first ten seconds, one voice.** The place's name and the rent line stay; the note on the open jobs
+  (which says again what the place's name has just said) only the first five times, as the rent line's "Tap
+  here" is; "Walk to a car and press E" only for a player with fewer than ten deliveries.
+- **One card at a time, with a breath between:** after a card, nothing new for 10 s of play (estimate); a
+  trophy earned meanwhile goes on the result card of a run instead of a line of its own.
+- **The bank's reminder not on the delivery itself:** 20 s after "Delivered" (estimate), and its arrow only when
+  the line is tapped, as the bank's way is asked for in the menu.
+- **The Safari card (proposed) not at the start,** the busiest moment, but at the first quiet minute after a
+  delivery.
+- **#98's first errand:** the count found that it comes after 4 minutes of play, not 2 (below): for #98.
+
+Built from the line queue and the cards (`main.ts`), with `tools/interruptions-test.mjs` to count again. 1 day
+(estimate).
+
+### What speaks up on a return, counted (8 December)
+
+`node tools/interruptions-test.mjs`, in headless Chromium on real Nuremberg tiles, the page's clock in the
+test's hands: a visit the day before (25 s, so the game keeps what it keeps), then 5 minutes of today's visit,
+the autopilot doing the jobs (helped along 2 or 3 times a visit where it wedged itself), a card that waits for
+an answer put off after 3 s. Counted: what the game brings up by itself (lines, the story's notes, the rent and
+bank lines, trophies, the doorbell, cards, the place's name, the note on the open jobs). Not counted: what the
+player's own driving brings (a job's line, "Delivered", a fine, the for-sale panel on stopping). Homes on real
+buildings for sale near the start. One visit for each profile.
+
+| Player | In 5 minutes | Longest quiet | Most at once | In the first 10 s |
+|---|---|---|---|---|
+| **a.** Story done, 3 homes bought 8 to 10 days ago, open jobs | 5 (1.0 a minute) | 2:44 | 2 | 3 |
+| **b.** Chapter 4 open, a flat bought yesterday, runs of three | 3 (0.6 a minute) | 4:57 | 2 | 3 |
+| **b**, a quicker driver (the run done in 3:36) | 8 | 3:33 | 3 | 3 |
+| **c.** Chapter 6 open, 2 flats, open jobs | 6 (1.2 a minute) | 2:30 | 3 | 4 |
+
+- **a:** 0:00 the place's name, 0:03 the rent line, 0:04 the note on the open jobs (up for 16 s), 2:12 the bank's
+  reminder (with "Delivered"), 4:56 the doorbell: the tenants, the heating broken. Nothing while a package was on
+  board.
+- **b:** 0:00 "Walk to a car and press E" and the place's name, 0:03 the rent line with "Click here to see your
+  homes"; then nothing, as nothing interrupts a run of three. With a quicker driver, at the run's end everything
+  that had waited came within 4 s: 3:37 a trophy, 3:38 the run's result (with a flat for sale), 3:41 the note of
+  chapter 4 and the bank's card: three up at once, and two cards one after the other held the game 7 s.
+- **c:** 0:00 the place's name, 0:03 the rent line, 0:04 the note on the open jobs, 0:09 chapter 6's note (with a
+  package on board), 1:52 the bank's reminder (with "Delivered"), whose arrow took the autopilot to the bank,
+  2:30 the doorbell: friends for the housewarming.
+- **What #98 would add:** at most one errand in the first five minutes, in a gap between jobs with no bell. Its
+  first errand comes after 240 s of play, not 120: the time since the last errand (`lastS`) starts at 0, so it
+  equals the time played, and `EVERY_S` decides, never `FIRST_S`. Played with profile a on #98's branch: no
+  errand in five minutes (the doorbell held it).
+- **The Safari card** (proposed, not built) would come at 0:04 to 0:06, the busiest moment: four or five things
+  in the first ten seconds.
+- **Not counted here:** a real player's driving (the autopilot made 1 or 2 deliveries in five minutes; what comes
+  with deliveries, the bank's reminder, events and errands, comes sooner for a player); more than one visit a
+  profile; a phone; German; a renovation, the car to find, the garage's fee.

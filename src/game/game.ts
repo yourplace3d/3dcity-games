@@ -43,6 +43,8 @@ import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
 import { gemClock, STOP_WAY } from './specials';
+import type { Gift } from './christmas';
+import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -127,10 +129,13 @@ interface Plan {
   in: World;
 }
 
-/** The places of a run: where it began, and each delivery's package and drop-off. */
+/**
+ * The places of a run: where it began, and each delivery's package and drop-off. At Christmas each leg is one of
+ * the tree, the presents and Santa's sled (`gift`, `christmas.ts`), all to the same home.
+ */
 export interface Course {
   start: LngLat;
-  legs: Array<{ from: LngLat; to: LngLat; kind?: JobKind }>;
+  legs: Array<{ from: LngLat; to: LngLat; kind?: JobKind; gift?: Gift }>;
 }
 
 export interface Job {
@@ -153,6 +158,8 @@ export interface Job {
   clock0?: number;
   /** what the package is, where it goes to a place of a kind (`cargo.ts`): "Flour for the bakery" */
   cargo?: Cargo;
+  /** a Christmas run's load (`christmas.ts`): the tree rides on the roof */
+  gift?: Gift;
   /**
    * a car delivery from a garage (`specials.ts`): the load is this car itself. It is handed over stopped at
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
@@ -243,7 +250,9 @@ export type GameEvent =
   /** the car looked for is back at its ring (`find.ts`) */
   | { kind: 'found' }
   /** a car delivered for a garage, without a dent (`specials.ts`) */
-  | { kind: 'carDelivered' };
+  | { kind: 'carDelivered' }
+  /** a Christmas run's load brought home (`christmas.ts`), at that home's ring */
+  | { kind: 'gift'; gift: Gift; at: LngLat };
 
 /** A run is this many deliveries; each asks a little more than the one before. A run someone sent keeps its own number. */
 export const RUN_JOBS = 3;
@@ -273,6 +282,8 @@ const RUN_STEPS: Array<[number, number, number]> = [
   [550, 1000, 8.5],
   [650, 1200, 9],
 ];
+/** How far each delivery of a run goes (m, from, to), for a run laid out ahead (Christmas, `christmas.ts`). */
+export const RUN_BANDS: ReadonlyArray<readonly [number, number]> = RUN_STEPS.map(([near, far]) => [near, far] as const);
 
 /** you, on foot: a figure in yellow with a yellow ring round it */
 function playerMesh(): Group {
@@ -584,6 +595,29 @@ export class Game {
   course: Course = { start: { lon: 0, lat: 0 }, legs: [] };
   /** A run someone sent: its packages and drop-offs are used instead of new ones. */
   private set: Course | null = null;
+  /**
+   * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
+   * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
+   * `onCar`: the tree was on a car from the start (`waitOn`).
+   */
+  xmas: { where: string; onCar?: true } | null = null;
+  /**
+   * The car a Christmas run's tree waits on until the player is in it (the owner, 8 December: "it starts
+   * immediately with the tree on top"): the one they start beside, or the one they are in. Null once taken, or
+   * where there is none: then the tree waits in a ring, as any run's package.
+   */
+  private waitOn: Car | null = null;
+  /**
+   * A Christmas run's load as it is carried (`christmasLoads.ts`): the tree or a present on the roof of the car it
+   * rides in, or the car in Santa's sleigh; on foot, carried. Hung on what carries it (`holder`).
+   */
+  private load: { gift: Gift; holder: Group; mesh: Group } | null = null;
+  /** the reindeer's trot: how far their legs have gone round */
+  private trotT = 0;
+  /** the trees standing at homes (`setTrees`), and those drawn in the square loaded now */
+  private trees: LngLat[] = [];
+  private treeMeshes: Group[] = [];
+  private treesIn: World | null = null;
   /** where the package on board was picked up */
   private from: LngLat | null = null;
   /** where the last job was taken, so that the next comes from somewhere else */
@@ -600,6 +634,8 @@ export class Game {
     this.moved = false;
     this.run = { done: 0, score: 0, seconds: 0, over: true, of: RUN_JOBS };
     this.set = null;
+    this.xmas = null;
+    this.waitOn = null;
     this.from = null;
     this.lastFrom = null;
     this.offerT = 0;
@@ -608,8 +644,11 @@ export class Game {
     this.stopFind('dropped');
   }
 
-  /** Start counting a new run of deliveries; with a course, the run goes to its places. */
-  newRun(course: Course | null = null): void {
+  /**
+   * Start counting a new run of deliveries; with a course, the run goes to its places. A course whose legs are a
+   * Christmas run's is one, a friend's too; `xmas` names the home it goes to, for the words.
+   */
+  newRun(course: Course | null = null, xmas: { where: string } | null = null): void {
     this.party = null;
     this.bell = null;
     this.comeDown();
@@ -618,6 +657,16 @@ export class Game {
     this.moved = false;
     this.lastFrom = null;
     this.set = course && course.legs.length >= 1 && course.legs.length <= RUN_STEPS.length ? course : null;
+    this.xmas = this.set?.legs.some((l) => l.gift) ? { where: xmas?.where ?? '' } : null;
+    // at Christmas the tree is on a car from the start: the one standing where its leg begins (`treeCar`)
+    this.waitOn = null;
+    const first = this.set?.legs[0];
+    if (this.xmas && first?.gift === 'tree') {
+      const [fx, fy] = this.local({ at: first.from } as Marker);
+      const near = (c: Car) => !c.gone && c.hp > 0 && Math.hypot(c.x - fx, c.y - fy) < 8;
+      this.waitOn = this.car && near(this.car) ? this.car : (this.cars.find((c) => c.driver === 'none' && !railsOf(c.kind) && near(c)) ?? null);
+      if (this.waitOn && this.xmas) this.xmas.onCar = true;
+    }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
@@ -2240,14 +2289,17 @@ export class Game {
         if (!r.over) {
           r.done++;
           r.score += worth;
-          if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind });
-          this.onToast(`${T.deliveryOf(r.done, r.of)}  ${cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`}`, 'good');
+          if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind, ...(j.gift ? { gift: j.gift } : {}) });
+          const paid = cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`;
+          // at Christmas, what has happened at the home: the tree is up, the presents under it, Santa's sled back
+          this.onToast(j.gift ? `${T.xmasDelivered(j.gift)} (${r.done}/${r.of})  ${paid}` : `${T.deliveryOf(r.done, r.of)}  ${paid}`, 'good');
         } else this.onToast(`${T.delivered}  +${money(cash)}`, 'good');
         this.onSound(!r.over && r.done >= r.of ? 'run' : 'deliver');
         this.arrived(x, y, `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
         this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed });
+        if (j.gift) this.emit({ kind: 'gift', gift: j.gift, at: j.to.at });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")
         if (!dented && j.clock0 && j.left >= PERFECT_LEFT * j.clock0) this.skillBonus('perfect', j.special ? 2 : j.kind === 'rush' ? 1.5 : 1);
@@ -2289,6 +2341,25 @@ export class Game {
     // one mission at a time (the owner, 6 December 2026: "Only one mission a time meaning only one gps a time is
     // necessary"): on a run, only the run's packages. A home's stations, and every other station's, wait until it is over
     if (!this.run.over) for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
+    // at Christmas the tree waits on a car from the start: getting into it begins the drive home (`waitOn`)
+    if (this.waitOn && !this.run.over && this.run.done === 0) {
+      const c = this.waitOn;
+      if (c.gone || c.hp <= 0 || !this.cars.includes(c)) {
+        // that car is gone: the tree waits where it stood, in a ring as any run's package
+        this.waitOn = null;
+        for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+      } else {
+        const at = this.world.proj.toLngLat(c.x, c.y);
+        // a mark for the arrow, nothing drawn: the tree on the car is what is seen
+        if (!this.pickups.length) this.pickups.push({ at, mesh: new Group(), colour: RING.plain });
+        this.pickups[0].at = at;
+        if (this.car === c) {
+          this.waitOn = null;
+          this.take(this.pickups[0]);
+        }
+        return;
+      }
+    }
     // in a run someone sent there is one package at a time, where theirs was
     const sent = this.run.over ? null : this.set?.legs[this.run.done] ?? null;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -2512,16 +2583,18 @@ export class Game {
     }
     if (!marker) return false;
     const [clock, pay, plainSay] = this.terms(kind, metres, pace);
+    // at Christmas the load is the tree, the presents or Santa's sled, for the home (`christmas.ts`)
+    const gift = leg?.gift;
     // a package for a place of a kind is what such a place waits for (`cargo.ts`); a mission's is the mission's
     const [tx, ty] = this.local(marker);
-    const at = isSpecial ? null : placeAt(w.places ?? [], tx, ty);
+    const at = isSpecial || gift ? null : placeAt(w.places ?? [], tx, ty);
     const cargo = at ? cargoFor(at) : null;
-    const say = cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
+    const say = gift ? T.xmasOnBoard(gift, this.xmas?.where ?? '') : cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
     // a mission's package: a little more time, for a drop-off that was not chosen to suit the clock
     const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
     // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
     const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
-    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}) };
+    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}), ...(gift ? { gift } : {}) };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;
@@ -3482,8 +3555,75 @@ export class Game {
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
     this.placeMarkers();
+    this.drawTrees(dt);
     this.puff(dt);
     this.view(dt);
+  }
+
+  /**
+   * Christmas (`christmas.ts`): the load on board goes with whatever carries it, made again for each car (a sleigh
+   * fits its car), and the reindeer trot as fast as it goes; the trees brought home stand lit there, in the square
+   * loaded now.
+   */
+  private drawTrees(dt: number): void {
+    const w = this.world;
+    // a tree waiting on its car is on that car's roof; a load on board goes with whoever carries it
+    const waiting = !this.job && this.waitOn && !this.waitOn.gone ? this.waitOn : null;
+    const gift = this.job?.gift ?? (waiting ? 'tree' : null);
+    const carrier = this.job?.gift ? this.car : waiting;
+    const holder = !gift ? null : carrier ? carrier.mesh : this.me.mesh;
+    if (this.load && (this.load.gift !== gift || this.load.holder !== holder)) {
+      this.load.mesh.removeFromParent();
+      this.load = null;
+    }
+    if (gift && holder && !this.load) {
+      const mesh = carrier ? carLoad(gift, carrier) : footLoad(gift);
+      holder.add(mesh);
+      this.load = { gift, holder, mesh };
+    }
+    if (this.load?.gift === 'sled' && this.car) {
+      const speed = Math.abs(this.car.speed);
+      this.trotT += dt * (2 + speed * 0.7);
+      trot(this.load.mesh, this.trotT, speed);
+    }
+    // the trees at the homes: put up again for each square, those in it
+    if (this.treesIn !== w) {
+      for (const m of this.treeMeshes.splice(0)) this.scene.remove(m);
+      this.treesIn = w;
+      for (const at of this.trees) {
+        const [x, y] = w.proj.toLocal(at.lon, at.lat);
+        if (Math.abs(x) > w.half || Math.abs(y) > w.half) continue;
+        const m = standingTree();
+        m.position.set(x, w.groundY(x, y), -y);
+        this.scene.add(m);
+        this.treeMeshes.push(m);
+      }
+    }
+    for (const m of this.treeMeshes) m.visible = !this.hideTrees;
+    if (this.treeMeshes.length && !this.hideTrees) twinkle(this.clock);
+  }
+
+  /** the trees at homes are not shown: while a city is guessed, a tree at the player's home would give it away */
+  hideTrees = false;
+
+  /**
+   * The car a Christmas run's tree goes on (`christmasUi.ts`): the one the player is in; else, standing near them,
+   * the one they started beside, the one they drove last, or the nearest parked car. Null where none is near.
+   */
+  treeCar(): Car | null {
+    if (this.car) return this.car;
+    const [px, py] = this.pos();
+    const ok = (c: Car | null): c is Car => !!c && !c.gone && c.hp > 0 && !railsOf(c.kind) && c.kind !== 'bus' && this.cars.includes(c) && Math.hypot(c.x - px, c.y - py) < 40;
+    if (ok(this.startCar)) return this.startCar;
+    if (ok(this.mine)) return this.mine;
+    return this.cars.filter((c) => c.driver === 'none' && ok(c)).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0] ?? null;
+  }
+
+  /** The Christmas trees standing at homes now (`christmas.ts`): drawn where they are in the square loaded. */
+  setTrees(trees: LngLat[]): void {
+    this.trees = trees.map((t) => ({ lat: t.lat, lon: t.lon }));
+    // put up again at the next frame
+    this.treesIn = null;
   }
 
   /** What can be heard around the player, for the sounds. */
@@ -3780,7 +3920,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.gift ? T.giftName[this.job.gift] : this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,

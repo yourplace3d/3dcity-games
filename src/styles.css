@@ -272,6 +272,8 @@ body.touch #minimap { left: calc(12px + env(safe-area-inset-left)); bottom: auto
 body.touch #coach { left: calc(12px + env(safe-area-inset-left)); transform: none; width: min(460px, calc(100vw - 150px)); }
 body.touch #coach p { font-size: 14px; }
 #challenge { margin: 12px 0 10px; }
+#btn-xmas-wish { display: block; width: 100%; margin: 12px 0 4px; }
+#btn-xmas-wish[hidden] { display: none; }
 #btn-challenge { display: block; width: 100%; padding: 14px 16px; font-size: 18px; font-weight: 800; }
 #challenge-link { display: block; width: 100%; margin-top: 8px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: #181b20; color: var(--ink); font: inherit; font-size: 13px; }
 #challenge-link[hidden] { display: none; }
@@ -514,6 +516,8 @@ body.touch .toast.tap { pointer-events: none; text-decoration: none; }
 #maker #maker-link { font-size: 13px; }
 #maker-done[hidden] { display: none; }
 #maker-form[data-kind='bday'] .for-party, #maker-form[data-kind='party'] .for-bday { display: none; }
+/* a Christmas wish (8 December): its own words, the name field of the birthday's, no party's */
+#maker-form:not([data-kind='xmas']) .for-xmas:not(.for-bday), #maker-form[data-kind='xmas'] .for-bday:not(.for-xmas), #maker-form[data-kind='xmas'] .for-party { display: none; }
 #maker-status.error { color: #ff8a80; }
 #maker a.button { display: inline-flex; align-items: center; text-decoration: none; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: #30353e; color: var(--ink); font-weight: 600; }
 /* Happy Birthday on the car radio (a birthday invitation): its bar where the radio's is, the radio's own hidden */

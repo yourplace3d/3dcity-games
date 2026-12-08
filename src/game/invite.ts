@@ -28,9 +28,13 @@ const PLAN_MAX = 80;
 const BRING_MAX = 30;
 
 export interface Invite {
-  /** a birthday (start at the party, fetch the pizza) or a party (come from further off, bring drinks) */
-  kind: 'bday' | 'party';
-  /** whose birthday it is ('' for none given; always '' for a party) */
+  /**
+   * a birthday (start at the party, fetch the pizza), a party (come from further off, bring drinks), or a
+   * Christmas wish (the owner, 8 December: "On the end of the run the player gets a send merry Christmas to... as
+   * an invite link"): start beside a car with a tree on its roof and bring it home (`christmasUi.ts`)
+   */
+  kind: 'bday' | 'party' | 'xmas';
+  /** whose birthday it is, or whom the Christmas wish is for ('' for none given; always '' for a party) */
   name: string;
   /** who invites ('' for none given) */
   from: string;
@@ -38,6 +42,8 @@ export interface Invite {
   plan: string;
   /** what this guest brings, picked up on the way ("Kartoffelsalat"); '' for drinks and snacks, as the place has */
   bring?: string;
+  /** a Christmas wish: the place in the link is the friend's own address, and the tree goes home there */
+  home?: boolean;
 }
 
 const clean = (s: string | null, max = NAME_MAX) => Array.from((s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim();
@@ -45,6 +51,7 @@ const clean = (s: string | null, max = NAME_MAX) => Array.from((s ?? '').replace
 /** The invitation in a link's query, or null when there is none. */
 export function readInvite(q: URLSearchParams): Invite | null {
   if (q.has('bday')) return { kind: 'bday', name: clean(q.get('bday')), from: clean(q.get('from')), plan: '' };
+  if (q.has('xmas')) return { kind: 'xmas', name: clean(q.get('xmas')), from: clean(q.get('from')), plan: '', ...(q.has('home') ? { home: true } : {}) };
   if (q.has('party')) {
     const bring = clean(q.get('bring'), BRING_MAX);
     return { kind: 'party', name: '', from: clean(q.get('from')), plan: clean(q.get('party'), PLAN_MAX), ...(bring ? { bring } : {}) };
@@ -53,15 +60,16 @@ export function readInvite(q: URLSearchParams): Invite | null {
 }
 
 /**
- * Which card that makes a link the address asks for, if any: `?wish=birthday` (or `?wish` alone) the birthday
+ * Which card that makes a link the address asks for, if any: `?wish=christmas` the Christmas wish's (8 December),
+ * `?wish=birthday` (or `?wish` alone) the birthday
  * wish's (the owner, 3 December: the one who opens it is the birthday person, fetching the pizza for their own
  * party), `?invite=party` the party invitation's. `?invite=birthday` and `?invite` alone still open the birthday's. The links given out are these English ones (the owner, 30 November); the
  * German `?einladen=party`, `?einladen=geburtstag` and `?einladen` still work the same. Two cards of their own,
  * each reached only by its own link: the game shows no button for either.
  */
-export function wantsMaker(q: URLSearchParams): 'bday' | 'party' | null {
-  // a wish: only the birthday one so far, whatever follows `wish=`
-  if (q.has('wish')) return 'bday';
+export function wantsMaker(q: URLSearchParams): 'bday' | 'party' | 'xmas' | null {
+  // a wish: a Christmas one with `wish=christmas` (or `weihnachten`), else the birthday one, whatever follows `wish=`
+  if (q.has('wish')) return /^(christmas|xmas|weihnachten)$/i.test((q.get('wish') ?? '').trim()) ? 'xmas' : 'bday';
   const v = q.get('einladen') ?? q.get('invite');
   if (v === null) return null;
   return v.trim().toLowerCase() === 'party' ? 'party' : 'bday';
@@ -71,8 +79,9 @@ export function wantsMaker(q: URLSearchParams): 'bday' | 'party' | null {
 export function inviteLink(base: string, inv: Invite, at: { lat: number; lon: number }): string {
   const q = new URLSearchParams();
   if (inv.kind === 'party') q.set('party', clean(inv.plan, PLAN_MAX));
-  else q.set('bday', clean(inv.name));
+  else q.set(inv.kind === 'xmas' ? 'xmas' : 'bday', clean(inv.name));
   if (clean(inv.from)) q.set('from', clean(inv.from));
+  if (inv.kind === 'xmas' && inv.home) q.set('home', '1');
   if (inv.kind === 'party' && clean(inv.bring ?? '', BRING_MAX)) q.set('bring', clean(inv.bring ?? '', BRING_MAX));
   return `${base}?${q.toString()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`;
 }
@@ -100,3 +109,17 @@ export const HAPPY_BIRTHDAY_CHORDS: Array<[number, number]> = [
 
 /** How many beats the tune lasts. */
 export const HAPPY_BIRTHDAY_BEATS = HAPPY_BIRTHDAY.reduce((n, [, b]) => n + b, 0);
+
+/**
+ * A tune for the car radio (`Sound.song`): its notes (semitones from the key's C, and beats), the chord under each
+ * bar (its root's semitones from C, from the beat it starts at), how many beats it lasts, and the beats to a bar
+ * (3, as Happy Birthday's, unless it says otherwise).
+ */
+export interface Tune {
+  notes: ReadonlyArray<readonly [number, number]>;
+  chords: ReadonlyArray<readonly [number, number]>;
+  beats: number;
+  meter?: number;
+}
+
+export const HAPPY_BIRTHDAY_TUNE: Tune = { notes: HAPPY_BIRTHDAY, chords: HAPPY_BIRTHDAY_CHORDS, beats: HAPPY_BIRTHDAY_BEATS };

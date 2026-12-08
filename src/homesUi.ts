@@ -479,6 +479,15 @@ export class HomesUi {
     return !!this.lotOf(home);
   }
 
+  /**
+   * The player's homes in a square, with their buildings (for Christmas, `christmasUi.ts`): worked out for the
+   * square asked about, as a run can begin before this has looked at a square just loaded.
+   */
+  ownIn(world: World): Array<{ home: Home; lot: Lot }> {
+    const found = world === this.world ? this.owned : homesIn(this.homes, world.lots, (lon, lat) => world.proj.toLocal(lon, lat));
+    return [...found].map(([lot, home]) => ({ home, lot }));
+  }
+
   /** Where a home stands in the square being played, for the big map; null when it is not in it. */
   spotOf(home: Home): { x: number; y: number } | null {
     const lot = this.lotOf(home);

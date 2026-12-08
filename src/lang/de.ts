@@ -269,6 +269,46 @@ export const de: Texts = {
   runShare: (place, score, time, legs) => `Schlag meine Runde in ${place}: ${score} in ${time}, ${deliveries(legs)}.`,
   runTheirs: (legs) => `Wer ihn öffnet, fährt deine ${deliveries(legs)}.`,
   newRunToast: (n) => `Neue Runde: ${deliveries(n)}`,
+
+  // ---------------------------------------------------------------- Weihnachten (christmas.ts, christmasUi.ts)
+  giftName: { tree: 'Weihnachtsbaum', gifts: 'Geschenke', sled: 'Schlitten' },
+  xmasOnBoard: (gift, where) => {
+    const to = where ? `zu ${where}` : 'zum gelben Ring';
+    return gift === 'tree'
+      ? `Der Baum ist auf dem Dach: Bring ihn ${to}`
+      : gift === 'gifts'
+        ? `Die Geschenke sind an Bord, das größte auf dem Dach: Bring sie ${to}`
+        : `Der Schlitten des Weihnachtsmanns, gefunden! Dein Auto sitzt jetzt darin: Fahr ihn ${to}`;
+  },
+  xmasDelivered: (gift) => (gift === 'tree' ? 'Der Baum steht und leuchtet bis zum 6. Januar' : gift === 'gifts' ? 'Die Geschenke liegen unterm Baum' : 'Der Schlitten ist da, gerade noch rechtzeitig'),
+  xmasMine: (kind, street, c = 'dat') => `${POSS[kind][c]}${on(street)}`,
+  xmasFamily: (street, c = 'dat') => {
+    const a = c === 'nom' || c === 'acc' ? 'eine Familie' : 'einer Familie';
+    return street ? `${a}${on(street)}` : `${a} um die Ecke`;
+  },
+  xmasArrive: (where, onCar = false) => (onCar ? `Weihnachten: Der Baum ist auf deinem Auto. Bring ihn zu ${where}` : `Weihnachten: der Baum, die Geschenke und der verschwundene Schlitten des Weihnachtsmanns, alles zu ${where}`),
+  xmasRunToast: (where, onCar = false) => (onCar ? `Weihnachtsfahrt: Der Baum ist auf deinem Auto. Bring ihn zu ${where}` : `Weihnachtsfahrt: Baum, Geschenke und der Schlitten des Weihnachtsmanns zu ${where}`),
+  xmasYours: (c = 'dat') => (c === 'nom' || c === 'acc' ? 'dein Zuhause' : 'dir nach Hause'),
+  tourXmasGetInKeys: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Drück <kbd>E</kbd> zum Einsteigen.',
+  tourXmasGetInTouch: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Tipp auf <b>Einsteigen</b>.',
+  xmasGetInKeys: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Drück E zum Einsteigen',
+  xmasGetInTouch: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Tipp auf Einsteigen',
+  xmasInviteArrive: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} schickt dir einen Baum` : 'Ein Baum für dich'}: Er ist auf dem Auto neben dir`,
+  xmasSend: 'Frohe Weihnachten schicken an …',
+  christmasWish: 'Weihnachtsgruß',
+  makerTitleXmas: 'Frohe Weihnachten',
+  makerIntroXmas: 'Schick jemandem einen Weihnachtsbaum. Wer den Link öffnet, findet ihn auf dem Auto neben sich und bringt ihn nach Hause, danach die Geschenke und den verschwundenen Schlitten des Weihnachtsmanns. Mit Adresse ist es das eigene Zuhause; ohne startet man dort, wo du bist.',
+  makerXmasName: 'Für wen?',
+  makerAddressXmas: 'Adresse (freiwillig)',
+  makerHere: 'Ohne Adresse: Es geht dort los, wo du bist.',
+  makerShareTextXmas: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}!${from ? ` Von ${from}:` : ''} Ein Weihnachtsbaum wartet auf deinem Auto. Bring ihn nach Hause:`,
+  xmasComplete: 'Frohe Weihnachten!',
+  carolName: '♪ O Tannenbaum',
+  sleighSong: '♪ Jingle Bells',
+  tourXmasDriveKeys: 'Fahr mit denselben Tasten, <kbd>Leertaste</kbd> ist die Handbremse. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
+  tourXmasDriveTouch: 'Zieh zum Lenken und Fahren, halt das rote <b>Bremse</b>-Pedal zum Anhalten. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
+  tourXmasDeliverKeys: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und der Schlitten. <kbd>G</kbd> zeichnet den Weg auf die Straße.',
+  tourXmasDeliverTouch: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und der Schlitten. Tipp auf die kleine Karte für eine große.',
   hudRun: (n, of, score) => `Runde ${n}/${of} · ${score}`,
   hudToBeat: (score) => `Vorgabe: ${score}`,
   getOut: 'Aussteigen',

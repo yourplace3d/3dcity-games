@@ -8,6 +8,7 @@ import type { KeptKind } from '../game/garage';
 import type { PlaceKind } from '../game/cargo';
 import type { SpecialId } from '../game/specials';
 import type { TrophyId } from '../trophies';
+import type { Gift } from '../game/christmas';
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five'];
 /** a car a garage keeps, in words: a kind of car, or a special car (`game/specials.ts`) */
@@ -241,6 +242,53 @@ export const en = {
   runShare: (place: string, score: string, time: string, legs: number) => `Beat my run in ${place}: ${score} in ${time}, ${deliveries(legs)}.`,
   runTheirs: (legs: number) => `Whoever opens it plays your ${deliveries(legs)}.`,
   newRunToast: (n: number) => `New run: ${deliveries(n)}`,
+
+  // ---------------------------------------------------------------- Christmas (christmas.ts, christmasUi.ts)
+  /** what each load is, for the job's line */
+  giftName: { tree: 'Christmas tree', gifts: 'Presents', sled: 'Santa’s sled' } as Record<Gift, string>,
+  /** on board, and where it goes: "your flat on Lindenstraße", "a family on Lindenstraße"; '' for a friend's run */
+  xmasOnBoard: (gift: Gift, where: string) => {
+    const to = where || 'the yellow ring';
+    return gift === 'tree'
+      ? `The tree is on the roof: bring it to ${to}`
+      : gift === 'gifts'
+        ? `The presents are on board, the biggest on the roof: bring them to ${to}`
+        : `Santa’s sled, found! Your car is in it now: drive it to ${to}`;
+  },
+  /** brought: what has happened at the home */
+  xmasDelivered: (gift: Gift) => (gift === 'tree' ? 'The tree is up, lit until 6 January' : gift === 'gifts' ? 'The presents are under the tree' : 'Santa’s sled is home, just in time'),
+  /** whose home it all goes to, as it stands after "to" (the dative, in languages that have one) */
+  xmasMine: (kind: Kind, street: string, _c: Case = 'dat') => `your ${kind}${on(street)}`,
+  xmasFamily: (street: string, _c: Case = 'dat') => (street ? `a family${on(street)}` : 'a family round the corner'),
+  /** the line under the place's name; `onCar`: the tree is on the car from the start */
+  xmasArrive: (where: string, onCar = false) => (onCar ? `Christmas: the tree is on your car. Bring it to ${where}` : `Christmas: the tree, the presents and Santa’s missing sled, all to ${where}`),
+  xmasRunToast: (where: string, onCar = false) => (onCar ? `Christmas run: the tree is on your car. Bring it to ${where}` : `Christmas run: the tree, the presents and Santa’s missing sled to ${where}`),
+  /** where a Christmas wish's run goes, when it came with the friend's own address */
+  xmasYours: (_c: Case = 'dat') => 'your home',
+  /** the car the tree waits on, said as play begins: in the tour's card, and as a line instead of "Walk to a car and press E" */
+  tourXmasGetInKeys: 'The car beside you has a Christmas tree on its roof: press <kbd>E</kbd> to get in.',
+  tourXmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap <b>Get in</b>.',
+  xmasGetInKeys: 'The car beside you has a Christmas tree on its roof: press E to get in',
+  xmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap Get in',
+  /** a Christmas wish from a link: the line under the place's name */
+  xmasInviteArrive: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}! ${from ? `${from} sent you a tree` : 'A tree for you'}: it’s on the car beside you`,
+  /** on the result of a Christmas run */
+  xmasSend: 'Send Merry Christmas to…',
+  christmasWish: 'Christmas wish',
+  makerTitleXmas: 'Merry Christmas',
+  makerIntroXmas: 'Send a friend a Christmas tree. Whoever opens the link finds it on the car beside them and brings it home, then the presents and Santa’s missing sled. With their address, it’s their own home; without one, they start where you are.',
+  makerXmasName: 'Who is it for?',
+  makerAddressXmas: 'Their address (optional)',
+  makerHere: 'No address: they start where you are.',
+  makerShareTextXmas: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}!${from ? ` From ${from}:` : ''} a Christmas tree is waiting on your car. Bring it home:`,
+  xmasComplete: 'Merry Christmas!',
+  carolName: '♪ O Christmas Tree',
+  /** on the car radio while the car is in Santa's sleigh */
+  sleighSong: '♪ Jingle Bells',
+  tourXmasDriveKeys: 'Drive with the same keys, <kbd>Space</kbd> is the handbrake. Follow the arrow to the <b class="c">turquoise ring</b> and drive through it to pick up the Christmas tree.',
+  tourXmasDriveTouch: 'Drag to steer and drive, hold the red <b>Brake</b> pedal to stop. Follow the arrow to the <b class="c">turquoise ring</b> and drive through it to pick up the Christmas tree.',
+  tourXmasDeliverKeys: 'The tree is on the roof. Bring it to the <b class="y">yellow ring</b> before the clock at the top runs out; the presents and Santa’s sled come next. <kbd>G</kbd> draws the way on the road.',
+  tourXmasDeliverTouch: 'The tree is on the roof. Bring it to the <b class="y">yellow ring</b> before the clock at the top runs out; the presents and Santa’s sled come next. Tap the little map for a big one.',
   hudRun: (n: number, of: number, score: string) => `Run ${n}/${of} · ${score}`,
   hudToBeat: (score: string) => `to beat ${score}`,
   getOut: 'Get out',

@@ -27,17 +27,17 @@ are in `README.md` ("Christmas", "Snow at Christmas") in `yourplace3d/3dcity-gam
   roof: "Merry Christmas, Anna! Adam sent you a tree: it's on the car beside you". `?wish=christmas` opens the
   card straight away.
 
-## Coming: snow (built on branch `claude/christmas-snow`, live when the owner says)
+## Snow (live from 8 December, evening, #105)
 
 At Christmas, north of 35° (all of Europe, New York, Seoul, Tokyo; not Los Angeles, Rio or Sydney): flakes falling
 over the picture, bigger and faster near the camera as the car drives; snow on the roofs and on the trees' crowns;
 fields, parks, lawns and woods white. The streets stay as they are. In a leaned-back view the flakes fall down the
-picture. Ask the owner whether it is live before filming it.
+picture.
 
 ## Filming it
 
 - **Any day:** `?try=christmas` turns the Christmas runs on (after 26 December too), `?try=nochristmas` off.
-  `?try=snow` makes it snow anywhere on any day (once the snow is live), `?try=nosnow` never. Several at once with
+  `?try=snow` makes it snow anywhere on any day, `?try=nosnow` never. Several at once with
   commas: `?try=christmas,nosnow`.
 - **A trailer script that expects a plain run of three:** in December the first run of every visit is the
   Christmas run. Add `?try=nochristmas` to keep a scene as it was.

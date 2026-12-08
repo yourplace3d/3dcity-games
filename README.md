@@ -57,7 +57,7 @@ the streets, buildings, water and hills come from the same map squares as
   roofs (85 %, so a roof keeps a hint of its colour) and a cap on the trees' crowns, some on a fir's sides; fields,
   parks, lawns and woods are painted white (`SNOW_PALETTE`). The streets and the ground keep their colours, so they
   stand out as before. Not while a city is guessed (snow would tell it lies in the north). `?try=snow` makes it
-  snow on any day and anywhere, `?try=nosnow` never.
+  snow on any day and anywhere, `?try=nosnow` never. Live from 8 December 2026 (#105).
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to

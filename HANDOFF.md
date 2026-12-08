@@ -4,7 +4,7 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Christmas live; snow; the Christmas wishes counted (8 December 2026, evening)
+## Christmas and snow live; the Christmas wishes counted (8 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E. The owner: "The count is not that important i can add that whenever you
 give it for me to paste. Important part is to get it live and running. Then send me a handoff for the video
@@ -15,7 +15,7 @@ session. Maybe add some snow?"
   in a headless browser as a new player in Nuremberg, with the play counts answered "offline": "Christmas: the
   tree is on your car. Bring it to a family on Jakobstraße", the tree on the start car, the three legs, no page
   errors.
-- **Snow, #105, not live:** README, "Snow at Christmas". `src/game/snow.ts` (when and where, the falling flakes),
+- **Snow, #105, live:** README, "Snow at Christmas". `src/game/snow.ts` (when and where, the falling flakes),
   `src/scene/snowCover.ts` (snow on what faces the sky: the roofs through `patchBuildingMaterial`, the trees'
   crowns and firs through `snowOn`), `SNOW_PALETTE` in `src/scene/overlay.ts` (the ground's white, painted per
   square in `World.load`), `snowState.hidden` set in `main.ts` while a city is guessed. Looked at in Nuremberg's
@@ -23,9 +23,10 @@ session. Maybe add some snow?"
   Berlin's Kulturforum (shown to the owner in the chat). Built first on a branch alone, as no pull request is
   opened unasked; the owner then asked "Show me the preview": #105, preview at
   https://yourplace3d.github.io/3dcity-games/preview/pr-105/ (played once there: Christmas, snow lying and falling,
-  no page errors). Asked of the owner: live?
+  no page errors). The owner: "Great put it live": squash-merged into `main` and deployed with "Deploy the game"
+  right after, once its checks were green (the run is in the Actions tab).
 - **The Christmas wishes counted:** the game sends `invite` `xmas-made` (the card's link made), `xmas-opened` (a
-  wish's link opened, its run begun) and `xmas-done` (that run finished) once #105 is live. The server drops them until
+  wish's link opened, its run begun) and `xmas-done` (that run finished) from #105 on. The server drops them until
   the owner pastes `docs/supabase/play_counts_xmas.sql`, which was given to them in the chat. It first checks the
   live `count_play` is play_counts_firsthome.sql's (md5 of its body), else stops with nothing changed (as it would
   if #83's play_counts_cars.sql went in first). A visit by a wish's link (`?xmas=`) is counted as before, not as

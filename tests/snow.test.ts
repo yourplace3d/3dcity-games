@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ShaderMaterial } from 'three';
+import { MeshStandardMaterial, type ShaderMaterial } from 'three';
 import { snowAt, snowFade, Snowfall, snowing, snowState, SNOW_LAT, SNOW_LYING } from '../src/game/snow';
 import { PALETTE, SNOW_PALETTE } from '../src/scene/overlay';
-import { SNOW_COVER, snowFragment, snowVertex } from '../src/scene/snowCover';
+import { SNOW_COVER, snowFragment, snowKey, snowOn, snowVertex } from '../src/scene/snowCover';
 
 const DEC_8 = new Date(2026, 11, 8, 12);
 const DEC_27 = new Date(2026, 11, 27, 12);
@@ -67,6 +67,21 @@ describe('snow lying', () => {
     expect(SNOW_LYING).toBeGreaterThan(0.5);
     expect(SNOW_LYING).toBeLessThan(1);
   });
+
+  it('a material of its own keeps its own line: the round crowns and the firs are not built as one program', () => {
+    // as `trees.ts` makes them: alike in all but the snow's line. three.js builds one program for one key, so the
+    // same key gave the firs the crowns' line (no snow on their sides; 8 December 2026)
+    const crowns = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+    const firs = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+    snowOn(crowns, true, 0.3, 0.9);
+    snowOn(firs, true, 0, 0.35);
+    expect(crowns.customProgramCacheKey()).not.toBe(firs.customProgramCacheKey());
+    // and the same snow is the same program
+    const more = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+    snowOn(more, true, 0, 0.35);
+    expect(more.customProgramCacheKey()).toBe(firs.customProgramCacheKey());
+    expect(snowKey(false)).toBe('snow-one-0.45-0.80');
+  });
 });
 
 describe('the snowfall', () => {
@@ -105,6 +120,18 @@ describe('the snowfall', () => {
     const [x1, y1] = drift(s);
     expect(Math.abs(x1 - x0)).toBeLessThan(0.01);
     expect(Math.abs(y1 - y0)).toBeLessThan(0.01);
+  });
+
+  it('a flake is as big on the page on a screen of two pixels to each as of one: its least and most follow', () => {
+    const u = (s: Snowfall) => (s.points.material as ShaderMaterial).uniforms;
+    const s = new Snowfall(true);
+    s.frame(1 / 60, true, shot(0, 0), 42, 1.6, 800, 2);
+    expect(u(s).uRatio.value).toBe(2);
+    expect(u(s).uPx.value).toBe(800);
+    expect((s.points.material as ShaderMaterial).vertexShader).toContain('clamp(uSize / f * uPx, 1.6 * uRatio, 18.0 * uRatio)');
+    // as before where the picture has one pixel to each of the page's
+    s.frame(1 / 60, true, shot(0, 0), 42, 1.6, 400);
+    expect(u(s).uRatio.value).toBe(1);
   });
 
   it('keeps its drift within the box the flakes wrap in, however long it snows', () => {

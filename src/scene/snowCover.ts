@@ -27,6 +27,10 @@ export function snowVertex(instanced: boolean): string {
 }`;
 }
 
+/** a roof's snow: none below this much of its normal's height, all from `SNOW_HI` (`snowFragment`) */
+const SNOW_LO = 0.45;
+const SNOW_HI = 0.8;
+
 /** for the fragment shader's head */
 export const SNOW_FRAGMENT_HEAD = 'uniform float uSnow;\nuniform vec3 uSnowWhite;\nvarying float vSnowUp;';
 
@@ -34,8 +38,16 @@ export const SNOW_FRAGMENT_HEAD = 'uniform float uSnow;\nuniform vec3 uSnowWhite
  * White over the colour where the surface faces the sky, from `lo` (none) to `hi` (all) of its normal's height:
  * all of a flat roof, most of a pitched one, none of a wall.
  */
-export function snowFragment(lo = 0.45, hi = 0.8): string {
+export function snowFragment(lo = SNOW_LO, hi = SNOW_HI): string {
   return `diffuseColor.rgb = mix(diffuseColor.rgb, uSnowWhite, uSnow * smoothstep(${lo.toFixed(2)}, ${hi.toFixed(2)}, vSnowUp));`;
+}
+
+/**
+ * What sets one material's snow apart in its shader (`snowOn`), for its program's key: a mesh of many or not, and
+ * the line from `lo` to `hi` (`snowFragment`'s, as written in the shader).
+ */
+export function snowKey(instanced: boolean, lo?: number, hi?: number): string {
+  return `snow-${instanced ? 'many' : 'one'}-${(lo ?? SNOW_LO).toFixed(2)}-${(hi ?? SNOW_HI).toFixed(2)}`;
 }
 
 /** the uniforms a patched shader takes */
@@ -50,7 +62,9 @@ export function snowUniforms(): { uSnow: IUniform<number>; uSnowWhite: IUniform<
 export function snowOn(mat: MeshStandardMaterial, instanced: boolean, lo?: number, hi?: number): void {
   const before = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => `${key()}|snow`;
+  // the key names the snow's line: two materials whose shaders differ only in it (the round crowns' and the firs')
+  // would otherwise share the program built first, and one of them lie under the other's snow
+  mat.customProgramCacheKey = () => `${key()}|${snowKey(instanced, lo, hi)}`;
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     Object.assign(shader.uniforms, snowUniforms());

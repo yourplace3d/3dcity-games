@@ -72,6 +72,7 @@ uniform float uSize;
 uniform float uPx;
 uniform float uBox;
 uniform float uFade;
+uniform float uRatio;
 attribute float aOwn;
 varying float vAlpha;
 
@@ -89,7 +90,9 @@ void main() {
   vec2 right = vec2(sin(uYaw), -cos(uYaw));
   vec2 s = vec2(dot(g, right), dot(g, up)) / f;
   gl_Position = vec4(s.x / uAspect, s.y, 0.0, 1.0);
-  gl_PointSize = clamp(uSize / f * uPx, 1.6, 18.0);
+  // from 1.6 to 18 of the page's pixels, as on a screen of one pixel to each (the test browser's): in the drawing's
+  // own pixels a screen of two to each showed the near flakes half as big, and the picture's pixels change in play
+  gl_PointSize = clamp(uSize / f * uPx, 1.6 * uRatio, 18.0 * uRatio);
   // in as it comes down from near the camera, out as it lands; the near ones see-through, as they are blurred
   vAlpha = uFade * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.88, 1.0, t)) * mix(0.5, 0.95, f);
 }`;
@@ -145,6 +148,7 @@ export class Snowfall {
         uPx: { value: 400 },
         uBox: { value: 2 },
         uFade: { value: 1 },
+        uRatio: { value: 1 },
       },
       transparent: true,
       depthTest: false,
@@ -158,9 +162,10 @@ export class Snowfall {
 
   /**
    * A frame: `on`, whether it snows; `shot`, the view; `fovY`, the camera's view from top to bottom (°); `aspect`,
-   * its width over its height; `pxHalf`, the pixels of half the picture's height.
+   * its width over its height; `pxHalf`, the pixels of half the picture's height; `ratio`, the picture's pixels to
+   * each of the page's (the renderer's pixel ratio, which the game lowers on a slow device).
    */
-  frame(dt: number, on: boolean, shot: SnowShot, fovY: number, aspect: number, pxHalf: number): void {
+  frame(dt: number, on: boolean, shot: SnowShot, fovY: number, aspect: number, pxHalf: number, ratio = 1): void {
     // from high up (arriving, 1,100 m) the flakes would be specks: they come in as the camera comes down
     const fade = snowFade(shot.h);
     this.points.visible = on && fade > 0;
@@ -186,6 +191,7 @@ export class Snowfall {
     u.uPx.value = pxHalf;
     u.uBox.value = box;
     u.uFade.value = fade;
+    u.uRatio.value = ratio;
   }
 }
 

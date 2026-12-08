@@ -386,8 +386,6 @@ function setScreen(screen: 'start' | 'play'): void {
 async function go(at: LngLat, name?: string, sent: Challenge | null = null, here = false): Promise<void> {
   if (busy) return;
   busy = true;
-  // a city to guess is painted with no snow on its ground (`snow.ts`)
-  snowState.hidden = !!secret;
   // a friend's party from the link is for its own place only: going anywhere else drops it, and the link
   if (linkParty && (Math.abs(at.lat - linkParty.home.lat) > 1e-6 || Math.abs(at.lon - linkParty.home.lon) > 1e-6)) {
     linkParty = null;
@@ -402,6 +400,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   if (linkInvite) linkInvite.at = at;
   inviteShown = linkInvite?.inv ?? null;
   if (!dropping) endGuess();
+  // a city to guess is painted with no snow on its ground (`snow.ts`); one played after a round left unguessed is
+  // not (set before the round was ended, it painted Nuremberg green after an unguessed Berlin)
+  snowState.hidden = !!secret;
   playingAt(at);
   status.className = 'status';
   status.textContent = '';

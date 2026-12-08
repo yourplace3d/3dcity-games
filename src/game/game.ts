@@ -3756,11 +3756,18 @@ export class Game {
     if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
     const on = snowing(this.snowWhere[1]);
     SNOW_COVER.value = on ? SNOW_LYING : 0;
+    // the ground's white is painted with the square (`World.load`): painted again when the snow comes or goes while
+    // it is played, as the roofs' does (a city guessed, its name out; midnight at the end of 26 December)
+    const ground = w.model.overlay;
+    if (ground.snow !== on) {
+      ground.snow = on;
+      w.model.repaint();
+    }
     if (on && !this.snowfall) {
       this.snowfall = new Snowfall(this.small);
       this.scene.add(this.snowfall.points);
     }
-    this.snowfall?.frame(dt, on && this.render, s, FOV, this.camera.aspect, this.canvas.height / 2);
+    this.snowfall?.frame(dt, on && this.render, s, FOV, this.camera.aspect, this.canvas.height / 2, this.ratio);
   }
 
   /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */

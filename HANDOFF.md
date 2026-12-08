@@ -4,6 +4,60 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: what brings players back" (8 December 2026, night)
+
+Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E. Since its handoff of the morning (further
+down, "Handoff from the session…", 8 December), the owner said yes to Christmas, and the session built it and put
+it live with snow and a Christmas trophy. The two entries below this one have the details; this one says where
+everything stands.
+
+**Where things stand (8 December, about 21:00 UTC)**
+
+- **Live:** Christmas (#104, "Deploy the game" run 125, 18:41 UTC); snow, the Christmas wishes' counting on the
+  game's side and the tree off the lane (#105, run 126, 20:27 UTC). #106, the Christmas trophy and the wish card
+  from the game's address, is merged and deployed right after its checks, on the owner's "put it live"; this note
+  comes in with it.
+- **The season runs by itself:** the Christmas runs and the snow stop after 26 December (`christmasOn`, the
+  player's own clock); the trees brought home stand until 6 January; next December it all comes back by the date.
+  The Christmas trophy is earned once, not each year.
+- **The morning handoff's questions:** 1 (Christmas) is answered and built. 2 to 5 (a reminder for Safari players,
+  the garage's three questions, the branches, the landmark names) have had no word.
+
+**Open, most useful first**
+
+1. **The owner pastes `docs/supabase/play_counts_xmas.sql`** ("whenever you give it for me to paste"; the link
+   was given): the Christmas wishes counted as invitations (`xmas-made`, `xmas-opened`, `xmas-done`), which the
+   game sends since #105. It checks the live `count_play` first and changes nothing if another change came first;
+   #83's `play_counts_cars.sql` rewrites the same function, so whichever goes second takes the other's words.
+2. **New Year's Eve, 27 to 31 December** (piece 3 of the plan of 8 December): fireworks, drinks and party food;
+   not built, not asked for yet. Its trophy would be a line in the "Seasons" group (`src/trophies.ts`).
+3. **Asked in #104, not answered:** O Tannenbaum plays while the tree and the presents are on board, Jingle Bells
+   in the sleigh: too much music? It could play with the tree and the sleigh only.
+4. **Section 13's proposals** (`docs/plan-returning-players.md`): none decided. For #98's session: its first
+   errand comes after 240 s of play, not 120 (`lastS` starts at 0).
+5. **Not tried on a phone:** the snow and the Christmas loads were looked at in the test browser only (software
+   drawing; a frame takes 400 to 470 ms there, with snow and without).
+6. **Small:** `tools/trophies-test.mjs` still counts 30 trophies (32 now), so it fails at its first count. Where no
+   family within 1.1 km by road has room for the presents and the sled, the tree's way can be as long as a plain
+   run's (up to 2.4 km; 1,698 m seen in Nuremberg's centre).
+
+**Sent to other sessions** (so they are not sent twice)
+
+- To "3da Paris Tokyo Vienna videos" (session_01SDAhzKLoSg65PA6CLdRUJn), 20:41 UTC, on the owner's word: the
+  video handoff (`docs/handoff-video-christmas.md`; also the owner's doc "Handoff for the video session"), with
+  snow live, the trophy and the wish card's fix.
+
+**What cost time, so it need not again**
+
+- The browser tests run the game from the Vite dev server, which reloads the page when a source file changes on
+  disk: an edit, a `git rebase` or a branch switch during a run failed two of them ("game is not defined", a line
+  never seen). Leave the working tree alone while a `tools/*-test.mjs` runs.
+- A line of the game is on screen for 3.3 s of the clock, and while the next part of town loads the test browser
+  may draw no frame for longer: `tools/christmas-test.mjs` keeps each line as it appears (`window.__lines`).
+- `job.metres` is the way left as the crow flies once a frame has run; a job's pay is set as it is taken, by road.
+- No pull request is opened unasked: the owner says "show me the preview" or "put it live". A force-push is
+  refused here: mend with a follow-up commit.
+
 ## Christmas and snow live; the Christmas wishes counted (8 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E. The owner: "The count is not that important i can add that whenever you

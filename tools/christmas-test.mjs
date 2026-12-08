@@ -29,6 +29,14 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     // Never write test saves to the live service.
     await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
+    // Every line the game shows, kept as it appears: a line is on screen for 3.3 s of the clock, and while the next
+    // part of town loads this browser may draw no frame for longer, so a line looked for on screen alone was missed.
+    await page.addInitScript(() => {
+      window.__lines = [];
+      new MutationObserver((changes) => {
+        for (const c of changes) for (const n of c.addedNodes) if (n.nodeType === 1 && n.parentElement?.id === 'toasts') window.__lines.push(n.textContent);
+      }).observe(document, { childList: true, subtree: true });
+    });
     return page;
   }
   const shot = async (page, name) => {
@@ -36,9 +44,16 @@ try {
     await page.screenshot({ path: `${SHOTS}/${name}.png` });
     console.log(`  ${name}`);
   };
-  /** a line from the game with `part` in it, on screen now or soon; its text */
+  /** a line from the game with `part` in it, shown since it was last looked for (once each), or soon; its text */
   const line = async (page, part) => {
-    const h = await page.waitForFunction((p) => [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent).find((t) => t.includes(p)), part, { timeout: 60000 });
+    const h = await page.waitForFunction(
+      (p) => {
+        const i = window.__lines.findIndex((t) => t.includes(p));
+        return i < 0 ? null : window.__lines.splice(i, 1)[0];
+      },
+      part,
+      { timeout: 60000 },
+    );
     return h.jsonValue();
   };
   const playing = (page) => page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });

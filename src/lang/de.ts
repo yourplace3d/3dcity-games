@@ -269,6 +269,27 @@ export const de: Texts = {
   runShare: (place, score, time, legs) => `Schlag meine Runde in ${place}: ${score} in ${time}, ${deliveries(legs)}.`,
   runTheirs: (legs) => `Wer ihn öffnet, fährt deine ${deliveries(legs)}.`,
   newRunToast: (n) => `Neue Runde: ${deliveries(n)}`,
+
+  // ---------------------------------------------------------------- Weihnachten (christmas.ts, christmasUi.ts)
+  giftName: { tree: 'Weihnachtsbaum', gifts: 'Geschenke', food: 'Gans' },
+  xmasOnBoard: (gift, where) => {
+    const to = where ? `zu ${where}` : 'zum gelben Ring';
+    return gift === 'tree' ? `Der Baum ist auf dem Dach: Bring ihn ${to}` : gift === 'gifts' ? `Die Geschenke sind an Bord: Bring sie ${to}` : `Die Gans ist an Bord: Bring sie ${to}`;
+  },
+  xmasDelivered: (gift) => (gift === 'tree' ? 'Der Baum steht und leuchtet bis zum 6. Januar' : gift === 'gifts' ? 'Die Geschenke liegen unterm Baum' : 'Die Gans ist im Ofen'),
+  xmasMine: (kind, street, c = 'dat') => `${POSS[kind][c]}${on(street)}`,
+  xmasFamily: (street, c = 'dat') => {
+    const a = c === 'nom' || c === 'acc' ? 'eine Familie' : 'einer Familie';
+    return street ? `${a}${on(street)}` : `${a} um die Ecke`;
+  },
+  xmasArrive: (where) => `Weihnachten: der Baum, die Geschenke und die Gans, alles zu ${where}`,
+  xmasRunToast: (where) => `Weihnachtsfahrt: Baum, Geschenke und Gans zu ${where}`,
+  xmasComplete: 'Frohe Weihnachten!',
+  carolName: '♪ O Tannenbaum',
+  tourXmasDriveKeys: 'Fahr mit denselben Tasten, <kbd>Leertaste</kbd> ist die Handbremse. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
+  tourXmasDriveTouch: 'Zieh zum Lenken und Fahren, halt das rote <b>Bremse</b>-Pedal zum Anhalten. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
+  tourXmasDeliverKeys: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und die Gans. <kbd>G</kbd> zeichnet den Weg auf die Straße.',
+  tourXmasDeliverTouch: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und die Gans. Tipp auf die kleine Karte für eine große.',
   hudRun: (n, of, score) => `Runde ${n}/${of} · ${score}`,
   hudToBeat: (score) => `Vorgabe: ${score}`,
   getOut: 'Aussteigen',

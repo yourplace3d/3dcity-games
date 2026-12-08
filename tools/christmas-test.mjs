@@ -1,0 +1,274 @@
+// Christmas played in a browser, on real map tiles (Nuremberg): a player with no home there gets a family's
+// Christmas run (the tree, the presents and the turkey), the tree on the car's roof with O Tannenbaum on the
+// radio, then standing lit at the home; the run ends with "Merry Christmas!", and its link keeps what each leg
+// was, so a friend who opens it brings the tree too. Then a player with a flat in the town: the run goes to their
+// own flat, and the tree they brought last time still stands. The player is moved by hand: the test browser runs
+// too slowly to drive. `?try=christmas` makes any day Christmas. SHOTS=<folder> keeps a screenshot of each step.
+// node tools/christmas-test.mjs
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const SHOTS = process.env.SHOTS || '';
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+await server.listen();
+let browser;
+try {
+  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const base = server.resolvedUrls.local[0];
+  const { readChallenge } = await server.ssrLoadModule('/src/challenge.ts');
+  const { packHomes } = await server.ssrLoadModule('/src/game/homes.ts');
+  const errors = [];
+
+  async function newPage() {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(60000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    // Never write test saves to the live service.
+    await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
+    return page;
+  }
+  const shot = async (page, name) => {
+    if (!SHOTS) return;
+    await page.screenshot({ path: `${SHOTS}/${name}.png` });
+    console.log(`  ${name}`);
+  };
+  /** a line from the game with `part` in it, on screen now or soon; its text */
+  const line = async (page, part) => {
+    const h = await page.waitForFunction((p) => [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent).find((t) => t.includes(p)), part, { timeout: 60000 });
+    return h.jsonValue();
+  };
+  const playing = (page) => page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });
+  /** into the parked car nearest the player */
+  const getIn = (page) =>
+    page.evaluate(() => {
+      const [px, py] = game.pos();
+      const c = game.cars.filter((o) => o.driver === 'none' && o.kind === 'sedan').sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
+      game.me.x = c.x + Math.cos(c.th + Math.PI / 2) * 2.2;
+      game.me.y = c.y + Math.sin(c.th + Math.PI / 2) * 2.2;
+      game.action();
+      return !!game.car;
+    });
+  /**
+   * The car stood by hand on a ring, the next package's or the drop-off's, until it is taken there. Put far, the
+   * car makes the next part of town load, and the town's metres move under it: it is stood there again.
+   */
+  const driveTo = async (page, which) => {
+    for (let k = 0; k < 40; k++) {
+      const done = await page.evaluate((w) => {
+        const m = w === 'drop' ? game.job?.to : game.pickups[0];
+        if (!m || (w === 'pickup' && game.job)) return true;
+        const [x, y] = game.local(m);
+        Object.assign(game.car ?? game.me, { x, y, vx: 0, vy: 0 });
+        return false;
+      }, which);
+      if (done) return;
+      await page.waitForTimeout(1000);
+    }
+    throw new Error(`never got to the ${which}`);
+  };
+  /** the load on board gets all the time it needs: pictures in the slow test browser take minutes */
+  const noHurry = (page) => page.evaluate(() => game.job && (game.job.left = 900));
+  /** the next part of town loaded and the camera down again, for a picture */
+  const settled = (page) => page.waitForFunction(() => document.querySelector('#next').hidden, null, { timeout: 120000 }).then(() => page.waitForTimeout(4000));
+  const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('3da-xmas') ?? 'null'));
+  const seed = (page, s) =>
+    page.evaluate((s) => {
+      localStorage.clear();
+      for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
+    }, s);
+  const today = new Date();
+  const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const quiet = {
+    '3da-mode': 'run',
+    '3da-coached': '1',
+    '3da-pointsnote': '1',
+    '3da-rentnotes': '9',
+    '3da-events': JSON.stringify({ v: 1, open: [], last: ymd, first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] }),
+  };
+
+  // ---------------------------------------------------------------- a player with no home here
+  console.log('A player with no home in Nuremberg: a Christmas run to a family');
+  let page = await newPage();
+  await page.goto(base);
+  await seed(page, { ...quiet, 'drive-it-3d': JSON.stringify({ cash: 120, delivered: 5 }) });
+  await page.goto(`${base}?try=christmas&n=${Math.random()}#Nuremberg`);
+  await playing(page);
+  assert.equal(await page.locator('body').getAttribute('data-screen'), 'play', await page.locator('#status').textContent());
+  const where = await page.evaluate(() => game.xmas?.where);
+  assert.match(where ?? '', /^a family/, `the run goes to a family: ${where}`);
+  console.log('  to', where);
+  const arrive = await page.locator('#arrive-line').textContent();
+  assert.equal(arrive, `Christmas: the tree, the presents and the turkey, all to ${where}`);
+  const legs = await page.evaluate(() => game.set.legs.map((l) => ({ gift: l.gift, to: l.to, from: game.local({ at: l.from }), home: game.local({ at: l.to }) })));
+  assert.deepEqual(legs.map((l) => l.gift), ['tree', 'gifts', 'food']);
+  assert.ok(legs.every((l) => l.to.lat === legs[0].to.lat && l.to.lon === legs[0].to.lon), 'all three to one home');
+  for (const [i, l] of legs.entries()) {
+    const d = Math.hypot(l.from[0] - l.home[0], l.from[1] - l.home[1]);
+    console.log(`  ${l.gift}: ${Math.round(d)} m from the home as the crow flies`);
+    // a place of its kind a little nearer or further than a street would be (`planGifts`), as a run's drop-offs at places are
+    assert.ok(d > [250, 350, 450][i] * 0.8 - 1 && d < [550, 700, 850][i] * 1.2 + 1, `${l.gift} as far as a run's delivery ${i + 1}`);
+  }
+  assert.ok(await getIn(page), 'in a car');
+  await page.waitForFunction(() => game.pickups.length === 1);
+  await shot(page, '01-the-first-ring');
+
+  console.log('The tree: fetched, on the roof, O Tannenbaum on the radio');
+  await driveTo(page, 'pickup');
+  await page.waitForFunction(() => game.job?.gift === 'tree');
+  await noHurry(page);
+  assert.equal(await line(page, 'The tree is on the roof'), `The tree is on the roof: bring it to ${where}`);
+  await page.waitForFunction(() => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith('Christmas tree'));
+  assert.equal(await page.evaluate(() => game.roofTree?.parent === game.car.mesh), true, 'the tree lies on the car');
+  await page.waitForFunction(() => !document.querySelector('#song-bar').hidden);
+  assert.equal(await page.locator('#song-bar').textContent(), '♪ O Christmas Tree');
+  await settled(page);
+  await shot(page, '02-tree-on-the-roof');
+
+  console.log('Home: the tree stands, lit, until 6 January');
+  await driveTo(page, 'drop');
+  await page.waitForFunction(() => !game.job);
+  assert.match(await line(page, 'The tree is up'), /^The tree is up, lit until 6 January \(1\/3\)  \+\$\d+/);
+  assert.equal(await page.evaluate(() => game.treeMeshes.length), 1, 'one tree standing');
+  assert.equal(await page.evaluate(() => !game.roofTree?.parent), true, 'off the roof');
+  const kept = await stored(page);
+  assert.equal(kept.trees.length, 1);
+  assert.match(kept.trees[0].until, /^\d{4}-01-06$/);
+  await page.waitForFunction(() => document.querySelector('#song-bar').hidden);
+  const treeOff = await page.evaluate(() => {
+    const t = game.treeMeshes[0].position;
+    const [hx, hy] = game.local({ at: game.set.legs[0].to });
+    return Math.hypot(t.x - hx, -t.z - hy);
+  });
+  console.log(`  the tree stands ${treeOff.toFixed(1)} m from the home's ring`);
+  assert.ok(treeOff < 60, 'by the home');
+  // off the street cars drive on, where the home has room for it (`treeNear`)
+  const clear = await page.evaluate(() => {
+    const m = game.treeMeshes[0].position;
+    const n = game.world.roads.nearest(m.x, -m.z, 25, 'traffic');
+    return n ? n.d - game.world.roads.lines[n.line].w / 2 : 99;
+  });
+  console.log(`  its trunk ${clear.toFixed(1)} m from the edge of the street`);
+  await settled(page);
+  await shot(page, '03-tree-at-the-home');
+
+  console.log('The presents, then the turkey');
+  await page.waitForFunction(() => game.pickups.length === 1);
+  await driveTo(page, 'pickup');
+  await page.waitForFunction(() => game.job?.gift === 'gifts');
+  await noHurry(page);
+  assert.equal(await line(page, 'The presents are on board'), `The presents are on board: bring them to ${where}`);
+  await driveTo(page, 'drop');
+  await page.waitForFunction(() => !game.job);
+  assert.match(await line(page, 'under the tree'), /^The presents are under the tree \(2\/3\)/);
+  await page.waitForFunction(() => game.pickups.length === 1);
+  await driveTo(page, 'pickup');
+  await page.waitForFunction(() => game.job?.gift === 'food');
+  await noHurry(page);
+  assert.equal(await line(page, 'The turkey is on board'), `The turkey is on board: bring it to ${where}`);
+  assert.equal(await page.evaluate(() => game.roofTree?.parent ?? null), null, 'no tree on the roof for the turkey');
+  await driveTo(page, 'drop');
+  await page.waitForFunction(() => !game.job);
+  assert.match(await line(page, 'in the oven'), /^The turkey is in the oven \(3\/3\)/);
+
+  console.log('Merry Christmas: the result, and a link that keeps the run');
+  await page.waitForFunction(() => !document.querySelector('#result').hidden, null, { timeout: 60000 });
+  assert.equal(await page.locator('#result-title').textContent(), 'Merry Christmas!');
+  await shot(page, '04-result');
+  await page.locator('#btn-challenge').click();
+  await page.waitForFunction(() => document.querySelector('#challenge-link').value.includes('?c='));
+  const link = await page.locator('#challenge-link').inputValue();
+  const sent = readChallenge(new URL(link).searchParams.get('c'));
+  assert.deepEqual(sent.course.legs.map((l) => l.gift), ['tree', 'gifts', 'food']);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('3da-xmas')).trees.length), 1, 'still one tree');
+  await page.close();
+
+  console.log('A friend opens the link: the same run, the tree on their roof too');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base));
+  await playing(page);
+  assert.deepEqual(await page.evaluate(() => game.xmas), { where: '' });
+  assert.ok(await getIn(page), 'in a car');
+  await page.waitForFunction(() => game.pickups.length === 1);
+  const first = await page.evaluate(() => game.pickups[0].at);
+  assert.ok(Math.abs(first.lat - sent.course.legs[0].from.lat) < 1e-4 && Math.abs(first.lon - sent.course.legs[0].from.lon) < 1e-4, 'where the tree waited for the sender');
+  await driveTo(page, 'pickup');
+  await page.waitForFunction(() => game.job?.gift === 'tree');
+  await noHurry(page);
+  assert.equal(await line(page, 'The tree is on the roof'), 'The tree is on the roof: bring it to the yellow ring');
+  await page.close();
+
+  // ---------------------------------------------------------------- a player with a flat here
+  console.log('A player with a flat in Nuremberg: the run goes to their own flat');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { ...quiet, '3da-mode': 'jobs' });
+  const place = '#49.45210,11.07670';
+  await page.goto(`${base}?n=${Math.random()}${place}`);
+  await playing(page);
+  // a building of flats on a named street, a few hundred metres off, as the map has it: the player's flat
+  const flat = await page.evaluate(() => {
+    const [px, py] = game.pos();
+    const l = game.world.lots.find((o) => o.kind === 'flats' && o.id && o.street && Math.hypot(o.x - px, o.y - py) > 200 && Math.hypot(o.x - px, o.y - py) < 450);
+    const at = game.world.proj.toLngLat(l.x, l.y);
+    return { id: l.id, lat: at.lat, lon: at.lon, street: l.street };
+  });
+  await seed(page, {
+    ...quiet,
+    'drive-it-3d': JSON.stringify({ cash: 1000, delivered: 40 }),
+    '3da-homes': packHomes({ v: 1, homes: [{ id: flat.id, lat: flat.lat, lon: flat.lon, kind: 'flat', paid: 900, rent: 216, street: flat.street, place: 'Nuremberg', at: Date.now() - 86400000 }], paidDay: ymd }),
+    '3da-reno': JSON.stringify({ stage: 'done' }),
+    '3da-bank': JSON.stringify({ v: 1, saved: 4 }),
+    '3da-banklesson': JSON.stringify({ v: 1, stage: 'done', rent: true }),
+    // a tree brought last time, at the flat
+    '3da-xmas': JSON.stringify({ trees: [{ lat: flat.lat, lon: flat.lon, until: '2999-01-06' }] }),
+  });
+  await page.goto(`${base}?try=christmas&n=${Math.random()}${place}`);
+  await playing(page);
+  const mine = await page.evaluate(() => game.xmas?.where);
+  console.log('  to', mine);
+  assert.equal(mine, `your flat on ${flat.street}`);
+  assert.equal(await page.evaluate(() => game.treeMeshes.length), 1, 'last time’s tree still stands');
+  assert.ok(await getIn(page), 'in a car');
+  await page.waitForFunction(() => game.pickups.length === 1);
+  await driveTo(page, 'pickup');
+  await page.waitForFunction(() => game.job?.gift === 'tree');
+  await noHurry(page);
+  assert.equal(await line(page, 'The tree is on the roof'), `The tree is on the roof: bring it to your flat on ${flat.street}`);
+  await driveTo(page, 'drop');
+  await page.waitForFunction(() => !game.job);
+  await line(page, 'The tree is up');
+  // the new tree is kept where it was laid out to stand, by the flat
+  const laid = await page.evaluate(() => xmas.laid.tree);
+  const trees = (await stored(page)).trees;
+  assert.ok(trees.some((t) => Math.abs(t.lat - laid.lat) < 1e-6 && Math.abs(t.lon - laid.lon) < 1e-6), 'kept where it stands');
+  const fromFlat = await page.evaluate((f) => {
+    const [x, y] = game.world.proj.toLocal(f.lon, f.lat);
+    const t = game.treeMeshes.map((m) => Math.hypot(m.position.x - x, -m.position.z - y)).sort((a, b) => a - b);
+    return t;
+  }, flat);
+  console.log(`  trees standing ${fromFlat.map((d) => `${d.toFixed(0)} m`).join(', ')} from the flat's middle`);
+  assert.ok(fromFlat.every((d) => d < 80), 'by the flat');
+  await settled(page);
+  await shot(page, '05-own-flat');
+  await page.close();
+
+  // ---------------------------------------------------------------- not Christmas
+  console.log('Out of season (?try=nochristmas): a run of three packages, as always');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { ...quiet });
+  await page.goto(`${base}?try=nochristmas&n=${Math.random()}#Nuremberg`);
+  await playing(page);
+  assert.equal(await page.evaluate(() => game.xmas), null);
+  assert.equal(await page.locator('#arrive-line').textContent(), 'Three deliveries make a run');
+  await page.close();
+
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log('All good.');
+} finally {
+  await browser?.close();
+  await server.close();
+}

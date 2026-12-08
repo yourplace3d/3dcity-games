@@ -1,0 +1,425 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Group } from 'three';
+import {
+  christmasOn,
+  familyLot,
+  FAMILY_FAR,
+  FAMILY_NEAR,
+  GIFTS,
+  MAX_WAY,
+  MIN_WAY,
+  O_TANNENBAUM,
+  planGifts,
+  readXmas,
+  standing,
+  treeNear,
+  treeSpot,
+  treeUntil,
+  TREE_OFF_WALL,
+  TREES_KEPT,
+  withTree,
+  type XmasSquare,
+} from '../src/game/christmas';
+import { RoadNet } from '../src/game/roads';
+import type { CargoPlace } from '../src/game/cargo';
+import { Game, RUN_BANDS, type GameEvent } from '../src/game/game';
+import { World } from '../src/game/world';
+import { packChallenge, readChallenge } from '../src/challenge';
+import { en } from '../src/lang/en';
+import { de } from '../src/lang/de';
+
+vi.mock('three', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('three')>();
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      shadowMap = {};
+      setPixelRatio() {}
+      setSize() {}
+      getContext() { return { MAX_TEXTURE_SIZE: 0, getParameter: () => 4096 }; }
+    },
+  };
+});
+
+describe('when it is Christmas', () => {
+  it('1 to 26 December, by the player’s clock', () => {
+    expect(christmasOn(new Date(2026, 11, 1))).toBe(true);
+    expect(christmasOn(new Date(2026, 11, 8))).toBe(true);
+    expect(christmasOn(new Date(2026, 11, 26, 23, 59))).toBe(true);
+    expect(christmasOn(new Date(2026, 11, 27))).toBe(false);
+    expect(christmasOn(new Date(2026, 10, 30))).toBe(false);
+    expect(christmasOn(new Date(2027, 0, 2))).toBe(false);
+  });
+
+  it('turned on or off in the link, whatever the day', () => {
+    expect(christmasOn(new Date(2027, 6, 1), ['christmas'])).toBe(true);
+    expect(christmasOn(new Date(2026, 11, 8), ['nochristmas'])).toBe(false);
+    expect(christmasOn(new Date(2026, 11, 8), ['radio', 'christmas'])).toBe(true);
+  });
+
+  it('a tree stands until the 6 January to come', () => {
+    expect(treeUntil(new Date(2026, 11, 8))).toBe('2027-01-06');
+    expect(treeUntil(new Date(2026, 11, 26))).toBe('2027-01-06');
+    expect(treeUntil(new Date(2027, 0, 3))).toBe('2027-01-06');
+    expect(treeUntil(new Date(2027, 0, 7))).toBe('2028-01-06');
+  });
+});
+
+/** a grid of streets 300 m apart, from -600 to 600 each way, every stretch from crossing to crossing */
+function grid(): RoadNet {
+  const lines = [];
+  for (const c of [-600, -300, 0, 300, 600]) {
+    for (let a = -600; a < 600; a += 300) {
+      lines.push({ kind: 'minor' as const, pts: [[a, c], [a + 300, c]] as Array<[number, number]>, widthM: 6, bridge: false });
+      lines.push({ kind: 'minor' as const, pts: [[c, a], [c, a + 300]] as Array<[number, number]>, widthM: 6, bridge: false });
+    }
+  }
+  return new RoadNet(lines, 750);
+}
+
+function square(places: CargoPlace[] = []): XmasSquare {
+  return { half: 750, roads: grid(), places, free: () => true };
+}
+
+const door: [number, number] = [0, 0];
+const crow = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+describe('where each is fetched', () => {
+  it('the tree, the presents and the food, each as far from the home as a run’s delivery of its number', () => {
+    const sq = square();
+    for (let k = 0; k < 10; k++) {
+      const legs = planGifts(sq, door, [120, 0], RUN_BANDS);
+      expect(legs?.map((l) => l.gift)).toEqual([...GIFTS]);
+      legs!.forEach((l, i) => {
+        const [near, far] = RUN_BANDS[i];
+        expect(crow(l.at, door)).toBeGreaterThanOrEqual(near - 1);
+        expect(crow(l.at, door)).toBeLessThanOrEqual(far + 1);
+        const way = sq.roads.route(sq.roads.field(door[0], door[1])!, l.at[0], l.at[1])!.metres;
+        expect(way).toBeGreaterThanOrEqual(MIN_WAY);
+        expect(way).toBeLessThanOrEqual(MAX_WAY);
+        // a street there: no place of the kind on this map
+        expect(l.from).toBeNull();
+      });
+      // never two rings of the run on top of each other
+      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(crow(legs![i].at, legs![j].at)).toBeGreaterThanOrEqual(80);
+    }
+  });
+
+  it('from a place of its kind where the map has one at that distance: the tree from the florist, the food from the butcher', () => {
+    const places: CargoPlace[] = [
+      { kind: 'florist', x: 300, y: 110 },
+      { kind: 'hardware', x: -300, y: 120 },
+      { kind: 'books', x: 0, y: -520 },
+      { kind: 'butcher', x: -590, y: 300 },
+      // a florist too far for the tree
+      { kind: 'florist', x: 600, y: 600 },
+    ];
+    const legs = planGifts(square(places), door, [250, 50], RUN_BANDS)!;
+    expect(legs[0]).toMatchObject({ gift: 'tree', from: 'florist' });
+    expect(crow(legs[0].at, [300, 110])).toBeLessThan(45);
+    expect(legs[1]).toMatchObject({ gift: 'gifts', from: 'books' });
+    expect(legs[2]).toMatchObject({ gift: 'food', from: 'butcher' });
+  });
+
+  it('the tree’s place is the one nearest the player', () => {
+    const places: CargoPlace[] = [
+      { kind: 'florist', x: 300, y: 110 },
+      { kind: 'florist', x: -300, y: 110 },
+    ];
+    expect(planGifts(square(places), door, [-280, 0], RUN_BANDS)![0].at[0]).toBeLessThan(0);
+    expect(planGifts(square(places), door, [280, 0], RUN_BANDS)![0].at[0]).toBeGreaterThan(0);
+  });
+
+  it('the presents and the food from other sides of the home, where they can', () => {
+    const places: CargoPlace[] = [
+      { kind: 'florist', x: 300, y: 110 },
+      // a bookshop on the same side as the florist, and one across the home
+      { kind: 'books', x: 560, y: 0 },
+      { kind: 'books', x: -560, y: 0 },
+    ];
+    const legs = planGifts(square(places), door, [250, 0], RUN_BANDS)!;
+    expect(legs[1].at[0]).toBeLessThan(0);
+  });
+
+  it('none where no road leads to the home', () => {
+    const sq = square();
+    expect(planGifts(sq, [5000, 5000], [0, 0], RUN_BANDS)).toBeNull();
+  });
+});
+
+describe('a family’s home, where the player has none here', () => {
+  const lot = (x: number, y: number, kind: 'flats' | 'house', street = 'Lindenstraße') => ({ x, y, kind, street });
+
+  it('a house near the player, else a building of flats', () => {
+    const houses = [lot(300, 0, 'house'), lot(0, 320, 'flats')];
+    for (let k = 0; k < 20; k++) expect(familyLot(houses, [0, 0], 750)).toBe(houses[0]);
+    expect(familyLot([lot(0, 320, 'flats')], [0, 0], 750)?.kind).toBe('flats');
+  });
+
+  it('none too near or too far, nor at the edge of the part of town', () => {
+    expect(familyLot([lot(FAMILY_NEAR - 20, 0, 'house'), lot(FAMILY_FAR + 20, 0, 'house')], [0, 0], 750)).toBeNull();
+    expect(familyLot([lot(720, 0, 'house')], [400, 0], 750)).toBeNull();
+  });
+});
+
+describe('where the tree stands at a home', () => {
+  it('a step out from the wall, towards the street', () => {
+    const [x, y] = treeSpot([0, 10], [0, 0]);
+    expect(x).toBeCloseTo(0);
+    expect(y).toBeCloseTo(10 - TREE_OFF_WALL);
+  });
+
+  it('never further than halfway to the street', () => {
+    expect(treeSpot([0, 2], [0, 0])[1]).toBeCloseTo(1);
+    expect(treeSpot([3, 3], [3, 3])).toEqual([3, 3]);
+  });
+});
+
+describe('a spot with room for the tree', () => {
+  // a wall along y = 10, the door at (0, 9.6); the street's middle at y = 0, cars on it within 4 m of that
+  const room = (_x: number, y: number) => y < 10 - 1.3;
+  const offStreet = (_x: number, y: number) => y > 4;
+
+  it('the nearest to the door with room, off the street, on the street’s side', () => {
+    const [x, y] = treeNear([0, 9.6], [0, 0], room, offStreet);
+    expect(y).toBeGreaterThan(4);
+    expect(y).toBeLessThan(10 - 1.3);
+    expect(Math.hypot(x, y - 9.6)).toBeLessThanOrEqual(3);
+  });
+
+  it('along the houses where a lane has no room at the door, never across the street', () => {
+    // a lane of houses: no room anywhere but a gap 9 m along, and room across the street that is never taken
+    const lane = (x: number, y: number) => (y < 8.7 && y > 4 && x > 7 && x < 11) || y < -6;
+    const [x, y] = treeNear([0, 9.6], [0, 0], lane, offStreet);
+    expect(x).toBeGreaterThan(7);
+    expect(y).toBeGreaterThan(4);
+  });
+
+  it('in front of the door, a step out, where there is no room near it', () => {
+    expect(treeNear([0, 9.6], [0, 0], () => false, () => true)).toEqual(treeSpot([0, 9.6], [0, 0]));
+  });
+});
+
+describe('the trees kept', () => {
+  const at = (lat: number, lon: number, until = '2027-01-06') => ({ lat, lon, until });
+
+  it('one to a spot, the newest; the newest twelve kept', () => {
+    let s = readXmas(null);
+    s = withTree(s, at(52.5, 13.4));
+    // 10 m off: the same spot
+    s = withTree(s, at(52.50009, 13.4, '2028-01-06'));
+    expect(s.trees).toEqual([at(52.50009, 13.4, '2028-01-06')]);
+    for (let i = 0; i < 20; i++) s = withTree(s, at(52.5 + i * 0.001, 13.5));
+    expect(s.trees.length).toBe(TREES_KEPT);
+    expect(s.trees[TREES_KEPT - 1]).toEqual(at(52.519, 13.5));
+  });
+
+  it('standing until their day, and gone after it', () => {
+    const s = { trees: [at(1, 1, '2027-01-06'), at(2, 2, '2026-01-06')] };
+    expect(standing(s, '2026-12-08')).toEqual([at(1, 1)]);
+    expect(standing(s, '2027-01-06')).toEqual([at(1, 1)]);
+    expect(standing(s, '2027-01-07')).toEqual([]);
+  });
+
+  it('anything odd in what is kept is left out', () => {
+    expect(readXmas('not json').trees).toEqual([]);
+    expect(readXmas(JSON.stringify({ trees: [at(1, 1), { lat: 'x', lon: 1, until: '2027-01-06' }, { lat: 1, lon: 1, until: 'soon' }, null] })).trees).toEqual([at(1, 1)]);
+  });
+});
+
+describe('O Tannenbaum on the car radio', () => {
+  it('its notes fill its beats, bar by bar in 3/4 after one beat of pick-up', () => {
+    const total = O_TANNENBAUM.notes.reduce((n, [, b]) => n + b, 0);
+    expect(total).toBe(O_TANNENBAUM.beats);
+    expect((O_TANNENBAUM.beats - 1) % 3).toBe(0);
+  });
+
+  it('its chords in order, within the tune', () => {
+    const at = O_TANNENBAUM.chords.map(([, b]) => b);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(at[0]).toBe(1);
+    expect(at[at.length - 1]).toBeLessThan(O_TANNENBAUM.beats);
+  });
+});
+
+describe('a Christmas run in a link', () => {
+  const course = {
+    start: { lat: 52.52, lon: 13.4 },
+    legs: [
+      { from: { lat: 52.521, lon: 13.401 }, to: { lat: 52.523, lon: 13.405 }, kind: 'plain' as const, gift: 'tree' as const },
+      { from: { lat: 52.519, lon: 13.398 }, to: { lat: 52.523, lon: 13.405 }, kind: 'plain' as const, gift: 'gifts' as const },
+      { from: { lat: 52.526, lon: 13.41 }, to: { lat: 52.523, lon: 13.405 }, kind: 'plain' as const, gift: 'food' as const },
+    ],
+  };
+
+  it('keeps what each leg is', () => {
+    const back = readChallenge(packChallenge({ name: 'Mia', score: 700, seconds: 200, place: 'Berlin', course }));
+    expect(back?.course.legs.map((l) => l.gift)).toEqual(['tree', 'gifts', 'food']);
+    expect(back?.course.legs.every((l) => l.kind === 'plain')).toBe(true);
+  });
+
+  it('a plain run stays one', () => {
+    const plain = { ...course, legs: course.legs.map(({ from, to }) => ({ from, to, kind: 'rush' as const })) };
+    const back = readChallenge(packChallenge({ name: '', score: 1, seconds: 1, place: '', course: plain }));
+    expect(back?.course.legs.every((l) => l.gift === undefined && l.kind === 'rush')).toBe(true);
+  });
+});
+
+describe('the words, in both languages', () => {
+  it('for each load, on board and brought home', () => {
+    for (const T of [en, de]) {
+      for (const g of GIFTS) {
+        expect(T.giftName[g]).toBeTruthy();
+        expect(T.xmasOnBoard(g, T.xmasMine('flat', 'Lindenstraße'))).toContain('Lindenstraße');
+        expect(T.xmasOnBoard(g, '')).toBeTruthy();
+        expect(T.xmasDelivered(g)).toBeTruthy();
+      }
+    }
+    expect(de.giftName.food).toBe('Gans');
+    expect(en.giftName.food).toBe('Turkey');
+    expect(de.xmasOnBoard('tree', de.xmasMine('flat', 'Lindenstraße'))).toBe('Der Baum ist auf dem Dach: Bring ihn zu deiner Wohnung in der Lindenstraße');
+    expect(de.xmasOnBoard('gifts', de.xmasFamily('Kaiserdamm'))).toBe('Die Geschenke sind an Bord: Bring sie zu einer Familie am Kaiserdamm');
+    expect(en.xmasOnBoard('food', en.xmasFamily(''))).toBe('The turkey is on board: bring it to a family round the corner');
+  });
+});
+
+describe('a Christmas run in the game', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { webdriver: true });
+    vi.stubGlobal('location', { search: '' });
+    vi.stubGlobal('devicePixelRatio', 1);
+    vi.stubGlobal('ResizeObserver', class { observe() {} });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  async function playing() {
+    const w = {
+      half: 750,
+      model: { group: new Group() },
+      roads: new RoadNet([{ kind: 'minor', pts: [[-700, 0], [700, 0]], widthM: 6, bridge: false }], 750),
+      proj: { toLocal: (lon: number, lat: number): [number, number] => [lon, lat], toLngLat: (x: number, y: number) => ({ lon: x, lat: y }) },
+      free: () => true,
+      groundY: () => 0,
+      needsRecentre: () => null,
+      dispose: vi.fn(),
+      sights: [],
+      services: [],
+    } as unknown as World;
+    vi.spyOn(World, 'load').mockResolvedValue(w);
+    const g = new Game({ clientWidth: 800, clientHeight: 600 } as HTMLCanvasElement, false);
+    (g as unknown as { parkCars: () => void }).parkCars = vi.fn();
+    await g.start({ lon: 0, lat: 0 });
+    g.car = null;
+    g.me.x = 0;
+    g.me.y = 0;
+    const jobs = (dt = 0.016) => (g as unknown as { jobs: (dt: number) => void }).jobs.call(g, dt);
+    const pickups = () => (g as unknown as { pickups: Array<{ at: { lon: number; lat: number } }> }).pickups;
+    return { g, jobs, pickups };
+  }
+
+  // the home's ring at x = -300; the tree 400 m east of it, the presents 500 m, the food 650 m
+  const home = { lon: -300, lat: 0 };
+  const course = {
+    start: { lon: 0, lat: 0 },
+    legs: [
+      { from: { lon: 100, lat: 0 }, to: home, kind: 'plain' as const, gift: 'tree' as const },
+      { from: { lon: 200, lat: 0 }, to: home, kind: 'plain' as const, gift: 'gifts' as const },
+      { from: { lon: 350, lat: 0 }, to: home, kind: 'plain' as const, gift: 'food' as const },
+    ],
+  };
+
+  it('one ring at a time, where the tree waits; on board, it is the tree, and it rides on the roof', async () => {
+    const { g, jobs, pickups } = await playing();
+    const said: string[] = [];
+    g.onToast = (t) => said.push(t);
+    g.newRun(course, { where: 'your flat on Lindenstraße' });
+    expect(g.xmas).toEqual({ where: 'your flat on Lindenstraße' });
+    jobs();
+    expect(pickups().map((m) => m.at)).toEqual([{ lon: 100, lat: 0 }]);
+    g.me.x = 100;
+    jobs();
+    expect(g.job?.gift).toBe('tree');
+    expect(g.hud().job?.cargo).toBe('Christmas tree');
+    expect(said.at(-1)).toBe('The tree is on the roof: bring it to your flat on Lindenstraße');
+    // the tree is drawn with whoever carries it
+    (g as unknown as { drawTrees: () => void }).drawTrees();
+    expect((g as unknown as { roofTree: Group | null }).roofTree?.parent).toBe(g.me.mesh);
+  });
+
+  it('brought home: the tree is up, it is said, and the run keeps what each leg was for a link', async () => {
+    const { g, jobs } = await playing();
+    const said: string[] = [];
+    const heard: GameEvent[] = [];
+    g.onToast = (t) => said.push(t);
+    g.events.push((e) => heard.push(e));
+    g.newRun(course, { where: 'your flat' });
+    jobs();
+    g.me.x = 100;
+    jobs();
+    g.me.x = -300;
+    jobs();
+    expect(said.at(-1)).toMatch(/^The tree is up, lit until 6 January \(1\/3\)/);
+    expect(heard).toContainEqual({ kind: 'gift', gift: 'tree', at: home });
+    expect(g.course.legs[0]).toMatchObject({ gift: 'tree', to: home });
+    expect(g.run.done).toBe(1);
+    // the next one: the presents, from their own place
+    jobs();
+    expect((g as unknown as { pickups: Array<{ at: unknown }> }).pickups.map((m) => m.at)).toEqual([{ lon: 200, lat: 0 }]);
+  });
+
+  it('pays and scores as any run: the same clock and pay for the same way', async () => {
+    const { g, jobs } = await playing();
+    g.newRun(course, { where: '' });
+    jobs();
+    g.me.x = 100;
+    jobs();
+    const xmasJob = { ...g.job! };
+    const { g: g2, jobs: jobs2 } = await playing();
+    g2.newRun({ ...course, legs: course.legs.map(({ from, to }) => ({ from, to, kind: 'plain' as const })) });
+    jobs2();
+    g2.me.x = 100;
+    jobs2();
+    expect(g2.job?.gift).toBeUndefined();
+    expect(xmasJob.clock0).toBeCloseTo(g2.job!.clock0!);
+    expect(xmasJob.pay).toBe(g2.job!.pay);
+  });
+
+  it('a friend’s Christmas run is one too, said without a home’s name; a plain run is not', async () => {
+    const { g, jobs } = await playing();
+    const said: string[] = [];
+    g.onToast = (t) => said.push(t);
+    g.newRun(course);
+    expect(g.xmas).toEqual({ where: '' });
+    jobs();
+    g.me.x = 100;
+    jobs();
+    expect(said.at(-1)).toBe('The tree is on the roof: bring it to the yellow ring');
+    g.newRun();
+    expect(g.xmas).toBeNull();
+    g.newRun(course);
+    g.openPlay();
+    expect(g.xmas).toBeNull();
+  });
+
+  it('the trees at homes are put up where they stand in the square loaded, and again when it changes', async () => {
+    const { g } = await playing();
+    g.setTrees([{ lat: 0, lon: 50 }, { lat: 0, lon: 5000 }]);
+    (g as unknown as { drawTrees: () => void }).drawTrees();
+    const meshes = (g as unknown as { treeMeshes: Group[] }).treeMeshes;
+    expect(meshes.length).toBe(1);
+    expect(meshes[0].position.x).toBe(50);
+    // not shown while a city is guessed: a tree at the player's home would give it away
+    g.hideTrees = true;
+    (g as unknown as { drawTrees: () => void }).drawTrees();
+    expect(meshes[0].visible).toBe(false);
+    g.hideTrees = false;
+    (g as unknown as { drawTrees: () => void }).drawTrees();
+    expect(meshes[0].visible).toBe(true);
+    g.setTrees([]);
+    (g as unknown as { drawTrees: () => void }).drawTrees();
+    expect((g as unknown as { treeMeshes: Group[] }).treeMeshes.length).toBe(0);
+  });
+});

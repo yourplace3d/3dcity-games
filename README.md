@@ -11,6 +11,20 @@ the streets, buildings, water and hills come from the same map squares as
 - **Two ways to play, chosen on the start screen** and remembered. *Compare with friends*: a run of three
   deliveries against the clock, to send to a friend to beat. *Do jobs*: the open jobs from the stations in
   town, as many as you like. The menu (☰) switches between them. A run a friend sent is always a run.
+- **Christmas** (1 to 26 December, by the player's own clock; `src/game/christmas.ts`, `src/christmasUi.ts`;
+  the owner's wish of 6 December, built 8 December). A run of three is the tree, the presents and the
+  Christmas food (a turkey in English, a goose in German), all to one home: the player's own in the part of
+  town loaded, the nearest, else a family's (a house 200 to 500 m off, named by its street). Each is fetched
+  from a place of its kind where the map has one as far from the home as a run's delivery of that number goes
+  (the tree from a florist or garden centre, else a hardware store; the presents from a bookshop, else a shop;
+  the food from a butcher, else a shop), else from a street there; one ring at a time, the tree's nearest the
+  player, the others round the home. So the clock, the pay and the score are a run's, and a Christmas run sent
+  to a friend compares as any run does: its link marks the legs `t`, `g` and `f`, which a page from before
+  reads as plain deliveries. The tree rides on the car's roof, tied down, and O Tannenbaum plays on the car
+  radio while a load is on board. Brought home, the tree stands lit by the door, off the street, until
+  6 January (kept as `3da-xmas`: the newest twelve, one to a spot; not shown while a city is guessed). The
+  first visit's tour says "pick up the Christmas tree", and the run's result says "Merry Christmas!".
+  `?try=christmas` turns it on on any day, `?try=nochristmas` off. In a browser: `node tools/christmas-test.mjs`.
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to

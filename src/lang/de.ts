@@ -301,6 +301,7 @@ export const de: Texts = {
   makerXmasName: 'Für wen?',
   makerAddressXmas: 'Adresse (freiwillig)',
   makerHere: 'Ohne Adresse: Es geht dort los, wo du bist.',
+  makerXmasNowhere: 'Schreib die Adresse hin, oder such dir zuerst einen Ort zum Spielen aus: Ohne Adresse geht es dort los, wo du bist.',
   makerShareTextXmas: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}!${from ? ` Von ${from}:` : ''} Ein Weihnachtsbaum wartet auf deinem Auto. Bring ihn nach Hause:`,
   xmasComplete: 'Frohe Weihnachten!',
   carolName: '♪ O Tannenbaum',

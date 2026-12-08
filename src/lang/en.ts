@@ -280,6 +280,7 @@ export const en = {
   makerXmasName: 'Who is it for?',
   makerAddressXmas: 'Their address (optional)',
   makerHere: 'No address: they start where you are.',
+  makerXmasNowhere: 'Write their address, or choose a place to play first: without an address they start where you are.',
   makerShareTextXmas: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}!${from ? ` From ${from}:` : ''} a Christmas tree is waiting on your car. Bring it home:`,
   xmasComplete: 'Merry Christmas!',
   carolName: '♪ O Christmas Tree',

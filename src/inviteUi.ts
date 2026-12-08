@@ -18,8 +18,14 @@ const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 type Kind = 'bday' | 'party' | 'xmas';
 
-/** the card as it is open now: which kind, what closing it does, where a wish with no address starts */
-let open: { which: Kind; close: () => void; here?: { lat: number; lon: number } } | null = null;
+type Here = { lat: number; lon: number };
+
+/**
+ * the card as it is open now: which kind, what closing it does, where a wish with no address starts: a point, or
+ * asked when the link is made (the card opened from the game's address comes up before a place is played)
+ */
+let open: { which: Kind; close: () => void; here?: Here | (() => Here | undefined) } | null = null;
+const hereOf = (h: Here | (() => Here | undefined) | undefined): Here | undefined => (typeof h === 'function' ? h() : h);
 let url = '';
 let busy = false;
 let wired = false;
@@ -42,7 +48,8 @@ function made(link: string, line: string): void {
 
 async function make(): Promise<void> {
   if (busy || !open) return;
-  const { which, here } = open;
+  const { which } = open;
+  const here = hereOf(open.here);
   const address = field('maker-address').trim();
   const name = which === 'party' ? '' : field('maker-name');
   // a Christmas wish without an address starts where the sender is, and the tree goes to a home there
@@ -52,7 +59,8 @@ async function make(): Promise<void> {
     return;
   }
   if (!address) {
-    say(T.makerEmpty, true);
+    // a Christmas wish from the game's address, before any place is played: nowhere to start them yet
+    say(which === 'xmas' ? T.makerXmasNowhere : T.makerEmpty, true);
     $('maker-address').focus();
     return;
   }
@@ -129,7 +137,7 @@ function wire(): void {
  * to. For a Christmas wish: `here`, where the friend starts when no address is given, and `from`, the sender's name
  * as last written.
  */
-export function openMaker(which: Kind, close: () => void, o: { here?: { lat: number; lon: number }; from?: string } = {}): void {
+export function openMaker(which: Kind, close: () => void, o: { here?: Here | (() => Here | undefined); from?: string } = {}): void {
   wire();
   open = { which, close, here: o.here };
   url = '';
@@ -138,7 +146,7 @@ export function openMaker(which: Kind, close: () => void, o: { here?: { lat: num
   // drinks), a Christmas wish (a tree on the car, brought home)
   $('maker-form').dataset.kind = which;
   $('maker-done').hidden = true;
-  say(which === 'xmas' && o.here ? T.makerHere : '');
+  say(which === 'xmas' && hereOf(o.here) ? T.makerHere : '');
   if (which === 'xmas') {
     $<HTMLInputElement>('maker-name').value = '';
     $<HTMLInputElement>('maker-address').value = '';

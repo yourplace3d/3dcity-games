@@ -2479,14 +2479,20 @@ if (sentInvite) linkInvite = { inv: sentInvite };
 // the card that makes a birthday invitation, for whoever asks for it with `?wish=birthday` (a birthday wish) or `?invite=party` (`?invite=birthday` and `?einladen` too)
 const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
 if (makerKind)
-  openMaker(makerKind, () => {
-    const q = new URLSearchParams(location.search);
-    q.delete('einladen');
-    q.delete('invite');
-    q.delete('wish');
-    const text = q.toString().replace(/=(?=&|$)/g, '');
-    history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
-  });
+  openMaker(
+    makerKind,
+    () => {
+      const q = new URLSearchParams(location.search);
+      q.delete('einladen');
+      q.delete('invite');
+      q.delete('wish');
+      const text = q.toString().replace(/=(?=&|$)/g, '');
+      history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+    },
+    // a Christmas wish (`?wish=christmas`) with no address starts where the player is once the link is made: the
+    // card comes up before the place in the address has loaded (it said "Write the address first" on 8 December)
+    makerKind === 'xmas' ? { here: () => (game?.world ? game.world.proj.toLngLat(...game.pos()) : undefined), from: lastName() } : {},
+  );
 const sentGuess = BAKED || sentRun || sentParty || sentInvite ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
 if (sentGuess) countOpened(sentGuess.round.at);
 if (sentRun) void go(sentRun.course.start, sentRun.place || undefined, sentRun);

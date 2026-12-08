@@ -95,9 +95,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-C8q8uimp.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/events-DPs5T7Dd.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-OuE10o7q.css">
+    <script type="module" crossorigin src="./assets/index-CR62hSqV.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/events-CRCl5gfB.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-Bcc-Ow_W.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
@@ -310,16 +310,19 @@
       <form class="card" id="maker-form" autocomplete="off" data-kind="bday">
         <small class="kicker for-bday" data-t="birthdayWish">Birthday wish</small>
         <small class="kicker for-party" data-t="invitation">Invitation</small>
+        <small class="kicker for-xmas" data-t="christmasWish">Christmas wish</small>
         <h2 class="for-bday" data-t="makerTitle">Birthday wish</h2>
         <h2 class="for-party" data-t="makerTitleParty">Party invitation</h2>
+        <h2 class="for-xmas" data-t="makerTitleXmas">Merry Christmas</h2>
         <p class="small for-bday" data-t="makerIntro"></p>
         <p class="small for-party" data-t="makerIntroParty"></p>
-        <label class="for-bday"><span data-t="makerName">Whose birthday?</span><input id="maker-name" type="text" maxlength="20" enterkeyhint="next" /></label>
+        <p class="small for-xmas" data-t="makerIntroXmas"></p>
+        <label class="for-bday for-xmas"><span class="for-bday" data-t="makerName">Whose birthday?</span><span class="for-xmas" data-t="makerXmasName">Who is it for?</span><input id="maker-name" type="text" maxlength="20" enterkeyhint="next" /></label>
         <label><span data-t="makerFrom">Your name</span><input id="maker-from" type="text" maxlength="20" enterkeyhint="next" /></label>
         <label class="for-party"><span data-t="makerPlan">What's planned?</span><input id="maker-plan" type="text" maxlength="80" data-ta="placeholder:makerPlanHint" enterkeyhint="next" /></label>
         <label class="for-party"><span data-t="makerBring">What should they bring? (optional)</span><input id="maker-bring" type="text" maxlength="30" data-ta="placeholder:makerBringHint" enterkeyhint="next" /></label>
         <p class="small for-party" data-t="makerBringNote"></p>
-        <label><span class="for-bday" data-t="makerAddressBday">Their address</span><span class="for-party" data-t="makerAddress">Address of the party</span><input id="maker-address" type="text" maxlength="120" data-ta="placeholder:makerAddressHint" enterkeyhint="go" /></label>
+        <label><span class="for-bday" data-t="makerAddressBday">Their address</span><span class="for-party" data-t="makerAddress">Address of the party</span><span class="for-xmas" data-t="makerAddressXmas">Their address (optional)</span><input id="maker-address" type="text" maxlength="120" data-ta="placeholder:makerAddressHint" enterkeyhint="go" /></label>
         <div class="row"><button class="primary" id="btn-maker-make" type="submit" data-t="makerMake">Make the link</button><button id="btn-maker-back" type="button" data-t="makerBack">To the game</button></div>
         <p class="small" id="maker-status" role="status"></p>
         <div id="maker-done" hidden>
@@ -353,6 +356,7 @@
           <p class="score" id="result-score"></p>
           <p class="small" id="result-line"></p>
           <p class="small" id="result-rival" hidden></p>
+          <button class="primary" id="btn-xmas-wish" hidden data-t="xmasSend">Send Merry Christmas to…</button>
           <div id="result-home" hidden></div>
           <form id="result-form">
             <input id="result-name" type="text" maxlength="16" placeholder="Your name (optional)" data-ta="placeholder:yourNameOpt" autocomplete="off" enterkeyhint="done" />

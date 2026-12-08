@@ -4,6 +4,224 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (7 December 2026)
+
+Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its last handoff (6 December, in
+#91) it checked the live game after the redirect fix, on 7 December measured the way to the first flat (the
+entry below), and on 8 December put #100 and #91 live on the owner's word. This note says where everything of
+the session stands. Its earlier work (the Supabase project, the counts, saving online, one owner per home, the
+doorbell) is in the entries further down. Play counts are the owner's and internal: none are in this note, as
+the owner asked ("Take the numbers out if they can be read somewhere else than here", relayed by the roof
+squares session on 7 December).
+
+- **#100 and #91 go live together, on the owner's word of 8 December** ("Do #100 with #91 we wait til ext week
+  remind me in seven days"), in the order #100 needs:
+  1. **The database change, 13:40 UTC:** migration `play_counts_firsthome` through the Supabase connector (the
+     file's statements without its own `begin` and `commit`). Before it, the live `count_play` was the one the
+     file was written from (md5 of `pg_get_functiondef` `6892574799ac78375c1b80e174be1ac4`). After it, the
+     function's body and the table's comment are the file's exactly (md5 of `prosrc`
+     `57d598eebc88194efb74f330eeae337f`, of the comment `6badb694c24a56f90d4592e1723ce47e`), `anon` may still
+     call it, and a call as `anon` inside a rolled-back transaction stored `firsthome` `offered` and chapter 11
+     and dropped a made-up word and chapter 13; no row was left.
+  2. **The two merged,** tested together first (`main` with both merged in: `tsc`, 651 unit tests, the build).
+  3. **"Deploy the game",** and the live game checked against a build of `main`. #97 (the arrow, with #103's
+     handoff) had gone live just before, on the owner's own merge and deploy (run 123, 13:32 UTC), so this
+     deploy adds #91 and #100 to it.
+  - **#100, the way to the first flat** (the entry below): the count of each step (`firsthome`), chapters 9 to 12
+    let through, and `tools/firsthome-time.mjs`. This note came in with it.
+  - **#91, who arrives by `?wish=birthday`.** A visit whose address has `wish` is counted with the source `wish`
+    (`visitSource`, `src/linkCount.ts`), whoever sent the link; `?ref=youtube` and a challenge link still come
+    first. Any `?wish=` counts so: a Christmas link (#103's plan) would too, not told apart from the birthday's
+    (that takes a word of its own on the server). Its database half has been on the server since 4 December,
+    16:49 UTC (migration `play_counts_wish`, on the owner's "Apply"); visits before this deploy are stored as
+    `direct` or `link`. It also holds the Discord's first posts, drafted in German and English
+    (`docs/discord-first-posts.md`), not posted. Its older commits still hold the counts its notes had: they go
+    out of view with the branch once it is deleted (the pull request's own page keeps its commits; see item 5 of
+    the handoff from "Häuser-Farbwechsel bei Quadratwechsel" below).
+- **A week of counts first, then the choice.** The owner waits until next week; a reminder is set for
+  15 December, 14:00 UTC (`send_later` in this session): read the seven days from the deploy (the query in the
+  header of `play_counts_firsthome.sql`, summed over those days rather than by calendar week), and put the three
+  changes of the entry below to the owner again, with what the week shows. The counts go to the owner in the
+  chat, never into this repository.
+- **Asked of the owner, not answered:**
+  - The way to the first flat: which of the three changes in the entry below (the run's last drop-off at the
+    cheap flats; the station nearest the flat with one green ring; a small rent before the repair, which changes
+    the owner's rule that the flat pays nothing until repaired). Measured, not chosen: after the week of counts.
+  - From 6 December, about the Discord: one set of channels for both languages (advised; no German channel
+    yet); a second invite for YouTube, so the two can be told apart; the invite after a finished run instead of
+    after chapter 2 (offered, not built); `start` among the Discord's words in `count_play` (the main menu's
+    line is stored as `other` now): one more line, now a change of its own, written from the live text (below).
+    How many members the Discord has can only be asked (the cloud's network refuses discord.com).
+- **The Discord, read on 6 December (why it is not filling, read from the counts, not proven):** few players are
+  sent there. The card comes after chapter 2 and says "Stuck on a chapter, or found a bug?", which speaks only to
+  players with a problem; most players do not come back for the later chapters; the YouTube channel is German
+  and the places played most look German-speaking, while the welcome was English only. A click on the invite is
+  not a join.
+- **The live game, checked 6 December, 19:45 UTC** (after the redirect fix of #95, another session's handoff,
+  still open): it was the build of `main` at `7986af7`, byte for byte, but for the five PNG icons, packed again on
+  the way (most likely by Hostinger's CDN; not a pixel differs). One owner per home (#93) checked as a new player
+  at Times Square: one grey sign, on the West 40th Street building (`506037800`), whose panel says "Sold"; a
+  building 6 m away under the same number is for sale; other players' single flats in big blocks show on their
+  panels only. Not checked: the owner's own view, with their yellow house signs, which needs their save. This
+  check sat unmerged on `claude/handoff-live-check` (on top of #95's commit); it is here now.
+- **The roof squares session's findings for a daily wishlist (7 December, sent on the owner's word):** a job
+  that reads `play_counts` (kind `city`) and lists the one-degree squares that should get a roof file next. They
+  advise a place with 2 or more plays, or 2 or more days played (one player or one post makes a burst). A named
+  city counts all within 15 km of its point (`nearCity`), so it maps to every square that circle touches (Cologne
+  four); `other` cannot be used; squares made but waiting in `tools/roof-squares/waiting/` count as made. Their
+  design keeps counts out of public places: `roof_wishlist()` returns place names only (`returns table (detail
+  text)`, executable by `service_role` alone), and the job's summaries and pull requests list places, never plays.
+  **Nothing is built or applied.** It needs from the owner the `SUPABASE_SECRET_KEY` repository secret, the
+  Actions setting "Allow GitHub Actions to create and approve pull requests", and their yes to the function.
+  It only reads `play_counts`, so it does not touch `count_play` or #100.
+- **Branches:**
+  - Can go now: `claude/doorbell` (#92) and `claude/claims-by-position` (#93), squash-merged, nothing left in
+    them; `claude/handoff-live-check`, its note being here; `claude/count-first-home` (#100) and
+    `claude/count-wish-visits` (#91), squash-merged on 8 December. Nothing deleted: which branches go is asked
+    of the owner (#103, item 4).
+  - Parked since 14 to 16 November, never merged, kept until the owner says otherwise: `claude/account`
+    (sign-in by an emailed link, for a full version, switched off until accounts exist), `claude/battle-net`
+    (battle mode: the line between two players), `claude/saves-rooms` (saving with rooms for up to eight players;
+    saving went live without the rooms), `claude/waitlist-wiring` (the waiting list wired to its table, drafts of
+    an Impressum and a privacy page, a plan for what the paid version needs behind the scenes).
+- **What cost time, so it need not again:**
+  - A change to `count_play`: write it from the live text (`pg_get_functiondef`), compare by md5 (with
+    whitespace squeezed, `regexp_replace(…, '\s+', ' ', 'g')`, where an indented copy is compared), and try it
+    with `begin; … select …; rollback;` through the Supabase connector's `execute_sql`, which returns the
+    select's rows. A `do` block that ends in `raise exception` with the result does the same.
+  - `gh pr …` fails here (GraphQL is refused): `gh api` works. A preview whose Pages upload fails ("Fetching
+    artifact metadata failed") is not mended by re-running the failed job (the run then holds two uploads and
+    fails again); re-running the pull request's "Preview build" starts a fresh publish.
+  - Measuring the way in a test browser: see "What cost time" in the entry below.
+
+## The way to the first flat: each step counted, and timed (7 December 2026)
+
+By session_01SDAhzGaCW8qR45aAFdkhtu, on the owner's brief "3DA: more new players to their first flat in their
+first visit. First measure where they stop, then shorten that step." The owner's play counts behind it are
+theirs and internal: they are not in this file, the pull request or the commits.
+
+- **Pull request #100** (`claude/count-first-home`, from `main` at `2add7cc`, `main` at `288e6ff` merged in on 8
+  December). Nothing on screen changes. **Going live on 8 December with #91, on the owner's word:** the database
+  change applied first (13:40 UTC; a word the server does not list is dropped, so the game's new counts would
+  have been lost without it), then merged and deployed (the handoff above).
+- **What is counted** (`countFirstHome` at the end of `src/linkCount.ts`, called from five places in
+  `src/homesUi.ts`): kind `firsthome`, with `offered` (the card "Private mission: your first home" shown for the
+  first time in a browser), `again` (shown once more after a "Later", on any visit), `yes` ("Show me the place"),
+  `later`, `arrived` (within 110 m of the marked flats), `bought` (one of them), `otherflat` (a first flat that is
+  not one of them: chapter 3 at once, nothing to repair) and `repaired` (stage `flat` to `buy`, with chapter 3).
+  `again` and `later` each time, the rest once a browser: what was sent is kept in `3da-counted` as
+  `firsthome:offered` (the key and form #83's `countOnce` uses for its own words). A browser that saw the card
+  before this goes live counts it as `offered` at its next showing.
+- **The server change** (`docs/supabase/play_counts_firsthome.sql`): the kind, its eight words, and chapters 9 to
+  12 (the game has sent 9 and 10 since 3 December and the server dropped them; 11 comes with #76, 12 as #83's file
+  has it). Written from the live function (`pg_get_functiondef`; its md5, `6892574799ac78375c1b80e174be1ac4`, is
+  #91's `play_counts_wish.sql` exactly, so the `wish` source is in it). Three lines of the function change, and the
+  table's comment (it lacked `invite`). Tried on a local Postgres 16 (every word, wrong words dropped, the `anon`
+  grant kept, the header's queries run) and on the live database inside a transaction that was rolled back
+  (afterwards the live function's md5 was the old one and no row was left). **#83's `play_counts_cars.sql`
+  rewrites the same function:** this one went first (8 December), so #83's has to keep `firsthome` and its eight
+  words: write it again from the live text before it is applied (its own words are `garage`, `gem`, `level` and
+  `home` `first`; its chapters 1 to 12 agree with these). `tests/playCounts.test.ts` reads this file: every kind
+  the code sends (found by reading `src/`), every `firsthome` word and every chapter must be in it, so the next
+  change to `count_play` points the test at its own file.
+- **Reading it:** the header of the SQL file has the funnel by week, beside `new` and chapters 1 to 3. Each step is
+  counted on its own day: read whole weeks.
+
+### The way timed (`tools/firsthome-time.mjs`)
+
+A fresh browser on real map tiles, the game driving itself (`game.auto`) and stepped by hand with the picture
+off; game seconds and metres, never wall time. Cards are answered at once, so no reading time is in it. Two
+things in the tool are there because the game's own driver is not a player: it goes for whichever ring is
+nearest as the crow flies at each moment, so where the nearer one by air is the further one by road it turned
+back and forth for 900 game seconds (Cologne); the tool holds it to the ring the arrow showed when the leg began.
+And where the car makes no headway for 20 game seconds it is put 25 m on along its way, counted as a nudge. While
+the next square loads the game is stepped at its own pace (stepped faster, the car waited at the square's edge
+for 40 game seconds). The game's driver lost packages and needed nudges in most places, so its seconds are only
+good on clean legs (there it drove about 10 m/s); **the ways by road are the measure** (the game's own route
+metres for each leg).
+
+The five first visits, by road (metres), from getting into the car:
+
+| | run of three | its 3rd package | to the marked flats, then the flat | to the arrow's green ring | back to the flat | after the run |
+|---|---|---|---|---|---|---|
+| Cologne | 4,130 | 605 + 720 | 579 + 137 | 452 (police) | 554 | 1,720 |
+| Berlin | 3,720 | 208 + 1,422 | 1,289 + 55 | 684 (fire) | 656 | 2,690 |
+| Dresden | 4,430 | 805 + 1,008 | 389 + 121 | 571 (police) | 550 | 1,630 |
+| Hamburg | 3,050 | 260 + 811 | 494 + 269 | 1,313 (police) | 981 | 3,060 |
+| Altenmarkt an der Alz | 2,570 | 142 + 947 | 980 + 82 | 1,627 (fuel) | not finished | about 4,300 |
+
+- **In minutes:** at 8 m/s (29 km/h through town, the pace the run's own clocks allow) the whole first visit is
+  12 to 14 minutes of driving, and from the second delivery to the repaired flat 6 to 11 (Cologne 3.0 km, Dresden
+  3.4, Hamburg 4.1, Berlin 4.3, the village about 5.4). On top: five or six cards in that stretch (the run's
+  result, the Discord card after chapter 2, the first-home card, "Your first home" with three paragraphs, the
+  station's job card, "Mission: repair your building").
+- **The longest part after the run is the station's round trip** in these five (Berlin a tie with the drive to
+  the flats); in the ten samples below the two are about even. The green rings are laid where the run ended and
+  stay there: after buying, they were 290 m to 1.1 km from the flat as the crow flies. In the three city centres
+  the run's third package is longer still, but it is part of the run.
+- **The drive to the marked flats** is picked within 800 m as the crow flies, and by road it is often two to four
+  times that (Berlin 550 m by air, 1,289 m by road; the rivers and one-way streets).
+- **The village's last leg did not finish in the tool:** the fuel station was 1.6 km from the flat by road, and on
+  the way back the flat lay in the square the car had left; the game's driver found no route there and stood
+  until the package's clock ran out. A player follows the arrow across; not looked into further.
+
+**The way after the run alone** (`AFTER_RUN=1`: the run put down where the player starts, two deliveries and
+$900 counted, as `tools/story-test.mjs` does), ten starting points, seven finished (Cologne west and Dresden
+Neustadt stalled at the last metres to the flat, the stop rule since fixed; Dresden centre on the way to a
+station). By road, metres; "nearest" is the nearest station of any kind to the bought flat by road, in the square
+loaded (a station of the square left behind is not in it):
+
+| start | to the flats | the flat | the arrow's ring | back | nearest | now | without the drive to the flats | with the nearest station | both |
+|---|---|---|---|---|---|---|---|---|---|
+| Cologne, centre | 1,897 | 10 | 1,547 | 866 | 868 | 4,320 | 2,423 | 3,643 | 1,746 |
+| Berlin, centre | 596 | 132 | 684 | 657 | 684 | 2,069 | 1,473 | 2,069 | 1,473 |
+| Berlin, Kreuzberg | 555 | 45 | 376 | 458 | 141 | 1,434 | 879 | 882 | 327 |
+| Hamburg, centre | 225 | 151 | 273 | 276 | 273 | 925 | 700 | 925 | 700 |
+| Hamburg, Schanze | 1,287 | 341 | 474 | 804 | 258 | 2,906 | 1,619 | 2,144 | 857 |
+| Altenmarkt an der Alz | 374 | 168 | 181 | 180 | 181 | 903 | 529 | 903 | 529 |
+| Rothenburg ob der Tauber | 1,271 | 164 | 210 | 158 | 210 | 1,803 | 532 | 1,803 | 532 |
+
+On average 2.1 km now (4.3 minutes at 8 m/s), 1.2 km without the drive to the flats, 0.9 km (under 2 minutes)
+with both. The arrow leads to the green ring nearest as the crow flies, laid where the run ended: in Cologne that
+ring was 614 m away by air and 1,547 m by road, while the police station was 868 m by road.
+
+### For the owner to choose (step 3), and what stays
+
+What stays, in every proposal: a visit starts with a run of three, the flat comes after the run, one mission and
+one arrow at a time.
+
+1. **The run's last drop-off at the cheap flats.** For a player with no home, the run's third package goes to the
+   street in front of a few worn-down flats, at the run's usual distance. When the run ends the card's "Show me
+   the place" finds them beside the car. The player notices: the last delivery ends in a street of grey
+   buildings; after the result the green $ signs are right there. Saves the whole drive to the flats: 0.2 to 1.9
+   km by road in the samples, 0.9 km on average.
+2. **The station nearest the flat, one green ring.** When the worn-down flat is bought, its package waits at the
+   station nearest the flat by road, whatever its kind, and only that ring flashes green until the flat is
+   repaired. The player notices: one green ring after "Your first home", nearer, and the arrow straight to it.
+   Saves 0.55 to 0.76 km where the ring nearest by air is far by road (three samples of seven), nothing where
+   the arrow's ring already is the nearest.
+3. **A small rent before the repair** (changes the owner's rule that the flat pays nothing until repaired: asked,
+   not decided). The player notices: a buyer who leaves before the repair gets "Welcome back" and some rent the
+   next day, with the repair named as what brings the full rent.
+
+### Step 4, saving at the first home
+
+The card "Your first home" (`welcomeHome`, `src/main.ts`) already offers "Save my game online". Once a week of
+`bought` is counted, compare it with the saved games made on the same days: `select count(*) from public.saves
+where created_at >= …` (counts only, never names or contents). A change is proposed only if few save. In
+Safari a save is not yet a kept game: its secret code sits in the browser storage Safari clears after a week
+without a visit (found by the session "3DA: what brings players back", #103, which proposes a reminder card).
+
+- **Tested:** `tsc`, all unit tests, `npm run build`; `tests/playCounts.test.ts` (7: the database's lists against
+  the code, the once-a-browser rule over a reload, a browser that keeps nothing, a test browser sends nothing);
+  the SQL on a local Postgres and inside a rolled-back transaction on the live database; the tool on real tiles
+  in the places above (`OUT` keeps the numbers; `SHOTS` the pictures).
+- **What cost time, so it need not again:** the test browser's frame step is capped at 0.05 s, so at a frame a
+  second the drive would take hours: step `game.update(0.05, …)` by hand with `game.render = false`, and slow the
+  page's own frames (the little map and the numbers are drawn on each, `requestAnimationFrame` through a
+  250 ms `setTimeout`). Answer `home_claim` with "ok" in the page's routes, or a purchase waits for the realtor
+  (503 everywhere else). `game.loading` says a square is on its way.
+
 ## Handoff from the session "3DA: what brings players back" (8 December 2026)
 
 Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since its handoff
@@ -158,7 +376,6 @@ story; #76 staff, the depot and the big map.
     calls both, else the camera stays where it was.
   - A Playwright tap on "Skip the tour" waited out its 30 s on GitHub for the button to hold still, and a
     click turns a touch screen's layout to mouse and keys: press it from inside the page (`el.click()`).
-
 
 ## Handoff from the session "Häuser-Farbwechsel bei Quadratwechsel" (7 December 2026)
 

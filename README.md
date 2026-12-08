@@ -36,7 +36,7 @@ the streets, buildings, water and hills come from the same map squares as
   another part of the home town the tab says "Go to your flat on Lindenstraße" instead of showing a way.
   No message interrupts a run of three, and there is no story in Where am I? or on a friend's link. Each
   chapter finished in play is counted (`chapter`, its number), once a browser; chapters ticked for a player
-  who was further on are not. The Story tab also keeps "The story so far": each choice, and how it went.
+  who was further on are not. (The server dropped chapters 9 and 10 until `docs/supabase/play_counts_firsthome.sql`.) The Story tab also keeps "The story so far": each choice, and how it went.
   Kept as `3da-story`.
 - **Landlord, the tenants' dispute** (chapter 8, `src/game/dispute.ts`; then one of the things that happen at
   the homes). The tenants of a home in the home town stop paying (a whole building first) and ring at its door
@@ -303,7 +303,11 @@ the streets, buildings, water and hills come from the same map squares as
   collected on a return; a Where am I? round; how long a visit played, as one of four spans; each step
   of the first-time tour (1 a city loaded, 2 in a car once the camera has landed, 3 a package on board,
   4 the first delivery; once a page for each), the tour skipped with the step it was at, and the page
-  left while its first card was up; and which
+  left while its first card was up; each step of the way to a first home (`firsthome`: the card "Private
+  mission: your first home" shown for the first time, or again after a "Later"; its answer, "Show me the
+  place" or "Later"; the marked worn-down flats reached; one of them bought, or another first flat; the flat
+  repaired), once a browser but for "again" and "Later", what was counted kept in the browser (`3da-counted`)
+  and never sent (`docs/supabase/play_counts_firsthome.sql`, counted only once the server has that change); and which
   city is played, once for each city in a visit: one of the well-known cities by name, or any other
   place as its square of one degree. What a visitor types is not sent, nor is "Where I am" or a
   Where am I? round (that is where they are, or a place they were not asked to pick).
@@ -567,6 +571,12 @@ bridge pass the cars on it.
 - `tools/story-test.mjs`: the story played through in a browser on real map tiles: a first visit to the first flat,
   a chapter on each following day with the people's messages, a player who is further on, the story away from the
   home town, and a phone. `SHOTS=<folder>` keeps a screenshot of each step.
+- `tools/firsthome-time.mjs`: a new player's first visit timed on real map tiles, from getting into a car to the
+  first flat repaired: for each step (each package of the run of three, the card "Private mission: your first
+  home", the drive to the marked flats, buying one, a station's package and the drive back) the game seconds, the
+  metres driven and the way by road. The game drives itself and is stepped by hand with the picture off, so the
+  slow test browser does not matter; where the car makes no headway it is put on along its way, and that is
+  counted. `PLACES="Cologne;Dresden=51.0504,13.7373"`, `SHOTS=<folder>`, `OUT=<file.json>`.
 - `tools/trophies-test.mjs`: the trophies in a browser on real map tiles: a player who is further on earns what
   fits at once, in one line; the tab lists all 30, and says how far along a counting one is; the ones earned
   in play. `SHOTS=<folder>` keeps screenshots.

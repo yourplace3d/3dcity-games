@@ -17,7 +17,7 @@ import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, load
 import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
-import { countPlay } from './linkCount';
+import { countFirstHome, countPlay } from './linkCount';
 import { claim, claimsIn, metresApart, mustClaim, sync as syncClaims, takenNear, type Lost, type Taken } from './claims';
 import { lang, money, T } from './i18n';
 import type { Case } from './lang/en';
@@ -558,6 +558,7 @@ export class HomesUi {
       const [px, py] = game.pos();
       if (!a.here && Math.hypot(a.x - px, a.y - py) < 110) {
         a.here = true;
+        countFirstHome('arrived');
         game.guide = null;
         this.host.toast(T.fixersHere(money(this.fixerPrice(a.lots[0]))), 'info', 9000);
       }
@@ -633,12 +634,15 @@ export class HomesUi {
     if (game.job || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = this.cheapPrice();
+    // where new players stop on the way to a first home: the card, its answer, then the steps below
+    countFirstHome('offered');
     this.card(
       T.firstHomeMission,
       T.firstHomeMissionText(money(game.cash), money(price)),
       T.showPlace,
       T.later,
       (yes) => {
+        countFirstHome(yes ? 'yes' : 'later');
         if (!yes) return;
         this.setReno({ stage: 'find', price });
         this.missionTick();
@@ -733,6 +737,7 @@ export class HomesUi {
     const units = r.units ?? 2;
     if (r.stage === 'flat') {
       this.setReno({ ...r, stage: 'buy' });
+      countFirstHome('repaired');
       const lot = this.renoLot();
       const rest = lot ? T.flatRepairedRest(units - 1, money(Math.max(0, lot.whole - first.paid))) : '';
       this.say(T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
@@ -1977,6 +1982,7 @@ export class HomesUi {
         /* private window */
       }
       this.dropArea(worn ? lot : undefined);
+      countFirstHome(worn ? 'bought' : 'otherflat');
       // a worn-down flat is repaired, building and all; any other first home has nothing to repair
       this.setReno(worn ? { stage: 'flat', units: lot.units } : { stage: 'done' });
       if (worn) this.world!.model.paintBuilding(lot.poly, WORN);

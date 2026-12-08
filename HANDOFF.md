@@ -22,6 +22,9 @@ everything stands.
   The Christmas trophy is earned once, not each year.
 - **The morning handoff's questions:** 1 (Christmas) is answered and built. 2 to 5 (a reminder for Safari players,
   the garage's three questions, the branches, the landmark names) have had no word.
+- **For a review and debugging session** (the owner: "Write handoff for a review and debugging session"):
+  `docs/handoff-review-debug.md`: what changed and where, how the parts talk, how to test, and nine places most
+  worth a second look.
 
 **Open, most useful first**
 

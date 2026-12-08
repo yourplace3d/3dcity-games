@@ -9,6 +9,7 @@ import { pointInRing, ringBounds, type Polygon } from '../geo/polygon';
 import { makeProjector, type LngLat, type Projector } from '../geo/projection';
 import { loadHeightGrid, sampleGrid } from '../geo/terrain';
 import { DATA_ZOOM, fetchTiles, parseTiles, tilesForSquare, type LoadedTile } from '../geo/tiles';
+import { loadRoofSquares } from '../geo/roofSquares';
 import { CityModel } from '../scene/cityModel';
 import { PALETTE } from '../scene/overlay';
 import { buildRoadMeshes, disposeRoadMeshes, showRelief } from './roadMesh';
@@ -414,10 +415,12 @@ export class World {
   readonly tunnels: Tunnels;
 
   static async load(centre: LngLat, texturePx: number): Promise<World> {
-    const [grid, tiles, cover] = await Promise.all([
+    const [grid, tiles, cover, roofs] = await Promise.all([
       loadHeightGrid(centre, AREA_SIZE_M, GRID_N),
       fetchTiles(tilesForSquare(centre, AREA_SIZE_M, DATA_ZOOM)),
       treesWanted() && SATELLITE_TREES ? loadLandCover(centre, AREA_SIZE_M) : Promise.resolve(null),
+      // what a satellite picture tells of the houses' roofs, where it was read for the place
+      loadRoofSquares(centre, AREA_SIZE_M),
     ]);
     // Building a square takes a few hundred milliseconds of work. Done in one go it froze the game
     // mid-drive each time the next square arrived, so it is done in steps with a frame in between.
@@ -492,10 +495,11 @@ export class World {
     // sports grounds too: turf with sharp edges and white lines
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     model.setFeatures(data.features);
-    const colours = localColours(data.colours, makeProjector(centre), lowPlace);
+    const colours = localColours(data.colours, makeProjector(centre), lowPlace, roofs);
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
     // number, and its outline as a whole; a guess is made for the whole building, from its own tile.
-    // A low house where roofs are tiled gets a red one (`LocalColours.house`).
+    // A low house where roofs are tiled gets a red one, and a house where the satellite saw the roofs
+    // around it a roof as those (`LocalColours.house`).
     model.setBuildingTint((e, n, b) => {
       if (b.whole) {
         const [x0, y0, x1, y1] = ringBounds(b.whole.outer);

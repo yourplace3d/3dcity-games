@@ -17,7 +17,7 @@ instead should continue with missions and learning how to use bank and such."
 - **Next are missions and the bank,** for players who come back: the order below.
 - **Fire is left out for now** ("Maybe we leave burning out for now"): no burning building as an event.
 
-Why this order fits the numbers: 87% of visits end within 5 minutes, and 12 of 98 new browsers came back
+Why this order fits the counts: most visits end within 5 minutes, and few new browsers came back
 (play counts, 17 to 19 November). The second visit is where a player is won or lost, so it should show
 right away what the first visit built.
 
@@ -360,9 +360,9 @@ The owner: "Ok review it and bring it live if the review passes."
 
 ## 8. Parties at the homes: a reason to share (the owner, 23 November, night)
 
-**Why.** Sharing hardly happens. Up to 23 November the counts held 47 runs of three and 28 Where am I? rounds
-finished, and 1 link counted as made (the link counter was down from 15 to 17 November); 4 visits came in by a
-sent link.
+**Why.** Sharing hardly happens. Up to 23 November the counts held few runs of three and Where am I? rounds
+finished, almost no link counted as made (the link counter was down from 15 to 17 November), and almost no
+visit came in by a sent link.
 Only the run of three and a Where am I? round can be sent; station jobs and homes could not.
 
 **The owner's idea:** "you buy a flat and the first thing you can do on it is 'build' (first automatic, later

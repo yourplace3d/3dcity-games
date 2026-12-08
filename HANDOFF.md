@@ -4,6 +4,120 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: what brings players back" (8 December 2026)
+
+Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E (once the garage session). Since its handoff
+of 5 December (below, #90) it answered the owner's reading of that handoff, built the arrow's fix (#97), and
+proposed the Christmas runs and a reminder for Safari players. Nothing of it is live.
+
+**Where things stand (8 December)**
+
+- **Live:** the game as at `e2a470c` (#101, "Deploy the game" run 122, 7 December, 18:00 UTC). `main` is at
+  `288e6ff` (#102, docs and tools only).
+- **Pull request #97, the arrow, open, not live** (preview: https://yourplace3d.github.io/3dcity-games/preview/pr-97/):
+  over a ring near the top edge the arrow sits below the ring pointing up, beside it where below is taken too; at
+  the edge of the screen it comes in along its own line until it is clear. `main` merged in on 8 December:
+  `tsc`, 651 unit tests, the build. GitHub's preview check pictures four scenes (`preview-shots`,
+  `pr-97/<commit>/`), with 0 px² of the arrow under a box in each. Its own entry ("The arrow keeps clear…")
+  comes into this file with it. This handoff's commit is merged into #97 as well, so either can be merged first.
+  Merging and deploying are the owner's word, each.
+
+**The owner's answers of 6 December, to the handoff of 5 December**
+
+- *Wishes for Christmas or New Year's Eve:* "first Christmas you need to buy the Christmas tree and drive it to
+  your home additionally presents. It is an introduction to the game and from now on we could think about making
+  the three runs at the beginning seasonal ... Christmas tree and presents and typical Christmas food. On New
+  Year's Eve fireworks and stuff ?" Read as two parts, and put back to the owner as a plan (below); not answered.
+- *The arrow under the house button:* "what s that? Show me a screenshot". Shown on a phone and an iPad, then "Do
+  2. Now" (#97), then, of the pay labels being hidden where they would lie over a box: "Leave the mission price
+  labels out". Read as: the pay over the rings stays as it is, and #97 is the arrow alone. Told so; no objection.
+- *The garage's three questions of 4 December:* "tell me how they match our actual concept". Answered (below); no
+  word on them since.
+- *Safari:* "Maybe we should write reminder? (But shouldn t feel spammed". A catch found, and a card proposed
+  (below); not answered.
+- *"What cost time" and the branches:* "What is it?" Explained; asked which branches to delete (below); not
+  answered.
+
+**Asked of the owner, not answered (most urgent first)**
+
+1. **Christmas and New Year's Eve: build it like this?** Christmas Eve is 16 days off as of 8 December. Proposed:
+   - Christmas, from the day it is live to 26 December: the run of three becomes the tree (from a stand),
+     presents (from a shop) and the Christmas food (a goose in the German game, a turkey in the English one), all
+     to one home: the player's own in that town, else a family's. The tree rides on the car's roof, then stands
+     lit at the home until 6 January. A Christmas song on the car radio, as Happy Birthday plays in the birthday
+     wish. Clock, pay and distances as in any run, so runs sent to friends still compare.
+   - The Christmas link (`?wish=christmas`), made on the birthday wish's card: the friend starts at the address
+     in the link and brings the tree and the presents home.
+   - New Year's Eve, 27 to 31 December: fireworks, drinks and party food for a party at a home. Fireworks go up
+     over the town at the end of a run, and on the 31st from dusk until after midnight, by the player's own
+     clock. A New Year's link the same way.
+   - Christmas first, with a preview within a few days of a yes; New Year's live by the 27th.
+   - To build on: the birthday wish (`src/game/invite.ts`, `src/inviteUi.ts`; its song `HAPPY_BIRTHDAY`, played
+     by `Sound.song`), the cargo's words per kind of place (`src/game/cargo.ts`), the run (`RUN_JOBS`,
+     `RUN_STEPS` in `game.ts`), the tour's words ("pick up a package", `tourDrive*`). `wantsMaker` reads any
+     `?wish=` as the birthday wish today. Nothing in the game carries a load on a car's roof, or draws fireworks
+     or snow. Songs: carols old enough to be free ("O Tannenbaum", "Stille Nacht", "Jingle Bells"), written as
+     notes like Happy Birthday's.
+   - The birthday wish's arrivals are being counted in #91 (another session's); a Christmas link would want
+     the same.
+2. **A reminder for Safari players, so they don't lose their game.** Found while checking (6 December): saving
+   online alone does not keep a Safari player's game. The online save is found again by its secret code, and the
+   code is kept in the browser's storage (`3da-save-code`, `src/cloud.ts`), the very storage Safari clears after
+   seven days of browsing without a visit. Back on the site, such a player finds an empty game, and the online
+   save opens only with the link from "Go on with it on another device" (`deviceLink`, `?save=<code>`), if they
+   kept it. The note of 5 December below ("unless it is saved online") is wrong in this. Asking the browser to
+   keep the data (`navigator.storage.persist()`) is no way round it: WebKit grants it mainly to sites added to
+   the Home Screen (its post "Updates to Storage Policy", 2023). Proposed, not built:
+   - Only for players who own a home, play in Safari (and probably in any browser on an iPhone or iPad, which
+     all run on Safari's engine), and have not kept their link.
+   - One card at the start of a visit, after the rent's "Welcome back", never during a run or a mission: "Keep
+     your homes safe. Safari clears a website's storage when it isn't opened for a week, and your game with it.
+     Keep a link to your game and you can always get it back." Buttons "Keep it safe" and "Not now".
+   - "Keep it safe" in one tap: saves online under the name the game suggests, if not saving yet, then opens the
+     Share menu with the link (Notes, a message to oneself, a bookmark); on a Mac it copies the link.
+   - At most three times: after "Not now", again a week later; never again once the link is kept.
+3. **The garage's three questions, against the plan of 4 December** (round 8 of `docs/brainstorm-story.md`, on
+   #83's branch). Advised, no answer:
+   - A garage's job ends a run of three: keep it. The homes follow the same rule since #68 (live 3 December:
+     "Taking it ends your run of three", "Not now" keeps the run, a friend's run is never ended), so it is one
+     rule for the player's own jobs, and the car jobs to come should follow it.
+   - The car delivery's $215, $245 and $275: round to $220, $250 and $280 ($5 more each), together with the car
+     jobs' pay ($250 to $280 in round 8), so pay is looked at once.
+   - The German of the garage's texts: read once, after #83 is in, as #83 adds German lines and the car jobs will
+     add more. Read by this session: correct German. In German a "Garage" is where a car is kept (a repair shop
+     is a "Werkstatt"), which is what the plan makes of it.
+4. **Branches:** delete this session's four merged ones (`claude/handoff-garage-session`,
+   `claude/bring-game-over`, `claude/reddit-arrow-people`, `claude/handoff-players-back`), all that are fully in
+   `main` (86 of 120 on 6 December: in `main`'s history, or the head of a merged pull request), or none. Nothing
+   deleted. A deleted branch can be brought back from its pull request. `claude/arrow-clear-of-buttons` and this
+   handoff's `claude/handoff-arrow-and-answers` can go once merged.
+5. **Offered, not asked for:** landmark names (★ Hamburg City Hall) kept clear of the little map, as the arrow now
+   is.
+
+**What cost time, so it need not again**
+
+- A ring moved by script, or the car moved past several rings, makes the game work out a way to each ring that
+  becomes the nearest (`fieldOf`): up to 90 s a frame in the test browser, on GitHub too, and the pictures after
+  it ran out of time. Give the rings no way first (`m.field = null`, `m.fieldIn = g.world`).
+- The game moves its camera when it draws (`view`), not in `update`: a script that steps the game by hand calls
+  both. A ring is drawn each frame where its `m.at` says: to lay one where a picture needs it, change `m.at`.
+- In the test browser a mouse click turns the game to its mouse-and-keys layout, and a Playwright tap on "Skip
+  the tour" can wait out its 30 s for the button to hold still: press buttons from inside the page
+  (`el.click()`).
+- Pictures in this container: at twice the pixels one ran out of 180 s; at the normal size a phone took two to
+  three minutes, an iPad three to four. On GitHub they fit in 180 s once no way is worked out.
+- A force-push, even to this session's own branch (to mend a merge commit's message), was refused by the
+  environment's checks: get a commit's message right before pushing it. The merge commit `3ebd028` in #97 lacks
+  the attribution lines.
+- Every pull request adds its entry at the top of this file, so `main` merged into an open one conflicts here
+  each time: keep both entries, newest first.
+
+**Other sessions, for orientation** (from their pull requests, 8 December): #100 counts each step to a first home
+(its database change waits for the owner's yes); #91 counts arrivals by the birthday wish link; #98 errands at
+places every town has; #94 a button style of the game's own, a stylesheet only (the arrow of #97 measures the
+buttons as they are drawn, so it follows); #83 the car at the door, piece 1 of the car jobs; #81 and #77 the
+story; #76 staff, the depot and the big map.
+
 ## The arrow keeps clear of the buttons, the cash box and the little map (6 December 2026, night)
 
 - **The owner's word:** "Do 2. Now", on pictures of the arrow half under the house button. Then, on the pay
@@ -44,6 +158,7 @@ lives.
     calls both, else the camera stays where it was.
   - A Playwright tap on "Skip the tour" waited out its 30 s on GitHub for the button to hold still, and a
     click turns a touch screen's layout to mouse and keys: press it from inside the page (`el.click()`).
+
 
 ## Handoff from the session "Häuser-Farbwechsel bei Quadratwechsel" (7 December 2026)
 

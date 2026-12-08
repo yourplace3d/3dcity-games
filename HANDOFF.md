@@ -7,39 +7,49 @@ lives.
 ## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (7 December 2026)
 
 Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its last handoff (6 December, in
-#91) it checked the live game after the redirect fix, and on 7 December measured the way to the first flat (the
-entry below). This note says where everything of the session stands. Its earlier work (the Supabase project, the
-counts, saving online, one owner per home, the doorbell) is in the entries further down. Play counts are the
-owner's and internal: none are in this note, as the owner asked ("Take the numbers out if they can be read
-somewhere else than here", relayed by the roof squares session on 7 December).
+#91) it checked the live game after the redirect fix, on 7 December measured the way to the first flat (the
+entry below), and on 8 December put #100 and #91 live on the owner's word. This note says where everything of
+the session stands. Its earlier work (the Supabase project, the counts, saving online, one owner per home, the
+doorbell) is in the entries further down. Play counts are the owner's and internal: none are in this note, as
+the owner asked ("Take the numbers out if they can be read somewhere else than here", relayed by the roof
+squares session on 7 December).
 
-- **Two pull requests of this session are open, neither live** (checked again on 8 December: nothing of them
-  applied or merged, the live `count_play` unchanged; `main` at `288e6ff` merged into #100):
+- **#100 and #91 go live together, on the owner's word of 8 December** ("Do #100 with #91 we wait til ext week
+  remind me in seven days"), in the order #100 needs:
+  1. **The database change, 13:40 UTC:** migration `play_counts_firsthome` through the Supabase connector (the
+     file's statements without its own `begin` and `commit`). Before it, the live `count_play` was the one the
+     file was written from (md5 of `pg_get_functiondef` `6892574799ac78375c1b80e174be1ac4`). After it, the
+     function's body and the table's comment are the file's exactly (md5 of `prosrc`
+     `57d598eebc88194efb74f330eeae337f`, of the comment `6badb694c24a56f90d4592e1723ce47e`), `anon` may still
+     call it, and a call as `anon` inside a rolled-back transaction stored `firsthome` `offered` and chapter 11
+     and dropped a made-up word and chapter 13; no row was left.
+  2. **The two merged,** tested together first (`main` with both merged in: `tsc`, 651 unit tests, the build).
+  3. **"Deploy the game",** and the live game checked against a build of `main`.
   - **#100, the way to the first flat** (the entry below): the count of each step (`firsthome`), chapters 9 to 12
-    let through, and `tools/firsthome-time.mjs`. **Its database change waits for the owner's yes**
-    (`docs/supabase/play_counts_firsthome.sql`, tried on the live database inside a rolled-back transaction), and
-    goes before the game: apply it, then merge, then "Deploy the game". This note is in it.
+    let through, and `tools/firsthome-time.mjs`. This note came in with it.
   - **#91, who arrives by `?wish=birthday`.** A visit whose address has `wish` is counted with the source `wish`
     (`visitSource`, `src/linkCount.ts`), whoever sent the link; `?ref=youtube` and a challenge link still come
-    first. Its database half has been on the server since 4 December, 16:49 UTC (migration `play_counts_wish`,
-    on the owner's "Apply"); until the game sends the word, those visits are stored as `direct` or `link`. It also
-    holds the Discord's first posts, drafted in German and English (`docs/discord-first-posts.md`), not posted.
-    `main` at `56897c2` merged in on 7 December (644 tests, build clean). Its two notes moved into this one, and
-    the count behind "the most played named city" came out of the draft, so #91 and #100 no longer touch the
-    same lines: **either can be merged first.** It goes live as any change: the owner's word, then the deploy.
-    Its older commits still hold the counts its notes had: they go out of view with the branch once it is merged
-    (the pull request's own page keeps its commits; see item 5 of the handoff from "Häuser-Farbwechsel bei
-    Quadratwechsel" below).
+    first. Any `?wish=` counts so: a Christmas link (#103's plan) would too, not told apart from the birthday's
+    (that takes a word of its own on the server). Its database half has been on the server since 4 December,
+    16:49 UTC (migration `play_counts_wish`, on the owner's "Apply"); visits before this deploy are stored as
+    `direct` or `link`. It also holds the Discord's first posts, drafted in German and English
+    (`docs/discord-first-posts.md`), not posted. Its older commits still hold the counts its notes had: they go
+    out of view with the branch once it is deleted (the pull request's own page keeps its commits; see item 5 of
+    the handoff from "Häuser-Farbwechsel bei Quadratwechsel" below).
+- **A week of counts first, then the choice.** The owner waits until next week; a reminder is set for
+  15 December, 14:00 UTC (`send_later` in this session): read the seven days from the deploy (the query in the
+  header of `play_counts_firsthome.sql`, summed over those days rather than by calendar week), and put the three
+  changes of the entry below to the owner again, with what the week shows. The counts go to the owner in the
+  chat, never into this repository.
 - **Asked of the owner, not answered:**
-  - Apply `play_counts_firsthome.sql` (#100)?
   - The way to the first flat: which of the three changes in the entry below (the run's last drop-off at the
     cheap flats; the station nearest the flat with one green ring; a small rent before the repair, which changes
-    the owner's rule that the flat pays nothing until repaired). Measured, not chosen.
+    the owner's rule that the flat pays nothing until repaired). Measured, not chosen: after the week of counts.
   - From 6 December, about the Discord: one set of channels for both languages (advised; no German channel
     yet); a second invite for YouTube, so the two can be told apart; the invite after a finished run instead of
     after chapter 2 (offered, not built); `start` among the Discord's words in `count_play` (the main menu's
-    line is stored as `other` now): one more line, which could ride along with `play_counts_firsthome.sql` on
-    the owner's word. How many members the Discord has can only be asked (the cloud's network refuses discord.com).
+    line is stored as `other` now): one more line, now a change of its own, written from the live text (below).
+    How many members the Discord has can only be asked (the cloud's network refuses discord.com).
 - **The Discord, read on 6 December (why it is not filling, read from the counts, not proven):** few players are
   sent there. The card comes after chapter 2 and says "Stuck on a chapter, or found a bug?", which speaks only to
   players with a problem; most players do not come back for the later chapters; the YouTube channel is German
@@ -64,8 +74,9 @@ somewhere else than here", relayed by the roof squares session on 7 December).
   It only reads `play_counts`, so it does not touch `count_play` or #100.
 - **Branches:**
   - Can go now: `claude/doorbell` (#92) and `claude/claims-by-position` (#93), squash-merged, nothing left in
-    them; `claude/handoff-live-check`, its note being here.
-  - Once merged: `claude/count-first-home` (#100), `claude/count-wish-visits` (#91).
+    them; `claude/handoff-live-check`, its note being here; `claude/count-first-home` (#100) and
+    `claude/count-wish-visits` (#91), squash-merged on 8 December. Nothing deleted: which branches go is asked
+    of the owner (#103, item 4).
   - Parked since 14 to 16 November, never merged, kept until the owner says otherwise: `claude/account`
     (sign-in by an emailed link, for a full version, switched off until accounts exist), `claude/battle-net`
     (battle mode: the line between two players), `claude/saves-rooms` (saving with rooms for up to eight players;
@@ -87,10 +98,10 @@ By session_01SDAhzGaCW8qR45aAFdkhtu, on the owner's brief "3DA: more new players
 first visit. First measure where they stop, then shorten that step." The owner's play counts behind it are
 theirs and internal: they are not in this file, the pull request or the commits.
 
-- **Pull request #100** (`claude/count-first-home`, from `main` at `2add7cc`, `main` at `288e6ff` merged in on 8 December; preview:
-  https://yourplace3d.github.io/3dcity-games/preview/pr-100/). Nothing on screen changes. **Not
-  live, and the database change is not applied:** both wait for the owner's word, the database first (a word the
-  server does not list is dropped, so the game's new counts would be lost until it is applied).
+- **Pull request #100** (`claude/count-first-home`, from `main` at `2add7cc`, `main` at `288e6ff` merged in on 8
+  December). Nothing on screen changes. **Going live on 8 December with #91, on the owner's word:** the database
+  change applied first (13:40 UTC; a word the server does not list is dropped, so the game's new counts would
+  have been lost without it), then merged and deployed (the handoff above).
 - **What is counted** (`countFirstHome` at the end of `src/linkCount.ts`, called from five places in
   `src/homesUi.ts`): kind `firsthome`, with `offered` (the card "Private mission: your first home" shown for the
   first time in a browser), `again` (shown once more after a "Later", on any visit), `yes` ("Show me the place"),
@@ -106,10 +117,11 @@ theirs and internal: they are not in this file, the pull request or the commits.
   table's comment (it lacked `invite`). Tried on a local Postgres 16 (every word, wrong words dropped, the `anon`
   grant kept, the header's queries run) and on the live database inside a transaction that was rolled back
   (afterwards the live function's md5 was the old one and no row was left). **#83's `play_counts_cars.sql`
-  rewrites the same function:** whichever is applied second keeps the other's words (`garage`, `gem`, `level`,
-  `home` `first` there; `firsthome` here). `tests/playCounts.test.ts` reads this file: every kind the code sends
-  (found by reading `src/`), every `firsthome` word and every chapter must be in it, so the next change to
-  `count_play` points the test at its own file.
+  rewrites the same function:** this one went first (8 December), so #83's has to keep `firsthome` and its eight
+  words: write it again from the live text before it is applied (its own words are `garage`, `gem`, `level` and
+  `home` `first`; its chapters 1 to 12 agree with these). `tests/playCounts.test.ts` reads this file: every kind
+  the code sends (found by reading `src/`), every `firsthome` word and every chapter must be in it, so the next
+  change to `count_play` points the test at its own file.
 - **Reading it:** the header of the SQL file has the funnel by week, beside `new` and chapters 1 to 3. Each step is
   counted on its own day: read whole weeks.
 
@@ -194,7 +206,9 @@ one arrow at a time.
 
 The card "Your first home" (`welcomeHome`, `src/main.ts`) already offers "Save my game online". Once a week of
 `bought` is counted, compare it with the saved games made on the same days: `select count(*) from public.saves
-where created_at >= …` (counts only, never names or contents). A change is proposed only if few save.
+where created_at >= …` (counts only, never names or contents). A change is proposed only if few save. In
+Safari a save is not yet a kept game: its secret code sits in the browser storage Safari clears after a week
+without a visit (found by the session "3DA: what brings players back", #103, which proposes a reminder card).
 
 - **Tested:** `tsc`, all unit tests, `npm run build`; `tests/playCounts.test.ts` (7: the database's lists against
   the code, the once-a-browser rule over a reload, a browser that keeps nothing, a test browser sends nothing);

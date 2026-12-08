@@ -52,6 +52,20 @@ the streets, buildings, water and hills come from the same map squares as
   region) and stay until the court's order; those it went well with bring dessert to your next party there.
   From the first dispute settled on, disputes also come as events (a home bought 3 days ago or more, none
   there for 14 days since the last was settled; nothing new begins in a part of town where something is open).
+- **Errands** (`src/game/errands.ts`, `src/errandsUi.ts`; the owner, 6 December 2026: "random missions built on
+  things every city should have. Like go take a swim: local swimming pool, else river, else lake, else invented,
+  maybe an indoor pool"). Once you own a home, after a quiet pause (the story silent for a minute, nothing else on,
+  2 minutes into a visit and 4 minutes since the last; up to 6 a day) a friend texts or the neighbour leaves a card:
+  a swim (pool, else river, else lake, else sea), fresh bread (bakery, else café, else supermarket), a walk (park,
+  else gardens, else woods), a prescription (pharmacy, else a doctor's; never a hospital) or the shopping
+  (supermarket, else market, else corner shop). The first kind of the chain found 150 to 950 m away is used, at its
+  nearest spot with a street beside it; where none is, one is made up on the biggest building near a spot worked out
+  from the earth (an indoor pool, a roof garden, a shop), the same for every player, with a dashed ring on its
+  symbol. "Go there" ties the arrow, in the errand's colour, to a ring on that street; the symbol stands on the
+  building and on both maps. Stopped at the ring: their thanks and a little pay ($20 to $150, by the way, a favour
+  more than a swim). A run, a party, a car to find, the doorbell or another way puts it down. The places come from
+  the map tiles the town is already drawn from: no extra requests, none to Overpass. `?try=errand` (or `swim`,
+  `bread`, `park`, `pharmacy`, `groceries`) asks a few seconds into play, in previews only.
 - **Find the car** (`src/game/find.ts`), the pump attendant's first scene, from the day after chapter 5, in the
   home town: a customer's car was taken while she paid. It is parked 250 to 520 m away, somewhere in an orange
   circle on the little and big maps (never in its middle; after a minute it closes in). The car is pink or lime

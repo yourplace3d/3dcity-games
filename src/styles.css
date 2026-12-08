@@ -530,6 +530,8 @@ html body.touch.song-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-
 #job b.find { color: #ff8a1f; }
 #job[data-kind='story'] { border-color: rgba(95, 208, 138, 0.6); }
 #job[data-kind='bell'] { border-color: rgba(95, 208, 138, 0.8); }
+#job[data-kind='errand'] { border-color: rgba(30, 155, 215, 0.8); }
+.msg .errand-no { background: rgba(255, 255, 255, 0.16); color: inherit; }
 
 /* the doorbell (doorbellUi.ts): bottom right, out of the way of the numbers and the map; on a touch screen beside
    the pedal, where the right thumb is. It rings as it pops up, then breathes while it waits; tapped, it is yellow */

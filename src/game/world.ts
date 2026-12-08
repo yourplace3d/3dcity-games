@@ -34,7 +34,8 @@ import { addWindows, styleWindows, windowsOn } from './windows';
 import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
 import { carvePassagesInSteps, keepPassages, Roofs } from './passages';
 import { readPlaces, type CargoPlace } from './cargo';
-import { inventServices, PointGrid, readBanks, readFood, readGarages, readReserved, readServices, serviceIcon, type Bank, type FoodPlace, type GaragePlace, type Service } from './services';
+import { POI as ERRAND_POI, readAreaSpots, type Spot } from './errands';
+import { inventServices, PointGrid, readPoints, readBanks, readFood, readGarages, readReserved, readServices, serviceIcon, type Bank, type FoodPlace, type GaragePlace, type Service } from './services';
 
 export const AREA_SIZE_M = 1500;
 const GRID_STEP_M = 750;
@@ -375,6 +376,9 @@ export class World {
   /** schools, places of worship, hospitals and the like: where they lie, so an add-on can leave them alone */
   reserved: Array<{ x: number; y: number }> = [];
 
+  /** where errands can be done (`errands.ts`): the map's places, water and green, of the kinds errands ask for */
+  errandSpots: Spot[] = [];
+
   /** the names of the main streets, for the big map */
   streetNames: StreetLabel[] = [];
 
@@ -587,6 +591,8 @@ export class World {
     // restaurants and supermarkets for the parties: of several within 60 m only the first is kept, and one is
     // made up where the map has none near (a made-up one is a restaurant)
     world.places.push(...readPlaces(tiles, world.proj, reach));
+    // where errands can be done: from the same tiles, no other request
+    world.errandSpots = [...readPoints(tiles, world.proj, reach, ERRAND_POI), ...readAreaSpots(treeAreas, data.features.lines, reach)];
     const realFood = readFood(tiles, world.proj, 1e9);
     const madeUp = inventServices(realFood.map((f) => ({ ...f, kind: 'food' as const })), world.proj, reach, roads, ['food']).map((f): FoodPlace => ({ ...f, food: 'restaurant' }));
     const foodKept = new PointGrid<FoodPlace>(60);

@@ -96,6 +96,8 @@ export interface StoryHost {
   leaveRun?: () => void;
   /** the door has the player now (`doorbellUi.ts`: its ring just sounded, or it was tapped): the story says nothing meanwhile */
   doorHolds?: () => boolean;
+  /** an errand has the player now (`errandsUi.ts`: on the way to its place): the story says nothing meanwhile */
+  errandHolds?: () => boolean;
 }
 
 /** seconds a person's message shows, and the game's line */
@@ -193,6 +195,19 @@ export class StoryUi {
   friendFrom(): string {
     const names = this.story.names;
     return names ? names.friends[friendFor(this.story)] ?? '' : '';
+  }
+
+  /** The neighbour, as their card names them ("Ruth · your neighbour"); '' before the story's people have names. */
+  neighbourFrom(): string {
+    return sender('neighbour', this.story.names);
+  }
+
+  /**
+   * Whether the story has nothing to say and has been quiet for `quietS` seconds (a pause after its last line):
+   * an errand may call in then (`errandsUi.ts`).
+   */
+  idle(quietS: number): boolean {
+    return !this.host.quiet() && this.visitSaid && this.nextIndex() < 0 && !this.host.game.find && performance.now() - this.shownAt > quietS * 1000;
   }
 
   /** Whether the car to find can be started at a garage now (`findOpen`): its panel offers it then. */
@@ -424,7 +439,7 @@ export class StoryUi {
     // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
     // player (a ring, its paper and a little after; the way there once tapped, until they have been met), nor while
     // a home here waits for a station's package that is not this chapter's (its green rings have the arrow)
-    if (covered || !this.host.game.run.over || this.host.doorHolds?.() || this.homeLeads()) return;
+    if (covered || !this.host.game.run.over || this.host.doorHolds?.() || this.host.errandHolds?.() || this.homeLeads()) return;
     const next = this.nextIndex();
     if (next >= 0 && performance.now() - this.shownAt >= GAP_S * 1000 && this.playedS >= START_S) this.showNext(next);
     if (!this.visitSaid && this.playedS >= VISIT_LINE_S && next < 0) this.sayVisit();

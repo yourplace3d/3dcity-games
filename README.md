@@ -42,9 +42,11 @@ the streets, buildings, water and hills come from the same map squares as
   (`?xmas=Anna&from=Adam`, with `home=1` where an address was given) starts the friend beside a car with a tree
   on its roof, a run's first delivery from that address (about 800 m by road), and their run goes home there
   ("your home"); with no address, where the sender
-  was, to a family's. Their run ends with the same card, so the wish goes on. `?wish=christmas` opens the card from
-  the start, as `?wish=birthday` does the birthday's. Wishes are counted as invitations (`invite`: `xmas-made`,
-  `xmas-opened`, `xmas-done`) once the owner has pasted `docs/supabase/play_counts_xmas.sql` into the server; until
+  was, to a family's. Their run ends with the same card, so the wish goes on. A wish's link opened when its run
+  cannot begin (after 26 December, or with no home there a run can be laid out to) is the game as usual, and leaves
+  the address. `?wish=christmas` opens the card from
+  the start, as `?wish=birthday` does the birthday's. Wishes are counted as invitations (`invite`: `xmas-made`, a
+  link made with an address or without, `xmas-opened`, `xmas-done`) once the owner has pasted `docs/supabase/play_counts_xmas.sql` into the server; until
   then the server drops the words. `?try=christmas` turns it on on any day, `?try=nochristmas` off. In a browser:
   `node tools/christmas-test.mjs` (with `SHOTS=<folder>`, close pictures of each load from above). Live since
   8 December 2026, 18:41 UTC (#104, "Deploy the game" run 125).

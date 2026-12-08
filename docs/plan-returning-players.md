@@ -788,3 +788,59 @@ in games". So nothing of the kind was invented:
 - **Tested:** `tests/trophies.test.ts` (each counting trophy earned exactly when its count is full; said for
   one on its way and not for one earned, not begun or that counts nothing); `node tools/trophies-test.mjs`
   now also plays a player on the way (6 homes in 3 towns, 312 deliveries) and reads the six bars.
+
+## 13. Ordinary life as the draw: an essay on GTA VI (the owner, 8 December)
+
+The owner pasted an essay from The New York Times on Grand Theft Auto VI's first three weeks (it came out on
+19 November) and asked: "Anything we can learn from this?" Its point: in the biggest open world yet, where every
+crime is allowed, the clips that spread were of ordinary life. Hanging drywall, a morning coffee, flowers and
+groceries for a partner, date night, keeping to the traffic laws. The game has no fast-forward and makes fast
+travel costly, and players take the slowness as a pleasure. The writer reads it as an escape from screens that
+never stop: "an interruption every two minutes".
+
+Below is this session's reading of it against 3DA. Nothing of it is built, and none of it is decided.
+
+### What carries over
+
+1. **The counts already say it: those who come back are nearly all home owners** (read 4 December, in
+   `HANDOFF.md`). But a home in 3DA is mostly something that pays: rent, home points, a price from the building's
+   size. Most of what happens at a home is a problem that holds its rent back: walls worn down, tenants who stop
+   paying, the court's bill. The essay's clips are about looking after a place. So: give the home things done
+   for it, and let them stay to be seen. A caveat: the counts can't tell whether owners come back for the home
+   or for the rent that comes in on a return, a reason of its own.
+2. **What spread were moments with a person, not pay for a task:** flowers for a partner, fries stolen off a
+   partner's plate, pressing a button to feel a baby kick. Most deliveries in 3DA go to shops that are never
+   named, or to street corners, and pay cash, home points and trophies. What already has the essay's tone has
+   people in it: the party, the birthday wish with Happy Birthday on the car radio, tenants who bring dessert to
+   the next party, the neighbour's bread in pull request #98. And 3DA has two things GTA cannot: real streets and
+   real friends. A Christmas link that has a friend fetch a tree and bring it home, on their own street, is a
+   moment of the same kind. So the essay argues for the Christmas plan (`HANDOFF.md`, 8 December), above all the
+   tree that stays lit at the home until 6 January, and the Christmas link. Christmas Eve is 16 days off as of
+   8 December.
+3. **Not everything needs a clock.** Nearly every package runs against one: a run's, the stations' jobs, the
+   party's pizza before it gets cold. The essay's players love having nowhere to be. The garage's car delivery
+   and the search for a customer's car have no clock, and neither do the errands of #98 (a swim, fresh bread, a
+   walk, a prescription, the shopping): keep it so. And let an errand be begun at its place, the pool or the
+   bakery, as "Find a customer's car" can be begun at a garage. In the essay the routines are the players' own;
+   #98 hands errands out only by message, up to 6 a day.
+4. **Not one more inbox.** A home owner coming back can already hear from the rent line, the bank reminder,
+   the story, the trophies and the doorbell. #98 adds an errand as often as every 4 minutes, and the Safari card
+   (proposed) would come on top. "One mission at a time, one arrow" (the owner, 6 December) and "shouldn't feel
+   spammed" (the owner, on the Safari reminder) are the same instinct. A check that costs little: play a
+   returning owner's first five minutes in the test browser, count the cards and lines shown, and agree on a
+   limit. Not done yet.
+
+### What does not carry over
+
+- **Clips spread because they surprise,** and the essay says nearly every player still commits crimes. The
+  calm works because the chase is next to it: add quiet beside the police and the clock, don't take them out.
+- **A different kind of game.** GTA VI is one people paid for and mean to play for a hundred hours or more
+  (estimate). 3DA is a free page where most visits end within 5 minutes (section 1). The first visit stays
+  quick: the car, a delivery, a flat. Slowness is for the visits after it, where section 1 says a player is
+  won or lost.
+
+### Suggested, in this order (the owner's to decide)
+
+1. A yes or no on the Christmas plan: it has a date.
+2. Keep #98's errands without a clock, and let one be begun at its place.
+3. Count the interruptions in a returning owner's first five minutes.

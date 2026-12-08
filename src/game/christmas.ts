@@ -1,16 +1,20 @@
 /**
  * Christmas (the owner, 6 December 2026: "first Christmas you need to buy the Christmas tree and drive it to your
  * home additionally presents. It is an introduction to the game and from now on we could think about making the
- * three runs at the beginning seasonal ... Christmas tree and presents and typical Christmas food"; built as
- * planned on 8 December, after section 13 of `docs/plan-returning-players.md`).
+ * three runs at the beginning seasonal"; built as planned on 8 December, after section 13 of
+ * `docs/plan-returning-players.md`. Then, having played it: "make the Christmas tree a little bigger ... The second
+ * run gets a present on top ... And the last will be the missing sled", which the car is put in; the Christmas food
+ * left out).
  *
- * From 1 to 26 December, by the player's own clock, a run of three is the tree, the presents and the Christmas
- * food, all to one home: the player's own where one stands in the part of town loaded, else a family's. Each is
+ * From 1 to 26 December, by the player's own clock, a run of three is the tree, the presents and Santa's missing
+ * sled, all to one home: the player's own where one stands in the part of town loaded, else a family's. Each is
  * fetched from a place of its kind where the map has one at the right distance (the tree from a florist or a
- * garden centre, else a hardware store; the presents from a bookshop, else a shop; the food from a butcher, else a
- * shop), else from a street there. The way from each to the home is as long as a run's delivery of that number
- * (`RUN_STEPS` in `game.ts`), so the clock, the pay and the score are a run's, and a Christmas run sent to a friend
- * compares as any run does. The tree rides on the car's roof, and stands lit at the home until 6 January.
+ * garden centre, else a hardware store; the presents from a bookshop, else a shop; the sled from the post office,
+ * where the letters to Santa go, else a bike shop or a hardware store), else from a street there. The way from
+ * each to the home is as long as a run's delivery of that number (`RUN_STEPS` in `game.ts`), so the clock, the pay
+ * and the score are a run's, and a Christmas run sent to a friend compares as any run does. The tree rides on the
+ * car's roof, then a present; with the sled the car sits in Santa's sleigh, two reindeer in front
+ * (`christmasLoads.ts`). The tree stands lit at the home until 6 January.
  */
 
 import { PLACE_M, type CargoPlace, type PlaceKind } from './cargo';
@@ -20,16 +24,17 @@ import { ringAlong } from './services';
 
 type Pt = [number, number];
 
-export type Gift = 'tree' | 'gifts' | 'food';
-/** in the order they are fetched: the tree first, as it goes up before the presents go under it */
-export const GIFTS: readonly Gift[] = ['tree', 'gifts', 'food'];
+export type Gift = 'tree' | 'gifts' | 'sled';
+/** in the order they are fetched: the tree first, as it goes up before the presents go under it; the sled last */
+export const GIFTS: readonly Gift[] = ['tree', 'gifts', 'sled'];
 
 /** Where each is fetched, best first: kinds of place the map records (`cargo.ts`). */
 export const FETCH: Record<Gift, readonly PlaceKind[]> = {
   // `florist` takes in garden centres, where trees are sold; a hardware store's car park often has a stand
   tree: ['florist', 'hardware'],
   gifts: ['books', 'supermarket'],
-  food: ['butcher', 'supermarket'],
+  // Santa's sled turns up where the letters to him go; else where sleds are mended, or sold
+  sled: ['post', 'bikes', 'hardware'],
 };
 
 /** the last day of December the runs are Christmas runs */
@@ -72,7 +77,7 @@ export interface XmasLeg {
 export const MAX_WAY = 2400;
 /** nor shorter: the ring would be at the door */
 export const MIN_WAY = 150;
-/** the presents and the food come from another side of the home than what came before, where they can (degrees) */
+/** the presents and the sled come from another side of the home than what came before, where they can (degrees) */
 const APART_DEG = 60;
 /** two rings of the run are never this near each other (m) */
 const RINGS_APART = 80;
@@ -81,7 +86,7 @@ const RINGS_APART = 80;
  * The three places to fetch from, for a home whose ring stands at `door`, the player at `me`. Each lies as far
  * from the door as a run's delivery of its number (`bands`: near and far, as the crow flies), and a road leads
  * from it to the door, between `MIN_WAY` and `MAX_WAY`. The tree's is the one nearest the player, so the run
- * begins where they are; the presents and the food lie on other sides of the home where they can, so the run goes
+ * begins where they are; the presents and the sled lie on other sides of the home where they can, so the run goes
  * round it. A place of the kind where the map has one, else a street at that distance. Null where no road leads
  * to the door, or no place for one of them was found.
  */
@@ -176,7 +181,7 @@ export function familyLot<L extends { x: number; y: number; kind: 'flats' | 'hou
 }
 
 /** how far the tree stands from the wall it is by (m): its branches reach about this far */
-export const TREE_OFF_WALL = 1.8;
+export const TREE_OFF_WALL = 2.2;
 /** how far from the door a spot for the tree is looked for (m) */
 export const TREE_LOOK_M = 15;
 
@@ -313,4 +318,27 @@ export const O_TANNENBAUM: Tune = {
     [7, 1], [2, 7], [7, 11], [7, 13], [2, 19], [7, 23], [7, 25], [0, 26], [2, 28], [7, 34], [7, 37], [2, 43], [7, 47],
   ],
   beats: 49,
+};
+
+/**
+ * Jingle Bells, its refrain, for the ride home in Santa's sleigh: James Lord Pierpont's tune of 1857, free to use.
+ * In G, 4/4 time, no pick-up.
+ */
+export const JINGLE_BELLS: Tune = {
+  notes: [
+    // Jingle bells, jingle bells, jingle all the way
+    [11, 1], [11, 1], [11, 2], [11, 1], [11, 1], [11, 2], [11, 1], [14, 1], [7, 1.5], [9, 0.5], [11, 4],
+    // Oh what fun it is to ride in a one-horse open sleigh, hey!
+    [12, 1], [12, 1], [12, 1.5], [12, 0.5], [12, 1], [11, 1], [11, 1], [11, 0.5], [11, 0.5], [11, 1], [9, 1], [9, 1], [11, 1], [9, 2], [14, 2],
+    // Jingle bells, jingle bells, jingle all the way
+    [11, 1], [11, 1], [11, 2], [11, 1], [11, 1], [11, 2], [11, 1], [14, 1], [7, 1.5], [9, 0.5], [11, 4],
+    // Oh what fun it is to ride in a one-horse open sleigh
+    [12, 1], [12, 1], [12, 1], [12, 1], [12, 1], [11, 1], [11, 1], [11, 0.5], [11, 0.5], [14, 1], [14, 1], [12, 1], [9, 1], [7, 4],
+  ],
+  // G, C, A and D, a bar of four beats each
+  chords: [
+    [7, 0], [0, 16], [7, 20], [9, 24], [2, 28], [7, 32], [0, 48], [7, 52], [2, 56], [7, 60],
+  ],
+  beats: 64,
+  meter: 4,
 };

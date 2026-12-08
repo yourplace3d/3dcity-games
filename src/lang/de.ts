@@ -271,25 +271,30 @@ export const de: Texts = {
   newRunToast: (n) => `Neue Runde: ${deliveries(n)}`,
 
   // ---------------------------------------------------------------- Weihnachten (christmas.ts, christmasUi.ts)
-  giftName: { tree: 'Weihnachtsbaum', gifts: 'Geschenke', food: 'Gans' },
+  giftName: { tree: 'Weihnachtsbaum', gifts: 'Geschenke', sled: 'Schlitten' },
   xmasOnBoard: (gift, where) => {
     const to = where ? `zu ${where}` : 'zum gelben Ring';
-    return gift === 'tree' ? `Der Baum ist auf dem Dach: Bring ihn ${to}` : gift === 'gifts' ? `Die Geschenke sind an Bord: Bring sie ${to}` : `Die Gans ist an Bord: Bring sie ${to}`;
+    return gift === 'tree'
+      ? `Der Baum ist auf dem Dach: Bring ihn ${to}`
+      : gift === 'gifts'
+        ? `Die Geschenke sind an Bord, das größte auf dem Dach: Bring sie ${to}`
+        : `Der Schlitten des Weihnachtsmanns, gefunden! Dein Auto sitzt jetzt darin: Fahr ihn ${to}`;
   },
-  xmasDelivered: (gift) => (gift === 'tree' ? 'Der Baum steht und leuchtet bis zum 6. Januar' : gift === 'gifts' ? 'Die Geschenke liegen unterm Baum' : 'Die Gans ist im Ofen'),
+  xmasDelivered: (gift) => (gift === 'tree' ? 'Der Baum steht und leuchtet bis zum 6. Januar' : gift === 'gifts' ? 'Die Geschenke liegen unterm Baum' : 'Der Schlitten ist da, gerade noch rechtzeitig'),
   xmasMine: (kind, street, c = 'dat') => `${POSS[kind][c]}${on(street)}`,
   xmasFamily: (street, c = 'dat') => {
     const a = c === 'nom' || c === 'acc' ? 'eine Familie' : 'einer Familie';
     return street ? `${a}${on(street)}` : `${a} um die Ecke`;
   },
-  xmasArrive: (where) => `Weihnachten: der Baum, die Geschenke und die Gans, alles zu ${where}`,
-  xmasRunToast: (where) => `Weihnachtsfahrt: Baum, Geschenke und Gans zu ${where}`,
+  xmasArrive: (where) => `Weihnachten: der Baum, die Geschenke und der verschwundene Schlitten des Weihnachtsmanns, alles zu ${where}`,
+  xmasRunToast: (where) => `Weihnachtsfahrt: Baum, Geschenke und der Schlitten des Weihnachtsmanns zu ${where}`,
   xmasComplete: 'Frohe Weihnachten!',
   carolName: '♪ O Tannenbaum',
+  sleighSong: '♪ Jingle Bells',
   tourXmasDriveKeys: 'Fahr mit denselben Tasten, <kbd>Leertaste</kbd> ist die Handbremse. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
   tourXmasDriveTouch: 'Zieh zum Lenken und Fahren, halt das rote <b>Bremse</b>-Pedal zum Anhalten. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
-  tourXmasDeliverKeys: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und die Gans. <kbd>G</kbd> zeichnet den Weg auf die Straße.',
-  tourXmasDeliverTouch: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und die Gans. Tipp auf die kleine Karte für eine große.',
+  tourXmasDeliverKeys: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und der Schlitten. <kbd>G</kbd> zeichnet den Weg auf die Straße.',
+  tourXmasDeliverTouch: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und der Schlitten. Tipp auf die kleine Karte für eine große.',
   hudRun: (n, of, score) => `Runde ${n}/${of} · ${score}`,
   hudToBeat: (score) => `Vorgabe: ${score}`,
   getOut: 'Aussteigen',

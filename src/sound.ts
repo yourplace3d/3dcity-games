@@ -388,13 +388,14 @@ export class Sound {
       add(hz(semi + 24), at, len * SONG_BEAT, 0.025, 'sine');
       beat += len;
     }
-    // the chords: a bass note on each bar's first beat, and the chord after it on the other two
+    // the chords: a bass note on each bar's first beat, and the chord after it on the bar's other beats
+    const meter = tune.meter ?? 3;
     for (let i = 0; i < tune.chords.length; i++) {
       const [root, from] = tune.chords[i];
       const to = tune.chords[i + 1]?.[1] ?? tune.beats;
       for (let b = from; b < to; b++) {
         const at = start + b * SONG_BEAT;
-        if ((b - from) % 3 === 0) add(hz(root - 12), at, SONG_BEAT * 0.9, 0.12, 'triangle');
+        if ((b - from) % meter === 0) add(hz(root - 12), at, SONG_BEAT * 0.9, 0.12, 'triangle');
         else for (const iv of [4, 7]) add(hz(root + iv), at, SONG_BEAT * 0.5, 0.035, 'square');
       }
     }

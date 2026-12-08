@@ -848,10 +848,13 @@ Below is this session's reading of it against 3DA. Nothing of it is built, and n
 ### The owner's answer (8 December): "Build on it", and of the three, "All three"
 
 1. **Christmas: built, piece 1** (pull request #104, with a preview; not live). From 1 to 26 December a run of
-   three is the tree, the presents and the Christmas food, all to the player's own home in the part of town
-   loaded, else a family's; the tree rides on the roof with O Tannenbaum on the car radio, and stands lit by the
-   door until 6 January. Clock, pay and score are a run's. In full: the README, "Christmas". Pieces 2 and 3 of
-   the plan of 8 December are not built: the Christmas link from the birthday wish's card, and New Year's Eve.
+   three is the tree, the presents and Santa's missing sled, all to the player's own home in the part of town
+   loaded, else a family's: the tree on the roof with O Tannenbaum on the car radio, then a present on the roof,
+   then the car in Santa's sleigh with two reindeer and Jingle Bells (the owner, having played it, 8 December:
+   "a little bigger", "a present on top", "the missing sled"; the Christmas food left out). The tree stands lit
+   by the door until 6 January. Clock, pay and score are a run's. In full: the README, "Christmas". Pieces 2 and
+   3 of the plan of 8 December are not built: the Christmas link from the birthday wish's card, and New Year's
+   Eve.
 2. **The plan fleshed out:** the proposals below. None of them is built or decided.
 3. **The interruptions counted:** below, with `tools/interruptions-test.mjs` to count again.
 

@@ -44,7 +44,7 @@ import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
 import { gemClock, STOP_WAY } from './specials';
 import type { Gift } from './christmas';
-import { LYING_UP, lyingTree, roofHeight, standingTree, twinkle } from './christmasTree';
+import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -131,7 +131,7 @@ interface Plan {
 
 /**
  * The places of a run: where it began, and each delivery's package and drop-off. At Christmas each leg is one of
- * the tree, the presents and the food (`gift`, `christmas.ts`), all to the same home.
+ * the tree, the presents and Santa's sled (`gift`, `christmas.ts`), all to the same home.
  */
 export interface Course {
   start: LngLat;
@@ -596,12 +596,17 @@ export class Game {
   /** A run someone sent: its packages and drop-offs are used instead of new ones. */
   private set: Course | null = null;
   /**
-   * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the food, all to
+   * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
    */
   xmas: { where: string } | null = null;
-  /** the tree on the roof (or on the shoulder) while it is on board */
-  private roofTree: Group | null = null;
+  /**
+   * A Christmas run's load as it is carried (`christmasLoads.ts`): the tree or a present on the roof of the car it
+   * rides in, or the car in Santa's sleigh; on foot, carried. Hung on what carries it (`holder`).
+   */
+  private load: { gift: Gift; holder: Group; mesh: Group } | null = null;
+  /** the reindeer's trot: how far their legs have gone round */
+  private trotT = 0;
   /** the trees standing at homes (`setTrees`), and those drawn in the square loaded now */
   private trees: LngLat[] = [];
   private treeMeshes: Group[] = [];
@@ -2269,7 +2274,7 @@ export class Game {
           r.score += worth;
           if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind, ...(j.gift ? { gift: j.gift } : {}) });
           const paid = cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`;
-          // at Christmas, what has happened at the home: the tree is up, the presents under it, the food in the oven
+          // at Christmas, what has happened at the home: the tree is up, the presents under it, Santa's sled back
           this.onToast(j.gift ? `${T.xmasDelivered(j.gift)} (${r.done}/${r.of})  ${paid}` : `${T.deliveryOf(r.done, r.of)}  ${paid}`, 'good');
         } else this.onToast(`${T.delivered}  +${money(cash)}`, 'good');
         this.onSound(!r.over && r.done >= r.of ? 'run' : 'deliver');
@@ -2542,7 +2547,7 @@ export class Game {
     }
     if (!marker) return false;
     const [clock, pay, plainSay] = this.terms(kind, metres, pace);
-    // at Christmas the load is the tree, the presents or the food, for the home (`christmas.ts`)
+    // at Christmas the load is the tree, the presents or Santa's sled, for the home (`christmas.ts`)
     const gift = leg?.gift;
     // a package for a place of a kind is what such a place waits for (`cargo.ts`); a mission's is the mission's
     const [tx, ty] = this.local(marker);
@@ -3514,34 +3519,33 @@ export class Game {
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
     this.placeMarkers();
-    this.drawTrees();
+    this.drawTrees(dt);
     this.puff(dt);
     this.view(dt);
   }
 
   /**
-   * Christmas (`christmas.ts`): the tree on board lies on the roof of the car it rides in, or on the shoulder of
-   * whoever carries it on foot; the trees brought home stand lit there, in the square loaded now.
+   * Christmas (`christmas.ts`): the load on board goes with whatever carries it, made again for each car (a sleigh
+   * fits its car), and the reindeer trot as fast as it goes; the trees brought home stand lit there, in the square
+   * loaded now.
    */
-  private drawTrees(): void {
+  private drawTrees(dt: number): void {
     const w = this.world;
-    const load = this.job?.gift === 'tree';
-    const holder = !load ? null : this.car ? this.car.mesh : this.me.mesh;
-    if (holder && !this.roofTree) this.roofTree = lyingTree();
-    const t = this.roofTree;
-    if (t && t.parent !== holder) {
-      t.removeFromParent();
-      if (holder) holder.add(t);
+    const gift = this.job?.gift ?? null;
+    const holder = !gift ? null : this.car ? this.car.mesh : this.me.mesh;
+    if (this.load && (this.load.gift !== gift || this.load.holder !== holder)) {
+      this.load.mesh.removeFromParent();
+      this.load = null;
     }
-    if (t && holder) {
-      if (this.car) {
-        // a car's nose is along its +x: the tree lies along it, a little back from the middle
-        t.position.set(-0.2, roofHeight(this.car) + LYING_UP, 0);
-        t.scale.setScalar(1);
-      } else {
-        t.position.set(0.1, 1.45, 0.42);
-        t.scale.setScalar(0.65);
-      }
+    if (gift && holder && !this.load) {
+      const mesh = this.car ? carLoad(gift, this.car) : footLoad(gift);
+      holder.add(mesh);
+      this.load = { gift, holder, mesh };
+    }
+    if (this.load?.gift === 'sled' && this.car) {
+      const speed = Math.abs(this.car.speed);
+      this.trotT += dt * (2 + speed * 0.7);
+      trot(this.load.mesh, this.trotT, speed);
     }
     // the trees at the homes: put up again for each square, those in it
     if (this.treesIn !== w) {

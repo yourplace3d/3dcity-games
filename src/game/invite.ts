@@ -102,13 +102,15 @@ export const HAPPY_BIRTHDAY_CHORDS: Array<[number, number]> = [
 export const HAPPY_BIRTHDAY_BEATS = HAPPY_BIRTHDAY.reduce((n, [, b]) => n + b, 0);
 
 /**
- * A tune for the car radio (`Sound.song`), in 3/4 time: its notes (semitones from the key's C, and beats), the
- * chord under each bar (its root's semitones from C, from the beat it starts at), and how many beats it lasts.
+ * A tune for the car radio (`Sound.song`): its notes (semitones from the key's C, and beats), the chord under each
+ * bar (its root's semitones from C, from the beat it starts at), how many beats it lasts, and the beats to a bar
+ * (3, as Happy Birthday's, unless it says otherwise).
  */
 export interface Tune {
   notes: ReadonlyArray<readonly [number, number]>;
   chords: ReadonlyArray<readonly [number, number]>;
   beats: number;
+  meter?: number;
 }
 
 export const HAPPY_BIRTHDAY_TUNE: Tune = { notes: HAPPY_BIRTHDAY, chords: HAPPY_BIRTHDAY_CHORDS, beats: HAPPY_BIRTHDAY_BEATS };

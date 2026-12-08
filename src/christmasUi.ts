@@ -26,8 +26,8 @@ export interface ChristmasHost {
 const DOOR_FAR = 200;
 /** the building a friend's run's ring is for lies this near it (m) */
 const RING_HOME_M = 60;
-/** the room a tree needs, clear of walls and water (m): its branches may brush a wall */
-const TREE_ROOM = 1.3;
+/** the room a tree needs, clear of walls and water (m): its branches (`TREE_R`, 2.1) may brush a wall */
+const TREE_ROOM = 1.6;
 
 type Pt = [number, number];
 

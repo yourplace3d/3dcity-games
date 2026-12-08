@@ -29,7 +29,7 @@ import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
 import { DoorbellUi } from './doorbellUi';
 import { ChristmasUi } from './christmasUi';
-import { O_TANNENBAUM } from './game/christmas';
+import { JINGLE_BELLS, O_TANNENBAUM } from './game/christmas';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
@@ -94,11 +94,11 @@ let garage: GarageUi | null = null;
 let story: StoryUi | null = null;
 /** someone rings at one of the player's homes (`doorbellUi.ts`) */
 let doorbell: DoorbellUi | null = null;
-/** Christmas: the run of three is the tree, the presents and the food, to a home (`christmasUi.ts`) */
+/** Christmas: the run of three is the tree, the presents and Santa's sled, to a home (`christmasUi.ts`) */
 let xmas: ChristmasUi | null = null;
 
 /**
- * A run of three: the one a friend sent; else, at Christmas, the tree, the presents and the food to a home
+ * A run of three: the one a friend sent; else, at Christmas, the tree, the presents and Santa's sled to a home
  * (`christmasUi.ts`); else three packages from street corners, as always.
  */
 function startRun(sent: Course | null = null): void {
@@ -539,7 +539,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         asideOff: () => openJobs(false),
       });
       (window as unknown as { doorbell: DoorbellUi }).doorbell = doorbell;
-      // Christmas: the run's tree, presents and food to a home, and the trees standing lit at homes until 6 January
+      // Christmas: the run's tree, presents and sled to a home, and the trees standing lit at homes until 6 January
       xmas = new ChristmasUi({ game, homes: () => homes, save: () => save(), tries: new URLSearchParams(location.search).get('try')?.split(',') ?? [] });
       (window as unknown as { xmas: ChristmasUi }).xmas = xmas;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
@@ -1834,12 +1834,13 @@ function frame(now: number): void {
   // Happy Birthday on the car radio, for a birthday invitation's pizza run
   {
     const birthday = !!party?.songOn() && !!game.car;
-    // and O Tannenbaum while a Christmas run's load is on board (`christmas.ts`)
+    // and O Tannenbaum while a Christmas run's load is on board (`christmas.ts`); Jingle Bells in Santa's sleigh
     const carol = !birthday && !!game.job?.gift && !!game.car;
+    const sleigh = carol && game.job?.gift === 'sled';
     const song = birthday || carol;
-    sound.song(song, carol ? O_TANNENBAUM : undefined);
+    sound.song(song, sleigh ? JINGLE_BELLS : carol ? O_TANNENBAUM : undefined);
     const bar = $('song-bar');
-    const name = carol ? T.carolName : birthday ? party!.songName() : '';
+    const name = sleigh ? T.sleighSong : carol ? T.carolName : birthday ? party!.songName() : '';
     if (song && bar.textContent !== name) bar.textContent = name;
     bar.hidden = !song;
     document.body.classList.toggle('song-on', song);

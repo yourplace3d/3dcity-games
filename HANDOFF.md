@@ -12,16 +12,24 @@ first weeks and asked what 3DA can learn from it: section 13 of `docs/plan-retur
 it", and of the three things offered, "All three": Christmas built (piece 1 of the plan of 8 December, below),
 the section fleshed out with proposals, and what speaks up on a return counted.
 
+- **The owner, having played the preview (8 December, evening):** "Ok x-mas looks great. Can we make the
+  Christmas tree a little bigger? The second run gets a present on top? And the last will be the missing sled or
+  Santa Clauses hat and bear the car is then put in?" Asked which for the last, the owner chose Santa's sled, the
+  Christmas food left out. Built: the tree a fifth bigger on the roof and at the home; a present on the roof with
+  the presents; the sled from the post office (else a bike shop or a hardware store), the car in Santa's sleigh
+  with two reindeer, and Jingle Bells (4/4: `Tune.meter`). A link's legs: `t`, `g`, `l`.
 - **Christmas** (README, "Christmas"): `src/game/christmas.ts` (the season, where each load is fetched, the
-  tree's spot, the trees kept, O Tannenbaum), `src/game/christmasTree.ts` (the trees' shapes),
+  tree's spot, the trees kept, O Tannenbaum and Jingle Bells), `src/game/christmasLoads.ts` (the shapes: the
+  trees, the present, the sleigh and its reindeer, `carLoad`, `footLoad`, `trot`),
   `src/christmasUi.ts` (the run laid out from where the player is; the trees kept and shown). In `game.ts`: a
-  course's legs and a job carry `gift`; `newRun(course, { where })`; the `gift` event; the tree on the roof and
-  the trees at homes (`drawTrees`, `setTrees`, `hideTrees`); `RUN_BANDS`. `Sound.song` takes a tune. A run's link
-  marks the legs `t`, `g`, `f` (`challenge.ts`). Every new run in `main.ts` goes through `startRun()`.
+  course's legs and a job carry `gift`; `newRun(course, { where })`; the `gift` event; the load on whatever carries
+  it (`Game.load`, made again for each car, as a sleigh fits its car) and the trees at homes (`drawTrees`,
+  `setTrees`, `hideTrees`); `RUN_BANDS`. `Sound.song` takes a tune. A run's link marks the legs `t`, `g`, `l`
+  (`challenge.ts`). Every new run in `main.ts` goes through `startRun()`.
 - **A Christmas run is laid out ahead, as a sent run is** (`Game.set`): one ring at a time, where it was laid
   out. So its rings show no pay over them, as a sent run's don't (asked of the owner in #104).
-- **Tested:** 689 unit tests (28 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
-  Nuremberg tiles (a family's run, a friend's link, a player's own flat, out of season).
+- **Tested:** 690 unit tests (29 new, `tests/christmas.test.ts`); `node tools/christmas-test.mjs` on real
+  Nuremberg tiles (a family's run with each load on the car, a friend's link, a player's own flat, out of season).
 - **What speaks up on a return, counted** (section 13 of the plan): `node tools/interruptions-test.mjs` plays a
   returning owner's first minutes with the page's clock in its hands (profiles a, b, c; `PROFILES`, `MIN`, `FAST`,
   `JSON` to change them). About one thing a minute, in bunches: the first ten seconds, and a run's end. Found on

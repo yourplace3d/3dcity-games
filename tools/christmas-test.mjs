@@ -1,9 +1,11 @@
 // Christmas played in a browser, on real map tiles (Nuremberg): a player with no home there gets a family's
-// Christmas run (the tree, the presents and the turkey), the tree on the car's roof with O Tannenbaum on the
-// radio, then standing lit at the home; the run ends with "Merry Christmas!", and its link keeps what each leg
-// was, so a friend who opens it brings the tree too. Then a player with a flat in the town: the run goes to their
-// own flat, and the tree they brought last time still stands. The player is moved by hand: the test browser runs
-// too slowly to drive. `?try=christmas` makes any day Christmas. SHOTS=<folder> keeps a screenshot of each step.
+// Christmas run (the tree, the presents and Santa's missing sled): the tree on the car's roof with O Tannenbaum on
+// the radio, then standing lit at the home; a present on the roof; the car in Santa's sleigh, two reindeer in front,
+// with Jingle Bells. The run ends with "Merry Christmas!", and its link keeps what each leg was, so a friend who
+// opens it brings the tree too. Then a player with a flat in the town: the run goes to their own flat, and the tree
+// they brought last time still stands. The player is moved by hand: the test browser runs too slowly to drive.
+// `?try=christmas` makes any day Christmas. SHOTS=<folder> keeps a screenshot of each step, and close ones of
+// each load from straight above.
 // node tools/christmas-test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -69,6 +71,19 @@ try {
   };
   /** the load on board gets all the time it needs: pictures in the slow test browser take minutes */
   const noHurry = (page) => page.evaluate(() => game.job && (game.job.left = 900));
+  /** a picture from straight above, close (`Game.director`): over the player, or over a spot (metres east, north) */
+  const closeUp = async (page, name, h = 18, at = null) => {
+    if (!SHOTS) return;
+    await page.evaluate(([h, at]) => {
+      game.director = () => {
+        const [x, y] = at ?? game.pos();
+        return { x, y, h, yaw: 0, tilt: 0 };
+      };
+    }, [h, at]);
+    await page.waitForTimeout(4000);
+    await shot(page, name);
+    await page.evaluate(() => (game.director = null));
+  };
   /** the next part of town loaded and the camera down again, for a picture */
   const settled = (page) => page.waitForFunction(() => document.querySelector('#next').hidden, null, { timeout: 120000 }).then(() => page.waitForTimeout(4000));
   const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('3da-xmas') ?? 'null'));
@@ -99,9 +114,9 @@ try {
   assert.match(where ?? '', /^a family/, `the run goes to a family: ${where}`);
   console.log('  to', where);
   const arrive = await page.locator('#arrive-line').textContent();
-  assert.equal(arrive, `Christmas: the tree, the presents and the turkey, all to ${where}`);
+  assert.equal(arrive, `Christmas: the tree, the presents and Santa’s missing sled, all to ${where}`);
   const legs = await page.evaluate(() => game.set.legs.map((l) => ({ gift: l.gift, to: l.to, from: game.local({ at: l.from }), home: game.local({ at: l.to }) })));
-  assert.deepEqual(legs.map((l) => l.gift), ['tree', 'gifts', 'food']);
+  assert.deepEqual(legs.map((l) => l.gift), ['tree', 'gifts', 'sled']);
   assert.ok(legs.every((l) => l.to.lat === legs[0].to.lat && l.to.lon === legs[0].to.lon), 'all three to one home');
   for (const [i, l] of legs.entries()) {
     const d = Math.hypot(l.from[0] - l.home[0], l.from[1] - l.home[1]);
@@ -119,18 +134,19 @@ try {
   await noHurry(page);
   assert.equal(await line(page, 'The tree is on the roof'), `The tree is on the roof: bring it to ${where}`);
   await page.waitForFunction(() => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith('Christmas tree'));
-  assert.equal(await page.evaluate(() => game.roofTree?.parent === game.car.mesh), true, 'the tree lies on the car');
+  assert.equal(await page.evaluate(() => game.load?.gift === 'tree' && game.load.mesh.parent === game.car.mesh), true, 'the tree lies on the car');
   await page.waitForFunction(() => !document.querySelector('#song-bar').hidden);
   assert.equal(await page.locator('#song-bar').textContent(), '♪ O Christmas Tree');
   await settled(page);
   await shot(page, '02-tree-on-the-roof');
+  await closeUp(page, '02b-tree-on-the-roof-close');
 
   console.log('Home: the tree stands, lit, until 6 January');
   await driveTo(page, 'drop');
   await page.waitForFunction(() => !game.job);
   assert.match(await line(page, 'The tree is up'), /^The tree is up, lit until 6 January \(1\/3\)  \+\$\d+/);
   assert.equal(await page.evaluate(() => game.treeMeshes.length), 1, 'one tree standing');
-  assert.equal(await page.evaluate(() => !game.roofTree?.parent), true, 'off the roof');
+  assert.equal(await page.evaluate(() => !game.load), true, 'off the roof');
   const kept = await stored(page);
   assert.equal(kept.trees.length, 1);
   assert.match(kept.trees[0].until, /^\d{4}-01-06$/);
@@ -151,35 +167,46 @@ try {
   console.log(`  its trunk ${clear.toFixed(1)} m from the edge of the street`);
   await settled(page);
   await shot(page, '03-tree-at-the-home');
+  const treeAt = await page.evaluate(() => [game.treeMeshes[0].position.x, -game.treeMeshes[0].position.z]);
+  await closeUp(page, '03b-tree-at-the-home-close', 24, treeAt);
 
-  console.log('The presents, then the turkey');
+  console.log('The presents: one on the roof');
   await page.waitForFunction(() => game.pickups.length === 1);
   await driveTo(page, 'pickup');
   await page.waitForFunction(() => game.job?.gift === 'gifts');
   await noHurry(page);
-  assert.equal(await line(page, 'The presents are on board'), `The presents are on board: bring them to ${where}`);
+  assert.equal(await line(page, 'The presents are on board'), `The presents are on board, the biggest on the roof: bring them to ${where}`);
+  assert.equal(await page.evaluate(() => game.load?.gift === 'gifts' && game.load.mesh.parent === game.car.mesh), true, 'a present on the car');
+  await settled(page);
+  await closeUp(page, '04a-present-on-the-roof-close');
   await driveTo(page, 'drop');
   await page.waitForFunction(() => !game.job);
   assert.match(await line(page, 'under the tree'), /^The presents are under the tree \(2\/3\)/);
+  console.log('Santa’s sled: the car in his sleigh, two reindeer in front, Jingle Bells');
   await page.waitForFunction(() => game.pickups.length === 1);
   await driveTo(page, 'pickup');
-  await page.waitForFunction(() => game.job?.gift === 'food');
+  await page.waitForFunction(() => game.job?.gift === 'sled');
   await noHurry(page);
-  assert.equal(await line(page, 'The turkey is on board'), `The turkey is on board: bring it to ${where}`);
-  assert.equal(await page.evaluate(() => game.roofTree?.parent ?? null), null, 'no tree on the roof for the turkey');
+  assert.equal(await line(page, 'Santa’s sled, found!'), `Santa’s sled, found! Your car is in it now: drive it to ${where}`);
+  assert.equal(await page.evaluate(() => game.load?.gift === 'sled' && game.load.mesh.parent === game.car.mesh && game.load.mesh.userData.deer.legs.length === 8), true, 'the car in the sleigh, two reindeer');
+  await page.waitForFunction(() => !document.querySelector('#song-bar').hidden && document.querySelector('#song-bar').textContent === '♪ Jingle Bells');
+  await settled(page);
+  await closeUp(page, '04b-sleigh-close', 24);
+  await shot(page, '04c-sleigh');
   await driveTo(page, 'drop');
   await page.waitForFunction(() => !game.job);
-  assert.match(await line(page, 'in the oven'), /^The turkey is in the oven \(3\/3\)/);
+  assert.match(await line(page, 'just in time'), /^Santa’s sled is home, just in time \(3\/3\)/);
+  assert.equal(await page.evaluate(() => !game.load), true, 'out of the sleigh');
 
   console.log('Merry Christmas: the result, and a link that keeps the run');
   await page.waitForFunction(() => !document.querySelector('#result').hidden, null, { timeout: 60000 });
   assert.equal(await page.locator('#result-title').textContent(), 'Merry Christmas!');
-  await shot(page, '04-result');
+  await shot(page, '05-result');
   await page.locator('#btn-challenge').click();
   await page.waitForFunction(() => document.querySelector('#challenge-link').value.includes('?c='));
   const link = await page.locator('#challenge-link').inputValue();
   const sent = readChallenge(new URL(link).searchParams.get('c'));
-  assert.deepEqual(sent.course.legs.map((l) => l.gift), ['tree', 'gifts', 'food']);
+  assert.deepEqual(sent.course.legs.map((l) => l.gift), ['tree', 'gifts', 'sled']);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('3da-xmas')).trees.length), 1, 'still one tree');
   await page.close();
 
@@ -252,7 +279,7 @@ try {
   console.log(`  trees standing ${fromFlat.map((d) => `${d.toFixed(0)} m`).join(', ')} from the flat's middle`);
   assert.ok(fromFlat.every((d) => d < 80), 'by the flat');
   await settled(page);
-  await shot(page, '05-own-flat');
+  await shot(page, '06-own-flat');
   await page.close();
 
   // ---------------------------------------------------------------- not Christmas

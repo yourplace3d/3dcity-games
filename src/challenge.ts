@@ -7,9 +7,9 @@ import type { Course } from './game/game';
 import type { JobKind } from './game/services';
 import type { Gift } from './game/christmas';
 
-/** A Christmas run's legs in a link (`christmas.ts`): t the tree, g the presents, f the food. A page from before reads them as plain deliveries. */
-const GIFT_LETTER: Record<Gift, string> = { tree: 't', gifts: 'g', food: 'f' };
-const LETTER_GIFT: Record<string, Gift> = { t: 'tree', g: 'gifts', f: 'food' };
+/** A Christmas run's legs in a link (`christmas.ts`): t the tree, g the presents, l the sled. A page from before reads them as plain deliveries. */
+const GIFT_LETTER: Record<Gift, string> = { tree: 't', gifts: 'g', sled: 'l' };
+const LETTER_GIFT: Record<string, Gift> = { t: 'tree', g: 'gifts', l: 'sled' };
 
 export interface Challenge {
   name: string;

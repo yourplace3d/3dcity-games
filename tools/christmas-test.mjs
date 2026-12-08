@@ -311,6 +311,34 @@ try {
   assert.ok(homeWay >= 150 && homeWay <= 1100, `a run's first delivery away: ${homeWay} m`);
   await page.close();
 
+  // ---------------------------------------------------------------- the wish's card from the game's address
+  // `?wish=christmas` opens the card before the place in the address has loaded: a wish with no address said
+  // "Write the address first" (live on 8 December); now it starts the friend where the player is once there is a place
+  console.log('The wish card from the game’s address: no address needed once a place is played; none yet, and it says so');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(`${base}?wish=christmas&try=christmas#49.45570,11.07340`);
+  await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
+  await playing(page);
+  await page.locator('#maker-name').fill('Anna');
+  await page.locator('#maker-from').fill('Ben');
+  await page.locator('#btn-maker-make').click();
+  await page.waitForFunction(() => !document.querySelector('#maker-done').hidden);
+  assert.equal(await page.locator('#maker-status').textContent(), 'No address: they start where you are.');
+  assert.match(await page.locator('#maker-link').inputValue(), /\?xmas=Anna&from=Ben#49\.45\d{3},11\.07\d{3}$/);
+  await page.close();
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(`${base}?wish=christmas&try=christmas`);
+  await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
+  await page.locator('#maker-name').fill('Anna');
+  await page.locator('#btn-maker-make').click();
+  await page.waitForFunction(() => document.querySelector('#maker-status').textContent.startsWith('Write their address'));
+  assert.equal(await page.locator('#maker-done').isHidden(), true, 'no link without a place');
+  await page.close();
+
   // ---------------------------------------------------------------- a first visit ever
   // the owner, 8 December: "it shouldn't work differently than the normal three runs or first players will have no
   // money to start after the three runs": a new player's Christmas run pays as a run of three, and the first flat

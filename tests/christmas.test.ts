@@ -14,6 +14,7 @@ import {
   readXmas,
   standing,
   treeNear,
+  treeKept,
   treeSpot,
   treeUntil,
   TREE_FAR_M,
@@ -66,6 +67,20 @@ describe('when it is Christmas', () => {
     expect(treeUntil(new Date(2026, 11, 26))).toBe('2027-01-06');
     expect(treeUntil(new Date(2027, 0, 3))).toBe('2027-01-06');
     expect(treeUntil(new Date(2027, 0, 7))).toBe('2028-01-06');
+  });
+
+  it('a tree brought after 6 January is not kept: it would stand lit until the next January', () => {
+    // a friend's Christmas run from a link plays on any day: its tree, brought on 1 March, stood all year
+    const march = withTree({ trees: [] }, { lat: 49.45, lon: 11.07, until: treeUntil(new Date(2027, 2, 1)) });
+    expect(standing(march, '2027-08-01').length).toBe(1);
+    expect(treeKept(new Date(2027, 2, 1))).toBe(false);
+    expect(treeKept(new Date(2027, 0, 7))).toBe(false);
+    expect(treeKept(new Date(2026, 10, 30))).toBe(false);
+    // from 1 December to 6 January it is, and in the link's trial on any day
+    expect(treeKept(new Date(2026, 11, 1))).toBe(true);
+    expect(treeKept(new Date(2026, 11, 31))).toBe(true);
+    expect(treeKept(new Date(2027, 0, 6))).toBe(true);
+    expect(treeKept(new Date(2027, 6, 1), ['christmas'])).toBe(true);
   });
 });
 

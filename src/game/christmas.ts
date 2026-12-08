@@ -50,6 +50,15 @@ export function christmasOn(now: Date, tries: readonly string[] = []): boolean {
   return now.getMonth() === 11 && now.getDate() <= LAST_DAY;
 }
 
+/**
+ * Whether a tree brought home now is kept, to stand lit: from 1 December to 6 January (`?try=christmas` any day). A
+ * friend's Christmas run from a link plays on any day, and its tree, brought in March, stood until the next January.
+ */
+export function treeKept(now: Date, tries: readonly string[] = []): boolean {
+  if (tries.includes('christmas')) return true;
+  return now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+}
+
 /** The last day a tree brought now stands: the 6 January to come (as 'YYYY-MM-DD'). */
 export function treeUntil(now: Date): string {
   const y = now.getMonth() === 0 && now.getDate() <= 6 ? now.getFullYear() : now.getFullYear() + 1;

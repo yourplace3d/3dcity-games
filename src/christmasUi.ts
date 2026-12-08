@@ -6,7 +6,7 @@
 
 import type { LngLat } from './geo/projection';
 import { RUN_BANDS, type Course, type Game, type GameEvent } from './game/game';
-import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS, loadXmas, MAX_WAY, MIN_WAY, planGifts, standing, storeXmas, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
+import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS, loadXmas, MAX_WAY, MIN_WAY, planGifts, standing, storeXmas, treeKept, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
 import type { PathState } from './game/roads';
 import { dayOf, doorPoint, type Lot } from './game/homes';
 import { ringAlong } from './game/services';
@@ -154,9 +154,9 @@ export class ChristmasUi {
     return { drop, tree: w.proj.toLngLat(tx, ty), legs };
   }
 
-  /** The tree brought home: it stands there, lit, until 6 January. */
+  /** The tree brought home: it stands there, lit, until 6 January (one brought after that is not kept). */
   private heard(e: GameEvent): void {
-    if (e.kind !== 'gift' || e.gift !== 'tree') return;
+    if (e.kind !== 'gift' || e.gift !== 'tree' || !treeKept(new Date(), this.host.tries)) return;
     const at = this.treeAt(e.at);
     this.store = withTree(this.store, { lat: at.lat, lon: at.lon, until: treeUntil(new Date()) });
     storeXmas(this.store);

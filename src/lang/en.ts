@@ -1094,7 +1094,7 @@ export const en = {
   trophiesEarnedOf: (n: number, of: number) => `${n} of ${of} earned`,
   /** how far along a trophy that counts something is: "312 of 500" */
   sofarOf: (have: string, need: string) => `${have} of ${need}`,
-  trophyGroups: ['Getting started', 'Real estate', 'Driving', 'Places'] as string[],
+  trophyGroups: ['Getting started', 'Real estate', 'Driving', 'Places', 'Seasons'] as string[],
   trophyText: {
     car: ['First car', 'Take a car'],
     delivery: ['First delivery', 'Deliver a package'],
@@ -1127,6 +1127,7 @@ export const en = {
     guessed: ['City guessed', 'Guess a city right in Where am I?'],
     sight: ['At first sight', 'Make 800 points or more in Where am I?'],
     movein: ['Moved in fast', 'Buy your first flat within 10 minutes of play'],
+    xmas: ['Christmas', 'At Christmas, bring the tree, the presents and Santa’s sled home'],
   } as Record<TrophyId, [string, string]>,
 };
 

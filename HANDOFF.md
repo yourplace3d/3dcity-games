@@ -37,6 +37,11 @@ session. Maybe add some snow?"
 - **Found:** the browser test's first-visit line printed `job.metres`, which is the way left as the crow flies
   once a frame has run (`Game.update`): it now measures each leg by road from the course. The pay was right: it is
   set as the load is taken, by the way by road.
+- **The Christmas trophy** (the owner, while snow went live: "We should add a trophy the Christmas trophy. So there
+  will be some seasonal ones"): a fifth group of trophies, "Seasons" ("Feste"), in red, its first "Christmas": the
+  Christmas run finished, earned when Santa's sled comes home (the `gift` event, `earnedIn` in `src/trophies.ts`),
+  a friend's Christmas run too. 32 trophies now. A season's next trophy (New Year's Eve, piece 3 of the plan) is
+  a line in that group, its id and its rule. Built on its own branch after snow, `claude/christmas-trophy`.
 
 ## Christmas, piece 1, and the plan's section 13 (8 December 2026, afternoon)
 

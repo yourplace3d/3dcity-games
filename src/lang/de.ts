@@ -1080,7 +1080,7 @@ export const de: Texts = {
   trophiesLine: (n, of) => `${n} von ${of} verdient. Bezahlt wird dafür nichts: Sie sind für dich, und zum Zeigen.`,
   trophiesEarnedOf: (n, of) => `${n} von ${of} verdient`,
   sofarOf: (have, need) => `${have} von ${need}`,
-  trophyGroups: ['Erste Schritte', 'Immobilien', 'Fahren', 'Orte'],
+  trophyGroups: ['Erste Schritte', 'Immobilien', 'Fahren', 'Orte', 'Feste'],
   trophyText: {
     car: ['Erstes Auto', 'Nimm ein Auto'],
     delivery: ['Erste Lieferung', 'Liefere ein Paket'],
@@ -1113,5 +1113,6 @@ export const de: Texts = {
     guessed: ['Stadt erraten', 'Errate eine Stadt richtig bei Wo bin ich?'],
     sight: ['Auf den ersten Blick', 'Hol 800 Punkte oder mehr bei Wo bin ich?'],
     movein: ['Schnell eingezogen', 'Kauf deine erste Wohnung in den ersten 10 Minuten Spielzeit'],
+    xmas: ['Weihnachten', 'Bring an Weihnachten den Baum, die Geschenke und den Schlitten des Weihnachtsmanns nach Hause'],
   },
 };

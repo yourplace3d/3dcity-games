@@ -227,7 +227,7 @@ the streets, buildings, water and hills come from the same map squares as
   fills with home points), lists them by town with what each pays: *Go there* starts beside one, and in the
   town you are in, *On the map* shows it blinking on the big map and then points the arrow at it (a run of three
   is put down for it first). Each
-  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 31 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500").
+  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 32 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500"). A group of the seasons holds those earned only in their season, from 8 December 2026 the first, "Christmas": the Christmas run finished, Santa's sled brought home (the owner: "So there will be some seasonal ones").
   Now and then something happens at a home (it needs renovating, or, after the story's chapter 8, the
   tenants stop paying); its rent waits at the building until it is solved. A home that needs a station's
   package has its stations' rings flash green once no run of three is on. A station's package for a home can

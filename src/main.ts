@@ -764,8 +764,13 @@ function arrive(): void {
   const ms = Math.min(15000, Math.max(sent ? 8000 : 4000, 2500 + words * 70));
   el.style.animationDuration = `${ms}ms`;
   arriveUntil = performance.now() + ms;
+  // the panel beside a building waits too: on a phone it sat right under the banner
+  document.body.classList.add('arriving');
   clearTimeout(arriveT);
-  arriveT = window.setTimeout(() => (el.hidden = true), ms);
+  arriveT = window.setTimeout(() => {
+    el.hidden = true;
+    document.body.classList.remove('arriving');
+  }, ms);
 }
 let arriveT = 0;
 /** until when the name of the place (and a friend's line) is across the screen: nothing else comes over it */

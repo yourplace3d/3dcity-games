@@ -424,6 +424,11 @@ the streets, buildings, water and hills come from the same map squares as
   from the building's own middle, so a building keeps its windows when the next square loads; sights stay
   bare; and the part of the world nudges the odds (glazing bars in Britain, shutters and a rail below the
   window around the Mediterranean, and so on: `src/game/windows.ts`).
+- **Rooms behind the windows** ("interior mapping"): the glass is no longer a flat dark pane. Each window
+  shows a room behind it (walls, floor, ceiling, some lit, some with curtains, blinds or a sofa) that shifts with
+  the camera as a real one would, all worked out in the walls' own shader: no shapes, no pictures. Only where a
+  window is big enough on the screen to show it; further off the glass stays flat. `?try=norooms` switches them
+  off in that browser, until `?try=rooms` (`ROOMS` in `src/game/windows.ts`).
 - **A trial: a car radio** with `?try=radio` (until `?try=noradio`): an FM button plays real stations of
   the town, found through the volunteer directory Radio Browser and heard straight from each station's
   own stream. Pressing it contacts the directory and the station; without the trial nothing does.

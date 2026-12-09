@@ -57,19 +57,22 @@ the streets, buildings, water and hills come from the same map squares as
   `node tools/christmas-test.mjs` (with `SHOTS=<folder>`, close pictures of each load from above). Live since
   8 December 2026, 18:41 UTC (#104, "Deploy the game" run 125).
 - **Snow at Christmas** (the owner, 8 December 2026: "Maybe add some snow?"; `src/game/snow.ts`,
-  `src/scene/snowCover.ts`). While the Christmas runs are on, north of 35° (Europe, New York, Seoul, Tokyo; not
-  Los Angeles, Rio or Sydney, where it is summer at Christmas or never snows). Anywhere north of it, with no
-  difference made between one town's winters and another's: it snows in San Francisco, Lisbon, Seville and Rome
-  too (a snow line by longitude and height that left such towns without was built on 9 December 2026 and taken out
-  the same day, on the owner's word: "That's the fun of it … it's just snowing everywhere. No difference"). Flakes fall over the picture: drawn
+  `src/scene/snowCover.ts`). While the Christmas runs are on, everywhere on Earth: in Rio, Sydney, Dubai and
+  Singapore as in Nuremberg, New York and Tokyo, with no difference made between one town's winters and
+  another's (the owner, 9 December 2026: "That's the fun of it … it's just snowing everywhere. No difference",
+  and of a clip, "ever wanted to see snowfall in Rio?"). Until the evening of that day snow lay north of 35° only
+  (`SNOW_LAT`, now −90, the South Pole); a snow line by longitude and height that left San Francisco, Lisbon,
+  Seville and Rome without was built and taken out earlier the same day. Flakes fall over the picture: drawn
   on the screen at depths of their own between the camera and the ground, so the near ones are bigger and slide
   past faster as the car drives, a few hundred in view; they drift on a light wind, fade out above 400 m (the look
   from high up on arriving) and fall down the picture in a leaned-back view. Snow lies on what faces the sky: the
   roofs (85 %, so a roof keeps a hint of its colour), a cap on the trees' crowns, some on a fir's sides, and the
   sports grounds, whose turf and lines just show through; fields, parks, lawns and woods are painted white
   (`SNOW_PALETTE`), again when the snow comes or goes while a part of town is played. The streets and the ground keep their colours, so they
-  stand out as before. Not while a city is guessed (snow would tell it lies in the north). `?try=snow` makes it
-  snow on any day and anywhere, `?try=nosnow` never. Live from 8 December 2026 (#105).
+  stand out as before. Not while a city is guessed (hidden since the days snow told a city lay in the north, and
+  left so, as the Christmas runs are). `?try=snow` makes it snow on any day, `?try=nosnow` never. Live from
+  8 December 2026 (#105). A clip's script on it, "Ever wanted to see it snow in Rio?":
+  `docs/handoff-video-snow-in-rio.md`.
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to
@@ -646,7 +649,7 @@ bridge pass the cars on it.
   `PLACES="Paris=48.8566,2.3522"`, `SPOTS=40`, `OUT=<file.json>`.
 - `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
   real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
-  the parks white after Where am I?, Rome in the snow as anywhere north of 35°, a wish counted without an address,
+  the parks white after Where am I?, Rio in the snow as everywhere (`anywhere`), a wish counted without an address,
   the trees at homes as the next square comes in. On the code before the review each check fails.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one

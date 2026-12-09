@@ -4,6 +4,65 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Snow everywhere at Christmas; a clip's script on it (9 December 2026, evening)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, once the review below was live. The owner: "Write a script for a clip about
+ever wanted to see snowfall in Rio? Or similar cities". The script went back with two things left to the owner:
+"Snow in Rio for everyone, without the word in the link? That is a small change to the game plus a deploy … say so
+and I will", and "say so and I will send this to the video session as a handoff, as with the last one". The owner:
+"Do so". Read as both.
+
+- **It snows everywhere while the Christmas runs are on,** in Rio, Sydney, Dubai and Singapore as in Nuremberg:
+  `SNOW_LAT` in `src/game/snow.ts` is −90, the South Pole (it was 35). This answers "For the owner", 1, of the
+  entry below: "it's just snowing everywhere" now holds for the whole Earth, and `tests/snow.test.ts` says so on
+  purpose. To keep snow to the north again, raise the number.
+- **On the live game before the change** (9 December, a new visitor on a phone-sized screen, the play counts
+  answered "offline"): Copacabana with `?try=snow` had snow lying and falling; without the word, none.
+- **The clip's script:** `docs/handoff-video-snow-in-rio.md`: "Ever wanted to see it snow in Rio?", upright,
+  about 22 seconds, captions in English and German, the title and the description, each shot's link and camera
+  (Copacabana from the car with the tree, the Maracanã, Christ the Redeemer's hill, Sydney's Opera House, the Burj
+  Khalifa), what looked poor (Giza: the pyramids are not built in the game) and the cities not looked at yet. Each
+  shot was taken as a still first, with `?try=snow`; the owner has them in the chat as a storyboard.
+- **The video's link keeps `?try=snow`:**
+  `https://mindmacher.com/3da/?try=snow&ref=youtube#-22.9711,-43.1822` (Avenida Atlântica, by the beach). The
+  Christmas snow ends with 26 December; with the word it snows for someone who opens the video's link in January
+  too.
+
+**Sent to other sessions** (so it is not sent twice)
+
+- To "3da Paris Tokyo Vienna videos" (session_01SDAhzKLoSg65PA6CLdRUJn), 9 December, 18:24 UTC, on the owner's
+  "Do so": the script as in `docs/handoff-video-snow-in-rio.md`, saying that snow everywhere was on its way live
+  and that until then Rio has none without `?try=snow`; and that filming or posting is the owner's to say.
+
+**Tested:** `npx tsc --noEmit`; 726 unit tests; `npm run build`; and from a second checkout, on real tiles,
+`node tools/christmas-review-test.mjs`, all seven checks passing: its check `anywhere` plays Copacabana at
+Christmas where it played Rome (the Christmas run, snow on the ground, flakes).
+
+**Whether it is live:** this entry goes in with the pull request, so if `main` holds it, that was merged. The
+owner's "Do so" was to "a small change to the game plus a deploy", so "Deploy the game" is run right after the
+merge. Look, rather than take this entry's word: a run of it later than the merge in the Actions tab, and Rio
+opened without `?try=snow` (`https://mindmacher.com/3da/#Rio`) in the snow.
+
+**For the owner**
+
+1. **After 26 December** the video's link still snows, but the car has no tree unless the link reads
+   `?try=snow,christmas`.
+2. **Where am I?** stays without snow. It was hidden because snow told that a city lay in the north, which it no
+   longer does: it could snow there now, if wanted.
+3. As before: the paste of `docs/supabase/play_counts_xmas.sql`; nothing tried on a phone.
+
+**What cost time, so it need not again**
+
+- **Look before promising a shot.** Some sights are a label on bare ground: the pyramids of Giza are not built in
+  the game, and no statue shows on Christ the Redeemer's hill. A stadium's pitch, the Opera House's roofs and a
+  tower's windows show well.
+- **Flakes and height:** they show fully up to 150 m and are gone from 400 m, so the look from high up on
+  arriving has none.
+- **A "For sale" card** covers the middle of the picture where the player starts on foot beside a house for
+  sale (Copacabana's start does): take the picture from the car.
+- **A camera placed by a point's metres** (`game.world.proj.toLocal`) was well off after a drive along the avenue,
+  the next part of town having probably come in: take the metres once the camera is down, before driving off.
+
 ## The review of Christmas, snow and the Christmas trophy (8 and 9 December 2026)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E after a `/clear`, on the owner's "Review and debug 3DA's Christmas, snow and
@@ -81,6 +140,7 @@ with a friend's run out of season), `node tools/christmas-review-test.mjs` (seve
 
 1. **Los Angeles, Rio, Sydney:** "it's just snowing everywhere" was said of the towns north of 35°; south of it
    there is no snow, as before. If it should snow there too, it is `SNOW_LAT` in `src/game/snow.ts`.
+   *(Answered the same evening: it snows there too. The entry above.)*
 2. **The paste** of `docs/supabase/play_counts_xmas.sql`, as before.
 3. **Not tried on a phone**, as before: the snow, the loads, and now the flakes' size there.
 4. New Year's Eve, the music, section 13's proposals: untouched, as the review's handoff asked.

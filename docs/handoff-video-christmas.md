@@ -6,7 +6,10 @@ are in `README.md` ("Christmas", "Snow at Christmas") in `yourplace3d/3dcity-gam
 
 **With the review's pull request (9 December; `HANDOFF.md` has it):** the firs carry snow and the sports grounds
 lie under it; a Christmas wish opened after 26 December greets without a tree; and the Christmas trophy, which was
-not live on 8 December, though the handoff said so. Where it snows is as below: anywhere north of 35°.
+not live on 8 December, though the handoff said so.
+
+**From the evening of 9 December it snows everywhere at Christmas,** in Rio, Sydney and Dubai too (until then
+north of 35° only). A clip's script on that, with links and camera values: `docs/handoff-video-snow-in-rio.md`.
 
 ## Live since 8 December, 18:41 UTC (https://mindmacher.com/3da/)
 
@@ -33,7 +36,7 @@ not live on 8 December, though the handoff said so. Where it snows is as below: 
 
 ## Snow (live from 8 December, evening, #105)
 
-At Christmas, north of 35° (all of Europe, New York, Seoul, Tokyo; not Los Angeles, Rio or Sydney): flakes falling
+At Christmas, everywhere (until the evening of 9 December north of 35° only: not Los Angeles, Rio or Sydney): flakes falling
 over the picture, bigger and faster near the camera as the car drives; snow on the roofs and on the trees' crowns;
 fields, parks, lawns and woods white. The streets stay as they are. In a leaned-back view the flakes fall down the
 picture.

@@ -294,6 +294,8 @@ export const de: Texts = {
   xmasGetInKeys: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Drück E zum Einsteigen',
   xmasGetInTouch: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Tipp auf Einsteigen',
   xmasInviteArrive: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} schickt dir einen Baum` : 'Ein Baum für dich'}: Er ist auf dem Auto neben dir`,
+  xmasInviteLate: (name, from, over) =>
+    `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} hat dir einen Baum geschickt` : 'Ein Baum für dich'}${over ? ': Er hat bis zum 26. Dezember gewartet' : ', aber hier in der Nähe ist kein Zuhause für ihn'}`,
   xmasSend: 'Frohe Weihnachten schicken an …',
   christmasWish: 'Weihnachtsgruß',
   makerTitleXmas: 'Frohe Weihnachten',

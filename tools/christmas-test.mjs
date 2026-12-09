@@ -255,7 +255,10 @@ try {
   page = await newPage();
   await page.goto(base);
   await seed(page, { '3da-coached': '1' });
-  await page.goto(link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base));
+  // (`?try=christmas`, as everywhere in this test: out of season a friend's Christmas run is a plain one, below)
+  const friends = link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base);
+  assert.ok(friends.includes('?c='), friends);
+  await page.goto(friends.replace('?c=', '?try=christmas&c='));
   await playing(page);
   const theirs = await page.evaluate(() => game.xmas);
   assert.equal(theirs.where, '');
@@ -268,6 +271,24 @@ try {
   await page.waitForFunction(() => game.job?.gift === 'tree');
   await noHurry(page);
   assert.equal(await line(page, 'The tree is on the roof'), 'The tree is on the roof: bring it to the yellow ring');
+  await page.close();
+
+  console.log('The same link out of season (?try=nochristmas): a run of three from the same places, no tree');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(friends.replace('?c=', '?try=nochristmas&c='));
+  await playing(page);
+  assert.equal(await page.evaluate(() => game.xmas), null);
+  assert.deepEqual(await page.evaluate(() => game.set.legs.map((l) => l.gift ?? null)), [null, null, null], 'plain deliveries');
+  await page.waitForFunction(() => game.pickups.length === 1);
+  const plainFirst = await page.evaluate(() => game.pickups[0].at);
+  assert.ok(Math.abs(plainFirst.lat - sent.course.legs[0].from.lat) < 1e-4 && Math.abs(plainFirst.lon - sent.course.legs[0].from.lon) < 1e-4, 'the first package where the tree waited');
+  assert.equal(await page.evaluate(() => !!game.load), false, 'no tree on a car');
+  assert.ok(await getIn(page), 'in a car');
+  await driveTo(page, 'pickup');
+  await page.waitForFunction(() => game.job);
+  assert.equal(await page.evaluate(() => game.job.gift ?? null), null, 'a package, not the tree');
   await page.close();
 
   // ---------------------------------------------------------------- a Christmas wish, opened

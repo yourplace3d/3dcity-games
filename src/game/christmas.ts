@@ -51,6 +51,14 @@ export function christmasOn(now: Date, tries: readonly string[] = []): boolean {
 }
 
 /**
+ * A run's legs with its Christmas loads as plain deliveries, from the same places to the same: as a friend's
+ * Christmas run is played out of season (`main.ts`, `startRun`), and as a page from before Christmas reads its link.
+ */
+export function plainLegs<L extends { gift?: Gift }>(legs: readonly L[]): Array<Omit<L, 'gift'>> {
+  return legs.map(({ gift: _gift, ...leg }) => leg);
+}
+
+/**
  * Whether a tree brought home now is kept, to stand lit: from 1 December to 6 January (`?try=christmas` any day). A
  * friend's Christmas run from a link plays on any day, and its tree, brought in March, stood until the next January.
  */

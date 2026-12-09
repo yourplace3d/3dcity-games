@@ -29,7 +29,10 @@ the streets, buildings, water and hills come from the same map squares as
   the pay and the score are a run's (the owner, 8 December: "it shouldn't work differently than the normal three
   runs": measured on runs laid out from the same spots, about $880 a run before the time left, as a run of three;
   a first visit has the first flat's $200 after it), and a Christmas run sent to a friend compares as any run
-  does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. On the way
+  does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. So does the
+  game out of season: a friend's Christmas run opened from 27 December on is a run of three from the same places,
+  with no tree, no sleigh and no Christmas trophy (`plainLegs`; until 9 December 2026 it was a Christmas run on any
+  day). On the way
   the tree lies
   on the car's roof, tied down, then a present wrapped in red with a gold ribbon (in green on a red car), with
   O Tannenbaum on the car radio; with the sled the car sits in Santa's sleigh, red with a gold edge, two
@@ -43,8 +46,9 @@ the streets, buildings, water and hills come from the same map squares as
   on its roof, a run's first delivery from that address (about 800 m by road), and their run goes home there
   ("your home"); with no address, where the sender
   was, to a family's. Their run ends with the same card, so the wish goes on. A wish's link opened when its run
-  cannot begin (after 26 December, or with no home there a run can be laid out to) is the game as usual, and leaves
-  the address. `?wish=christmas` opens the card from
+  cannot begin (after 26 December, or with no home there a run can be laid out to) is the game as usual under the
+  wish's greeting, which says why no tree is on a car ("Merry Christmas, Anna! Adam sent you a tree: it waited
+  until 26 December", `xmasInviteLate`), and leaves the address. `?wish=christmas` opens the card from
   the start, as `?wish=birthday` does the birthday's. Wishes are counted as invitations (`invite`: `xmas-made`, a
   link made with an address or without, `xmas-opened`, `xmas-done`) once the owner has pasted `docs/supabase/play_counts_xmas.sql` into the server; until
   then the server drops the words. `?try=christmas` turns it on on any day, `?try=nochristmas` off. In a browser:
@@ -237,7 +241,7 @@ the streets, buildings, water and hills come from the same map squares as
   fills with home points), lists them by town with what each pays: *Go there* starts beside one, and in the
   town you are in, *On the map* shows it blinking on the big map and then points the arrow at it (a run of three
   is put down for it first). Each
-  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 32 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500"). A group of the seasons holds those earned only in their season, from 8 December 2026 the first, "Christmas": the Christmas run finished, Santa's sled brought home (the owner: "So there will be some seasonal ones").
+  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 32 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500"). A group of the seasons holds those earned only in their season, from 8 December 2026 the first, "Christmas": the Christmas run finished, Santa's sled brought home, a friend's Christmas run too while it is Christmas (the owner: "So there will be some seasonal ones").
   Now and then something happens at a home (it needs renovating, or, after the story's chapter 8, the
   tenants stop paying); its rent waits at the building until it is solved. A home that needs a station's
   package has its stations' rings flash green once no run of three is on. A station's package for a home can

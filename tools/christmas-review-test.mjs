@@ -1,8 +1,9 @@
 // What the review of Christmas, snow and the Christmas trophy found (8 December 2026), played in a browser on
 // real map tiles, each as it should be now; on the code before the review each check fails:
 //  - the firs have their own snow: not the round crowns' shader program, whose line left them green
-//  - a Christmas wish's link whose run cannot begin (`?try=nochristmas`: as from 27 December) is a visit as usual:
-//    no tree promised, the way of playing chosen, the story's tab, and the link gone from the address
+//  - a Christmas wish's link whose run cannot begin (`?try=nochristmas`: as from 27 December) is a visit as usual
+//    under the wish's greeting: no tree promised, the way of playing chosen, the story's tab, and the link gone from
+//    the address
 //  - a city played after a Where am I? round left unguessed has its parks white; so has a city once its name is out
 //  - a Christmas wish's link is counted as made (`xmas-made`) without an address too
 //  - the trees at homes stand in the next square's metres as soon as it is in
@@ -105,9 +106,11 @@ try {
     await page.goto(`${base}?xmas=Anna&from=Adam&try=nochristmas&n=${Math.random()}${NUREMBERG}`);
     await playing(page);
     await page.waitForTimeout(1500);
-    const r = await page.evaluate(() => ({ line: document.querySelector('#arrive-line').textContent, address: location.search, run: !game.run.over }));
+    const r = await page.evaluate(() => ({ line: document.querySelector('#arrive-line').textContent, address: location.search, run: !game.run.over, xmas: game.xmas, load: !!game.load }));
     console.log(`  "${r.line}"; the address ${r.address}`);
-    assert.equal(r.line, 'Three deliveries make a run', 'no tree promised');
+    // the wish's greeting all the same, saying why no tree is on a car
+    assert.equal(r.line, 'Merry Christmas, Anna! Adam sent you a tree: it waited until 26 December', 'the greeting, and no tree promised');
+    assert.deepEqual([r.xmas, r.load], [null, false], 'no Christmas run, no tree on a car');
     assert.ok(!r.address.includes('xmas='), 'the link is gone from the address');
     assert.ok(r.run, 'a run of three, as chosen');
     await page.locator('#btn-menu').click();

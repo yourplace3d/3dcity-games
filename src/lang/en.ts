@@ -272,6 +272,12 @@ export const en = {
   xmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap Get in',
   /** a Christmas wish from a link: the line under the place's name */
   xmasInviteArrive: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}! ${from ? `${from} sent you a tree` : 'A tree for you'}: it’s on the car beside you`,
+  /**
+   * and where the wish's run cannot begin, so that no tree is on a car: `over`, opened out of season (the runs go to
+   * 26 December, `LAST_DAY`); else at Christmas, in a place with no home a run can be laid out to
+   */
+  xmasInviteLate: (name: string, from: string, over: boolean) =>
+    `Merry Christmas${name ? `, ${name}` : ''}! ${from ? `${from} sent you a tree` : 'A tree for you'}${over ? ': it waited until 26 December' : ', but there is no home near here to bring it to'}`,
   /** on the result of a Christmas run */
   xmasSend: 'Send Merry Christmas to…',
   christmasWish: 'Christmas wish',

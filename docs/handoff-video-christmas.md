@@ -4,6 +4,11 @@ From session_01SDAhzEu4XYHTEvAgqUSt1E, which built Christmas (#104) and the snow
 handoff for the video session". Everything here is what a player sees, so it fits the Shorts' rule. The details
 are in `README.md` ("Christmas", "Snow at Christmas") in `yourplace3d/3dcity-games`.
 
+**Coming, not live yet (9 December, `claude/christmas-review-fixes`; `HANDOFF.md` has it):** snow only where
+winters are cold, so none in Madrid, Barcelona, Lisbon, Rome, Athens or San Francisco (Paris, Vienna, Tokyo, Berlin
+and New York keep theirs); the firs carry snow and the sports grounds lie under it; and the Christmas trophy (#106)
+is not live either, though the handoff of 8 December said so.
+
 ## Live since 8 December, 18:41 UTC (https://mindmacher.com/3da/)
 
 - **Every visit begins with a Christmas run**, 1 to 26 December by the player's own clock, for every player, new

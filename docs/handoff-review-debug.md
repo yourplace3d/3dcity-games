@@ -12,7 +12,7 @@ trophies) and the top entries of `HANDOFF.md` first; the plan behind it is secti
 |---|---|---|
 | #104, `91df79e` | 18:41, "Deploy the game" run 125 | Christmas runs: every visit's first run, 1 to 26 December; the tree on the start car, the presents, Santa's sled (the car in a sleigh), all to one home; trees standing lit until 6 January; O Tannenbaum and Jingle Bells; "Send Merry Christmas to…" wish links (`?xmas=`) |
 | #105, `8e95f6f` | 20:27, run 126 | Snow north of 35° at Christmas (falling flakes, snow on roofs and trees, white parks); the Christmas wishes counted on the game's side; the lit tree off old-town lanes |
-| #106 | right after this file, on the owner's "put it live" | The Christmas trophy (a new "Seasons" group); the wish card from `?wish=christmas` without an address; the handoffs |
+| #106 | not live: still open on 9 December (the session was cleared while its checks ran) | The Christmas trophy (a new "Seasons" group); the wish card from `?wish=christmas` without an address; the handoffs |
 
 ## Where the code is, and how the parts talk
 
@@ -89,3 +89,12 @@ are the owner's word ("show me the preview", "put it live").
 - Play counts never go into the repository, its pull requests or its jobs' logs: it is public.
 - Browser tests answer `*.supabase.co` with 503. A new count word needs the owner's paste on the server.
 - A force-push is refused here: mend with a follow-up commit.
+
+## What the review found (9 December 2026)
+
+`HANDOFF.md`, "The review of Christmas, snow and the Christmas trophy": the findings, what was fixed on
+`claude/christmas-review-fixes`, and that #106 was never merged. Of the nine places above: 1 (the flakes' size in
+the page's pixels), 2 (the ground painted again as the snow comes or goes), 3 (the trees after the next square; the
+tree on the start car itself), 5 (as written: only a finished wish's run is counted), 8 (measured:
+`tools/christmas-pay.mjs`) and 9 (both tools) are done; 4 and 6 hold as they are (the firs' and the crowns' shared
+key was the same kind of fault as 6 warns of, in `snowOn`); 7 is as it was.

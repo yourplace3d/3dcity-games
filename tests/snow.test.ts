@@ -11,30 +11,32 @@ const NOV_30 = new Date(2026, 10, 30, 12);
 const JULY = new Date(2026, 6, 1, 12);
 
 describe('when and where snow lies', () => {
-  it('at Christmas, north of 35°: Nuremberg, Berlin, Tokyo', () => {
+  it('at Christmas: Nuremberg, Berlin, Tokyo', () => {
     expect(snowAt(49.45, DEC_8, [])).toBe(true);
     expect(snowAt(52.52, DEC_8, [])).toBe(true);
     expect(snowAt(35.68, DEC_8, [])).toBe(true);
-    expect(SNOW_LAT).toBe(35);
   });
 
-  it('anywhere north of 35°, no difference made: in San Francisco, Lisbon, Seville, Rome and Athens too', () => {
+  it('no difference made between one town\'s winters and another\'s: San Francisco, Lisbon, Seville, Rome, Athens', () => {
     // where it hardly ever snows. A snow line that left them without was built and taken out again on 9 December
     // 2026, on the owner's word: "That's the fun of it … it's just snowing everywhere. No difference"
     for (const lat of [37.77, 38.72, 37.39, 41.9, 37.98]) expect(snowAt(lat, DEC_8, [])).toBe(true);
   });
 
-  it('not where it is summer at Christmas or never snows: Los Angeles, Rio, Sydney, Singapore', () => {
-    expect(snowAt(34.05, DEC_8, [])).toBe(false);
-    expect(snowAt(-22.9, DEC_8, [])).toBe(false);
-    expect(snowAt(-33.87, DEC_8, [])).toBe(false);
-    expect(snowAt(1.35, DEC_8, [])).toBe(false);
+  it('everywhere on Earth, where it is summer at Christmas or never snows too: Los Angeles, Rio, Sydney, Singapore', () => {
+    // the owner, 9 December 2026, of a clip: "ever wanted to see snowfall in Rio?" Until that evening snow lay
+    // north of 35° only, so in none of these
+    for (const lat of [34.05, -22.9, -33.87, 1.35]) expect(snowAt(lat, DEC_8, [])).toBe(true);
+    // the equator, Ushuaia, both poles
+    for (const lat of [0, -54.8, -90, 90]) expect(snowAt(lat, DEC_8, [])).toBe(true);
+    expect(SNOW_LAT).toBe(-90);
   });
 
   it('only while the Christmas runs are on: 1 to 26 December', () => {
     expect(snowAt(49.45, NOV_30, [])).toBe(false);
     expect(snowAt(49.45, DEC_27, [])).toBe(false);
     expect(snowAt(49.45, JULY, [])).toBe(false);
+    for (const day of [NOV_30, DEC_27, JULY]) expect(snowAt(-22.9, day, [])).toBe(false);
   });
 
   it('?try=snow anywhere on any day, ?try=nosnow never; ?try=christmas and nochristmas carry it', () => {
@@ -49,9 +51,10 @@ describe('when and where snow lies', () => {
     snowState.hidden = false;
   });
 
-  it('not while a city is guessed: snow would tell it lies in the north', () => {
+  it('not while a city is guessed, north or south', () => {
     snowState.hidden = true;
     expect(snowing(49.45)).toBe(false);
+    expect(snowing(-22.9)).toBe(false);
   });
 });
 

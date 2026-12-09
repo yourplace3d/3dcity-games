@@ -1,11 +1,11 @@
 /**
  * Snow at Christmas (the owner, 8 December 2026: "Maybe add some snow?"). While the Christmas runs are on
- * (`christmasOn`: 1 to 26 December by the player's own clock), where snow can lie at Christmas: north of
- * `SNOW_LAT` (Europe, New York, Chicago, Seoul, Tokyo; not Los Angeles, Rio or Sydney, where it is summer or it
- * never snows). Anywhere north of it, and no difference made between one town's winters and another's: it snows
- * in San Francisco, Lisbon, Seville and Rome too, where it hardly ever does. A snow line by longitude and height
- * that left those without was built on 9 December 2026 and taken out the same day on the owner's word: "That's the
- * fun of it … it's just snowing everywhere. No difference" (it is in the history of the review's pull request).
+ * (`christmasOn`: 1 to 26 December by the player's own clock) it snows everywhere on Earth: in Nuremberg, New York
+ * and Tokyo, and as much in Rio, Sydney, Dubai and Singapore, where it is summer then or never snows. That is the
+ * fun of it (the owner, 9 December 2026: "it's just snowing everywhere. No difference", and for a clip: "ever
+ * wanted to see snowfall in Rio?"). Until that evening snow lay north of 35° only (`SNOW_LAT` was 35); a snow line
+ * by longitude and height that left San Francisco, Lisbon, Seville and Rome without was built and taken out
+ * earlier the same day (it is in the history of the review's pull request, #108).
  *
  *  - Flakes fall over the picture (`Snowfall`). They are drawn on the screen, not in the town: from straight above
  *    every flake in view is one the camera sees, so a few hundred make a snowfall. Each is at a depth of its own
@@ -16,15 +16,19 @@
  *    the sports grounds.
  *  - Fields, parks, lawns and woods are painted white (`SNOW_PALETTE`); the streets keep their colours.
  *
- * Not while a city is guessed ("Where am I?"): snow would tell it lies in the north (`snowState.hidden`).
- * `?try=snow` makes it snow on any day and anywhere, `?try=nosnow` never.
+ * Not while a city is guessed ("Where am I?"): hidden since the days it told a city lay in the north, and left so,
+ * as the Christmas runs and the trees at homes are (`snowState.hidden`).
+ * `?try=snow` makes it snow on any day, `?try=nosnow` never.
  */
 
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial } from 'three';
 import { christmasOn } from './christmas';
 
-/** snow lies at Christmas north of this latitude (°): Tokyo is at 35.7, Los Angeles at 34.1 */
-export const SNOW_LAT = 35;
+/**
+ * snow lies at Christmas from this latitude (°) north: from the South Pole, so everywhere. It was 35 until
+ * 9 December 2026 (Tokyo is at 35.7, Los Angeles at 34.1), which kept it from Los Angeles, Rio and Sydney
+ */
+export const SNOW_LAT = -90;
 
 /** set by the page: a city is being guessed, so no snow */
 export const snowState = { hidden: false };
@@ -37,7 +41,7 @@ function tries(): string[] {
   }
 }
 
-/** Whether snow lies at a place (its latitude) now: at Christmas in the north; `?try=snow`, `?try=nosnow`. */
+/** Whether snow lies at a place (its latitude) now: at Christmas, everywhere; `?try=snow`, `?try=nosnow`. */
 export function snowAt(lat: number, now: Date = new Date(), t: readonly string[] = tries()): boolean {
   if (t.includes('nosnow')) return false;
   if (t.includes('snow')) return true;

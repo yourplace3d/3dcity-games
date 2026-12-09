@@ -5,6 +5,7 @@
 //    under the wish's greeting: no tree promised, the way of playing chosen, the story's tab, and the link gone from
 //    the address
 //  - a city played after a Where am I? round left unguessed has its parks white; so has a city once its name is out
+//  - Rome has its Christmas run and no snow: snow lies where winters are cold, not anywhere north of 35°
 //  - a Christmas wish's link is counted as made (`xmas-made`) without an address too
 //  - the trees at homes stand in the next square's metres as soon as it is in
 // The page's counting is let on (a host name of its own, `game.test`), and every request to *.supabase.co is
@@ -152,6 +153,20 @@ try {
     assert.deepEqual(await page2.evaluate(() => [game.world.model.overlay.snow, !!game.snowfall?.points.visible]), [true, true], 'snow lies and falls');
     console.log('  Nuremberg: snow lies and falls');
     await page2.close();
+  }
+
+  if (on('mild')) {
+    console.log('Rome at Christmas: the Christmas run, and no snow (it hardly ever snows there)');
+    const page = await newPage();
+    await page.goto(base);
+    await seed(page, quiet);
+    await page.goto(`${base}?try=christmas&n=${Math.random()}#41.90280,12.49640`);
+    await playing(page);
+    await landed(page);
+    const r = await page.evaluate(() => ({ run: !!game.xmas, ground: game.world.model.overlay.snow, flakes: !!game.snowfall?.points.visible, lies: game.snowWhere[1] }));
+    console.log(`  ${JSON.stringify(r)}`);
+    assert.deepEqual(r, { run: true, ground: false, flakes: false, lies: false });
+    await page.close();
   }
 
   if (on('wish-count')) {

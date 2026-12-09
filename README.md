@@ -33,7 +33,8 @@ the streets, buildings, water and hills come from the same map squares as
   does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. So does the
   game out of season: a friend's Christmas run opened from 27 December on is a run of three from the same places,
   with no tree, no sleigh and no Christmas trophy (`plainLegs`; until 9 December 2026 it was a Christmas run on any
-  day). On the way
+  day). Its first package lies where the tree's car stood, which is where the friend starts: it is on board from
+  the start, as the tree was. On the way
   the tree lies
   on the car's roof, tied down, then a present wrapped in red with a gold ribbon (in green on a red car), with
   O Tannenbaum on the car radio; with the sled the car sits in Santa's sleigh, red with a gold edge, two
@@ -648,9 +649,9 @@ bridge pass the cars on it.
   Measured 9 December 2026 over 24 spots each: Nuremberg $895, $890 and $896 a run, Berlin $885, $885 and $873.
   `PLACES="Paris=48.8566,2.3522"`, `SPOTS=40`, `OUT=<file.json>`.
 - `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
-  real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin, the parks white
-  after Where am I?, a wish counted without an address, the trees at homes as the next square comes in. On the
-  code before the review each check fails.
+  real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
+  the parks white after Where am I?, Rome without snow, a wish counted without an address, the trees at homes as
+  the next square comes in. On the code before the review each check fails.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

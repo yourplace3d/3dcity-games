@@ -281,14 +281,21 @@ try {
   await playing(page);
   assert.equal(await page.evaluate(() => game.xmas), null);
   assert.deepEqual(await page.evaluate(() => game.set.legs.map((l) => l.gift ?? null)), [null, null, null], 'plain deliveries');
-  await page.waitForFunction(() => game.pickups.length === 1);
-  const plainFirst = await page.evaluate(() => game.pickups[0].at);
-  assert.ok(Math.abs(plainFirst.lat - sent.course.legs[0].from.lat) < 1e-4 && Math.abs(plainFirst.lon - sent.course.legs[0].from.lon) < 1e-4, 'the first package where the tree waited');
-  assert.equal(await page.evaluate(() => !!game.load), false, 'no tree on a car');
-  assert.ok(await getIn(page), 'in a car');
-  await driveTo(page, 'pickup');
-  await page.waitForFunction(() => game.job);
-  assert.equal(await page.evaluate(() => game.job.gift ?? null), null, 'a package, not the tree');
+  // the first package lies where the tree's car stood for the sender, which is where the friend starts: beside it
+  // they have it at once, as the tree was theirs from the start; a step off, it waits in its ring
+  await page.waitForFunction(() => game.job || game.pickups.length === 1);
+  if (!(await page.evaluate(() => !!game.job))) {
+    const plainFirst = await page.evaluate(() => game.pickups[0].at);
+    assert.ok(Math.abs(plainFirst.lat - sent.course.legs[0].from.lat) < 1e-4 && Math.abs(plainFirst.lon - sent.course.legs[0].from.lon) < 1e-4, 'the first package where the tree waited');
+    assert.ok(await getIn(page), 'in a car');
+    await driveTo(page, 'pickup');
+    await page.waitForFunction(() => game.job);
+  }
+  const plainJob = await page.evaluate(() => ({ gift: game.job.gift ?? null, to: game.job.to.at, load: !!game.load }));
+  assert.equal(plainJob.gift, null, 'a package, not the tree');
+  assert.ok(Math.abs(plainJob.to.lat - sent.course.legs[0].to.lat) < 1e-4 && Math.abs(plainJob.to.lon - sent.course.legs[0].to.lon) < 1e-4, 'to where the tree went');
+  assert.equal(plainJob.load, false, 'no tree on a car, nor on a shoulder');
+  assert.equal(await page.evaluate(() => game.treeMeshes.length), 0, 'and none stands at a home');
   await page.close();
 
   // ---------------------------------------------------------------- a Christmas wish, opened

@@ -329,6 +329,11 @@ function toast(text: string, kind: 'good' | 'bad' | 'info' = 'info', ms = 3300, 
 }
 /** A line over the game made elsewhere (the story's messages), shown as the lines are. */
 function showEl(el: HTMLElement, ms: number, tap?: () => void, nudge = true): void {
+  // the arrival banner is read first: the line comes just after it, with all its time still to come
+  if (arriveUp()) {
+    setTimeout(() => showEl(el, ms, tap, nudge), arriveUntil - performance.now() + 400);
+    return;
+  }
   el.classList.add('toast');
   if (tap) el.classList.add('tap');
   if (tap) {
@@ -488,7 +493,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || arriveUp() || !$('result').hidden || resultDue || !$('thin').hidden,
         garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
@@ -513,7 +518,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || arriveUp() || !$('result').hidden || resultDue || !$('thin').hidden,
         budget: () => homes?.budget() ?? game!.cash,
         spend: (amount) => {
           if (homes) return homes.spend(amount);
@@ -538,7 +543,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || arriveUp() || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
@@ -557,7 +562,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         toast,
         show: (el, ms) => showEl(el, ms, undefined, false),
         cover,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || arriveUp() || !$('result').hidden || resultDue || !$('thin').hidden,
         // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
         quiet: () => storyQuiet() || step >= 0,
         runOver,
@@ -752,10 +757,30 @@ function arrive(): void {
   el.hidden = true;
   void el.offsetWidth;
   el.hidden = false;
+  // long enough to read (the owner, 9 December 2026: "The banner for the Christmas card is too quick one can barely
+  // read the merry Christmas"): a friend's line stays at least 8 s, the place's own 4 s, and longer for more words
+  const sent = !!(rival || partyShown || inviteShown || (secret && guessRival));
+  const words = ($('arrive-place').textContent ?? '').length + ($('arrive-line').textContent ?? '').length;
+  const ms = Math.min(15000, Math.max(sent ? 8000 : 4000, 2500 + words * 70));
+  el.style.animationDuration = `${ms}ms`;
+  arriveUntil = performance.now() + ms;
+  // the panel beside a building waits too: on a phone it sat right under the banner
+  document.body.classList.add('arriving');
   clearTimeout(arriveT);
-  arriveT = window.setTimeout(() => (el.hidden = true), rival || partyShown || inviteShown || (secret && guessRival) ? 6000 : 3200);
+  arriveT = window.setTimeout(() => {
+    el.hidden = true;
+    document.body.classList.remove('arriving');
+  }, ms);
 }
 let arriveT = 0;
+/** until when the name of the place (and a friend's line) is across the screen: nothing else comes over it */
+let arriveUntil = 0;
+/**
+ * One thing on the screen at a time (the owner, 9 December 2026: "with all wishes and cards and maps the phone
+ * screens are too full we need to do them slower ... but sequential"): while the arrival banner is up, a line or
+ * the tour's card waits for it to go, then comes, in the order asked for.
+ */
+const arriveUp = (): boolean => !$('arrive').hidden && performance.now() < arriveUntil;
 
 /** The link's query without a sent run in it, for when the player goes on to something else. */
 function withoutChallenge(): string {
@@ -842,6 +867,11 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
 /** A card over the game that waits for a yes or a no (the homes' mission). */
 let missionAnswer: ((yes: boolean) => void) | null = null;
 function missionCard(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker: string = T.missionKicker, later = ''): void {
+  // the arrival banner first, then the card
+  if (arriveUp()) {
+    setTimeout(() => missionCard(title, text, yes, no, answer, kicker, later), arriveUntil - performance.now() + 400);
+    return;
+  }
   welcoming = true;
   $('mission-kicker').textContent = kicker;
   $('mission').dataset.kind = kicker === T.party || kicker === T.invitation || kicker === T.birthdayWish ? 'party' : '';
@@ -1212,7 +1242,8 @@ function tour(h: Hud, dt: number): void {
   }
   // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
   // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
-  if (step === 0 && !game?.landed) {
+  // Nor while the arrival banner is still being read: one thing at a time.
+  if (step === 0 && (!game?.landed || arriveUp())) {
     $('coach').hidden = true;
     return;
   }

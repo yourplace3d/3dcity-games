@@ -281,11 +281,12 @@ body.touch #coach p { font-size: 14px; }
 #result-rival { margin-top: 2px; }
 #run small { opacity: 0.75; font-weight: 600; }
 #arrive { position: fixed; left: 0; right: 0; top: 22%; z-index: 20; display: grid; justify-items: center; gap: 8px; padding: 18px 20px 20px; text-align: center; background: rgba(12, 14, 18, 0.78); pointer-events: none; animation: arrive 3.2s forwards; }
-#arrive.sent { animation-duration: 6s; }
 #arrive[hidden] { display: none; }
+/* while the banner is read, the panel beside a building waits (one thing at a time) */
+body.arriving #forsale { visibility: hidden; }
 #arrive b { font-size: clamp(34px, 9vw, 76px); font-weight: 800; line-height: 1.05; letter-spacing: 0.01em; color: var(--yellow); }
 #arrive span { max-width: 34em; font-size: clamp(15px, 2.6vw, 20px); font-weight: 600; color: var(--ink); }
-@keyframes arrive { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes arrive { 0% { opacity: 0; } 5%, 88% { opacity: 1; } 100% { opacity: 0; } }
 /* a name over a well-known sight; each on its own layer, with nothing drawn outside its box */
 #sights div { position: absolute; left: 0; top: 0; padding: 5px 10px 6px; border-radius: 9px; background: rgba(20, 22, 27, 0.86); border: 1.5px solid var(--yellow); color: var(--yellow); font: 700 15px/1.1 inherit; white-space: nowrap; pointer-events: none; will-change: transform; }
 #sights div::before { content: '★ '; }

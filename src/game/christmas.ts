@@ -59,8 +59,10 @@ export function plainLegs<L extends { gift?: Gift }>(legs: readonly L[]): Array<
 }
 
 /**
- * Whether a tree brought home now is kept, to stand lit: from 1 December to 6 January (`?try=christmas` any day). A
- * friend's Christmas run from a link plays on any day, and its tree, brought in March, stood until the next January.
+ * Whether a tree brought home now is kept, to stand lit: from 1 December to 6 January (`?try=christmas` any day).
+ * Until 9 December 2026 a friend's Christmas run from a link was one on any day, and its tree, brought in March,
+ * stood until the next January; out of season such a run is a plain one now (`plainLegs`), and this holds for a
+ * run begun at Christmas and brought home after it.
  */
 export function treeKept(now: Date, tries: readonly string[] = []): boolean {
   if (tries.includes('christmas')) return true;

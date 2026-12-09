@@ -2257,7 +2257,8 @@ $('btn-estate').addEventListener('click', () => {
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || !!inviteShown) && !!game?.party);
+  // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */

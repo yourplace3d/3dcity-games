@@ -34,7 +34,7 @@ import { addWindows, styleWindows, windowsOn } from './windows';
 import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
 import { carvePassagesInSteps, keepPassages, Roofs } from './passages';
 import { readPlaces, type CargoPlace } from './cargo';
-import { snowing, snowLies, snowPlace } from './snow';
+import { snowing } from './snow';
 import { inventServices, PointGrid, readBanks, readFood, readGarages, readReserved, readServices, serviceIcon, type Bank, type FoodPlace, type GaragePlace, type Service } from './services';
 
 export const AREA_SIZE_M = 1500;
@@ -495,8 +495,8 @@ export class World {
     await breathe();
     // sports grounds too: turf with sharp edges and white lines
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
-    // at Christmas where winters are cold, snow on the fields, parks, lawns and woods (`snow.ts`)
-    model.overlay.snow = snowing(snowLies(snowPlace(centre, grid)));
+    // at Christmas in the north, snow on the fields, parks, lawns and woods (`snow.ts`)
+    model.overlay.snow = snowing(centre.lat);
     model.setFeatures(data.features);
     const colours = localColours(data.colours, makeProjector(centre), lowPlace, roofs);
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's

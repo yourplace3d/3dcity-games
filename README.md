@@ -57,15 +57,11 @@ the streets, buildings, water and hills come from the same map squares as
   `node tools/christmas-test.mjs` (with `SHOTS=<folder>`, close pictures of each load from above). Live since
   8 December 2026, 18:41 UTC (#104, "Deploy the game" run 125).
 - **Snow at Christmas** (the owner, 8 December 2026: "Maybe add some snow?"; `src/game/snow.ts`,
-  `src/scene/snowCover.ts`). While the Christmas runs are on, where winters are cold enough for snow to lie: north
-  of a snow line that runs at 35° across North America east of the Rocky Mountains and across Asia, at 45° along
-  America's west coast and across western Europe, and from there down to 40° at Istanbul; a place's height counts,
-  150 m as a degree (`SNOW_LINE`, `snowLies`; drawn by hand against some 150 towns, listed in
-  `tests/snow.test.ts`). So it snows in Berlin, Paris, London, Milan, Istanbul, New York, Seattle, Seoul and Tokyo,
-  and by their height in Sarajevo, Ankara, Burgos and Reno; not in Madrid, Barcelona, Lisbon, Seville, Rome, Athens,
-  San Francisco or Las Vegas, where it hardly ever snows (until 9 December 2026 it snowed anywhere north of 35°;
-  the owner then: "Fix all of them"), nor in Los Angeles, Rio or Sydney, where it is summer at Christmas or never
-  snows. A part of town driven into keeps the snow of the one before near the line. Flakes fall over the picture: drawn
+  `src/scene/snowCover.ts`). While the Christmas runs are on, north of 35° (Europe, New York, Seoul, Tokyo; not
+  Los Angeles, Rio or Sydney, where it is summer at Christmas or never snows). Anywhere north of it, with no
+  difference made between one town's winters and another's: it snows in San Francisco, Lisbon, Seville and Rome
+  too (a snow line by longitude and height that left such towns without was built on 9 December 2026 and taken out
+  the same day, on the owner's word: "That's the fun of it … it's just snowing everywhere. No difference"). Flakes fall over the picture: drawn
   on the screen at depths of their own between the camera and the ground, so the near ones are bigger and slide
   past faster as the car drives, a few hundred in view; they drift on a light wind, fade out above 400 m (the look
   from high up on arriving) and fall down the picture in a leaned-back view. Snow lies on what faces the sky: the
@@ -650,8 +646,8 @@ bridge pass the cars on it.
   `PLACES="Paris=48.8566,2.3522"`, `SPOTS=40`, `OUT=<file.json>`.
 - `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
   real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
-  the parks white after Where am I?, Rome without snow, a wish counted without an address, the trees at homes as
-  the next square comes in. On the code before the review each check fails.
+  the parks white after Where am I?, Rome in the snow as anywhere north of 35°, a wish counted without an address,
+  the trees at homes as the next square comes in. On the code before the review each check fails.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

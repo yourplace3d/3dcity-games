@@ -8,16 +8,20 @@ lives.
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E after a `/clear`, on the owner's "Review and debug 3DA's Christmas, snow and
 Christmas trophy, live since 8 December … Fix things on a branch of your own. Don't open a pull request unless I
-ask, and don't merge or deploy", and then, of what the review had left as the owner's to decide: "Fix all of
-them". Everything is on `claude/christmas-review-fixes`, which starts from #106's branch
-(`claude/christmas-trophy`), so it holds the trophy too. No pull request; nothing merged, nothing deployed.
+ask, and don't merge or deploy"; then, of what the review had left as the owner's to decide: "Fix all of them";
+and, shown what that came to: "That's the fun of it … it's just snowing everywhere. No difference... put it live
+and merge as you see fit". Everything is on `claude/christmas-review-fixes`, which starts from #106's branch
+(`claude/christmas-trophy`), so it holds the trophy too.
 
 **#106 is not live: the entry below this one says it is.** It says #106 (the Christmas trophy, the wish card
 from the game's address) "is merged and deployed right after its checks". The session was cleared while those
 checks ran, and nobody merged it. On 9 December, 06:50 UTC: #106 is open, its checks green; `main` ends at #105
 (`8e95f6f`); the live page loads `assets/index-0qIxIuY_.js`, which has Christmas and snow and no "Seasons" group.
-To put the trophy live, on the owner's word: merge #106 and deploy; or a pull request for this branch in its
-place, which is #106 and all of the below.
+The owner's word for it came on 9 December ("put it live and merge as you see fit"): this entry goes in with the
+pull request for this branch, which takes #106's place, as all of #106 is in it; #106 is closed unmerged. If
+`main` holds this entry, that pull request was merged. Whether the game was deployed after it shows in the Actions
+tab ("Deploy the game", a run later than the merge) and in the script the live page loads: look, rather than take
+a handoff's word for it, this one's too.
 
 **Found in the review, and fixed** (most serious first; each fault of the game's but `startAway`'s has a test of
 its own that fails on the code before):
@@ -47,14 +51,13 @@ its own that fails on the code before):
 
 **On "Fix all of them" (9 December):**
 
-- **Snow where winters are cold**, not anywhere north of 35° (it snowed in San Francisco, Lisbon, Seville and
-  Rome). A snow line by longitude, a place's height counted in, 150 m as a degree (`SNOW_LINE`, `snowLies`,
-  `snowPlace` in `src/game/snow.ts`; README, "Snow at Christmas"). Of the cities the game knows by heart, Madrid,
-  Barcelona, Lisbon, Rome, Athens and San Francisco have no snow now; Istanbul, Milan, Seattle and Tokyo keep it;
-  Sarajevo, Ankara, Burgos and Reno have it by their height. `tests/snow.test.ts` lists some 150 towns and what
-  each has: a town on the wrong side is a knot of `SNOW_LINE` moved, and the list says what else moves with it.
-  Looked at on real tiles: Rome, San Francisco, Lisbon and Madrid (its ground at 659 m) without, Istanbul, Sarajevo
-  (594 m), Reno (1,375 m) and Nuremberg with.
+- **Snow where winters are cold: built, and taken out again the same day.** The review had it as a fault that it
+  snows in San Francisco, Lisbon, Seville and Rome, anywhere north of 35°. A snow line by longitude, a place's
+  height counted in, left Madrid, Barcelona, Lisbon, Rome, Athens and San Francisco without. The owner, shown
+  that: "That's the fun of it … it's just snowing everywhere. No difference". So it snows anywhere north of 35°,
+  as it did, and `tests/snow.test.ts` says so on purpose: not a fault to fix again. (The snow line, with some 150
+  towns it was drawn against, is in the pull request's history: "Snow where winters are cold…".) South of 35°
+  there is none, as before: Los Angeles, Rio, Sydney.
 - **Snow on the sports grounds**, which stayed bright green beside parks painted white: their turf and lines just
   show through (`snowOn` in `pitches.ts`; looked at in Berlin's Jahn-Sportpark).
 - **A friend's Christmas run out of season is a plain run** of three from the same places: no tree, no sleigh,
@@ -69,16 +72,15 @@ its own that fails on the code before):
   from a street nearer by (570 m and 640 m). It only shows where a Christmas run begins on foot with no car within
   40 m: never at a visit's start.
 
-**Tested:** `npx tsc --noEmit`; 730 unit tests, 20 more than before the review; `npm run build`; and from a second
-checkout of the branch's code (`365aa17`), on real Nuremberg, Berlin and Rome tiles: `node tools/christmas-test.mjs`
-(now with a friend's run out of season), `node tools/christmas-review-test.mjs` (seven checks) and
-`node tools/trophies-test.mjs`, all passing. The repository's own check is green on the branch.
+**Tested:** `npx tsc --noEmit`; 726 unit tests, 16 more than before the review; `npm run build`; and from a second
+checkout of the branch's code, on real Nuremberg, Berlin and Rome tiles: `node tools/christmas-test.mjs` (now
+with a friend's run out of season), `node tools/christmas-review-test.mjs` (seven checks) and
+`node tools/trophies-test.mjs`, all passing.
 
 **For the owner**
 
-1. **#106, or this branch, live?** Until then the trophy is not in the game. This branch changes what players see
-   in three ways worth a look in a preview first: no snow in the mild cities, the firs and the pitches in snow, and
-   a friend's Christmas run plain out of season.
+1. **Los Angeles, Rio, Sydney:** "it's just snowing everywhere" was said of the towns north of 35°; south of it
+   there is no snow, as before. If it should snow there too, it is `SNOW_LAT` in `src/game/snow.ts`.
 2. **The paste** of `docs/supabase/play_counts_xmas.sql`, as before.
 3. **Not tried on a phone**, as before: the snow, the loads, and now the flakes' size there.
 4. New Year's Eve, the music, section 13's proposals: untouched, as the review's handoff asked.

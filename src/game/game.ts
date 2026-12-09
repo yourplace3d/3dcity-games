@@ -45,7 +45,7 @@ import { money, T } from '../i18n';
 import { gemClock, STOP_WAY } from './specials';
 import type { Gift } from './christmas';
 import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
-import { Snowfall, snowing, snowLies, snowPlace, SNOW_LYING } from './snow';
+import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
@@ -882,8 +882,6 @@ export class Game {
     this.loading = false;
     this.clear();
     this.clearSkids();
-    // another place: whether snow lies there is worked out afresh (`snow`)
-    this.snowWhere = null;
     this.world = world;
     this.scene.add(world.model.group);
     const line = world.roads.lines[place.line];
@@ -3763,15 +3761,12 @@ export class Game {
 
   /** the snowfall, made the first time it snows (`snow.ts`) */
   private snowfall: Snowfall | null = null;
-  /**
-   * whether snow can lie in the square loaded (`snowLies`), worked out once for it: [the square, whether]. Null at a
-   * place newly arrived at; a square driven into from another keeps that one's snow near the snow line
-   */
-  private snowWhere: [World, boolean] | null = null;
+  /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
+  private snowWhere: [World, number] | null = null;
 
-  /** At Christmas where winters are cold: snow lying on the roofs and the trees, and flakes falling over the picture. */
+  /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
   private snow(dt: number, w: World, s: Shot): void {
-    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, snowLies(snowPlace(w.centre, w.model.grid), this.snowWhere?.[1] ?? null)];
+    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
     const on = snowing(this.snowWhere[1]);
     SNOW_COVER.value = on ? SNOW_LYING : 0;
     // the ground's white is painted with the square (`World.load`): painted again when the snow comes or goes while

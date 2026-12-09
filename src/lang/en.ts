@@ -272,6 +272,12 @@ export const en = {
   xmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap Get in',
   /** a Christmas wish from a link: the line under the place's name */
   xmasInviteArrive: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}! ${from ? `${from} sent you a tree` : 'A tree for you'}: it’s on the car beside you`,
+  /**
+   * and where the wish's run cannot begin, so that no tree is on a car: `over`, opened out of season (the runs go to
+   * 26 December, `LAST_DAY`); else at Christmas, in a place with no home a run can be laid out to
+   */
+  xmasInviteLate: (name: string, from: string, over: boolean) =>
+    `Merry Christmas${name ? `, ${name}` : ''}! ${from ? `${from} sent you a tree` : 'A tree for you'}${over ? ': it waited until 26 December' : ', but there is no home near here to bring it to'}`,
   /** on the result of a Christmas run */
   xmasSend: 'Send Merry Christmas to…',
   christmasWish: 'Christmas wish',
@@ -280,6 +286,7 @@ export const en = {
   makerXmasName: 'Who is it for?',
   makerAddressXmas: 'Their address (optional)',
   makerHere: 'No address: they start where you are.',
+  makerXmasNowhere: 'Write their address, or choose a place to play first: without an address they start where you are.',
   makerShareTextXmas: (name: string, from: string) => `Merry Christmas${name ? `, ${name}` : ''}!${from ? ` From ${from}:` : ''} a Christmas tree is waiting on your car. Bring it home:`,
   xmasComplete: 'Merry Christmas!',
   carolName: '♪ O Christmas Tree',
@@ -1094,7 +1101,7 @@ export const en = {
   trophiesEarnedOf: (n: number, of: number) => `${n} of ${of} earned`,
   /** how far along a trophy that counts something is: "312 of 500" */
   sofarOf: (have: string, need: string) => `${have} of ${need}`,
-  trophyGroups: ['Getting started', 'Real estate', 'Driving', 'Places'] as string[],
+  trophyGroups: ['Getting started', 'Real estate', 'Driving', 'Places', 'Seasons'] as string[],
   trophyText: {
     car: ['First car', 'Take a car'],
     delivery: ['First delivery', 'Deliver a package'],
@@ -1127,6 +1134,7 @@ export const en = {
     guessed: ['City guessed', 'Guess a city right in Where am I?'],
     sight: ['At first sight', 'Make 800 points or more in Where am I?'],
     movein: ['Moved in fast', 'Buy your first flat within 10 minutes of play'],
+    xmas: ['Christmas', 'At Christmas, bring the tree, the presents and Santa’s sled home'],
   } as Record<TrophyId, [string, string]>,
 };
 

@@ -4,6 +4,158 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The review of Christmas, snow and the Christmas trophy (8 and 9 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E after a `/clear`, on the owner's "Review and debug 3DA's Christmas, snow and
+Christmas trophy, live since 8 December … Fix things on a branch of your own. Don't open a pull request unless I
+ask, and don't merge or deploy"; then, of what the review had left as the owner's to decide: "Fix all of them";
+and, shown what that came to: "That's the fun of it … it's just snowing everywhere. No difference... put it live
+and merge as you see fit". Everything is on `claude/christmas-review-fixes`, which starts from #106's branch
+(`claude/christmas-trophy`), so it holds the trophy too.
+
+**#106 is not live: the entry below this one says it is.** It says #106 (the Christmas trophy, the wish card
+from the game's address) "is merged and deployed right after its checks". The session was cleared while those
+checks ran, and nobody merged it. On 9 December, 06:50 UTC: #106 is open, its checks green; `main` ends at #105
+(`8e95f6f`); the live page loads `assets/index-0qIxIuY_.js`, which has Christmas and snow and no "Seasons" group.
+The owner's word for it came on 9 December ("put it live and merge as you see fit"): this entry goes in with the
+pull request for this branch, which takes #106's place, as all of #106 is in it; #106 is closed unmerged. If
+`main` holds this entry, that pull request was merged. Whether the game was deployed after it shows in the Actions
+tab ("Deploy the game", a run later than the merge) and in the script the live page loads: look, rather than take
+a handoff's word for it, this one's too.
+
+**Found in the review, and fixed** (most serious first; each fault of the game's but `startAway`'s has a test of
+its own that fails on the code before):
+
+- **A Christmas wish's link whose run cannot begin** (every `?xmas=` link opened from 27 December on) said "Adam
+  sent you a tree: it's on the car beside you" with no tree, put the player into open jobs whatever they had
+  chosen, kept the story quiet for the whole visit (no Story tab, no doorbell, the first flat's clock stopped) and
+  stayed in the address for a reload. Now the visit is as any other, under the wish's greeting: "Merry Christmas,
+  Anna! Adam sent you a tree: it waited until 26 December" (`wishLate`, `xmasInviteLate`).
+- **The firs had no snow:** their material and the round crowns' were built as one shader program (the same
+  cache key), so the firs got the crowns' snow line and stood green beside white roofs. The key names the line now
+  (`snowKey`).
+- **A wish made without an address was not counted** (`xmas-made`), and the card on the run's result asks for
+  none. Counted both ways now, once the owner has pasted `docs/supabase/play_counts_xmas.sql` (still to do).
+- **`tools/christmas-test.mjs` failed on the code as shipped:** when the next square came in, the trees at homes
+  kept the old square's metres until a frame was drawn (750 m off; behind a run's result, until play went on).
+  They are put up as the square comes in (`putTrees`). A second failure by chance, "a run's first delivery away:
+  1109 m": `startAway` measured from other points than the run does.
+- **The ground's snow out of step with the roofs':** green parks under falling snow after a Where am I? round
+  left unguessed, or once a guessed city's name was out; white parks after midnight on 26 December. The ground is
+  painted again whenever the snow comes or goes (`Game.snow`).
+- **A tree brought home after 6 January** stood lit until the next January (`treeKept`: 1 December to 6 January).
+- Smaller: the flakes' least and most size in the page's pixels, not the picture's (half as big on a phone); the
+  tree on the start car itself, not one parked beside it; the tour no longer says the tree is on a car that was
+  lost; `tools/trophies-test.mjs` counts 32 and knows the rent of 1 December; `tools/firsthome-time.mjs` plays a
+  plain run.
+
+**On "Fix all of them" (9 December):**
+
+- **Snow where winters are cold: built, and taken out again the same day.** The review had it as a fault that it
+  snows in San Francisco, Lisbon, Seville and Rome, anywhere north of 35°. A snow line by longitude, a place's
+  height counted in, left Madrid, Barcelona, Lisbon, Rome, Athens and San Francisco without. The owner, shown
+  that: "That's the fun of it … it's just snowing everywhere. No difference". So it snows anywhere north of 35°,
+  as it did, and `tests/snow.test.ts` says so on purpose: not a fault to fix again. (The snow line, with some 150
+  towns it was drawn against, is in the pull request's history: "Snow where winters are cold…".) South of 35°
+  there is none, as before: Los Angeles, Rio, Sydney.
+- **Snow on the sports grounds**, which stayed bright green beside parks painted white: their turf and lines just
+  show through (`snowOn` in `pitches.ts`; looked at in Berlin's Jahn-Sportpark).
+- **A friend's Christmas run out of season is a plain run** of three from the same places: no tree, no sleigh,
+  and no Christmas trophy in March (`plainLegs`, in `startRun`). At Christmas it is as before, trophy and all. Its
+  first package lies where the tree's car stood, which is where the friend starts, so it is on board from the
+  start, as the tree was.
+- **The late wish's greeting**, as above: English and German.
+- **The fetched tree's pay, measured** (`tools/christmas-pay.mjs`, kept this time; 24 spots each): a run with the
+  tree fetched pays as a run of three (Nuremberg $886 against $876 plain and $892 with the tree on the car; Berlin
+  $862, $881, $874). What differed was the way to the tree's ring, 820 m and 950 m by road against a plain run's
+  390 m and 270 m to its first: the tree's place now lies within 520 m of the player (`TREE_REACH`), else it comes
+  from a street nearer by (570 m and 640 m). It only shows where a Christmas run begins on foot with no car within
+  40 m: never at a visit's start.
+
+**Tested:** `npx tsc --noEmit`; 726 unit tests, 16 more than before the review; `npm run build`; and from a second
+checkout of the branch's code, on real Nuremberg, Berlin and Rome tiles: `node tools/christmas-test.mjs` (now
+with a friend's run out of season), `node tools/christmas-review-test.mjs` (seven checks) and
+`node tools/trophies-test.mjs`, all passing.
+
+**For the owner**
+
+1. **Los Angeles, Rio, Sydney:** "it's just snowing everywhere" was said of the towns north of 35°; south of it
+   there is no snow, as before. If it should snow there too, it is `SNOW_LAT` in `src/game/snow.ts`.
+2. **The paste** of `docs/supabase/play_counts_xmas.sql`, as before.
+3. **Not tried on a phone**, as before: the snow, the loads, and now the flakes' size there.
+4. New Year's Eve, the music, section 13's proposals: untouched, as the review's handoff asked.
+
+**What cost time, so it need not again**
+
+- A browser test run from the working tree fails when a file in it changes. Run them from a second checkout:
+  `git worktree add --detach <dir> HEAD`, then `ln -s "$PWD/node_modules" <dir>/node_modules`. And one at a time:
+  with a second test browser drawing on the same machine, `tools/christmas-test.mjs` stopped at its first wait for
+  the camera to come down (60 s).
+- The page counts nothing for a script's browser (`navigator.webdriver`) nor on `localhost` (`linkCount.ts`). To see
+  what it would send: a host name of its own for the dev server (`allowedHosts`, Chromium's
+  `--host-resolver-rules`), `webdriver` answered false, and every request to `*.supabase.co` answered 503, as
+  `tools/christmas-review-test.mjs` does.
+- Two materials whose `onBeforeCompile` reads the same are one program to three.js unless
+  `customProgramCacheKey` tells them apart: a number written into a shader must be in the key.
+
+## Handoff from the session "3DA: what brings players back" (8 December 2026, night)
+
+Written on the owner's "Handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E. Since its handoff of the morning (further
+down, "Handoff from the session…", 8 December), the owner said yes to Christmas, and the session built it and put
+it live with snow and a Christmas trophy. The two entries below this one have the details; this one says where
+everything stands.
+
+**Where things stand (8 December, about 21:00 UTC)**
+
+- **Live:** Christmas (#104, "Deploy the game" run 125, 18:41 UTC); snow, the Christmas wishes' counting on the
+  game's side and the tree off the lane (#105, run 126, 20:27 UTC). #106, the Christmas trophy and the wish card
+  from the game's address, is merged and deployed right after its checks, on the owner's "put it live"; this note
+  comes in with it. *(It was not: the session was cleared while the checks ran. On 9 December #106 is still open:
+  see the review's entry above.)*
+- **The season runs by itself:** the Christmas runs and the snow stop after 26 December (`christmasOn`, the
+  player's own clock); the trees brought home stand until 6 January; next December it all comes back by the date.
+  The Christmas trophy is earned once, not each year.
+- **The morning handoff's questions:** 1 (Christmas) is answered and built. 2 to 5 (a reminder for Safari players,
+  the garage's three questions, the branches, the landmark names) have had no word.
+- **For a review and debugging session** (the owner: "Write handoff for a review and debugging session"):
+  `docs/handoff-review-debug.md`: what changed and where, how the parts talk, how to test, and nine places most
+  worth a second look.
+
+**Open, most useful first**
+
+1. **The owner pastes `docs/supabase/play_counts_xmas.sql`** ("whenever you give it for me to paste"; the link
+   was given): the Christmas wishes counted as invitations (`xmas-made`, `xmas-opened`, `xmas-done`), which the
+   game sends since #105. It checks the live `count_play` first and changes nothing if another change came first;
+   #83's `play_counts_cars.sql` rewrites the same function, so whichever goes second takes the other's words.
+2. **New Year's Eve, 27 to 31 December** (piece 3 of the plan of 8 December): fireworks, drinks and party food;
+   not built, not asked for yet. Its trophy would be a line in the "Seasons" group (`src/trophies.ts`).
+3. **Asked in #104, not answered:** O Tannenbaum plays while the tree and the presents are on board, Jingle Bells
+   in the sleigh: too much music? It could play with the tree and the sleigh only.
+4. **Section 13's proposals** (`docs/plan-returning-players.md`): none decided. For #98's session: its first
+   errand comes after 240 s of play, not 120 (`lastS` starts at 0).
+5. **Not tried on a phone:** the snow and the Christmas loads were looked at in the test browser only (software
+   drawing; a frame takes 400 to 470 ms there, with snow and without).
+6. **Small:** `tools/trophies-test.mjs` still counts 30 trophies (32 now), so it fails at its first count. Where no
+   family within 1.1 km by road has room for the presents and the sled, the tree's way can be as long as a plain
+   run's (up to 2.4 km; 1,698 m seen in Nuremberg's centre).
+
+**Sent to other sessions** (so they are not sent twice)
+
+- To "3da Paris Tokyo Vienna videos" (session_01SDAhzKLoSg65PA6CLdRUJn), 20:41 UTC, on the owner's word: the
+  video handoff (`docs/handoff-video-christmas.md`; also the owner's doc "Handoff for the video session"), with
+  snow live, the trophy and the wish card's fix.
+
+**What cost time, so it need not again**
+
+- The browser tests run the game from the Vite dev server, which reloads the page when a source file changes on
+  disk: an edit, a `git rebase` or a branch switch during a run failed two of them ("game is not defined", a line
+  never seen). Leave the working tree alone while a `tools/*-test.mjs` runs.
+- A line of the game is on screen for 3.3 s of the clock, and while the next part of town loads the test browser
+  may draw no frame for longer: `tools/christmas-test.mjs` keeps each line as it appears (`window.__lines`).
+- `job.metres` is the way left as the crow flies once a frame has run; a job's pay is set as it is taken, by road.
+- No pull request is opened unasked: the owner says "show me the preview" or "put it live". A force-push is
+  refused here: mend with a follow-up commit.
+
 ## Christmas and snow live; the Christmas wishes counted (8 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E. The owner: "The count is not that important i can add that whenever you
@@ -32,11 +184,27 @@ session. Maybe add some snow?"
   if #83's play_counts_cars.sql went in first). A visit by a wish's link (`?xmas=`) is counted as before, not as
   `wish`: as the birthday person's `?bday=` link (`tests/visitSource.test.ts`).
 - **The video session's handoff:** `docs/handoff-video-christmas.md` (what is live, how to film it: the `?try=`
-  words, German, a street of lit trees, the camera, the stills tool, the places that looked good). Given to the
-  owner to pass on, not sent to that session.
+  words, German, a street of lit trees, the camera, the stills tool, the places that looked good), also the owner's
+  doc "Handoff for the video session". Sent to "3da Paris Tokyo Vienna videos" (session_01SDAhzKLoSg65PA6CLdRUJn)
+  on the owner's "send the video handoff to the video session" (8 December, 20:41 UTC), with snow live, the
+  Christmas trophy going live (#106) and the wish card's fix: so it is not sent twice.
 - **Found:** the browser test's first-visit line printed `job.metres`, which is the way left as the crow flies
   once a frame has run (`Game.update`): it now measures each leg by road from the course. The pay was right: it is
   set as the load is taken, by the way by road.
+- **The Christmas trophy** (the owner, while snow went live: "We should add a trophy the Christmas trophy. So there
+  will be some seasonal ones"): a fifth group of trophies, "Seasons" ("Feste"), in red, its first "Christmas": the
+  Christmas run finished, earned when Santa's sled comes home (the `gift` event, `earnedIn` in `src/trophies.ts`),
+  a friend's Christmas run too. 32 trophies now. A season's next trophy (New Year's Eve, piece 3 of the plan) is
+  a line in that group, its id and its rule. #106, built after snow; the owner: "put it live": squash-merged and
+  deployed with "Deploy the game" once its checks were green (the run is in the Actions tab).
+- **The wish's card from the game's address** (found when the owner asked "Is the Christmas link live yet?"):
+  `?wish=christmas` opens the card before the place in the address has loaded, so a wish with no address said
+  "Write the address first", though the card says the friend then starts where the sender is. Where the sender is
+  is now asked when the link is made (`openMaker`'s `here` may be a function, `inviteUi.ts`); with no place played
+  yet the card says to write the address or choose a place first (`makerXmasNowhere`). Live with the trophy, #106.
+- **Snow live:** #105 squash-merged as `8e95f6f`, "Deploy the game" run 126, done 20:27 UTC; the live page loads
+  `assets/index-0qIxIuY_.js`, the same as a build of `main`; played once in Nuremberg's old town: the Christmas
+  run, snow lying and falling, no page errors.
 
 ## Christmas, piece 1, and the plan's section 13 (8 December 2026, afternoon)
 

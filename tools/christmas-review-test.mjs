@@ -5,7 +5,8 @@
 //    under the wish's greeting: no tree promised, the way of playing chosen, the story's tab, and the link gone from
 //    the address
 //  - a city played after a Where am I? round left unguessed has its parks white; so has a city once its name is out
-//  - Rome has its Christmas run and its snow, as anywhere north of 35° (the owner's word: no difference is made)
+//  - Rio has its Christmas run and its snow, as everywhere on Earth (the owner's word: no difference is made; from
+//    the evening of 9 December 2026 south of 35° too, where the review had left it without)
 //  - a Christmas wish's link is counted as made (`xmas-made`) without an address too
 //  - the trees at homes stand in the next square's metres as soon as it is in
 // The page's counting is let on (a host name of its own, `game.test`), and every request to *.supabase.co is
@@ -155,13 +156,14 @@ try {
     await page2.close();
   }
 
-  if (on('mild')) {
-    // the owner, 9 December 2026: "That's the fun of it … it's just snowing everywhere. No difference"
-    console.log('Rome at Christmas: the Christmas run, and snow as anywhere north of 35°');
+  if (on('anywhere')) {
+    // the owner, 9 December 2026: "That's the fun of it … it's just snowing everywhere. No difference", and of a
+    // clip: "ever wanted to see snowfall in Rio?" Copacabana, on Avenida Atlântica by the beach
+    console.log('Rio at Christmas: the Christmas run, and snow as everywhere');
     const page = await newPage();
     await page.goto(base);
     await seed(page, quiet);
-    await page.goto(`${base}?try=christmas&n=${Math.random()}#41.90280,12.49640`);
+    await page.goto(`${base}?try=christmas&n=${Math.random()}#-22.97110,-43.18220`);
     await playing(page);
     await landed(page);
     const r = await page.evaluate(() => ({ run: !!game.xmas, ground: game.world.model.overlay.snow, flakes: !!game.snowfall?.points.visible }));

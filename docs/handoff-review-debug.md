@@ -98,3 +98,6 @@ the page's pixels), 2 (the ground painted again as the snow comes or goes), 3 (t
 tree on the start car itself), 5 (as written: only a finished wish's run is counted), 8 (measured:
 `tools/christmas-pay.mjs`) and 9 (both tools) are done; 4 and 6 hold as they are (the firs' and the crowns' shared
 key was the same kind of fault as 6 warns of, in `snowOn`); 7 is as it was.
+
+After the review, the same evening: it snows everywhere at Christmas, south of 35° too (`SNOW_LAT` is −90), on the
+owner's word. `HANDOFF.md`, "Snow everywhere at Christmas".

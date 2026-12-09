@@ -1,15 +1,19 @@
 /**
  * Snow at Christmas (the owner, 8 December 2026: "Maybe add some snow?"). While the Christmas runs are on
- * (`christmasOn`: 1 to 26 December by the player's own clock), where snow can lie at Christmas: north of
- * `SNOW_LAT` (Europe, New York, Chicago, Seoul, Tokyo; not Los Angeles, Rio or Sydney, where it is summer or it
- * never snows).
+ * (`christmasOn`: 1 to 26 December by the player's own clock), where winters are cold enough for snow to lie
+ * (`snowLies`): north of a snow line (`SNOW_LINE`) that runs at 35° across North America east of the Rocky
+ * Mountains and across Asia (New York, Chicago, Seoul, Tokyo), at 45° along America's west coast and across
+ * western Europe, and from there down to 40° at Istanbul; a place's height counts, 150 m as a degree. So not in San
+ * Francisco, Lisbon, Seville, Rome or Athens, where it hardly ever snows (from 8 to 9 December 2026 it snowed
+ * anywhere north of 35°), nor in Los Angeles, Rio or Sydney, where it is summer or it never snows.
  *
  *  - Flakes fall over the picture (`Snowfall`). They are drawn on the screen, not in the town: from straight above
  *    every flake in view is one the camera sees, so a few hundred make a snowfall. Each is at a depth of its own
  *    between the camera and the ground, so the near ones are bigger and slide past faster as the car drives, as
  *    near things do, and all drift with a light wind. Seen from above, a flake sinking to the ground creeps
  *    towards the middle of the picture and lands.
- *  - Snow lies on what faces the sky (`SNOW_COVER`, `src/scene/snowCover.ts`): the roofs and the trees' crowns.
+ *  - Snow lies on what faces the sky (`SNOW_COVER`, `src/scene/snowCover.ts`): the roofs, the trees' crowns and
+ *    the sports grounds.
  *  - Fields, parks, lawns and woods are painted white (`SNOW_PALETTE`); the streets keep their colours.
  *
  * Not while a city is guessed ("Where am I?"): snow would tell it lies in the north (`snowState.hidden`).
@@ -19,8 +23,86 @@
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial } from 'three';
 import { christmasOn } from './christmas';
 
-/** snow lies at Christmas north of this latitude (°): Tokyo is at 35.7, Los Angeles at 34.1 */
+/** snow never lies south of this latitude (°), however high the place: Tokyo is at 35.7, Los Angeles at 34.1 */
 export const SNOW_LAT = 35;
+
+/**
+ * The snow line at Christmas: the latitude (°) from which snow lies at sea level, by longitude ([longitude,
+ * latitude], straight between them). Winters are cold at 35° where the land lies to the west of a place (New York,
+ * Seoul, Tokyo) and mild far to the north of that where the sea does (San Francisco, Lisbon, Rome); east of the
+ * Adriatic the line comes south again, as the Balkans' winters are a continent's (Sarajevo, Sofia, Istanbul).
+ * Drawn by hand against some 150 towns and their coldest month (`tests/snow.test.ts` has them): snow where it is
+ * about 6 °C or colder.
+ */
+const SNOW_LINE: ReadonlyArray<readonly [number, number]> = [
+  [-180, 35],
+  // America's west coast, west of the Rocky Mountains: Seattle and Portland yes, San Francisco and Las Vegas no
+  [-130, 45],
+  [-114, 45],
+  // from Salt Lake City and Flagstaff east, to the Atlantic
+  [-111, 35],
+  [-50, 35],
+  // the Atlantic's east side: the Azores, Portugal, Spain (the high towns of its north have snow by their height)
+  [-30, 46],
+  [-5, 46],
+  // France south of Bordeaux and Lyon, and the Ligurian coast; the plain of the Po lies north of it
+  [0, 45.2],
+  [8, 45],
+  [10.5, 44.45],
+  // Italy and the Adriatic's east coast, to Split and Dubrovnik
+  [16, 44.4],
+  // then south across the Balkans to the Bosporus; Greece and the Aegean stay south of it
+  [22, 42],
+  [30, 40.3],
+  // Turkey's south coast and Cyprus no, Ankara and Tehran by their height
+  [45, 40.3],
+  [60, 35],
+  [180, 35],
+];
+/** a place's height counts as latitude: this many metres as a degree further north */
+const SNOW_M_PER_DEG = 150;
+/**
+ * a part of town driven into keeps the snow of the one before while it lies this near the snow line (°), so that
+ * snow does not come and go from one square to the next round a town on the line
+ */
+const SNOW_SLACK = 0.3;
+
+/** A place, for the snow: where it lies, and how high (m above the sea; taken as 0 where not known). */
+export interface SnowPlace {
+  lat: number;
+  lon: number;
+  high?: number;
+}
+
+/** The latitude from which snow lies at sea level at a longitude (`SNOW_LINE`). */
+export function snowLine(lon: number): number {
+  const x = ((((lon + 180) % 360) + 360) % 360) - 180;
+  for (let i = 1; i < SNOW_LINE.length; i++) {
+    const [x1, y1] = SNOW_LINE[i];
+    if (x > x1) continue;
+    const [x0, y0] = SNOW_LINE[i - 1];
+    return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return SNOW_LINE[SNOW_LINE.length - 1][1];
+}
+
+/**
+ * Whether winters at a place are cold enough for snow to lie at Christmas: north of `SNOW_LAT`, and north of the
+ * snow line with its height counted in. `was`: whether snow lay in the part of town the player has just driven out
+ * of (null: a place newly arrived at): near the line it stays as it was (`SNOW_SLACK`).
+ */
+export function snowLies(p: SnowPlace, was: boolean | null = null): boolean {
+  if (p.lat < SNOW_LAT) return false;
+  const north = p.lat + Math.max(0, p.high ?? 0) / SNOW_M_PER_DEG - snowLine(p.lon);
+  return was === null ? north >= 0 : was ? north > -SNOW_SLACK : north >= SNOW_SLACK;
+}
+
+/** A part of town as a place for the snow: its middle, and the height of its ground on average (the sea as 0). */
+export function snowPlace(centre: { lat: number; lon: number }, grid: { elev: ArrayLike<number> }): SnowPlace {
+  let sum = 0;
+  for (let i = 0; i < grid.elev.length; i++) sum += Math.max(0, grid.elev[i]);
+  return { lat: centre.lat, lon: centre.lon, high: grid.elev.length ? sum / grid.elev.length : 0 };
+}
 
 /** set by the page: a city is being guessed, so no snow */
 export const snowState = { hidden: false };
@@ -33,16 +115,24 @@ function tries(): string[] {
   }
 }
 
-/** Whether snow lies at a place (its latitude) now: at Christmas in the north; `?try=snow`, `?try=nosnow`. */
-export function snowAt(lat: number, now: Date = new Date(), t: readonly string[] = tries()): boolean {
+/**
+ * Whether snow lies now at a place where it can (`lies`: `snowLies`): at Christmas. `?try=snow` in the link:
+ * anywhere and on any day; `?try=nosnow`: never.
+ */
+export function snowTime(lies: boolean, now: Date = new Date(), t: readonly string[] = tries()): boolean {
   if (t.includes('nosnow')) return false;
   if (t.includes('snow')) return true;
-  return lat >= SNOW_LAT && christmasOn(now, t);
+  return lies && christmasOn(now, t);
 }
 
-/** Whether it snows there now, in the game: as `snowAt`, and not while a city is guessed. */
-export function snowing(lat: number): boolean {
-  return !snowState.hidden && snowAt(lat);
+/** Whether snow lies at a place now: at Christmas where winters are cold; `?try=snow`, `?try=nosnow`. */
+export function snowAt(p: SnowPlace, now: Date = new Date(), t: readonly string[] = tries()): boolean {
+  return snowTime(snowLies(p), now, t);
+}
+
+/** Whether it snows now, in the game, at a place where snow can lie (`lies`): as `snowTime`, and not while a city is guessed. */
+export function snowing(lies: boolean): boolean {
+  return !snowState.hidden && snowTime(lies);
 }
 
 /**

@@ -51,13 +51,21 @@ the streets, buildings, water and hills come from the same map squares as
   `node tools/christmas-test.mjs` (with `SHOTS=<folder>`, close pictures of each load from above). Live since
   8 December 2026, 18:41 UTC (#104, "Deploy the game" run 125).
 - **Snow at Christmas** (the owner, 8 December 2026: "Maybe add some snow?"; `src/game/snow.ts`,
-  `src/scene/snowCover.ts`). While the Christmas runs are on, north of 35° (Europe, New York, Seoul, Tokyo; not
-  Los Angeles, Rio or Sydney, where it is summer at Christmas or never snows). Flakes fall over the picture: drawn
+  `src/scene/snowCover.ts`). While the Christmas runs are on, where winters are cold enough for snow to lie: north
+  of a snow line that runs at 35° across North America east of the Rocky Mountains and across Asia, at 45° along
+  America's west coast and across western Europe, and from there down to 40° at Istanbul; a place's height counts,
+  150 m as a degree (`SNOW_LINE`, `snowLies`; drawn by hand against some 150 towns, listed in
+  `tests/snow.test.ts`). So it snows in Berlin, Paris, London, Milan, Istanbul, New York, Seattle, Seoul and Tokyo,
+  and by their height in Sarajevo, Ankara, Burgos and Reno; not in Madrid, Barcelona, Lisbon, Seville, Rome, Athens,
+  San Francisco or Las Vegas, where it hardly ever snows (until 9 December 2026 it snowed anywhere north of 35°;
+  the owner then: "Fix all of them"), nor in Los Angeles, Rio or Sydney, where it is summer at Christmas or never
+  snows. A part of town driven into keeps the snow of the one before near the line. Flakes fall over the picture: drawn
   on the screen at depths of their own between the camera and the ground, so the near ones are bigger and slide
   past faster as the car drives, a few hundred in view; they drift on a light wind, fade out above 400 m (the look
   from high up on arriving) and fall down the picture in a leaned-back view. Snow lies on what faces the sky: the
-  roofs (85 %, so a roof keeps a hint of its colour) and a cap on the trees' crowns, some on a fir's sides; fields,
-  parks, lawns and woods are painted white (`SNOW_PALETTE`). The streets and the ground keep their colours, so they
+  roofs (85 %, so a roof keeps a hint of its colour), a cap on the trees' crowns, some on a fir's sides, and the
+  sports grounds, whose turf and lines just show through; fields, parks, lawns and woods are painted white
+  (`SNOW_PALETTE`), again when the snow comes or goes while a part of town is played. The streets and the ground keep their colours, so they
   stand out as before. Not while a city is guessed (snow would tell it lies in the north). `?try=snow` makes it
   snow on any day and anywhere, `?try=nosnow` never. Live from 8 December 2026 (#105).
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one

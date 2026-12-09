@@ -98,12 +98,20 @@ export const MIN_WAY = 150;
 const APART_DEG = 60;
 /** two rings of the run are never this near each other (m) */
 const RINGS_APART = 80;
+/**
+ * the tree is fetched no further from the player than this (m, as the crow flies): as far as a run's first rings lie
+ * from them at most (`Game.jobs`). A florist further off is passed over for a street nearer by: measured on 9
+ * December 2026 (`tools/christmas-pay.mjs`), the way to the tree's ring was 820 m by road in Nuremberg and 950 m in
+ * Berlin (the middle one of 24), against 390 m and 270 m to a plain run's first ring
+ */
+export const TREE_REACH = 520;
 
 /**
  * The places to fetch from (`only`: which of the three; all of them unless said), for a home whose ring stands
  * at `door`, the player at `me`. Each lies as far from the door as a run's delivery of its number (`bands`: near
  * and far, as the crow flies), and a road leads from it to the door, between `MIN_WAY` and `MAX_WAY`. The tree's
- * is the one nearest the player, so the run begins where they are; the presents and the sled lie on other sides of
+ * is the one nearest the player and within `TREE_REACH` of them, so the run begins where they are; the presents and
+ * the sled lie on other sides of
  * the home where they can (than the tree's, or than the player, where the tree comes on their car), so the run
  * goes round it. A place of the kind where the map has one, else a street at that distance. Null where no road
  * leads to the door, or no place for one of them was found.
@@ -146,6 +154,8 @@ export function planGifts(sq: XmasSquare, door: Pt, me: Pt, bands: ReadonlyArray
       .filter((p) => kinds.includes(p.kind))
       .map((p) => ({ p, d: Math.hypot(p.x - door[0], p.y - door[1]) }))
       .filter((c) => c.d >= near * 0.8 && c.d <= far * 1.2 && inside([c.p.x, c.p.y]))
+      // the tree from a place within reach of the player, so the run begins where they are
+      .filter((c) => i > 0 || Math.hypot(c.p.x - me[0], c.p.y - me[1]) <= TREE_REACH)
       .sort((a, b) => rank([a.p.x, a.p.y], kinds.indexOf(a.p.kind)) - rank([b.p.x, b.p.y], kinds.indexOf(b.p.kind)))
       .slice(0, 24);
     // the best place in that order where a ring can stand and a road leads home

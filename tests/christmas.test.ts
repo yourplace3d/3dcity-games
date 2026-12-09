@@ -19,6 +19,7 @@ import {
   treeKept,
   treeSpot,
   treeUntil,
+  TREE_REACH,
   TREE_FAR_M,
   TREE_OFF_WALL,
   TREES_KEPT,
@@ -150,6 +151,24 @@ describe('where each is fetched', () => {
     ];
     expect(planGifts(square(places), door, [-280, 0], RUN_BANDS)![0].at[0]).toBeLessThan(0);
     expect(planGifts(square(places), door, [280, 0], RUN_BANDS)![0].at[0]).toBeGreaterThan(0);
+  });
+
+  it('a florist out of the player’s reach is passed over: the tree from a street nearer them, so the run begins where they are', () => {
+    // the only florist lies across the home from the player, 700 m off: as far from the door as a first delivery goes
+    const florist: [number, number] = [300, 110];
+    const me: [number, number] = [-400, 0];
+    expect(crow(florist, me)).toBeGreaterThan(TREE_REACH);
+    // the same streets tried each time
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const legs = planGifts(square([{ kind: 'florist', x: florist[0], y: florist[1] }]), door, me, RUN_BANDS, rnd)!;
+    expect(legs[0]).toMatchObject({ gift: 'tree', from: null });
+    expect(crow(legs[0].at, me)).toBeLessThan(TREE_REACH);
+    // within reach it is the florist's, as before
+    expect(planGifts(square([{ kind: 'florist', x: florist[0], y: florist[1] }]), door, [250, 50], RUN_BANDS)![0]).toMatchObject({ from: 'florist' });
+    // and only the tree's place is held to it: the sled comes from the post office, however far from the player
+    const far = planGifts(square([{ kind: 'post', x: 590, y: 300 }]), door, me, RUN_BANDS, rnd)!;
+    expect(far[2]).toMatchObject({ gift: 'sled', from: 'post' });
   });
 
   it('the presents and the sled from other sides of the home, where they can', () => {

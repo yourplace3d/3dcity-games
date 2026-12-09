@@ -25,7 +25,8 @@ the streets, buildings, water and hills come from the same map squares as
   way leads to). The presents and the sled are fetched from a place of their kind where the map has one as far from the home as a run's
   delivery of that number goes (the presents from a bookshop, else a shop; the sled from the post office, where
   the letters to Santa go, else a bike shop or a hardware store; a tree fetched: from a florist or garden centre,
-  else a hardware store), else from a street there; one ring at a time, round the home. So the clock,
+  else a hardware store, within 520 m of the player, `TREE_REACH`, so that the run begins where they are), else from
+  a street there; one ring at a time, round the home. So the clock,
   the pay and the score are a run's (the owner, 8 December: "it shouldn't work differently than the normal three
   runs": measured on runs laid out from the same spots, about $880 a run before the time left, as a run of three;
   a first visit has the first flat's $200 after it), and a Christmas run sent to a friend compares as any run
@@ -641,6 +642,11 @@ bridge pass the cars on it.
 - `tools/trophies-test.mjs`: the trophies in a browser on real map tiles: a player who is further on earns what
   fits at once, in one line; the tab lists all 32, and says how far along a counting one is; the ones earned
   in play, Christmas's too. `SHOTS=<folder>` keeps screenshots.
+- `tools/christmas-pay.mjs`: what a Christmas run pays against a plain run of three, on real map tiles, none of it
+  driven: from the same spots a plain run, a Christmas run with the tree on the car and one with the tree fetched are
+  laid out, and each leg's way by road and its pay before the time left are worked out by the game's own rule.
+  Measured 9 December 2026 over 24 spots each: Nuremberg $895, $890 and $896 a run, Berlin $885, $885 and $873.
+  `PLACES="Paris=48.8566,2.3522"`, `SPOTS=40`, `OUT=<file.json>`.
 - `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
   real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin, the parks white
   after Where am I?, a wish counted without an address, the trees at homes as the next square comes in. On the

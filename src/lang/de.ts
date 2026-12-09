@@ -294,6 +294,8 @@ export const de: Texts = {
   xmasGetInKeys: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Drück E zum Einsteigen',
   xmasGetInTouch: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Tipp auf Einsteigen',
   xmasInviteArrive: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} schickt dir einen Baum` : 'Ein Baum für dich'}: Er ist auf dem Auto neben dir`,
+  xmasInviteLate: (name, from, over) =>
+    `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} hat dir einen Baum geschickt` : 'Ein Baum für dich'}${over ? ': Er hat bis zum 26. Dezember gewartet' : ', aber hier in der Nähe ist kein Zuhause für ihn'}`,
   xmasSend: 'Frohe Weihnachten schicken an …',
   christmasWish: 'Weihnachtsgruß',
   makerTitleXmas: 'Frohe Weihnachten',
@@ -302,6 +304,7 @@ export const de: Texts = {
   makerAddressXmas: 'Adresse',
   makerAddressNoteXmas: 'Jede Adresse geht, zum Beispiel die, wo ihr zusammen Weihnachten feiert. Wir speichern sie nicht: Der Link enthält nur den Punkt auf der Karte.',
   makerHere: 'Ohne Adresse: Es geht dort los, wo du bist.',
+  makerXmasNowhere: 'Schreib die Adresse hin, oder such dir zuerst einen Ort zum Spielen aus: Ohne Adresse geht es dort los, wo du bist.',
   makerShareTextXmas: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}!${from ? ` Von ${from}:` : ''} Ein Weihnachtsbaum wartet auf deinem Auto. Bring ihn nach Hause:`,
   xmasComplete: 'Frohe Weihnachten!',
   carolName: '♪ O Tannenbaum',
@@ -1081,7 +1084,7 @@ export const de: Texts = {
   trophiesLine: (n, of) => `${n} von ${of} verdient. Bezahlt wird dafür nichts: Sie sind für dich, und zum Zeigen.`,
   trophiesEarnedOf: (n, of) => `${n} von ${of} verdient`,
   sofarOf: (have, need) => `${have} von ${need}`,
-  trophyGroups: ['Erste Schritte', 'Immobilien', 'Fahren', 'Orte'],
+  trophyGroups: ['Erste Schritte', 'Immobilien', 'Fahren', 'Orte', 'Feste'],
   trophyText: {
     car: ['Erstes Auto', 'Nimm ein Auto'],
     delivery: ['Erste Lieferung', 'Liefere ein Paket'],
@@ -1114,5 +1117,6 @@ export const de: Texts = {
     guessed: ['Stadt erraten', 'Errate eine Stadt richtig bei Wo bin ich?'],
     sight: ['Auf den ersten Blick', 'Hol 800 Punkte oder mehr bei Wo bin ich?'],
     movein: ['Schnell eingezogen', 'Kauf deine erste Wohnung in den ersten 10 Minuten Spielzeit'],
+    xmas: ['Weihnachten', 'Bring an Weihnachten den Baum, die Geschenke und den Schlitten des Weihnachtsmanns nach Hause'],
   },
 };

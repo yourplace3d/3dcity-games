@@ -665,8 +665,12 @@ export class Game {
     const first = this.set?.legs[0];
     if (this.xmas && first?.gift === 'tree') {
       const [fx, fy] = this.local({ at: first.from } as Marker);
-      const near = (c: Car) => !c.gone && c.hp > 0 && Math.hypot(c.x - fx, c.y - fy) < 8;
-      this.waitOn = this.car && near(this.car) ? this.car : (this.cars.find((c) => c.driver === 'none' && !railsOf(c.kind) && near(c)) ?? null);
+      const off = (c: Car) => Math.hypot(c.x - fx, c.y - fy);
+      const near = (c: Car) => !c.gone && c.hp > 0 && off(c) < 8;
+      // the car standing where the leg begins (`treeCar`), not another parked within reach of it: parked cars stand
+      // 7 m apart at the least (`parkCars`), and the first in the list was taken
+      const parked = this.cars.filter((c) => c.driver === 'none' && !railsOf(c.kind) && near(c)).sort((a, b) => off(a) - off(b));
+      this.waitOn = this.car && near(this.car) ? this.car : (parked[0] ?? null);
       if (this.waitOn && this.xmas) this.xmas.onCar = true;
     }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
@@ -973,6 +977,9 @@ export class Game {
     this.scene.remove(old.model.group);
     this.scene.add(next.model.group);
     this.world = next;
+    // the trees at homes stand in the new square's metres at once, as the cars do: until the next frame they stood
+    // where they were in the old one, a square's step off (and behind a run's result, where no frame moves them)
+    this.putTrees(next);
     old.dispose();
     for (const c of this.cars) {
       c.lastStop = -1;
@@ -2347,8 +2354,10 @@ export class Game {
     if (this.waitOn && !this.run.over && this.run.done === 0) {
       const c = this.waitOn;
       if (c.gone || c.hp <= 0 || !this.cars.includes(c)) {
-        // that car is gone: the tree waits where it stood, in a ring as any run's package
+        // that car is gone: the tree waits where it stood, in a ring as any run's package (and the tour no longer
+        // says it is on the car beside them)
         this.waitOn = null;
+        if (this.xmas) delete this.xmas.onCar;
         for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
       } else {
         const at = this.world.proj.toLngLat(c.x, c.y);
@@ -3589,20 +3598,24 @@ export class Game {
       trot(this.load.mesh, this.trotT, speed);
     }
     // the trees at the homes: put up again for each square, those in it
-    if (this.treesIn !== w) {
-      for (const m of this.treeMeshes.splice(0)) this.scene.remove(m);
-      this.treesIn = w;
-      for (const at of this.trees) {
-        const [x, y] = w.proj.toLocal(at.lon, at.lat);
-        if (Math.abs(x) > w.half || Math.abs(y) > w.half) continue;
-        const m = standingTree();
-        m.position.set(x, w.groundY(x, y), -y);
-        this.scene.add(m);
-        this.treeMeshes.push(m);
-      }
-    }
+    if (this.treesIn !== w) this.putTrees(w);
     for (const m of this.treeMeshes) m.visible = !this.hideTrees;
     if (this.treeMeshes.length && !this.hideTrees) twinkle(this.clock);
+  }
+
+  /** The trees standing at homes, put up in the square `w`: those in it. */
+  private putTrees(w: World): void {
+    for (const m of this.treeMeshes.splice(0)) this.scene.remove(m);
+    this.treesIn = w;
+    for (const at of this.trees) {
+      const [x, y] = w.proj.toLocal(at.lon, at.lat);
+      if (Math.abs(x) > w.half || Math.abs(y) > w.half) continue;
+      const m = standingTree();
+      m.position.set(x, w.groundY(x, y), -y);
+      m.visible = !this.hideTrees;
+      this.scene.add(m);
+      this.treeMeshes.push(m);
+    }
   }
 
   /** the trees at homes are not shown: while a city is guessed, a tree at the player's home would give it away */
@@ -3756,11 +3769,18 @@ export class Game {
     if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
     const on = snowing(this.snowWhere[1]);
     SNOW_COVER.value = on ? SNOW_LYING : 0;
+    // the ground's white is painted with the square (`World.load`): painted again when the snow comes or goes while
+    // it is played, as the roofs' does (a city guessed, its name out; midnight at the end of 26 December)
+    const ground = w.model.overlay;
+    if (ground.snow !== on) {
+      ground.snow = on;
+      w.model.repaint();
+    }
     if (on && !this.snowfall) {
       this.snowfall = new Snowfall(this.small);
       this.scene.add(this.snowfall.points);
     }
-    this.snowfall?.frame(dt, on && this.render, s, FOV, this.camera.aspect, this.canvas.height / 2);
+    this.snowfall?.frame(dt, on && this.render, s, FOV, this.camera.aspect, this.canvas.height / 2, this.ratio);
   }
 
   /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */

@@ -255,7 +255,10 @@ try {
   page = await newPage();
   await page.goto(base);
   await seed(page, { '3da-coached': '1' });
-  await page.goto(link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base));
+  // (`?try=christmas`, as everywhere in this test: out of season a friend's Christmas run is a plain one, below)
+  const friends = link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base);
+  assert.ok(friends.includes('?c='), friends);
+  await page.goto(friends.replace('?c=', '?try=christmas&c='));
   await playing(page);
   const theirs = await page.evaluate(() => game.xmas);
   assert.equal(theirs.where, '');
@@ -268,6 +271,31 @@ try {
   await page.waitForFunction(() => game.job?.gift === 'tree');
   await noHurry(page);
   assert.equal(await line(page, 'The tree is on the roof'), 'The tree is on the roof: bring it to the yellow ring');
+  await page.close();
+
+  console.log('The same link out of season (?try=nochristmas): a run of three from the same places, no tree');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(friends.replace('?c=', '?try=nochristmas&c='));
+  await playing(page);
+  assert.equal(await page.evaluate(() => game.xmas), null);
+  assert.deepEqual(await page.evaluate(() => game.set.legs.map((l) => l.gift ?? null)), [null, null, null], 'plain deliveries');
+  // the first package lies where the tree's car stood for the sender, which is where the friend starts: beside it
+  // they have it at once, as the tree was theirs from the start; a step off, it waits in its ring
+  await page.waitForFunction(() => game.job || game.pickups.length === 1);
+  if (!(await page.evaluate(() => !!game.job))) {
+    const plainFirst = await page.evaluate(() => game.pickups[0].at);
+    assert.ok(Math.abs(plainFirst.lat - sent.course.legs[0].from.lat) < 1e-4 && Math.abs(plainFirst.lon - sent.course.legs[0].from.lon) < 1e-4, 'the first package where the tree waited');
+    assert.ok(await getIn(page), 'in a car');
+    await driveTo(page, 'pickup');
+    await page.waitForFunction(() => game.job);
+  }
+  const plainJob = await page.evaluate(() => ({ gift: game.job.gift ?? null, to: game.job.to.at, load: !!game.load }));
+  assert.equal(plainJob.gift, null, 'a package, not the tree');
+  assert.ok(Math.abs(plainJob.to.lat - sent.course.legs[0].to.lat) < 1e-4 && Math.abs(plainJob.to.lon - sent.course.legs[0].to.lon) < 1e-4, 'to where the tree went');
+  assert.equal(plainJob.load, false, 'no tree on a car, nor on a shoulder');
+  assert.equal(await page.evaluate(() => game.treeMeshes.length), 0, 'and none stands at a home');
   await page.close();
 
   // ---------------------------------------------------------------- a Christmas wish, opened
@@ -309,6 +337,34 @@ try {
   });
   console.log(`  put down ${homeWay} m from that home by road`);
   assert.ok(homeWay >= 150 && homeWay <= 1100, `a run's first delivery away: ${homeWay} m`);
+  await page.close();
+
+  // ---------------------------------------------------------------- the wish's card from the game's address
+  // `?wish=christmas` opens the card before the place in the address has loaded: a wish with no address said
+  // "Write the address first" (live on 8 December); now it starts the friend where the player is once there is a place
+  console.log('The wish card from the game’s address: no address needed once a place is played; none yet, and it says so');
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(`${base}?wish=christmas&try=christmas#49.45570,11.07340`);
+  await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
+  await playing(page);
+  await page.locator('#maker-name').fill('Anna');
+  await page.locator('#maker-from').fill('Ben');
+  await page.locator('#btn-maker-make').click();
+  await page.waitForFunction(() => !document.querySelector('#maker-done').hidden);
+  assert.equal(await page.locator('#maker-status').textContent(), 'No address: they start where you are.');
+  assert.match(await page.locator('#maker-link').inputValue(), /\?xmas=Anna&from=Ben#49\.45\d{3},11\.07\d{3}$/);
+  await page.close();
+  page = await newPage();
+  await page.goto(base);
+  await seed(page, { '3da-coached': '1' });
+  await page.goto(`${base}?wish=christmas&try=christmas`);
+  await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
+  await page.locator('#maker-name').fill('Anna');
+  await page.locator('#btn-maker-make').click();
+  await page.waitForFunction(() => document.querySelector('#maker-status').textContent.startsWith('Write their address'));
+  assert.equal(await page.locator('#maker-done').isHidden(), true, 'no link without a place');
   await page.close();
 
   // ---------------------------------------------------------------- a first visit ever

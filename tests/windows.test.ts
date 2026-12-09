@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BufferAttribute, BufferGeometry } from 'three';
-import { styleWindows, windowsOn } from '../src/game/windows';
+import { roomsOn, styleWindows, windowsOn } from '../src/game/windows';
 import { makeProjector, type LngLat } from '../src/geo/projection';
 
 /**
@@ -106,5 +106,33 @@ describe('windowsOn', () => {
     store.set('3da-windows', '1');
     at('');
     expect(windowsOn()).toBe(true);
+  });
+});
+
+describe('roomsOn', () => {
+  const store = new Map<string, string>();
+  const at = (search: string) => {
+    vi.stubGlobal('location', { search });
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is on for everyone, off with ?try=norooms until ?try=rooms, and apart from the windows', () => {
+    store.clear();
+    at('');
+    expect(roomsOn()).toBe(true);
+    at('?try=norooms');
+    expect(roomsOn()).toBe(false);
+    expect(windowsOn()).toBe(true);
+    at('');
+    expect(roomsOn()).toBe(false);
+    at('?try=rooms');
+    expect(roomsOn()).toBe(true);
+    at('');
+    expect(roomsOn()).toBe(true);
   });
 });

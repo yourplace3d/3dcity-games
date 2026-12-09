@@ -25,11 +25,16 @@ the streets, buildings, water and hills come from the same map squares as
   way leads to). The presents and the sled are fetched from a place of their kind where the map has one as far from the home as a run's
   delivery of that number goes (the presents from a bookshop, else a shop; the sled from the post office, where
   the letters to Santa go, else a bike shop or a hardware store; a tree fetched: from a florist or garden centre,
-  else a hardware store), else from a street there; one ring at a time, round the home. So the clock,
+  else a hardware store, within 520 m of the player, `TREE_REACH`, so that the run begins where they are), else from
+  a street there; one ring at a time, round the home. So the clock,
   the pay and the score are a run's (the owner, 8 December: "it shouldn't work differently than the normal three
   runs": measured on runs laid out from the same spots, about $880 a run before the time left, as a run of three;
   a first visit has the first flat's $200 after it), and a Christmas run sent to a friend compares as any run
-  does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. On the way
+  does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. So does the
+  game out of season: a friend's Christmas run opened from 27 December on is a run of three from the same places,
+  with no tree, no sleigh and no Christmas trophy (`plainLegs`; until 9 December 2026 it was a Christmas run on any
+  day). Its first package lies where the tree's car stood, which is where the friend starts: it is on board from
+  the start, as the tree was. On the way
   the tree lies
   on the car's roof, tied down, then a present wrapped in red with a gold ribbon (in green on a red car), with
   O Tannenbaum on the car radio; with the sled the car sits in Santa's sleigh, red with a gold edge, two
@@ -42,22 +47,32 @@ the streets, buildings, water and hills come from the same map squares as
   (`?xmas=Anna&from=Adam`, with `home=1` where an address was given) starts the friend beside a car with a tree
   on its roof, a run's first delivery from that address (about 800 m by road), and their run goes home there
   ("your home"); with no address, where the sender
-  was, to a family's. Their run ends with the same card, so the wish goes on. `?wish=christmas` opens the card from
-  the start, as `?wish=birthday` does the birthday's. Wishes are counted as invitations (`invite`: `xmas-made`,
-  `xmas-opened`, `xmas-done`) once the owner has pasted `docs/supabase/play_counts_xmas.sql` into the server; until
+  was, to a family's. Their run ends with the same card, so the wish goes on. A wish's link opened when its run
+  cannot begin (after 26 December, or with no home there a run can be laid out to) is the game as usual under the
+  wish's greeting, which says why no tree is on a car ("Merry Christmas, Anna! Adam sent you a tree: it waited
+  until 26 December", `xmasInviteLate`), and leaves the address. `?wish=christmas` opens the card from
+  the start, as `?wish=birthday` does the birthday's. Wishes are counted as invitations (`invite`: `xmas-made`, a
+  link made with an address or without, `xmas-opened`, `xmas-done`) once the owner has pasted `docs/supabase/play_counts_xmas.sql` into the server; until
   then the server drops the words. `?try=christmas` turns it on on any day, `?try=nochristmas` off. In a browser:
   `node tools/christmas-test.mjs` (with `SHOTS=<folder>`, close pictures of each load from above). Live since
   8 December 2026, 18:41 UTC (#104, "Deploy the game" run 125).
 - **Snow at Christmas** (the owner, 8 December 2026: "Maybe add some snow?"; `src/game/snow.ts`,
-  `src/scene/snowCover.ts`). While the Christmas runs are on, north of 35° (Europe, New York, Seoul, Tokyo; not
-  Los Angeles, Rio or Sydney, where it is summer at Christmas or never snows). Flakes fall over the picture: drawn
+  `src/scene/snowCover.ts`). While the Christmas runs are on, everywhere on Earth: in Rio, Sydney, Dubai and
+  Singapore as in Nuremberg, New York and Tokyo, with no difference made between one town's winters and
+  another's (the owner, 9 December 2026: "That's the fun of it … it's just snowing everywhere. No difference",
+  and of a clip, "ever wanted to see snowfall in Rio?"). Until the evening of that day snow lay north of 35° only
+  (`SNOW_LAT`, now −90, the South Pole); a snow line by longitude and height that left San Francisco, Lisbon,
+  Seville and Rome without was built and taken out earlier the same day. Flakes fall over the picture: drawn
   on the screen at depths of their own between the camera and the ground, so the near ones are bigger and slide
   past faster as the car drives, a few hundred in view; they drift on a light wind, fade out above 400 m (the look
   from high up on arriving) and fall down the picture in a leaned-back view. Snow lies on what faces the sky: the
-  roofs (85 %, so a roof keeps a hint of its colour) and a cap on the trees' crowns, some on a fir's sides; fields,
-  parks, lawns and woods are painted white (`SNOW_PALETTE`). The streets and the ground keep their colours, so they
-  stand out as before. Not while a city is guessed (snow would tell it lies in the north). `?try=snow` makes it
-  snow on any day and anywhere, `?try=nosnow` never. Live from 8 December 2026 (#105).
+  roofs (85 %, so a roof keeps a hint of its colour), a cap on the trees' crowns, some on a fir's sides, and the
+  sports grounds, whose turf and lines just show through; fields, parks, lawns and woods are painted white
+  (`SNOW_PALETTE`), again when the snow comes or goes while a part of town is played. The streets and the ground keep their colours, so they
+  stand out as before. Not while a city is guessed (hidden since the days snow told a city lay in the north, and
+  left so, as the Christmas runs are). `?try=snow` makes it snow on any day, `?try=nosnow` never. Live from
+  8 December 2026 (#105). A clip's script on it, "Ever wanted to see it snow in Rio?":
+  `docs/handoff-video-snow-in-rio.md`.
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to
@@ -227,7 +242,7 @@ the streets, buildings, water and hills come from the same map squares as
   fills with home points), lists them by town with what each pays: *Go there* starts beside one, and in the
   town you are in, *On the map* shows it blinking on the big map and then points the arrow at it (a run of three
   is put down for it first). Each
-  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 31 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500").
+  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 32 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500"). A group of the seasons holds those earned only in their season, from 8 December 2026 the first, "Christmas": the Christmas run finished, Santa's sled brought home, a friend's Christmas run too while it is Christmas (the owner: "So there will be some seasonal ones").
   Now and then something happens at a home (it needs renovating, or, after the story's chapter 8, the
   tenants stop paying); its rent waits at the building until it is solved. A home that needs a station's
   package has its stations' rings flash green once no run of three is on. A station's package for a home can
@@ -409,6 +424,11 @@ the streets, buildings, water and hills come from the same map squares as
   from the building's own middle, so a building keeps its windows when the next square loads; sights stay
   bare; and the part of the world nudges the odds (glazing bars in Britain, shutters and a rail below the
   window around the Mediterranean, and so on: `src/game/windows.ts`).
+- **Rooms behind the windows** ("interior mapping"): the glass is no longer a flat dark pane. Each window
+  shows a room behind it (walls, floor, ceiling, some lit, some with curtains, blinds or a sofa) that shifts with
+  the camera as a real one would, all worked out in the walls' own shader: no shapes, no pictures. Only where a
+  window is big enough on the screen to show it; further off the glass stays flat. `?try=norooms` switches them
+  off in that browser, until `?try=rooms` (`ROOMS` in `src/game/windows.ts`).
 - **A trial: a car radio** with `?try=radio` (until `?try=noradio`): an FM button plays real stations of
   the town, found through the volunteer directory Radio Browser and heard straight from each station's
   own stream. Pressing it contacts the directory and the station; without the trial nothing does.
@@ -625,8 +645,17 @@ bridge pass the cars on it.
   slow test browser does not matter; where the car makes no headway it is put on along its way, and that is
   counted. `PLACES="Cologne;Dresden=51.0504,13.7373"`, `SHOTS=<folder>`, `OUT=<file.json>`.
 - `tools/trophies-test.mjs`: the trophies in a browser on real map tiles: a player who is further on earns what
-  fits at once, in one line; the tab lists all 30, and says how far along a counting one is; the ones earned
-  in play. `SHOTS=<folder>` keeps screenshots.
+  fits at once, in one line; the tab lists all 32, and says how far along a counting one is; the ones earned
+  in play, Christmas's too. `SHOTS=<folder>` keeps screenshots.
+- `tools/christmas-pay.mjs`: what a Christmas run pays against a plain run of three, on real map tiles, none of it
+  driven: from the same spots a plain run, a Christmas run with the tree on the car and one with the tree fetched are
+  laid out, and each leg's way by road and its pay before the time left are worked out by the game's own rule.
+  Measured 9 December 2026 over 24 spots each: Nuremberg $895, $890 and $896 a run, Berlin $885, $885 and $873.
+  `PLACES="Paris=48.8566,2.3522"`, `SPOTS=40`, `OUT=<file.json>`.
+- `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
+  real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
+  the parks white after Where am I?, Rio in the snow as everywhere (`anywhere`), a wish counted without an address,
+  the trees at homes as the next square comes in. On the code before the review each check fails.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

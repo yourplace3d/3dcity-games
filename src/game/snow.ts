@@ -1,26 +1,34 @@
 /**
  * Snow at Christmas (the owner, 8 December 2026: "Maybe add some snow?"). While the Christmas runs are on
- * (`christmasOn`: 1 to 26 December by the player's own clock), where snow can lie at Christmas: north of
- * `SNOW_LAT` (Europe, New York, Chicago, Seoul, Tokyo; not Los Angeles, Rio or Sydney, where it is summer or it
- * never snows).
+ * (`christmasOn`: 1 to 26 December by the player's own clock) it snows everywhere on Earth: in Nuremberg, New York
+ * and Tokyo, and as much in Rio, Sydney, Dubai and Singapore, where it is summer then or never snows. That is the
+ * fun of it (the owner, 9 December 2026: "it's just snowing everywhere. No difference", and for a clip: "ever
+ * wanted to see snowfall in Rio?"). Until that evening snow lay north of 35° only (`SNOW_LAT` was 35); a snow line
+ * by longitude and height that left San Francisco, Lisbon, Seville and Rome without was built and taken out
+ * earlier the same day (it is in the history of the review's pull request, #108).
  *
  *  - Flakes fall over the picture (`Snowfall`). They are drawn on the screen, not in the town: from straight above
  *    every flake in view is one the camera sees, so a few hundred make a snowfall. Each is at a depth of its own
  *    between the camera and the ground, so the near ones are bigger and slide past faster as the car drives, as
  *    near things do, and all drift with a light wind. Seen from above, a flake sinking to the ground creeps
  *    towards the middle of the picture and lands.
- *  - Snow lies on what faces the sky (`SNOW_COVER`, `src/scene/snowCover.ts`): the roofs and the trees' crowns.
+ *  - Snow lies on what faces the sky (`SNOW_COVER`, `src/scene/snowCover.ts`): the roofs, the trees' crowns and
+ *    the sports grounds.
  *  - Fields, parks, lawns and woods are painted white (`SNOW_PALETTE`); the streets keep their colours.
  *
- * Not while a city is guessed ("Where am I?"): snow would tell it lies in the north (`snowState.hidden`).
- * `?try=snow` makes it snow on any day and anywhere, `?try=nosnow` never.
+ * Not while a city is guessed ("Where am I?"): hidden since the days it told a city lay in the north, and left so,
+ * as the Christmas runs and the trees at homes are (`snowState.hidden`).
+ * `?try=snow` makes it snow on any day, `?try=nosnow` never.
  */
 
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial } from 'three';
 import { christmasOn } from './christmas';
 
-/** snow lies at Christmas north of this latitude (°): Tokyo is at 35.7, Los Angeles at 34.1 */
-export const SNOW_LAT = 35;
+/**
+ * snow lies at Christmas from this latitude (°) north: from the South Pole, so everywhere. It was 35 until
+ * 9 December 2026 (Tokyo is at 35.7, Los Angeles at 34.1), which kept it from Los Angeles, Rio and Sydney
+ */
+export const SNOW_LAT = -90;
 
 /** set by the page: a city is being guessed, so no snow */
 export const snowState = { hidden: false };
@@ -33,7 +41,7 @@ function tries(): string[] {
   }
 }
 
-/** Whether snow lies at a place (its latitude) now: at Christmas in the north; `?try=snow`, `?try=nosnow`. */
+/** Whether snow lies at a place (its latitude) now: at Christmas, everywhere; `?try=snow`, `?try=nosnow`. */
 export function snowAt(lat: number, now: Date = new Date(), t: readonly string[] = tries()): boolean {
   if (t.includes('nosnow')) return false;
   if (t.includes('snow')) return true;
@@ -72,6 +80,7 @@ uniform float uSize;
 uniform float uPx;
 uniform float uBox;
 uniform float uFade;
+uniform float uRatio;
 attribute float aOwn;
 varying float vAlpha;
 
@@ -89,7 +98,9 @@ void main() {
   vec2 right = vec2(sin(uYaw), -cos(uYaw));
   vec2 s = vec2(dot(g, right), dot(g, up)) / f;
   gl_Position = vec4(s.x / uAspect, s.y, 0.0, 1.0);
-  gl_PointSize = clamp(uSize / f * uPx, 1.6, 18.0);
+  // from 1.6 to 18 of the page's pixels, as on a screen of one pixel to each (the test browser's): in the drawing's
+  // own pixels a screen of two to each showed the near flakes half as big, and the picture's pixels change in play
+  gl_PointSize = clamp(uSize / f * uPx, 1.6 * uRatio, 18.0 * uRatio);
   // in as it comes down from near the camera, out as it lands; the near ones see-through, as they are blurred
   vAlpha = uFade * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.88, 1.0, t)) * mix(0.5, 0.95, f);
 }`;
@@ -145,6 +156,7 @@ export class Snowfall {
         uPx: { value: 400 },
         uBox: { value: 2 },
         uFade: { value: 1 },
+        uRatio: { value: 1 },
       },
       transparent: true,
       depthTest: false,
@@ -158,9 +170,10 @@ export class Snowfall {
 
   /**
    * A frame: `on`, whether it snows; `shot`, the view; `fovY`, the camera's view from top to bottom (°); `aspect`,
-   * its width over its height; `pxHalf`, the pixels of half the picture's height.
+   * its width over its height; `pxHalf`, the pixels of half the picture's height; `ratio`, the picture's pixels to
+   * each of the page's (the renderer's pixel ratio, which the game lowers on a slow device).
    */
-  frame(dt: number, on: boolean, shot: SnowShot, fovY: number, aspect: number, pxHalf: number): void {
+  frame(dt: number, on: boolean, shot: SnowShot, fovY: number, aspect: number, pxHalf: number, ratio = 1): void {
     // from high up (arriving, 1,100 m) the flakes would be specks: they come in as the camera comes down
     const fade = snowFade(shot.h);
     this.points.visible = on && fade > 0;
@@ -186,6 +199,7 @@ export class Snowfall {
     u.uPx.value = pxHalf;
     u.uBox.value = box;
     u.uFade.value = fade;
+    u.uRatio.value = ratio;
   }
 }
 

@@ -16,6 +16,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Sha
 import type { AreaFeature } from '../geo/osm';
 import polygonClipping, { type MultiPolygon } from 'polygon-clipping';
 import type { Polygon, Ring } from '../geo/polygon';
+import { snowOn } from '../scene/snowCover';
 
 /** Smaller than this is no pitch worth drawing (m²): a single basketball hoop's patch. */
 const MIN_AREA_M2 = 120;
@@ -252,7 +253,11 @@ export function pitchMesh(pitches: Pitch[], ground: (x: number, y: number) => nu
   geo.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
   geo.computeVertexNormals();
   // under the streets and paths that cross a ground, over the painted ground
-  const mesh = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // at Christmas snow lies on a pitch as on the park round it, which is painted white (`snowCover.ts`): its turf
+  // and its lines just show through, as a roof's colour does. Before, the pitches stayed green in the snow
+  snowOn(mat, false);
+  const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }

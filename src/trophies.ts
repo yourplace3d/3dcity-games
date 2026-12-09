@@ -6,7 +6,9 @@
  * Their own look: a flat disc in the colour of their group with a plain sign on it, grey until earned.
  * Kept in the browser under `3da-trophies`, so saving online carries them along.
  *
- * 31 since 2 December 2026 ("Moved in fast", for the first flat's clock, `game/moveIn.ts`); 30 since 28 November 2026 (the owner, with all but one of the 18 earned: "We can now add some more of
+ * 32 since 8 December 2026: "Christmas", the first of a group of the seasons, each earned only in its season
+ * (the owner: "We should add a trophy the Christmas trophy. So there will be some seasonal ones"). 31 since 2
+ * December 2026 ("Moved in fast", for the first flat's clock, `game/moveIn.ts`); 30 since 28 November 2026 (the owner, with all but one of the 18 earned: "We can now add some more of
  * these maybe?"). The list is the usual one of consoles and phones, on purpose (the owner: "We should not
  * need to reinvent it too much"): a badge grey until earned, a count at the top, and for a trophy that
  * counts something how far along it is. "Not a dent" is for the garage's car delivery, where it is the
@@ -37,7 +39,8 @@ export type TrophyId =
   | 'car' | 'delivery' | 'run' | 'home' | 'movein' | 'bank'
   | 'homes5' | 'homes10' | 'building' | 'painted' | 'renovated' | 'towns2' | 'towns5' | 'rent1000' | 'party' | 'story'
   | 'lost' | 'clean' | 'rush' | 'care' | 'book' | 'found' | 'bus' | 'deliveries100' | 'deliveries500'
-  | 'places5' | 'places20' | 'far' | 'equator' | 'guessed' | 'sight';
+  | 'places5' | 'places20' | 'far' | 'equator' | 'guessed' | 'sight'
+  | 'xmas';
 
 export interface Trophy {
   id: TrophyId;
@@ -112,6 +115,16 @@ export const GROUPS: Group[] = [
       { id: 'equator', name: T.trophyText.equator[0], how: T.trophyText.equator[1], sign: '<circle cx="32" cy="32" r="17" fill="none" stroke="#16181c" stroke-width="4"/><ellipse cx="32" cy="32" rx="8" ry="17" fill="none" stroke="#16181c" stroke-width="2.5"/><path d="M13 29.5h38v5H13z"/>' },
       { id: 'guessed', name: T.trophyText.guessed[0], how: T.trophyText.guessed[1], sign: word('?', 38) },
       { id: 'sight', name: T.trophyText.sight[0], how: T.trophyText.sight[1], sign: '<path d="M8 32c7-10 15-15 24-15s17 5 24 15c-7 10-15 15-24 15S15 42 8 32z"/><circle cx="32" cy="32" r="9" fill="#f08a24"/><circle cx="32" cy="32" r="4"/>' },
+    ],
+  },
+  {
+    // the seasons (the owner, 8 December 2026: "We should add a trophy the Christmas trophy. So there will be
+    // some seasonal ones"): each earned only in its season, and kept from then on, as every trophy is
+    name: T.trophyGroups[4],
+    colour: '#e5484d',
+    trophies: [
+      // a fir with baubles: the Christmas run finished, Santa's sled brought home (`earnedIn`)
+      { id: 'xmas', name: T.trophyText.xmas[0], how: T.trophyText.xmas[1], sign: '<path d="M32 10l15 20h-7l11 15H13l11-15h-7z"/><path d="M28.5 45h7v9h-7z"/><circle cx="29" cy="25" r="2.4" fill="#e5484d"/><circle cx="37" cy="36" r="2.4" fill="#e5484d"/><circle cx="25" cy="39" r="2.4" fill="#e5484d"/><circle cx="34" cy="21" r="1.8" fill="#e5484d"/>' },
     ],
   },
 ];
@@ -247,6 +260,8 @@ export function earnedIn(e: GameEvent, fullRun: boolean, car: CarKind | null): T
     if (e.job === 'clean') out.push('book');
     if (car === 'bus') out.push('bus');
   }
+  // Christmas: Santa's sled is the run's last load, so its coming home is the Christmas run finished
+  if (e.kind === 'gift' && e.gift === 'sled') out.push('xmas');
   return out;
 }
 

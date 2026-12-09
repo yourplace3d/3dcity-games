@@ -29,7 +29,7 @@ import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
 import { DoorbellUi } from './doorbellUi';
 import { ChristmasUi } from './christmasUi';
-import { JINGLE_BELLS, O_TANNENBAUM } from './game/christmas';
+import { JINGLE_BELLS, O_TANNENBAUM, plainLegs } from './game/christmas';
 import { snowState } from './game/snow';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
@@ -105,7 +105,11 @@ let xmas: ChristmasUi | null = null;
 function startRun(sent: Course | null = null): void {
   if (!game) return;
   const laid = !sent && !secret ? xmas?.course() ?? null : null;
-  game.newRun(sent ?? laid?.course ?? null, laid ? { where: laid.where } : null);
+  // a friend's Christmas run is one at Christmas only: out of season its legs are plain deliveries from the same
+  // places, as a page from before reads them. Until 9 December 2026 it was a Christmas run on any day: a tree on the
+  // car, the sleigh and the Christmas trophy in March
+  const run = sent && !xmas?.season() ? { ...sent, legs: plainLegs(sent.legs) } : sent;
+  game.newRun(run ?? laid?.course ?? null, laid ? { where: laid.where } : null);
 }
 
 /** What a new run is, said as it begins. */
@@ -117,6 +121,11 @@ function runToast(): string {
 let xmasStarted = false;
 /** the run a Christmas wish from a link began, until it ends: counted when it is finished */
 let wishRun: Game['run'] | null = null;
+/**
+ * the Christmas wish of the link could not begin its run, for as long as its place is played: opened out of season
+ * ('over'), or at Christmas where no run can be laid out to a home ('nowhere'). Its greeting is shown all the same
+ */
+let wishLate: 'over' | 'nowhere' | null = null;
 
 /** The Christmas run from here, if it can be laid out (`christmasUi.ts`): true when it began. `home`: a wish's address. */
 function startXmas(o: { home?: LngLat } = {}): boolean {
@@ -386,8 +395,6 @@ function setScreen(screen: 'start' | 'play'): void {
 async function go(at: LngLat, name?: string, sent: Challenge | null = null, here = false): Promise<void> {
   if (busy) return;
   busy = true;
-  // a city to guess is painted with no snow on its ground (`snow.ts`)
-  snowState.hidden = !!secret;
   // a friend's party from the link is for its own place only: going anywhere else drops it, and the link
   if (linkParty && (Math.abs(at.lat - linkParty.home.lat) > 1e-6 || Math.abs(at.lon - linkParty.home.lon) > 1e-6)) {
     linkParty = null;
@@ -401,7 +408,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   }
   if (linkInvite) linkInvite.at = at;
   inviteShown = linkInvite?.inv ?? null;
+  wishLate = null;
   if (!dropping) endGuess();
+  // a city to guess is painted with no snow on its ground (`snow.ts`); one played after a round left unguessed is
+  // not (set before the round was ended, it painted Nuremberg green after an unguessed Berlin)
+  snowState.hidden = !!secret;
   playingAt(at);
   status.className = 'status';
   status.textContent = '';
@@ -644,6 +655,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
     const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    if (wish && !xmasNow) {
+      // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
+      // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
+      // said a tree was on the car beside them, kept the story quiet all visit and stayed in the address for a reload
+      linkInvite = null;
+      wishLate = xmas?.season() ? 'nowhere' : 'over';
+    }
     if (xmasNow) {
       xmasStarted = true;
       // a wish is played once: a reload is the game as usual
@@ -715,7 +733,13 @@ function arrive(): void {
     : partyShown
     ? arriveLine(partyShown)
     : inviteShown
-    ? inviteShown.kind === 'party' ? T.partyInviteArrive(inviteShown.from) : inviteShown.kind === 'xmas' ? T.xmasInviteArrive(inviteShown.name, inviteShown.from) : T.inviteArrive(inviteShown.name)
+    ? inviteShown.kind === 'party'
+      ? T.partyInviteArrive(inviteShown.from)
+      : inviteShown.kind === 'xmas'
+        ? wishLate
+          ? T.xmasInviteLate(inviteShown.name, inviteShown.from, wishLate === 'over')
+          : T.xmasInviteArrive(inviteShown.name, inviteShown.from)
+        : T.inviteArrive(inviteShown.name)
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
@@ -2233,7 +2257,8 @@ $('btn-estate').addEventListener('click', () => {
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || !!inviteShown) && !!game?.party);
+  // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
@@ -2479,14 +2504,20 @@ if (sentInvite) linkInvite = { inv: sentInvite };
 // the card that makes a birthday invitation, for whoever asks for it with `?wish=birthday` (a birthday wish) or `?invite=party` (`?invite=birthday` and `?einladen` too)
 const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
 if (makerKind)
-  openMaker(makerKind, () => {
-    const q = new URLSearchParams(location.search);
-    q.delete('einladen');
-    q.delete('invite');
-    q.delete('wish');
-    const text = q.toString().replace(/=(?=&|$)/g, '');
-    history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
-  });
+  openMaker(
+    makerKind,
+    () => {
+      const q = new URLSearchParams(location.search);
+      q.delete('einladen');
+      q.delete('invite');
+      q.delete('wish');
+      const text = q.toString().replace(/=(?=&|$)/g, '');
+      history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+    },
+    // a Christmas wish (`?wish=christmas`) with no address starts where the player is once the link is made: the
+    // card comes up before the place in the address has loaded (it said "Write the address first" on 8 December)
+    makerKind === 'xmas' ? { here: () => (game?.world ? game.world.proj.toLngLat(...game.pos()) : undefined), from: lastName() } : {},
+  );
 const sentGuess = BAKED || sentRun || sentParty || sentInvite ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
 if (sentGuess) countOpened(sentGuess.round.at);
 if (sentRun) void go(sentRun.course.start, sentRun.place || undefined, sentRun);

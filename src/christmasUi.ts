@@ -6,7 +6,7 @@
 
 import type { LngLat } from './geo/projection';
 import { RUN_BANDS, type Course, type Game, type GameEvent } from './game/game';
-import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS, loadXmas, MAX_WAY, MIN_WAY, planGifts, standing, storeXmas, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
+import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS, loadXmas, MAX_WAY, MIN_WAY, planGifts, standing, storeXmas, treeKept, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
 import type { PathState } from './game/roads';
 import { dayOf, doorPoint, type Lot } from './game/homes';
 import { ringAlong } from './game/services';
@@ -110,7 +110,10 @@ export class ChristmasUi {
     if (game.car) return;
     const n = w.roads.nearest(home.x, home.y, DOOR_FAR, 'traffic');
     if (!n) return;
-    const [rx, ry] = w.roads.point(n.line, n.s);
+    // the way as the run will have it (`layOut`): from where the car stands, at the kerb (`Game.moveStart`), to where
+    // the home's ring stands, moved along the street to room for it. Measured from the street's middle and the spot
+    // nearest the home, a way picked near the most came out longer (1,109 m in tools/christmas-test.mjs)
+    const [rx, ry] = w.roads.point(n.line, ringAlong(w.roads, (x, y, r) => w.free(x, y, r), n.line, n.s) ?? n.s);
     const f = w.roads.field(rx, ry);
     if (!f) return;
     const inside = w.half - 120;
@@ -118,7 +121,7 @@ export class ChristmasUi {
     for (let i = 0; i < 16; i++) {
       const at = w.roads.randomPlace('traffic', rx, ry, FAMILY_NEAR, FAMILY_FAR);
       if (!at) continue;
-      const [x, y] = w.roads.point(at.line, at.s);
+      const [x, y] = w.roads.lanePoint(at, w.roads.lines[at.line].w / 2 + 1);
       if (Math.abs(x) > inside || Math.abs(y) > inside) continue;
       const way = w.roads.route(f, x, y)?.metres;
       if (way === undefined || way < MIN_WAY || way > FAMILY_WAY_MAX) continue;
@@ -154,9 +157,9 @@ export class ChristmasUi {
     return { drop, tree: w.proj.toLngLat(tx, ty), legs };
   }
 
-  /** The tree brought home: it stands there, lit, until 6 January. */
+  /** The tree brought home: it stands there, lit, until 6 January (one brought after that is not kept). */
   private heard(e: GameEvent): void {
-    if (e.kind !== 'gift' || e.gift !== 'tree') return;
+    if (e.kind !== 'gift' || e.gift !== 'tree' || !treeKept(new Date(), this.host.tries)) return;
     const at = this.treeAt(e.at);
     this.store = withTree(this.store, { lat: at.lat, lon: at.lon, until: treeUntil(new Date()) });
     storeXmas(this.store);

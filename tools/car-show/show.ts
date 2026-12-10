@@ -1,7 +1,7 @@
 // A showroom of every car the game draws, under the game's own light (`game.ts`): for pictures of the cars
 // (`tools/car-shots.mjs`). `?view=` tiles (each car from the front, leaning down, one to a tile), top (the cars
 // parked in two rows, from straight above like the game's camera; `&h=` its height, 50 by default), long (the bus,
-// the tram and the train from above), mix (four cities, 20 cars each drawn from the city's row of the table in
+// the tram and the train from above; `&from=low` the tiles from about a person's eyes, `back` and `side` likewise from behind and from the side), mix (four cities, 20 cars each drawn from the city's row of the table in
 // `carRegions.ts`, as the game draws its saloons and vans). `?try=boxcars` shows the cars of boxes, as before.
 import { Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { carMixAt, trafficLook } from '../../src/game/carRegions';
@@ -124,7 +124,9 @@ const CITIES: [string, number, number][] = [
 ];
 const NAMES: Record<string, string> = { '': 'saloon', hatch: 'hatchback', estate: 'estate', suv: 'SUV', pickup: 'pickup', kei: 'kei', scooter: 'scooter', taxi: 'taxi', taxi2: 'taxi', cab: 'cab', boxvan: 'box van', ambulance: 'ambulance', fire: 'fire engine' };
 
-const all = q.get('set') === 'new' ? NEW : [...TRAFFIC, ...SPECIAL, ...LONG];
+const every = q.get('set') === 'new' ? NEW : [...TRAFFIC, ...SPECIAL, ...LONG];
+// `&pick=0,3`: only these of the list, bigger
+const all = q.get('pick') ? q.get('pick')!.split(',').map((i) => every[Number(i)]) : every;
 if (view === 'mix') {
   const tw = Math.floor(W / 2);
   const th = Math.floor(H / 2);
@@ -158,7 +160,7 @@ if (view === 'mix') {
     label(`${name}: ${[...count].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(' · ')}`, (i % 2) * tw + 8, Math.floor(i / 2) * th + 8);
   });
 } else if (view === 'tiles') {
-  const cols = 4;
+  const cols = all.length <= 4 ? 2 : 4;
   const rows = Math.ceil(all.length / cols);
   const tw = Math.floor(W / cols);
   const th = Math.floor(H / rows);
@@ -169,8 +171,17 @@ if (view === 'mix') {
     const cam = new PerspectiveCamera(30, tw / th, 0.5, 500);
     // from in front and to the left, leaning down, as far as the car's length asks
     const d = len * 1.02 + 2.6;
-    cam.position.set(x + d * 0.62, d * 0.55, d * 0.72);
-    cam.lookAt(new Vector3(x, len > 8 ? 1.2 : 0.75, 0));
+    const from = q.get('from');
+    if (from === 'low' || from === 'back' || from === 'side') {
+      // as cars are shown: from in front and to the side (or from behind, or the side), from about a person's eyes
+      // the car's nose points 0.6 rad round from +x (its yaw); the camera so many degrees on round from there
+      const a = 0.6 + ((from === 'low' ? 40 : from === 'side' ? 90 : 140) * Math.PI) / 180;
+      cam.position.set(x + d * 0.97 * Math.cos(a), 1.5 + len * 0.05, d * 0.97 * Math.sin(a));
+      cam.lookAt(new Vector3(x, len > 8 ? 1.4 : 0.62, 0));
+    } else {
+      cam.position.set(x + d * 0.62, d * 0.55, d * 0.72);
+      cam.lookAt(new Vector3(x, len > 8 ? 1.2 : 0.75, 0));
+    }
     lightOn(x, 0, Math.max(8, len * 0.75));
     render(cam, (i % cols) * tw, Math.floor(i / cols) * th, tw, th);
     label(e.name, (i % cols) * tw + 8, Math.floor(i / cols) * th + 8);

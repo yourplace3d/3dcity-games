@@ -31,7 +31,19 @@ exaples"), so the cars are done to 2c and the roofs are half done.
   edges, as the roof table does. Parked cars are drawn from the same table, without scooters, ambulances or fire
   engines. A car kept in the garage keeps its body (`look` in the save; an unknown or wrong one is dropped).
   The start car and the cars given for jobs stay plain saloons.
-- **The owner should read the table before it ships** (the handoff asks for it): `CAR_HABITS` in
+- **Closer to real cars** (the owner, after 2c: "make them more car model like in general", not turning
+  wheels): the ends round off in plan view, as a car's corners do, and the sides tuck in towards the sill;
+  every body has a face (headlamps and tail lamps that wrap over the edge, a grille, number plates, bumpers in
+  the paint), door lines, a black surround round the windows with black pillars, light rims on the wheels,
+  tyres flush with the body in tighter arches, smaller mirrors, a more raked windscreen and a lower nose on the
+  saloon, rounder shoulders (`BEV`), and bumpers, a grille and plates on the lorries. Same measures, same
+  `?try=boxcars`. Triangles: 870 to 910 for the everyday cars, 1,352 for the fire engine (the caps are as
+  before). `hull()` gives `Across`, how far out the body's side is at a point, so what sits on the side
+  (lamps, door lines) follows the rounded ends; `prism()` takes cut lines so its long sides can bend there.
+  Pictures: `docs/cars-closer-front.jpg` and `docs/cars-closer-back.jpg` (before and now, side by side),
+  `docs/cars-closer-all.jpg` (every new kind now).
+- **The table, for the owner to read before it ships** (the handoff asks for it; on 10 December the owner said
+  it "works as is for now"): `CAR_HABITS` in
   `src/game/carRegions.ts`, one row a region with its reason. Pictures: `docs/cars-new-kinds.jpg` (every new
   kind), `docs/cars-new-kinds-above.jpg` (from above, near the game's height), `docs/cars-mix-table.jpg`
   (20 cars drawn from the table in Tokyo, New York, London and Berlin, counted), `docs/cars-mix-streets.jpg`
@@ -41,12 +53,12 @@ exaples"), so the cars are done to 2c and the roofs are half done.
   anything longer than 7 m, its size true to its measures), `tests/carRegions.test.ts` (every row adds up, blends
   are stable, the four cities get their own mix and taxi, the garage keeps a body), and `tests/carLooks.ts`, a
   helper for tests that read a car's paint and shape from its one mesh (`specials`, `garage`).
-- **Tools:** `tools/car-show/` is a showroom page (`?view=tiles|top|long|mix`, `&set=new`); `tools/car-shots.mjs`
-  takes its pictures; `tools/car-street.mjs` takes them in the game and prints the draw calls (`MIX=1` for a
+- **Tools:** `tools/car-show/` is a showroom page (`?view=tiles|top|long|mix`, `&set=new`, `&from=low|side|back`
+  for the tiles, `&pick=0,1,3` for some of them); `tools/car-shots.mjs` takes its pictures (a view of your own as
+  `name:query`); `tools/car-street.mjs` takes them in the game and prints the draw calls (`MIX=1` for a
   city's own mix).
-- **For the owner, not done:** 2d (wheels that turn, a body that leans) only if the owner says yes; a free CC0
-  low-poly car kit only if the owner asks. Cars still take no snow, as before (their colour matters for find
-  jobs).
+- **Not done, by the owner's word (10 December):** 2d (wheels that turn, a body that leans) is not wanted for
+  now, and no CC0 car kit. Cars still take no snow, as before (their colour matters for find jobs).
 
 **Roofs (Milestone 1), work in progress** (commit 71fb5a7): `src/geo/roof.ts` builds pitched roofs (gabled,
 hipped, pyramid and more) on the houses, `src/game/roofShapes.ts` decides which houses get which shape, and

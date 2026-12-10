@@ -40,14 +40,25 @@ export function surf(hex: string, shine = 0.35, glow = 0): Surf {
   return s;
 }
 
-export const GLASS = surf('#3a4656', 1);
+export const GLASS = surf('#56697f', 1);
 const DARK = surf('#141518', 0);
 const TRIM = surf('#2a2d32', 0.2);
 const TYRE = surf('#17181a', 0);
-const HUB = surf('#a3a9b1', 0.6);
+const HUB = surf('#c3c8ce', 0.6);
+const NUT = surf('#6f757d', 0.5);
 const HEAD = surf('#fff6c8', 0.5, 1);
 const TAIL = surf('#c01818', 0.5, 1);
 const CHROME = surf('#d9dde2', 0.8);
+const GRILLE = surf('#1b1d21', 0.3);
+const PLATE = surf('#ecebe4', 0.3);
+const PILLAR = surf('#16181b', 0.6);
+/** How much the top edges of an everyday body are cut off, so its shoulders round over (m). */
+const BEV = 0.12;
+
+/** A surface `k` times as bright: a line between panels of the paint. */
+function shade(s: Surf, k: number): Surf {
+  return { r: s.r * k, g: s.g * k, b: s.b * k, glow: 0, shine: s.shine };
+}
 
 /** The triangles of a car, as they are made. Each three corners face out when read counter-clockwise. */
 export class Body {
@@ -122,24 +133,60 @@ export function inset(p: XY[], d: number): XY[] {
   });
 }
 
+/** How far out a body's side is (m from its middle) at a point (`x` along, `y` up) of it: see `hull`. */
+export type Across = (x: number, y: number) => number;
+
 /**
  * A side outline pushed out across the car: `hw` is its half-width at each corner of the outline (one number for
- * all), around `zc`; `edges` the surface of each edge's face, from its corner to the next (one for all); `side` the
- * two flat sides. With `bevel`, every edge round the sides is cut off by that much.
+ * all, or a number for each point of the side), around `zc`; `edges` the surface of each edge's face, from its corner
+ * to the next (one for all); `side` the two flat sides. With `bevel`, every edge round the sides is cut off by that
+ * much. `cuts` (along the car) split the sides where their width changes its slope, so each piece stays flat.
  */
-export function prism(body: Body, pts: XY[], edges: Surf | Surf[], side: Surf, hw: number | number[], bevel = 0, zc = 0): void {
-  const n = pts.length;
+export function prism(body: Body, pts: XY[], edges: Surf | Surf[], side: Surf, hw: number | number[] | Across, bevel = 0, zc = 0, cuts: number[] = []): void {
   let p = pts;
   let e = Array.isArray(edges) ? edges : pts.map(() => edges);
-  let h = Array.isArray(hw) ? hw : pts.map(() => hw);
+  let given = typeof hw === 'function' ? null : Array.isArray(hw) ? hw : pts.map(() => hw);
   if (area2(p) < 0) {
     // drawn clockwise: turned round, each edge keeping its face
+    const m = p.length;
     const old = e;
     p = [...p].reverse();
-    h = [...h].reverse();
-    e = p.map((_, j) => old[(2 * n - 2 - j) % n]);
+    if (given) given = [...given].reverse();
+    e = p.map((_, j) => old[(2 * m - 2 - j) % m]);
   }
+  // a corner more wherever the outline crosses a cut; the two of each cut are where the sides are split
+  const chords: number[][] = cuts.map(() => []);
+  if (cuts.length) {
+    const P: XY[] = [];
+    const E: Surf[] = [];
+    const H: number[] = [];
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i];
+      const b = p[(i + 1) % p.length];
+      cuts.forEach((X, k) => Math.abs(a[0] - X) < 1e-9 && chords[k].push(P.length));
+      P.push(a);
+      E.push(e[i]);
+      if (given) H.push(given[i]);
+      if (a[0] === b[0]) continue;
+      const hits = cuts
+        .map((X, k): [number, number] => [k, (X - a[0]) / (b[0] - a[0])])
+        .filter(([, t]) => t > 1e-9 && t < 1 - 1e-9)
+        .sort((u, v) => u[1] - v[1]);
+      for (const [k, t] of hits) {
+        chords[k].push(P.length);
+        P.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        E.push(e[i]);
+        if (given) H.push(given[i] + t * (given[(i + 1) % p.length] - given[i]));
+      }
+    }
+    p = P;
+    e = E;
+    if (given) given = H;
+  }
+  const n = p.length;
   const q = bevel > 0 ? inset(p, bevel) : p;
+  // a width that is a function is read where the flat side's corners are
+  const h = given ?? q.map(([x, y]) => (hw as Across)(x, y));
   const P = (i: number, s: number): V3 => [p[i][0], p[i][1], zc + s * (h[i] - bevel)];
   const Q = (i: number, s: number): V3 => [q[i][0], q[i][1], zc + s * h[i]];
   for (let i = 0; i < n; i++) {
@@ -150,15 +197,47 @@ export function prism(body: Body, pts: XY[], edges: Surf | Surf[], side: Surf, h
       body.quad(P(i, -1), Q(i, -1), Q(j, -1), P(j, -1), e[i]);
     }
   }
-  const t = earcut(q.flat());
-  for (let k = 0; k < t.length; k += 3) {
-    const a = t[k];
-    let b = t[k + 1];
-    let c = t[k + 2];
-    if ((q[b][0] - q[a][0]) * (q[c][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c][0] - q[a][0]) < 0) [b, c] = [c, b];
-    body.tri(Q(a, 1), Q(b, 1), Q(c, 1), side);
-    body.tri(Q(a, -1), Q(c, -1), Q(b, -1), side);
+  // the flat sides, a piece between each two cuts
+  const rings: number[][] = [Array.from({ length: n }, (_, i) => i)];
+  for (const [u, v] of chords.filter((c) => c.length === 2)) {
+    const at = rings.findIndex((r) => r.includes(u) && r.includes(v));
+    if (at < 0) continue;
+    const r = rings[at];
+    const i0 = r.indexOf(u);
+    const round = [...r.slice(i0), ...r.slice(0, i0)];
+    const j = round.indexOf(v);
+    const two = [round.slice(0, j + 1), [...round.slice(j), round[0]]];
+    // only where both pieces are plain outlines: else the side stays whole, a little less flat
+    if (two.every((w) => simple(w.map((i) => q[i])))) rings.splice(at, 1, ...two);
   }
+  for (const r of rings) {
+    const t = earcut(r.flatMap((i) => q[i]));
+    for (let k = 0; k < t.length; k += 3) {
+      const a = r[t[k]];
+      let b = r[t[k + 1]];
+      let c = r[t[k + 2]];
+      if ((q[b][0] - q[a][0]) * (q[c][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c][0] - q[a][0]) < 0) [b, c] = [c, b];
+      body.tri(Q(a, 1), Q(b, 1), Q(c, 1), side);
+      body.tri(Q(a, -1), Q(c, -1), Q(b, -1), side);
+    }
+  }
+}
+
+/** Whether an outline is plain: no two of its edges cross. */
+function simple(p: XY[]): boolean {
+  const n = p.length;
+  const side = (a: XY, b: XY, c: XY): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < n; i++) {
+    const a = p[i];
+    const b = p[(i + 1) % n];
+    for (let j = i + 2; j < n; j++) {
+      if ((j + 1) % n === i) continue;
+      const c = p[j];
+      const d = p[(j + 1) % n];
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return false;
+    }
+  }
+  return area2(p) > 0;
 }
 
 /** A box, from `x0` to `x1` along the car, `y0` to `y1` up and `z0` to `z1` across. */
@@ -197,7 +276,8 @@ function stripe(body: Body, top: XY[], z0: number, z1: number, s: Surf): void {
 export function wheel(body: Body, x: number, y: number, r: number, zIn: number, zOut: number, n = 12): void {
   const ring = (rr: number): XY[] => Array.from({ length: n }, (_, k): XY => [x + rr * Math.cos(((k + 0.5) * 2 * Math.PI) / n), y + rr * Math.sin(((k + 0.5) * 2 * Math.PI) / n)]);
   const o = ring(r);
-  const h = ring(r * 0.58);
+  const h = ring(r * 0.64);
+  const m = ring(r * 0.3);
   const hi = Math.max(zIn, zOut);
   const lo = Math.min(zIn, zOut);
   const at = (v: XY, z: number): V3 => [v[0], v[1], z];
@@ -210,12 +290,15 @@ export function wheel(body: Body, x: number, y: number, r: number, zIn: number, 
     for (let k = 0; k < n; k++) {
       const j = (k + 1) % n;
       if (hub) {
+        // the tyre's wall, the rim, and the dark middle of the wheel
         if (up) {
           body.quad(at(o[k], z), at(o[j], z), at(h[j], z), at(h[k], z), TYRE);
-          body.tri(c, at(h[k], z), at(h[j], z), HUB);
+          body.quad(at(h[k], z), at(h[j], z), at(m[j], z), at(m[k], z), HUB);
+          body.tri(c, at(m[k], z), at(m[j], z), NUT);
         } else {
           body.quad(at(o[k], z), at(h[k], z), at(h[j], z), at(o[j], z), TYRE);
-          body.tri(c, at(h[j], z), at(h[k], z), HUB);
+          body.quad(at(h[k], z), at(m[k], z), at(m[j], z), at(h[j], z), HUB);
+          body.tri(c, at(m[j], z), at(m[k], z), NUT);
         }
       } else if (up) body.tri(c, at(o[k], z), at(o[j], z), TYRE);
       else body.tri(c, at(o[j], z), at(o[k], z), TYRE);
@@ -226,7 +309,7 @@ export function wheel(body: Body, x: number, y: number, r: number, zIn: number, 
 }
 
 /** The four (or more) wheels of a car `wid` wide, at `xs` along it, their outer faces `inset` in from its sides. */
-function wheels(body: Body, xs: number[], r: number, wid: number, tread = 0.22, inset = 0.04, n = 12): void {
+function wheels(body: Body, xs: number[], r: number, wid: number, tread = 0.22, inset = 0.025, n = 12): void {
   const z = wid / 2 - inset;
   for (const x of xs) {
     wheel(body, x, r, r, z - tread, z, n);
@@ -289,8 +372,12 @@ export interface Measures {
   body: number;
 }
 
-/** The lower body, nose to tail, with an arch over each wheel. */
-function hull(body: Body, L: number, wid: number, s: Shape, paint: Surf, bevel = 0.09, hw = wid / 2): void {
+/**
+ * The lower body, nose to tail, with an arch over each wheel. Seen from above its ends round off (`ends`: how far
+ * in the nose and the tail come at the corners, m), and its sides tuck in a little towards the sill (`under`), as a
+ * car's do. Gives how far out its sides are, for what is put on them.
+ */
+function hull(body: Body, L: number, wid: number, s: Shape, paint: Surf, bevel = 0.09, hw = wid / 2, ends: [number, number] = [0.22, 0.17], under = 0.035): Across {
   const h = L / 2;
   const c = s.clear;
   // over each wheel the arch leaves the body above it at least its cut-off edges and a little more
@@ -308,11 +395,11 @@ function hull(body: Body, L: number, wid: number, s: Shape, paint: Surf, bevel =
     }
     return top[top.length - 1][1];
   };
-  const gap = (x: number): number => Math.max(0.01, Math.min(0.05, topAt(x) - 2 * bevel - 0.04 - 2 * s.r));
+  const gap = (x: number): number => Math.max(0.01, Math.min(0.035, topAt(x) - 2 * bevel - 0.04 - 2 * s.r));
   const p = new Path().to(-h + 0.14, c, DARK);
   p.arch(-h + s.rear, s.r, c, gap(-h + s.rear)).arch(h - s.front, s.r, c, gap(h - s.front));
   p.to(h - 0.14, c, TRIM)
-    .to(h, c + 0.16, TRIM)
+    .to(h, c + 0.16, paint)
     .to(h, c + 0.3, paint)
     .to(h, s.nose - 0.12, paint)
     .to(h - 0.12, s.nose, paint)
@@ -320,9 +407,18 @@ function hull(body: Body, L: number, wid: number, s: Shape, paint: Surf, bevel =
     .to(-h + s.boot, s.belt, paint)
     .to(-h + 0.12, s.tail, paint)
     .to(-h, s.tail - 0.12, paint)
-    .to(-h, c + 0.3, TRIM)
+    .to(-h, c + 0.3, paint)
     .to(-h, c + 0.16, TRIM);
-  prism(body, p.pts, p.edges, paint, hw, bevel);
+  // the rounding begins a little in front of the arch in front and behind the one behind: not close to a corner of
+  // the outline, where the cut-off edges would fold over the new one
+  const xf = p.pts[16][0] + Math.min(0.2, (h - 0.14 - p.pts[16][0]) / 2);
+  const xr = p.pts[1][0] - Math.min(0.2, (p.pts[1][0] + h - 0.14) / 2);
+  const rise = Math.max(0.1, s.belt - c);
+  const across: Across = (x, y) =>
+    hw - under * (1 - (y - c) / rise) - (x > xf ? ends[0] * Math.min(1, (x - xf) / (h - xf)) : x < xr ? ends[1] * Math.min(1, (xr - x) / (xr + h)) : 0);
+  const cuts = [...(ends[0] > 0 ? [xf] : []), ...(ends[1] > 0 ? [xr] : [])];
+  prism(body, p.pts, p.edges, paint, across, bevel, 0, cuts);
+  return across;
 }
 
 /** The cab's outline, foot of the rear window to foot of the windscreen and over the roof. */
@@ -341,7 +437,7 @@ function cabOutline(L: number, s: Shape): XY[] {
  * The cab: glass in front and behind, the roof in `roofPaint`, and its sides in the paint with the side windows
  * set in them, the pillars between. It leans in from the waist to the roof (`tuck`).
  */
-function cab(body: Body, L: number, wid: number, s: Shape, paint: Surf, roofPaint = paint, bevel = 0.06): void {
+function cab(body: Body, L: number, wid: number, s: Shape, paint: Surf, roofPaint = paint, bevel = 0.06): number[] {
   const out = cabOutline(L, s);
   const n = out.length;
   const edges = out.map((_, i): Surf => (i === 0 ? DARK : i === 1 ? GLASS : i === n - 1 ? GLASS : roofPaint));
@@ -355,12 +451,19 @@ function cab(body: Body, L: number, wid: number, s: Shape, paint: Surf, roofPain
   const x0 = Math.min(...win.map((v) => v[0]));
   const x1 = Math.max(...win.map((v) => v[0]));
   const faceAt = (y: number): number => hwB + ((hwR - hwB) * (y - y0 - bevel)) / Math.max(0.01, s.roof - y0 - 2 * bevel) + 0.007;
+  // a black surround round the side windows, as most cars have, the pillars between them part of it
+  const frame = inset(out, bevel + 0.012);
+  prism(body, frame, PILLAR, PILLAR, frame.map(([, y]) => faceAt(y) - 0.003));
+  const at: number[] = [x0];
   for (let k = 0; k <= s.pillars; k++) {
     const a = x0 + ((x1 - x0) * k) / (s.pillars + 1) + (k ? 0.045 : 0);
     const b = x0 + ((x1 - x0) * (k + 1)) / (s.pillars + 1) - (k < s.pillars ? 0.045 : 0);
     const pane = clipX(win, a, b);
     if (pane.length >= 3 && Math.abs(area2(pane)) > 0.01) prism(body, pane, GLASS, GLASS, pane.map(([, y]) => faceAt(y)));
+    if (k < s.pillars) at.push(b + 0.045);
   }
+  at.push(x1);
+  return at;
 }
 
 /** The part of a convex outline between `a` and `b` along the car. */
@@ -383,22 +486,90 @@ function clipX(p: XY[], a: number, b: number): XY[] {
   return cut(cut(p, a, false), b, true);
 }
 
-/** Head and tail lamps at the four corners, standing a little above the nose and the tail, so they show from above. */
-function lamps(body: Body, L: number, wid: number, s: Shape, low = false): void {
+/**
+ * The front and the back of a car with a `hull`: the lamps lie over the corner where the face turns into the bonnet
+ * (and the boot), so they show from in front and from above; the grille between the head lamps; a plate at each end.
+ */
+function faces(body: Body, L: number, s: Shape, across: Across, bevel: number, plate = 0.2): void {
   const h = L / 2;
-  const z0 = wid / 2 - 0.5;
-  const z1 = wid / 2 - 0.13;
-  const yh = low ? s.clear + 0.42 : s.nose + 0.01;
-  const yt = low ? s.clear + 0.42 : s.tail + 0.01;
-  pair(body, h - 0.16, h + 0.012, yh - 0.18, yh, z0, z1, HEAD);
-  pair(body, -h - 0.012, -h + 0.16, yt - 0.18, yt, z0, z1, TAIL);
+  const c = s.clear;
+  const e = 0.012;
+  // a lamp: a strip up the face and over the lower part of the cut-off edge, as a thin skin; `dir` 1 in front
+  const lamp = (dir: number, top: number, zIn: number, zOut: number, surface: Surf): void => {
+    const x = dir * h;
+    const out: XY[] = [
+      [x + dir * e, top - 0.15],
+      [x + dir * e, top - 0.12 + e * 0.41],
+      [x - dir * (0.065 - e * 0.41), top - 0.055 + e],
+      [x - dir * 0.1, top - 0.055 + e],
+      [x - dir * 0.1, top - 0.15],
+    ];
+    prism(body, out, surface, surface, (zOut - zIn) / 2, 0, (zIn + zOut) / 2);
+    prism(body, out, surface, surface, (zOut - zIn) / 2, 0, -(zIn + zOut) / 2);
+  };
+  // where an end's flat face stops and its cut-off corner begins
+  const zF = across(h - bevel, s.nose - 0.14) - bevel - 0.012;
+  const zR = across(-h + bevel, s.tail - 0.14) - bevel - 0.012;
+  lamp(1, s.nose, zF - 0.38, zF, HEAD);
+  lamp(-1, s.tail, zR - 0.42, zR, TAIL);
+  // the grille between the head lamps, up the face and a little over the edge
+  const g0 = Math.max(c + 0.36, s.nose - 0.3);
+  const zg = zF - 0.4;
+  prism(
+    body,
+    [
+      [h + e, g0],
+      [h + e, s.nose - 0.12 + e * 0.41],
+      [h - 0.05, s.nose - 0.07 + e],
+      [h - 0.05, g0],
+    ],
+    GRILLE,
+    GRILLE,
+    zg,
+  );
+  box(body, h - 0.04, h + 0.016, c + plate, c + plate + 0.11, -0.26, 0.26, PLATE);
+  box(body, -h - 0.016, -h + 0.04, c + 0.36, c + 0.47, -0.26, 0.26, PLATE);
+}
+
+/**
+ * The lines of the doors on the sides: in front of the first door, behind the last, and between them where the cab
+ * has a pillar (`at`, from `cab`: its windows' back, its pillars, its windows' front).
+ */
+function doors(body: Body, L: number, s: Shape, across: Across, bevel: number, paint: Surf, at: number[]): void {
+  const h = L / 2;
+  const line = shade(paint, 0.42);
+  const y0 = s.clear + bevel + 0.02;
+  const y1 = s.belt - bevel - 0.005;
+  const front = Math.min(h - s.bonnet - 0.03, h - s.front - s.r - 0.12);
+  const rear = -h + s.rear + s.r + 0.12;
+  const posts = at.slice(1, -1);
+  const xs = [front];
+  if (posts.length) xs.push(posts[posts.length - 1]);
+  // the last door ends at the pillar behind it, or before the rear wheel
+  xs.push(Math.max(posts.length > 1 ? posts[posts.length - 2] : at[0] + (posts.length ? 0.05 : 0.25), rear));
+  for (const [i, x] of xs.entries()) {
+    // a door narrower than a quarter metre is none
+    if (xs.slice(0, i).some((v) => Math.abs(v - x) < 0.25)) continue;
+    prism(
+      body,
+      [
+        [x - 0.011, y0],
+        [x + 0.011, y0],
+        [x + 0.011, y1],
+        [x - 0.011, y1],
+      ],
+      line,
+      line,
+      (px, py) => across(px, py) + 0.004,
+    );
+  }
 }
 
 /** The mirrors, at the windscreen's foot, standing out from the sides. */
 function mirrors(body: Body, L: number, wid: number, s: Shape, paint: Surf): void {
   const x = L / 2 - s.bonnet;
   const z = (wid / 2) * s.tuck[0];
-  pair(body, x - 0.22, x - 0.06, s.belt + 0.04, s.belt + 0.17, z - 0.05, wid / 2 + 0.13, paint);
+  pair(body, x - 0.2, x - 0.07, s.belt + 0.05, s.belt + 0.16, z - 0.05, wid / 2 + 0.1, paint);
 }
 
 /** What `carBody` gives: the shape to draw, and where on it things go. */
@@ -431,13 +602,13 @@ function saloon(m: Measures, long = false): Shape {
   return {
     clear,
     belt,
-    nose: belt - 0.15,
+    nose: belt - 0.19,
     tail: belt - 0.04,
     roof: belt + 0.46,
     bonnet: long ? 1.15 : 0.26 * m.len,
-    screen: 0.58,
+    screen: 0.72,
     boot: long ? 0.95 : 0.2 * m.len,
-    back: 0.45,
+    back: 0.56,
     r: 0.31,
     front: 0.84,
     rear: 0.88,
@@ -482,10 +653,10 @@ function everyday(look: TrafficLook, m: Measures): Shape {
   switch (look) {
     case 'hatch':
       // short: the rear window falls steeply to a tail with no boot
-      return { ...base, belt, nose: belt - 0.15, tail: belt - 0.02, roof: belt + 0.5, bonnet: 0.25 * L, screen: 0.66, boot: 0.3, back: 0.36 };
+      return { ...base, belt, nose: belt - 0.18, tail: belt - 0.02, roof: belt + 0.5, bonnet: 0.25 * L, screen: 0.66, boot: 0.3, back: 0.36 };
     case 'estate':
       // the roof runs on to the back, a third window behind the doors
-      return { ...base, belt, nose: belt - 0.15, tail: belt - 0.02, roof: belt + 0.48, bonnet: 0.24 * L, screen: 0.6, boot: 0.3, back: 0.2, pillars: 2 };
+      return { ...base, belt, nose: belt - 0.18, tail: belt - 0.02, roof: belt + 0.48, bonnet: 0.24 * L, screen: 0.66, boot: 0.3, back: 0.2, pillars: 2 };
     case 'suv': {
       const clear = 0.34;
       const b2 = clear + m.body;
@@ -520,12 +691,14 @@ function trafficCar(b: Body, look: TrafficLook, colour: string, m: Measures): Bu
   const h = L / 2;
   const W = m.wid;
   const s = look === 'taxi' || look === 'taxi2' ? saloon(m) : everyday(look, m);
-  hull(b, L, W, s, paint);
+  // a kei car is too short for the rounder shoulders; a pickup's back is square, its bed open to it
+  const bev = look === 'kei' ? 0.09 : BEV;
+  const across = hull(b, L, W, s, paint, bev, W / 2, look === 'pickup' ? [0.16, 0.05] : look === 'kei' ? [0.1, 0.08] : undefined);
   wheels(b, [h - s.front, -h + s.rear], s.r, W, look === 'suv' || look === 'pickup' ? 0.26 : 0.22);
-  lamps(b, L, W, s);
+  faces(b, L, s, across, bev);
   // a two-tone taxi: its cab and roof pale over the paint
   const upper = look === 'taxi2' ? surf('#ece0b4', 0.45) : paint;
-  cab(b, L, W, s, upper);
+  doors(b, L, s, across, bev, paint, cab(b, L, W, s, upper));
   mirrors(b, L, W, s, upper);
   const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
   let roof = s.roof + (s.bow ?? 0);
@@ -535,7 +708,7 @@ function trafficCar(b: Body, look: TrafficLook, colour: string, m: Measures): Bu
     roof += 0.15;
   }
   if (look === 'suv') pair(b, -h + s.boot + s.back + 0.05, h - s.bonnet - s.screen - 0.05, s.roof - 0.02, s.roof + 0.06, (W / 2) * s.tuck[1] - 0.12, (W / 2) * s.tuck[1] - 0.04, TRIM);
-  if (look === 'pickup') box(b, -h + 0.1, -h + s.boot - 0.1, s.belt - 0.42, s.belt + 0.012, -W / 2 + 0.1, W / 2 - 0.1, surf('#2b2f36', 0.1));
+  if (look === 'pickup') box(b, -h + 0.1, -h + s.boot - 0.1, s.belt - 0.42, s.belt + 0.012, -W / 2 + 0.17, W / 2 - 0.17, surf('#2b2f36', 0.1));
   return done(b, roof);
 }
 
@@ -613,9 +786,23 @@ function boxTruck(b: Body, look: 'boxvan' | 'ambulance' | 'fire', colour: string
   if (look !== 'boxvan') box(b, h - 0.9, h - 0.6, top - 0.02, top + 0.12, -W / 2 + 0.2, W / 2 - 0.2, surf('#2a6bff', 0.6));
   wheels(b, [xf, ...rears], r, W, 0.3, 0.05);
   pair(b, h - 0.12, h + 0.012, clear + 0.3, clear + 0.46, W / 2 - 0.5, W / 2 - 0.14, HEAD);
-  pair(b, -h - 0.012, -h + 0.1, clear + 0.4, clear + 0.6, W / 2 - 0.3, W / 2 - 0.06, TAIL);
+  // the tail lamps low on the box's back
+  pair(b, -h - 0.012, -h + 0.1, chassisTop - 0.02, chassisTop + 0.2, W / 2 - 0.32, W / 2 - 0.08, TAIL);
   pair(b, h - 1.2, h - 1.05, top - 0.55, top - 0.25, W / 2 - 0.02, W / 2 + 0.16, TRIM);
+  lorryEnds(b, h, W, clear, -h);
   return done(b, boxTop + (fire ? 0.22 : 0));
+}
+
+/**
+ * What a lorry's cab has in front, besides its lamps: a black bumper with the plate on it, and the grille between the
+ * lamps; behind, a bar low across its back (`back`, where it ends) with the plate.
+ */
+function lorryEnds(b: Body, h: number, W: number, clear: number, back: number): void {
+  box(b, h - 0.12, h + 0.05, clear + 0.02, clear + 0.24, -W / 2 + 0.05, W / 2 - 0.05, TRIM, 0.03);
+  box(b, h + 0.03, h + 0.066, clear + 0.07, clear + 0.18, -0.26, 0.26, PLATE);
+  box(b, h - 0.04, h + 0.01, clear + 0.3, clear + 0.62, -W / 2 + 0.56, W / 2 - 0.56, GRILLE);
+  box(b, back - 0.03, back + 0.35, clear + 0.04, clear + 0.22, -W / 2 + 0.1, W / 2 - 0.1, TRIM, 0.03);
+  box(b, back - 0.046, back - 0.01, clear + 0.07, clear + 0.18, -0.26, 0.26, PLATE);
 }
 
 /** A scooter with its rider: two small wheels, the floor, the shield in front, the seat; the rider in a helmet. */
@@ -713,7 +900,8 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     const belt = 0.95;
     const top = clear + m.body + 0.3;
     const s: Shape = { clear, belt, nose: belt - 0.12, tail: belt, roof: top, bonnet: 0.55, screen: 0.62, boot: 0.2, back: 0, r: 0.34, front: 0.9, rear: 1.0, tuck: [0.985, 0.95], pillars: 0 };
-    hull(b, L, W, s, paint, 0.1);
+    // its back square, as the tall body above it
+    const across = hull(b, L, W, s, paint, 0.1, W / 2, [0.16, 0]);
     const y0 = belt - 0.02;
     const xa = h - s.bonnet;
     const xt = xa - s.screen;
@@ -742,15 +930,16 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     ];
     prism(b, pane, GLASS, GLASS, pane.map(([, y]) => hwAt(y) + 0.008));
     wheels(b, [h - s.front, -h + s.rear], s.r, W);
-    lamps(b, L, W, s);
+    faces(b, L, s, across, 0.1);
+    doors(b, L, s, across, 0.1, paint, [h - 2.05, h - s.bonnet]);
     mirrors(b, L, W, { ...s, belt: belt + 0.2 }, paint);
     return done(b, top);
   }
   if (kind === 'sport' || look === 'coupe' || look === 'roadster') {
     const s = sporty(m, look === 'coupe');
-    hull(b, L, W, s, paint, 0.06);
+    const across = hull(b, L, W, s, paint, 0.06);
     wheels(b, [h - s.front, -h + s.rear], s.r, W);
-    lamps(b, L, W, s);
+    faces(b, L, s, across, 0.06);
     const nose: XY[] = [
       [h - 0.12, s.nose],
       [h - s.bonnet, s.belt],
@@ -762,6 +951,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     if (look === 'roadster') {
       // a light open two-seater: a low windscreen, one dark seat well, a roll bar, and a black nose
       openTop(b, L, W, s, 0.3);
+      doors(b, L, s, across, 0.06, paint, [-h + s.boot + 0.55, h - s.bonnet]);
       box(b, -h + s.boot + 0.55, h - s.bonnet - 0.05, s.belt - 0.05, s.belt + 0.012, -W * 0.36, W * 0.36, surf('#2b2f36', 0.1));
       const xr = h - s.bonnet - 1.05;
       pair(b, xr - 0.05, xr + 0.05, s.belt, s.belt + 0.36, W * 0.3, W * 0.36, CHROME);
@@ -772,13 +962,13 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     if (look === 'coupe') {
       // the pale roof, and two pale stripes from the nose to the tail
       const pale = surf('#efe6c8', 0.45);
-      cab(b, L, W, s, paint, pale);
+      doors(b, L, s, across, 0.06, paint, cab(b, L, W, s, paint, pale));
       for (const z of [-0.36, 0.2]) {
         stripe(b, nose, z, z + 0.16, pale);
         stripe(b, deck, z, z + 0.16, pale);
       }
     } else {
-      cab(b, L, W, s, paint);
+      doors(b, L, s, across, 0.06, paint, cab(b, L, W, s, paint));
       // a white stripe down the middle
       const white = surf('#f5f5f0', 0.45);
       stripe(b, nose, -0.16, 0.16, white);
@@ -792,13 +982,16 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
   // the saloons: a car in traffic, a police car, the limousine and the convertible
   const s = saloon(m, look === 'limo');
   const white = kind === 'police' ? surf('#f2f2ee', 0.45) : paint;
-  hull(b, L, W, s, white);
+  const old = look === 'convertible';
+  // an old car's ends are squarer, and its plates sit over the chrome bumpers
+  const across = hull(b, L, W, s, white, BEV, W / 2, old ? [0.08, 0.08] : undefined);
   wheels(b, [h - s.front, -h + s.rear], s.r, W);
-  lamps(b, L, W, s);
+  faces(b, L, s, across, BEV, old ? 0.31 : 0.2);
   if (look === 'convertible') {
     // open to the sky: a windscreen, two seats, the folded top behind them, and chrome at both ends
     openTop(b, L, W, s, 0.42);
     const xa = h - s.bonnet;
+    doors(b, L, s, across, BEV, paint, [-h + s.boot + 0.05, xa]);
     box(b, -h + s.boot + 0.05, xa - 0.04, s.belt - 0.05, s.belt + 0.012, -W * 0.42, W * 0.42, surf('#2b2f36', 0.1));
     const seat = surf('#7a2f24', 0.3);
     for (const z of [-0.72, 0.12]) {
@@ -806,11 +999,11 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
       box(b, xa - 1.2, xa - 1.04, s.belt, s.belt + 0.55, z, z + 0.6, seat);
     }
     box(b, -h + s.boot - 0.1, -h + s.boot + 0.5, s.belt - 0.02, s.belt + 0.18, -W * 0.42, W * 0.42, surf('#3a2a22', 0.2));
-    box(b, h - 0.03, h + 0.05, s.clear + 0.14, s.clear + 0.3, -W / 2 + 0.08, W / 2 - 0.08, CHROME);
-    box(b, -h - 0.05, -h + 0.03, s.clear + 0.14, s.clear + 0.3, -W / 2 + 0.08, W / 2 - 0.08, CHROME);
+    box(b, h - 0.03, h + 0.05, s.clear + 0.14, s.clear + 0.3, -W / 2 + 0.16, W / 2 - 0.16, CHROME);
+    box(b, -h - 0.05, -h + 0.03, s.clear + 0.14, s.clear + 0.3, -W / 2 + 0.16, W / 2 - 0.16, CHROME);
     return done(b, s.belt + 0.42);
   }
-  cab(b, L, W, s, white);
+  doors(b, L, s, across, BEV, white, cab(b, L, W, s, white));
   mirrors(b, L, W, s, white);
   const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
   if (kind === 'police') {
@@ -818,13 +1011,35 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     const blue = surf('#1d3f8f', 0.45);
     const y0 = s.clear + 0.16;
     const y1 = s.belt - 0.13;
-    pair(b, -0.75, 0.85, y0, y1, W / 2 - 0.003, W / 2 + 0.006, blue);
+    prism(
+      b,
+      [
+        [-0.75, y0],
+        [0.85, y0],
+        [0.85, y1],
+        [-0.75, y1],
+      ],
+      blue,
+      blue,
+      (x, y) => across(x, y) + 0.0015,
+    );
     box(b, roofMid - 0.2, roofMid + 0.2, s.roof - 0.02, s.roof + 0.04, -0.7, 0.7, TRIM);
     return { ...done(b, s.roof + 0.15), bar: [roofMid, s.roof + 0.1, 0.33] };
   }
   if (look === 'limo') {
     // a silver line along the sides
-    pair(b, -h + 0.3, h - 0.3, s.belt - 0.16, s.belt - 0.12, W / 2 - 0.003, W / 2 + 0.006, CHROME);
+    prism(
+      b,
+      [
+        [-h + 0.5, s.belt - 0.16],
+        [h - 0.46, s.belt - 0.16],
+        [h - 0.46, s.belt - 0.12],
+        [-h + 0.5, s.belt - 0.12],
+      ],
+      CHROME,
+      CHROME,
+      (x, y) => across(x, y) + 0.003,
+    );
   }
   return done(b, s.roof + (s.bow ?? 0));
 }
@@ -970,6 +1185,7 @@ function truck(b: Body, m: Measures, paint: Surf): Built {
     0.06,
   );
   wheels(b, [xf, xr], r, W, 0.3, 0.05);
+  lorryEnds(b, h, W, clear, -h);
   pair(b, h - 0.12, h + 0.012, clear + 0.32, clear + 0.48, W / 2 - 0.5, W / 2 - 0.14, HEAD);
   pair(b, -h - 0.012, -h + 0.1, 0.9, 1.06, W / 2 - 0.3, W / 2 - 0.06, TAIL);
   pair(b, h - 1.2, h - 1.05, top - 0.55, top - 0.25, W / 2 - 0.02, W / 2 + 0.16, TRIM);

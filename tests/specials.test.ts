@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Car, SPECS } from '../src/game/cars';
+import { sameShape, shows } from './carLooks';
 import { buy, buyGarage, delivered, freeSpots, giveUp, makeOf, none, park, priceOf, readGarage, sell, sellable, wonGem } from '../src/game/garage';
 import { JOB_MAX } from '../src/game/services';
 import { CARE_TOP, careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, resale, special, SPECIALS, STOP_WAY, gemClock } from '../src/game/specials';
@@ -81,14 +82,13 @@ describe('special cars', () => {
   });
 
   it('look like no car in traffic, and drive as their numbers say', () => {
-    const body = (c: Car) => (c.mesh.children[0] as unknown as { material: { color: { getHexString: () => string } } }).material.color.getHexString();
     for (const s of SPECIALS) {
       const c = new Car(s.kind, s.colour, { top: s.top, acc: s.acc, len: s.len }, s.look);
       expect(c.look).toBe(s.look);
       expect(c.spec.top).toBe(s.top);
-      expect(body(c)).toBe(s.colour.slice(1));
-      // built of other boxes than the ordinary car of its kind
-      expect(c.mesh.children.length).not.toBe(new Car(s.kind, s.colour).mesh.children.length);
+      expect(shows(c, s.colour)).toBe(true);
+      // a shape of its own: not the ordinary car of its kind in its paint
+      expect(sameShape(c, new Car(s.kind, s.colour))).toBe(false);
     }
     // the limousine is longer than a car, and bumps as long as it is
     const limo = special('limo');
@@ -164,7 +164,7 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     // looks like no other car
     const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
     expect(c.look).toBe('round');
-    expect(c.mesh.children.length).not.toBe(new Car('sedan', g.colour).mesh.children.length);
+    expect(sameShape(c, new Car('sedan', g.colour))).toBe(false);
     // the ring is within what a town's square holds
     expect(g.way[0]).toBeLessThan(g.way[1]);
     expect(g.way[1]).toBeLessThan(1700);
@@ -192,7 +192,7 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(g.len!).toBeGreaterThan(SPECS.van.len);
     const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
     expect(c.look).toBe('truck');
-    expect(c.mesh.children.length).not.toBe(new Car('van', g.colour).mesh.children.length);
+    expect(sameShape(c, new Car('van', g.colour))).toBe(false);
     // the whole round stays within a town's square: the first ring and four more
     expect(g.way[1] + (g.task.n - 1) * STOP_WAY[1]).toBeLessThan(2400);
     expect(STOP_WAY[0]).toBeLessThan(STOP_WAY[1]);
@@ -215,7 +215,7 @@ describe('hidden gems: opened by driving skill, won by a mission of their own', 
     expect(g.dent).toBeGreaterThan(Math.max(...SPECIALS.map((s) => s.dent)));
     const c = new Car(g.kind, g.colour, { top: g.top, acc: g.acc, len: g.len }, g.look);
     expect(c.look).toBe('roadster');
-    expect(c.mesh.children.length).not.toBe(new Car('sport', g.colour).mesh.children.length);
+    expect(sameShape(c, new Car('sport', g.colour))).toBe(false);
     // the clock: a few seconds to get going, then the way at the pace asked, which the car can do with room to spare
     expect(gemClock(1200, g.task.n)).toBe(108);
     expect(gemClock(2400, g.task.n)).toBeGreaterThan(gemClock(1200, g.task.n));

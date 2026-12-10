@@ -566,13 +566,18 @@ export class World {
         portals: new Tunnels(roads).mouths,
         max: maxRocks(),
       });
+      const placed = performance.now();
+      // two steps with a frame in between, as the rest of the square is built
+      await breathe();
+      const meshing = performance.now();
       const rockShape = rockMesh(rocks, (x, y) => surfaceY(model, x, y));
       // solid: cars bump off them, people walk round
       solids.addPosts(rockPosts(rocks));
       if (rockShape) signs.add(rockShape);
       if (rocks.length) inRock = rockTest(rocks);
-      // for a look at what they cost (`tools/rocks-shot.mjs`): how many, their triangles, and the time to place and build them
-      (model as unknown as { rocks: unknown }).rocks = { count: rocks.length, triangles: rockTriangleCount(rocks), ms: performance.now() - began, draws: rockShape?.children.length ?? 0 };
+      // for a look at what they cost (`tools/rocks-shot.mjs`): how many, their triangles, the time to place them and
+      // to build their meshes (ms), and how many meshes that is
+      (model as unknown as { rocks: unknown }).rocks = { count: rocks.length, triangles: rockTriangleCount(rocks), placeMs: Math.round(placed - began), meshMs: Math.round(performance.now() - meshing), draws: rockShape?.children.length ?? 0 };
     }
     if (treesWanted()) {
       await breathe();

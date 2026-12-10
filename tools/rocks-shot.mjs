@@ -68,7 +68,8 @@ try {
           for (const l of game.world.roads.lines) {
             if (!l.drive || l.tunnel || l.bridge) continue;
             for (const [x, y] of l.pts) {
-              if (Math.hypot(x, y) > 600) continue;
+              // not so far out that the game would load the next square around the player
+              if (Math.hypot(x, y) > 400) continue;
               let n = 0;
               for (const [ox, oy, w] of pts) if (Math.hypot(ox - x, oy - y) < 45) n += 1 + w / 4;
               if (n > 1 && (!road || n > road.n)) road = { x, y, n };
@@ -77,17 +78,18 @@ try {
           return { best, road };
         }).then((r) => { street = r?.road ?? null; return r?.best ?? null; });
       }
-      if (street) {
-        // the player stood there: the game's own camera, as on any street
-        await page.evaluate(([x, y]) => Object.assign(game.me, { x, y }), [street.x, street.y]);
-        await page.waitForTimeout(5000);
-        await page.screenshot({ path: `${OUT}/${name}-street-${label}.png` });
-      }
       const at = spot ?? { x: info.me[0], y: info.me[1] };
       for (const [tag, h, tilt, dy] of [['above', 150, 0, 0], ['low', 60, 0.95, -55]]) {
         await page.evaluate(([x, y, h, tilt]) => (game.director = () => ({ x, y, h, tilt, yaw: Math.PI / 2 })), [at.x, at.y + dy, h, tilt]);
         await page.waitForTimeout(4000);
         await page.screenshot({ path: `${OUT}/${name}-${tag}-${label}.png` });
+      }
+      await page.evaluate(() => (game.director = null));
+      if (street) {
+        // the player stood there: the game's own camera, as on any street
+        await page.evaluate(([x, y]) => Object.assign(game.me, { x, y }), [street.x, street.y]);
+        await page.waitForTimeout(5000);
+        await page.screenshot({ path: `${OUT}/${name}-street-${label}.png` });
       }
       await ctx.close();
     }

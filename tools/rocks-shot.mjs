@@ -46,7 +46,7 @@ try {
       console.log(name, label, JSON.stringify(info), 'errors', JSON.stringify(errors.slice(0, 3)));
       await page.screenshot({ path: `${OUT}/${name}-play-${label}.png` });
       if (label === 'rocks') {
-        // the 60 m circle with the most rocks in it within 350 m of the player
+        // the 60 m circle with the most rocks in it within 650 m of the player
         spot = await page.evaluate(() => {
           const group = game.world.signs.children.find((o) => o.name === 'rocks');
           if (!group) return null;
@@ -58,7 +58,7 @@ try {
           const [mx, my] = game.pos();
           let best = null;
           for (const [x, y] of pts) {
-            if (Math.hypot(x - mx, y - my) > 350) continue;
+            if (Math.hypot(x - mx, y - my) > 650) continue;
             let n = 0;
             for (const [ox, oy, w] of pts) if (Math.hypot(ox - x, oy - y) < 60) n += 1 + w / 4;
             if (!best || n > best.n) best = { x, y, n };
@@ -70,8 +70,8 @@ try {
             for (const [x, y] of l.pts) {
               if (Math.hypot(x, y) > 600) continue;
               let n = 0;
-              for (const [ox, oy, w] of pts) if (Math.hypot(ox - x, oy - y) < 40) n += 1 + w / 4;
-              if (n > 2 && (!road || n > road.n)) road = { x, y, n };
+              for (const [ox, oy, w] of pts) if (Math.hypot(ox - x, oy - y) < 45) n += 1 + w / 4;
+              if (n > 1 && (!road || n > road.n)) road = { x, y, n };
             }
           }
           return { best, road };

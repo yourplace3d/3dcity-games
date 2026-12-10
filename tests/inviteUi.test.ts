@@ -34,7 +34,11 @@ beforeEach(() => {
   vi.stubGlobal('document', { getElementById: el, activeElement: null });
   vi.stubGlobal('location', { protocol: 'https:', origin: 'https://example.test', pathname: '/3da/', search: '', hash: '' });
 });
-afterEach(() => {
+afterEach(async () => {
+  // the card puts the cursor into its first field a moment after it opens (50 ms): that is let pass while the
+  // page is still here, else it ran after the test with no `document` left (seen as "Unhandled Errors" in a check
+  // on GitHub, 10 December 2026, where the tests ran slowly enough for it to be caught)
+  await new Promise((r) => setTimeout(r, 70));
   vi.unstubAllGlobals();
 });
 

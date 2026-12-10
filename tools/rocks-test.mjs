@@ -4,7 +4,8 @@
 //  - norocks: `?try=norocks` leaves them out
 //  - flat: in the middle of Hamburg there is none
 //  - next: the squares east and north of the Furka's hold the same rocks where they overlap (the game's own
-//    `World.load`, twice): how many are in both, and how far apart the two stand
+//    `World.load`, twice): how many are in both, near the squares' edges and where a player is when the game
+//    changes squares, and how far apart the two stand
 //  - snow: at Christmas the rocks' material is the one with snow on what faces the sky
 // node tools/rocks-test.mjs [names…]   (all when none given)
 import assert from 'node:assert/strict';
@@ -125,26 +126,32 @@ try {
         // the grid point the game would load there
         const there = await World.load(game.world.needsRecentre(e * 0.8, n * 0.8) ?? c, 2048);
         const theirs = (${READ})(there);
-        // what both hold, 40 m clear of either's edge
-        const both = (o, w) => { const [x, y] = w.proj.toLocal(o.lon, o.lat); return Math.abs(x) < 710 && Math.abs(y) < 710; };
-        const a = mine.filter((o) => both(o, there));
-        const b = theirs.filter((o) => both(o, here));
-        let same = 0, far = 0;
-        for (const o of a) {
-          let best = Infinity;
-          for (const p of b) if (p.triangles === o.triangles) best = Math.min(best, Math.hypot((p.lon - o.lon) * 111320 * Math.cos(o.lat * Math.PI / 180), (p.lat - o.lat) * 111320));
-          if (best < 0.5) { same++; far = Math.max(far, best); }
-        }
-        out.push({ name, mine: a.length, theirs: b.length, same, far: +far.toFixed(3) });
+        // What both hold, so far in from the edge of either: 40 m in, and 160 m in. A square knows the houses
+        // inside it alone, so within reach of a house just outside one of the two (120 m, `ground.ts`) the two can
+        // disagree about what is a town's ground. Where the game changes squares the player is 300 m or more from
+        // either's edge, so it is the second count that is seen.
+        const count = (inset) => {
+          const both = (o, w) => { const [x, y] = w.proj.toLocal(o.lon, o.lat); return Math.abs(x) < 750 - inset && Math.abs(y) < 750 - inset; };
+          const a = mine.filter((o) => both(o, there) && both(o, here));
+          const b = theirs.filter((o) => both(o, here) && both(o, there));
+          let same = 0, far = 0;
+          for (const o of a) {
+            let best = Infinity;
+            for (const p of b) if (p.triangles === o.triangles) best = Math.min(best, Math.hypot((p.lon - o.lon) * 111320 * Math.cos(o.lat * Math.PI / 180), (p.lat - o.lat) * 111320));
+            if (best < 0.5) { same++; far = Math.max(far, best); }
+          }
+          return { mine: a.length, theirs: b.length, same, far: +far.toFixed(3) };
+        };
+        out.push({ name, all: [mine.length, theirs.length], edge: count(40), seen: count(160) });
         there.dispose();
       }
       return out;
     })()`);
     for (const p of pairs) {
       console.log(`  ${JSON.stringify(p)}`);
-      assert.ok(p.mine > 100, 'rocks in the overlap');
+      assert.ok(p.seen.mine > 60, 'rocks in the overlap');
       // the two squares lay the ground's heights out a little differently: a rock here and there is in one alone
-      assert.ok(p.same / Math.max(p.mine, p.theirs) > 0.97, `${p.name}: ${p.same} of ${p.mine} and ${p.theirs} the same`);
+      assert.ok(p.seen.same / Math.max(p.seen.mine, p.seen.theirs) > 0.97, `${p.name}: ${p.seen.same} of ${p.seen.mine} and ${p.seen.theirs} the same`);
     }
     await page.close();
   }

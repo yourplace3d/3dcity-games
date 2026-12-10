@@ -4,6 +4,7 @@
  */
 
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { bodiesOn, carBody, carMaterial } from './carBody';
 import type { PathState } from './roads';
 import type { World } from './world';
 
@@ -54,8 +55,37 @@ function part(colour: string, sx: number, sy: number, sz: number, x: number, y: 
   return m;
 }
 
-/** A car's mesh, nose along +x, to the measures of `s`. */
+/**
+ * A car's mesh, nose along +x, to the measures of `s`: its body in one piece (`carBody.ts`), and a police car's two
+ * lamps on the roof as parts of their own, to blink. `?try=boxcars` builds it of boxes, as before.
+ */
 function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
+  if (!bodiesOn()) return boxMesh(kind, colour, look, s);
+  const body = carBody(kind, look, kind === 'police' ? '#f2f2ee' : colour, s);
+  const g = new Group();
+  const m = new Mesh(body.geometry, carMaterial());
+  m.castShadow = true;
+  g.add(m);
+  const lights: Mesh[] = [];
+  if (body.bar) {
+    const [x, y, z] = body.bar;
+    const red = part('#ff2a2a', 0.3, 0.14, 0.6, x, y, -z, true);
+    const blue = part('#2a6bff', 0.3, 0.14, 0.6, x, y, z, true);
+    red.material = (red.material as MeshStandardMaterial).clone();
+    blue.material = (blue.material as MeshStandardMaterial).clone();
+    lights.push(red, blue);
+    g.add(red, blue);
+  }
+  return { group: g, lights };
+}
+
+/** How high a car's roof is (m): where a load lies on it (`christmasLoads.ts`). */
+export function carRoof(car: { kind: CarKind; spec: Spec; look: CarLook; colour: string }): number {
+  return carBody(car.kind, car.look, car.kind === 'police' ? '#f2f2ee' : car.colour, car.spec).roof;
+}
+
+/** A car of boxes, as the cars were until December 2026 (`?try=boxcars`). */
+function boxMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
   const g = new Group();
   const lights: Mesh[] = [];
   if (kind === 'bus' || kind === 'tram' || kind === 'train') {

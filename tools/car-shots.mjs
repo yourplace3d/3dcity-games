@@ -1,0 +1,34 @@
+// Pictures of the cars (`src/game/carBody.ts`), before and after, from the showroom page (`tools/car-show/`). From the repository:
+//   node tools/car-shots.mjs <out folder> [views…]
+// Views: tiles (every car, one to a tile, from in front and above), top (the cars from straight above at the game's
+// height), near (the same from 22 m), long (bus, tram and train from above). Each is taken after (shapes) and
+// before (`?try=boxcars`): <view>-after.png, <view>-before.png.
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [OUT, ...asked] = process.argv.slice(2);
+const views = asked.length ? asked : ['tiles', 'top', 'near', 'long'];
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+try {
+  for (const v of views) {
+    for (const tag of (process.env.ONLY ?? 'after,before').split(',')) {
+      const [w, h] = v === 'tiles' ? [1600, 1000] : [1400, 900];
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const view = v === 'near' ? 'top&height=22' : v;
+      await page.goto(`${base}tools/car-show/index.html?view=${view}&w=${w}&h=${h}${tag === 'before' ? '&try=boxcars' : ''}`);
+      await page.waitForFunction(() => window.shown, null, { timeout: 120000 });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/${v}-${tag}.png` });
+      if (errors.length) console.log(v, tag, 'errors', errors);
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

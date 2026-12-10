@@ -71,7 +71,8 @@ try {
               // not so far out that the game would load the next square around the player
               if (Math.hypot(x, y) > 400) continue;
               let n = 0;
-              for (const [ox, oy, w] of pts) if (Math.hypot(ox - x, oy - y) < 45) n += 1 + w / 4;
+              // within the game's own view of someone on foot there
+              for (const [ox, oy, w] of pts) if (Math.abs(ox - x) < 22 && Math.abs(oy - y) < 40) n += 1 + w / 4;
               if (n > 1 && (!road || n > road.n)) road = { x, y, n };
             }
           }

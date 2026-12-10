@@ -452,6 +452,19 @@ export class World {
     const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
     const calmed = calmGround(grid, buildings, data.features.sea);
+    // A town stays as it is: no rocks there (`rocks.ts`), and what the map calls rock in one (the rubble on a
+    // harbour's bank, mostly) is not painted either. Rock that lies mostly on built-up ground goes unpainted.
+    const inTown = builtUpTest(grid, calmed.built);
+    data.features.areas = data.features.areas.filter((a) => {
+      if (a.kind !== 'rock') return true;
+      let [all, town] = [0, 0];
+      for (const poly of a.polys)
+        for (const [x, y] of poly.outer) {
+          all++;
+          if (inTown(x, y)) town++;
+        }
+      return town * 2 <= all;
+    });
     // small water becomes basins with a rim, taken out of what is painted on the ground
     const basins = takeBasins(data.features.areas, AREA_SIZE_M / 2);
     // piers and wharves: decks on the water, walked and driven on
@@ -562,7 +575,7 @@ export class World {
         onRoad: (x, y) => roads.onRoad(x, y),
         blocked: (x, y) => solids.inside(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
         water: (x, y) => water.at(x, y),
-        builtUp: builtUpTest(grid, calmed.built),
+        builtUp: inTown,
         portals: new Tunnels(roads).mouths,
         max: maxRocks(),
       });

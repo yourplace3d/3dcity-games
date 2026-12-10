@@ -59,12 +59,14 @@ interface Spec {
   cracks: [number, number];
   /** how rough the surface is, as a share of the width */
   rough: number;
+  /** how far a layer may stand out from the next, as a share of its distance from the middle */
+  step: number;
 }
 
 const SPEC: Record<RockKind, Spec> = {
-  boulder: { detail: 2, height: [0.5, 0.8], sink: 0.2, bands: [4, 6], tip: 14, cracks: [1, 2], rough: 0.03 },
-  block: { detail: 3, height: [0.6, 1.0], sink: 0.24, bands: [5, 8], tip: 12, cracks: [2, 4], rough: 0.028 },
-  spire: { detail: 3, height: [2.2, 3.6], sink: 0.35, bands: [9, 13], tip: 6, cracks: [2, 3], rough: 0.035 },
+  boulder: { detail: 2, height: [0.5, 0.8], sink: 0.2, bands: [4, 6], tip: 14, cracks: [1, 2], rough: 0.03, step: 0.08 },
+  block: { detail: 3, height: [0.6, 1.0], sink: 0.24, bands: [5, 8], tip: 12, cracks: [2, 4], rough: 0.022, step: 0.1 },
+  spire: { detail: 3, height: [2.2, 3.6], sink: 0.35, bands: [8, 12], tip: 6, cracks: [2, 3], rough: 0.03, step: 0.14 },
 };
 
 /** The most triangles a shape of a kind has: 180 for a boulder, 320 for a block or a spire. */
@@ -173,14 +175,14 @@ function baseShape(kind: RockKind, rnd: () => number, seed: number): Shape {
       v[i * 3 + 2] = z * lump * deep;
     }
   } else if (kind === 'block') {
-    const square = lerp(4, 7, rnd());
+    const square = lerp(5, 9, rnd());
     const tall = lerp(0.65, 1.1, rnd());
     const deep = lerp(0.5, 0.85, rnd());
     const lean = lerp(-0.2, 0.2, rnd());
     for (let i = 0; i < n; i++) {
       const [x, y, z] = [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
-      // a ball pushed out towards a box's corners: a box with its edges rounded
-      const f = 0.5 * (Math.abs(x) ** square + Math.abs(y) ** square + Math.abs(z) ** square) ** (-1 / square);
+      // a ball pushed out towards a box's corners: a box with its edges rounded, and its sides not quite straight
+      const f = 0.5 * (Math.abs(x) ** square + Math.abs(y) ** square + Math.abs(z) ** square) ** (-1 / square) * (1 + 0.1 * noise3(x * 1.1 + 3, y * 1.1, z * 1.1, seed));
       const up = y * f * tall;
       // narrower towards the top, and leaning
       const narrow = 1 - 0.14 * (y * f + 0.5);
@@ -190,13 +192,14 @@ function baseShape(kind: RockKind, rnd: () => number, seed: number): Shape {
     }
   } else {
     const high = lerp(2.5, 3.8, rnd());
-    const bend = [lerp(-0.3, 0.3, rnd()), lerp(-0.3, 0.3, rnd())];
+    const bend = [lerp(-0.22, 0.22, rnd()), lerp(-0.22, 0.22, rnd())];
+    const top = lerp(0.42, 0.62, rnd());
     for (let i = 0; i < n; i++) {
       const [x, y, z] = [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
       const t = (y + 1) / 2;
       const flat = Math.hypot(x, z);
-      // widest a little above the foot, tapering to a third at the top, and closed at both ends
-      const wide = Math.sqrt(Math.min(1, t / 0.1)) * (1 - 0.66 * t ** 1.2) * Math.sqrt(Math.max(0, Math.min(1, (1 - t) / 0.08)));
+      // widest a little above the foot, tapering to about half at the top, which is blunt; closed at both ends
+      const wide = Math.sqrt(Math.min(1, t / 0.1)) * (1 - (1 - top) * t ** 1.3) * Math.sqrt(Math.max(0, Math.min(1, (1 - t) / 0.05)));
       const lump = 0.5 * wide * (1 + 0.16 * noise3(x * 1.2, t * high * 1.3, z * 1.2, seed));
       v[i * 3] = (flat > 1e-6 ? x / flat : 0) * lump + bend[0] * t * t;
       v[i * 3 + 1] = t * high;
@@ -239,11 +242,13 @@ function strata(s: Shape, kind: RockKind, rnd: () => number): void {
   const out: number[] = [];
   const tone: number[] = [];
   for (let b = 0; b < bands; b++) {
-    out.push((rnd() * 2 - 1) * 0.075);
-    tone.push(1 + (rnd() * 2 - 1) * 0.1);
+    // out and in by turns, and lighter and darker by turns, each by its own amount
+    const turnabout = b % 2 ? -1 : 1;
+    out.push(turnabout * lerp(0.02, spec.step, rnd()));
+    tone.push(1 + turnabout * lerp(0.05, 0.15, rnd()));
   }
   /** how far a corner is drawn to the middle of its band: all the way would leave no slope between two */
-  const FLAT = 0.6;
+  const FLAT = 0.7;
   const c = middle(s);
   for (let i = 0; i < n; i++) {
     const t = along(i);
@@ -889,7 +894,7 @@ export function rockTest(rocks: Rock[]): (x: number, y: number) => boolean {
  * The stone's colours, grey-browns. `ROCK_GROUND` is what rock and scree are painted on the ground: lighter, so
  * the rocks stand out on it.
  */
-const STONES = ['#958d81', '#9f978a', '#8a8378', '#a69c8d', '#8f8b84', '#9a8d7d'].map((c) => new Color(c));
+const STONES = ['#a0988b', '#aba294', '#948c80', '#b3a898', '#9a958d', '#a69886'].map((c) => new Color(c));
 export const ROCK_GROUND = '#b9b1a3';
 
 const rockMat = new MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true });

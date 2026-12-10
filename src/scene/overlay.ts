@@ -36,6 +36,8 @@ export const SNOW_PALETTE: Partial<Record<keyof typeof PALETTE, string>> = {
   farmland: '#eef1f2',
   green: '#e8eef1',
   forest: '#dbe4e6',
+  // rock and scree under snow: greyer than the fields, as the stone shows through
+  rock: '#d2d7da',
 };
 
 /**

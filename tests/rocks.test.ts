@@ -102,7 +102,7 @@ describe('a rock shape, made by a chain of steps from a seed', () => {
     expect(rockMeasures('spire').height[0]).toBeGreaterThan(2);
     expect(rockMeasures('boulder').height[1]).toBeLessThan(1);
     expect(rockMeasures('block').height[1]).toBeLessThanOrEqual(1);
-    expect(rockTriangles('boulder')).toBe(180);
+    expect(rockTriangles('boulder')).toBe(80);
     expect(rockTriangles('block')).toBe(320);
     expect(rockTriangles('spire')).toBe(320);
   });
@@ -346,20 +346,36 @@ describe('where rocks stand', () => {
     expect(placeRocks(site(land))).toEqual(placeRocks(site(land)));
   });
 
-  it('too many: the stones are thinned to the most a square may hold, the blocks stay; a phone takes fewer', () => {
+  it('too many: the stones are thinned to what a square may hold, the blocks stay; a phone takes fewer', () => {
     const land: Land = { areas: [['rock', 'scree', ...ALL]], ground: slope(42) };
     const all = placeRocks(site({ ...land, max: 1e9 }));
-    const some = placeRocks(site({ ...land, max: 3000 }));
     expect(all.length).toBeGreaterThan(8000);
-    expect(some.length).toBeGreaterThan(2700);
-    expect(some.length).toBeLessThan(3300);
-    expect(count(some, 'block')).toBe(count(all, 'block'));
+    // counted in stones: a block counts as four, having four times a stone's triangles
+    const worth = (rocks: Rock[]) => count(rocks, 'boulder') + 4 * (rocks.length - count(rocks, 'boulder'));
+    const blocks = count(all, 'block');
+    const most = 4 * blocks + 3000;
+    const some = placeRocks(site({ ...land, max: most }));
+    expect(count(some, 'block')).toBe(blocks);
+    expect(count(some, 'boulder')).toBeGreaterThan(2700);
+    expect(count(some, 'boulder')).toBeLessThan(3300);
+    expect(worth(some)).toBeLessThan(most * 1.05);
     // a fair share everywhere: about as many in the west half as in the east
     const west = some.filter((r) => r.x < 0).length;
     expect(west / some.length).toBeGreaterThan(0.4);
     expect(west / some.length).toBeLessThan(0.6);
+    // those that stay where less may stay are among those that stay where more may: the next square shows the same and more
+    const fewer = placeRocks(site({ ...land, max: 4 * blocks + 1500 }));
+    const kept = new Set(some.map((r) => `${r.x},${r.y}`));
+    expect(fewer.every((r) => kept.has(`${r.x},${r.y}`))).toBe(true);
+    expect(fewer.length).toBeLessThan(some.length - 1000);
+    // blocks alone too many: they are thinned too, and no stone stays
+    const tight = placeRocks(site({ ...land, max: 2 * blocks }));
+    expect(count(tight, 'boulder')).toBe(0);
+    expect(count(tight, 'block')).toBeGreaterThan(blocks * 0.4);
+    expect(count(tight, 'block')).toBeLessThan(blocks * 0.6);
     expect(maxRocks()).toBe(MAX_ROCKS);
-    expect(placeRocks(site(land)).length).toBeLessThan(MAX_ROCKS * 1.1);
+    expect(MAX_ROCKS).toBe(9000);
+    expect(worth(placeRocks(site(land)))).toBeLessThan(MAX_ROCKS * 1.05);
   });
 });
 
@@ -416,7 +432,7 @@ describe('rocks in the game', () => {
     const first = stone[0];
     expect(Math.abs(first.instanceMatrix.array[1])).toBeGreaterThan(0.01);
     expect(rockMesh([], () => 0)).toBeNull();
-    expect(rockTriangleCount(rocks)).toBe(count(rocks, 'boulder') * 180 + count(rocks, 'block') * 320);
+    expect(rockTriangleCount(rocks)).toBe(count(rocks, 'boulder') * 80 + count(rocks, 'block') * 320);
   });
 
   it('?try=norocks leaves them out; without the word they are in', () => {

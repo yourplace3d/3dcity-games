@@ -64,12 +64,12 @@ interface Spec {
 }
 
 const SPEC: Record<RockKind, Spec> = {
-  boulder: { detail: 2, height: [0.5, 0.8], sink: 0.2, bands: [4, 6], tip: 14, cracks: [1, 2], rough: 0.03, step: 0.08 },
+  boulder: { detail: 1, height: [0.5, 0.8], sink: 0.2, bands: [3, 4], tip: 14, cracks: [1, 1], rough: 0.03, step: 0.08 },
   block: { detail: 3, height: [0.6, 1.0], sink: 0.24, bands: [5, 8], tip: 12, cracks: [2, 4], rough: 0.022, step: 0.1 },
   spire: { detail: 3, height: [2.2, 3.6], sink: 0.35, bands: [8, 12], tip: 6, cracks: [2, 3], rough: 0.03, step: 0.14 },
 };
 
-/** The most triangles a shape of a kind has: 180 for a boulder, 320 for a block or a spire. */
+/** The triangles a shape of a kind has: 80 for a boulder, 320 for a block or a spire. */
 export function rockTriangles(kind: RockKind): number {
   const d = SPEC[kind].detail + 1;
   return 20 * d * d;
@@ -498,9 +498,15 @@ export interface Rock {
   pick: number;
 }
 
-/** at most this many rocks in a square, and on a phone or a tablet */
-export const MAX_ROCKS = 4000;
-export const MAX_ROCKS_TOUCH = 2000;
+/**
+ * At most this many rocks in a square, and on a phone or a tablet, counted in stones: a block or a stack counts as
+ * four, as it has four times a stone's triangles (so at most 720,000 triangles in all, and 480,000). Few squares
+ * come near it: where one does, its stones are thinned, and the square beside it may show more of them.
+ */
+export const MAX_ROCKS = 9000;
+export const MAX_ROCKS_TOUCH = 6000;
+/** what a block or a stack counts for against a stone */
+const BIG = 4;
 export function maxRocks(): number {
   try {
     return matchMedia('(pointer: coarse)').matches ? MAX_ROCKS_TOUCH : MAX_ROCKS;
@@ -807,7 +813,7 @@ export function placeRocks(site: RockSite): Rock[] {
     found.push({ x, y, kind: 'block', w: 4 + (3 + 8 * Math.max(on, band[k] ? 0.6 : 0.2)) * r1, wet: false, ...rest });
   });
 
-  // Far too many stones (a square of scree): thinned to a few more than may stay, before the costly tests.
+  // Far too many stones (a square of nothing but scree): thinned to a few more than may stay, before the costly tests.
   const max = site.max ?? MAX_ROCKS;
   const stonesFound = found.reduce((n, r) => n + (r.kind === 'boulder' ? 1 : 0), 0);
   const early = Math.min(1, (max * 1.5) / Math.max(1, stonesFound));
@@ -832,15 +838,16 @@ export function placeRocks(site: RockSite): Rock[] {
     }
     return true;
   });
-  // too many: the stones are thinned, a fair share everywhere, and the blocks and stacks stay
+  // too many: the stones are thinned, a fair share everywhere, and the blocks and stacks stay (unless they alone
+  // are too many). Those that go are the ones with the higher numbers, here and in the square beside this one.
   let rocks = kept;
-  if (kept.length > max) {
-    const big = kept.filter((r) => r.kind !== 'boulder');
+  const big = kept.filter((r) => r.kind !== 'boulder');
+  if (kept.length - big.length + big.length * BIG > max) {
     const stones = kept.filter((r) => r.kind === 'boulder');
     // the stones left have numbers below `early`: so many of those stay
-    const share = (early * Math.max(0, max - big.length)) / Math.max(1, stones.length);
-    const bigShare = max / Math.max(1, big.length);
-    rocks = [...(big.length > max ? big.filter((r) => r.pick < bigShare) : big), ...stones.filter((r) => r.pick < share)];
+    const share = (early * Math.max(0, max - big.length * BIG)) / Math.max(1, stones.length);
+    const bigShare = max / BIG / Math.max(1, big.length);
+    rocks = [...(bigShare < 1 ? big.filter((r) => r.pick < bigShare) : big), ...stones.filter((r) => r.pick < share)];
   }
   // the shade lies on the ground beside the rock, away from the sun: it ends before water, a road or a wall
   for (const r of rocks) {

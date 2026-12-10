@@ -83,12 +83,12 @@ try {
         const m = mesh.instanceMatrix.array;
         for (let k = 0; k < mesh.count; k++) for (const o of rocks) if (Math.hypot(m[k * 16 + 12] - o.x, -m[k * 16 + 14] - o.y) < reach(o) * 0.85) bad.tree++;
       }
-      return { count: rocks.length, told: w.model.rocks, kinds: { boulders: rocks.filter((o) => o.triangles === 180).length, blocks: rocks.filter((o) => o.triangles === 320 && !o.tall).length, spires: rocks.filter((o) => o.tall).length }, widest: Math.max(...rocks.map((o) => o.w)), bad };
+      return { count: rocks.length, told: w.model.rocks, kinds: { boulders: rocks.filter((o) => o.triangles === 80).length, blocks: rocks.filter((o) => o.triangles === 320 && !o.tall).length, spires: rocks.filter((o) => o.tall).length }, widest: Math.max(...rocks.map((o) => o.w)), bad };
     })()`);
     console.log(`  ${JSON.stringify(r)}`);
     assert.ok(r.count > 500, 'rocks at the pass');
     assert.equal(r.count, r.told.count);
-    assert.ok(r.told.triangles === r.kinds.boulders * 180 + (r.kinds.blocks + r.kinds.spires) * 320, 'the triangles told');
+    assert.ok(r.told.triangles === r.kinds.boulders * 80 + (r.kinds.blocks + r.kinds.spires) * 320, 'the triangles told');
     assert.ok(r.widest <= 15 + 1e-6, 'none wider than 15 m');
     assert.deepEqual(r.bad, { road: 0, water: 0, house: 0, town: 0, edge: 0, soft: 0, tree: 0 });
     await page.close();

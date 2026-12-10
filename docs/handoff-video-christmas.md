@@ -37,7 +37,9 @@ north of 35° only). A clip's script on that, with links and camera values: `doc
 ## Snow (live from 8 December, evening, #105)
 
 At Christmas, everywhere (until the evening of 9 December north of 35° only: not Los Angeles, Rio or Sydney): flakes falling
-over the picture, bigger and faster near the camera as the car drives; snow on the roofs and on the trees' crowns;
+over the picture, bigger and faster near the camera as the car drives; snow on the roofs and a cap of it on the trees
+(from 10 December 2026, evening, on their tops alone: before, from close above, a crown was all white and was taken
+for a rock);
 fields, parks, lawns and woods white. The streets stay as they are. In a leaned-back view the flakes fall down the
 picture.
 

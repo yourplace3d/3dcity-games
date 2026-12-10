@@ -4,6 +4,56 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Snow on the trees as a cap; the rocks handed to a session of their own (10 December 2026, evening)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E. Two things that day.
+
+**1. The rocks went to a new session.** The owner's handoff "3DA rocks and a Landscape ground" (Milestone 1,
+procedural rocks) was built here on the branch `rocks`, then the owner: "Open a new session". It is session
+"3DA rocks and a Landscape ground" (session_01SDAhzFK3uJ3YK1Aoj3Br1w), which was given the owner's handoff word for
+word and watches pull request #112 (open, not merged, not deployed). Everything about the rocks is in the entry
+"Rocks where the land is rocky" on that branch's `HANDOFF.md`, not here: this entry is on `main`, the rocks are not.
+When #112 is to go in, `main` has moved by this entry (both add one at the top of this file, and both touch
+`README.md` near "Snow at Christmas"): merge `main` into `rocks` first.
+
+**2. Snow on the trees as a cap, so they are not taken for rocks.** The owner played #112's preview on the iPad in
+Rio's woods in snow and sent a screenshot of big white lumps: "This was in Rio but with the snow I think it's trees.
+Either way I could walk under them". They were trees. Snow lay on every face of a round crown that looks up (from
+0.3 of a face's height towards the sky, all of it from 0.9), and once a crown is squashed flat four of its twelve
+faces look up by 0.72 or more: seen from close above, 90 % of a crown was white, a lump with thin green edges, and a
+fir was a white cone. Walking under them is as it always was: only a trunk is solid (`TRUNK_R`), the crown is
+above, so a person walks under it (in the green it reads as a tree; in the white it read as walking through rock).
+
+- **Now:** the snow lies on their tops alone, with a level edge: on a round crown above 0.55 of its own height (the
+  shape reaches 0.93), on a fir above half its height. `snowOn(mat, instanced, lo, hi, cap)` in
+  `src/scene/snowCover.ts` takes an optional `cap`: snow only above that height of the shape itself (its own y,
+  before it is placed), from the first number to the second; the cap is in the program's key. Roofs, sports grounds
+  and (on `rocks`) the rocks are as before.
+- **The owner's word:** shown Rio and Berlin's Tiergarten before and after: "Do it and write handoff". Merged and
+  deployed in the same go as this entry; look, rather than take this entry's word: a "Deploy the game" run later
+  than the merge in the Actions tab, and the trees in snow (`?try=snow`) green below a white top.
+- **Tested:** `npx tsc --noEmit`; 728 unit tests (one new in `tests/snow.test.ts`: the cap gets a program of its
+  own and is written into the shader; without it the shader is as before); `npm run build`; pictures in Rio
+  (Corcovado) and Berlin (Tiergarten), on foot on an iPad-sized screen, before and after:
+  `node tools/crowns-shot.mjs <repo folder> <out folder> <label> [try words] [lat,lon]` (from a second checkout).
+
+**For the owner**
+
+1. **Under a tree's crown, the player is hidden** when it is big enough. Under a roof the game draws the player's
+   yellow outline on top (`ghost` in `game.ts`, with `Roofs.over`): the same could be done under a crown. Not built.
+2. **#112, the rocks:** its preview is the owner's to play, now in the new session.
+3. As before: the paste of `docs/supabase/play_counts_xmas.sql`; nothing tried on a phone by a session (the owner
+   played the rocks' preview on an iPad).
+
+**What cost time, so it need not again**
+
+- **Look at the shapes before tuning numbers.** A face's height towards the sky decides the snow, and flat shading
+  makes a whole face one colour: a dodecahedron squashed to 0.6 has faces at 0.94, 0.72 and 0, and the top two alone
+  are 62 % of what is seen from above. No line by a face's direction makes a cap; a line by the shape's own height
+  does.
+- **A camera placed by metres after the player was moved more than 450 m from the square's middle** looks at the
+  next square: `tools/crowns-shot.mjs` looks straight down at its spot before anything moves far.
+
 ## Snow everywhere at Christmas; a clip's script on it (9 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, once the review below was live. The owner: "Write a script for a clip about

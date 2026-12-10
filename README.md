@@ -66,7 +66,8 @@ the streets, buildings, water and hills come from the same map squares as
   on the screen at depths of their own between the camera and the ground, so the near ones are bigger and slide
   past faster as the car drives, a few hundred in view; they drift on a light wind, fade out above 400 m (the look
   from high up on arriving) and fall down the picture in a leaned-back view. Snow lies on what faces the sky: the
-  roofs (85 %, so a roof keeps a hint of its colour), a cap on the trees' crowns, some on a fir's sides, and the
+  roofs (85 %, so a roof keeps a hint of its colour), a cap on the trees' crowns and on a fir's top half (only on
+  their tops, with a level edge, so a tree keeps its green and is not taken for a rock; 10 December 2026), and the
   sports grounds, whose turf and lines just show through; fields, parks, lawns and woods are painted white
   (`SNOW_PALETTE`), again when the snow comes or goes while a part of town is played. The streets and the ground keep their colours, so they
   stand out as before. Not while a city is guessed (hidden since the days snow told a city lay in the north, and

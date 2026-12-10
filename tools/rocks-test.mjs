@@ -69,9 +69,12 @@ try {
         if (w.solids.inside(o.x, o.y)) bad.house++;
         if (w.solids.tallestNear(o.x, o.y, 100) > 0) bad.town++;
         if (Math.abs(o.x) > 750 - 8 || Math.abs(o.y) > 750 - 8) bad.edge++;
-        // solid: someone standing in its middle is pushed out of it
+        // solid: someone standing in its middle is pushed, and after a few steps is out of it (where two rocks
+        // overlap, one step out of the first can be a step into the second)
         const c = { x: o.x + 0.05, y: o.y };
-        if (!w.solids.push(c, 0.4) || Math.hypot(c.x - o.x, c.y - o.y) < o.w * 0.2) bad.soft++;
+        let pushed = !!w.solids.push(c, 0.4);
+        for (let k = 0; k < 8; k++) w.solids.push(c, 0.4);
+        if (!pushed || Math.hypot(c.x - o.x, c.y - o.y) < o.w * 0.24) bad.soft++;
       }
       const trees = w.signs.children.find((o) => o.name === 'trees');
       for (const mesh of trees?.children ?? []) {

@@ -153,6 +153,7 @@ margin.
   again by where they lie), so whatever moves them it stays closed, and only then cut into flat faces.
 - **A comment with a backtick inside a script handed to the page as a template string** ends the string: the
   browser test then fails to start with "missing ) after argument list".
+
 ## Snow on the trees as a cap; the rocks handed to a session of their own (10 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E. Two things that day.

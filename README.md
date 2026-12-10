@@ -85,13 +85,16 @@ the streets, buildings, water and hills come from the same map squares as
   (rubble on a harbour's bank: 18 strips in the middle of Hamburg) is not painted either. No rock is modelled by
   hand: each kind (a boulder of 1 to 4 m, a block of 4 to 15 m, a stack for the sea) has six shapes, each built
   once by a fixed chain of steps (`makeRockShape`): a base shape, layers that step out and in and are lighter
-  and darker by turns, cracks, a rough surface, flat faces. 180 triangles a boulder, 320 a block or a stack, no
+  and darker by turns, cracks, a rough surface, flat faces. 80 triangles a boulder, 320 a block or a stack, no
   library. A rock is one of its kind's shapes, turned, stretched and tinted by where it stands on the earth (a
   grid in degrees, as the trees'), so it is the same on every visit and in the next square; it leans with the
   slope it stands on. Drawn many to a mesh in patches of 250 m, with a soft dark patch for a shadow, as the trees
   have. Solid: a car bumps off one as off a wall, people walk round. A tree that would stand in a rock gives way.
-  At Christmas snow lies on their tops and ledges. At most 4,000 in a square, 2,000 on a phone or tablet
-  (`MAX_ROCKS`); the stones are thinned first, the blocks stay. `?try=norocks` leaves them out, to compare.
+  At Christmas snow lies on their tops and ledges, and rock and scree on the ground lie under it. At most 9,000
+  in a square, 6,000 on a phone or tablet (`MAX_ROCKS`), counted in stones, a block or stack counting as four (so
+  720,000 triangles at the very most, and 480,000). Few squares come near it: where one does, its stones are
+  thinned, the blocks stay, and the square beside it may show more stones. `?try=norocks` leaves them out, to
+  compare.
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to

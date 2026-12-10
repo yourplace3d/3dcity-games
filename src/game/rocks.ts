@@ -925,6 +925,8 @@ shadeGeo.dispose = () => {};
 const PATCH = 250;
 /** how far a rock leans with the slope it stands on: all the way and its layers would lie along the slope */
 const LEAN = 0.7;
+/** a rock in the sea stands this much lower (m) */
+const WET_DROP = 0.5;
 
 /**
  * The rocks of a square, in patches: in each, one draw for every shape that stands there, and one for the shade.
@@ -969,7 +971,8 @@ export function rockMesh(rocks: Rock[], ground: (x: number, y: number) => number
           out.lerp(up, 1 - LEAN).normalize();
           q.copy(lean.setFromUnitVectors(up, out)).multiply(turn);
         }
-        m.compose(new Vector3(r.x, ground(r.x, r.y), -r.y), q, new Vector3(r.w, r.w * r.tall, r.w));
+        // in the sea a little lower: the water lies below its banks (`river.ts`), and no rock is to hang over it
+        m.compose(new Vector3(r.x, ground(r.x, r.y) - (r.wet ? WET_DROP : 0), -r.y), q, new Vector3(r.w, r.w * r.tall, r.w));
         mesh.setMatrixAt(k, m);
         colour.copy(STONES[Math.floor(r.tone * 977) % STONES.length]).offsetHSL(0, 0, (((r.tone * 7919) % 1) - 0.5) * 0.07);
         mesh.setColorAt(k, colour);

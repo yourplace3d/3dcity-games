@@ -10,10 +10,13 @@
 
 import earcut from 'earcut';
 import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { cleanRing } from '../export/stl';
 import { pointInRing, ringBounds, signedArea, type Polygon, type Pt } from '../geo/polygon';
+import { roofMesh, type RoofFrame, type RoofMesh } from '../geo/roof';
 
 export interface BuildingSpec {
   poly: Polygon;
+  /** to the top: the ridge, where the building has a pitched roof (the eaves are below it, the house does not grow) */
   height: number;
   minHeight: number;
   estimated: boolean;
@@ -24,6 +27,12 @@ export interface BuildingSpec {
   /** the tile it stands in, and its outline as a whole (where `poly` is a piece of it): see `TileBuilding` */
   tile?: string;
   whole?: Polygon;
+  /**
+   * A pitched roof under `height` (`roofShapes.ts`), in the square's metres; flat without. The pieces of one
+   * building share their whole building's roof, so a piece cut off by a passage or a square's edge closes on
+   * the rest of it.
+   */
+  roof?: RoofFrame;
 }
 
 export interface BuildingsBuild {
@@ -43,6 +52,48 @@ export interface BuildingsBuild {
   count: number;
   estimatedCount: number;
   maxHeight: number;
+  /** per building: 1 where its roof is pitched in its shape (not painted on: `tintBuildings`) */
+  pitched: Uint8Array;
+  /** triangles in the mesh, and of them in pitched roofs' slopes and gables (for the counts in the docs) */
+  triangles: number;
+  roofTriangles: number;
+}
+
+/** A building ready to mesh: its rings, the flat triangulation, and the pitched roof if it has one. */
+interface Plan {
+  rings: Pt[][];
+  tris: number[];
+  roof: RoofMesh | null;
+}
+
+function triangulate(rings: Pt[][]): number[] {
+  const flat: number[] = [];
+  const holeIdx: number[] = [];
+  for (const ring of rings) {
+    if (flat.length) holeIdx.push(flat.length / 2);
+    for (const [x, y] of ring) flat.push(x, y);
+  }
+  return earcut(flat, holeIdx.length ? holeIdx : undefined, 2);
+}
+
+/** As Your Place's `plan`: a roof has to meet its walls point for point, so its rings are cleaned first. */
+function plan(s: BuildingSpec): Plan {
+  const rings = [s.poly.outer, ...s.poly.holes];
+  if (s.roof) {
+    // no repeated points, none on a straight wall: the roof's triangulation would skip them and leave gaps
+    const outer = cleanRing(s.poly.outer);
+    if (outer.length >= 3) {
+      const clean = [outer, ...s.poly.holes.map((h) => cleanRing(h)).filter((h) => h.length >= 3)];
+      const tris = triangulate(clean);
+      if (tris.length) return { rings: clean, tris, roof: roofMesh(clean, tris, s.roof) };
+    }
+  }
+  return { rings, tris: triangulate(rings), roof: null };
+}
+
+/** The eaves of a building with a pitched roof `rise` high under a top at `top`: never below its own floor. */
+function eavesOf(top: number, bottom: number, rise: number): number {
+  return Math.max(top - rise, bottom + 0.5);
 }
 
 /** how far apart two roofs at one height are set (m): too little to see, enough for the depth buffer */
@@ -117,24 +168,27 @@ export function roofTops(specs: BuildingSpec[]): Float32Array {
 export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Polygon) => number, refElev: number, ex: number): BuildingsBuild {
   const tops = roofTops(specs);
   // pass 1: triangulate roofs and count
-  const tris: number[][] = [];
+  const plans: Plan[] = [];
   let vCount = 0;
   let iCount = 0;
   for (const s of specs) {
-    const rings = [s.poly.outer, ...s.poly.holes];
-    const flat: number[] = [];
-    const holeIdx: number[] = [];
-    let r = 0;
-    for (const ring of rings) {
-      if (flat.length) holeIdx.push(flat.length / 2);
-      for (const [x, y] of ring) flat.push(x, y);
-      r += ring.length;
+    const p = plan(s);
+    plans.push(p);
+    const r = p.rings.reduce((a, ring) => a + ring.length, 0);
+    if (p.roof) {
+      // each wall is a fan up to the points along its top; each roof triangle has its own corners
+      let along = 0;
+      for (const ring of p.roof.tops) for (const edge of ring) along += edge.length;
+      vCount += r * 2 + along + p.roof.tris.length;
+      iCount += along * 3 + p.roof.tris.length;
+    } else {
+      vCount += r * 4 + r;
+      iCount += r * 6 + p.tris.length;
     }
-    const t = earcut(flat, holeIdx.length ? holeIdx : undefined, 2);
-    tris.push(t);
-    const under = s.minHeight > 0.5;
-    vCount += r * 4 + r * (under ? 2 : 1);
-    iCount += r * 6 + t.length * (under ? 2 : 1);
+    if (s.minHeight > 0.5) {
+      vCount += r;
+      iCount += p.tris.length;
+    }
   }
 
   const pos = new Float32Array(vCount * 3);
@@ -142,14 +196,19 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
   const ground = new Float32Array(vCount);
   const hag = new Float32Array(vCount);
   const bh = new Float32Array(vCount);
+  // per vertex: its building's eaves above its ground (m); far above the top where the roof is flat. The
+  // windows stop below the eaves (`windows.ts`), so a gable gets none up in its triangle.
+  const eavesAt = new Float32Array(vCount);
   const buildingGround = new Float32Array(specs.length);
   const starts = new Uint32Array(specs.length + 1);
   const bounds = new Float32Array(specs.length * 4);
+  const pitched = new Uint8Array(specs.length);
   const index = new Uint32Array(iCount);
   let v = 0;
   let ii = 0;
   let maxHeight = 0;
   let estimatedCount = 0;
+  let roofTriangles = 0;
 
   const put = (e: number, n: number, g: number, h: number, height: number, nx: number, ny: number, nz: number) => {
     pos[v * 3] = e;
@@ -173,10 +232,15 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
     const bottom = s.minHeight > 0.5 ? s.minHeight : -1.5; // sink slightly so no seam shows on flat ground
     maxHeight = Math.max(maxHeight, top);
     if (s.estimated) estimatedCount++;
-    const rings = [s.poly.outer, ...s.poly.holes];
+    const { rings, tris: t, roof } = plans[bi];
+    // with a pitched roof the walls end at the eaves and rise along the gables: the ridge at the top, so the
+    // house is as tall as the map says (a piece raised over a passage keeps at least half a metre of wall)
+    const eaves = roof && s.roof ? eavesOf(top, s.minHeight > 0.5 ? s.minHeight : 0, s.roof.rise) : 1e4;
+    if (roof) pitched[bi] = 1;
+    const first = v;
 
     // walls (outer CCW, holes CW → interior on the left, outward normal on the right)
-    for (const ring of rings) {
+    rings.forEach((ring, ri) => {
       const n = ring.length;
       for (let k = 0; k < n; k++) {
         const [ae, an] = ring[k];
@@ -188,25 +252,61 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
         const nz = de / len;
         const a0 = put(ae, an, g, bottom, top, nx, 0, nz);
         const b0 = put(be, bn, g, bottom, top, nx, 0, nz);
+        if (roof) {
+          // the wall's top from the edge's end back to its start, then a fan from the first corner
+          const along = roof.tops[ri][k];
+          for (let c = along.length - 1; c >= 0; c--) {
+            const p = along[c];
+            put(roof.xy[p * 2], roof.xy[p * 2 + 1], g, eaves + roof.rise[p], top, nx, 0, nz);
+          }
+          for (let c = 1; c <= along.length; c++) {
+            index[ii++] = a0; index[ii++] = a0 + c; index[ii++] = a0 + c + 1;
+          }
+          // the triangles above the eaves: a gable's
+          roofTriangles += along.length - 1;
+          continue;
+        }
         const b1 = put(be, bn, g, top, top, nx, 0, nz);
         const a1 = put(ae, an, g, top, top, nx, 0, nz);
         index[ii++] = a0; index[ii++] = b0; index[ii++] = b1;
         index[ii++] = a0; index[ii++] = b1; index[ii++] = a1;
       }
-    }
+    });
 
     // roof (and underside for raised parts such as overhangs and bridges)
     const flatPts = rings.flat();
-    const t = tris[bi];
-    const roofStart = v;
-    for (const [e, n] of flatPts) put(e, n, g, top, top, 0, 1, 0);
-    for (let k = 0; k < t.length; k += 3) {
-      const [p, q, r] = [t[k], t[k + 1], t[k + 2]];
-      const ccw = cross2(flatPts[p], flatPts[q], flatPts[r]) > 0;
-      if (ccw) {
-        index[ii++] = roofStart + p; index[ii++] = roofStart + q; index[ii++] = roofStart + r;
-      } else {
-        index[ii++] = roofStart + p; index[ii++] = roofStart + r; index[ii++] = roofStart + q;
+    if (roof) {
+      const { xy, rise, tris } = roof;
+      for (let k = 0; k < tris.length; k += 3) {
+        const [p, q, r] = [tris[k], tris[k + 1], tris[k + 2]];
+        // the face's own normal, in scene axes (east, up, south): each slope is lit as one plane
+        const ux = xy[q * 2] - xy[p * 2];
+        const uy = rise[q] - rise[p];
+        const uz = xy[p * 2 + 1] - xy[q * 2 + 1];
+        const wx = xy[r * 2] - xy[p * 2];
+        const wy = rise[r] - rise[p];
+        const wz = xy[p * 2 + 1] - xy[r * 2 + 1];
+        let nx = uy * wz - uz * wy;
+        let ny = uz * wx - ux * wz;
+        let nz = ux * wy - uy * wx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        for (const c of [p, q, r]) index[ii++] = put(xy[c * 2], xy[c * 2 + 1], g, eaves + rise[c], top, nx, ny, nz);
+      }
+      roofTriangles += tris.length / 3;
+    } else {
+      const roofStart = v;
+      for (const [e, n] of flatPts) put(e, n, g, top, top, 0, 1, 0);
+      for (let k = 0; k < t.length; k += 3) {
+        const [p, q, r] = [t[k], t[k + 1], t[k + 2]];
+        const ccw = cross2(flatPts[p], flatPts[q], flatPts[r]) > 0;
+        if (ccw) {
+          index[ii++] = roofStart + p; index[ii++] = roofStart + q; index[ii++] = roofStart + r;
+        } else {
+          index[ii++] = roofStart + p; index[ii++] = roofStart + r; index[ii++] = roofStart + q;
+        }
       }
     }
     if (s.minHeight > 0.5) {
@@ -222,6 +322,7 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
         }
       }
     }
+    eavesAt.fill(eaves, first, v);
   });
 
   starts[specs.length] = v;
@@ -229,8 +330,10 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
   geometry.setAttribute('position', new BufferAttribute(pos, 3));
   geometry.setAttribute('normal', new BufferAttribute(nrm, 3));
   geometry.setAttribute('aHag', new BufferAttribute(hag, 1));
+  geometry.setAttribute('aEaves', new BufferAttribute(eavesAt, 1));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(vCount * 3).fill(1), 3));
-  // a pitched roof's ridge, on the roof's vertices (`tintBuildings`); none: a flat roof
+  // a pitched roof's ridge painted on a flat one, on the roof's vertices (`tintBuildings`); none: a flat roof,
+  // or one pitched in its shape
   geometry.setAttribute('aRidge', new BufferAttribute(new Float32Array(vCount * 4), 4));
   // Walk it 3D: each vertex knows the middle of its building's footprint (scene x, z), so a
   // building appears whole once that spot is revealed
@@ -246,7 +349,7 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
   geometry.setAttribute('aFoot', new BufferAttribute(foot, 2));
   geometry.setIndex(new BufferAttribute(index, 1));
   geometry.computeBoundingSphere();
-  return { geometry, ground, hag, buildingHeight: bh, buildingGround, starts, bounds, count: specs.length, estimatedCount, maxHeight };
+  return { geometry, ground, hag, buildingHeight: bh, buildingGround, starts, bounds, count: specs.length, estimatedCount, maxHeight, pitched, triangles: iCount / 3, roofTriangles };
 }
 
 /** The building a vertex belongs to (e.g. from a raycast hit's face). */
@@ -382,7 +485,8 @@ export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[],
     if (!t) continue;
     const two = t instanceof Color ? null : t;
     // the ridge in the scene's x, z (x east, z south): across it, towards the sun, and a point on it
-    const r = two?.pitched ? roofRidge((specs[i].whole ?? specs[i].poly).outer) : null;
+    // (painted only on a flat lid: a roof pitched in its shape has its slopes, lit by the sun)
+    const r = two?.pitched && !b.pitched[i] ? roofRidge((specs[i].whole ?? specs[i].poly).outer) : null;
     for (let v = b.starts[i]; v < b.starts[i + 1]; v++) {
       const up = nrm.getY(v) > 0.5;
       const c = two ? (up ? two.roof : two.walls) : (t as Color);

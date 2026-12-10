@@ -23,6 +23,7 @@ import { signedArea, type Polygon } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import type { RoofEstimate, RoofSquares, Rgb } from '../geo/roofSquares';
 import { tileMetres, type MappedColour, type TileFrame } from '../geo/tiles';
+import { roofHabitsAt } from './roofRegions';
 
 /** The plain roofs of a place with nothing recorded. */
 const PLAIN = ['#e9e2d3', '#d9cfc0', '#c9b9a6', '#b9a394', '#cfd3d6', '#b4bcc2', '#d6b9a0', '#c98f78', '#a8b3a0', '#e3d8b8'].map((c) => new Color(c));
@@ -83,14 +84,23 @@ function satelliteOther(other: Rgb, r: number): Color {
   return new Color().setHSL(sat.h, Math.min(0.06, sat.s * 0.6), l, SRGBColorSpace);
 }
 
+/**
+ * A pitched roof that is not red tiles, where no satellite picture tells its colour (`roofRegions.ts`, its
+ * `redRoofs`): slate or concrete tiles, blue-grey, or shingle and metal, brown-grey; `r1`, `r2` in [0, 1).
+ */
+function slate(r1: number, r2: number): Color {
+  const h = r1 < 0.55 ? 212 : 28;
+  return new Color().setHSL(h / 360, 0.06 + 0.07 * r2, 0.3 + 0.16 * ((r1 * 7) % 1), SRGBColorSpace);
+}
+
 /** and its walls, where nothing is recorded around it: light plaster */
 const PLASTER = ['#efe8da', '#e8dfcb', '#f2ede3', '#e4d9c4', '#ebe2cf', '#e1d8ca'].map((c) => new Color(c));
 /**
  * a house: up to four floors (m: an old town's houses stand three or four, 11 to 15 m, Lübeck's 15 where
  * recorded), and a footprint between a garage's and a barn's (m²)
  */
-const HOUSE_HIGH = 15;
-const HOUSE_SMALL = 25;
+export const HOUSE_HIGH = 15;
+export const HOUSE_SMALL = 25;
 export const HOUSE_LARGE = 600;
 
 /** a place of low houses: under this share of its tile's built area stands 12 m or more (`TileData.tallShare`) */
@@ -123,6 +133,8 @@ export interface HouseAsked {
   poly: Polygon;
   /** its outline as a whole, where `poly` is a piece of it */
   whole?: Polygon;
+  /** its roof pitched in its shape (`roofShapes.ts`): asked of only where `localColours` was told the shapes */
+  roof?: unknown;
 }
 
 const CELL = 80;
@@ -195,6 +207,28 @@ function hashId(id: string): number {
   return hash(h, id.length);
 }
 
+/**
+ * A house's own number, from the map's number for it and its outline (its corners), and its size in its
+ * tile's metres (m², `tileMetres`): the same from every square. Many houses share one number on the map
+ * (or have none), so the outline is part of it.
+ */
+export function houseSeed(id: string | undefined, outer: readonly unknown[], area: number): { seed: number; area: number } {
+  return { seed: (Math.floor((id ? hashId(id) : 0) * 0x7fffffff) ^ Math.imul(outer.length, 0x9e3779b1)) >>> 0, area };
+}
+
+/**
+ * The draw that makes a house's roof red-brown where the satellite saw a share of them so (red where under the
+ * share): in [0, 1), the house's own. `roofShapes.ts` takes the same draw, so the red roofs are pitched first.
+ */
+export function redDraw(seed: number, area: number): number {
+  return hash(seed ^ 0x68e31da4, Math.round(area * 10));
+}
+
+/** Another of a house's own draws in [0, 1), by a salt of the asker's (`roofShapes.ts`). */
+export function houseDraw(seed: number, area: number, salt: number): number {
+  return hash((seed ^ salt) >>> 0, Math.round(area * 10) ^ 0x2545f491);
+}
+
 export interface LocalColours {
   /**
    * `id`: the map's number for the building; with it the colour is the same in every square it is
@@ -211,6 +245,12 @@ export interface LocalColours {
    * their share, else in their other colour; pitched where roofs are tiled as above, else flat over the
    * walls `at` would give the house. Else null, and `at` gives its colour. Picked from the house's own
    * outline, measured in its tile's metres, so each house has its own shade, the same from every square.
+   *
+   * Told the roofs' shapes (`shapes`, as `roofShapes.ts` decided them, `HouseAsked.roof`), a house's roof is
+   * pitched where it was built so, not where roofs are tiled, and its colour follows: a flat roof is never
+   * tiled red where the satellite did not see it red (`at` gives it, or the satellite's colour toned as a
+   * flat roof); a pitched roof where nothing tells its colour is red tiles where roofs are tiled, else red with
+   * the region's share (`redRoofs`) or slate.
    */
   house(e: number, n: number, b: HouseAsked): TwoTone | null;
   /**
@@ -224,8 +264,10 @@ export interface LocalColours {
 /**
  * `lowPlace`: whether a tile (`tileKey`) is a place of low houses (`LOW_PLACE`); without, every one is.
  * `roofs`: what a satellite picture tells of the houses' roofs (`loadRoofSquares`); without, nothing.
+ * `shapes`: whether the roofs' shapes were decided (`roofShapes.ts`): then a house is pitched where its
+ * `roof` says so; without (`?try=noroofs`), where roofs are tiled, as before.
  */
-export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: (tile: string) => boolean = () => true, roofs: RoofSquares | null = null): LocalColours {
+export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: (tile: string) => boolean = () => true, roofs: RoofSquares | null = null, shapes = false): LocalColours {
   // a building shows the colour recorded for it; what it hands on to its neighbours is the one shade
   // of its key. Both depend on the colour alone, not on what else was read before it.
   const owns = new Map<string, Shade>();
@@ -386,15 +428,18 @@ export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: 
       // upper floor) is the house's as much as the rest of it, the same roof from the same number
       if (b.height > HOUSE_HIGH) return null;
       const tiled = tiledRoofs(ll.lat, ll.lon) && lowPlace(tile);
+      // pitched in its shape, or as before where roofs are tiled
+      const pitched = shapes ? !!b.roof : tiled;
       // what the satellite saw of the houses' roofs around it
       const seen = roofs?.houses(ll.lon, ll.lat) ?? null;
-      if (!tiled && !seen) return null;
+      if (!seen && !pitched) return null;
+      if (!tiled && !seen && !shapes) return null;
       const outer = (b.whole ?? b.poly).outer;
       const area = Math.abs(signedArea(outer)) * frameOf(tile).area;
       if (area < HOUSE_SMALL || area > HOUSE_LARGE) return null;
       // one number for many houses: the shades are picked by each one's outline as well, its size
       // in its tile's metres (the same from every square) and its corners
-      const seed = (Math.floor((b.id ? hashId(b.id) : 0) * 0x7fffffff) ^ Math.imul(outer.length, 0x9e3779b1)) >>> 0;
+      const { seed } = houseSeed(b.id, outer, area);
       const r = hash(Math.round(area * 10), seed);
       // a house of a village picks among its neighbours' colours by its own outline; another keeps the
       // walls `at` gives it
@@ -406,19 +451,21 @@ export function localColours(mapped: MappedColour[], proj: Projector, lowPlace: 
       const r2 = hash(seed, Math.round(area * 10));
       const [r3, r4] = [hash(r2 * 4294967296, seed), hash(seed ^ 0x5bd1e995, Math.round(area))];
       let roof: Color;
-      if (!seen) roof = tiles(r, r3, r4);
-      else {
+      if (!seen) {
+        // pitched: red tiles where roofs are tiled, else red with the region's share, or slate
+        roof = tiled || redDraw(seed, area) < roofHabitsAt(ll.lat, ll.lon).redRoofs ? tiles(r, r3, r4) : slate(r2, r3);
+      } else {
         counts.satellite++;
         // red-brown with the chance the satellite saw, by a number of the house's own (not the one that
         // picks the shade of red)
-        if (hash(seed ^ 0x68e31da4, Math.round(area * 10)) < seen.share) {
+        if (redDraw(seed, area) < seen.share) {
           counts.satelliteRed++;
           roof = satelliteTiles(seen, r, r3, r4);
         } else roof = satelliteOther(seen.other, r2);
         // a flat roof toned as the recorded flat roofs are, but keeping the satellite's light and dark
-        if (!tiled) roof = toned(roof, SRGBColorSpace);
+        if (!pitched) roof = toned(roof, SRGBColorSpace);
       }
-      return { walls: tiled && g.how === 'plain' ? PLASTER[Math.floor(r2 * PLASTER.length)] : g.colour, roof, pitched: tiled };
+      return { walls: tiled && g.how === 'plain' ? PLASTER[Math.floor(r2 * PLASTER.length)] : g.colour, roof, pitched };
     },
   };
 }

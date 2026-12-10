@@ -89,9 +89,18 @@ export interface TileData {
    * suburbs of houses some ten, city centres from 40 up.
    */
   tallShare: Map<string, number>;
+  /**
+   * The outlines of the buildings standing on the ground (no upper part), as each tile has them, in the square
+   * and `OUTLINES_AROUND_M` round it: a house finds its neighbours here (a row's shared walls, `roofShapes.ts`),
+   * also one at the square's edge, the same from every square.
+   */
+  outlines: Polygon[];
   features: FeatureSet;
   settlements: Settlement[];
 }
+
+/** how far round the square the buildings' outlines are kept for their neighbours (m) */
+export const OUTLINES_AROUND_M = 40;
 
 // ---------------------------------------------------------------- fetching
 
@@ -341,6 +350,8 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   const buildings: TileBuilding[] = [];
   const colours: MappedColour[] = [];
   const heights: MappedHeight[] = [];
+  const outlines: Polygon[] = [];
+  const around = h + OUTLINES_AROUND_M;
   const built = new Map<string, { area: number; tall: number }>();
   // each tile's own square, for a building joined across an edge between two
   const boxes: Array<{ key: string; box: [number, number, number, number] }> = [];
@@ -394,6 +405,10 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
               if (height >= 12) b.tall += area;
               built.set(tile, b);
             }
+          }
+          if (minHeight <= 0.5) {
+            const [x0, y0, x1, y1] = ringBounds(p.outer);
+            if (x1 > -around && x0 < around && y1 > -around && y0 < around) outlines.push(p);
           }
           // a building standing on the ground: an upper part of one (a tower's top) tells no neighbour's height
           if (heightKnown && minHeight <= 0.5) {
@@ -517,7 +532,7 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   }
 
   const tallShare = new Map([...built].map(([k, b]) => [k, b.area > 0 ? b.tall / b.area : 0]));
-  return { buildings, colours, heights, tallShare, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
+  return { buildings, colours, heights, tallShare, outlines, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
 }
 
 function collectPlaces(t: LoadedTile, proj: Projector, into: Map<string, Settlement>): void {

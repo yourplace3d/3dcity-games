@@ -10,6 +10,8 @@ import { makeProjector, type LngLat, type Projector } from '../geo/projection';
 import { loadHeightGrid, sampleGrid } from '../geo/terrain';
 import { DATA_ZOOM, fetchTiles, parseTiles, tilesForSquare, type LoadedTile } from '../geo/tiles';
 import { loadRoofSquares } from '../geo/roofSquares';
+import { loadMapRoofs } from '../geo/roofShapesFile';
+import { roofShapes, roofsOn } from './roofShapes';
 import { CityModel } from '../scene/cityModel';
 import { PALETTE } from '../scene/overlay';
 import { buildRoadMeshes, disposeRoadMeshes, showRelief } from './roadMesh';
@@ -416,15 +418,19 @@ export class World {
   readonly tunnels: Tunnels;
 
   static async load(centre: LngLat, texturePx: number): Promise<World> {
-    const [grid, tiles, cover, roofs] = await Promise.all([
+    const [grid, tiles, cover, roofs, mapRoofs] = await Promise.all([
       loadHeightGrid(centre, AREA_SIZE_M, GRID_N),
       fetchTiles(tilesForSquare(centre, AREA_SIZE_M, DATA_ZOOM)),
       treesWanted() && SATELLITE_TREES ? loadLandCover(centre, AREA_SIZE_M) : Promise.resolve(null),
       // what a satellite picture tells of the houses' roofs, where it was read for the place
       loadRoofSquares(centre, AREA_SIZE_M),
+      // and what the map records of their shapes, where the bake read it (`roofShapes.ts`)
+      loadMapRoofs(centre, AREA_SIZE_M),
     ]);
     // Building a square takes a few hundred milliseconds of work. Done in one go it froze the game
     // mid-drive each time the next square arrived, so it is done in steps with a frame in between.
+    // (How long the steps took, for the docs and tools: `model.buildTimes`.)
+    const t0 = performance.now();
     const data = parseTiles(tiles, centre, AREA_SIZE_M);
     // tunnels for cars go to the road network alone: nothing on the ground is drawn or cut for them
     const tunnels = data.features.lines.filter((l) => l.tunnel);
@@ -482,23 +488,29 @@ export class World {
     // parks, gardens and water with sharp edges, not stretched soft
     if (!softGroundWanted()) sharpenGround(model.terrain.surface.material, texturePx);
     await breathe();
+    // a building at a well-known sight stays bare, and flat
+    const famous = sightsIn(makeProjector(centre), AREA_SIZE_M / 2);
+    // pitched roofs in their shapes, by region, satellite and map (`roofShapes.ts`; `?try=noroofs`: flat, as before)
+    const shaped = roofsOn();
+    const tShapes = performance.now();
+    const shapeCounts = shaped ? roofShapes(shapes, { proj: squareProj, satellite: roofs, mapped: mapRoofs, sights: famous, outlines: data.outlines }) : null;
+    const tMesh = performance.now();
     // windows and doors on the walls (`?try=nowindows` leaves them out in that browser)
     if (windowsOn()) {
-      // a building at a well-known sight stays bare
-      const famous = sightsIn(makeProjector(centre), AREA_SIZE_M / 2);
       model.onBuildings = (mesh) => {
         styleWindows(mesh.geometry, famous, centre.lat, centre.lon);
         addWindows(mesh.material);
       };
     }
     model.setBuildingSpecs(shapes);
+    const tMeshed = performance.now();
     await breathe();
     // sports grounds too: turf with sharp edges and white lines
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     // at Christmas in the north, snow on the fields, parks, lawns and woods (`snow.ts`)
     model.overlay.snow = snowing(centre.lat);
     model.setFeatures(data.features);
-    const colours = localColours(data.colours, makeProjector(centre), lowPlace, roofs);
+    const colours = localColours(data.colours, makeProjector(centre), lowPlace, roofs, shaped);
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
     // number, and its outline as a whole; a guess is made for the whole building, from its own tile.
     // A low house where roofs are tiled gets a red one, and a house where the satellite saw the roofs
@@ -510,8 +522,9 @@ export class World {
       }
       return colours.house(e, n, b) ?? colours.at(e, n, b.id, b.tile);
     });
-    (model as unknown as { roofCounts: unknown }).roofCounts = colours.counts;
+    (model as unknown as { roofCounts: unknown }).roofCounts = { ...colours.counts, shapes: shapeCounts };
     (model as unknown as { heightCounts: unknown }).heightCounts = heightCounts;
+    (model as unknown as { buildTimes: unknown }).buildTimes = { shapes: tMesh - tShapes, buildings: tMeshed - tMesh, since: t0 };
     await breathe();
     const roads = new RoadNet([...data.features.lines, ...tunnels], AREA_SIZE_M / 2, keepsLeft(centre.lat, centre.lon));
     await breathe();
@@ -614,6 +627,9 @@ export class World {
         half: AREA_SIZE_M / 2,
       },
     );
+    // the whole build, from the tiles in to here, breaths between steps included
+    const times = (model as unknown as { buildTimes: { since: number; total?: number } }).buildTimes;
+    times.total = performance.now() - times.since;
     return world;
   }
 

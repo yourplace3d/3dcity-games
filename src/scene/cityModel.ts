@@ -41,6 +41,11 @@ export interface ModelStats {
   contourInterval: number;
   /** share of the square that is sea (from coastlines) */
   seaShare: number;
+  /** triangles in the buildings' mesh, and of them in pitched roofs' slopes and gables */
+  triangles: number;
+  roofTriangles: number;
+  /** buildings with a pitched roof in its shape */
+  pitched: number;
 }
 
 /** Where a tap landed, in metres from the centre; `building` when it hit one. */
@@ -469,6 +474,9 @@ export class CityModel implements ModelSurface {
       estimatedShare: b && b.count ? b.estimatedCount / b.count : 0,
       contourInterval: this.uniforms.uInterval.value,
       seaShare: this.seaFraction,
+      triangles: b?.triangles ?? 0,
+      roofTriangles: b?.roofTriangles ?? 0,
+      pitched: b ? b.pitched.reduce((a, v) => a + v, 0) : 0,
     };
   }
 

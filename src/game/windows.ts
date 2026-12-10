@@ -168,6 +168,8 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
   const pos = geometry.getAttribute('position');
   const foot = geometry.getAttribute('aFoot');
   const hag = geometry.getAttribute('aHag');
+  // a pitched roof's eaves (`buildingsMesh.ts`): the house's windows are those of its walls, not of its ridge
+  const eaves = geometry.getAttribute('aEaves') as BufferAttribute | undefined;
   const n = pos.count;
   const a = new Float32Array(n * 4);
   const b = new Float32Array(n * 4);
@@ -192,6 +194,7 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
       high = Math.max(high, hag.getX(to));
       to++;
     }
+    if (eaves) high = Math.min(high, eaves.getX(from));
     const ground = (x1 - x0) * (z1 - z0);
     // the middle of the footprint on the earth (scene z runs south): the same building, whichever
     // square drew it, gets the same numbers
@@ -334,25 +337,26 @@ const ROOMS = `
 export function addWindows(mat: MeshStandardMaterial): void {
   const before = mat.onBeforeCompile;
   const rooms = roomsOn();
-  mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-2' : 'bldg-ao-windows-4');
+  mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-3' : 'bldg-ao-windows-5');
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aWinA;\nattribute vec4 aWinB;\nattribute vec2 aFoot;\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;\nvarying vec3 vWinWorld;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aWinA;\nattribute vec4 aWinB;\nattribute vec2 aFoot;\nattribute float aEaves;\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;\nvarying vec3 vWinWorld;\nvarying float vWinEaves;')
       .replace(
         '#include <begin_vertex>',
         // where the point lies from the middle of its building's footprint: the bays are counted from
         // there, so they stay put when the next square (with its own middle) loads
-        '#include <begin_vertex>\nvWinA = aWinA;\nvWinB = aWinB;\nvWinRel = (modelMatrix * vec4(transformed.x - aFoot.x, 0.0, transformed.z - aFoot.y, 0.0)).xz;\nvWinNrm = normalize(mat3(modelMatrix) * objectNormal);\nvWinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+        '#include <begin_vertex>\nvWinA = aWinA;\nvWinB = aWinB;\nvWinEaves = aEaves;\nvWinRel = (modelMatrix * vec4(transformed.x - aFoot.x, 0.0, transformed.z - aFoot.y, 0.0)).xz;\nvWinNrm = normalize(mat3(modelMatrix) * objectNormal);\nvWinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;\nvarying vec3 vWinWorld;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;\nvarying vec3 vWinWorld;\nvarying float vWinEaves;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += winGlow;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 vec3 winGlow = vec3(0.0);
-if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5) {
+// under a pitched roof, only the floors whose glass ends below the eaves: none up in a gable
+if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5 && (floor(vHag / vWinA.y) + vWinB.y) * vWinA.y < vWinEaves - 0.15) {
   // along the wall and up it, counted in bays and floors; along the wall from the building's middle,
   // half a bay on, so that a bay (and on the ground floor a door) sits in the middle of a front
   vec2 along = normalize(vec2(-vWinNrm.z, vWinNrm.x));

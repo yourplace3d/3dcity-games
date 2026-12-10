@@ -3,6 +3,9 @@
 // In each place a row of every kind stands on the streets near the start (the same row before and after: the
 // places are drawn with a fixed seed), and the game's camera looks at it: <name>-<after|before>-play.png from
 // 45 m straight down, -lean.png leaned back from 30 m. Prints the draw calls of a frame, and the cars' share of them.
+// MIX=1: instead, 18 cars of the place's own traffic (`carRegions.ts`): its saloons and vans, 45 to 18 as the game
+// draws them (its buses, police and sports cars are the same everywhere), where the game's moving traffic was taken
+// away (parked cars stay: they are the place's too), and the camera higher: <name>-mix-play.png, -mix-lean.png.
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -41,35 +44,61 @@ try {
       await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 240000 });
       await page.waitForTimeout(1500);
       await page.addStyleTag({ content: '.card, #sale, .sale, .tour, #tour, .toast { display: none !important; }' });
-      const where = await page.evaluate((row) => {
+      const mixed = !!process.env.MIX;
+      const where = await page.evaluate(async ([fixed, mixed]) => {
         const g = window.game;
         const w = g.world;
         // a seeded draw, so the row stands in the same places before and after
+        // mulberry32: the plain multiply-by-16807 draw leans hard on its first numbers from a small seed
         let s = 12345;
-        const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+        const rnd = () => {
+          s = (s + 0x6d2b79f5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
         const [px, py] = g.pos();
         const placed = [];
+        let row = fixed;
+        if (mixed) {
+          // only the drawn cars and the parked ones: the game's moving traffic goes
+          for (const c of [...g.cars]) if (c.driver === 'ai' || c.driver === 'cop') g.remove(c);
+          // the place's own traffic, drawn as the game draws it (`Game.spawnTraffic`, `Game.regional`)
+          const { carMixAt, trafficLook } = await import('/src/game/carRegions.ts');
+          const at = w.proj.toLngLat(0, 0);
+          const m = carMixAt(at.lat, at.lon);
+          row = [];
+          for (let i = 0; i < 18; i++) {
+            const kind = rnd() < 45 / 63 ? 'sedan' : 'van';
+            const pick = trafficLook(kind, m, rnd);
+            row.push([kind, { look: pick.look, ...(pick.colour ? { colour: pick.colour } : {}) }]);
+          }
+        }
         for (const [kind, make] of row) {
           for (let t = 0; t < 40; t++) {
-            const p = w.roads.randomPlace('traffic', px, py, 4, 40, rnd);
+            const p = w.roads.randomPlace('traffic', px, py, 4, mixed ? 24 + t : 40, rnd);
             if (!p) continue;
             const [x, y] = w.roads.lanePoint(p, 2.2);
-            if (placed.some(([qx, qy]) => Math.hypot(qx - x, qy - y) < (kind === 'bus' ? 13 : 7.5))) continue;
+            if (placed.some(([qx, qy]) => Math.hypot(qx - x, qy - y) < (kind === 'bus' ? 13 : mixed ? 6.5 : 7.5))) continue;
             const [hx, hy] = w.roads.heading(p);
-            g.place(kind, x, y, Math.atan2(hy, hx), make);
+            const c = g.place(kind, x, y, Math.atan2(hy, hx), make);
             placed.push([x, y]);
+            (window.drawn ??= []).push(c);
             break;
           }
         }
         return [px, py];
-      }, ROW);
-      const shots = [['play', 45, 0], ['lean', 30, 0.9]];
+      }, [ROW, mixed]);
+      const shots = mixed ? [['mix-play', 50, 0], ['mix-lean', 38, 0.95]] : [['play', 45, 0], ['lean', 30, 0.9]];
       for (const [view, h, tilt] of shots) {
-        await page.evaluate(([x, y, h, tilt]) => {
-          window.game.director = (dt, f) => ({ ...f, x, y, h, tilt, yaw: Math.PI / 2 });
-        }, [...where, h, tilt]);
+        await page.evaluate(([x, y, h, tilt, mixed]) => {
+          const g = window.game;
+          g.director = (dt, f) => ({ ...f, x, y, h, tilt, yaw: Math.PI / 2 });
+          // traffic that drove in since goes again
+          if (mixed) for (const c of [...g.cars]) if (c.driver === 'ai' || c.driver === 'cop') g.remove(c);
+        }, [...where, h, tilt, mixed]);
         await page.waitForTimeout(1800);
-        await page.screenshot({ path: `${OUT}/${name}-${tag}-${view}.png` });
+        await page.screenshot({ path: `${OUT}/${name}-${mixed ? '' : `${tag}-`}${view}.png` });
       }
       const calls = await page.evaluate(() => {
         const g = window.game;

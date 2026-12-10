@@ -4,6 +4,57 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Real roofs (begun) and cars with shapes, on the branch `claude/3da-roofs-cars-olzd43` (10 December 2026)
+
+By session_01SDAhzHd9PrY84tyu1W8k7i, from the handoff "3DA, real roofs by region, then real-shaped cars". Nothing
+of this is on `main` or deployed: no pull request, no deploy without the owner's word. The handoff said to stop
+after the roofs and show them; the owner then asked for the cars first ("Ok do the cars and send me the
+exaples"), so the cars are done to 2c and the roofs are half done.
+
+**Cars (Milestone 2, parts 2a to 2c).**
+- **2a, shapes:** `src/game/carBody.ts` draws every car, special and gem from its side outline: pushed out to
+  the car's width with the edges cut off, a cab that leans in to the roof with side windows and pillars, glass,
+  lamps that glow, mirrors, and round wheels (12 sides) in dark arches. The measures are still `SPECS` (and
+  `LOOK_SPECS` for the new kinds), so driving, crashes and collisions do not change. The specials keep their own
+  outlines (the convertible, the limousine, the coupé, the round car, the roadster, the truck); bus, tram and
+  train are long bodies with a raked nose. `?try=boxcars` gives back the cars of boxes, to compare.
+- **2b, one mesh a car:** one geometry with vertex colours and one shared material for every car (a small
+  shader patch makes glass shine and lamps glow), cached by kind, look, paint and size. The police lamps stay
+  separate, to blink. A street in Berlin-Kreuzberg with full traffic: **418 draw calls a frame before, 118
+  after** (88 cars of 989 meshes before; 89 cars of 95 meshes after). With each city's mix: Tokyo 129,
+  New York 126, London 128, Berlin 135 draw calls.
+- **2c, new kinds and where they drive:** hatchback, estate, SUV, pickup, kei car, scooter with its rider,
+  taxis (yellow, ivory, white, two-tone, black cab, or the local paint with a roof sign), box van, ambulance,
+  fire engine. They are looks of the saloon and the van, so the game's traffic shares (police, bus, saloon,
+  van, sports car) are as before. `src/game/carRegions.ts` holds the table: 19 parts of the world and a row for everywhere else, each with
+  the shares of the saloon's eight bodies, the local taxi and a reason; regions blend over 1 degree at their
+  edges, as the roof table does. Parked cars are drawn from the same table, without scooters, ambulances or fire
+  engines. A car kept in the garage keeps its body (`look` in the save; an unknown or wrong one is dropped).
+  The start car and the cars given for jobs stay plain saloons.
+- **The owner should read the table before it ships** (the handoff asks for it): `CAR_HABITS` in
+  `src/game/carRegions.ts`, one row a region with its reason. Pictures: `docs/cars-new-kinds.jpg` (every new
+  kind), `docs/cars-new-kinds-above.jpg` (from above, near the game's height), `docs/cars-mix-table.jpg`
+  (20 cars drawn from the table in Tokyo, New York, London and Berlin, counted), `docs/cars-mix-streets.jpg`
+  (the four cities in the game), plus the 2a pictures `docs/cars-showroom-*.jpg`, `docs/cars-above-*.jpg`,
+  `docs/cars-street-berlin.jpg`.
+- **Tests:** `tests/carBody.test.ts` (every body closed, no NaN, under the triangle cap of 1,100, or 2,600 for
+  anything longer than 7 m, its size true to its measures), `tests/carRegions.test.ts` (every row adds up, blends
+  are stable, the four cities get their own mix and taxi, the garage keeps a body), and `tests/carLooks.ts`, a
+  helper for tests that read a car's paint and shape from its one mesh (`specials`, `garage`).
+- **Tools:** `tools/car-show/` is a showroom page (`?view=tiles|top|long|mix`, `&set=new`); `tools/car-shots.mjs`
+  takes its pictures; `tools/car-street.mjs` takes them in the game and prints the draw calls (`MIX=1` for a
+  city's own mix).
+- **For the owner, not done:** 2d (wheels that turn, a body that leans) only if the owner says yes; a free CC0
+  low-poly car kit only if the owner asks. Cars still take no snow, as before (their colour matters for find
+  jobs).
+
+**Roofs (Milestone 1), work in progress** (commit 71fb5a7): `src/geo/roof.ts` builds pitched roofs (gabled,
+hipped, pyramid and more) on the houses, `src/game/roofShapes.ts` decides which houses get which shape, and
+`src/game/roofRegions.ts` is its regional table. On by default on this branch; `?try=noroofs` keeps every roof
+flat, as before. Still to do: the per-square counts from OpenStreetMap (the Overpass server failed on all 15
+tries from the cloud), tests for the choice, a check against photos in five or more places, pictures before
+and after with the build time and triangle count, and the roof table for the owner to read.
+
 ## Snow everywhere at Christmas; a clip's script on it (9 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, once the review below was live. The owner: "Write a script for a clip about

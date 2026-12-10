@@ -430,7 +430,8 @@ the streets, buildings, water and hills come from the same map squares as
   window is big enough on the screen to show it; further off the glass stays flat. `?try=norooms` switches them
   off in that browser, until `?try=rooms` (`ROOMS` in `src/game/windows.ts`).
 - **Cars with shapes** (December 2026): every car is drawn from its side outline, pushed out to its width with
-  the edges cut off, with a cab that leans in to the roof, side windows, lamps and round wheels in their arches,
+  the edges cut off and the ends rounded, with a cab that leans in to the roof, side windows in black frames,
+  lamps, a grille, number plates, door lines and round wheels with rims in their arches,
   as one mesh with one shared material (the police lamps stay apart, to blink). The measures did not change, so
   driving and crashes are as before. `?try=boxcars` shows the cars of boxes, as they were, to compare. Traffic
   and parked cars follow the place (`src/game/carRegions.ts`): kei cars and two-tone taxis in Japan, pickups,

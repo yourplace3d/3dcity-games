@@ -11,8 +11,8 @@ session): its Milestone 1, "procedural rocks (build this)". Its Milestone 2, the
 Place, is "start only after the owner says so": **not started**. Then the owner: "Open a new session", so the work
 goes on in a new session from this entry.
 
-**Where it stands.** Everything is on the branch `rocks` (from `main` at `ef3b386`, #110), pushed. **No pull
-request is open, nothing is on `main`, nothing is deployed.** The handoff: "Don't push to `main` and don't deploy
+**Where it stands.** Everything is on the branch `rocks` (from `main` at `ef3b386`, #110), pushed. **Pull request #112 is open for it
+(not merged), nothing is on `main`, nothing is deployed.** The handoff: "Don't push to `main` and don't deploy
 (mindmacher.com/3da) without the owner's OK."
 
 **Looked at in the tiles, not assumed** (`README.md`, "Rocks", has what was built from it):

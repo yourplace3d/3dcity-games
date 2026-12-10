@@ -95,6 +95,19 @@ the streets, buildings, water and hills come from the same map squares as
   720,000 triangles at the very most, and 480,000). Few squares come near it: where one does, its stones are
   thinned, the blocks stay, and the square beside it may show more stones. `?try=norocks` leaves them out, to
   compare.
+- **A tunnel's mouth and a subway's stairs in a few looks** (10 December 2026, the owner: "could you use this
+  technique now for tunnel entrances and subway and other recurring objects?"; `src/game/portals.ts`). As the rocks:
+  a look is put together from a few fixed steps, and which one stands where comes from the place on the earth, so
+  it is the same on every visit and in the next square. **A tunnel's mouth:** its opening is square under a lintel
+  (as it was) or under an arch (a tube up to 13 m wide); its face is concrete (as it was) or stone with a lighter
+  coping. Where it lies in the open and the ground rises at least 3.5 m within 24 m behind it, the tunnel goes
+  **into rock**: the bank over it is stone instead of grass, and four to seven blocks of rock (the rocks' own
+  shapes: solid, under snow at Christmas) stand over it and beside it, none in front of the opening, on a road, in
+  a house or in water. Never in a town (built-up ground within 40 m, or over three tenths of the ground within
+  300 m) nor at the square's edge. **A subway's stairs:** a low wall on three sides (as it was, four in ten), a
+  railing on a kerb (a third), or the wall with a glass roof over the deep end. `?try=plain` gives each the one
+  look it had; `?try=norocks` keeps the looks and leaves the rock at the mouths out. Bus and tram stops are as
+  they were.
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to
@@ -619,6 +632,9 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
 - `src/game/rocks.ts`: rocks where the land is rocky: the chain of steps that makes a rock's shape, where rocks
   stand (the map's rock, scree and cliff lines, steep ground, a steep shore), their meshes and what is solid of
   them. `src/geo/tiles.ts` reads the rock areas and the cliff lines; `ground.ts` says which ground is a town's.
+- `src/game/portals.ts`: the looks of a tunnel's mouth (`portalLook`, and `portalRocks` for one that goes into
+  rock) and of a subway's stairs (`entranceStyle`), by where they stand. `roadMesh.ts` (`portalParts`) and
+  `subwaySign.ts` build them.
 - `src/game/game.ts`: you, traffic, people, police, jobs, camera.
 - `src/game/homes.ts`: which buildings are for sale and their prices, what the player owns, and the rent.
   `src/homesUi.ts`: the offer after a run, the panel beside a building, the roof marks and the rent on return.
@@ -688,6 +704,9 @@ bridge pass the cars on it.
   in the game's own view on a street beside them, and what a square's rocks cost (`PHONE=0` for a desk's screen,
   `SNOW=1` for Christmas). `tools/rocks-bench.html` (with `npx vite`): every shape in rows (`#shapes`), or the
   worst case timed, a whole square of scree under the game's camera (`window.result`).
+  `tools/looks-shot.mjs <folder> [name=lat,lon …]`: pictures of the tunnels' mouths and the subways' stairs, one
+  of each look there is near the middle, in their looks and with `?try=plain`, from above and leaned back; prints
+  how many mouths, stairs and rocks the square has (`SNOW=1`, `PHONE=0`, `ONLY=looks`, `MOST=0` for the numbers alone).
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

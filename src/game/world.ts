@@ -28,6 +28,7 @@ import { localHeights } from './localHeights';
 import { builtUpTest, calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
 import { findLots, type Lot } from './homes';
+import { entranceStyle, looksWanted, portalLook, portalRocks, type Mouth } from './portals';
 import { entranceSpot, subwayEntrances, subwayLetter, type EntranceSpot } from './subwaySign';
 import { kerbSpot, stopShapes, type StopSign, type StopSpot } from './stopShapes';
 import { addWindows, styleWindows, windowsOn } from './windows';
@@ -231,7 +232,7 @@ function townSights(tiles: LoadedTile[], proj: Projector, half: number): Sight[]
 
 
 /** What stands at every stop: a shelter, a platform, or a stairwell, each with its sign. */
-function stopSigns(stops: Stop[], groundY: (x: number, y: number) => number, roads: RoadNet, letter: 'U' | 'M', sign: StopSign, leftHand: boolean): Group {
+function stopSigns(stops: Stop[], groundY: (x: number, y: number) => number, roads: RoadNet, letter: 'U' | 'M', sign: StopSign, leftHand: boolean, proj: Projector | null = null): Group {
   const g = new Group();
   const spots: StopSpot[] = [];
   const entrances: EntranceSpot[] = [];
@@ -239,7 +240,8 @@ function stopSigns(stops: Stop[], groundY: (x: number, y: number) => number, roa
     if (s.kind === 'subway') {
       // a stairwell with its sign, on the pavement and lying along the street beside it
       const { x, y, heading } = entranceSpot(s.x, s.y, roads, leftHand);
-      entrances.push({ x, y, ground: groundY(x, y) + riseUnder(groundY, x, y, 4), heading });
+      // its look by where it stands (`portals.ts`)
+      entrances.push({ x, y, ground: groundY(x, y) + riseUnder(groundY, x, y, 4), heading, style: proj ? entranceStyle(proj, x, y) : 'wall' });
       continue;
     }
     // a bus stop or a tram stop: beside its street or track, on the side it lies on
@@ -536,7 +538,10 @@ export class World {
     const wet: AreaFeature[] = [...data.features.areas, { kind: 'water', polys: basins.map((b) => b.poly) }];
     const water = new WaterMask(wet, data.features.lines, data.features.sea ?? [], AREA_SIZE_M, decks.map((d) => d.poly));
     const river = waterTest(bodies);
-    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river);
+    // a tunnel's mouth in one of a few looks, by where it stands; into rock only if the rocks are on (`portals.ts`)
+    const portalSite = { proj: makeProjector(centre), half: AREA_SIZE_M / 2, ground: (x: number, y: number) => surfaceY(model, x, y), builtUp: inTown };
+    const mouthLook = looksWanted() ? (f: Mouth) => ({ ...portalLook(f, portalSite), ...(rocksWanted() ? {} : { rock: false }) }) : undefined;
+    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river, mouthLook);
     model.group.add(ribbons);
     await breathe();
     // the homes for sale are the buildings as the map has them, as before passages were cut: an
@@ -545,7 +550,7 @@ export class World {
     const solids = new Solids(shapes);
     // last, when nothing works the ground's surface over again
     showRelief(model.terrain.surface.geometry);
-    const signs = stopSigns(stops, (x, y) => surfaceY(model, x, y), roads, subwayLetter(centre.lat, centre.lon), 'picture', keepsLeft(centre.lat, centre.lon));
+    const signs = stopSigns(stops, (x, y) => surfaceY(model, x, y), roads, subwayLetter(centre.lat, centre.lon), 'picture', keepsLeft(centre.lat, centre.lon), looksWanted() ? makeProjector(centre) : null);
     model.group.add(signs);
     const basinShape = basinMesh(basins, (x, y) => surfaceY(model, x, y));
     if (basinShape) signs.add(basinShape);
@@ -579,6 +584,8 @@ export class World {
         portals: new Tunnels(roads).mouths,
         max: maxRocks(),
       });
+      // and at a tunnel's mouth that goes into rock, blocks over it and beside it
+      if (looksWanted()) rocks.push(...portalRocks(ribbons.userData.mouths as Mouth[], { ...portalSite, onRoad: (x, y) => roads.onRoad(x, y), blocked: (x, y) => solids.inside(x, y) || water.at(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y) }));
       const placed = performance.now();
       // two steps with a frame in between, as the rest of the square is built
       await breathe();

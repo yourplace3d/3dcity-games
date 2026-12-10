@@ -4,6 +4,46 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A tunnel's mouth and a subway's stairs in a few looks: on the branch `rocks`, in pull request #112 (10 December 2026)
+
+By session_01SDAhzFK3uJ3YK1Aoj3Br1w, which took the rocks over (the entry below). The owner, having seen the
+rocks: "Ok could you use this technique now for tunnel entrances and subway and other recurring objects?"
+
+**Built** (`README.md`, "A tunnel's mouth and a subway's stairs in a few looks", has the rules and the numbers;
+the code is `src/game/portals.ts`, with `portalParts` in `roadMesh.ts` and `subwayEntrances` in `subwaySign.ts`):
+
+- **A tunnel's mouth:** an arch or the lintel; stone with a coping or concrete; and in the mountains **into rock**:
+  a bank of stone with blocks of rock over and beside it, where before a bank of grass stood on the rock.
+- **A subway's stairs:** the wall, a railing, or the wall and a glass roof.
+- Which look stands where comes from the place on the earth (`hash`, as the trees and the rocks). `?try=plain` is
+  the off switch. Picture: `docs/looks-mouths-stairs.jpg`.
+
+**Choices made on the way: the owner's to change**
+
+1. **This changes what players see in every town**, outside the rocks: about half the tunnel mouths get an arch or
+   a stone face, six in ten subway stairs a railing or a glass roof. The owner asked for it; it is in the same pull
+   request as the rocks, so one preview shows both, and `?try=plain` shows the old.
+2. **A town gets no rock at a mouth.** The first rule (no built-up ground beside the mouth) put rocks at a tunnel
+   under a park in Hamburg and at mouths near the square's edge in Berlin, where the square does not know what is
+   built beyond it. Now: a real hillside behind the mouth, little built within 300 m, and not at the edge. Hamburg,
+   Berlin and Monaco have as many rocks as with `?try=plain`; the Schöllenen gorge has two mouths in rock of 18.
+3. **Each set of stairs has its own look**, not one look per town: two at one crossing may differ.
+4. **"Other recurring objects" is not built:** bus shelters and tram platforms are as they were, and nothing new
+   stands in the streets (lamps, benches, bollards). That is new things in every street of every town, and the
+   owner's to choose: asked.
+
+**Tested:** `npx tsc --noEmit`; 759 unit tests, 11 of them new (`tests/portals.test.ts`: a mouth into rock on a
+hillside in the open and not on flat land, in a town, near one or at the edge; the same look on every visit and
+from the next square; no arch over a wide mouth; the rocks beside and behind the face, never in front, on a road,
+in a house; an arch's piece whole; a coping on stone alone; all three looks of stairs); `npm run build`; on real
+tiles from a second checkout `node tools/looks-shot.mjs` at the Schöllenen gorge, Monaco, Hamburg and Berlin, no
+error on the page. **Not tried on a real phone or iPad.** The cost is small: a mouth is a few boxes more, a set of
+stairs at most 18 boxes, all of a square's in three draws.
+
+**Seen and left as it was:** where the map's point for a subway's stairs lies in a street, the street is drawn over
+the stairs' picture (Berlin, Karl-Liebknecht-Straße); and through a mouth's opening the bank behind shows from high
+in front. Both were so before.
+
 ## Rocks where the land is rocky: built on the branch `rocks`, not yet on `main` (10 December 2026)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's handoff "3DA rocks and a Landscape ground" (pasted into the

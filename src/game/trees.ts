@@ -101,7 +101,8 @@ const IN_COVER = 0.3;
 /** at most this many trees in a square, for slow phones */
 const MAX_TREES = 9000;
 
-function hash(a: number, b: number, salt: number): number {
+/** A number 0..1 for a point of a grid (and a salt): the same every time, and nothing like its neighbours'. */
+export function hash(a: number, b: number, salt: number): number {
   let h = (Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;

@@ -25,13 +25,14 @@ import type { AreaFeature } from '../geo/osm';
 import { sightsIn, type Sight } from '../landmarks';
 import { LOW_PLACE, localColours, tiledRoofs } from './localColours';
 import { localHeights } from './localHeights';
-import { calmGround } from './ground';
+import { builtUpTest, calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
 import { findLots, type Lot } from './homes';
 import { entranceSpot, subwayEntrances, subwayLetter, type EntranceSpot } from './subwaySign';
 import { kerbSpot, stopShapes, type StopSign, type StopSpot } from './stopShapes';
 import { addWindows, styleWindows, windowsOn } from './windows';
 import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
+import { maxRocks, placeRocks, ROCK_GROUND, rockMesh, rockPosts, rocksWanted, rockTest, rockTriangleCount } from './rocks';
 import { carvePassagesInSteps, keepPassages, Roofs } from './passages';
 import { readPlaces, type CargoPlace } from './cargo';
 import { snowing } from './snow';
@@ -75,6 +76,8 @@ Object.assign(PALETTE, {
   green: '#a8c98a',
   forest: '#8fb878',
   sand: '#e6d6a8',
+  // bare rock and scree: a grey-brown, lighter than the rocks that stand on it (`rocks.ts`)
+  rock: ROCK_GROUND,
   plaza: '#cfc9bb',
   water: '#6aa6cc',
   roadFill: '#565b63',
@@ -448,7 +451,7 @@ export class World {
     });
     const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
-    calmGround(grid, buildings, data.features.sea);
+    const calmed = calmGround(grid, buildings, data.features.sea);
     // small water becomes basins with a rim, taken out of what is painted on the ground
     const basins = takeBasins(data.features.areas, AREA_SIZE_M / 2);
     // piers and wharves: decks on the water, walked and driven on
@@ -544,9 +547,35 @@ export class World {
     if (waterShape) signs.add(waterShape);
     const bridgeShape = bridgeMesh(roads, (x, y) => surfaceY(model, x, y), river);
     if (bridgeShape) signs.add(bridgeShape);
+    const streams = new Streams(data.features.lines);
+    // rocks where the land is rocky (`rocks.ts`), before the trees: a tree gives way to a rock
+    let inRock: ((x: number, y: number) => boolean) | null = null;
+    if (rocksWanted()) {
+      await breathe();
+      const began = performance.now();
+      const rocks = placeRocks({
+        proj: makeProjector(centre),
+        half: AREA_SIZE_M / 2,
+        areas: treeAreas,
+        cliffs: data.cliffs,
+        ground: (x, y) => surfaceY(model, x, y),
+        onRoad: (x, y) => roads.onRoad(x, y),
+        blocked: (x, y) => solids.inside(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
+        water: (x, y) => water.at(x, y),
+        builtUp: builtUpTest(grid, calmed.built),
+        portals: new Tunnels(roads).mouths,
+        max: maxRocks(),
+      });
+      const rockShape = rockMesh(rocks, (x, y) => surfaceY(model, x, y));
+      // solid: cars bump off them, people walk round
+      solids.addPosts(rockPosts(rocks));
+      if (rockShape) signs.add(rockShape);
+      if (rocks.length) inRock = rockTest(rocks);
+      // for a look at what they cost (`tools/rocks-shot.mjs`): how many, their triangles, and the time to place and build them
+      (model as unknown as { rocks: unknown }).rocks = { count: rocks.length, triangles: rockTriangleCount(rocks), ms: performance.now() - began, draws: rockShape?.children.length ?? 0 };
+    }
     if (treesWanted()) {
       await breathe();
-      const streams = new Streams(data.features.lines);
       const trees = placeTrees({
         proj: makeProjector(centre),
         half: AREA_SIZE_M / 2,
@@ -555,7 +584,7 @@ export class World {
         ground: (x, y) => surfaceY(model, x, y),
         onRoad: (x, y) => roads.onRoad(x, y),
         blocked: (x, y) => solids.inside(x, y) || water.at(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
-      });
+      }).filter((t) => !inRock?.(t.x, t.y));
       const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y));
       // the trunks are solid: cars bump off them, people walk round
       solids.addPosts(trees.map((t) => ({ x: t.x, y: t.y, r: TRUNK_R })));

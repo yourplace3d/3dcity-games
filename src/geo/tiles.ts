@@ -91,6 +91,12 @@ export interface TileData {
   tallShare: Map<string, number>;
   features: FeatureSet;
   settlements: Settlement[];
+  /**
+   * Cliff lines as the map has them (OpenStreetMap's natural=cliff, in the tiles' `mountain_peak` layer): along
+   * the edge, the top on the left of the way it runs and the foot on the right. In every tile read, each as its
+   * tile has it, so a line across an edge between two tiles comes in two pieces.
+   */
+  cliffs: Pt[][];
 }
 
 // ---------------------------------------------------------------- fetching
@@ -286,6 +292,8 @@ const LANDCOVER_KIND: Record<string, AreaKind> = {
   wetland: 'green',
   farmland: 'farmland',
   sand: 'sand',
+  // bare rock and scree (the map's `subclass` says which, kept as the area's `cls`)
+  rock: 'rock',
 };
 
 const LANDUSE_KIND: Record<string, AreaKind> = {
@@ -346,6 +354,7 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   const boxes: Array<{ key: string; box: [number, number, number, number] }> = [];
   const areas: AreaFeature[] = [];
   const lines: LineFeature[] = [];
+  const cliffs: Pt[][] = [];
   const sea: Polygon[] = [];
   const settlements = new Map<string, Settlement>();
   // pieces cut off by an edge between two tiles, by height: joined again at the end
@@ -502,6 +511,14 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
         for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) lines.push({ kind: k[0], widthM: k[1], pts, bridge: false });
       });
     }
+    {
+      // peaks and saddles are points here; cliffs, ridges and arêtes are lines. The cliffs are kept, for the rocks
+      const toLocal = tileProjector(t, extentOf('mountain_peak'), proj);
+      eachFeature(layers.mountain_peak, (f) => {
+        if (f.type !== 2 || str(f.properties.class) !== 'cliff') return;
+        for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) cliffs.push(pts);
+      });
+    }
     collectPlaces(t, proj, settlements);
   }
   for (const [key, pieces] of seamPieces) {
@@ -517,7 +534,7 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   }
 
   const tallShare = new Map([...built].map(([k, b]) => [k, b.area > 0 ? b.tall / b.area : 0]));
-  return { buildings, colours, heights, tallShare, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
+  return { buildings, colours, heights, tallShare, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()], cliffs };
 }
 
 function collectPlaces(t: LoadedTile, proj: Projector, into: Map<string, Settlement>): void {

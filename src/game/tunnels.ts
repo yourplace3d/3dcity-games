@@ -71,6 +71,11 @@ export class Tunnels {
     this.any = this.portals.length > 0;
   }
 
+  /** where the mouths are: nothing is to stand in front of one */
+  get mouths(): Array<{ x: number; y: number }> {
+    return this.portals.map((p) => ({ x: p.x, y: p.y }));
+  }
+
   /**
    * After a car has moved: whether it is in a tunnel now, and if so, kept between the walls. Call
    * once a step for every car.

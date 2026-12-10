@@ -57,22 +57,26 @@ export function snowUniforms(): { uSnow: IUniform<number>; uSnowWhite: IUniform<
 
 /**
  * Snow on a material of its own (the trees' crowns, drawn many to a mesh). Whatever the material did before it is
- * drawn the first time is kept. `lo`, `hi`: as `snowFragment`.
+ * drawn the first time is kept. `lo`, `hi`: as `snowFragment`. `cap`: snow only above this height of the shape
+ * itself (its own y, before it is placed), white from the first number up to the second: a cap on its top, with
+ * a level edge across its faces.
  */
-export function snowOn(mat: MeshStandardMaterial, instanced: boolean, lo?: number, hi?: number): void {
+export function snowOn(mat: MeshStandardMaterial, instanced: boolean, lo?: number, hi?: number, cap?: [number, number]): void {
   const before = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey.bind(mat);
   // the key names the snow's line: two materials whose shaders differ only in it (the round crowns' and the firs')
   // would otherwise share the program built first, and one of them lie under the other's snow
-  mat.customProgramCacheKey = () => `${key()}|${snowKey(instanced, lo, hi)}`;
+  const capKey = cap ? `-cap-${cap[0].toFixed(2)}-${cap[1].toFixed(2)}` : '';
+  mat.customProgramCacheKey = () => `${key()}|${snowKey(instanced, lo, hi)}${capKey}`;
+  const fragment = cap ? snowFragment(lo, hi).replace(/vSnowUp\)\);$/, `vSnowUp) * smoothstep(${cap[0].toFixed(2)}, ${cap[1].toFixed(2)}, vSnowH));`) : snowFragment(lo, hi);
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     Object.assign(shader.uniforms, snowUniforms());
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SNOW_VERTEX_HEAD}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${snowVertex(instanced)}`);
+      .replace('#include <common>', `#include <common>\n${SNOW_VERTEX_HEAD}${cap ? '\nvarying float vSnowH;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${snowVertex(instanced)}${cap ? '\nvSnowH = position.y;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SNOW_FRAGMENT_HEAD}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${snowFragment(lo, hi)}`);
+      .replace('#include <common>', `#include <common>\n${SNOW_FRAGMENT_HEAD}${cap ? '\nvarying float vSnowH;' : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${fragment}`);
   };
 }

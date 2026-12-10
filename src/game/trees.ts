@@ -276,10 +276,13 @@ export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number
 
 const leafMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
 const firMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
-// at Christmas snow (`snowCover.ts`): a cap on a round crown, the faces that look up, with the green around it; on
-// a fir's steep sides some too, as on its branches (a tall fir's side faces the sky by a fifth or less)
-snowOn(leafMat, true, 0.3, 0.9);
-snowOn(firMat, true, 0, 0.35);
+// At Christmas snow (`snowCover.ts`) lies as a cap, with the green around and below it: on a round crown on the faces
+// that look up, above 0.55 of its own height (the shape reaches 0.93); on a fir on its steep sides too, as on its
+// branches (a tall fir's side faces the sky by a fifth or less), above half its height. It lay on all of them: from
+// close above a crown was a white lump with green edges and a fir a white cone, and in Rio's woods the owner took
+// them for rocks (10 December 2026, on the preview of the rocks).
+snowOn(leafMat, true, 0.3, 0.9, [0.55, 0.62]);
+snowOn(firMat, true, 0, 0.35, [0.5, 0.56]);
 const crownGeo = new DodecahedronGeometry(1, 0);
 const firGeo = new ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
 /** a soft dark patch on the ground where the tree's shadow falls: far cheaper than a real one */

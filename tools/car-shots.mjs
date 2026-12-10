@@ -1,7 +1,8 @@
 // Pictures of the cars (`src/game/carBody.ts`), before and after, from the showroom page (`tools/car-show/`). From the repository:
 //   node tools/car-shots.mjs <out folder> [views…]
 // Views: tiles (every car, one to a tile, from in front and above), top (the cars from straight above at the game's
-// height), near (the same from 22 m), long (bus, tram and train from above). Each is taken after (shapes) and
+// height), near (the same from 22 m), long (bus, tram and train from above); newtiles and newtop, traffic's new
+// bodies (`carRegions.ts`) in tiles and from 26 m above; mix, 20 cars drawn from the table in each of four cities. Each is taken after (shapes) and
 // before (`?try=boxcars`): <view>-after.png, <view>-before.png.
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
@@ -15,11 +16,11 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 try {
   for (const v of views) {
     for (const tag of (process.env.ONLY ?? 'after,before').split(',')) {
-      const [w, h] = v === 'tiles' ? [1600, 1000] : [1400, 900];
+      const [w, h] = v === 'tiles' || v === 'newtiles' || v === 'mix' ? [1600, 1000] : [1400, 900];
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      const view = v === 'near' ? 'top&height=22' : v;
+      const view = { near: 'top&height=22', newtiles: 'tiles&set=new', newtop: 'top&set=new&height=26' }[v] ?? v;
       await page.goto(`${base}tools/car-show/index.html?view=${view}&w=${w}&h=${h}${tag === 'before' ? '&try=boxcars' : ''}`);
       await page.waitForFunction(() => window.shown, null, { timeout: 120000 });
       await page.waitForTimeout(300);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BufferGeometry } from 'three';
-import { carBody, type BodyKind, type BodyLook } from '../src/game/carBody';
-import { SPECS } from '../src/game/cars';
+import { carBody, TRAFFIC_LOOKS, trafficKind, type BodyKind, type BodyLook } from '../src/game/carBody';
+import { LOOK_SPECS, SPECS } from '../src/game/cars';
 import { GEMS, SPECIALS } from '../src/game/specials';
 
 /** Every car the game draws: the kinds in traffic, and each special and gem as the garage makes it. */
@@ -9,6 +9,7 @@ const CARS: Array<{ name: string; kind: BodyKind; look: BodyLook; len?: number }
   ...(Object.keys(SPECS) as BodyKind[]).map((kind) => ({ name: kind, kind, look: '' as BodyLook })),
   { name: 'painted bus', kind: 'bus', look: 'painted' },
   ...[...SPECIALS, ...GEMS].map((s) => ({ name: s.id, kind: s.kind as BodyKind, look: s.look as BodyLook, len: s.len })),
+  ...TRAFFIC_LOOKS.map((look) => ({ name: look, kind: trafficKind(look) as BodyKind, look })),
 ];
 
 /** a car's triangles at most: a long one (bus, tram, train) has more */
@@ -45,7 +46,7 @@ function closed(g: BufferGeometry): { open: number; volume: number } {
 describe('car bodies', () => {
   for (const c of CARS) {
     it(`builds ${c.name} closed, turned out, without NaN and under its cap`, () => {
-      const spec = { ...SPECS[c.kind], ...(c.len ? { len: c.len } : {}) };
+      const spec = { ...SPECS[c.kind], ...(LOOK_SPECS as Record<string, object>)[c.look], ...(c.len ? { len: c.len } : {}) };
       const b = carBody(c.kind, c.look, '#c8362e', spec);
       const pos = b.geometry.getAttribute('position').array as Float32Array;
       expect(pos.every(Number.isFinite)).toBe(true);

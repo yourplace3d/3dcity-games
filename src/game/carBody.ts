@@ -412,7 +412,17 @@ export interface Built {
 }
 
 export type BodyKind = 'sedan' | 'sport' | 'van' | 'police' | 'bus' | 'tram' | 'train';
-export type BodyLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster';
+/**
+ * The bodies of traffic besides the plain saloon, van and sports car (`carRegions.ts` says which are common where):
+ * a taxi (a saloon with a lit sign on the roof), a two-tone taxi, and the tall black cab; a box van, an ambulance and
+ * a fire engine drive as vans, the rest as cars.
+ */
+export const TRAFFIC_LOOKS = ['hatch', 'estate', 'suv', 'pickup', 'kei', 'scooter', 'taxi', 'taxi2', 'cab', 'boxvan', 'ambulance', 'fire'] as const;
+export type TrafficLook = (typeof TRAFFIC_LOOKS)[number];
+export const isTrafficLook = (v: unknown): v is TrafficLook => typeof v === 'string' && (TRAFFIC_LOOKS as readonly string[]).includes(v);
+/** The kind a body of traffic drives as: a box van, an ambulance and a fire engine as vans, the rest as cars. */
+export const trafficKind = (look: TrafficLook): 'sedan' | 'van' => (look === 'boxvan' || look === 'ambulance' || look === 'fire' ? 'van' : 'sedan');
+export type BodyLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster' | TrafficLook;
 
 /** A saloon: bonnet, cab and boot. */
 function saloon(m: Measures, long = false): Shape {
@@ -464,6 +474,227 @@ function sporty(m: Measures, grand = false): Shape {
   };
 }
 
+/** The everyday cars of traffic, each with its own proportions (m), from a saloon's. */
+function everyday(look: TrafficLook, m: Measures): Shape {
+  const base = saloon(m);
+  const L = m.len;
+  const belt = base.clear + m.body;
+  switch (look) {
+    case 'hatch':
+      // short: the rear window falls steeply to a tail with no boot
+      return { ...base, belt, nose: belt - 0.15, tail: belt - 0.02, roof: belt + 0.5, bonnet: 0.25 * L, screen: 0.66, boot: 0.3, back: 0.36 };
+    case 'estate':
+      // the roof runs on to the back, a third window behind the doors
+      return { ...base, belt, nose: belt - 0.15, tail: belt - 0.02, roof: belt + 0.48, bonnet: 0.24 * L, screen: 0.6, boot: 0.3, back: 0.2, pillars: 2 };
+    case 'suv': {
+      const clear = 0.34;
+      const b2 = clear + m.body;
+      return { ...base, clear, belt: b2, nose: b2 - 0.08, tail: b2 - 0.02, roof: b2 + 0.52, bonnet: 0.24 * L, screen: 0.62, boot: 0.3, back: 0.22, r: 0.37, front: 0.9, rear: 0.95, tuck: [0.93, 0.84], pillars: 2, bow: 0 };
+    }
+    case 'kei': {
+      // a tall little box: a short nose, a steep windscreen, the back nearly upright
+      const clear = 0.22;
+      const b2 = clear + m.body;
+      return { ...base, clear, belt: b2, nose: b2 - 0.12, tail: b2 - 0.02, roof: b2 + 0.72, bonnet: 0.5, screen: 0.48, boot: 0.28, back: 0.1, r: 0.26, front: 0.66, rear: 0.64, tuck: [0.96, 0.9], pillars: 1, bow: 0.01 };
+    }
+    case 'cab': {
+      // the tall black cab: an upright windscreen, a high rounded roof, a short boot
+      return { ...base, belt, nose: belt - 0.1, tail: belt - 0.06, roof: belt + 0.62, bonnet: 1.05, screen: 0.42, boot: 0.5, back: 0.38, r: 0.33, tuck: [0.9, 0.78], pillars: 1, bow: 0.05 };
+    }
+    case 'pickup': {
+      // a cab with four doors, then the open bed
+      const clear = 0.38;
+      const b2 = clear + m.body * 0.9;
+      const bonnet = 1.4;
+      return { ...base, clear, belt: b2, nose: b2 - 0.06, tail: b2, roof: b2 + 0.6, bonnet, screen: 0.6, boot: L - bonnet - 1.9, back: 0.08, r: 0.39, front: 1.0, rear: 1.2, tuck: [0.94, 0.86], pillars: 1, bow: 0 };
+    }
+    default:
+      return base;
+  }
+}
+
+/** A car of traffic: its body (`everyday`), and what its kind adds: a taxi's sign, an SUV's roof rails, a pickup's bed. */
+function trafficCar(b: Body, look: TrafficLook, colour: string, m: Measures): Built {
+  const paint = surf(colour, 0.45);
+  const L = m.len;
+  const h = L / 2;
+  const W = m.wid;
+  const s = look === 'taxi' || look === 'taxi2' ? saloon(m) : everyday(look, m);
+  hull(b, L, W, s, paint);
+  wheels(b, [h - s.front, -h + s.rear], s.r, W, look === 'suv' || look === 'pickup' ? 0.26 : 0.22);
+  lamps(b, L, W, s);
+  // a two-tone taxi: its cab and roof pale over the paint
+  const upper = look === 'taxi2' ? surf('#ece0b4', 0.45) : paint;
+  cab(b, L, W, s, upper);
+  mirrors(b, L, W, s, upper);
+  const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
+  let roof = s.roof + (s.bow ?? 0);
+  if (look === 'taxi' || look === 'taxi2' || look === 'cab') {
+    // the sign on the roof, lit
+    box(b, roofMid - 0.16, roofMid + 0.16, roof - 0.03, roof + 0.15, -0.36, 0.36, surf('#ffe9a0', 0.4, 0.55), 0.02);
+    roof += 0.15;
+  }
+  if (look === 'suv') pair(b, -h + s.boot + s.back + 0.05, h - s.bonnet - s.screen - 0.05, s.roof - 0.02, s.roof + 0.06, (W / 2) * s.tuck[1] - 0.12, (W / 2) * s.tuck[1] - 0.04, TRIM);
+  if (look === 'pickup') box(b, -h + 0.1, -h + s.boot - 0.1, s.belt - 0.42, s.belt + 0.012, -W / 2 + 0.1, W / 2 - 0.1, surf('#2b2f36', 0.1));
+  return done(b, roof);
+}
+
+/**
+ * A cab in front and a tall box behind it on a chassis: a box van, an ambulance (white, a red band, blue lamps), a
+ * fire engine (red, its doors rolled down in grey, a ladder on the roof, blue lamps).
+ */
+function boxTruck(b: Body, look: 'boxvan' | 'ambulance' | 'fire', colour: string, m: Measures): Built {
+  const L = m.len;
+  const W = m.wid;
+  const h = L / 2;
+  const fire = look === 'fire';
+  const r = fire ? 0.48 : 0.4;
+  const clear = fire ? 0.48 : 0.42;
+  const cabLen = fire ? 2.4 : 1.75;
+  const cabBack = h - cabLen;
+  const top = fire ? 2.6 : 2.25;
+  const xf = h - (fire ? 1.25 : 0.95);
+  const rears = fire ? [-h + 2.2, -h + 1.0] : [-h + 1.25];
+  const paint = surf(colour, 0.45);
+  const cabPaint = paint;
+  const boxPaint = look === 'boxvan' ? surf('#f2f2ee', 0.35) : paint;
+  // the chassis behind the cab
+  const chassisTop = fire ? 1.15 : 1.0;
+  const p = new Path().to(-h + 0.3, clear, DARK);
+  for (const x of [...rears].sort((a, c) => a - c)) p.arch(x, r, clear, 0.06);
+  p.to(cabBack + 0.02, clear, paint).to(cabBack + 0.02, chassisTop, paint).to(-h + 0.3, chassisTop, paint);
+  prism(b, p.pts, p.edges, paint, W / 2 - 0.04, 0.05);
+  // the cab: a steep windscreen, its arch over the front wheel
+  const c = new Path().to(cabBack, clear, DARK);
+  c.arch(xf, r, clear, 0.06);
+  c.to(h - 0.1, clear, TRIM)
+    .to(h, clear + 0.22, cabPaint)
+    .to(h, 1.25, GLASS)
+    .to(h - 0.3, top - 0.1, cabPaint)
+    .to(h - 0.44, top, cabPaint)
+    .to(cabBack, top, cabPaint);
+  prism(b, c.pts, c.edges, cabPaint, W / 2, 0.1);
+  const xw = (y: number): number => h - (0.3 * (y - 1.25)) / (top - 0.1 - 1.25) - 0.12;
+  const yb = 1.4;
+  const yt = top - 0.22;
+  for (const [a, z] of fire ? [[cabBack + 0.2, h - 1.25], [h - 1.15, 9]] : [[cabBack + 0.25, 9]]) {
+    const pane = clipX(
+      [
+        [cabBack, yb],
+        [xw(yb), yb],
+        [xw(yt), yt],
+        [cabBack, yt],
+      ],
+      a,
+      z,
+    );
+    prism(b, pane, GLASS, GLASS, W / 2 + 0.008);
+  }
+  // the box
+  const boxTop = fire ? 2.75 : 3.0;
+  box(b, -h, cabBack - 0.06, chassisTop - 0.05, boxTop, -W / 2 + 0.02, W / 2 - 0.02, boxPaint, 0.08);
+  if (look === 'ambulance') {
+    const red = surf('#c8262e', 0.45);
+    box(b, -h - 0.006, h + 0.006, 1.25, 1.5, -W / 2 - 0.006, W / 2 + 0.006, red);
+    box(b, -h + 0.3, -h + 0.6, boxTop - 0.02, boxTop + 0.12, -W / 2 + 0.15, W / 2 - 0.15, surf('#2a6bff', 0.6));
+  }
+  if (fire) {
+    // the doors' rolled shutters along the sides, and the ladder on the roof
+    const grey = surf('#b8bcc2', 0.5);
+    for (const [a, z] of [[-h + 0.25, -h + 1.75], [-h + 1.85, cabBack - 0.25]]) pair(b, a, z, chassisTop + 0.15, boxTop - 0.2, W / 2 - 0.02, W / 2 + 0.006, grey);
+    const silver = surf('#d0d4d9', 0.7);
+    const lx0 = -h + 0.3;
+    const lx1 = h - 0.7;
+    pair(b, lx0, lx1, boxTop + 0.12, boxTop + 0.22, 0.38, 0.46, silver);
+    for (let x = lx0 + 0.2; x < lx1 - 0.1; x += 0.55) box(b, x, x + 0.05, boxTop + 0.13, boxTop + 0.2, -0.38, 0.38, silver);
+    pair(b, -0.6, -0.4, boxTop - 0.01, boxTop + 0.13, 0.35, 0.5, TRIM);
+    pair(b, lx1 - 1.0, lx1 - 0.8, boxTop - 0.01, boxTop + 0.13, 0.35, 0.5, TRIM);
+  }
+  if (look !== 'boxvan') box(b, h - 0.9, h - 0.6, top - 0.02, top + 0.12, -W / 2 + 0.2, W / 2 - 0.2, surf('#2a6bff', 0.6));
+  wheels(b, [xf, ...rears], r, W, 0.3, 0.05);
+  pair(b, h - 0.12, h + 0.012, clear + 0.3, clear + 0.46, W / 2 - 0.5, W / 2 - 0.14, HEAD);
+  pair(b, -h - 0.012, -h + 0.1, clear + 0.4, clear + 0.6, W / 2 - 0.3, W / 2 - 0.06, TAIL);
+  pair(b, h - 1.2, h - 1.05, top - 0.55, top - 0.25, W / 2 - 0.02, W / 2 + 0.16, TRIM);
+  return done(b, boxTop + (fire ? 0.22 : 0));
+}
+
+/** A scooter with its rider: two small wheels, the floor, the shield in front, the seat; the rider in a helmet. */
+function scooter(b: Body, colour: string, m: Measures): Built {
+  const paint = surf(colour, 0.45);
+  const h = m.len / 2;
+  const r = 0.26;
+  for (const x of [h - 0.3, -h + 0.32]) wheel(b, x, r, r, -0.055, 0.055, 10);
+  // the body under the seat, and the floor
+  prism(
+    b,
+    [
+      [-h + 0.12, 0.34],
+      [-0.05, 0.3],
+      [-0.05, 0.42],
+      [-0.2, 0.72],
+      [-h + 0.05, 0.75],
+      [-h, 0.55],
+    ],
+    paint,
+    paint,
+    0.19,
+    0.05,
+  );
+  box(b, -0.1, h - 0.45, 0.28, 0.38, -0.17, 0.17, paint);
+  // the shield and the column up to the handlebar
+  prism(
+    b,
+    [
+      [h - 0.5, 0.3],
+      [h - 0.38, 0.3],
+      [h - 0.24, 1.02],
+      [h - 0.36, 1.02],
+    ],
+    paint,
+    paint,
+    0.21,
+    0.03,
+  );
+  box(b, h - 0.34, h - 0.26, 1.0, 1.05, -0.36, 0.36, TRIM);
+  box(b, h - 0.26, h - 0.2, 0.82, 0.94, -0.08, 0.08, HEAD);
+  box(b, -h - 0.01, -h + 0.04, 0.6, 0.7, -0.08, 0.08, TAIL);
+  box(b, -h + 0.18, -0.25, 0.75, 0.82, -0.15, 0.15, surf('#1c1d20', 0.2));
+  // the rider: legs, a jacket leaning forward, arms to the handlebar, a helmet
+  const jacket = surf(['#2b3a55', '#3b3b3b', '#6b2f2a', '#2f4a3a'][Math.abs(Math.round(colour.charCodeAt(2) + colour.charCodeAt(4))) % 4], 0.2);
+  const legs = surf('#23262c', 0.1);
+  box(b, -0.5, 0.05, 0.78, 0.94, -0.21, 0.21, legs);
+  pair(b, 0.0, 0.14, 0.4, 0.9, 0.1, 0.2, legs);
+  prism(
+    b,
+    [
+      [-0.55, 0.88],
+      [-0.25, 0.88],
+      [-0.08, 1.42],
+      [-0.36, 1.46],
+    ],
+    jacket,
+    jacket,
+    0.22,
+    0.06,
+  );
+  prism(
+    b,
+    [
+      [-0.2, 1.3],
+      [-0.12, 1.38],
+      [h - 0.3, 1.06],
+      [h - 0.36, 0.99],
+    ],
+    jacket,
+    jacket,
+    0.3,
+  );
+  const helmet: XY[] = [];
+  for (let k = 0; k < 8; k++) helmet.push([-0.2 + 0.16 * Math.cos((k * Math.PI) / 4), 1.62 + 0.16 * Math.sin((k * Math.PI) / 4)]);
+  prism(b, helmet, paint, paint, 0.15, 0.05);
+  return done(b, 1.78);
+}
+
 function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
   const b = new Body();
   const paint = surf(colour, 0.45);
@@ -471,6 +702,9 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
   const h = L / 2;
   const W = m.wid;
   if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m);
+  if (look === 'scooter') return scooter(b, colour, m);
+  if (look === 'boxvan' || look === 'ambulance' || look === 'fire') return boxTruck(b, look, colour, m);
+  if (isTrafficLook(look)) return trafficCar(b, look, colour, m);
   if (look === 'truck') return truck(b, m, paint);
   if (look === 'round') return round(b, m, paint);
   if (kind === 'van') {

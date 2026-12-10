@@ -1,0 +1,50 @@
+<!doctype html><html><body style="margin:0;background:#222"><canvas id="c" width="1200" height="800"></canvas>
+<!-- The rocks alone, out of the game. npx vite, then open /tools/rocks-bench.html:
+  #shapes     every shape of every kind in rows (boulders, blocks, spires), lit as in the game: to look at the shapes
+  #shapes,snow  the same under Christmas snow
+  (nothing)   the worst case for drawing them: a whole square of scree on a slope, thinned to the most a square may
+              hold, under the game's camera. window.result holds ms a frame with and without them, the draws and
+              the triangles. #h<metres> sets the camera's height (90), #phone the cap of a phone or tablet. -->
+<script type="module">
+import * as THREE from 'three';
+import { makeProjector } from '../src/geo/projection.ts';
+import { MAX_ROCKS, MAX_ROCKS_TOUCH, placeRocks, ROCK_KINDS, ROCK_SHAPES, rockMesh, rockTriangleCount } from '../src/game/rocks.ts';
+import { SNOW_COVER } from '../src/scene/snowCover.ts';
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(canvas.width, canvas.height, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfd6dc');
+scene.add(new THREE.HemisphereLight('#fff', '#888', 1.5));
+const sun = new THREE.DirectionalLight('#fff', 2); sun.position.set(-275, 390, -275); scene.add(sun); scene.add(sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#b9b1a3' }));
+scene.add(ground);
+const camera = new THREE.PerspectiveCamera(42, canvas.width / canvas.height, 1, 4000);
+if (location.hash.includes('snow')) SNOW_COVER.value = 0.85;
+if (location.hash.includes('shapes')) {
+  // one of each shape, as wide as a middling rock of its kind, in three rows
+  const rocks = [];
+  ROCK_KINDS.forEach((kind, row) => {
+    for (let i = 0; i < ROCK_SHAPES; i++) rocks.push({ x: (i - (ROCK_SHAPES - 1) / 2) * 11.5, y: [16, 2, -14][row], kind, shape: i, w: [3.5, 9, 4.5][row], tall: 1, turn: 0.5, tone: (i * 0.171 + row * 0.31) % 1, wet: false, shade: [2, 5, 2.5][row], pick: 0 });
+  });
+  scene.add(rockMesh(rocks, () => 0));
+  camera.position.set(0, 46, 52); camera.lookAt(0, 0, -2);
+  renderer.render(scene, camera);
+  window.result = { shapes: rocks.length };
+} else {
+  const hm = /h(\d+)/.exec(location.hash); camera.position.set(0, hm ? +hm[1] : 90, 0); camera.lookAt(0, 0, 0);
+  const tilt = Math.tan((38 * Math.PI) / 180);
+  const t0 = performance.now();
+  const rocks = placeRocks({ proj: makeProjector({ lat: 46.5, lon: 8.4 }), half: 750, areas: [{ kind: 'rock', cls: 'scree', polys: [{ outer: [[-900, -900], [900, -900], [900, 900], [-900, 900]], holes: [] }] }], cliffs: [], ground: (x) => x * tilt, onRoad: () => false, blocked: () => false, water: () => false, builtUp: () => false, portals: [], max: location.hash.includes('phone') ? MAX_ROCKS_TOUCH : MAX_ROCKS });
+  const t1 = performance.now();
+  // drawn on flat ground: the slope is only to place as many as a steep square gets
+  const g = rockMesh(rocks, () => 0); scene.add(g);
+  const t2 = performance.now();
+  const gl = renderer.getContext(); const px = new Uint8Array(4);
+  const time = (n) => { for (let i = 0; i < 3; i++) renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const s = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - s) / n; };
+  g.visible = false; const without = time(20);
+  g.visible = true; const withR = time(20); const info = { ...renderer.info.render };
+  window.result = { rocks: rocks.length, trianglesInAll: rockTriangleCount(rocks), placeMs: +(t1 - t0).toFixed(1), meshMs: +(t2 - t1).toFixed(1), without: +without.toFixed(2), with: +withR.toFixed(2), calls: info.calls, trianglesDrawn: info.triangles };
+}
+</script></body></html>

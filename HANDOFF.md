@@ -4,6 +4,156 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A tunnel's mouth and a subway's stairs in a few looks: on the branch `rocks`, in pull request #112 (10 December 2026)
+
+By session_01SDAhzFK3uJ3YK1Aoj3Br1w, which took the rocks over (the entry below). The owner, having seen the
+rocks: "Ok could you use this technique now for tunnel entrances and subway and other recurring objects?"
+
+**Built** (`README.md`, "A tunnel's mouth and a subway's stairs in a few looks", has the rules and the numbers;
+the code is `src/game/portals.ts`, with `portalParts` in `roadMesh.ts` and `subwayEntrances` in `subwaySign.ts`):
+
+- **A tunnel's mouth:** an arch or the lintel; stone with a coping or concrete; and in the mountains **into rock**:
+  a bank of stone with blocks of rock over and beside it, where before a bank of grass stood on the rock.
+- **A subway's stairs:** the wall, a railing, or the wall and a glass roof.
+- Which look stands where comes from the place on the earth (`hash`, as the trees and the rocks). `?try=plain` is
+  the off switch. Picture: `docs/looks-mouths-stairs.jpg`.
+
+**Choices made on the way: the owner's to change**
+
+1. **This changes what players see in every town**, outside the rocks: about half the tunnel mouths get an arch or
+   a stone face, six in ten subway stairs a railing or a glass roof. The owner asked for it; it is in the same pull
+   request as the rocks, so one preview shows both, and `?try=plain` shows the old.
+2. **A town gets no rock at a mouth.** The first rule (no built-up ground beside the mouth) put rocks at a tunnel
+   under a park in Hamburg and at mouths near the square's edge in Berlin, where the square does not know what is
+   built beyond it. Now: a real hillside behind the mouth, little built within 300 m, and not at the edge. Hamburg,
+   Berlin and Monaco have as many rocks as with `?try=plain`; the Schöllenen gorge has two mouths in rock of 18.
+3. **Each set of stairs has its own look**, not one look per town: two at one crossing may differ.
+4. **"Other recurring objects" is not built:** bus shelters and tram platforms are as they were, and nothing new
+   stands in the streets (lamps, benches, bollards). That is new things in every street of every town, and the
+   owner's to choose: asked.
+
+**Tested:** `npx tsc --noEmit`; 759 unit tests, 11 of them new (`tests/portals.test.ts`: a mouth into rock on a
+hillside in the open and not on flat land, in a town, near one or at the edge; the same look on every visit and
+from the next square; no arch over a wide mouth; the rocks beside and behind the face, never in front, on a road,
+in a house; an arch's piece whole; a coping on stone alone; all three looks of stairs); `npm run build`; on real
+tiles from a second checkout `node tools/looks-shot.mjs` at the Schöllenen gorge, Monaco, Hamburg and Berlin, no
+error on the page. **Not tried on a real phone or iPad.** The cost is small: a mouth is a few boxes more, a set of
+stairs at most 18 boxes, all of a square's in three draws.
+
+**Seen and left as it was:** where the map's point for a subway's stairs lies in a street, the street is drawn over
+the stairs' picture (Berlin, Karl-Liebknecht-Straße); and through a mouth's opening the bank behind shows from high
+in front. Both were so before.
+
+## Rocks where the land is rocky: built on the branch `rocks`, not yet on `main` (10 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's handoff "3DA rocks and a Landscape ground" (pasted into the
+session): its Milestone 1, "procedural rocks (build this)". Its Milestone 2, the Landscape ground ported from Your
+Place, is "start only after the owner says so": **not started**. Then the owner: "Open a new session", so the work
+goes on in a new session from this entry.
+
+**Where it stands.** Everything is on the branch `rocks` (from `main` at `ef3b386`, #110), pushed. **Pull request #112 is open for it
+(not merged), nothing is on `main`, nothing is deployed.** The handoff: "Don't push to `main` and don't deploy
+(mindmacher.com/3da) without the owner's OK."
+
+**Looked at in the tiles, not assumed** (`README.md`, "Rocks", has what was built from it):
+
+- **Rock and scree are there:** the land cover's class `rock`, with the subclass `bare_rock` or `scree`. Of the five
+  tiles around each place: Gotthard 49 % bare rock and 9 % scree, Gornergrat 25 % and 36 %, Stelvio 20 % and 37 %,
+  Zermatt 19 % and 4 %; on coasts a little (Cabo da Roca 2.7 %, Ponta da Piedade 0.8 %); Rio's Sugarloaf 2.3 %.
+- **Cliff lines are there too:** lines of the class `cliff` in the layer `mountain_peak` (which also has `ridge` and
+  `arete` lines, and the peaks as points): 23 at Zermatt, 68 to 179 on the Algarve, 12 to 23 in Rio.
+- **In a town** the map's "rock" is mostly rubble on a harbour's bank: 18 strips of scree in the middle of Hamburg,
+  12,400 m² in all; Berlin and Nuremberg one spot each, Paris none.
+- Glaciers are in the tiles as well (`ice`); not used.
+
+**Built** (the code: `src/game/rocks.ts`; the map's side: `src/geo/tiles.ts`, `src/geo/osm.ts`,
+`src/scene/overlay.ts`; `src/game/ground.ts` says which ground is a town's; `src/game/world.ts` puts them in):
+
+- **The chain** (`makeRockShape(seed, kind)`): a base shape, layers, cracks, a rough surface, flat faces. Six
+  shapes each of a boulder (80 triangles), a block and a spire (320 each), built once (about 45 ms in all, the
+  first time a square has rocks) and drawn many to a mesh, as `treeMesh` does. No new dependency.
+- **Where** (`placeRocks`): the map's rock and scree, a band at the foot of the cliff lines, ground steeper than
+  35°, the sea off a steep shore, woods rarely; never on a road, path or rails, in a building, at a tunnel's
+  mouth, on a deck, a pitch, a field, a square. A grid in degrees and a raster fixed to the earth, so a rock is the
+  same on every visit and in the next square.
+- **In the game:** solid (`solids.addPosts`), snow on their tops at Christmas (and on rock and scree on the
+  ground), `?try=norocks`, a soft patch for a shadow as the trees have, `MAX_ROCKS`.
+
+**Choices made on the way: the owner's to change**
+
+1. **A town stays exactly as it is.** No rock on built-up ground (within 120 m of a building, the same mark
+   `ground.ts` calms the ground by), and the map's rock inside a town is not painted either, so Hamburg looks as
+   before to the pixel. One line in `world.ts` paints the harbour's rubble if wanted.
+2. **A tree gives way to a rock** it would stand in (Corcovado: 51 of 8,981; Sugarloaf 78 of 4,587). Trees are
+   otherwise untouched: they still stand on the map's rock where it lies in a wood.
+3. **Low on triangles, as the trees are:** a stone of 80 triangles reads as a stone from the game's camera. The
+   handoff allowed "a few hundred to ~1,500" a shape.
+4. **The cap counts in stones** (9,000; a phone or tablet 6,000; a block counts as four), not in rocks, and is set
+   so that few squares reach it. With a cap of 4,000 rocks the square north of the Furka pass had its stones
+   thinned and showed a third fewer than the square beside it: seen in `tools/rocks-test.mjs`, and the reason for
+   this choice.
+5. **Stacks stand in the sea alone**, no further out than 28 m, off a shore that is steep or has a cliff line.
+6. **`tools/preview-steps.mjs` shows the rocks** at the Gotthard pass now (each change replaces those steps). The
+   steps it replaced, the arrow's, had failed on every preview since Christmas went in.
+7. **Two things the handoff has a little off:** snow everywhere came with #109, not #108 (#108 holds the snow line
+   that was built and taken out); and the stones' `hash` is the trees', now exported from `trees.ts`.
+
+**Measured** (the test browser draws in software, so its frame times say little; no real phone or iPad was tried)
+
+| Square | Rocks | Triangles in all | Placed in | Meshes built in |
+|---|---|---|---|---|
+| Gotthard pass, phone-sized screen | 2,752 | 482,240 | 45 to 66 ms | 26 to 40 ms (417 meshes) |
+| Furka pass, desk-sized | 3,489 (148 of them blocks) | 314,640 | 48 ms | 33 ms (270 meshes) |
+| Rio, Corcovado, phone-sized | 1,530 | 220,320 | 43 ms | 26 ms |
+| Rio, Sugarloaf, phone-sized | 913 | 157,280 | 50 ms | 27 ms |
+| Algarve, Ponta da Piedade, phone-sized | 384 | 67,200 | 48 ms | 23 ms |
+| Hamburg, the middle | 0 | 0 | 21 to 42 ms | 0 |
+
+The worst case, a whole square of scree on a slope, thinned to the cap (`tools/rocks-bench.html`): 5,594 rocks
+and 715,840 triangles in all at a desk, 2,664 and 481,440 on a phone; under the game's camera at 90 m, 74,362
+triangles drawn in 44 draws, and 40,312 in 41. Where the game changes squares (east and north of the Furka), every
+rock a player can see is in both squares, at the same spot to the centimetre; the other square has 3 more, of 143
+and of 659.
+
+**Tested:** `npx tsc --noEmit`; 748 unit tests, 21 of them new (`tests/rocks.test.ts`: the same seed the same
+shape; every shape closed, its numbers whole, within its size and triangles; the same rocks in two squares that
+overlap; none on a road, in water, in a building, on a pitch or a field, at a tunnel's mouth, in a town; more and
+bigger the steeper; the cap); `npm run build`; and on real tiles from a second checkout
+`node tools/rocks-test.mjs`, all five checks passing (the Furka: none on a road, in water, in or within 100 m of
+a building, each solid, no tree in one; `?try=norocks`; Hamburg; the next square; snow). Pictures, phone-sized,
+with them and without: `docs/rocks-alps.jpg` (the Gotthard: from above, leaned back, the game's own view on the
+road, and at Christmas), `docs/rocks-coast-rio.jpg` (the Algarve, the Sugarloaf, the Corcovado),
+`docs/rocks-hamburg.jpg` (nothing changes), `docs/rocks-shapes.jpg` (all eighteen shapes, plain and under snow).
+
+**Left to do**
+
+1. **The pull request** for `rocks`, not merged: the handoff asks for the pictures and the numbers "in the PR"
+   (the four files above; the repository is public, so their raw links show). Its preview is the owner's to play;
+   its check "Play it and take pictures" runs the rocks' steps (tried here as the check runs them: 83 s on a
+   phone's size, 111 s on an iPad's).
+2. **Tell the owner in plain words** what was built and which of the choices above are theirs.
+3. **A real phone and an iPad:** nothing was tried on one.
+4. **Milestone 2** only on the owner's word. For its port: `overlay.ts`, `osm.ts` and `tiles.ts`, which are
+   close to Your Place's, now know `rock`; the ground's rock colour is `ROCK_GROUND` in `rocks.ts`, lighter than
+   the stones (`STONES`) so that they stand out on it; and no snow line by height (the handoff, and #108).
+
+**Ideas, not built:** scree speckled in the ground's picture (stones too small to model; a pattern costs no
+triangle); glaciers painted (`ice` is in the tiles); rock nearer to a pass road, where it now keeps the road's own
+margin.
+
+**What cost time, so it need not again**
+
+- **A browser test moves the world.** A player put more than 450 m from the square's middle makes the next square
+  load, and every metre measured before then points somewhere else: `tools/rocks-shot.mjs` takes its looks from
+  above first and keeps the player within 400 m.
+- **A square knows only its own houses,** so within 120 m of a house just outside it two squares can disagree
+  about what is a town's ground. Where the game changes squares the player is 300 m from either edge, so it is not
+  seen; `tools/rocks-test.mjs` counts both.
+- **Three.js gives a ball of triangles corners of their own.** A shape is worked on with shared corners (found
+  again by where they lie), so whatever moves them it stays closed, and only then cut into flat faces.
+- **A comment with a backtick inside a script handed to the page as a template string** ends the string: the
+  browser test then fails to start with "missing ) after argument list".
+
 ## Snow on the trees as a cap; the rocks handed to a session of their own (10 December 2026, evening)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E. Two things that day.

@@ -17,6 +17,8 @@ export const PALETTE = {
   green: '#cbd7b6',
   forest: '#b4c69c',
   sand: '#ede0c0',
+  // bare rock and scree, a grey-brown
+  rock: '#d3ccc0',
   plaza: '#f5f2eb',
   water: '#a9c5d6',
   roadFill: '#fbfaf6',
@@ -34,6 +36,8 @@ export const SNOW_PALETTE: Partial<Record<keyof typeof PALETTE, string>> = {
   farmland: '#eef1f2',
   green: '#e8eef1',
   forest: '#dbe4e6',
+  // rock and scree under snow: greyer than the fields, as the stone shows through
+  rock: '#d2d7da',
 };
 
 /**
@@ -43,7 +47,8 @@ export const SNOW_PALETTE: Partial<Record<keyof typeof PALETTE, string>> = {
  * A park is still painted under the square, so a square in a park stays a square.
  */
 type PaintKind = AreaKind | 'lawn';
-const AREA_ORDER: PaintKind[] = ['farmland', 'green', 'forest', 'sand', 'plaza', 'lawn', 'water'];
+// rock over the wood or the green it crops out of
+const AREA_ORDER: PaintKind[] = ['farmland', 'green', 'forest', 'rock', 'sand', 'plaza', 'lawn', 'water'];
 const LAWNS = new Set(['grass', 'meadow', 'grassland', 'flowerbed', 'village_green']);
 export const paintKind = (a: AreaFeature): PaintKind => (a.kind === 'green' && a.cls && LAWNS.has(a.cls) ? 'lawn' : a.kind);
 const AREA_LAYER: Record<PaintKind, keyof Layers> = {
@@ -51,6 +56,7 @@ const AREA_LAYER: Record<PaintKind, keyof Layers> = {
   green: 'green',
   lawn: 'green',
   forest: 'green',
+  rock: 'green',
   sand: 'green',
   plaza: 'roads',
   water: 'water',

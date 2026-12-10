@@ -53,12 +53,12 @@ export interface BuildingFeature {
   isPart: boolean;
 }
 
-export type AreaKind = 'water' | 'green' | 'forest' | 'farmland' | 'sand' | 'plaza';
+export type AreaKind = 'water' | 'green' | 'forest' | 'farmland' | 'sand' | 'plaza' | 'rock';
 
 export interface AreaFeature {
   kind: AreaKind;
   polys: Polygon[];
-  /** from the map tiles: the map's own word for it (water: pond, lake, river, swimming_pool, ocean; land: pitch, stadium, playground, cemetery; land cover: park, garden, grass, meadow) */
+  /** from the map tiles: the map's own word for it (water: pond, lake, river, swimming_pool, ocean; land: pitch, stadium, playground, cemetery; land cover: park, garden, grass, meadow; rock: bare_rock, scree) */
   cls?: string;
 }
 

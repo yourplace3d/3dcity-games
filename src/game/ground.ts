@@ -41,8 +41,11 @@ function window1(src: Float32Array, n: number, r: number, pick: (a: number, b: n
   return out;
 }
 
-/** Changes `grid.elev` in place. Returns how many grid points were lowered and by how much at most. */
-export function calmGround(grid: HeightGrid, buildings: Array<{ poly: Polygon }>, sea: Polygon[] | undefined): { lowered: number; most: number } {
+/**
+ * Changes `grid.elev` in place. Returns how many grid points were lowered and by how much at most, and which
+ * grid points count as built-up (1): those within `NEAR_M` of a building, where bumps were taken down.
+ */
+export function calmGround(grid: HeightGrid, buildings: Array<{ poly: Polygon }>, sea: Polygon[] | undefined): { lowered: number; most: number; built: Uint8Array } {
   const { n, sizeM, elev } = grid;
   const step = sizeM / (n - 1);
   const h = sizeM / 2;
@@ -113,5 +116,16 @@ export function calmGround(grid: HeightGrid, buildings: Array<{ poly: Polygon }>
   }
   grid.min = min;
   grid.max = max;
-  return { lowered, most };
+  return { lowered, most, built };
+}
+
+/** Whether a point lies on built-up ground, by `calmGround`'s grid points: a town's ground, which stays as it is. */
+export function builtUpTest(grid: HeightGrid, built: Uint8Array): (x: number, y: number) => boolean {
+  const { n, sizeM } = grid;
+  const step = sizeM / (n - 1);
+  return (x, y) => {
+    const i = Math.round((x + sizeM / 2) / step);
+    const j = Math.round((y + sizeM / 2) / step);
+    return i >= 0 && j >= 0 && i < n && j < n && built[j * n + i] === 1;
+  };
 }

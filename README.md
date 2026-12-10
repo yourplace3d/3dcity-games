@@ -74,6 +74,41 @@ the streets, buildings, water and hills come from the same map squares as
   left so, as the Christmas runs are). `?try=snow` makes it snow on any day, `?try=nosnow` never. Live from
   8 December 2026 (#105). A clip's script on it, "Ever wanted to see it snow in Rio?":
   `docs/handoff-video-snow-in-rio.md`.
+- **Rocks** (10 December 2026, from the handoff "3DA rocks and a Landscape ground"; `src/game/rocks.ts`). The
+  Alps, the coasts and steep hillsides were smooth draped ground. Now rocks stand where the land is rocky: on what
+  the map calls bare rock or scree (in the tiles' land cover, and now painted grey-brown on the ground), in a band
+  at the foot of the map's cliff lines (in the tiles too, in their `mountain_peak` layer), on ground steeper than
+  35° by the game's own ground (more and bigger blocks the steeper it gets), a few stacks and blocks in the sea
+  off a steep shore, no further out than 28 m, and in woods a stone here and there. Never on a road, a path or
+  rails (nor so close as to stick into one), in a building, within 14 m of a tunnel's mouth, on a bridge's deck or
+  a pier, on a sports ground, a field, a square or a garden. **A town stays as it is:** on built-up ground (within
+  120 m of a building, where `ground.ts` calms the ground) there is no rock, and what the map calls rock there
+  (rubble on a harbour's bank: 18 strips in the middle of Hamburg) is not painted either. No rock is modelled by
+  hand: each kind (a boulder of 1 to 4 m, a block of 4 to 15 m, a stack for the sea) has six shapes, each built
+  once by a fixed chain of steps (`makeRockShape`): a base shape, layers that step out and in and are lighter
+  and darker by turns, cracks, a rough surface, flat faces. 80 triangles a boulder, 320 a block or a stack, no
+  library. A rock is one of its kind's shapes, turned, stretched and tinted by where it stands on the earth (a
+  grid in degrees, as the trees'), so it is the same on every visit and in the next square; it leans with the
+  slope it stands on. Drawn many to a mesh in patches of 250 m, with a soft dark patch for a shadow, as the trees
+  have. Solid: a car bumps off one as off a wall, people walk round. A tree that would stand in a rock gives way.
+  At Christmas snow lies on their tops and ledges, and rock and scree on the ground lie under it. At most 9,000
+  in a square, 6,000 on a phone or tablet (`MAX_ROCKS`), counted in stones, a block or stack counting as four (so
+  720,000 triangles at the very most, and 480,000). Few squares come near it: where one does, its stones are
+  thinned, the blocks stay, and the square beside it may show more stones. `?try=norocks` leaves them out, to
+  compare.
+- **A tunnel's mouth and a subway's stairs in a few looks** (10 December 2026, the owner: "could you use this
+  technique now for tunnel entrances and subway and other recurring objects?"; `src/game/portals.ts`). As the rocks:
+  a look is put together from a few fixed steps, and which one stands where comes from the place on the earth, so
+  it is the same on every visit and in the next square. **A tunnel's mouth:** its opening is square under a lintel
+  (as it was) or under an arch (a tube up to 13 m wide); its face is concrete (as it was) or stone with a lighter
+  coping. Where it lies in the open and the ground rises at least 3.5 m within 24 m behind it, the tunnel goes
+  **into rock**: the bank over it is stone instead of grass, and four to seven blocks of rock (the rocks' own
+  shapes: solid, under snow at Christmas) stand over it and beside it, none in front of the opening, on a road, in
+  a house or in water. Never in a town (built-up ground within 40 m, or over three tenths of the ground within
+  300 m) nor at the square's edge. **A subway's stairs:** a low wall on three sides (as it was, four in ten), a
+  railing on a kerb (a third), or the wall with a glass roof over the deep end. `?try=plain` gives each the one
+  look it had; `?try=norocks` keeps the looks and leaves the rock at the mouths out. Bus and tram stops are as
+  they were.
 - **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
   mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
   run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to
@@ -595,6 +630,12 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
 - `src/game/cars.ts`: the car: how it looks, moves and collides.
 - `src/game/trees.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
   measured and the parked plan for trees from satellite data: `docs/trees.md`.
+- `src/game/rocks.ts`: rocks where the land is rocky: the chain of steps that makes a rock's shape, where rocks
+  stand (the map's rock, scree and cliff lines, steep ground, a steep shore), their meshes and what is solid of
+  them. `src/geo/tiles.ts` reads the rock areas and the cliff lines; `ground.ts` says which ground is a town's.
+- `src/game/portals.ts`: the looks of a tunnel's mouth (`portalLook`, and `portalRocks` for one that goes into
+  rock) and of a subway's stairs (`entranceStyle`), by where they stand. `roadMesh.ts` (`portalParts`) and
+  `subwaySign.ts` build them.
 - `src/game/game.ts`: you, traffic, people, police, jobs, camera.
 - `src/game/homes.ts`: which buildings are for sale and their prices, what the player owns, and the rent.
   `src/homesUi.ts`: the offer after a run, the panel beside a building, the roof marks and the rent on return.
@@ -657,6 +698,16 @@ bridge pass the cars on it.
   real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
   the parks white after Where am I?, Rio in the snow as everywhere (`anywhere`), a wish counted without an address,
   the trees at homes as the next square comes in. On the code before the review each check fails.
+- `tools/rocks-test.mjs`: the rocks in a browser on real map tiles: at the Furka pass many, none on a road, in
+  water, in or near a building, each solid, no tree in one; none with `?try=norocks`; none in the middle of
+  Hamburg; the same rocks where the squares east and north overlap; snow in their material at Christmas.
+  `tools/rocks-shot.mjs <folder> [name=lat,lon …]`: pictures with them and without, from above, leaned back and
+  in the game's own view on a street beside them, and what a square's rocks cost (`PHONE=0` for a desk's screen,
+  `SNOW=1` for Christmas). `tools/rocks-bench.html` (with `npx vite`): every shape in rows (`#shapes`), or the
+  worst case timed, a whole square of scree under the game's camera (`window.result`).
+  `tools/looks-shot.mjs <folder> [name=lat,lon …]`: pictures of the tunnels' mouths and the subways' stairs, one
+  of each look there is near the middle, in their looks and with `?try=plain`, from above and leaned back; prints
+  how many mouths, stairs and rocks the square has (`SNOW=1`, `PHONE=0`, `ONLY=looks`, `MOST=0` for the numbers alone).
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.
@@ -664,8 +715,8 @@ bridge pass the cars on it.
   again and handed over, paid, "Not a dent" earned, a level up, the car for sale, bought, kept and taken out.
   `SHOTS=<folder>` keeps screenshots.
 - `tools/preview-steps.mjs`: steps the preview check (`tools/preview-check.mjs`) runs once the city is up, to
-  play the change being looked at and take its own pictures; each change replaces them (now: the pay over the
-  rings, a package for a shop on board, and the first flat's clock).
+  play the change being looked at and take its own pictures; each change replaces them (now: the rocks at the
+  Gotthard pass, from above and leaned back, with them and without).
 - `tools/takeaways-test.mjs`: the same three on the stand-in map (`node tools/takeaways-test.mjs`; `PHONE=1`,
   `LANG2=de`, `SHOTS=<folder>`): a row of bakeries put in by hand, the clock shown and kept, the pay over a
   ring in the picture, and the job paying what its ring said.

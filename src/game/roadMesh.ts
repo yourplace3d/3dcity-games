@@ -3,10 +3,12 @@
  * close as the game's camera its pixels show; the ribbons keep kerbs and lane dashes sharp.
  */
 
-import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, ExtrudeGeometry, Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Shape, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Pt } from '../geo/polygon';
 import { PALETTE } from '../scene/overlay';
+import { snowOn } from '../scene/snowCover';
+import { PLAIN_PORTAL, type PortalLook } from './portals';
 import type { RoadLine, RoadNet } from './roads';
 import { deckWidth, overWaterRuns } from './river';
 import { PORTAL_M } from './tunnels';
@@ -265,6 +267,8 @@ export async function buildRoadMeshes(
   pause: () => Promise<void>,
   wet: (x: number, y: number) => boolean = () => false,
   river: (x: number, y: number) => boolean = () => false,
+  /** the look of a tunnel's mouth (`portals.ts`); without it every mouth is the plain one */
+  look: (f: Face) => PortalLook = () => PLAIN_PORTAL,
 ): Promise<Group> {
   const kerb = new Strip();
   const fill = new Strip();
@@ -287,6 +291,8 @@ export async function buildRoadMeshes(
   const concrete: BufferGeometry[] = [];
   const earth: BufferGeometry[] = [];
   const dark: BufferGeometry[] = [];
+  const stone: BufferGeometry[] = [];
+  const rock: BufferGeometry[] = [];
   const faces: Face[] = [];
   // jetties and floating docks: boards, with a seam between them every metre
   const boards = new Strip();
@@ -390,26 +396,40 @@ export async function buildRoadMeshes(
       }
     }
   }
-  for (const f of shareFaces(faces)) {
-    const part = portalParts(f, groundY);
-    concrete.push(...part.concrete);
-    earth.push(...part.earth);
+  // each mouth as it stands and with its look, for the rocks at it (`portalRocks`) and for a look at them
+  const mouths = shareFaces(faces).map((f) => ({ ...f, look: look(f) }));
+  for (const f of mouths) {
+    const how = f.look;
+    const part = portalParts(f, groundY, how);
+    (how.stone ? stone : concrete).push(...part.concrete);
+    concrete.push(...part.trim);
+    (how.rock ? rock : earth).push(...part.earth);
     dark.push(...part.dark);
   }
   await pause();
   const g = new Group();
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
   g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), ...shade.map((st, k) => st.mesh(SHADES[k], 6)));
-  for (const [parts, color] of [[concrete, '#d9d3c7'], [earth, PALETTE.forest], [dark, '#121417']] as const) {
+  g.userData.mouths = mouths;
+  for (const [parts, color] of [[concrete, '#d9d3c7'], [stone, PORTAL_STONE], [earth, PALETTE.forest], [rock, PORTAL_ROCK], [dark, '#121417']] as const) {
     if (!parts.length) continue;
-    const mesh = new Mesh(mergeGeometries(parts), new MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 }));
-    for (const p of parts) p.dispose();
+    // an arch is cut from a drawing and has corners of its own for every triangle; the boxes are made the same
+    const loose = parts.map((p) => (p.index ? p.toNonIndexed() : p));
+    const mat = new MeshStandardMaterial({ color, roughness: color === PORTAL_ROCK ? 1 : 0.9, metalness: 0 });
+    // a bank of stone lies under snow at Christmas, as the rocks on it do
+    if (color === PORTAL_ROCK) snowOn(mat, false, 0.4, 0.8);
+    const mesh = new Mesh(mergeGeometries(loose), mat);
+    for (const p of [...parts, ...loose]) p.dispose();
     mesh.castShadow = color !== '#121417';
     mesh.receiveShadow = true;
     g.add(mesh);
   }
   return g;
 }
+
+/** a face of stone, and the bank of a tunnel that goes into rock: the rocks' own grey-browns (`rocks.ts`) */
+const PORTAL_STONE = '#aea491';
+const PORTAL_ROCK = '#9a9387';
 
 /** How far in from the portal its concrete face stands (m); the road darkens towards it. */
 const HOOD_AT = 4.5;
@@ -482,8 +502,12 @@ export function shareFaces(faces: Face[]): Face[] {
  * up onto its top from behind, so the road goes in under a hill, and a retaining wall either side of
  * the road in front, rising from the street to the face. The owner, 29 November, on the earlier hood:
  * "better but something's off still": a flat slab with the tunnel's road drawn on past it.
+ *
+ * `look` (`portals.ts`): the opening under an arch instead of the lintel; a coping along the top of a face of
+ * stone (`trim`, always of concrete, lighter than the stone). Where the tunnel goes into rock the bank is of
+ * stone (the caller's colour for `earth`).
  */
-function portalParts({ x, y, hx, hy, half, wall }: Face, groundY: (x: number, y: number) => number): { concrete: BufferGeometry[]; earth: BufferGeometry[]; dark: BufferGeometry[] } {
+export function portalParts({ x, y, hx, hy, half, wall }: Face, groundY: (x: number, y: number) => number, look: PortalLook = PLAIN_PORTAL): { concrete: BufferGeometry[]; trim: BufferGeometry[]; earth: BufferGeometry[]; dark: BufferGeometry[] } {
   const nx = -hy;
   const ny = hx;
   const road = groundY(x, y);
@@ -505,23 +529,53 @@ function portalParts({ x, y, hx, hy, half, wall }: Face, groundY: (x: number, y:
     g.translate(x + hx * c + nx * o, (top + bottom) / 2, -(y + hy * c + ny * o));
     return g;
   };
-  const top = road + 5;
+  // under an arch the face stands a little higher: the crown needs stone over it
+  const top = road + (look.arch ? 5.5 : 5);
   const clear = road + 3.6;
   const face = 0.9;
   const pillar = 1.4;
   const span = half * 2;
+  // an arch springs from 2.5 m and is 4.3 m at its crown
+  const spring = road + 2.5;
+  const crown = road + 4.3;
+  const front = (): BufferGeometry => {
+    // the face as a drawing, across and up, the opening cut out of its foot; then stood up across the tunnel
+    const out = half + pillar;
+    const sh = new Shape();
+    sh.moveTo(-out, base);
+    sh.lineTo(-out, top);
+    sh.lineTo(out, top);
+    sh.lineTo(out, base);
+    sh.lineTo(half, base);
+    sh.lineTo(half, spring);
+    const N = 12;
+    for (let k = 1; k < N; k++) sh.lineTo(half * Math.cos((Math.PI * k) / N), spring + (crown - spring) * Math.sin((Math.PI * k) / N));
+    sh.lineTo(-half, spring);
+    sh.lineTo(-half, base);
+    sh.closePath();
+    const g = new ExtrudeGeometry(sh, { depth: face, bevelEnabled: false, curveSegments: 1 });
+    // across is (nx, ny) on the map, the way in (hx, hy); north is -z in the scene
+    g.applyMatrix4(new Matrix4().makeBasis(new Vector3(nx, 0, -ny), new Vector3(0, 1, 0), new Vector3(hx, 0, -hy)).setPosition(x, 0, -y));
+    return g;
+  };
   const concrete = [
-    // the lintel over the opening, and a pillar either side
-    block(face / 2, 0, face, span, top, undefined, clear),
-    ...[-1, 1].map((s) => block(face / 2, s * (half + pillar / 2), face, pillar, top)),
+    ...(look.arch
+      ? [front()]
+      : [
+          // the lintel over the opening, and a pillar either side
+          block(face / 2, 0, face, span, top, undefined, clear),
+          ...[-1, 1].map((s) => block(face / 2, s * (half + pillar / 2), face, pillar, top)),
+        ]),
     // the retaining walls, falling away from the face to the mouth (no further, not out across a junction)
     ...(wall > 1 ? [-1, 1].map((s) => block(-wall / 2, s * (half + 0.35), wall, 0.7, top - 0.4, { end: -1, top: road + 0.6 })) : []),
   ];
   // the dark of the tube in the opening, and the hill over the tunnel: a bank sloping down behind the
   // face to the ground
-  const dark = [block(face + 0.6, 0, 1.2, span, clear, undefined, road + 0.05)];
+  const dark = [block(face + 0.6, 0, 1.2, span, look.arch ? crown : clear, undefined, road + 0.05)];
   const earth = [block(face + 6, 0, 12, span + pillar * 2 + 1, top - 0.2, { end: 1, top: road - 0.3 })];
-  return { concrete, earth, dark };
+  // a face of stone has a coping: a lighter course along its top, standing out a hand's width
+  const trim = look.stone ? [block(face / 2, 0, face + 0.3, span + pillar * 2 + 0.3, top + 0.3, undefined, top)] : [];
+  return { concrete, trim, earth, dark };
 }
 
 /**

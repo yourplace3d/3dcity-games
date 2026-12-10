@@ -160,7 +160,7 @@ export class CityModel implements ModelSurface {
     return this.terrain.y(sampleGrid(this.grid, 0, 0));
   }
 
-  /** Buildings from raw OSM tags (Overpass fallback): apply the spec's height rule first. */
+  /** Buildings from raw OSM tags: apply the spec's height rule first. */
   setBuildings(features: BuildingFeature[]): void {
     const centroids = features.map((f) => centroid(f.poly.outer));
     const heights = resolveHeights(features.map((f, i) => ({ tags: f.tags, cx: centroids[i][0], cy: centroids[i][1] })));

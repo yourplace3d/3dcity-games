@@ -1,0 +1,855 @@
+/**
+ * Cars with shapes instead of boxes (the owner, 10 December 2026: the town looked "a little Minecraft").
+ *
+ * Every body is drawn the way a car is drawn on paper, from the side: an outline of the bonnet, the windscreen, the
+ * roof, the rear window and the boot, pushed out to the car's width with its edges cut off, so the corners round.
+ * The cab sits on the body narrower at the roof than at the waist, with its side windows and the pillars
+ * between them; the wheels are round, in dark arches; the mirrors and lights stand out a little, so that from
+ * straight above, the game's own view, the front can be told from the back.
+ *
+ * A car is one mesh with one material, which all cars share: its colours are in its corners, and two more numbers
+ * each corner carries (`aSurf`) make the lamps glow and the glass shine. The measures stay `SPECS`' (length, width,
+ * body height), so the physics and the collisions do not change. No makes and no names of real cars: the shapes are
+ * the plain kinds every town has. `?try=boxcars` keeps the cars of boxes.
+ */
+
+import { BufferGeometry, Color, Float32BufferAttribute, MeshStandardMaterial } from 'three';
+import earcut from 'earcut';
+
+export type XY = [number, number];
+type V3 = [number, number, number];
+
+/** A surface: its colour (linear, as three.js works), how much it glows (a lamp) and how much it shines (glass). */
+export interface Surf {
+  r: number;
+  g: number;
+  b: number;
+  glow: number;
+  shine: number;
+}
+
+const surfs = new Map<string, Surf>();
+export function surf(hex: string, shine = 0.35, glow = 0): Surf {
+  const k = `${hex}|${shine}|${glow}`;
+  let s = surfs.get(k);
+  if (!s) {
+    const c = new Color(hex);
+    s = { r: c.r, g: c.g, b: c.b, glow, shine };
+    surfs.set(k, s);
+  }
+  return s;
+}
+
+export const GLASS = surf('#3a4656', 1);
+const DARK = surf('#141518', 0);
+const TRIM = surf('#2a2d32', 0.2);
+const TYRE = surf('#17181a', 0);
+const HUB = surf('#a3a9b1', 0.6);
+const HEAD = surf('#fff6c8', 0.5, 1);
+const TAIL = surf('#c01818', 0.5, 1);
+const CHROME = surf('#d9dde2', 0.8);
+
+/** The triangles of a car, as they are made. Each three corners face out when read counter-clockwise. */
+export class Body {
+  readonly pos: number[] = [];
+  readonly col: number[] = [];
+  readonly srf: number[] = [];
+
+  tri(a: V3, b: V3, c: V3, s: Surf): void {
+    this.pos.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) {
+      this.col.push(s.r, s.g, s.b);
+      this.srf.push(s.glow, s.shine);
+    }
+  }
+
+  quad(a: V3, b: V3, c: V3, d: V3, s: Surf): void {
+    this.tri(a, b, c, s);
+    this.tri(a, c, d, s);
+  }
+
+  get triangles(): number {
+    return this.pos.length / 9;
+  }
+
+  geometry(): BufferGeometry {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new Float32BufferAttribute(this.col, 3));
+    g.setAttribute('aSurf', new Float32BufferAttribute(this.srf, 2));
+    // corners not shared: each face its own normal, the flat facets of a low-poly car
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+const area2 = (p: XY[]): number => {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i];
+    const b = p[(i + 1) % p.length];
+    s += a[0] * b[1] - b[0] * a[1];
+  }
+  return s / 2;
+};
+
+/** An outline (counter-clockwise) moved in by `d` all round: where a cut-off edge meets the flat side. */
+export function inset(p: XY[], d: number): XY[] {
+  const n = p.length;
+  return p.map((v, i) => {
+    const a = p[(i + n - 1) % n];
+    const b = p[(i + 1) % n];
+    const l0 = Math.hypot(v[0] - a[0], v[1] - a[1]) || 1;
+    const l1 = Math.hypot(b[0] - v[0], b[1] - v[1]) || 1;
+    // the inward normals of the two edges: to the left of the way round
+    const n0x = -(v[1] - a[1]) / l0;
+    const n0y = (v[0] - a[0]) / l0;
+    const n1x = -(b[1] - v[1]) / l1;
+    const n1y = (b[0] - v[0]) / l1;
+    let mx = n0x + n1x;
+    let my = n0y + n1y;
+    const ml = Math.hypot(mx, my);
+    if (ml < 1e-6) {
+      mx = n0x;
+      my = n0y;
+    } else {
+      mx /= ml;
+      my /= ml;
+    }
+    const k = d / Math.max(0.35, mx * n0x + my * n0y);
+    return [v[0] + mx * k, v[1] + my * k];
+  });
+}
+
+/**
+ * A side outline pushed out across the car: `hw` is its half-width at each corner of the outline (one number for
+ * all), around `zc`; `edges` the surface of each edge's face, from its corner to the next (one for all); `side` the
+ * two flat sides. With `bevel`, every edge round the sides is cut off by that much.
+ */
+export function prism(body: Body, pts: XY[], edges: Surf | Surf[], side: Surf, hw: number | number[], bevel = 0, zc = 0): void {
+  const n = pts.length;
+  let p = pts;
+  let e = Array.isArray(edges) ? edges : pts.map(() => edges);
+  let h = Array.isArray(hw) ? hw : pts.map(() => hw);
+  if (area2(p) < 0) {
+    // drawn clockwise: turned round, each edge keeping its face
+    const old = e;
+    p = [...p].reverse();
+    h = [...h].reverse();
+    e = p.map((_, j) => old[(2 * n - 2 - j) % n]);
+  }
+  const q = bevel > 0 ? inset(p, bevel) : p;
+  const P = (i: number, s: number): V3 => [p[i][0], p[i][1], zc + s * (h[i] - bevel)];
+  const Q = (i: number, s: number): V3 => [q[i][0], q[i][1], zc + s * h[i]];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    body.quad(P(i, 1), P(i, -1), P(j, -1), P(j, 1), e[i]);
+    if (bevel > 0) {
+      body.quad(P(i, 1), P(j, 1), Q(j, 1), Q(i, 1), e[i]);
+      body.quad(P(i, -1), Q(i, -1), Q(j, -1), P(j, -1), e[i]);
+    }
+  }
+  const t = earcut(q.flat());
+  for (let k = 0; k < t.length; k += 3) {
+    const a = t[k];
+    let b = t[k + 1];
+    let c = t[k + 2];
+    if ((q[b][0] - q[a][0]) * (q[c][1] - q[a][1]) - (q[b][1] - q[a][1]) * (q[c][0] - q[a][0]) < 0) [b, c] = [c, b];
+    body.tri(Q(a, 1), Q(b, 1), Q(c, 1), side);
+    body.tri(Q(a, -1), Q(c, -1), Q(b, -1), side);
+  }
+}
+
+/** A box, from `x0` to `x1` along the car, `y0` to `y1` up and `z0` to `z1` across. */
+export function box(body: Body, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: Surf, bevel = 0): void {
+  prism(
+    body,
+    [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ],
+    s,
+    s,
+    (z1 - z0) / 2,
+    bevel,
+    (z0 + z1) / 2,
+  );
+}
+
+/** A box on both sides of the car, mirrored: `z0` to `z1` on the one, `-z1` to `-z0` on the other. */
+function pair(body: Body, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, s: Surf): void {
+  box(body, x0, x1, y0, y1, z0, z1, s);
+  box(body, x0, x1, y0, y1, -z1, -z0, s);
+}
+
+/** A thin band lying along the top of a body (`top`, its corners in any order), from `z0` to `z1` across: a stripe. */
+function stripe(body: Body, top: XY[], z0: number, z1: number, s: Surf): void {
+  const pts = [...top].sort((a, b) => a[0] - b[0]);
+  const lower = pts.map(([x, y]): XY => [x, y - 0.04]);
+  const upper = [...pts].reverse().map(([x, y]): XY => [x, y + 0.012]);
+  prism(body, [...lower, ...upper], s, s, (z1 - z0) / 2, 0, (z0 + z1) / 2);
+}
+
+/** A round wheel at (`x`, `y`) turning across the car, from `zIn` to `zOut` (its outer face, with the hub). */
+export function wheel(body: Body, x: number, y: number, r: number, zIn: number, zOut: number, n = 12): void {
+  const ring = (rr: number): XY[] => Array.from({ length: n }, (_, k): XY => [x + rr * Math.cos(((k + 0.5) * 2 * Math.PI) / n), y + rr * Math.sin(((k + 0.5) * 2 * Math.PI) / n)]);
+  const o = ring(r);
+  const h = ring(r * 0.58);
+  const hi = Math.max(zIn, zOut);
+  const lo = Math.min(zIn, zOut);
+  const at = (v: XY, z: number): V3 => [v[0], v[1], z];
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n;
+    body.quad(at(o[k], hi), at(o[k], lo), at(o[j], lo), at(o[j], hi), TYRE);
+  }
+  const face = (z: number, up: boolean, hub: boolean): void => {
+    const c: V3 = [x, y, z];
+    for (let k = 0; k < n; k++) {
+      const j = (k + 1) % n;
+      if (hub) {
+        if (up) {
+          body.quad(at(o[k], z), at(o[j], z), at(h[j], z), at(h[k], z), TYRE);
+          body.tri(c, at(h[k], z), at(h[j], z), HUB);
+        } else {
+          body.quad(at(o[k], z), at(h[k], z), at(h[j], z), at(o[j], z), TYRE);
+          body.tri(c, at(h[j], z), at(h[k], z), HUB);
+        }
+      } else if (up) body.tri(c, at(o[k], z), at(o[j], z), TYRE);
+      else body.tri(c, at(o[j], z), at(o[k], z), TYRE);
+    }
+  };
+  face(hi, true, zOut === hi);
+  face(lo, false, zOut === lo);
+}
+
+/** The four (or more) wheels of a car `wid` wide, at `xs` along it, their outer faces `inset` in from its sides. */
+function wheels(body: Body, xs: number[], r: number, wid: number, tread = 0.22, inset = 0.04, n = 12): void {
+  const z = wid / 2 - inset;
+  for (const x of xs) {
+    wheel(body, x, r, r, z - tread, z, n);
+    wheel(body, x, r, r, -z + tread, -z, n);
+  }
+}
+
+/** An outline being drawn: each corner with the surface of the edge from it to the next. */
+class Path {
+  readonly pts: XY[] = [];
+  readonly edges: Surf[] = [];
+  to(x: number, y: number, s: Surf): this {
+    this.pts.push([x, y]);
+    this.edges.push(s);
+    return this;
+  }
+
+  /** The arch over a wheel at `x` of radius `r`, cut into a floor at `floor`: drawn from the back of it to the front. */
+  arch(x: number, r: number, floor: number, gap = 0.05, steps = 7): this {
+    const ra = r + gap;
+    const a0 = Math.asin(Math.max(-1, Math.min(1, (floor - r) / ra)));
+    for (let k = 0; k <= steps; k++) {
+      const a = Math.PI - a0 - ((Math.PI - 2 * a0) * k) / steps;
+      this.to(x + ra * Math.cos(a), r + ra * Math.sin(a), DARK);
+    }
+    return this;
+  }
+}
+
+/** Where a car's parts are, along it and up (m): a car's own proportions. */
+interface Shape {
+  /** the floor, the waist (where the cab begins), the top of the nose and of the tail */
+  clear: number;
+  belt: number;
+  nose: number;
+  tail: number;
+  /** the roof's height; 0 for an open car */
+  roof: number;
+  /** from the front to the windscreen's foot, and how far back it leans; from the back to the rear window's foot, and how far forward it leans */
+  bonnet: number;
+  screen: number;
+  boot: number;
+  back: number;
+  /** the wheels' radius, and how far the axles are from the front and the back */
+  r: number;
+  front: number;
+  rear: number;
+  /** the cab's half-width at the waist and at the roof, as shares of the car's */
+  tuck: [number, number];
+  /** pillars between the side windows: 1 for a car with four doors, 2 for a long one */
+  pillars: number;
+  /** a roof that bows up a little in the middle (m) */
+  bow?: number;
+}
+
+/** A car's measures, as `cars.ts` has them. */
+export interface Measures {
+  len: number;
+  wid: number;
+  body: number;
+}
+
+/** The lower body, nose to tail, with an arch over each wheel. */
+function hull(body: Body, L: number, wid: number, s: Shape, paint: Surf, bevel = 0.09, hw = wid / 2): void {
+  const h = L / 2;
+  const c = s.clear;
+  // over each wheel the arch leaves the body above it at least its cut-off edges and a little more
+  const top: XY[] = [
+    [-h + 0.12, s.tail],
+    [-h + s.boot, s.belt],
+    [h - s.bonnet, s.belt],
+    [h - 0.12, s.nose],
+  ];
+  const topAt = (x: number): number => {
+    for (let i = 1; i < top.length; i++) {
+      const [x0, y0] = top[i - 1];
+      const [x1, y1] = top[i];
+      if (x <= x1) return y0 + ((y1 - y0) * (Math.max(x, x0) - x0)) / Math.max(1e-6, x1 - x0);
+    }
+    return top[top.length - 1][1];
+  };
+  const gap = (x: number): number => Math.max(0.01, Math.min(0.05, topAt(x) - 2 * bevel - 0.04 - 2 * s.r));
+  const p = new Path().to(-h + 0.14, c, DARK);
+  p.arch(-h + s.rear, s.r, c, gap(-h + s.rear)).arch(h - s.front, s.r, c, gap(h - s.front));
+  p.to(h - 0.14, c, TRIM)
+    .to(h, c + 0.16, TRIM)
+    .to(h, c + 0.3, paint)
+    .to(h, s.nose - 0.12, paint)
+    .to(h - 0.12, s.nose, paint)
+    .to(h - s.bonnet, s.belt, paint)
+    .to(-h + s.boot, s.belt, paint)
+    .to(-h + 0.12, s.tail, paint)
+    .to(-h, s.tail - 0.12, paint)
+    .to(-h, c + 0.3, TRIM)
+    .to(-h, c + 0.16, TRIM);
+  prism(body, p.pts, p.edges, paint, hw, bevel);
+}
+
+/** The cab's outline, foot of the rear window to foot of the windscreen and over the roof. */
+function cabOutline(L: number, s: Shape): XY[] {
+  const h = L / 2;
+  const y0 = s.belt - 0.02;
+  const xa = h - s.bonnet;
+  const xb = -h + s.boot;
+  const top: XY[] = [[xa - s.screen, s.roof]];
+  if (s.bow) top.push([(xa - s.screen + xb + s.back) / 2, s.roof + s.bow]);
+  top.push([xb + s.back, s.roof]);
+  return [[xb, y0], [xa, y0], ...top];
+}
+
+/**
+ * The cab: glass in front and behind, the roof in `roofPaint`, and its sides in the paint with the side windows
+ * set in them, the pillars between. It leans in from the waist to the roof (`tuck`).
+ */
+function cab(body: Body, L: number, wid: number, s: Shape, paint: Surf, roofPaint = paint, bevel = 0.06): void {
+  const out = cabOutline(L, s);
+  const n = out.length;
+  const edges = out.map((_, i): Surf => (i === 0 ? DARK : i === 1 ? GLASS : i === n - 1 ? GLASS : roofPaint));
+  const y0 = s.belt - 0.02;
+  const hwB = (wid / 2) * s.tuck[0];
+  const hwR = (wid / 2) * s.tuck[1];
+  const hwAt = (y: number): number => hwB + ((hwR - hwB) * (y - y0)) / Math.max(0.01, s.roof - y0);
+  prism(body, out, edges, paint, out.map(([, y]) => hwAt(y)), bevel);
+  // the side windows: the cab's outline taken in, cut by the pillars
+  const win = inset(out, bevel + 0.035);
+  const x0 = Math.min(...win.map((v) => v[0]));
+  const x1 = Math.max(...win.map((v) => v[0]));
+  const faceAt = (y: number): number => hwB + ((hwR - hwB) * (y - y0 - bevel)) / Math.max(0.01, s.roof - y0 - 2 * bevel) + 0.007;
+  for (let k = 0; k <= s.pillars; k++) {
+    const a = x0 + ((x1 - x0) * k) / (s.pillars + 1) + (k ? 0.045 : 0);
+    const b = x0 + ((x1 - x0) * (k + 1)) / (s.pillars + 1) - (k < s.pillars ? 0.045 : 0);
+    const pane = clipX(win, a, b);
+    if (pane.length >= 3 && Math.abs(area2(pane)) > 0.01) prism(body, pane, GLASS, GLASS, pane.map(([, y]) => faceAt(y)));
+  }
+}
+
+/** The part of a convex outline between `a` and `b` along the car. */
+function clipX(p: XY[], a: number, b: number): XY[] {
+  const cut = (pts: XY[], k: number, keepBelow: boolean): XY[] => {
+    const out: XY[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const u = pts[i];
+      const v = pts[(i + 1) % pts.length];
+      const inU = keepBelow ? u[0] <= k : u[0] >= k;
+      const inV = keepBelow ? v[0] <= k : v[0] >= k;
+      if (inU) out.push(u);
+      if (inU !== inV) {
+        const t = (k - u[0]) / (v[0] - u[0]);
+        out.push([k, u[1] + t * (v[1] - u[1])]);
+      }
+    }
+    return out;
+  };
+  return cut(cut(p, a, false), b, true);
+}
+
+/** Head and tail lamps at the four corners, standing a little above the nose and the tail, so they show from above. */
+function lamps(body: Body, L: number, wid: number, s: Shape, low = false): void {
+  const h = L / 2;
+  const z0 = wid / 2 - 0.5;
+  const z1 = wid / 2 - 0.13;
+  const yh = low ? s.clear + 0.42 : s.nose + 0.01;
+  const yt = low ? s.clear + 0.42 : s.tail + 0.01;
+  pair(body, h - 0.16, h + 0.012, yh - 0.18, yh, z0, z1, HEAD);
+  pair(body, -h - 0.012, -h + 0.16, yt - 0.18, yt, z0, z1, TAIL);
+}
+
+/** The mirrors, at the windscreen's foot, standing out from the sides. */
+function mirrors(body: Body, L: number, wid: number, s: Shape, paint: Surf): void {
+  const x = L / 2 - s.bonnet;
+  const z = (wid / 2) * s.tuck[0];
+  pair(body, x - 0.22, x - 0.06, s.belt + 0.04, s.belt + 0.17, z - 0.05, wid / 2 + 0.13, paint);
+}
+
+/** What `carBody` gives: the shape to draw, and where on it things go. */
+export interface Built {
+  geometry: BufferGeometry;
+  triangles: number;
+  /** how high the roof is (m): where a load lies */
+  roof: number;
+  /** where a police car's light bar stands */
+  bar?: V3;
+}
+
+export type BodyKind = 'sedan' | 'sport' | 'van' | 'police' | 'bus' | 'tram' | 'train';
+export type BodyLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster';
+
+/** A saloon: bonnet, cab and boot. */
+function saloon(m: Measures, long = false): Shape {
+  const clear = 0.26;
+  const belt = clear + m.body;
+  return {
+    clear,
+    belt,
+    nose: belt - 0.15,
+    tail: belt - 0.04,
+    roof: belt + 0.46,
+    bonnet: long ? 1.15 : 0.26 * m.len,
+    screen: 0.58,
+    boot: long ? 0.95 : 0.2 * m.len,
+    back: 0.45,
+    r: 0.31,
+    front: 0.84,
+    rear: 0.88,
+    tuck: [0.9, 0.74],
+    pillars: long ? 2 : 1,
+    bow: 0.02,
+  };
+}
+
+/** A sports car: low, a long bonnet, a short cab, its rear window running down to a short tail. */
+function sporty(m: Measures, grand = false): Shape {
+  const clear = 0.2;
+  const belt = clear + m.body;
+  const bonnet = (grand ? 0.38 : 0.34) * m.len;
+  const boot = grand ? 0.5 : 0.32;
+  const screen = grand ? 0.72 : 0.78;
+  const roofLen = grand ? 0.8 : 0.75;
+  return {
+    clear,
+    belt,
+    nose: belt - 0.06,
+    tail: belt + 0.02,
+    roof: belt + (grand ? 0.42 : 0.38),
+    bonnet,
+    screen,
+    boot,
+    back: m.len - bonnet - boot - screen - roofLen,
+    r: 0.3,
+    front: 0.92,
+    rear: 0.86,
+    tuck: [0.88, 0.7],
+    pillars: 0,
+    bow: 0.015,
+  };
+}
+
+function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
+  const b = new Body();
+  const paint = surf(colour, 0.45);
+  const L = m.len;
+  const h = L / 2;
+  const W = m.wid;
+  if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m);
+  if (look === 'truck') return truck(b, m, paint);
+  if (look === 'round') return round(b, m, paint);
+  if (kind === 'van') {
+    // a box van: a short sloping nose, a tall body to the back; windows in the front doors only
+    const clear = 0.3;
+    const belt = 0.95;
+    const top = clear + m.body + 0.3;
+    const s: Shape = { clear, belt, nose: belt - 0.12, tail: belt, roof: top, bonnet: 0.55, screen: 0.62, boot: 0.2, back: 0, r: 0.34, front: 0.9, rear: 1.0, tuck: [0.985, 0.95], pillars: 0 };
+    hull(b, L, W, s, paint, 0.1);
+    const y0 = belt - 0.02;
+    const xa = h - s.bonnet;
+    const xt = xa - s.screen;
+    // the windscreen stops short of the roof, which comes down over it a little
+    const out: XY[] = [
+      [-h, y0],
+      [xa, y0],
+      [xt + 0.08, top - 0.14],
+      [xt - 0.1, top],
+      [-h + 0.06, top],
+      [-h, top - 0.08],
+    ];
+    const hwB = (W / 2) * s.tuck[0];
+    const hwR = (W / 2) * s.tuck[1];
+    const hwAt = (y: number): number => hwB + ((hwR - hwB) * (y - y0)) / (top - y0);
+    prism(b, out, [DARK, GLASS, paint, paint, paint, paint], paint, out.map(([, y]) => hwAt(y)), 0.08);
+    // the front doors' windows, following the windscreen's lean
+    const yb = belt + 0.14;
+    const yt = top - 0.24;
+    const xw = (y: number): number => xa + ((xt - xa) * (y - y0)) / (top - y0) - 0.1;
+    const pane: XY[] = [
+      [h - 1.75, yb],
+      [xw(yb), yb],
+      [xw(yt), yt],
+      [h - 1.75, yt],
+    ];
+    prism(b, pane, GLASS, GLASS, pane.map(([, y]) => hwAt(y) + 0.008));
+    wheels(b, [h - s.front, -h + s.rear], s.r, W);
+    lamps(b, L, W, s);
+    mirrors(b, L, W, { ...s, belt: belt + 0.2 }, paint);
+    return done(b, top);
+  }
+  if (kind === 'sport' || look === 'coupe' || look === 'roadster') {
+    const s = sporty(m, look === 'coupe');
+    hull(b, L, W, s, paint, 0.06);
+    wheels(b, [h - s.front, -h + s.rear], s.r, W);
+    lamps(b, L, W, s);
+    const nose: XY[] = [
+      [h - 0.12, s.nose],
+      [h - s.bonnet, s.belt],
+    ];
+    const deck: XY[] = [
+      [-h + s.boot, s.belt],
+      [-h + 0.12, s.tail],
+    ];
+    if (look === 'roadster') {
+      // a light open two-seater: a low windscreen, one dark seat well, a roll bar, and a black nose
+      openTop(b, L, W, s, 0.3);
+      box(b, -h + s.boot + 0.55, h - s.bonnet - 0.05, s.belt - 0.05, s.belt + 0.012, -W * 0.36, W * 0.36, surf('#2b2f36', 0.1));
+      const xr = h - s.bonnet - 1.05;
+      pair(b, xr - 0.05, xr + 0.05, s.belt, s.belt + 0.36, W * 0.3, W * 0.36, CHROME);
+      box(b, xr - 0.05, xr + 0.05, s.belt + 0.3, s.belt + 0.38, -W * 0.36, W * 0.36, CHROME);
+      stripe(b, [nose[0], [h - 0.7, s.nose + (0.58 / (s.bonnet - 0.12)) * (s.belt - s.nose)]], -W * 0.42, W * 0.42, surf('#17181a', 0.3));
+      return done(b, s.belt + 0.3);
+    }
+    if (look === 'coupe') {
+      // the pale roof, and two pale stripes from the nose to the tail
+      const pale = surf('#efe6c8', 0.45);
+      cab(b, L, W, s, paint, pale);
+      for (const z of [-0.36, 0.2]) {
+        stripe(b, nose, z, z + 0.16, pale);
+        stripe(b, deck, z, z + 0.16, pale);
+      }
+    } else {
+      cab(b, L, W, s, paint);
+      // a white stripe down the middle
+      const white = surf('#f5f5f0', 0.45);
+      stripe(b, nose, -0.16, 0.16, white);
+      stripe(b, deck, -0.16, 0.16, white);
+      const roof = cabOutline(L, s).slice(2);
+      stripe(b, roof, -0.16, 0.16, white);
+    }
+    mirrors(b, L, W, s, paint);
+    return done(b, s.roof);
+  }
+  // the saloons: a car in traffic, a police car, the limousine and the convertible
+  const s = saloon(m, look === 'limo');
+  const white = kind === 'police' ? surf('#f2f2ee', 0.45) : paint;
+  hull(b, L, W, s, white);
+  wheels(b, [h - s.front, -h + s.rear], s.r, W);
+  lamps(b, L, W, s);
+  if (look === 'convertible') {
+    // open to the sky: a windscreen, two seats, the folded top behind them, and chrome at both ends
+    openTop(b, L, W, s, 0.42);
+    const xa = h - s.bonnet;
+    box(b, -h + s.boot + 0.05, xa - 0.04, s.belt - 0.05, s.belt + 0.012, -W * 0.42, W * 0.42, surf('#2b2f36', 0.1));
+    const seat = surf('#7a2f24', 0.3);
+    for (const z of [-0.72, 0.12]) {
+      box(b, xa - 1.1, xa - 0.45, s.belt, s.belt + 0.22, z, z + 0.6, seat);
+      box(b, xa - 1.2, xa - 1.04, s.belt, s.belt + 0.55, z, z + 0.6, seat);
+    }
+    box(b, -h + s.boot - 0.1, -h + s.boot + 0.5, s.belt - 0.02, s.belt + 0.18, -W * 0.42, W * 0.42, surf('#3a2a22', 0.2));
+    box(b, h - 0.03, h + 0.05, s.clear + 0.14, s.clear + 0.3, -W / 2 + 0.08, W / 2 - 0.08, CHROME);
+    box(b, -h - 0.05, -h + 0.03, s.clear + 0.14, s.clear + 0.3, -W / 2 + 0.08, W / 2 - 0.08, CHROME);
+    return done(b, s.belt + 0.42);
+  }
+  cab(b, L, W, s, white);
+  mirrors(b, L, W, s, white);
+  const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
+  if (kind === 'police') {
+    // blue doors, and the light bar on the roof (its two lamps are parts of their own, to blink: `cars.ts`)
+    const blue = surf('#1d3f8f', 0.45);
+    const y0 = s.clear + 0.16;
+    const y1 = s.belt - 0.13;
+    pair(b, -0.75, 0.85, y0, y1, W / 2 - 0.003, W / 2 + 0.006, blue);
+    box(b, roofMid - 0.2, roofMid + 0.2, s.roof - 0.02, s.roof + 0.04, -0.7, 0.7, TRIM);
+    return { ...done(b, s.roof + 0.15), bar: [roofMid, s.roof + 0.1, 0.33] };
+  }
+  if (look === 'limo') {
+    // a silver line along the sides
+    pair(b, -h + 0.3, h - 0.3, s.belt - 0.16, s.belt - 0.12, W / 2 - 0.003, W / 2 + 0.006, CHROME);
+  }
+  return done(b, s.roof + (s.bow ?? 0));
+}
+
+/** An open car's windscreen, `tall` high, leaning back from the bonnet's end. */
+function openTop(b: Body, L: number, W: number, s: Shape, tall: number): void {
+  const xa = L / 2 - s.bonnet;
+  const lean = tall * 0.75;
+  prism(
+    b,
+    [
+      [xa - 0.03, s.belt - 0.03],
+      [xa + 0.03, s.belt - 0.03],
+      [xa - lean + 0.03, s.belt + tall],
+      [xa - lean - 0.03, s.belt + tall],
+    ],
+    GLASS,
+    GLASS,
+    W * 0.43,
+  );
+}
+
+/** A small round old car: a cab like a dome, a sloping tail, and a pale mudguard over each wheel. */
+function round(b: Body, m: Measures, paint: Surf): Built {
+  const L = m.len;
+  const W = m.wid;
+  const h = L / 2;
+  const clear = 0.3;
+  const belt = clear + m.body * 0.85;
+  const r = 0.3;
+  const front = 0.68;
+  const rear = 0.7;
+  const p = new Path().to(-h + 0.2, clear, DARK);
+  p.arch(-h + rear, r, clear, 0.06).arch(h - front, r, clear, 0.06);
+  p.to(h - 0.1, clear, TRIM)
+    .to(h, clear + 0.2, paint)
+    .to(h - 0.04, clear + 0.42, paint)
+    .to(h - 0.3, belt - 0.12, paint)
+    .to(h - 0.85, belt, paint)
+    .to(-h + 0.8, belt, paint)
+    .to(-h + 0.3, belt - 0.22, paint)
+    .to(-h + 0.04, clear + 0.36, paint)
+    .to(-h, clear + 0.16, TRIM);
+  const hw = W / 2 - 0.12;
+  prism(b, p.pts, p.edges, paint, hw, 0.09);
+  // the dome: half an ellipse from the windscreen's foot over to the tail, glass at both ends
+  const xa = h - 0.85;
+  const xb = -h + 0.8;
+  const rise = 0.55;
+  const steps = 8;
+  const dome: XY[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = (Math.PI * k) / steps;
+    dome.push([(xa + xb) / 2 + ((xa - xb) / 2) * Math.cos(t), belt - 0.02 + rise * Math.sin(t)]);
+  }
+  const out: XY[] = [[xb, belt - 0.02], ...dome.slice(0, -1)];
+  // corners: the foot behind, then round from the front; edge 1 is the windscreen, the last the rear window
+  const edges = out.map((_, i): Surf => (i === 0 ? DARK : i <= 2 ? GLASS : i === out.length - 1 ? GLASS : paint));
+  const hwB = hw * 0.92;
+  const hwR = hw * 0.7;
+  const hwAt = (y: number): number => hwB + ((hwR - hwB) * (y - belt)) / rise;
+  prism(b, out, edges, paint, out.map(([, y]) => hwAt(y)), 0.06);
+  const win = inset(out, 0.1);
+  const mid = (Math.min(...win.map((v) => v[0])) + Math.max(...win.map((v) => v[0]))) / 2;
+  for (const [a, c] of [
+    [-9, mid - 0.04],
+    [mid + 0.04, 9],
+  ]) {
+    const pane = clipX(win, a, c);
+    if (pane.length >= 3) prism(b, pane, GLASS, GLASS, pane.map(([, y]) => hwAt(y) + 0.025));
+  }
+  // the mudguards: a pale arch over each wheel, standing out past the body, and a running board between them
+  const pale = surf('#efe6c8', 0.45);
+  for (const x of [h - front, -h + rear]) {
+    const guard: XY[] = [];
+    const ra = r + 0.08;
+    for (let k = 0; k <= 6; k++) {
+      const t = (Math.PI * k) / 6;
+      guard.push([x + ra * Math.cos(t), r + ra * Math.sin(t)]);
+    }
+    for (let k = 6; k >= 0; k--) {
+      const t = (Math.PI * k) / 6;
+      guard.push([x + (ra + 0.1) * Math.cos(t), r + (ra + 0.1) * Math.sin(t)]);
+    }
+    prism(b, guard, pale, pale, W / 2, 0.03);
+  }
+  pair(b, -h + rear + 0.4, h - front - 0.4, clear - 0.02, clear + 0.06, hw - 0.05, W / 2 - 0.02, TRIM);
+  wheels(b, [h - front, -h + rear], r, W, 0.2, 0.07);
+  pair(b, h - 0.14, h + 0.012, clear + 0.3, clear + 0.44, W / 2 - 0.42, W / 2 - 0.16, HEAD);
+  pair(b, -h - 0.012, -h + 0.12, clear + 0.3, clear + 0.42, W / 2 - 0.4, W / 2 - 0.18, TAIL);
+  return done(b, belt + rise);
+}
+
+/** A rubbish truck: a pale cab in front with its windscreen, a tall grey drum behind it, and the loader at the tail. */
+function truck(b: Body, m: Measures, paint: Surf): Built {
+  const L = m.len;
+  const W = m.wid;
+  const h = L / 2;
+  const r = 0.47;
+  const clear = 0.5;
+  const cabBack = h - 1.75;
+  const xf = h - 1.0;
+  const xr = -h + 1.75;
+  // the chassis behind the cab, in the paint
+  const p = new Path().to(-h + 0.6, clear, DARK);
+  p.arch(xr, r, clear, 0.06);
+  p.to(cabBack + 0.02, clear, paint).to(cabBack + 0.02, 1.25, paint).to(-h + 0.6, 1.25, paint);
+  prism(b, p.pts, p.edges, paint, W / 2 - 0.02, 0.06);
+  // the cab: pale, a steep windscreen, its arch over the front wheel
+  const white = surf('#f2f2ee', 0.45);
+  const top = 2.42;
+  const c = new Path().to(cabBack, clear, DARK);
+  c.arch(xf, r, clear, 0.06);
+  c.to(h - 0.1, clear, TRIM)
+    .to(h, clear + 0.22, white)
+    .to(h, 1.35, GLASS)
+    .to(h - 0.22, top - 0.1, white)
+    .to(h - 0.36, top, white)
+    .to(cabBack, top, white);
+  prism(b, c.pts, c.edges, white, W / 2, 0.1);
+  const xw = (y: number): number => h - (0.22 * (y - 1.35)) / (top - 0.1 - 1.35) - 0.12;
+  const pane: XY[] = [
+    [cabBack + 0.3, 1.5],
+    [xw(1.5), 1.5],
+    [xw(2.18), 2.18],
+    [cabBack + 0.3, 2.18],
+  ];
+  prism(b, pane, GLASS, GLASS, W / 2 + 0.008);
+  // the drum, rounded, and the loader behind it with its sloping back
+  box(b, -h + 0.75, cabBack - 0.08, 1.22, 2.7, -W / 2 + 0.06, W / 2 - 0.06, surf('#8d949c', 0.4), 0.22);
+  prism(
+    b,
+    [
+      [-h, 0.78],
+      [-h + 0.82, 0.78],
+      [-h + 0.82, 2.5],
+      [-h + 0.3, 2.36],
+      [-h, 1.6],
+    ],
+    surf('#5c626a', 0.3),
+    surf('#5c626a', 0.3),
+    W / 2 - 0.03,
+    0.06,
+  );
+  wheels(b, [xf, xr], r, W, 0.3, 0.05);
+  pair(b, h - 0.12, h + 0.012, clear + 0.32, clear + 0.48, W / 2 - 0.5, W / 2 - 0.14, HEAD);
+  pair(b, -h - 0.012, -h + 0.1, 0.9, 1.06, W / 2 - 0.3, W / 2 - 0.06, TAIL);
+  pair(b, h - 1.2, h - 1.05, top - 0.55, top - 0.25, W / 2 - 0.02, W / 2 + 0.16, TRIM);
+  return done(b, 2.7);
+}
+
+/** A bus, a tram or a train: long, its windows in a band, its wheels (a tram's and a train's on bogies) half hidden. */
+function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Measures): Built {
+  const L = m.len;
+  const W = m.wid;
+  const h = L / 2;
+  const paint = surf(kind === 'bus' ? (own ?? '#e8b923') : kind === 'train' ? '#2f5d8a' : '#e9e6df', 0.45);
+  const band = surf(kind === 'bus' ? '#20242b' : kind === 'train' ? '#e9e6df' : '#c8362e', 0.45);
+  if (kind === 'bus') {
+    const clear = 0.36;
+    const top = clear + m.body;
+    const r = 0.5;
+    const p = new Path().to(-h + 0.12, clear, DARK);
+    p.arch(-h + 3.0, r, clear, 0.06).arch(h - 2.5, r, clear, 0.06);
+    p.to(h - 0.12, clear, TRIM).to(h, clear + 0.2, TRIM).to(h, top - 0.35, paint).to(h - 0.12, top - 0.08, paint).to(h - 0.45, top, paint).to(-h + 0.3, top, paint).to(-h, top - 0.25, paint).to(-h, clear + 0.2, TRIM);
+    prism(b, p.pts, p.edges, paint, W / 2, 0.12);
+    box(b, -h - 0.01, h + 0.01, clear + 0.9, top - 0.4, -W / 2 - 0.01, W / 2 + 0.01, GLASS);
+    box(b, -h - 0.006, h + 0.006, clear + 0.42, clear + 0.62, -W / 2 - 0.006, W / 2 + 0.006, band);
+    box(b, -h + 0.6, h - 0.6, top - 0.02, top + 0.08, -W / 2 + 0.55, W / 2 - 0.55, surf('#f4f2ec', 0.3));
+    wheels(b, [h - 2.5, -h + 3.0], r, W, 0.3, 0.06);
+    pair(b, h - 0.06, h + 0.012, clear + 0.3, clear + 0.46, W / 2 - 0.55, W / 2 - 0.15, HEAD);
+    pair(b, -h - 0.012, -h + 0.06, 0.9, 1.1, W / 2 - 0.5, W / 2 - 0.15, TAIL);
+    return done(b, top + 0.08);
+  }
+  const clear = kind === 'train' ? 0.45 : 0.32;
+  const top = clear + m.body;
+  const grey = surf('#3a3d44', 0.2);
+  // the cars: a tram in two halves with the joint between them, a train in one with its cab in front
+  const rake = kind === 'train' ? 1.3 : 0.35;
+  const halves: Array<[number, number, boolean, boolean]> = kind === 'tram' ? [[0.38, h, false, true], [-h, -0.38, true, false]] : [[-h, h, false, true]];
+  for (const [x0, x1, noseBack, noseFront] of halves) {
+    const p = new Path().to(x0 + (noseBack ? 0.45 : 0), clear, DARK);
+    if (noseFront) p.to(x1 - 0.45, clear, paint).to(x1, clear + 0.55, paint).to(x1, clear + 1.0, GLASS).to(x1 - rake, top - 0.25, paint).to(x1 - rake - 0.2, top, paint);
+    else p.to(x1, clear, paint).to(x1, top, paint);
+    if (noseBack) p.to(x0 + rake + 0.2, top, paint).to(x0 + rake, top - 0.25, GLASS).to(x0, clear + 1.0, paint).to(x0, clear + 0.55, paint);
+    else p.to(x0, top, paint);
+    prism(b, p.pts, p.edges, paint, W / 2, 0.12);
+    // the windows in a band along the sides, stopping where the windscreen leans back
+    box(b, noseBack ? x0 + rake + 0.25 : x0 + 0.05, noseFront ? x1 - rake - 0.25 : x1 - 0.05, clear + 1.0, top - 0.6, -W / 2 - 0.01, W / 2 + 0.01, GLASS);
+    box(b, x0 + (noseBack ? 0.5 : 0), x1 - (noseFront ? 0.5 : 0), clear + 0.5, clear + 0.72, -W / 2 - 0.006, W / 2 + 0.006, band);
+  }
+  if (kind === 'tram') box(b, -0.4, 0.4, clear + 0.06, top - 0.06, -W / 2 + 0.08, W / 2 - 0.08, grey);
+  // the bogies under it, each on two axles, and the pantograph on the roof
+  const bogies = kind === 'tram' ? [h - 2.4, 0, -h + 2.4] : [h - 3.6, -h + 3.6];
+  const r = kind === 'train' ? 0.42 : 0.32;
+  for (const x of bogies) {
+    box(b, x - 1.1, x + 1.1, r * 0.6, clear + 0.02, -W / 2 + 0.45, W / 2 - 0.45, DARK);
+    wheels(b, [x - 0.7, x + 0.7], r, W, 0.16, 0.32, 10);
+  }
+  const xp = kind === 'tram' ? h * 0.5 : h * 0.25;
+  box(b, xp - 0.45, xp + 0.45, top, top + 0.12, -0.4, 0.4, grey);
+  prism(
+    b,
+    [
+      [xp - 0.3, top + 0.1],
+      [xp - 0.22, top + 0.1],
+      [xp + 0.36, top + 0.74],
+      [xp + 0.28, top + 0.74],
+    ],
+    grey,
+    grey,
+    0.03,
+  );
+  box(b, xp + 0.24, xp + 0.4, top + 0.72, top + 0.78, -0.8, 0.8, grey);
+  pair(b, h - 0.08, h + 0.012, clear + 0.62, clear + 0.8, W / 2 - 0.55, W / 2 - 0.15, HEAD);
+  pair(b, -h - 0.012, -h + 0.08, clear + 0.62, clear + 0.8, W / 2 - 0.55, W / 2 - 0.15, TAIL);
+  return done(b, top + 0.12);
+}
+
+function done(b: Body, roof: number): Built {
+  return { geometry: b.geometry(), triangles: b.triangles, roof };
+}
+
+const built = new Map<string, Built>();
+
+/** A car's body, nose along +x, the ground at y = 0, made once for each kind, look, colour and size and kept. */
+export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
+  const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}`;
+  let b = built.get(k);
+  if (!b) {
+    b = build(kind, look, colour, m);
+    built.set(k, b);
+  }
+  return b;
+}
+
+let material: MeshStandardMaterial | null = null;
+
+/** The one material of every car: its colours from the corners, lamps that glow and glass that shines (`aSurf`). */
+export function carMaterial(): MeshStandardMaterial {
+  if (material) return material;
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSurf;\nvarying vec2 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSurf;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, vSurf.y);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vSurf.x * 1.4;');
+  };
+  m.customProgramCacheKey = () => 'car-body-1';
+  material = m;
+  return m;
+}
+
+/** Whether the cars have their shapes: `?try=boxcars` keeps the cars of boxes, to compare. */
+export function bodiesOn(): boolean {
+  try {
+    return !(new URLSearchParams(location.search).get('try') ?? '').split(',').includes('boxcars');
+  } catch {
+    return true;
+  }
+}

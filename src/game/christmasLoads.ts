@@ -8,7 +8,8 @@
  */
 
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, SphereGeometry, TorusGeometry, type Material } from 'three';
-import type { Car } from './cars';
+import { bodiesOn } from './carBody';
+import { carRoof, type Car } from './cars';
 import type { Gift } from './christmas';
 
 const NEEDLES = ['#1d5e35', '#21693b', '#1a5530'];
@@ -261,7 +262,8 @@ function footSled(): Group {
 }
 
 /** How high above the road the roof of a car is (m): where a load lies on it. */
-export function roofHeight(car: Pick<Car, 'kind' | 'spec' | 'look'>): number {
+export function roofHeight(car: Pick<Car, 'kind' | 'spec' | 'look' | 'colour'>): number {
+  if (bodiesOn()) return carRoof(car);
   const base = 0.35 + car.spec.body;
   if (car.kind === 'bus' || car.kind === 'tram' || car.kind === 'train') return base + 0.05;
   if (car.kind === 'van') return base + 0.02;

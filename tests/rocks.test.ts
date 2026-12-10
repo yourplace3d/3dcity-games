@@ -367,7 +367,7 @@ describe('rocks in the game', () => {
   const rocks = placeRocks(site({ areas: [['rock', 'bare_rock', ...ALL]], ground: slope(40), max: 1500 }));
 
   it('are solid: a circle for a stone, three along a block\'s long side, all inside its outline', () => {
-    const boulder: Rock = { x: 10, y: 20, kind: 'boulder', shape: 0, w: 3, tall: 1, turn: 1, tone: 0.5, wet: false, shade: 0 };
+    const boulder: Rock = { x: 10, y: 20, kind: 'boulder', shape: 0, w: 3, tall: 1, turn: 1, tone: 0.5, wet: false, shade: 0, pick: 0.5 };
     const block: Rock = { ...boulder, kind: 'block', w: 10, turn: Math.PI / 2 };
     const [one, ...more] = rockPosts([boulder]);
     expect(more).toEqual([]);

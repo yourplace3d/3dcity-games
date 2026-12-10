@@ -25,7 +25,7 @@ if (location.hash.includes('shapes')) {
   // one of each shape, as wide as a middling rock of its kind, in three rows
   const rocks = [];
   ROCK_KINDS.forEach((kind, row) => {
-    for (let i = 0; i < ROCK_SHAPES; i++) rocks.push({ x: (i - (ROCK_SHAPES - 1) / 2) * 11.5, y: [16, 2, -14][row], kind, shape: i, w: [3.5, 9, 4.5][row], tall: 1, turn: 0.5, tone: (i * 0.171 + row * 0.31) % 1, wet: false, shade: [2, 5, 2.5][row] });
+    for (let i = 0; i < ROCK_SHAPES; i++) rocks.push({ x: (i - (ROCK_SHAPES - 1) / 2) * 11.5, y: [16, 2, -14][row], kind, shape: i, w: [3.5, 9, 4.5][row], tall: 1, turn: 0.5, tone: (i * 0.171 + row * 0.31) % 1, wet: false, shade: [2, 5, 2.5][row], pick: 0 });
   });
   scene.add(rockMesh(rocks, () => 0));
   camera.position.set(0, 46, 52); camera.lookAt(0, 0, -2);

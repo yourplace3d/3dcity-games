@@ -127,7 +127,7 @@ try {
         const there = await World.load(game.world.needsRecentre(e * 0.8, n * 0.8) ?? c, 2048);
         const theirs = (${READ})(there);
         // What both hold, so far in from the edge of either: 40 m in, and 160 m in. A square knows the houses
-        // inside it alone, so within reach of a house just outside one of the two (120 m, `ground.ts`) the two can
+        // inside it alone, so within reach of a house just outside one of the two (120 m, ground.ts) the two can
         // disagree about what is a town's ground. Where the game changes squares the player is 300 m or more from
         // either's edge, so it is the second count that is seen.
         const count = (inset) => {

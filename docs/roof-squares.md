@@ -471,6 +471,93 @@ photo's share is a range, from that rule to a looser one with brown and burgundy
   6. with nothing new: no pull request; the run's summary shows the wishlist and what is already made.
 - Nothing goes live from the job itself: the owner merges and deploys as now (see "For the owner").
 
+## Roof shapes: pitched or flat (11 December 2026, on the branch `claude/3da-roofs-cars-olzd43`)
+
+*Milestone 1 of the handoff "3DA, real roofs by region, then real-shaped cars". Not live: it waits for the
+owner to read the table below.* The owner, 10 December: the houses looked "a little Minecraft", and in São Paulo
+many small houses have flat concrete roofs (laje) where a German suburb has tiled pitched ones. So the game now
+builds a gabled or hipped roof in the house's own shape, or leaves it flat, house by house
+(`src/game/roofShapes.ts`), the strongest signal first:
+
+1. **A roof shape recorded on the map** (OpenStreetMap's `roof:shape`). The game's map tiles do not carry it, so
+   a bake reads it into small files beside the roof squares (`tools/roof-squares/shapes.mjs`, run on GitHub by
+   `.github/workflows/roof-shapes.yml`, because Overpass does not answer the cloud sessions): a house with its
+   own shape recorded has it; the houses recorded in its square of about 200 m weigh in for the rest.
+2. **The satellite's red-brown share** (the roof squares above): red-brown is mostly clay tiles, mostly pitched.
+3. **The region's habit** (`src/game/roofRegions.ts`, the table below).
+4. **The building itself:** taller than 15 m, smaller than 25 m² or larger than 600 m², round a courtyard, an
+   outline no roof fits, raised over a passage, or a well-known sight: flat, everywhere. Houses in a row get
+   their ridges along the street, so a terrace looks like a terrace.
+
+A house gets the same roof in every square and on every visit. Snow lies on the slopes at Christmas (a slope
+faces the sky as much as a flat roof does), windows stop under the eaves, and the painted ridge of the flat
+roofs is only on the flat ones. `?try=noroofs` keeps every roof flat, as before, to compare.
+
+### The table, for the owner to read before it ships
+
+The handoff: "he may know places it gets wrong". Each row is a rough box on the earth, blended into its
+neighbours over 1 degree; where no box reaches, the last row. The shares are of small houses (25 to 600 m², up
+to 15 m), and only used where the map records nothing. "Red-brown roof seen" and "other roof seen" are used
+instead of the first column where the satellite was read (the roof squares' places).
+
+| region | a house alone: pitched | in a row: pitched | red-brown roof seen: pitched | other roof seen: pitched | of the pitched: four-sided | why |
+|---|---|---|---|---|---|---|
+| Britain and Ireland | 95 % | 95 % | 95 % | 95 % | 30 % | nearly every house and terrace is pitched, mostly grey slate or concrete tiles; flat only on extensions and garages |
+| France north of the Massif Central, the Low Countries | 90 % | 90 % | 95 % | 85 % | 25 % | tiled or slate pitched roofs on houses and terraces (every Dutch row is pitched); flat on new cubes and garages |
+| Central and northern Europe | 90 % | 90 % | 95 % | 85 % | 15 % | pitched tile roofs are the rule for houses, red in the south and east, anthracite in the west and north; flat ones are modern cubes and garages |
+| Southern Europe | 60 % | 60 % | 90 % | 30 % | 40 % | low clay-tile roofs, often hipped, beside flat roof terraces, which take over in the south (Andalusia, the islands, Greece) |
+| Eastern Europe and Russia | 85 % | 80 % | 90 % | 80 % | 40 % | village and suburban houses have pitched metal, slate or tile roofs; the towns are blocks of flats, taller and flat anyway |
+| North Africa | 8 % | 5 % | 30 % | 5 % | 30 % | flat concrete or mud roofs, used as terraces: it seldom rains; red-brown there is as often bare earth or brick as tiles |
+| The Middle East | 8 % | 5 % | 30 % | 5 % | 30 % | flat concrete roofs with a parapet and the water tank, used as terraces |
+| South Asia | 15 % | 10 % | 60 % | 10 % | 30 % | flat reinforced-concrete roofs in towns, built to take another floor; pitched mostly in Kerala, the hills and the north-east |
+| China and Korea | 55 % | 50 % | 50 % | 50 % | 40 % | village and old-town houses are pitched (grey tiles); in towns most small buildings are flat-roofed concrete |
+| Japan | 70 % | 60 % | 90 % | 65 % | 50 % | houses have pitched roofs of dark tiles, slate or metal, gabled or hipped, but many newer ones are boxes with flat roofs (Setagaya, Tokyo, in the aerial photo: 60 % of houses pitched; 11 December 2026) |
+| South-East Asia | 75 % | 55 % | 90 % | 70 % | 50 % | heavy rain: pitched tile or metal roofs on houses; the rows of shophouses in towns are often flat |
+| North America | 90 % | 15 % | 60 % | 90 % | 40 % | houses have pitched asphalt-shingle roofs; the rowhouses of New York, Philadelphia and Baltimore and the shop strips are flat |
+| The dry south-west of the United States | 55 % | 20 % | 85 % | 40 % | 40 % | flat-roofed stucco and adobe-style houses beside pitched tile ones (Arizona, New Mexico, west Texas) |
+| Mexico | 20 % | 10 % | 80 % | 10 % | 30 % | flat concrete roofs (azoteas) on most houses in towns; clay-tile pitched roofs in old quarters and highland villages |
+| Central America and the Caribbean | 35 % | 15 % | 80 % | 25 % | 40 % | flat concrete roofs in towns (they stand the hurricanes), metal or tile pitched roofs in the countryside |
+| Brazil | 35 % | 20 % | 85 % | 10 % | 50 % | red clay-tile roofs (often on four sides) on older and middle-class houses; flat concrete slabs (laje) on the self-built ones, which grow a floor at a time; grey roofs are mostly the slabs |
+| The rest of South America | 45 % | 20 % | 80 % | 35 % | 40 % | mixed: flat roofs in Lima, Buenos Aires and the dry north, pitched metal or tile roofs in the south and the highlands |
+| Africa south of the Sahara | 70 % | 40 % | 60 % | 70 % | 40 % | corrugated metal or tile pitched roofs on most houses; flat concrete in some city quarters and in the Sahel |
+| Australia and New Zealand | 95 % | 80 % | 95 % | 95 % | 60 % | hipped tile or metal roofs on nearly every house |
+| elsewhere | 60 % | 40 % | 90 % | 50 % | 35 % | nothing known: about as many pitched as flat |
+
+Changed after the photo check below: Japan (was 85 % for a house alone and 80 % for a grey roof).
+
+### Against aerial photos (11 December 2026)
+
+48 houses a place, drawn at random within 350 m of the start (the houses the game decides about), cut out of an
+open aerial photo with their outline, numbered, and read by eye as pitched, flat or "can't tell" **without the
+game's answer** on the sheet; then compared (`tools/roof-squares/photo-check/`, `shapes-*.{mjs,py}`). The
+reading was mine (the session's), not a person's: trees, shade and leaning buildings leave many "can't tell".
+
+| place | photo: pitched | the game: pitched | right per house | right per house, all flat (before) | can't tell |
+|---|---|---|---|---|---|
+| Cologne-Rodenkirchen (suburb) | 60 % | 77 % | 66 % (23 of 35) | 40 % | 13 |
+| Salzburg, old town | 75 % | 71 % | 62 % (15 of 24) | 25 % | 24 |
+| Tokyo, Setagaya | 60 % | 70 % | 57 % (17 of 30) | 40 % | 18 |
+| Rio, Copacabana | 13 % | 24 % | 67 % (30 of 45) | 87 % | 3 |
+| Cologne, centre | 25 % | 85 % | 35 % (14 of 40) | 75 % | 8 |
+| São Paulo (Paraisópolis, Pinheiros) | not checked | 28 %, 22 % | | | |
+
+- **The share is what to read.** Which house of a street is pitched is a draw (as with the roof colours), so
+  even a perfect share gets many single houses wrong: where 60 % are pitched, a perfect share gets about half
+  of the houses right one by one.
+- **Right:** Salzburg's old town and the suburbs are about right. Tokyo was too pitched (87 %) and is now
+  70 %, after Japan's row was lowered.
+- **Wrong: central Cologne**, 85 % pitched in the game, 25 % in the photo. Its small buildings are mostly
+  flat-roofed post-war blocks of 4 to 5 floors; the satellite sees grey roofs, and grey roofs in central
+  Europe are mostly pitched. Nothing in a building's shape tells a rebuilt centre from an old one: Salzburg's
+  old town has the same blocks against taller neighbours, and 7 of 10 of them are pitched. The map's
+  recorded roof shapes are what can tell (step 1 above): the bake was running when this was written.
+- **Copacabana** is a little too pitched (24 % against 13 %): Brazil's row is for the whole country.
+- **São Paulo** could not be checked: GeoSampa's map service offers only the index of its photos, and no
+  other open aerial photo of São Paulo answers from here. The owner knows it: Paraisópolis gets 28 % pitched
+  roofs, Pinheiros 22 %.
+- The photos: basemap.at (CC BY 4.0), Geobasis NRW (dl-de/zero-2-0), Prefeitura do Rio (Mosaico 2024, 15 cm),
+  GSI Japan (seamless photo). The sheets are not kept in the repository; the scripts make them again.
+
 ## Later, not now
 
 - **Large buildings** from their own estimate (they are greyer: São Paulo 27 % red against 70 % for houses).

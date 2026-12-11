@@ -4,6 +4,52 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Real roofs by region, on a branch for the owner to read (11 December 2026)
+
+By session_01SDAhzHd9PrY84tyu1W8k7i, Milestone 1 of the handoff "3DA, real roofs by region, then real-shaped
+cars", after the owner's "Put the cars live and continue with the roofs". **On the branch
+`claude/3da-roofs-cars-olzd43` only, not on `main` and not deployed:** the handoff asks the owner to read the
+regional roof table first ("he may know places it gets wrong"). It is in `docs/roof-squares.md`, "The table,
+for the owner to read before it ships", with the photo check and the pictures.
+
+- **What it does:** small houses (25 to 600 m², up to 15 m) get a gabled or hipped roof built in their own
+  shape, or stay flat. Decided per house in `src/game/roofShapes.ts`, the strongest signal first: a roof shape
+  recorded on the map, the satellite's red-brown share (the roof squares), the region's habit
+  (`src/game/roofRegions.ts`, 19 regions and a row for everywhere else, each with its reason), and the
+  building itself (tall, big, courtyard, odd outline, raised, a sight: flat everywhere). Houses in a row get
+  their ridges along the street. The same roof on every visit and from every square (seeded by the whole
+  building). `?try=noroofs` keeps every roof flat, as before.
+- **The roof itself:** `src/geo/roof.ts`, ported from Your Place (`roofFrame`, `roofRise`, `roofMesh`): the
+  roof of the outline's rectangle, cut to the outline, closed on its walls, built in `buildingsMesh.ts`.
+  Windows stop under the eaves (`aEaves`), snow lies on the slopes at Christmas (a slope's normal points 0.86
+  up, above the snow's 0.80), the painted ridge stays on the flat roofs only. A roof is now cut only where a
+  crease really runs (11 December): a hipped house 48 → 20 triangles, an L-shaped one 78 → 22.
+- **The map's roof shapes:** the game's tiles carry none, so `tools/roof-squares/shapes.mjs` reads
+  OpenStreetMap's `roof:shape` from Overpass into `public/roofs/shapes/<lat>_<lon>.bin` (listed in
+  `public/roofs/shapes.json`; format in `shapes-format.mjs`, read by `src/geo/roofShapesFile.ts`). Overpass
+  does not answer this cloud (`overpass-api.de` resets, the mirrors' databases are broken), so it runs on
+  GitHub: `.github/workflows/roof-shapes.yml` (by hand, or on a push of the bake to this branch) reads the
+  squares listed for the roof colours, keeps what it read in a cache between runs, waits when the server is
+  busy, and commits the files to the branch. Its second run was still reading when this was written; the
+  game does without the files where there are none.
+- **Checked against aerial photos** (`tools/roof-squares/photo-check/shapes-*`): pitched share in the photo
+  against the game: Rodenkirchen 60 / 77 %, Salzburg's old town 75 / 71 %, Setagaya 60 / 70 % (87 % before
+  Japan's row was lowered), Copacabana 13 / 24 %, **central Cologne 25 / 85 %: wrong**, post-war flat blocks
+  that no rule of shape can tell from Salzburg's pitched old town; the map's recorded shapes are the hope
+  there. São Paulo could not be checked (no open aerial photo answers from here).
+- **What it costs, on a phone-sized screen** (390 × 844; triangles of the buildings, and the time to build
+  them): the numbers follow with the final pictures (`docs/roof-squares.md`).
+- **Tests:** `tests/roof.test.ts` (ported: every roof closed on its walls, any outline and angle, cut at a
+  square's edge, moved and scaled) and `tests/roofShapes.test.ts` (one roof from two overlapping squares; the
+  red share moves the pitched share; a recorded shape beats every guess; tall, big and courtyard buildings
+  flat; snow on the slopes; at most 1.8 × the flat town's triangles and 30 a pitched roof).
+- **Pictures:** `docs/roofs-*.jpg`, before and after, from the game's camera tilted back and from above, in
+  São Paulo (Paraisópolis, Jardim Europa), Rio (Copacabana), Berlin-Zehlendorf, Salzburg's old town, Tokyo
+  (Setagaya) and New York (Park Slope); `tools/roof-shots.mjs` takes them (`PHONE=1` at a phone's size,
+  `@houses` aims at the spot with the most houses).
+- **Next:** the owner reads the table; then the roofs go to `main` (merge this branch, not cherry-pick: the
+  car commits are already there) and are deployed with the owner's OK.
+
 ## Cars with shapes, live; real roofs go on on a branch (10 and 11 December 2026)
 
 By session_01SDAhzHd9PrY84tyu1W8k7i, from the handoff "3DA, real roofs by region, then real-shaped cars". The

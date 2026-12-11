@@ -43,8 +43,10 @@ for the owner to read before it ships", with the photo check and the pictures.
   `.github/workflows/roof-shapes.yml` (by hand, or on a push of the bake to this branch) reads the squares listed
   for the roof colours, keeps what it read in a cache between runs, waits when the server is busy, and commits the
   files to the branch. Its first two runs (11 December) failed: no server answered (the mirrors' databases broken,
-  overpass-api.de at capacity). A third was reading when this was written (run 48743272681); the game does without
-  the files where there are none.
+  overpass-api.de at capacity). The third (run 48743272681) read one square, 47,13 around Salzburg: 13,009
+  buildings with a shape, 8,421 gabled, 2,163 hipped, 1,834 flat (`public/roofs/shapes/47_13.bin`, 77 KB, on this
+  branch). Then all three servers failed again and the run stopped; what it read is kept in its cache, so the next
+  run by hand goes on from there. The game does without the files where there are none.
 - **Checked against aerial photos** (`tools/roof-squares/photo-check/shapes-*`): pitched share in the photo
   against the game: Rodenkirchen 60 / 77 %, Salzburg's old town 75 / 71 %, Setagaya 60 / 70 % (87 % before
   Japan's row was lowered), Copacabana 13 / 24 %, **central Cologne 25 / 85 %: wrong**, post-war flat blocks

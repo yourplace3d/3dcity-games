@@ -4248,7 +4248,7 @@ varying vec2 vSnowXZ;`;function oy(e){return`{
 uniform vec3 uSnowWhite;
 uniform sampler2D uSnowPatch;
 varying float vSnowUp;
-varying vec2 vSnowXZ;`;function uy(e=sy,t=cy){return`float snowDrift = mix(0.35, 1.0, smoothstep(0.32, 0.6, texture2D(uSnowPatch, vSnowXZ / ${11 .toFixed(1)}).r + (vSnowUp - 0.9) * 0.6));
+varying vec2 vSnowXZ;`;function uy(e=sy,t=cy){return`float snowDrift = mix(0.35, 1.0, smoothstep(0.32, 0.6, texture2D(uSnowPatch, vSnowXZ / ${23 .toFixed(1)}).r + (vSnowUp - 0.9) * 0.6));
 diffuseColor.rgb = mix(diffuseColor.rgb, uSnowWhite, uSnow * snowDrift * smoothstep(${e.toFixed(2)}, ${t.toFixed(2)}, vSnowUp));`}function dy(e,t,n){return`snow-${e?`many`:`one`}-${(t??sy).toFixed(2)}-${(n??cy).toFixed(2)}`}function fy(){return{uSnow:ty,uSnowWhite:ny,uSnowPatch:iy}}function py(e,t,n,r,i){let a=e.onBeforeCompile,o=e.customProgramCacheKey.bind(e),s=i?`-cap-${i[0].toFixed(2)}-${i[1].toFixed(2)}`:``;e.customProgramCacheKey=()=>`${o()}|${dy(t,n,r)}${s}`;let c=i?uy(n,r).replace(/vSnowUp\)\);$/,`vSnowUp) * smoothstep(${i[0].toFixed(2)}, ${i[1].toFixed(2)}, vSnowH));`):uy(n,r);e.onBeforeCompile=(n,r)=>{a.call(e,n,r),Object.assign(n.uniforms,fy()),n.vertexShader=n.vertexShader.replace(`#include <common>`,`#include <common>\n${ay}${i?`
 varying float vSnowH;`:``}`).replace(`#include <begin_vertex>`,`#include <begin_vertex>\n${oy(t)}${i?`
 vSnowH = position.y;`:``}`),n.fragmentShader=n.fragmentShader.replace(`#include <common>`,`#include <common>\n${ly}${i?`

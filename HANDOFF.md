@@ -6,8 +6,8 @@ lives.
 
 ## No ring under a roof (11 December 2026, night)
 
-By session_01SDAhzEu4XYHTEvAgqUSt1E, on the branch `claude/rings-in-the-open`, not on `main` and not deployed
-when this was written. The owner, on the iPad in the live game (build `55d39fd`) in New York, a run's third
+By session_01SDAhzEu4XYHTEvAgqUSt1E, from the branch `claude/rings-in-the-open`, put on `main` on the owner's "Ok
+deploy it", and "Deploy the game" run right after (look for that run in the Actions tab). The owner, on the iPad in the live game (build `55d39fd`) in New York, a run's third
 delivery, sent a screenshot: their car drawn as the yellow shape over a big snowy roof, the arrow at "80 m":
 "Should not happen that the target is hidden so far inside of a building. Can be but this is too far".
 

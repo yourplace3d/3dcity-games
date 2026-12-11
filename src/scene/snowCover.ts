@@ -17,7 +17,7 @@ export const SNOW_WHITE: IUniform<Color> = { value: new Color('#e4eaf1') };
  * the patches are pushed about by a second noise inside the picture (domain warping), so they come out as
  * drifts and bare spots rather than blobs. Made once when the game starts.
  */
-export const SNOW_PATCH_M = 11;
+export const SNOW_PATCH_M = 23;
 function patchTexture(): DataTexture {
   const N = 64;
   const hash = (x: number, y: number) => {

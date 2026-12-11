@@ -4,6 +4,69 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Brazilian Portuguese, the third language (10 and 11 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's handoff of 10 December: "Why do we actually say the app is
+only English and German, isn't it in Portuguese as well?" It wasn't; now it is: pull request #114 from the
+branch `claude/portuguese`. The owner, shown the screenshots and asked to merge and deploy: "Yes deploy". This
+entry goes in with #114, so if `main` holds it, #114 was merged; "Deploy the game" is run right after the
+merge. Look, rather than take this entry's word: a run of it later than the merge in the Actions tab, and the
+live game in Portuguese for a `pt-BR` browser (or after picking "Português" under the start screen).
+
+- **What it is:** `src/lang/pt.ts`, every text of `en.ts` in Brazilian Portuguese (informal "você", "pra",
+  "Bora", "Valeu"), and `pt` in `src/i18n.ts` (`Lang`, `LANGS` as "Português", the table). A `pt-BR` or `pt-PT`
+  browser gets it with nothing picked; the start screen's switch has a third button. The page's `lang` is
+  `pt-BR`.
+- **Money and numbers:** `money`, `num` and `metres` take one record per language (`NUMBERS` in `i18n.ts`)
+  instead of `lang === 'de'`: "US$ 1.250" (a no-break space after "US$"), "12.500", "1,2 km". Each takes the
+  language as a second argument, for tests. `homesList.ts` had a money of its own in `en-US` (the Real estate
+  tab said "$1,250" in German too): it uses `money` now.
+- **The Christmas wish** says what the Brazilian videos say: "Feliz Natal, Ana! Lucas te mandou uma árvore:
+  ela está no carro ao seu lado", "A árvore está montada e brilha até 6 de janeiro"; the form is "Cartão de
+  Natal / Feliz Natal / Pra quem é? / Seu nome / Endereço da pessoa (opcional) / Rua, número, cidade / Criar o
+  link / Ir pro jogo / Procurando o endereço… / Encontrado: … / Enviar o link / Testar o link".
+- **Two departures from the handoff's words, for the owner to overrule:**
+  1. **"Lucas te mandou", not "O Lucas te mandou".** The article before a name is the sender's gender ("o
+     Lucas", "a Maria"), and the game doesn't know it: "O Maria te mandou" would be wrong. Without the article
+     the sentence is right for anyone, and still natural Brazilian. To put it back: `xmasInviteArrive` and
+     `xmasInviteLate` in `pt.ts`, but then a woman's name reads wrong.
+  2. **"Testar o link", not "Testar você mesmo":** "mesmo/mesma" is the player's gender too.
+  The same rule runs through the whole table: nothing says the player's, a sender's or a tenant's gender
+  ("Boas-vindas", "Te pegaram!", "Negócio fechado: …", the tenants' trades as "estudante", "musicista",
+  "motorista de ônibus"). Things have their gender in the table (o apartamento, a casa, a van, a limusine).
+- **Words chosen** (a Brazilian may know better): a run is "corrida", a job "serviço", the three kinds "Carga
+  pesada", "Serviço urgente" and "Ficha limpa"; the stations "postos" (posto de gasolina, bombeiros,
+  delegacia); a ring "anel"; a near miss "tirar um fino", the 180 spin "cavalo de pau"; the levels "Iniciante,
+  Motorista, Talento, Pro, Ás, Fera, Lenda"; the housewarming "Chá de casa nova"; the boiler "aquecedor";
+  Jingle Bells "Bate o Sino", Happy Birthday "Parabéns pra Você"; city buttons "Berlim, Hamburgo, Londres, Nova
+  York, Tóquio".
+- **Tested:** `npx tsc --noEmit`; 739 unit tests (`tests/i18n.test.ts`: the table check for `de` and `pt`
+  alike, `browserLang` for pt-BR, pt-PT, de-AT, fr and ['fr', 'pt-BR'], money, num and metres in each
+  language, the Christmas wish's words, plurals, a home's gender and a street's article, "esta van" and "este
+  carro"); `npm run build`. And on a 400 × 860 touch phone with a `pt-BR` browser, on real map tiles, by a
+  Playwright script (not in the repo): the start screen and its switch; the first minute in Berlin to the first
+  delivery; the menu's three tabs; the form at `?wish=christmas`; a tree link
+  (`?xmas=Ana&from=Lucas&home=1`, in Copacabana) to the tree lit at the door; the Christmas run's result. On
+  every screen it passed, every text was checked for running out of its box or off the screen: **none did**,
+  and no page errors. The job line (`Árvore de Natal 1/3 · 2:42 · 420 m · US$ 300`) takes two lines on such
+  a phone, but so do the English and German ones (the box is 260 px wide).
+- **Seen on the way, not changed:** in season the tour goes from its first card to its third (the tree is on
+  board the moment one is in the car); the friend's house at a tree link's `home=1` shows its "À venda" card
+  over the tree at the door, as it does in English; trophy dates are "11.12.26" in every language (day first,
+  as Brazil writes it, but with dots, `dateOf` in `src/trophies.ts`); the address search couldn't be reached
+  from the cloud container, so its answer was given to the page by the script for the form's picture.
+
+**Not in this change:** European Portuguese as a table of its own (pt-PT gets the Brazilian); the link
+previews in chats (the `og:` tags are read by crawlers that run no script, so they stay English); the place
+search's answers, which Photon gives in English ("Rio de Janeiro, Brazil"), as for German players.
+
+**For the owner**
+
+1. **Now that it is live:** the video session can refilm the form shot in Portuguese, and "(o jogo está em
+   inglês)" comes out of the posts.
+2. The two departures above, if you want the handoff's words after all.
+3. A `pt` browser's first yellow button is "Jogar em Berlim": Rio could come first for it, a small change.
+
 ## Cars with shapes, live; real roofs go on on a branch (10 and 11 December 2026)
 
 By session_01SDAhzHd9PrY84tyu1W8k7i, from the handoff "3DA, real roofs by region, then real-shaped cars". The

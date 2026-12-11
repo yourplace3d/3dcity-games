@@ -32,6 +32,8 @@ import type { Pt } from '../geo/polygon';
 import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind, type CarLook } from './cars';
+import { bodiesOn } from './carBody';
+import { carMixAt, trafficLook, type CarMix } from './carRegions';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
 import type { Input } from './input';
 import { Strip, boreEdges, drawnOverGround } from './roadMesh';
@@ -1090,8 +1092,8 @@ export class Game {
     return { remove: () => void group.remove(mesh) };
   }
 
-  private addCar(kind: CarKind, x: number, y: number, th: number, colour?: string): Car {
-    const c = colour ? new Car(kind, colour) : new Car(kind);
+  private addCar(kind: CarKind, x: number, y: number, th: number, colour?: string, look: CarLook = ''): Car {
+    const c = new Car(kind, colour || undefined, undefined, look);
     c.x = x;
     c.y = y;
     c.th = th;
@@ -1179,8 +1181,29 @@ export class Game {
       if (!w.free(x, y, 1.3) || !w.free(x + hx * 1.6, y + hy * 1.6, 1.2) || !w.free(x - hx * 1.6, y - hy * 1.6, 1.2)) continue;
       if (this.carNear(x, y, 7)) continue;
       const r = Math.random();
-      this.addCar(r < 0.6 ? 'sedan' : r < 0.8 ? 'sport' : 'van', x, y, Math.atan2(hy, hx));
+      const kind = r < 0.6 ? 'sedan' : r < 0.8 ? 'sport' : 'van';
+      const pick = this.regional(kind, true);
+      this.addCar(kind, x, y, Math.atan2(hy, hx), pick.colour, pick.look);
     }
+  }
+
+  /** the cars of the place loaded, worked out once for it (`carRegions.ts`): [the square, its mix] */
+  private carMix: [World, CarMix] | null = null;
+
+  /**
+   * The body of a car of traffic or one parked, by the place's habits (`carRegions.ts`): a car or a van may be one
+   * of traffic's other bodies, in the paint that body has (a taxi's, an ambulance's) or any. With `?try=boxcars`,
+   * none: the cars of boxes are the plain kinds.
+   */
+  private regional(kind: CarKind, parked: boolean): { look: CarLook; colour?: string } {
+    if (!bodiesOn() || (kind !== 'sedan' && kind !== 'van')) return { look: '' };
+    const w = this.world;
+    if (this.carMix?.[0] !== w) {
+      const at = w.proj.toLngLat(0, 0);
+      this.carMix = [w, carMixAt(at.lat, at.lon)];
+    }
+    const pick = trafficLook(kind, this.carMix[1], Math.random, parked);
+    return { look: pick.look, ...(pick.colour ? { colour: pick.colour } : {}) };
   }
 
   private spawnTraffic(kind: CarKind, minD: number, maxD: number): Car | null {
@@ -1198,7 +1221,8 @@ export class Game {
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
     if (this.carNear(x, y, kind === 'bus' || railsOf(kind) ? 30 : 12) || !w.free(x, y, 1.2)) return null;
     const [hx, hy] = w.roads.heading(p);
-    const c = this.addCar(kind, x, y, Math.atan2(hy, hx));
+    const pick = this.regional(kind, false);
+    const c = this.addCar(kind, x, y, Math.atan2(hy, hx), pick.colour, pick.look);
     c.driver = kind === 'police' ? 'cop' : 'ai';
     c.path = p;
     const v = kind === 'train' ? 14 : kind === 'tram' || kind === 'bus' ? 6 : SPEED_LIMIT[line.kind] * 0.7;

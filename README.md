@@ -430,6 +430,15 @@ the streets, buildings, water and hills come from the same map squares as
   the camera as a real one would, all worked out in the walls' own shader: no shapes, no pictures. Only where a
   window is big enough on the screen to show it; further off the glass stays flat. `?try=norooms` switches them
   off in that browser, until `?try=rooms` (`ROOMS` in `src/game/windows.ts`).
+- **Cars with shapes** (December 2026): every car is drawn from its side outline, pushed out to its width with
+  the edges cut off and the ends rounded, with a cab that leans in to the roof, side windows in black frames,
+  lamps, a grille, number plates, door lines and round wheels with rims in their arches,
+  as one mesh with one shared material (the police lamps stay apart, to blink). The measures did not change, so
+  driving and crashes are as before. `?try=boxcars` shows the cars of boxes, as they were, to compare. Traffic
+  and parked cars follow the place (`src/game/carRegions.ts`): kei cars and two-tone taxis in Japan, pickups,
+  SUVs and yellow cabs in North America, black cabs in London, cream taxis in Germany, more scooters around the
+  Mediterranean and in Asia; box vans, ambulances and fire engines among the vans everywhere. No makes or names
+  of real cars. Pictures: `docs/cars-*.jpg`, from `tools/car-shots.mjs` and `tools/car-street.mjs`.
 - **A trial: a car radio** with `?try=radio` (until `?try=noradio`): an FM button plays real stations of
   the town, found through the volunteer directory Radio Browser and heard straight from each station's
   own stream. Pressing it contacts the directory and the station; without the trial nothing does.
@@ -598,7 +607,9 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
   square (0.37 m a pixel on a computer, 0.73 m on a tablet), which the close camera stretched into soft
   edges. A step in the ground's shader cuts each blend between two colours down to about a pixel of the
   screen. `?try=softground` turns it off, to compare.
-- `src/game/cars.ts`: the car: how it looks, moves and collides.
+- `src/game/cars.ts`: the car: how it moves and collides, its measures (`SPECS`, `LOOK_SPECS`) and paint.
+  `src/game/carBody.ts`: how it looks: each car a side outline pushed out to its width, with glass, lamps and
+  round wheels, one mesh a car. `src/game/carRegions.ts`: which cars drive where (the regional table).
 - `src/game/trees.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
   measured and the parked plan for trees from satellite data: `docs/trees.md`.
 - `src/game/game.ts`: you, traffic, people, police, jobs, camera.

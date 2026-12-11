@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUS_PAINTS, buyGarage, canKeep, carsAt, carsOf, CITY_KM, FEE, feeDue, freeSpots, GARAGE_PRICE, giveUp, none, ownAt, PAINT_COST, park, payFee, priceOf, readGarage, repaint, sell, sellable, SPOTS, type Garage, type Make } from '../src/game/garage';
 import { Car } from '../src/game/cars';
+import { shows } from './carLooks';
 import { JOB_MAX } from '../src/game/services';
 import { en } from '../src/lang/en';
 import { de } from '../src/lang/de';
@@ -239,10 +240,10 @@ describe('selling', () => {
     expect(readGarage(JSON.stringify({ v: 1, ...g })).cars[0]).toMatchObject({ painted: true, colour: BUS_PAINTS[0] });
     // paint is a bus's alone: a car kept as painted is read as the car it is
     expect(readGarage(JSON.stringify({ v: 1, next: 2, cars: [{ id: 1, kind: 'sedan', colour: '#c8362e', lat: 1, lon: 1, at: 1, painted: true }] })).cars[0].painted).toBeUndefined();
-    const body = (c: Car) => (c.mesh.children[0] as unknown as { material: { color: { getHexString: () => string } } }).material.color.getHexString();
-    expect(body(new Car('bus', BUS_PAINTS[0], undefined, 'painted'))).toBe(BUS_PAINTS[0].slice(1));
+    expect(shows(new Car('bus', BUS_PAINTS[0], undefined, 'painted'), BUS_PAINTS[0])).toBe(true);
     // a bus of the town is yellow, whatever colour it was given
-    expect(body(new Car('bus', BUS_PAINTS[0]))).toBe('e8b923');
+    expect(shows(new Car('bus', BUS_PAINTS[0]), '#e8b923')).toBe(true);
+    expect(shows(new Car('bus', BUS_PAINTS[0]), BUS_PAINTS[0])).toBe(false);
   });
 });
 

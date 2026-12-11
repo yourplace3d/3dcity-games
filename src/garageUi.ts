@@ -30,6 +30,7 @@
  */
 
 import { Color } from 'three';
+import { isTrafficLook } from './game/carBody';
 import { SPECS, type Car } from './game/cars';
 import type { Game } from './game/game';
 import { buy, buyGarage, canKeep, carsOf, delivered, wonGem, FEE, feeDue, GARAGE_PRICE, giveUp, loadGarage, ownAt, PAINT_COST, park, payFee, priceOf, repaint, sell, sellable, SPOTS, storeGarage, type Garage, type KeptCar, type Make, type Own } from './game/garage';
@@ -789,6 +790,7 @@ export class GarageUi {
       ...(car.spec.acc !== usual.acc ? { acc: car.spec.acc } : {}),
       ...(car.dent !== 1 ? { dent: car.dent } : {}),
       ...(car.kind === 'bus' && car.painted ? { painted: true } : {}),
+      ...(isTrafficLook(car.look) ? { look: car.look } : {}),
     };
   }
 
@@ -842,7 +844,7 @@ export class GarageUi {
     }
     const c = sp
       ? game.place(sp.kind, stand.x, stand.y, stand.th, { colour: sp.colour, top: sp.top, acc: sp.acc, dent: sp.dent, len: sp.len, look: sp.look })
-      : game.place(kept.kind, stand.x, stand.y, stand.th, { colour: kept.colour, top: kept.top, acc: kept.acc, dent: kept.dent, look: kept.painted ? 'painted' : '' });
+      : game.place(kept.kind, stand.x, stand.y, stand.th, { colour: kept.colour, top: kept.top, acc: kept.acc, dent: kept.dent, look: kept.painted ? 'painted' : (kept.look ?? '') });
     game.seat(c);
     if (was) this.fetch(was);
     this.out.set(id, c);

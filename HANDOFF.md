@@ -7,8 +7,11 @@ lives.
 ## Brazilian Portuguese, the third language (10 and 11 December 2026)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's handoff of 10 December: "Why do we actually say the app is
-only English and German, isn't it in Portuguese as well?" It wasn't; now it is, on the branch
-`claude/portuguese`, in a pull request to `main`. **Not merged, not deployed: both are the owner's yes.**
+only English and German, isn't it in Portuguese as well?" It wasn't; now it is: pull request #114 from the
+branch `claude/portuguese`. The owner, shown the screenshots and asked to merge and deploy: "Yes deploy". This
+entry goes in with #114, so if `main` holds it, #114 was merged; "Deploy the game" is run right after the
+merge. Look, rather than take this entry's word: a run of it later than the merge in the Actions tab, and the
+live game in Portuguese for a `pt-BR` browser (or after picking "Português" under the start screen).
 
 - **What it is:** `src/lang/pt.ts`, every text of `en.ts` in Brazilian Portuguese (informal "você", "pra",
   "Bora", "Valeu"), and `pt` in `src/i18n.ts` (`Lang`, `LANGS` as "Português", the table). A `pt-BR` or `pt-PT`
@@ -59,10 +62,69 @@ search's answers, which Photon gives in English ("Rio de Janeiro, Brazil"), as f
 
 **For the owner**
 
-1. **Merge and deploy** the pull request: yours to say.
-2. **Once it is live:** the video session can refilm the form shot in Portuguese, and "(o jogo está em
+1. **Now that it is live:** the video session can refilm the form shot in Portuguese, and "(o jogo está em
    inglês)" comes out of the posts.
-3. The two departures above, if you want the handoff's words after all.
+2. The two departures above, if you want the handoff's words after all.
+3. A `pt` browser's first yellow button is "Jogar em Berlim": Rio could come first for it, a small change.
+
+## Cars with shapes, live; real roofs go on on a branch (10 and 11 December 2026)
+
+By session_01SDAhzHd9PrY84tyu1W8k7i, from the handoff "3DA, real roofs by region, then real-shaped cars". The
+handoff said to stop after the roofs and show them; the owner then asked for the cars first ("Ok do the cars and
+send me the exaples"), then for closer models, then: "Put the cars live and continue with the roofs". So the
+cars went to `main` on 11 December without the roofs, as their own four commits, and were deployed.
+
+**Cars (Milestone 2, parts 2a to 2c).**
+- **2a, shapes:** `src/game/carBody.ts` draws every car, special and gem from its side outline: pushed out to
+  the car's width with the edges cut off, a cab that leans in to the roof with side windows and pillars, glass,
+  lamps that glow, mirrors, and round wheels (12 sides) in dark arches. The measures are still `SPECS` (and
+  `LOOK_SPECS` for the new kinds), so driving, crashes and collisions do not change. The specials keep their own
+  outlines (the convertible, the limousine, the coupé, the round car, the roadster, the truck); bus, tram and
+  train are long bodies with a raked nose. `?try=boxcars` gives back the cars of boxes, to compare.
+- **2b, one mesh a car:** one geometry with vertex colours and one shared material for every car (a small
+  shader patch makes glass shine and lamps glow), cached by kind, look, paint and size. The police lamps stay
+  separate, to blink. A street in Berlin-Kreuzberg with full traffic: **418 draw calls a frame before, 118
+  after** (88 cars of 989 meshes before; 89 cars of 95 meshes after). With each city's mix: Tokyo 129,
+  New York 126, London 128, Berlin 135 draw calls.
+- **2c, new kinds and where they drive:** hatchback, estate, SUV, pickup, kei car, scooter with its rider,
+  taxis (yellow, ivory, white, two-tone, black cab, or the local paint with a roof sign), box van, ambulance,
+  fire engine. They are looks of the saloon and the van, so the game's traffic shares (police, bus, saloon,
+  van, sports car) are as before. `src/game/carRegions.ts` holds the table: 19 parts of the world and a row for everywhere else, each with
+  the shares of the saloon's eight bodies, the local taxi and a reason; regions blend over 1 degree at their
+  edges. Parked cars are drawn from the same table, without scooters, ambulances or fire
+  engines. A car kept in the garage keeps its body (`look` in the save; an unknown or wrong one is dropped).
+  The start car and the cars given for jobs stay plain saloons.
+- **Closer to real cars** (the owner, after 2c: "make them more car model like in general", not turning
+  wheels): the ends round off in plan view, as a car's corners do, and the sides tuck in towards the sill;
+  every body has a face (headlamps and tail lamps that wrap over the edge, a grille, number plates, bumpers in
+  the paint), door lines, a black surround round the windows with black pillars, light rims on the wheels,
+  tyres flush with the body in tighter arches, smaller mirrors, a more raked windscreen and a lower nose on the
+  saloon, rounder shoulders (`BEV`), and bumpers, a grille and plates on the lorries. Same measures, same
+  `?try=boxcars`. Triangles: 870 to 910 for the everyday cars, 1,352 for the fire engine (the caps are as
+  before). `hull()` gives `Across`, how far out the body's side is at a point, so what sits on the side
+  (lamps, door lines) follows the rounded ends; `prism()` takes cut lines so its long sides can bend there.
+  Pictures: `docs/cars-closer-front.jpg` and `docs/cars-closer-back.jpg` (before and now, side by side),
+  `docs/cars-closer-all.jpg` (every new kind now).
+- **The table, for the owner to read before it ships** (the handoff asks for it; on 10 December the owner said
+  it "works as is for now"): `CAR_HABITS` in
+  `src/game/carRegions.ts`, one row a region with its reason. Pictures: `docs/cars-new-kinds.jpg` (every new
+  kind), `docs/cars-new-kinds-above.jpg` (from above, near the game's height), `docs/cars-mix-table.jpg`
+  (20 cars drawn from the table in Tokyo, New York, London and Berlin, counted), `docs/cars-mix-streets.jpg`
+  (the four cities in the game), plus the 2a pictures `docs/cars-showroom-*.jpg`, `docs/cars-above-*.jpg`,
+  `docs/cars-street-berlin.jpg`.
+- **Tests:** `tests/carBody.test.ts` (every body closed, no NaN, under the triangle cap of 1,100, or 2,600 for
+  anything longer than 7 m, its size true to its measures), `tests/carRegions.test.ts` (every row adds up, blends
+  are stable, the four cities get their own mix and taxi, the garage keeps a body), and `tests/carLooks.ts`, a
+  helper for tests that read a car's paint and shape from its one mesh (`specials`, `garage`).
+- **Tools:** `tools/car-show/` is a showroom page (`?view=tiles|top|long|mix`, `&set=new`, `&from=low|side|back`
+  for the tiles, `&pick=0,1,3` for some of them); `tools/car-shots.mjs` takes its pictures (a view of your own as
+  `name:query`); `tools/car-street.mjs` takes them in the game and prints the draw calls (`MIX=1` for a
+  city's own mix).
+- **Not done, by the owner's word (10 December):** 2d (wheels that turn, a body that leans) is not wanted for
+  now, and no CC0 car kit. Cars still take no snow, as before (their colour matters for find jobs).
+
+**Roofs (Milestone 1) are not on `main`:** pitched roofs by region are being built on the branch
+`claude/3da-roofs-cars-olzd43` and will come with their own entry, pictures and table for the owner to read.
 
 ## Snow on the trees as a cap; the rocks handed to a session of their own (10 December 2026, evening)
 

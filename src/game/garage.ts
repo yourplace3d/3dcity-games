@@ -33,6 +33,7 @@
 
 import { kmBetween } from './bank';
 import type { CarKind } from './cars';
+import { isTrafficLook, trafficKind, type TrafficLook } from './carBody';
 import { dayOf } from './homes';
 import { isGem, isSpecial, resale, special, type GemId, type SpecialId } from './specials';
 
@@ -68,6 +69,8 @@ export interface Make {
   painted?: boolean;
   /** a special car (`specials.ts`): its looks and its numbers are that car's, whatever else is kept here */
   special?: SpecialId;
+  /** a car of traffic with a body of its own (`carRegions.ts`): a taxi, a pickup, a scooter… kept as it was */
+  look?: TrafficLook;
 }
 
 export interface KeptCar extends Make {
@@ -131,6 +134,7 @@ export function readGarage(raw: string | null): Garage {
         ...(num(c.dent) && c.dent > 0 && c.dent < 10 ? { dent: c.dent } : {}),
         ...(c.painted === true && c.kind === 'bus' ? { painted: true } : {}),
         ...(isSpecial(c.special) && special(c.special).kind === c.kind ? { special: c.special } : {}),
+        ...(isTrafficLook(c.look) && trafficKind(c.look) === c.kind ? { look: c.look } : {}),
         lat: c.lat as number,
         lon: c.lon as number,
         at: num(c.at) ? c.at : 0,
@@ -226,6 +230,7 @@ export function park(g: Garage, make: Make, lat: number, lon: number, now: numbe
     ...(make.dent && make.dent !== 1 ? { dent: make.dent } : {}),
     ...(make.painted && make.kind === 'bus' ? { painted: true } : {}),
     ...(make.special ? { special: make.special } : {}),
+    ...(make.look ? { look: make.look } : {}),
     lat: own.lat,
     lon: own.lon,
     at: now,

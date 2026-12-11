@@ -24,14 +24,15 @@ for the owner to read before it ships", with the photo check and the pictures.
   Windows stop under the eaves (`aEaves`), snow lies on the slopes at Christmas (a slope's normal points 0.86
   up, above the snow's 0.80), the painted ridge stays on the flat roofs only. A roof is now cut only where a
   crease really runs (11 December): a hipped house 48 → 20 triangles, an L-shaped one 78 → 22.
-- **The map's roof shapes:** the game's tiles carry none, so `tools/roof-squares/shapes.mjs` reads
-  OpenStreetMap's `roof:shape` from Overpass into `public/roofs/shapes/<lat>_<lon>.bin` (listed in
-  `public/roofs/shapes.json`; format in `shapes-format.mjs`, read by `src/geo/roofShapesFile.ts`). Overpass
-  does not answer this cloud (`overpass-api.de` resets, the mirrors' databases are broken), so it runs on
-  GitHub: `.github/workflows/roof-shapes.yml` (by hand, or on a push of the bake to this branch) reads the
-  squares listed for the roof colours, keeps what it read in a cache between runs, waits when the server is
-  busy, and commits the files to the branch. Its second run was still reading when this was written; the
-  game does without the files where there are none.
+- **The map's roof shapes:** the game's tiles carry none, so `tools/roof-squares/shapes.mjs` reads OpenStreetMap's
+  `roof:shape` from Overpass into `public/roofs/shapes/<lat>_<lon>.bin` (listed in `public/roofs/shapes.json`;
+  format in `shapes-format.mjs`, read by `src/geo/roofShapesFile.ts`). Overpass does not answer this cloud
+  (`overpass-api.de` resets, the mirrors' databases are broken), so it runs on GitHub:
+  `.github/workflows/roof-shapes.yml` (by hand, or on a push of the bake to this branch) reads the squares listed
+  for the roof colours, keeps what it read in a cache between runs, waits when the server is busy, and commits the
+  files to the branch. Its first two runs (11 December) failed: no server answered (the mirrors' databases broken,
+  overpass-api.de at capacity). A third was reading when this was written (run 48743272681); the game does without
+  the files where there are none.
 - **Checked against aerial photos** (`tools/roof-squares/photo-check/shapes-*`): pitched share in the photo
   against the game: Rodenkirchen 60 / 77 %, Salzburg's old town 75 / 71 %, Setagaya 60 / 70 % (87 % before
   Japan's row was lowered), Copacabana 13 / 24 %, **central Cologne 25 / 85 %: wrong**, post-war flat blocks

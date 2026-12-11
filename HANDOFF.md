@@ -37,8 +37,11 @@ for the owner to read before it ships", with the photo check and the pictures.
   Japan's row was lowered), Copacabana 13 / 24 %, **central Cologne 25 / 85 %: wrong**, post-war flat blocks
   that no rule of shape can tell from Salzburg's pitched old town; the map's recorded shapes are the hope
   there. São Paulo could not be checked (no open aerial photo answers from here).
-- **What it costs, on a phone-sized screen** (390 × 844; triangles of the buildings, and the time to build
-  them): the numbers follow with the final pictures (`docs/roof-squares.md`).
+- **What it costs, on a phone-sized screen** (390 × 844; `docs/roof-squares.md`, "What it costs"): the buildings'
+  triangles grow 7 % (Park Slope) to 32 % (Zehlendorf), and 60 % in Setagaya, the densest place of small houses
+  (139,568 → 222,823). Building the town once when it loads, deciding the roofs included, takes 0.06 to 0.24 s
+  more, and about 0.9 s more in Setagaya, in the cloud's software browser. No draw calls more: roofs are in the
+  walls' mesh. The frame rate was not measured.
 - **Tests:** `tests/roof.test.ts` (ported: every roof closed on its walls, any outline and angle, cut at a
   square's edge, moved and scaled) and `tests/roofShapes.test.ts` (one roof from two overlapping squares; the
   red share moves the pitched share; a recorded shape beats every guess; tall, big and courtyard buildings

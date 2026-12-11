@@ -558,6 +558,38 @@ reading was mine (the session's), not a person's: trees, shade and leaning build
 - The photos: basemap.at (CC BY 4.0), Geobasis NRW (dl-de/zero-2-0), Prefeitura do Rio (Mosaico 2024, 15 cm),
   GSI Japan (seamless photo). The sheets are not kept in the repository; the scripts make them again.
 
+### What it costs, and the pictures (11 December 2026)
+
+Taken with `tools/roof-shots.mjs` at a phone's screen size (390 × 844, `PHONE=1`), each place once with every
+roof flat (`?try=noroofs`) and once with the roofs. The triangles are those of the town's buildings when the
+place has loaded; the times are how long building them took, once when the town loads (not each frame),
+in this cloud's software-drawn browser: a real phone's times differ, the ratios are what to read.
+
+| place | buildings | pitched | triangles, flat → with roofs | building them (ms) | deciding the roofs (ms) |
+|---|---|---|---|---|---|
+| São Paulo, Paraisópolis | 3,981 | 1,072 | 51,279 → 63,107 (+23 %) | 189 → 270 | 119 |
+| São Paulo, Jardim Europa | 2,213 | 465 | 49,152 → 55,983 (+14 %) | 170 → 187 | 101 |
+| Rio, Copacabana | 1,559 | 252 | 23,024 → 25,492 (+11 %) | 97 → 120 | 37 |
+| Berlin-Zehlendorf | 2,138 | 1,395 | 48,024 → 63,489 (+32 %) | 120 → 257 | 101 |
+| Salzburg, old town | 2,412 | 902 | 48,299 → 56,181 (+16 %) | 147 → 193 | 54 |
+| Tokyo, Setagaya | 9,099 | 5,590 | 139,568 → 222,823 (+60 %) | 412 → 992 | 318 |
+| New York, Park Slope | 6,131 | 800 | 96,185 → 102,667 (+7 %) | 296 → 312 | 219 |
+
+- **Triangles:** a pitched roof is about 25 triangles where a flat one is 10 (a hipped rectangle 20, an L
+  shape 22). Before a roof was cut only where a crease runs, Setagaya had 13,258 more triangles for 292 test
+  roofs, 37.6 a roof; now 25.3. The test holds every place under 1.8 × its flat triangles and 30 a roof.
+- **Time:** the most is Setagaya, the densest place of small houses anywhere in the list: about 0.9 s more to
+  build its town the first time, in this software browser. Everywhere else it is 0.06 to 0.24 s more, deciding the
+  roofs included. They add no draw calls: a roof goes into the same mesh as its walls
+  (`src/scene/buildingsMesh.ts`). The frame rate was not measured.
+- **Pictures** (left every roof flat, right with the roofs; top the game's camera tilted back, below from
+  above): `roofs-saopaulo-paraisopolis.jpg`, `roofs-saopaulo-jardimeuropa.jpg`, `roofs-rio-copacabana.jpg`,
+  `roofs-berlin-zehlendorf.jpg`, `roofs-salzburg.jpg`, `roofs-tokyo-setagaya.jpg`, `roofs-newyork-parkslope.jpg`.
+
+![Tokyo, Setagaya, before and after](roofs-tokyo-setagaya.jpg)
+
+![Berlin-Zehlendorf, before and after](roofs-berlin-zehlendorf.jpg)
+
 ## Later, not now
 
 - **Large buildings** from their own estimate (they are greyer: São Paulo 27 % red against 70 % for houses).

@@ -27,6 +27,16 @@ const SLOPE_ALPHA = 0.7;
 const CLIFF_ALPHA = 0.75;
 /** Snow fades in over this many metres either side of the snow line. */
 const SNOW_BAND_M = 150;
+/**
+ * Ragged edges: the snow line and the steepness where ground turns bare are moved up and down from place to place
+ * by a noise that is itself pushed around by another (domain warping), so the edges come out as tongues and
+ * patches, not as smooth bands along the contour lines. Up to this much either way:
+ */
+export const SNOW_RAGGED_M = 220;
+export const SLOPE_RAGGED_DEG = 5;
+/** the size of the patches (m), and how far the warp pushes them (m) */
+const RAGGED_SCALE_M = 140;
+const WARP_M = 90;
 
 /** Latitude (degrees, either side of the equator) → height of the lasting snow line (m). */
 const SNOW_LINE: Array<[number, number]> = [
@@ -57,6 +67,45 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** A number from 0 to 1 for a whole-number point, the same every time (a hash). */
+function hash2(x: number, y: number): number {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Smooth value noise, 0 to 1, with a feature every unit. */
+function noise(x: number, y: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const fx = x - xi;
+  const fy = y - yi;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const a = hash2(xi, yi);
+  const b = hash2(xi + 1, yi);
+  const c = hash2(xi, yi + 1);
+  const d = hash2(xi + 1, yi + 1);
+  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+}
+
+/** Two octaves of it, -1 to 1. */
+function fbm(x: number, y: number): number {
+  return ((noise(x, y) * 2 + noise(x * 2.03 + 17.1, y * 2.03 - 9.4)) / 3) * 2 - 1;
+}
+
+/**
+ * How far the edges move at a point (-1 to 1), from where it is on the earth (metres east and north in one frame
+ * for the whole world, so neighbouring squares meet): noise read at a point pushed about by two more noises.
+ */
+export function ragged(eM: number, nM: number): number {
+  const x = eM / RAGGED_SCALE_M;
+  const y = nM / RAGGED_SCALE_M;
+  const wx = fbm(x * 0.5 + 3.7, y * 0.5 - 1.3) * (WARP_M / RAGGED_SCALE_M);
+  const wy = fbm(x * 0.5 - 8.2, y * 0.5 + 5.9) * (WARP_M / RAGGED_SCALE_M);
+  return Math.max(-1, Math.min(1, fbm(x + wx, y + wy) * 1.6));
+}
+
 export interface ReliefColours {
   slope: string;
   cliff: string;
@@ -74,7 +123,7 @@ export interface ReliefStats {
  * The picture's pixels: RGBA, `grid.n` × `grid.n`, row 0 at the north edge (as a picture is read).
  * Fully see-through where the ground is gentle and below the snow, which is nearly everywhere in most towns.
  */
-export function reliefPixels(grid: HeightGrid, lat: number, colours: ReliefColours): { data: Uint8ClampedArray<ArrayBuffer>; stats: ReliefStats } {
+export function reliefPixels(grid: HeightGrid, lat: number, colours: ReliefColours, lon = 0): { data: Uint8ClampedArray<ArrayBuffer>; stats: ReliefStats } {
   const { n, elev } = grid;
   const step = grid.sizeM / (n - 1);
   const data = new Uint8ClampedArray(n * n * 4);
@@ -85,6 +134,9 @@ export function reliefPixels(grid: HeightGrid, lat: number, colours: ReliefColou
   let bare = 0;
   let cliffs = 0;
   let snowy = 0;
+  // the square's south-west corner in one frame for the whole world (metres; near enough for a noise)
+  const e0 = lon * 111320 * Math.cos((lat * Math.PI) / 180) - grid.sizeM / 2;
+  const n0 = lat * 110540 - grid.sizeM / 2;
   const at = (i: number, j: number) => elev[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
@@ -92,9 +144,13 @@ export function reliefPixels(grid: HeightGrid, lat: number, colours: ReliefColou
       const dx = (at(i + 1, j) - at(i - 1, j)) / (step * (i === 0 || i === n - 1 ? 1 : 2));
       const dy = (at(i, j + 1) - at(i, j - 1)) / (step * (j === 0 || j === n - 1 ? 1 : 2));
       const deg = (Math.atan(Math.hypot(dx, dy)) * 180) / Math.PI;
-      const wSlope = smooth(SLOPE_FROM, SLOPE_FULL, deg);
-      const wCliff = smooth(CLIFF_FROM, CLIFF_FULL, deg);
-      const wSnow = smooth(line - SNOW_BAND_M, line + SNOW_BAND_M, elev[j * n + i]) * (1 - wCliff);
+      const rag = ragged(e0 + i * step, n0 + j * step);
+      const shift = rag * SLOPE_RAGGED_DEG;
+      const wSlope = smooth(SLOPE_FROM + shift, SLOPE_FULL + shift, deg);
+      const wCliff = smooth(CLIFF_FROM + shift, CLIFF_FULL + shift, deg);
+      // where the slope is bare the snow line is also higher, and lower in the hollows: one noise for both
+      const sLine = line + rag * SNOW_RAGGED_M;
+      const wSnow = smooth(sLine - SNOW_BAND_M, sLine + SNOW_BAND_M, elev[j * n + i]) * (1 - wCliff);
       if (wSlope <= 0 && wSnow <= 0) continue;
       if (wSlope > 0.5) bare++;
       if (wCliff > 0.5) cliffs++;
@@ -124,8 +180,8 @@ export function reliefPixels(grid: HeightGrid, lat: number, colours: ReliefColou
 }
 
 /** The picture for `Overlay.relief`, or null where the square has nothing to show (most towns). */
-export function reliefImage(grid: HeightGrid, lat: number, colours: ReliefColours): { image: HTMLCanvasElement; spanM: number; px: number; stats: ReliefStats } | null {
-  const { data, stats } = reliefPixels(grid, lat, colours);
+export function reliefImage(grid: HeightGrid, lat: number, colours: ReliefColours, lon = 0): { image: HTMLCanvasElement; spanM: number; px: number; stats: ReliefStats } | null {
+  const { data, stats } = reliefPixels(grid, lat, colours, lon);
   if (stats.bare === 0 && stats.snow === 0 && !data.some((v, k) => k % 4 === 3 && v > 0)) return null;
   const c = document.createElement('canvas');
   c.width = grid.n;

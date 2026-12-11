@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reliefPixels, snowLine } from '../src/scene/relief';
+import { ragged, reliefPixels, snowLine } from '../src/scene/relief';
 import type { HeightGrid } from '../src/geo/terrain';
 
 const COLOURS = { slope: '#808080', cliff: '#404040', snow: '#ffffff' };
@@ -46,5 +46,27 @@ describe('relief', () => {
     const r = reliefPixels(grid((_, j) => (j > 28 ? (j - 28) * step * 2 : 0)), 52, COLOURS);
     expect(alpha(r.data, 33, 16, 1)).toBeGreaterThan(0);
     expect(alpha(r.data, 33, 16, 31)).toBe(0);
+  });
+
+  it('gives the snow a ragged edge, not a band along the contour lines', () => {
+    // a gentle slope rising to the north through the Alps' snow line (2,900 m): 2,500 m to 3,300 m
+    const r = reliefPixels(grid((_, j) => 2500 + j * 25), 46.5, COLOURS, 7.9);
+    // the row where each column first turns white, counted from the south
+    const edges = new Set<number>();
+    for (let i = 0; i < 33; i++) {
+      for (let j = 0; j < 33; j++) if (alpha(r.data, 33, i, 32 - j) > 128) {
+        edges.add(j);
+        break;
+      }
+    }
+    expect(edges.size).toBeGreaterThan(2);
+  });
+
+  it('moves the edges by a noise that is the same every time and stays within its bounds', () => {
+    const values = Array.from({ length: 400 }, (_, k) => ragged((k % 20) * 37, Math.floor(k / 20) * 41));
+    expect(Math.min(...values)).toBeGreaterThanOrEqual(-1);
+    expect(Math.max(...values)).toBeLessThanOrEqual(1);
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.8);
+    expect(ragged(1234.5, -987.6)).toBe(ragged(1234.5, -987.6));
   });
 });

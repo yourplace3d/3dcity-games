@@ -489,7 +489,7 @@ export class World {
     const model = new CityModel(grid, texturePx, '#ffcc00');
     model.overlay.cut = bodies.map((b) => b.poly);
     // bare steep slopes, cliffs and snow on the high tops, from the heights as the town is built on them
-    const relief = landCoverOn() ? reliefImage(grid, centre.lat, PALETTE) : null;
+    const relief = landCoverOn() ? reliefImage(grid, centre.lat, PALETTE, centre.lon) : null;
     model.overlay.relief = relief;
     (model as unknown as { reliefStats: unknown }).reliefStats = relief?.stats ?? null;
     // the ground is see-through where the water is cut out of its picture

@@ -106,7 +106,7 @@ describe('snow lying', () => {
     const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
     capped.onBeforeCompile(shader as never, null as never);
     expect(shader.vertexShader).toContain('vSnowH = position.y;');
-    expect(shader.fragmentShader).toContain('uSnow * smoothstep(0.30, 0.90, vSnowUp) * smoothstep(0.55, 0.62, vSnowH));');
+    expect(shader.fragmentShader).toContain('uSnow * snowDrift * smoothstep(0.30, 0.90, vSnowUp) * smoothstep(0.55, 0.62, vSnowH));');
     const without = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
     plain.onBeforeCompile(without as never, null as never);
     expect(without.vertexShader).not.toContain('vSnowH');
@@ -184,5 +184,17 @@ describe('the snowfall', () => {
     const [x, y] = drift(s);
     expect(Math.abs(x)).toBeLessThanOrEqual(box);
     expect(Math.abs(y)).toBeLessThanOrEqual(box);
+  });
+});
+
+describe('snow in drifts', () => {
+  it('thins the snow into patches by a noise read at the place on the ground, and a wall still has none', async () => {
+    const { SNOW_PATCH, snowFragment: frag, snowUniforms: uni } = await import('../src/scene/snowCover');
+    const data = SNOW_PATCH.value.image.data as Uint8Array;
+    // a real spread of thin and thick, not one even white
+    expect(Math.max(...data) - Math.min(...data)).toBeGreaterThan(100);
+    expect(frag()).toContain('texture2D(uSnowPatch, vSnowXZ');
+    expect(frag()).toContain('smoothstep(0.45, 0.80, vSnowUp)');
+    expect(uni().uSnowPatch).toBe(SNOW_PATCH);
   });
 });

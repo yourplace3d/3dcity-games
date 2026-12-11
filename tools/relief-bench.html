@@ -19,7 +19,7 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfd8dc');
 const grid = await loadHeightGrid({ lat: +lat, lon: +lon }, 1500, 193);
 const model = new CityModel(grid, 4096, '#ffcc00');
-const relief = off ? null : reliefImage(grid, +lat, PALETTE);
+const relief = off ? null : reliefImage(grid, +lat, PALETTE, +lon);
 model.overlay.relief = relief;
 model.setExaggeration(1); model.showPin(false);
 model.terrain.walls.visible = false; model.terrain.base.visible = false;

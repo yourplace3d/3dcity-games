@@ -4,12 +4,12 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## Real roofs (begun) and cars with shapes, on the branch `claude/3da-roofs-cars-olzd43` (10 December 2026)
+## Cars with shapes, live; real roofs go on on a branch (10 and 11 December 2026)
 
-By session_01SDAhzHd9PrY84tyu1W8k7i, from the handoff "3DA, real roofs by region, then real-shaped cars". Nothing
-of this is on `main` or deployed: no pull request, no deploy without the owner's word. The handoff said to stop
-after the roofs and show them; the owner then asked for the cars first ("Ok do the cars and send me the
-exaples"), so the cars are done to 2c and the roofs are half done.
+By session_01SDAhzHd9PrY84tyu1W8k7i, from the handoff "3DA, real roofs by region, then real-shaped cars". The
+handoff said to stop after the roofs and show them; the owner then asked for the cars first ("Ok do the cars and
+send me the exaples"), then for closer models, then: "Put the cars live and continue with the roofs". So the
+cars went to `main` on 11 December without the roofs, as their own four commits, and were deployed.
 
 **Cars (Milestone 2, parts 2a to 2c).**
 - **2a, shapes:** `src/game/carBody.ts` draws every car, special and gem from its side outline: pushed out to
@@ -28,7 +28,7 @@ exaples"), so the cars are done to 2c and the roofs are half done.
   fire engine. They are looks of the saloon and the van, so the game's traffic shares (police, bus, saloon,
   van, sports car) are as before. `src/game/carRegions.ts` holds the table: 19 parts of the world and a row for everywhere else, each with
   the shares of the saloon's eight bodies, the local taxi and a reason; regions blend over 1 degree at their
-  edges, as the roof table does. Parked cars are drawn from the same table, without scooters, ambulances or fire
+  edges. Parked cars are drawn from the same table, without scooters, ambulances or fire
   engines. A car kept in the garage keeps its body (`look` in the save; an unknown or wrong one is dropped).
   The start car and the cars given for jobs stay plain saloons.
 - **Closer to real cars** (the owner, after 2c: "make them more car model like in general", not turning
@@ -60,12 +60,8 @@ exaples"), so the cars are done to 2c and the roofs are half done.
 - **Not done, by the owner's word (10 December):** 2d (wheels that turn, a body that leans) is not wanted for
   now, and no CC0 car kit. Cars still take no snow, as before (their colour matters for find jobs).
 
-**Roofs (Milestone 1), work in progress** (commit 71fb5a7): `src/geo/roof.ts` builds pitched roofs (gabled,
-hipped, pyramid and more) on the houses, `src/game/roofShapes.ts` decides which houses get which shape, and
-`src/game/roofRegions.ts` is its regional table. On by default on this branch; `?try=noroofs` keeps every roof
-flat, as before. Still to do: the per-square counts from OpenStreetMap (the Overpass server failed on all 15
-tries from the cloud), tests for the choice, a check against photos in five or more places, pictures before
-and after with the build time and triangle count, and the roof table for the owner to read.
+**Roofs (Milestone 1) are not on `main`:** pitched roofs by region are being built on the branch
+`claude/3da-roofs-cars-olzd43` and will come with their own entry, pictures and table for the owner to read.
 
 ## Snow on the trees as a cap; the rocks handed to a session of their own (10 December 2026, evening)
 

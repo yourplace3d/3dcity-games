@@ -337,6 +337,13 @@ the streets, buildings, water and hills come from the same map squares as
   shown but never handed on). With too few nearby, the square's own mix is used, and with nothing recorded the
   plain palette. A building keeps its colour on every visit. Hamburg comes out brick, Freiburg sandstone,
   Paris pale stone; central Barcelona has almost nothing recorded and stays plain (`src/game/localColours.ts`).
+- **Pitched roofs where houses have them.** Small houses (25 to 600 m², up to 15 m) get a gabled or hipped
+  roof built in their shape, or stay flat, by what is known of the place, the strongest first: a roof shape
+  recorded on the map (read by the roof squares' bake), the satellite's share of red-brown roofs (mostly clay
+  tiles, mostly pitched), then the habit of the region (`src/game/roofRegions.ts`: a German suburb nearly all
+  pitched, São Paulo mostly flat concrete slabs). Tall, large and courtyard buildings stay flat everywhere; houses
+  in a row get ridges along the street. Snow lies on the slopes at Christmas, and windows stop under the eaves
+  (`src/game/roofShapes.ts`, `src/geo/roof.ts`). `?try=noroofs` keeps every roof flat, as before.
 - **Sound**, made in the browser with no sound files: an engine that rises with the speed and drops back as it
   shifts up, tyres on a handbrake turn, the siren of police on your tail, a train's horn as one comes near,
   and short notes for a package, a delivery, a finished run, a crash, a fine and a splash. The ♪ button turns

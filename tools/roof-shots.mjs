@@ -4,8 +4,8 @@
 // every roof at Christmas and hides their colours; SNOW=1 leaves it): <name>-<after|before>-play.png, the game's
 // own view (straight down from 50 m, as when driving slowly); -above.png, straight down from 160 m; -lean.png,
 // leaned back from 70 m, to see the roofs' shapes. PHONE=1 takes them at a phone's size (390 × 844, as an iPhone
-// 14), where the build times are measured too. `AT=<x>,<y>` (metres from the square's middle) moves the
-// camera off the start. Prints per place: the roof counts, the buildings' triangles and the build times.
+// 14), where the build times are measured too. `Name=lat,lon@x,y` (metres from the square's middle) moves the
+// camera off the start; `@houses` to the spot within 300 m of it with the most houses. Prints per place: the roof counts, the buildings' triangles and the build times.
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -39,13 +39,39 @@ try {
       }, null, { timeout: 240000, polling: 1000 });
       await page.waitForTimeout(2500);
       // the cards over the picture (a home for sale, the tour) are not what is looked at
-      await page.addStyleTag({ content: '.card, #sale, .sale, .tour, #tour, .toast { display: none !important; }' });
+      await page.addStyleTag({ content: '.card, #sale, .sale, .tour, #tour, .toast, #forsale, #openjobs, #hint { display: none !important; }' });
       const shots = [['play', 50, 0], ['above', 160, 0], ['lean', 70, 0.95]];
       for (const [view, h, tilt] of shots) {
         await page.evaluate(([h, tilt, off]) => {
           const g = window.game;
           let [x, y] = g.pos();
-          if (off) [x, y] = off.split(',').map(Number);
+          if (off === 'houses') {
+            // the spot within 300 m of the start with the most houses within 45 m (by size and height, so the same
+            // spot with roofs and without)
+            if (!window.housesAt) {
+              const seen = new Set();
+              const mids = [];
+              for (const s of g.world.model.specs) {
+                const w = s.whole ?? s.poly;
+                if (seen.has(w)) continue;
+                seen.add(w);
+                const r = w.outer;
+                let a = 0;
+                for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+                if (Math.abs(a / 2) < 25 || Math.abs(a / 2) > 600 || s.height > 15 || s.minHeight > 0.5) continue;
+                mids.push([r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]);
+              }
+              let best = [x, y];
+              let most = -1;
+              for (const m of mids) {
+                if (Math.hypot(m[0] - x, m[1] - y) > 300) continue;
+                const n = mids.filter((q) => Math.hypot(q[0] - m[0], q[1] - m[1]) < 45).length;
+                if (n > most) [most, best] = [n, m];
+              }
+              window.housesAt = best;
+            }
+            [x, y] = window.housesAt;
+          } else if (off) [x, y] = off.split(',').map(Number);
           g.director = (dt, f) => ({ ...f, x, y, h, tilt, yaw: Math.PI / 2 });
         }, [h, tilt, off ?? '']);
         await page.waitForTimeout(1800);

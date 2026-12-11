@@ -96,8 +96,8 @@ export const ROOF_HABITS: RoofHabit[] = [
   {
     name: 'Japan',
     box: [30, 128, 46, 146],
-    pitched: 0.85, rows: 0.7, red: 0.9, grey: 0.8, redRoofs: 0.1, hipped: 0.5,
-    why: 'houses have pitched roofs of dark tiles, slate or metal, gabled or hipped; flat ones are flats and shops, mostly taller',
+    pitched: 0.7, rows: 0.6, red: 0.9, grey: 0.65, redRoofs: 0.1, hipped: 0.5,
+    why: 'houses have pitched roofs of dark tiles, slate or metal, gabled or hipped, but many newer ones are boxes with flat roofs (Setagaya, Tokyo, in the aerial photo: 60 % of houses pitched; 11 December 2026)',
   },
   {
     name: 'South-East Asia',

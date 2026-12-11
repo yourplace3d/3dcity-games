@@ -11,9 +11,11 @@ Portuguese (#114, below). Three changes this evening, each from something the ow
 
 **Where things stand**
 
-- **Live:** `main` at the commit that brings this entry (the story's line, on top of the Peak Tram's fix and the
-  rings), deployed by "Deploy the game" right after it was pushed. Look for that run in the Actions tab, later than
-  this commit; the rings alone went live before it, at `94af45d`.
+- **Live:** the game as at `76d38a0` (the story's line, on top of the Peak Tram's fix and the rings), "Deploy the
+  game" run 135, 11 December 23:42 UTC, on its second attempt: the first could not reach the FTP server ("Connection
+  timed out after 20002 milliseconds" at "Find the game's folder on the server"), and re-running the failed job
+  went through. The rings alone went live before it, at `94af45d` (22:51 UTC). Checked after: mindmacher.com/3da
+  serves new files with both changes in them. `main` is one commit further, this note alone.
 - **What went live this evening,** each with its own entry below:
   1. **No ring under a roof** (`94af45d`): a ring or a car to be found never lies under a building's roof, where
      the camera straight above can't see it (New York, West 41st Street under the Port Authority Bus Terminal).
@@ -39,6 +41,10 @@ Portuguese (#114, below). Three changes this evening, each from something the ow
    is home. Say if it should come before the player gets in instead.
 
 **What cost time, so it need not again**
+
+- **A deploy that fails at "Find the game's folder on the server"** with a timed-out connection is the FTP server
+  not answering, not the secrets (whatever its error line says): re-run the failed job
+  (`gh api -X POST repos/yourplace3d/3dcity-games/actions/runs/<id>/rerun-failed-jobs`).
 
 - **The test browser's clock.** Headless Chromium on SwiftShader draws a frame or two a second, and `Game.update`
   takes at most 0.05 s a frame: a minute of waiting is a few seconds of play. Step it yourself:

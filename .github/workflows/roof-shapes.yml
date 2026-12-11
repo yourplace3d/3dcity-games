@@ -1,0 +1,46 @@
+name: Roof shapes from OpenStreetMap
+
+# Reads what OpenStreetMap records of roof shapes (`roof:shape`) for every place the roof squares cover
+# (`public/roofs/index.json`), with tools/roof-squares/shapes.mjs, and commits the files
+# (`public/roofs/shapes/`, `public/roofs/shapes.json`) to the branch it ran on. The Overpass servers it asks do
+# not answer the cloud sessions, so the bake runs here. Run it by hand from the Actions tab on the branch of the
+# real roofs; it also runs when the bake itself changes there.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/3da-roofs-cars-olzd43]
+    paths: [tools/roof-squares/shapes.mjs, tools/roof-squares/shapes-format.mjs, .github/workflows/roof-shapes.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roof-shapes-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Read the roof shapes
+        run: node tools/roof-squares/shapes.mjs public/roofs --listed --cache .cache/roof-shapes
+
+      # also after a run broken off: the squares finished are in shapes.json
+      - name: Commit the files to the branch
+        if: always()
+        run: |
+          git add public/roofs/shapes public/roofs/shapes.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Roof shapes from OpenStreetMap for the roof squares' places (tools/roof-squares/shapes.mjs)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

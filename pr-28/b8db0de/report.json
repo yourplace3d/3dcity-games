@@ -1,0 +1,263 @@
+{
+ "base": "http://127.0.0.1:4173/",
+ "runs": [
+  {
+   "size": "ipad",
+   "place": "Hamburg",
+   "errors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 15,
+   "steps": [
+    "failed: page.evaluate: TypeError: Cannot set properties of undefined (setting 'at')\n    at lay (eval at evaluate (:377:30), <anonymous>:43:34)\n    at placeScene (eval at evaluate (:377:30), <anonymous>:88:3)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:4"
+   ]
+  },
+  {
+   "size": "phone",
+   "place": "Hamburg",
+   "errors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ],
+   "failed": [],
+   "screen": "play",
+   "status": "",
+   "seconds": 13,
+   "steps": [
+    "failed: page.evaluate: TypeError: Cannot set properties of undefined (setting 'at')\n    at lay (eval at evaluate (:377:30), <anonymous>:43:34)\n    at placeScene (eval at evaluate (:377:30), <anonymous>:88:3)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:4"
+   ]
+  }
+ ],
+ "story": [
+  {
+   "size": "ipad",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr und haben an der Tür geklingelt: Halt dort an, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  },
+  {
+   "size": "phone",
+   "place": "story-tab",
+   "errors": [],
+   "failed": [],
+   "story": {
+    "text": "Dieses Kapitel spielt in Paris. Die Mieter in deinem Haus (Rue des Acacias) zahlen nicht mehr und haben an der Tür geklingelt: Halt dort an, um mit ihnen zu reden.",
+    "button": "Hin: Paris",
+    "chapterTappable": true,
+    "messageTappable": true
+   },
+   "screen": "play",
+   "status": ""
+  }
+ ],
+ "garage": [
+  {
+   "size": "ipad",
+   "errors": [],
+   "garages": {
+    "here": 3,
+    "onTheMap": 3
+   },
+   "notYet": "Garage | A repair and paint shop with room for three cars of yours. $5,000, then $100 a day for each car kept. | Not for sale yet. Bring a customer’s car back here first. | A job from here ends your run of three. | Find a customer’s car",
+   "forSale": "Garage | A repair and paint shop with room for three cars of yours. $5,000, then $100 a day for each car kept. | Buy this garage $5,000 | Without a garage of your own you cannot take its jobs.",
+   "offer": {
+    "title": "This garage is for sale",
+    "text": "A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. $5,000, then $100 a day for each car kept.",
+    "yes": "Buy  $5,000",
+    "no": "Not now"
+   },
+   "bought": {
+    "cash": 200,
+    "shown": 1,
+    "lines": [
+     "The garage is yours. Park a car here and it is kept; its jobs are in its panel."
+    ]
+   },
+   "fee": {
+    "cash": 4900,
+    "lines": [
+     "The garage is yours. Park a car here and it is kept; its jobs are in its panel.",
+     "Your garage: $300 for 3 cars today."
+    ]
+   },
+   "panel": {
+    "text": "Garage | Your cars here: 3 of 3 spots taken. Each costs $100 a day. | Sports car | Take it | Sell $200 | Bus | Take it | New paint $50 | Convertible | Take it | Sell $800 | A bus needs new paint before it can be sold. | A kept car is never lost: left anywhere, or wrecked, it is here again. | Car delivery | A customer’s car goes to its owner. A new dent on the way, and the job is gone. | A job from here ends your run of three. | Deliver a car $215 | For sale | Convertible | Buy $2,000 | Hidden gems | A car under a cover. Driving skill level 3 opens it. | A car under a cover. Driving skill level 6 opens it. | A car under a cover. Driving skill level 9 opens it.",
+    "box": [
+     848,
+     170,
+     1168,
+     778
+    ],
+    "screen": [
+     1180,
+     820
+    ],
+    "scrolls": false,
+    "wider": 0
+   },
+   "delivery": {
+    "line": "Car, no dent · 580 m · $215",
+    "lineHeight": 38,
+    "car": "convertible",
+    "lines": [
+     "An old cream convertible, for a customer: take it to the yellow ring and stop there. A new dent, and the job is gone.",
+     "Your run of three is off: the garage’s job comes first.",
+     "Chapter 9 of 10 · A stolen carThe pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back."
+    ]
+   },
+   "handedOver": [
+    "Handed over without a dent: +$215.",
+    "Trophy: Not a dent"
+   ],
+   "trophies": {
+    "line": "10 of 32 earned. Nothing is paid for them: they are for you, and for showing friends.",
+    "onTheWay": [
+     "Ten homes: 6 of 10",
+     "Five towns: 3 of 5",
+     "$1,000 a day: $840 of $1,000",
+     "500 deliveries: 313 of 500",
+     "Five places: 3 of 5",
+     "Twenty places: 3 of 20"
+    ]
+   },
+   "screen": "play"
+  },
+  {
+   "size": "phone",
+   "errors": [],
+   "garages": {
+    "here": 3,
+    "onTheMap": 3
+   },
+   "notYet": "Garage | A repair and paint shop with room for three cars of yours. $5,000, then $100 a day for each car kept. | Not for sale yet. Bring a customer’s car back here first. | A job from here ends your run of three. | Find a customer’s car",
+   "forSale": "Garage | A repair and paint shop with room for three cars of yours. $5,000, then $100 a day for each car kept. | Buy this garage $5,000 | Without a garage of your own you cannot take its jobs.",
+   "offer": {
+    "title": "This garage is for sale",
+    "text": "A repair and paint shop, with room for three cars of yours: park any car here and it is kept. Its jobs are for its owner. $5,000, then $100 a day for each car kept.",
+    "yes": "Buy  $5,000",
+    "no": "Not now"
+   },
+   "bought": {
+    "cash": 200,
+    "shown": 1,
+    "lines": [
+     "The garage is yours. Park a car here and it is kept; its jobs are in its panel."
+    ]
+   },
+   "fee": {
+    "cash": 4900,
+    "lines": [
+     "The garage is yours. Park a car here and it is kept; its jobs are in its panel.",
+     "Your garage: $300 for 3 cars today."
+    ]
+   },
+   "panel": {
+    "text": "Garage | Your cars here: 3 of 3 spots taken. Each costs $100 a day. | Sports car | Take it | Sell $200 | Bus | Take it | New paint $50 | Convertible | Take it | Sell $800 | A bus needs new paint before it can be sold. | A kept car is never lost: left anywhere, or wrecked, it is here again. | Car delivery | A customer’s car goes to its owner. A new dent on the way, and the job is gone. | A job from here ends your run of three. | Deliver a car $215 | For sale | Convertible | Buy $2,000 | Hidden gems | A car under a cover. Driving skill level 3 opens it. | A car under a cover. Driving skill level 6 opens it. | A car under a cover. Driving skill level 9 opens it.",
+    "box": [
+     45,
+     210,
+     345,
+     803
+    ],
+    "screen": [
+     390,
+     844
+    ],
+    "scrolls": false,
+    "wider": 0
+   },
+   "delivery": {
+    "line": "Car, no dent · 590 m · $215",
+    "lineHeight": 34,
+    "car": "convertible",
+    "lines": [
+     "An old cream convertible, for a customer: take it to the yellow ring and stop there. A new dent, and the job is gone.",
+     "Your run of three is off: the garage’s job comes first.",
+     "Chapter 9 of 10 · A stolen carThe pump’s attendant needs a hand: a customer’s car was taken while she paid. Find it and bring it back."
+    ]
+   },
+   "handedOver": [
+    "Handed over without a dent: +$215.",
+    "Trophy: Not a dent"
+   ],
+   "trophies": {
+    "line": "10 of 32 earned. Nothing is paid for them: they are for you, and for showing friends.",
+    "onTheWay": [
+     "Ten homes: 6 of 10",
+     "Five towns: 3 of 5",
+     "$1,000 a day: $840 of $1,000",
+     "500 deliveries: 313 of 500",
+     "Five places: 3 of 5",
+     "Twenty places: 3 of 20"
+    ]
+   },
+   "screen": "play"
+  }
+ ],
+ "terrain": [
+  {
+   "spot": "urca",
+   "mode": "before",
+   "errors": [],
+   "screen": "play",
+   "relief": null
+  },
+  {
+   "spot": "urca",
+   "mode": "after",
+   "errors": [],
+   "screen": "play",
+   "relief": {
+    "bare": 0.11565411151977234,
+    "cliff": 0.03578619560256651,
+    "snow": 0
+   }
+  },
+  {
+   "spot": "copacabana",
+   "mode": "before",
+   "errors": [],
+   "screen": "play",
+   "relief": null
+  },
+  {
+   "spot": "copacabana",
+   "mode": "after",
+   "errors": [],
+   "screen": "play",
+   "relief": {
+    "bare": 0.12878198072431474,
+    "cliff": 0.03055115573572445,
+    "snow": 0
+   }
+  },
+  {
+   "spot": "corcovado",
+   "mode": "before",
+   "errors": [],
+   "screen": "play",
+   "relief": null
+  },
+  {
+   "spot": "corcovado",
+   "mode": "after",
+   "errors": [],
+   "screen": "play",
+   "relief": {
+    "bare": 0.3432575371150903,
+    "cliff": 0.05006845821364332,
+    "snow": 0
+   }
+  }
+ ]
+}

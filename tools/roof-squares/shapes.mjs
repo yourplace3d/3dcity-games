@@ -54,11 +54,31 @@ mkdirSync(cacheDir, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Asks the servers, each in turn, a few rounds; throws `too big` when the answer says the piece is too much. */
+/** a server's answer when it has no slot free for us (busy), not when the question is too big */
+const isBusy = (status, text) => status === 429 || status === 503 || /Dispatcher_Client|too busy|rate_limited|Too Many Requests/i.test(text);
+/** the answer when the question was too much for it: asked again in four */
+const isBig = (text) => /Query timed out in|out of memory|Query run out of memory/i.test(text);
+
+/** How long a server says to wait for a free slot (its status page), or a minute. */
+async function slotWait(url) {
+  try {
+    const res = await fetch(url.replace(/interpreter$/, 'status'), { signal: AbortSignal.timeout(30_000) });
+    const text = await res.text();
+    if (/slots? available now/i.test(text)) return 2000;
+    const secs = [...text.matchAll(/in (\d+) seconds/g)].map((m) => Number(m[1]));
+    if (secs.length) return Math.min(...secs) * 1000 + 2000;
+  } catch {
+    // no status: wait the minute
+  }
+  return 60_000;
+}
+
+/** Asks the servers, each in turn, for some rounds; throws `big` when the answer says the piece is too much. */
 async function overpass(query) {
   let last = '';
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 12; round++) {
     for (const url of SERVERS) {
+      let wait = 5000;
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -69,16 +89,19 @@ async function overpass(query) {
         const text = await res.text();
         if (res.ok && text.startsWith('{')) {
           const j = JSON.parse(text);
-          if (j.remark && /runtime error|out of memory|timed out/i.test(j.remark)) throw Object.assign(new Error(j.remark), { big: true });
+          if (j.remark && isBig(j.remark)) throw Object.assign(new Error(j.remark), { big: true });
+          if (j.remark && /runtime error/i.test(j.remark)) throw new Error(j.remark);
           return j;
         }
-        last = `${url}: ${res.status} ${text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)}`;
-        if (/out of memory|timed out|timeout/i.test(text)) throw Object.assign(new Error(last), { big: true });
+        last = `${url}: ${res.status} ${text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 240)}`;
+        if (isBig(text)) throw Object.assign(new Error(last), { big: true });
+        if (isBusy(res.status, text)) wait = await slotWait(url);
       } catch (e) {
         if (e.big) throw e;
         last = `${url}: ${e.message}`;
       }
-      await sleep(5000 * (round + 1));
+      console.log(`  waiting ${Math.round(wait / 1000)} s: ${last.slice(0, 160)}`);
+      await sleep(wait);
     }
   }
   throw new Error(`no server answered: ${last}`);

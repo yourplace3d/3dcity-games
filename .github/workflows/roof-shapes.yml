@@ -30,8 +30,23 @@ jobs:
         with:
           node-version: 22
 
+      # what earlier runs read, so a run broken off goes on where it stopped
+      - name: Keep what was read before
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/roof-shapes
+          key: roof-shapes-${{ github.run_id }}
+          restore-keys: roof-shapes-
+
       - name: Read the roof shapes
         run: node tools/roof-squares/shapes.mjs public/roofs --listed --cache .cache/roof-shapes
+
+      - name: Keep what was read
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/roof-shapes
+          key: roof-shapes-${{ github.run_id }}-${{ github.run_attempt }}
 
       # also after a run broken off: the squares finished are in shapes.json
       - name: Commit the files to the branch

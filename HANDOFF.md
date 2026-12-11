@@ -13,8 +13,12 @@ the game's camera. Now cars, the people on the pavements and your own figure are
 (`drawnAfterRoads` and `OVER_ROADS` = 10 in `src/game/roadMesh.ts`; road layers are 1 to 9). They write depth,
 so nothing drawn earlier is wrongly covered. `tests/overRoads.test.ts` checks the order.
 
-- On this branch and not on `main`: the live game still has the cut wheels until the owner says to put it live.
-- The video's drives were filmed again with a build of `main` plus this change.
+- **Live:** on the owner's "Do it" the same change went to `main` on its own (55d39fd, with its own entry in
+  `main`'s HANDOFF) and was deployed ("Deploy the game" run 133, 15:14 UTC). When this branch is merged into
+  `main` for the roofs, the code merges cleanly (the same lines); keep `main`'s entry and drop this one.
+- The video's drives were filmed again with that build; the English video (36 s) is
+  `out/3da_cars_update_en_v3.mp4` on this branch of Adam2kg/3da-trailer-kit, and was sent to the session
+  "3da Paris Tokyo Vienna videos".
 
 ## Real roofs by region, on a branch for the owner to read (11 December 2026)
 

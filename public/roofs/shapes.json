@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "zoom": 17,
+  "credit": "Roof shapes © OpenStreetMap contributors, ODbL",
+  "squares": {
+    "47,13": {
+      "file": "shapes/47_13.bin",
+      "made": "2026-12-11",
+      "buildings": 13009,
+      "houses": 11607,
+      "points": 12401,
+      "shapes": {
+        "gabled": 8421,
+        "pyramidal": 190,
+        "hipped": 2163,
+        "other": 401,
+        "flat": 1834
+      },
+      "bytes": 77570,
+      "sha": "9c1464b22c2f"
+    }
+  }
+}

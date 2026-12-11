@@ -1219,6 +1219,8 @@ export class Game {
     if (kind === 'tram') p.dir = w.roads.railWay(p.line, p.s) || p.dir;
     // buses keep to the bigger streets
     if (kind === 'bus' && (line.kind === 'minor' || line.kind === 'motorway')) return null;
+    // a funicular has one car: a second train on its track met the first head on, half way up the hill
+    if (line.funicular && this.cars.some((o) => !o.gone && o.kind === 'train' && w.roads.lines[o.rail?.p.line ?? o.path?.line ?? -1]?.piece === line.piece)) return null;
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
     if (this.carNear(x, y, kind === 'bus' || railsOf(kind) ? 30 : 12) || !w.free(x, y, 1.2)) return null;
     const [hx, hy] = w.roads.heading(p);

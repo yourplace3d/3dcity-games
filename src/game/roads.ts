@@ -68,6 +68,14 @@ export interface RoadLine {
   tram: boolean;
   /** a railway track, for trains */
   train: boolean;
+  /**
+   * a funicular's track, a train's to run on: the map has one car going up and down it, or two that pass
+   * half way. Two of the game's trains on it met head on half way up the hill and both went back (the Peak
+   * Tram in Hong Kong, the owner, 11 December 2026: "the mountains stop the trains"), so it gets one.
+   */
+  funicular: boolean;
+  /** for railway and tram track, the connected stretch of track it is part of (one number for all of it); -1 for any other line */
+  piece: number;
   /** railway or tram track too short for a train or tram to run on (`TRAIN_MIN_M`): drawn, never used */
   short: boolean;
   /** a one-way street: traffic goes only with the points (1) or only against them (-1); 0 both ways */
@@ -188,7 +196,7 @@ export class RoadNet {
       if (len < 2) continue;
       const id = this.lines.length;
       if (tram && f.railDir) tagged.set(id, f.railDir);
-      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, short: false, oneway: f.oneway ?? 0, railWay: null, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], mouth: [0, 0], bore: -1, ends: [[], []], joins: [] });
+      this.lines.push({ kind: f.kind, pts, cum, len, w: f.widthM, bridge: f.bridge, drive: DRIVE.has(f.kind), walk: WALK.has(f.kind), traffic: TRAFFIC.has(f.kind), tram, train, funicular: train && !!f.funicular, piece: -1, short: false, oneway: f.oneway ?? 0, railWay: null, steps: !!f.steps, passage: !!f.passage, tunnel: !!f.tunnel, portal: [false, false], mouth: [0, 0], bore: -1, ends: [[], []], joins: [] });
       for (let i = 0; i < pts.length - 1; i++) {
         const seg = this.segLine.length;
         this.segLine.push(id);
@@ -634,7 +642,7 @@ export class RoadNet {
     return best;
   }
 
-  /** Mark railway and tram track whose whole connected stretch is too short to run on (`TRAIN_MIN_M`). */
+  /** Mark railway and tram track whose whole connected stretch is too short to run on (`TRAIN_MIN_M`), and the stretch each is part of (`piece`). */
   private markShort(): void {
     const group = this.lines.map((_, i) => i);
     const find = (i: number): number => {
@@ -669,7 +677,11 @@ export class RoadNet {
     this.lines.forEach((l, i) => {
       if (l.train || l.tram) total.set(find(i), (total.get(find(i)) ?? 0) + l.len);
     });
-    for (const [i, l] of this.lines.entries()) if (l.train || l.tram) l.short = (total.get(find(i)) ?? 0) < (l.train ? TRAIN_MIN_M : TRAM_MIN_M);
+    for (const [i, l] of this.lines.entries())
+      if (l.train || l.tram) {
+        l.short = (total.get(find(i)) ?? 0) < (l.train ? TRAIN_MIN_M : TRAM_MIN_M);
+        l.piece = find(i);
+      }
   }
 
   private connect(): void {

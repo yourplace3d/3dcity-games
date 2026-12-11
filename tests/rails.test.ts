@@ -405,6 +405,32 @@ describe('a tram on its rails', () => {
     expect(apart(train, other)).toBe(false);
   });
 
+  it('a funicular has one train on its track, as the Peak Tram has one car going up and down; other railway as before', async () => {
+    const { w, inside } = await world();
+    // the funicular up the hill, as the map has it: in pieces, a bridge among them; an ordinary railway below it
+    const roads = new RoadNet([
+      { kind: 'rail', pts: [[-300, 100], [-50, 100]], widthM: 3, bridge: false, funicular: true },
+      { kind: 'rail', pts: [[-50, 100], [50, 100]], widthM: 3, bridge: true, funicular: true },
+      { kind: 'rail', pts: [[50, 100], [300, 100]], widthM: 3, bridge: false, funicular: true },
+      { kind: 'rail', pts: [[-300, -100], [300, -100]], widthM: 3, bridge: false },
+    ], 750);
+    (w as unknown as { roads: RoadNet }).roads = roads;
+    const up = roads.lines.filter((l) => l.funicular);
+    expect(up).toHaveLength(3);
+    expect(new Set(up.map((l) => l.piece)).size).toBe(1);
+    expect(roads.lines[3].funicular).toBe(false);
+    expect(roads.lines[3].piece).not.toBe(up[0].piece);
+    const spawn = (inside as unknown as { spawnTraffic: (k: string, a: number, b: number) => Car | null }).spawnTraffic.bind(inside);
+    const trains = [];
+    for (let k = 0; k < 300; k++) {
+      const c = spawn('train', 0, 400);
+      if (c) trains.push(c);
+    }
+    const on = (c: Car) => roads.lines[c.path!.line];
+    expect(trains.filter((c) => on(c).funicular)).toHaveLength(1);
+    expect(trains.filter((c) => !on(c).funicular).length).toBeGreaterThan(1);
+  });
+
   it('a tram in a street under a road on stilts, or on a bridge with the street, meets the cars as before', async () => {
     const { w, inside } = await world();
     const apart = (p: Car, q: Car) => (inside as unknown as { apart: (p: Car, q: Car) => boolean }).apart(p, q);

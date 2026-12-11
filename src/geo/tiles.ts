@@ -490,7 +490,9 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
         // a one-way street, for traffic: 1 with the way's points, -1 against them
         const ow = Number(f.properties.oneway);
         const oneway = !isRail && cls !== 'path' && (ow === 1 || ow === -1) ? (ow as 1 | -1) : undefined;
-        for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) lines.push({ kind, widthM: width, pts, bridge: brunnel === 'bridge', steps: cls === 'path' && str(f.properties.subclass) === 'steps', ...(passage ? { passage } : {}), ...(tunnel ? { tunnel } : {}), ...(oneway ? { oneway } : {}) });
+        // the Peak Tram in Hong Kong, the Montmartre funicular, Lisbon's lifts: railway track, run by one car
+        const funicular = isRail && str(f.properties.subclass) === 'funicular';
+        for (const pts of linesOf(f, toLocal)) if (pts.length >= 2) lines.push({ kind, widthM: width, pts, bridge: brunnel === 'bridge', steps: cls === 'path' && str(f.properties.subclass) === 'steps', ...(passage ? { passage } : {}), ...(tunnel ? { tunnel } : {}), ...(oneway ? { oneway } : {}), ...(funicular ? { funicular } : {}) });
       });
     }
     {

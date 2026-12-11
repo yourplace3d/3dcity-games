@@ -97,6 +97,8 @@ export interface LineFeature {
   oneway?: 1 | -1;
   /** a track the map says is run along one way (`railway:preferred_direction`): with the points (1) or against them (-1) */
   railDir?: 1 | -1;
+  /** a funicular's track: one car on it, up and down the hill (`RoadLine.funicular`) */
+  funicular?: boolean;
 }
 
 export interface FeatureSet {

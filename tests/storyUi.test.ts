@@ -41,6 +41,10 @@ class El {
   addEventListener(ev: string, f: () => void): void {
     if (ev === 'click') this.click = f;
   }
+  removed = false;
+  remove(): void {
+    this.removed = true;
+  }
   /** everything written in it */
   get text(): string {
     return [this.textContent, ...this.children.map((c) => c.text)].filter(Boolean).join(' ');
@@ -494,6 +498,148 @@ describe('the mission followed', () => {
     t.dispute = null;
     inner.followTick(2);
     expect(ui.followed).toBe(false);
+  });
+});
+
+describe('"Continue the story", as a visit begins with a run of three or the Christmas run', () => {
+  // the owner, 11 December 2026: "When every new load starts the three runs or the Christmas runs, especially for people
+  // who came back something like continue with story should pop up. But we need to make sure it doesn't cover
+  // additionally something on the display so maybe after the usual infos are through?"
+  function visit(story: Story, town: Partial<Town> = {}) {
+    const s = setup(story, town);
+    const leaveRun = vi.fn();
+    let saying = true;
+    Object.assign(s.host, { leaveRun, saying: () => saying });
+    s.game.run.over = false;
+    // a visit begins: the place's name across the screen, the way to the car, the rent's line
+    s.ui.arrived();
+    const play = (seconds: number) => {
+      for (let k = 0; k < Math.round(seconds * 10); k++) {
+        (s.inner as unknown as { playedS: number }).playedS += 0.1;
+        s.inner.goOnTick();
+      }
+    };
+    const lines = () => s.host.show.mock.calls.map((c) => c[0] as El).filter((e) => e.classes.has('story-go'));
+    return { ...s, leaveRun, hush: () => (saying = false), say: () => (saying = true), play, lines };
+  }
+
+  it('comes once the lines of the first seconds are through, and its button puts the run down for the chapter', () => {
+    const v = visit(at(8), { here: [flat] });
+    v.play(14);
+    expect(v.lines()).toHaveLength(0);
+    v.hush();
+    v.play(1);
+    expect(v.lines()).toHaveLength(0);
+    v.play(1);
+    const [line] = v.lines();
+    expect(line.text).toContain('Chapter 8 of');
+    const [go, no] = line.all('button');
+    expect(go.textContent).toBe('Continue the story');
+    expect(no.textContent).toBe('Not now');
+    go.click();
+    expect(line.removed).toBe(true);
+    expect(v.leaveRun).toHaveBeenCalledOnce();
+    expect(v.homes.showWay).toHaveBeenCalled();
+    // once a visit; the next visit asks again
+    v.play(30);
+    expect(v.lines()).toHaveLength(1);
+    v.ui.arrived();
+    v.play(12);
+    expect(v.lines()).toHaveLength(2);
+  });
+
+  it('not before the first seconds of a visit, however quiet they are', () => {
+    const v = visit(at(8), { here: [flat] });
+    v.hush();
+    v.play(9);
+    expect(v.lines()).toHaveLength(0);
+    v.play(2);
+    expect(v.lines()).toHaveLength(1);
+  });
+
+  it('waits while something else is said, and starts its quiet over', () => {
+    const v = visit(at(8), { here: [flat] });
+    v.hush();
+    v.play(9.5);
+    // a line comes at 9.5 s: no prompt over it, nor right after it
+    v.say();
+    v.play(3);
+    v.hush();
+    v.play(1);
+    expect(v.lines()).toHaveLength(0);
+    v.play(1);
+    expect(v.lines()).toHaveLength(1);
+  });
+
+  it('waits while it would lie over a box of the game (on a phone, the panel of a building for sale), and looks again each second', () => {
+    const v = visit(at(8), { here: [flat] });
+    let room = false;
+    const fits = vi.fn(() => room);
+    Object.assign(v.host, { fits });
+    v.hush();
+    v.play(30);
+    expect(v.lines()).toHaveLength(0);
+    // about once a second, not every frame
+    expect(fits.mock.calls.length).toBeGreaterThan(15);
+    expect(fits.mock.calls.length).toBeLessThan(25);
+    room = true;
+    v.play(1.1);
+    expect(v.lines()).toHaveLength(1);
+  });
+
+  it('never offers to drop a load on board: between two deliveries, then; and a package taken while it shows takes it away', () => {
+    const v = visit(at(8), { here: [flat] });
+    v.hush();
+    (v.game as { job: unknown }).job = {};
+    v.play(30);
+    expect(v.lines()).toHaveLength(0);
+    v.game.job = null;
+    v.play(0.2);
+    const [line] = v.lines();
+    expect(line).toBeDefined();
+    (v.game as { job: unknown }).job = {};
+    v.play(0.1);
+    expect(line.removed).toBe(true);
+    expect(v.leaveRun).not.toHaveBeenCalled();
+  });
+
+  it('from another town, its button goes to the home town; "Not now" keeps the run', () => {
+    const v = visit(at(8), { here: [], inTown: false });
+    v.hush();
+    v.play(12);
+    const [line] = v.lines();
+    expect(line.text).toContain('This chapter happens in Nuremberg.');
+    const [go] = line.all('button');
+    expect(go.textContent).toBe('Go to Nuremberg');
+    go.click();
+    expect(v.host.goHome).toHaveBeenCalledWith(flat);
+    const w = visit(at(8), { here: [flat] });
+    w.hush();
+    w.play(12);
+    w.lines()[0].all('button')[1].click();
+    expect(w.lines()[0].removed).toBe(true);
+    expect(w.leaveRun).not.toHaveBeenCalled();
+  });
+
+  it("not with the run over, in the first visit's chapters, before a chapter opens, nor on a friend's link", () => {
+    const over = visit(at(8), { here: [flat] });
+    over.game.run.over = true;
+    over.hush();
+    over.play(20);
+    expect(over.lines()).toHaveLength(0);
+    const first = visit(at(3), { here: [flat] });
+    first.hush();
+    first.play(20);
+    expect(first.lines()).toHaveLength(0);
+    const shut = visit(at(8, { opened: undefined }), { here: [flat] });
+    shut.hush();
+    shut.play(20);
+    expect(shut.lines()).toHaveLength(0);
+    const friend = visit(at(8), { here: [flat] });
+    Object.assign(friend.host, { quiet: () => true });
+    friend.hush();
+    friend.play(20);
+    expect(friend.lines()).toHaveLength(0);
   });
 });
 

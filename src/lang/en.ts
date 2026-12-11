@@ -883,6 +883,8 @@ export const en = {
   happensAt: (where: string, goal: string) => `This chapter happens ${where}. ${goal}`,
   goTo: (where: string) => `Go to ${where}`,
   showWay: 'Show the way',
+  /** as a visit begins with a run: go on with the open chapter instead (`StoryUi.goOnTick`) */
+  storyGoOn: 'Continue the story',
   upToDate: 'You are up to date',
   wholeStory: 'The whole story, played',
   storyBegins: 'Your story begins as you play.',

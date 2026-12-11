@@ -918,6 +918,7 @@ export const pt: Texts = {
   happensAt: (where, goal) => `Este capítulo acontece ${where}. ${goal}`,
   goTo: (where) => `Ir para ${where}`,
   showWay: 'Mostrar o caminho',
+  storyGoOn: 'Continuar a história',
   upToDate: 'Você está em dia',
   wholeStory: 'A história toda, jogada',
   storyBegins: 'Sua história começa conforme você joga.',

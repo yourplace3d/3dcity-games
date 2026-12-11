@@ -887,6 +887,7 @@ export const de: Texts = {
   happensAt: (where, goal) => `Dieses Kapitel spielt ${where}. ${goal}`,
   goTo: (where) => `Hin: ${where}`,
   showWay: 'Weg zeigen',
+  storyGoOn: 'Weiter mit der Geschichte',
   upToDate: 'Du bist auf dem neuesten Stand',
   wholeStory: 'Die ganze Geschichte, gespielt',
   storyBegins: 'Deine Geschichte beginnt beim Spielen.',

@@ -364,6 +364,26 @@ function showEl(el: HTMLElement, ms: number, tap?: () => void, nudge = true): vo
   setTimeout(() => el.remove(), ms);
 }
 
+/**
+ * Whether a line, shown now among those at the top, would lie over none of the game's boxes: a panel (the money, a
+ * building for sale, a job), the little map, the radio's bar, the coach, a button. Measured in its place, unseen.
+ */
+function linesFit(el: HTMLElement): boolean {
+  el.classList.add('toast');
+  el.style.visibility = 'hidden';
+  el.style.animation = 'none';
+  $('toasts').append(el);
+  const r = el.getBoundingClientRect();
+  el.remove();
+  el.style.visibility = '';
+  el.style.animation = '';
+  return ![...document.querySelectorAll<HTMLElement>('#hud .panel, #minimap, #radio-bar, #song-bar, #coach, #hud button, #touch button')].some((e) => {
+    if (e.hidden || !e.offsetParent || getComputedStyle(e).visibility === 'hidden') return false;
+    const b = e.getBoundingClientRect();
+    return b.width > 0 && b.height > 0 && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom;
+  });
+}
+
 function flash(text: string, ride = false): void {
   const el = $('flash');
   el.textContent = text;
@@ -547,6 +567,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         garage: (back) => garage?.handOver(back) ?? null,
         leaveRun,
         doorHolds: () => !!doorbell?.holds(),
+        // the lines and messages at the top, the place's name across the screen, a delivery's word in the middle
+        saying: () => $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
+        fits: linesFit,
       });
       (window as unknown as { story: StoryUi }).story = story;
       doorbell = new DoorbellUi({

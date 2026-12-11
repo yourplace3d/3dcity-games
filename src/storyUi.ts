@@ -96,6 +96,10 @@ export interface StoryHost {
   leaveRun?: () => void;
   /** the door has the player now (`doorbellUi.ts`: its ring just sounded, or it was tapped): the story says nothing meanwhile */
   doorHolds?: () => boolean;
+  /** something is being said over the game now: a line or a message, or the place's name as a visit begins */
+  saying?: () => boolean;
+  /** whether a line, shown now among those at the top, would lie over none of the game's boxes (a panel, the little map, a button) */
+  fits?: (el: HTMLElement) => boolean;
 }
 
 /** seconds a person's message shows, and the game's line */
@@ -123,6 +127,14 @@ const DISCORD_AFTER_S = 12;
 const DISCORD_CARD_S = 20;
 /** seconds into a visit before a person's scene is offered: after the day's chapter has had its turn */
 const SCENE_AFTER_S = 30;
+/**
+ * "Continue the story", as a visit begins with a run of three or the Christmas run (`goOnTick`): not before this
+ * many seconds of play (the place's name, the way to the car, the rent's line), and only once nothing has been
+ * said over the game for `GO_ON_QUIET_S`. It shows for `GO_ON_S`.
+ */
+const GO_ON_AFTER_S = 10;
+const GO_ON_QUIET_S = 1.5;
+const GO_ON_S = 16;
 
 
 export class StoryUi {
@@ -136,6 +148,12 @@ export class StoryUi {
   private playedS = 0;
   /** the open chapter has been said on this visit */
   private visitSaid = false;
+  /** "Continue the story" has had its turn on this visit (`goOnTick`), and its line while it shows */
+  private goOnSaid = false;
+  private goOnEl: HTMLElement | null = null;
+  /** `playedS` when something was last said over the game, for `goOnTick`; and when it may look for room again */
+  private saidAtS = 0;
+  private goOnRetryS = 0;
   /** homes the player had at the last look, to see the first one bought */
   private homesBefore = -1;
   /** the arrow to a station, set by "Show the way" */
@@ -176,6 +194,11 @@ export class StoryUi {
   arrived(): void {
     this.playedS = 0;
     this.visitSaid = false;
+    this.goOnSaid = false;
+    this.saidAtS = 0;
+    this.goOnRetryS = 0;
+    this.goOnEl?.remove();
+    this.goOnEl = null;
     this.queue = this.queue.filter((q) => !q.again);
   }
 
@@ -421,6 +444,7 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
+    if (!covered) this.goOnTick();
     // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
     // player (a ring, its paper and a little after; the way there once tapped, until they have been met), nor while
     // a home here waits for a station's package that is not this chapter's (its green rings have the arrow)
@@ -437,6 +461,83 @@ export class StoryUi {
     if (next < 0 && this.visitSaid && this.playedS >= DISCORD_AFTER_S && performance.now() - this.shownAt > LINE_S * 1000 && cardDue((n) => this.done(n), loadSeen())) this.inviteDiscord();
     // the pump's scene: a car to find, once the day's chapter has had its turn (and not as the tenants' card opens)
     if (next < 0 && !this.host.blocked() && this.visitSaid && this.playedS >= SCENE_AFTER_S && performance.now() - this.shownAt > LINE_S * 1000) this.offerFind();
+  }
+
+  /**
+   * What the open chapter's button does: the way to the town or part of town it happens in, from anywhere (the
+   * start screen too, where it was missing); or, playing where it happens, the way shown. Null when the chapter
+   * has not opened, or there is no way to show. The Story tab's button, and "Continue the story".
+   */
+  private goOn(playing: boolean): { label: string; run: () => void } | null {
+    const n = this.story.open;
+    if (n < 1 || n > BUILT || !this.story.opened) return null;
+    const to = this.elsewhere(n);
+    if (to) return { label: T.goTo(this.whereOf(to)), run: () => this.host.goHome(to) };
+    return playing && this.goalOf(n).way ? { label: T.showWay, run: () => this.showWay() } : null;
+  }
+
+  /**
+   * "Continue the story": a visit begins with a run of three, or the Christmas run, and a player who has a chapter
+   * open is asked whether to go on with it instead (the owner, 11 December 2026: "When every new load starts the
+   * three runs or the Christmas runs, especially for people who came back something like continue with story
+   * should pop up. But we need to make sure it doesn't cover additionally something on the display so maybe after
+   * the usual infos are through"). So once a visit, among the lines at the top, never over a card: after
+   * `GO_ON_AFTER_S` of play, once nothing else has been said for `GO_ON_QUIET_S`, where it lies over none of the
+   * game's boxes (`fits`), and with no package on board (its button puts the run down, which would drop the load):
+   * between two deliveries, then. Its button is the Story
+   * tab's (`goOn`); "Not now" keeps the run. The chapters of the first visit (1 to 3) have their own lines and cards.
+   */
+  private goOnTick(): void {
+    const { game } = this.host;
+    // a package taken while it shows: the run is played, and the line goes
+    if (this.goOnEl && (game.job || game.party || game.find || game.run.over)) {
+      this.goOnEl.remove();
+      this.goOnEl = null;
+    }
+    if (this.goOnSaid || game.run.over || this.host.quiet()) return;
+    if (this.host.saying?.()) this.saidAtS = this.playedS;
+    if (this.playedS < GO_ON_AFTER_S || this.playedS - this.saidAtS < GO_ON_QUIET_S || this.playedS < this.goOnRetryS) return;
+    if (game.job || game.party || game.find || this.host.doorHolds?.()) return;
+    const n = this.story.open;
+    const go = n >= 4 ? this.goOn(true) : null;
+    if (!go) {
+      this.goOnSaid = true;
+      return;
+    }
+    const to = this.elsewhere(n);
+    const el = messageEl('game', heading(n), to ? T.happensAt(this.waitsAt(to), this.goalOf(n).text) : this.goalOf(n).text);
+    el.classList.add('story-go');
+    const row = document.createElement('span');
+    row.className = 'row';
+    const close = () => {
+      el.remove();
+      if (this.goOnEl === el) this.goOnEl = null;
+    };
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'go';
+    yes.textContent = to ? go.label : T.storyGoOn;
+    yes.addEventListener('click', () => {
+      close();
+      go.run();
+    });
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'no';
+    no.textContent = T.notNow;
+    no.addEventListener('click', close);
+    row.append(yes, no);
+    el.append(row);
+    // where it would lie over a box of the game's, it waits, and looks again in a second: on a phone the lines
+    // stack down the left, over the panel of a building for sale where one stands by the player
+    if (this.host.fits && !this.host.fits(el)) {
+      this.goOnRetryS = this.playedS + 1;
+      return;
+    }
+    this.goOnSaid = true;
+    this.goOnEl = el;
+    this.shownAt = performance.now();
+    this.host.show(el, GO_ON_S * 1000);
   }
 
   /** The Discord's card (`discord.ts`): small, over the game, and it waits for nobody. */
@@ -1107,12 +1208,9 @@ export class StoryUi {
       const text = document.createElement('p');
       // where it waits, if not here: the home town, or within it the home it happens at
       const to = this.elsewhere(n);
-      const where = to ? this.whereOf(to) : '';
       text.textContent = !story.opened ? T.opensNext(n - 1) : to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
       now.append(head, title, text);
-      // the way there: to the town or part of town it happens in, from anywhere (the start screen too, where
-      // it was missing); or, playing where it happens, the way shown
-      const go = !story.opened ? null : to ? { label: T.goTo(where), run: () => this.host.goHome(to) } : playing && g.way ? { label: T.showWay, run: () => this.showWay() } : null;
+      const go = this.goOn(playing);
       if (go) {
         const b = document.createElement('button');
         b.type = 'button';

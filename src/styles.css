@@ -586,6 +586,13 @@ body.touch .msg .bell-go { font-size: 16px; padding: 10px 14px 10px 11px; }
 .msg .from { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.8; }
 .msg[data-who='game'] .from { color: var(--yellow); opacity: 1; }
 .toast.msg.tap { text-decoration: none; }
+/* "Continue the story" as a visit begins with a run (storyUi.ts, goOnTick): its buttons take taps on a touch screen too */
+.toast.story-go { pointer-events: auto; }
+.toast.story-go .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 5px; }
+.toast.story-go .go { display: inline-flex; align-items: center; padding: 7px 12px; border: 0; border-radius: 10px; background: var(--yellow); color: #1c1f24; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.toast.story-go .go:active { transform: scale(0.96); }
+.toast.story-go .no { background: none; border: 0; color: var(--dim); font: inherit; text-decoration: underline; cursor: pointer; padding: 6px 0; touch-action: manipulation; }
+body.touch .toast.story-go .go { font-size: 16px; padding: 10px 14px; }
 /* the Discord's card (discord.ts): it can be clicked on a touch screen too, and closed */
 .toast.discord { pointer-events: auto; background: #2a2e35; border-color: #5865f2; }
 .toast.discord .from { color: #9aa3ff; }

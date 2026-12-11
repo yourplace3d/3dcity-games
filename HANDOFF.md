@@ -4,6 +4,56 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## One train on the Peak Tram; "Continue the story" as a visit begins (11 December 2026, night)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's message after the rings went live: "Just been to hongkong the
+mountains stop the trains there because it s being too steep for them. When every new load starts the three runs
+or the Christmas runs, especially for people who came back something like continue with story should pop up. But
+we need to make sure it doesn't t cover additionally something on the display so dit maybe after the usual infos
+are through?" Two commits: `claude/funicular` (the trains), and `claude/story-go-on` on top of it (the story, and
+this entry). Not on `main`, not deployed when this was written: shown to the owner, who is asked.
+
+**The trains in Hong Kong.** Not the slope: no train in the game feels a hill. The only railway in the Central
+square is the Peak Tram, which the tiles call `class: rail, subclass: funicular`, and the game read it as ordinary
+railway (895 m of it in the square, rising 142 m). With up to two trains a square, both went on it; on its one
+track they met head on half way up (108 to 126 m up), braked to a stop 35 m apart, waited 2.5 s and both went
+back: three times in two minutes of play, stepped in a browser on real tiles. Now `tiles.ts` marks such track
+`funicular`, every stretch of rail and tram track knows its connected piece (`RoadLine.piece`, from `markShort`'s
+grouping), and `spawnTraffic` puts no train on a funicular whose piece has one. Traced again: one car at a time,
+stopping only at the bottom station, the end of its track. `tests/rails.test.ts` (one train on a funicular in
+three pieces, more on ordinary railway beside it; fails without the change).
+- **Not changed:** the car is still the game's 25 m blue train at train speed (the real Peak Tram is a short car
+  at about 6 m/s); a railway that goes into a hill in a tunnel ends at the tunnel's mouth, since rail tunnels are
+  not read (`tiles.ts`), so a train there runs up to the hillside and turns back. Kowloon has such lines; not
+  looked at.
+
+**"Continue the story".** As a visit begins with a run of three or the Christmas run, a player with a chapter from
+4 on open gets one line among those at the top: the chapter ("Chapter 4 of 10 · Safe money"), what it asks, a
+yellow "Continue the story" (or "Go to Nuremberg" where the chapter waits in the home town) and "Not now".
+`goOnTick` in `src/storyUi.ts`; the words `storyGoOn` (en, de "Weiter mit der Geschichte", pt "Continuar a
+história").
+- **After the usual infos:** not before 10 s of play (`GO_ON_AFTER_S`; the place's name, the way to the car, the
+  rent's "Welcome back" come in those); then only once nothing has been said over the game for 1.5 s (`saying` in
+  `main.ts`: the lines at the top, the place's name, a delivery's word); never over a card, the menu or the map
+  (`blocked`), nor while the doorbell has the player.
+- **Covers nothing:** before it shows, it is put in its place unseen and measured against every panel, button, the
+  little map and the radio's bar (`linesFit` in `main.ts`); where it would lie over one it looks again each
+  second. On a 400 px phone the lines stack down the left over the panel of a building for sale, and there it
+  waited while the player stood by one, and came once they walked off. On a 1000 × 690 touch screen (the iPad's
+  size) it sits at the top in the middle, clear of everything.
+- **Never drops a load:** its button puts the run down (as the Story tab's does), so it waits while a package is on
+  board, and goes if one is taken while it shows. At Christmas the tree is on board as soon as one is in its car,
+  so there it often comes after the tree is home, before the presents.
+- **Its button** is the Story tab's (`goOn`, now shared): the run is put down and the chapter followed with its
+  way; or the home town loaded. "Not now" keeps the run, and the story comes as before once the run is over. Once
+  a visit (each place loaded); not on a friend's link, in Where am I?, during the tour, or for chapters 1 to 3 (the
+  first visit's own lines and cards say those).
+- **Tested:** 788 unit tests, among them seven new ones in `tests/storyUi.test.ts`; `npx tsc --noEmit`; the
+  build. In a browser on real tiles (Nuremberg, a made-up returning player on chapter 4 with the Christmas run on,
+  touch screen, the clock stepped): on the iPad's size it came at 10.3 s of play, after the "Get in" line and the
+  place's name had gone, over nothing; on a phone it waited 24 s for the panel of a building for sale; a tap on its
+  button put the run down and followed the chapter. No page errors. Pictures were looked at, not kept.
+
 ## No ring under a roof (11 December 2026, night)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, from the branch `claude/rings-in-the-open`, put on `main` on the owner's "Ok

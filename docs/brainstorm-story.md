@@ -33,7 +33,7 @@ decide are at the end (section 11), each with a recommendation.
 
 ## 2. Why a story, and what is missing today
 
-- 87 % of visits end within 5 minutes, and 12 of 98 new browsers came back (play counts, 17 to 19 November;
+- Most visits end within 5 minutes, and few new browsers came back (play counts, 17 to 19 November;
   the plan for returning players, section 1). The first visit has to reach something, and the second has to
   have a reason.
 - **The game has many good pieces, each on its own card:** the tour, the run of three, "Private mission: your
@@ -1463,3 +1463,354 @@ money, "Not now", bought, the others gone from the map, parking, the fee due and
 `tools/find-test.mjs` (the ring at the garage, the offer with too little money), `tools/care-test.mjs` (the
 job at a garage of one's own). The preview check's scene (`tools/preview-scenes/garage.mjs`) takes pictures
 of the garage for sale, its offer, and the panel with the fee paid.
+
+## 24. Special cars: the session with the owner (29 November; branch `claude/special-cars`, a plan, nothing built)
+
+The session the note in section 22 asked for. (Numbered 24: section 23 is the garage's own, written on `claude/garage` the same day.) Each round is written down here: what was put to the owner,
+their words, what was read from them, what stays open. Nothing in `src/` changes before the owner says how.
+
+### Round 1: a first draft, and the owner's wish for a brainstorm
+
+**Put to the owner,** one proposal for each open point of the note:
+
+1. *How a special car is come by:* the garage's job as now, and one more car that only driving skill opens.
+2. *Which car a delivery brings:* the one not yet delivered first, chance after that.
+3. *How many, what they cost:* four (the three as built and one "hidden gem"); prices as they are; the gem
+   earned, not sold.
+4. *Local or everywhere:* the job's level and what is for sale stay the player's everywhere; kept cars local.
+5. *What a special car is for:* driving it, each with its own feel; nothing more for now.
+6. *"Perfect delivery" skill:* yes for a customer's car handed over without a dent; nothing for a car going
+   into the player's own garage.
+
+**The owner:** "Do a brainstorm on this how they should be connected to the driver skill levels and maybe
+tied to special missions". Read as: points 1 and 3 are the heart of it and want more thought before a yes or
+no; the other points are not answered yet.
+
+### Round 2: the brainstorm (ideas, nothing decided)
+
+What driving skill has to offer today (`src/game/skill.ts`): 30 levels in seven ranks (Rookie, Regular,
+Skilled, Pro, Ace, Master, Legend; a new rank at levels 6, 11, 16, 21, 26 and 30), and a count of each thing
+done: near misses, drifts, 180 spins, police escaped, perfect deliveries, challenges beaten. By the code's
+own guess, level 5 takes about an hour of play, 10 an evening or two, 20 weeks, 30 months.
+
+- **Two ways to a special car, side by side.** *Money:* the garage's job and its three cars, as built.
+  *Skill:* the hidden gems, which cannot be bought. A player sees at once which way a car came.
+- **A new rank opens a special mission.** On reaching a rank, a line appears in the garage's panel: "A
+  special job". Six ranks could carry six gems in the end; two or three to start with, the rest left empty.
+- **The mission is driven in the gem itself, and passing it wins the car.** The same thought as "driven
+  first, bought after", without the buying. Failing loses nothing; it can be tried again at any garage.
+- **Each mission asks for what its car is good at,** using only what the game already counts:
+  - *an old rally car* (light, slides easily): drift for so many seconds in all on the way across town;
+  - *a getaway car* (quick, tough): shake off the police in it and bring it to a hiding place;
+  - *a stunt car* (small, nimble): so many near misses on the way, and not a knock;
+  - *a racer* (the fastest): a way across town against a clock;
+  - later, for the top ranks: all of it in one run.
+- **Hidden, as "hidden gems" says.** The panel shows a covered car and one line of what opens it ("Driving
+  skill: Regular"), not a list. A gem might also ask for a count as a second key (say, 50 drifts for the
+  rally car), so it turns up because of how one drives.
+- **What a gem is for once won:** it makes its own move easier, so skill points come quicker in it (the
+  rally car drifts sooner, the stunt car is narrow for near misses). The cars then feed the skill that
+  opened them.
+- **Thought of and set aside:** cars found standing in the street (a kept car must not be free, section 21);
+  gems for money (there is "already too much money involved"); a mission for every level (too much at once).
+
+**This session's suggestion:** two ways (money and skill); a rank opens a special mission at the garage; the
+mission is driven in the gem and wins it; three gems to start with, at Regular (level 6), Skilled (11) and
+Pro (16): rally car, getaway car, racer. All numbers are estimates.
+
+**Open, for the owner:** whether that is the shape; which gems and how many; whether a count (50 drifts) is
+wanted as a second key; whether a gem won is the player's in every city or local like a kept car; and
+points 2, 4 and 6 of round 1.
+
+### Round 3: the owner's answers to the brainstorm
+
+Four things were asked: (1) is the shape right, a rank opens a mission and the mission wins the car; (2)
+which gems and how many; (3) a count such as 50 drifts as a second key; (4) a gem won, the player's in every
+city or local. The owner answered in three numbered lines:
+
+1. "Yes maybe if it s more we d need additional missions". **Decided:** driving skill opens a special
+   mission, driven in the gem, and passing it wins the car. More gems means more missions, one for each.
+2. "I d do more and there could be also some "gems" more unpopular with racing at the beginning like idk a
+   beetle, or a trash truck (should be reflected in the missions you do)". **Decided:** more than three
+   gems; the first ones humble, not racing cars; each mission is the work its car is made for. Read with the
+   rule of section 19 (no names of real cars): the "beetle" becomes a small round old car, in plain words.
+3. "Locally kept in the garage if not put in the garage it s also gone again (long run maybe we d hide it
+   somewhere in the game to be recaptured or for starting that very mission again but that s something for
+   later if there s demand)". Read as the answer to (4). **Decided:** a gem is local like any kept car. Won,
+   it must be driven to a garage and parked; one that is not parked is gone. Once parked it is a kept car,
+   and a kept car is never lost (section 20). **For later, if asked for:** a lost gem hidden somewhere in
+   the town, to be taken back or to start its mission again from there.
+
+**Not answered:** the count as a second key (3).
+
+**Put to the owner next,** a ladder of six, three humble and three fast, each opened by a level of driving
+skill and won by its own mission. Levels and numbers are estimates:
+
+| Opens at | The gem | Its mission | 
+|---|---|---|
+| level 3 | a small round old car: slow, narrow | through thick traffic to its owner: so many near misses, not a knock |
+| level 6, Regular | a rubbish truck: heavy, wide, slow | a round of stops along the streets, a bin at each, nothing touched |
+| level 9 | an ice-cream van: tall, tips in a fast bend | four places where people wait, gently: a hard bend or a knock spoils the ice |
+| level 11, Skilled | an old rally car: light, slides | so many seconds of drifting on the way across town |
+| level 16, Pro | a getaway car: quick, tough | shake off the police in it and bring it to a hiding place |
+| level 21, Ace | a racer: the fastest | across town against a clock |
+
+**Open, for the owner:** whether that is the ladder; whether a mission may simply be done again at the
+garage when its gem was lost before it was parked (this session's suggestion: yes, as failing loses
+nothing); whether a gem can be sold (suggestion: no, only given up like a police car, as gems are not about
+money); the count as a second key (suggestion: no, the level alone, to keep it plain); and that six gems
+and three bought cars meet three spots a city (suggestion: leave three, so one chooses). Still open from
+round 1: which car a delivery brings, whether the job's level is the same everywhere, skill points for a
+customer's car without a dent.
+
+### Round 4: the ladder, and four rules for a gem
+
+Meanwhile the session on `claude/garage` sent word of what the owner decided for the garage the same day (a
+garage is bought, $5,000, one a city; its jobs and cars for sale are for its owner only; $100 a day for each
+kept car; repair for nothing). That is that branch's section 23, to be read there before this plan leans on
+it. It is why these notes are numbered 24.
+
+Five things were put to the owner. Their answers, in their words:
+
+1. *Is that the ladder?* "Yes maybe as a teaser bring in a fast car which is destroyed easily as number 3
+   already". **Decided:** the ladder stands, and its third place is a fast car that breaks easily: a taste
+   of speed early, among the humble ones. Read as: one more car, the others move a place down, seven in all.
+2. *May a mission be done again when its gem was lost before it was parked?* "Only if the missions failed
+   otherwise it s not a gem anymore lost is lost for now". **Decided:** a failed mission can be tried again.
+   A gem that was won and then not parked is gone for good, for now.
+3. *Can a gem be sold?* "No it can t be sold". **Decided.** Read with it: a gem can be given up to free
+   its spot, for nothing, as a police car can (section 20); otherwise it would hold the spot for ever.
+4. *A count as a second key?* "Level alone". **Decided:** only the level of driving skill opens a gem.
+5. *Six gems and three bought cars on three spots a city?* "ok let s see how that works". **Decided:**
+   three spots stay, to be looked at again after play.
+
+**The ladder as it stands** (levels and numbers are estimates, to be tuned from play):
+
+| Place | Opens at | The gem | Its mission |
+|---|---|---|---|
+| 1 | level 3 | a small round old car: slow, narrow | through thick traffic to its owner: so many near misses, not a knock |
+| 2 | level 6 | a rubbish truck: heavy, wide, slow | a round of stops along the streets, a bin at each, nothing touched |
+| 3 | level 9 | a light, fast car that breaks easily (the teaser) | across town against a clock; a few knocks and it is a wreck |
+| 4 | level 12 | an ice-cream van: tall, tips in a fast bend | four places where people wait; a hard bend or a knock spoils the ice |
+| 5 | level 15 | an old rally car: light, slides | so many seconds of drifting on the way across town |
+| 6 | level 18 | a getaway car: quick, tough | shake off the police in it and bring it to a hiding place |
+| 7 | level 21 | a racer: the fastest | across town against a clock, a hard one |
+
+**Open:** whether seven (the teaser added) or six (the teaser in the ice-cream van's place) was meant; the
+three points of round 1 (which car a delivery brings, whether the job's level is the same everywhere, skill
+points for a customer's car without a dent); whether the special missions are for a garage's owner only, as
+the garage's other jobs now are; and what to build first.
+
+### Round 5: the last open points, and the word to build
+
+Six things were put to the owner. Their answers, in their words:
+
+1. *Seven gems, or six?* "Seven is also good (do we have a matching mission for the ice cream van?
+   Partydelivery?)". **Decided:** seven. **Read as a wish, not yet decided:** the ice-cream van's mission
+   is a party's: ice brought to a party, as a party's food is (the pink ring, a clock), and a hard bend or
+   a knock spoils it. To be put to the owner when that car is built.
+2. *Are the special missions for a garage's owner only?* "Yes". **Decided.**
+3. *Which car does a delivery bring?* "Dunno if i understand it right. But the delivered car is the one of
+   the task?" **Not decided:** the question was not plain. It is asked again, in plainer words.
+4. *The delivery job's level the same in every city?* "Yes". **Decided:** as it is.
+5. *Skill points for a customer's car handed over without a dent?* "Yes". **Decided.**
+6. *What to build first?* "do as you please". Read as the word to build, in this session's order: the
+   smallest piece first.
+
+### Built: the first gem and its mission (29 November; branch `claude/special-cars`, not live)
+
+`claude/garage` was merged in first (the garage is bought; section 23). Then, in `src/game/specials.ts`,
+`src/game/garage.ts`, `src/garageUi.ts`, `src/game/game.ts`, `src/game/cars.ts` and both language tables:
+
+- **A gem is a special car with three numbers more** (`GEMS`): the level of driving skill that opens it, what
+  its mission asks, and how far the ring is. Only gems that are built are in the list; the ladder above is
+  the plan.
+- **The first: a small round old car** (`round`): pale blue, 3.7 m, a cab like a dome in steps, pale
+  mudguards; slower than a car (top 21 m/s against 27). Opens at driving skill level 3.
+- **In the panel of a garage of one's own**, under "Hidden gems": below the level, "A car under a cover.
+  Driving skill level 3 opens it."; from it, what the car is and what its mission asks, and "Try it". Off
+  while the three spots are full ("Free a spot first"), as a gem won has to be parked there.
+- **Its mission** is the car delivery with three changes (`Game.startCare` with a task): 5 near misses are
+  asked for on the way (an estimate; counted by driving skill itself, in that car), nothing is paid, and at
+  the ring the car is not handed over but won. The line on the screen: "Near misses 2/5, no dent · 640 m".
+  At the ring too early: "3 more near misses first." A dent, a wreck or the car left behind ends it, and it
+  can be tried again at the garage; the car of a failed try cannot be kept, like a customer's.
+- **Won:** "Yours: a small round old car. Now bring it to your garage and park it there, or it is gone."
+  The mission is not offered again (`Garage.won`). Not parked, it is gone: nothing brings it back. Parked,
+  it is a kept car, local and never lost.
+- **Never sold:** its button is "Give it up", at the second press, for nothing; "it is gone for good".
+- **A customer's car handed over without a dent** earns "Perfect delivery" driving skill now (point 5).
+- **Put right on the way:** the button to park a special car said "Park this car here"; it names the car now.
+- **Tested:** `tests/specials.test.ts` (the gem's numbers, the level alone opens it, won once, parked, not
+  sold, given up, what is read back, both languages); `node tools/gem-test.mjs` plays it in a browser on
+  Nuremberg's tiles, the player moved and the near misses counted by hand.
+- **Not checked by play:** whether 5 near misses on 700 to 1,100 m in a slow car is the right measure. It
+  is a guess until someone drives it.
+
+**Open:** which of the three cars for sale a delivery brings (asked again); the ice-cream van's mission as a
+party's; the next gems, one at a time (the rubbish truck is next on the ladder).
+
+### Round 6: three answers, and the second gem built
+
+Three things were put to the owner. Their answers: "1. Ok 2. Yes 3. Yes".
+
+1. *The ice-cream van's mission as a party delivery* (ice to a party against a clock, the pink ring, a hard
+   bend or a knock spoils it). "Ok". **Decided,** to be built when the van's turn comes (fourth on the ladder).
+2. *The garage's delivery job: should a car not yet delivered come first?* (Asked again in plainer words:
+   the job hands out one of three cars by chance, so the convertible may come five times before the
+   limousine is seen once.) "Yes". **Decided and built:** `careCar` takes the cars already delivered; of
+   those that have come in by the job's level, one not yet delivered comes first, the one that came in
+   first where there are two; after that, chance as before.
+3. *The rubbish truck next?* "Yes". **Built,** below.
+
+**Built: the rubbish truck** (`truck` in `GEMS`; 29 November, branch `claude/special-cars`, not live):
+
+- Orange, with a pale cab, a tall grey drum and a loader at the tail; 6.9 m, where a van is 5.3; top
+  16 m/s and a pull of 4, as slow as a bus. It drives as a van and is kept as one. Opens at driving skill
+  level 6 (Regular).
+- **Its mission is a round of five stops** (`GemTask`, `what: 'stops'`): the first ring 200 to 400 m off,
+  each next one 150 to 350 m from where the truck stands (`STOP_WAY`). Stopped at a ring, that stop is
+  done ("Bin 2 of 5. On to the next ring."), and the next ring appears; after the fifth the truck is won.
+  A dent ends it, as in every gem's mission. The line on the screen: "Bins 2/5, no dent · 240 m".
+- A gem's mission is now one of two kinds, near misses or stops; the texts in both languages take the kind.
+  German speaks of "der Wagen", so one sentence fits das Auto and der Müllwagen.
+- **Not built:** bins to be seen at the stops (the ring alone marks a stop); the truck's width (it is as
+  wide as a van, as a car's width cannot be set yet).
+- **Tested:** `tests/specials.test.ts` (486 unit tests in all); `node tools/gem-test.mjs` plays both
+  missions in a browser on Nuremberg's tiles.
+- **Known of the browser tests:** traffic knocks a car stood at the garage by hand aside, and a far ring
+  moves the game on to the next part of town. `gem-test.mjs` stands the player back and waits for it;
+  `care-test.mjs` (the garage's, from `claude/garage`) does not, and fails on some runs for that reason
+  alone. To be told to the session that owns it.
+- **Not checked by play:** five stops and their distances are guesses until someone drives the round.
+
+**Open:** the third gem (the light, fast car that breaks easily), then the ice-cream van; and whether
+anything of this should go to the owner as a pull request.
+
+### `main` merged in (29 November, evening)
+
+The garage went live (pull request #48, `main` at `751708b`), with two things decided since: the car to find
+can be begun at a garage, and the garage is open during a run of three, where one of its jobs ends the run.
+`main` is merged into `claude/special-cars`; from here on this branch stands on `main`. A gem's mission ends a
+run of three like the garage's other jobs. 498 unit tests, `tsc`, the build and `tools/gem-test.mjs` pass on
+the merged state; the other browser tests were not run again here.
+
+### Round 7: "Yes and yes": the teaser built, and a pull request to try the gems in
+
+Two things were put to the owner: build the teaser next, and a pull request so the first gems can be tried
+in a preview. The owner: "Yes and yes".
+
+- **Pull request #62** (`claude/special-cars` into `main`), opened as a draft. Not to go live before the
+  owner says so.
+- **Built: the teaser, a light yellow roadster** (`roadster` in `GEMS`): open, with a low windscreen, a roll
+  bar and a black nose. Top 40 m/s, between a sports car (38) and the coupé (42), which stays the fastest
+  car there is. A knock does it two and a half times the harm it does a car, more than any other special
+  car. Opens at driving skill level 9.
+- **Its mission is against a clock** (`GemTask`, `what: 'clock'`): to a ring 900 to 1,400 m off, in 8
+  seconds and the way by road at 12 m/s, about 43 km/h on average (`gemClock`). The line on the screen:
+  "Against the clock, no dent · 1:32 · 1.1 km", red in the last ten seconds. At nought: "Too late. The car
+  goes back under its cover: try again at your garage." A dent ends it too, and this car dents easily.
+- **In German** it is "ein leichter gelber Roadster". "Roadster" is a word for a kind of car, like
+  "Cabrio", not a make.
+- **Tested:** `tests/specials.test.ts` (499 unit tests in all); `node tools/gem-test.mjs` plays all three
+  missions in a browser on Nuremberg's tiles. The test now stands the car at a ring until the game has
+  taken it, as traffic knocks it aside.
+- **Not checked by play:** the pace of 12 m/s is a guess. It may be too easy or too hard in a real town.
+
+**Open:** the ice-cream van (a party delivery, decided), then the rally car, the getaway car and the racer;
+the delivery's pay of $215, $245 and $275 where every other pay is a round ten (raised by the garage's
+session, put to the owner, not answered).
+
+### Try links for the preview (30 November)
+
+The owner: "Give me a playable link for each car". A preview of a pull request takes `?try=round`,
+`?try=truck` or `?try=roadster` in its address (`TRY`, `GarageUi.tryLink`): once the game is free, the
+garage nearest the player is theirs for nothing, where they own none in that city, and that gem's mission
+begins there at once, whatever their driving skill, also where the gem was won before. Only in a preview and
+on a developer's machine; the live game takes no such link. `node tools/try-link-test.mjs` plays all three.
+
+### The owner plays the truck in the preview (30 November)
+
+A picture from the owner's tablet, the truck at its fifth ring at 34 km/h, the line "Halt am Ring an, um es zu
+übergeben" on the screen. The owner: "We need to change the wording. What is with übergeben?" That line is the
+car delivery's ("Stop at the ring to hand it over"), and in a gem's mission nothing is handed over. **Changed:**
+a gem's mission has its own (`gemSlow`): on the truck's round "Halt am Ring an, um die Tonne zu leeren" ("Stop
+at the ring for the bin"), in the other missions "Halt am Ring an, dann gehört der Wagen dir" ("Stop at the
+ring, and the car is yours"). The German is this session's, for the owner to check.
+
+### `main` merged in again (3 December)
+
+The owner, 30 November: "Are the live yet?" No: pull request #62 is a draft, and nothing of it is live. The
+preview had also stopped at the commit before the new words for "stop at the ring": the branch had come to
+conflict with `main` (53 commits on, among them pay by level and a package's cargo), and while a pull request
+conflicts GitHub does not put up a new preview. `main` at `a1cfb3f` is merged in; the two met in
+`src/game/game.ts` alone, both kept. 540 unit tests, `tsc`, the build and `tools/gem-test.mjs` pass on the
+merged state. A customer's car is paid by level as on `main`; a gem's mission still pays nothing.
+
+### The owner plays in Paris: missions on top of each other (3 December)
+
+The owner, from the preview at `#48.87380,2.29500`: "i had now three missions interlocking each other with this
+one i thought we already merged only one mission at a time? The stolen car was over the beetle like car was over
+gasoline stop was over check your garage... start it yourself from this link and see what pops up when driving
+to the garage in paris".
+
+**Played here** as a player like the owner (story at chapter 9, $37,668, driving skill level 3), on Paris's
+tiles at that place, by a script that logs every line, card and ring: the stolen car begun at the garage 99 m
+off, brought back, the garage bought, the round car's mission begun and won.
+
+- **Found:** while a mission is on, nothing else begins, as on `main`. But a gem that was **won** was no
+  mission any more: the way back to the garage, which the gem has to make to be kept, was free play. The
+  moment the car was won, the packages came back at the stations (three rings at once, the pump's among
+  them), and the story's line for chapter 10 ("Park a car at your garage") with them. A package driven
+  through on the way home began a job, and with a job on the garage's panel does not open, so the gem could
+  not be parked.
+- **Changed:** the way home is the same mission (`Job.gem.home`, `back`). Won at the ring, the ring moves to
+  the player's garage, and the line reads "Yours: to your garage · 720 m". No package waits and nothing else
+  begins until the car stands there. **Stopped at the garage's ring, the car is parked by the game** and
+  kept: "Parked. This little round car is yours now". No button to press. On the way home a dent does not
+  count (the garage makes it whole) and the roadster's clock has stopped. A car that is wrecked or left behind
+  on the way is gone, as the owner said ("lost is lost for now"): "It did not reach your garage. This one is
+  gone."
+- **Played again after the change:** on the way home `pickups` stays 0 and only the mission's own line is on
+  the screen. After parking, the story ticks chapter 10 ("Chapter 10 of 10: done", "Trophy: The whole
+  story"), one after the other, and then the packages return.
+- **Not played here:** the owner's own saved game, which this session cannot see. If lines still pile up
+  there, "Send to Claude" in the developer console gives the state it happens in.
+
+### "Review if it works and put it on" (3 December): the review, and jobs of their own for the cars
+
+The owner: "Review if it works and put it on.play missions with them and think which missions can be built
+specially for these cars".
+
+**Reviewed, and one thing changed for it.** The change to the game's code was read again line by line against
+`main`. Found: a gem was written down as won at its ring, so a page closed or put to sleep by a phone on the
+way home would have cost the car for good, with no fault of the player's. **Changed:** a gem is written down
+as won only once it is parked, or once it is lost on the road (wrecked, sunk, left behind): the owner's "lost
+is lost" stays for a car that is lost, and a page that went away starts the mission again.
+
+**Played with them** (`node tools/gem-jobs-test.mjs`, on Nuremberg's tiles): each of the three, kept in the
+player's garage, is taken out and used for the stations' ordinary jobs, a package of each kind that waits. The
+car is stood on the rings by hand; nobody has driven them.
+
+**Jobs of their own for the cars: ideas, nothing decided.** In round 1 the owner left "what a special car is
+for once owned" at driving it. These would give each car a reason to be taken out again. One shape for all
+of them, so that it stays small: **a car taken out of the garage offers one job of its own**, in the garage's
+panel under that car, once a day; paid like a job, never above what a job pays; built from what the game has.
+
+| The car | Its own job | Made from |
+|---|---|---|
+| The small round old car | **The wedding car.** Bring a couple to a party at one of your homes: slowly, not a dent, and the guests are glad of it. | the party at a home, the car delivery's "no dent" |
+| The rubbish truck | **Bin day.** The round as paid work for the town: five stops in one quarter, a different quarter each day. | the round of stops, as built |
+| | **Rubble.** A building of yours that is being renovated has rubble to clear: one heavy load from its door to the edge of town, and the work there is done a day sooner. | the renovation's steps, a heavy load |
+| The roadster | **The time trial.** The same way across town each day, against your own best time; the time can be sent to a friend to beat. | the gem's clock, the run sent to a friend |
+| The convertible | **The Sunday drive.** A guest wants to see the town: three landmarks, one after the other, no clock, no dent. | the landmarks of the tour, a round of stops |
+| The limousine | **The chauffeur.** A guest to a party, smoothly: a hard bend or hard braking spoils it. | the party, the ice-cream van's "gently" |
+| The coupé | **The getaway.** Something for the pump's woman, fast: the police take an interest on the way, and have to be shaken off before the ring. | the chase, a rush job |
+
+For the gems still to come the job is the mission's own kind again: the ice-cream van at a party, the rally
+car's drifting, the getaway car and the police, the racer against a rival's time.
+
+**This session's suggestion:** build two first, both made almost wholly of what is there: **bin day** for the
+truck and **the time trial** for the roadster. Then the wedding car, which ties the cars to the homes.
+**Open, for the owner:** whether that is the shape (one job of its own for a car, once a day, in the
+garage's panel); which to build first; and what such a job pays.

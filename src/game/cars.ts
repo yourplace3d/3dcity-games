@@ -4,6 +4,7 @@
  */
 
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { bodiesOn, carBody, carMaterial, type TrafficLook } from './carBody';
 import type { PathState } from './roads';
 import type { World } from './world';
 
@@ -13,7 +14,7 @@ export type Driver = 'none' | 'ai' | 'cop' | 'player';
  * A look of its own: `painted`, a bus in its own paint, not the yellow of the town's buses (`game/garage.ts`);
  * the others are the special cars a garage has delivered (`game/specials.ts`), which no car in traffic looks like.
  */
-export type CarLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo';
+export type CarLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster' | TrafficLook;
 
 interface Spec {
   len: number;
@@ -33,7 +34,24 @@ export const SPECS: Record<CarKind, Spec> = {
   train: { len: 25, wid: 2.9, body: 3, top: 24, acc: 3 },
 };
 
-const PAINT = ['#c8362e', '#2f6fb5', '#e8e6df', '#2d2f33', '#e0a526', '#3f8f5a', '#8a8f96', '#7a3f8f', '#d9703a', '#5fa8b8'];
+/**
+ * The measures of traffic's other bodies (`carBody.ts`, `carRegions.ts`), where they are not their kind's: a car's
+ * length and width are what it collides as. Each drives as its kind does, with these few numbers its own.
+ */
+export const LOOK_SPECS: Partial<Record<TrafficLook, Partial<Spec>>> = {
+  hatch: { len: 3.95, wid: 1.75 },
+  estate: { len: 4.65, wid: 1.8 },
+  suv: { len: 4.6, wid: 1.9, body: 0.88, top: 30, acc: 8 },
+  pickup: { len: 5.4, wid: 1.95, body: 0.95, top: 28, acc: 7 },
+  kei: { len: 3.4, wid: 1.48, body: 0.72, top: 24, acc: 6.5 },
+  scooter: { len: 1.9, wid: 0.75, body: 0.4, top: 20, acc: 7 },
+  cab: { len: 4.55, wid: 1.9, body: 0.78 },
+  boxvan: { len: 6.2, wid: 2.1, body: 1.3, top: 22, acc: 5 },
+  ambulance: { len: 6.0, wid: 2.1, body: 1.3, top: 30, acc: 6 },
+  fire: { len: 8.2, wid: 2.45, body: 1.6, top: 20, acc: 4.5 },
+};
+
+export const PAINT = ['#c8362e', '#2f6fb5', '#e8e6df', '#2d2f33', '#e0a526', '#3f8f5a', '#8a8f96', '#7a3f8f', '#d9703a', '#5fa8b8'];
 const box = new BoxGeometry(1, 1, 1);
 const mats = new Map<string, MeshStandardMaterial>();
 function mat(colour: string, emissive = false): MeshStandardMaterial {
@@ -54,8 +72,37 @@ function part(colour: string, sx: number, sy: number, sz: number, x: number, y: 
   return m;
 }
 
-/** A car's mesh, nose along +x, to the measures of `s`. */
+/**
+ * A car's mesh, nose along +x, to the measures of `s`: its body in one piece (`carBody.ts`), and a police car's two
+ * lamps on the roof as parts of their own, to blink. `?try=boxcars` builds it of boxes, as before.
+ */
 function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
+  if (!bodiesOn()) return boxMesh(kind, colour, look, s);
+  const body = carBody(kind, look, kind === 'police' ? '#f2f2ee' : colour, s);
+  const g = new Group();
+  const m = new Mesh(body.geometry, carMaterial());
+  m.castShadow = true;
+  g.add(m);
+  const lights: Mesh[] = [];
+  if (body.bar) {
+    const [x, y, z] = body.bar;
+    const red = part('#ff2a2a', 0.3, 0.14, 0.6, x, y, -z, true);
+    const blue = part('#2a6bff', 0.3, 0.14, 0.6, x, y, z, true);
+    red.material = (red.material as MeshStandardMaterial).clone();
+    blue.material = (blue.material as MeshStandardMaterial).clone();
+    lights.push(red, blue);
+    g.add(red, blue);
+  }
+  return { group: g, lights };
+}
+
+/** How high a car's roof is (m): where a load lies on it (`christmasLoads.ts`). */
+export function carRoof(car: { kind: CarKind; spec: Spec; look: CarLook; colour: string }): number {
+  return carBody(car.kind, car.look, car.kind === 'police' ? '#f2f2ee' : car.colour, car.spec).roof;
+}
+
+/** A car of boxes, as the cars were until December 2026 (`?try=boxcars`). */
+function boxMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
   const g = new Group();
   const lights: Mesh[] = [];
   if (kind === 'bus' || kind === 'tram' || kind === 'train') {
@@ -81,6 +128,25 @@ function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { gro
     for (const z of [-1, 1]) g.add(part('#7a2f24', 0.7, 0.3, 0.6, -0.35, 0.35 + s.body + 0.1, z * 0.42));
     g.add(part('#3a2a22', 0.5, 0.16, s.wid * 0.84, -1.15, 0.35 + s.body + 0.08, 0));
     for (const x of [-1, 1]) g.add(part('#d9dde2', 0.1, 0.14, s.wid + 0.06, x * (s.len / 2 + 0.02), 0.35 + s.body * 0.3, 0));
+  } else if (look === 'round') {
+    // a small round old car: a cab like a dome, in steps, a sloping tail, and a pale mudguard over each wheel
+    g.add(part('#20242b', 1.9, 0.4, s.wid * 0.84, -0.2, 0.35 + s.body + 0.2, 0));
+    g.add(part(paint, 1.5, 0.16, s.wid * 0.76, -0.25, 0.35 + s.body + 0.48, 0));
+    g.add(part(paint, 0.9, 0.1, s.wid * 0.6, -0.3, 0.35 + s.body + 0.61, 0));
+    g.add(part(paint, 0.6, 0.22, s.wid * 0.7, -s.len / 2 + 0.5, 0.35 + s.body + 0.11, 0));
+    for (const z of [-1, 1]) for (const x of [-1, 1]) g.add(part('#efe6c8', 0.95, 0.12, 0.3, x * (s.len / 2 - 0.85), 0.35 + s.body * 0.55, z * (s.wid / 2 + 0.03)));
+  } else if (look === 'roadster') {
+    // a light open two-seater: a low windscreen, one dark seat well, a roll bar, and a black nose
+    g.add(part('#20242b', 0.1, 0.3, s.wid * 0.8, 0.35, 0.35 + s.body + 0.15, 0));
+    g.add(part('#2b2f36', 1.0, 0.08, s.wid * 0.7, -0.3, 0.35 + s.body + 0.04, 0));
+    g.add(part('#c9ced6', 0.1, 0.34, s.wid * 0.72, -0.9, 0.35 + s.body + 0.17, 0));
+    g.add(part('#17181a', 0.5, 0.03, s.wid * 0.9, s.len / 2 - 0.3, 0.35 + s.body + 0.015, 0));
+  } else if (look === 'truck') {
+    // a rubbish truck: a pale cab in front with its windscreen, a tall grey drum behind it, and the loader at the tail
+    g.add(part('#f2f2ee', 1.5, 0.5, s.wid * 0.96, s.len / 2 - 0.8, 0.35 + s.body + 0.25, 0));
+    g.add(part('#20242b', 0.1, 0.45, s.wid * 0.86, s.len / 2 - 0.04, 0.35 + s.body + 0.22, 0));
+    g.add(part('#8d949c', s.len - 2.6, 0.75, s.wid * 0.9, -0.55, 0.35 + s.body + 0.37, 0));
+    g.add(part('#5c626a', 0.7, 0.45, s.wid * 0.98, -s.len / 2 + 0.4, 0.35 + s.body + 0.22, 0));
   } else if (kind === 'van') {
     g.add(part('#20242b', 0.9, 0.5, s.wid * 0.92, s.len / 2 - 0.9, 0.35 + s.body + 0.02, 0));
   } else {
@@ -187,7 +253,8 @@ export class Car {
 
   constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number; len?: number }, readonly look: CarLook = '') {
     // a car of its own make: the looks of its kind, with its own top speed, pull and length
-    this.spec = tune ? { ...SPECS[kind], ...tune } : SPECS[kind];
+    const own = (LOOK_SPECS as Partial<Record<string, Partial<Spec>>>)[look];
+    this.spec = tune || own ? { ...SPECS[kind], ...own, ...tune } : SPECS[kind];
     const m = buildMesh(kind, colour, look, this.spec);
     this.mesh = m.group;
     this.lights = m.lights;

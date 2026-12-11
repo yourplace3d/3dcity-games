@@ -11,6 +11,78 @@ the streets, buildings, water and hills come from the same map squares as
 - **Two ways to play, chosen on the start screen** and remembered. *Compare with friends*: a run of three
   deliveries against the clock, to send to a friend to beat. *Do jobs*: the open jobs from the stations in
   town, as many as you like. The menu (☰) switches between them. A run a friend sent is always a run.
+- **Christmas** (1 to 26 December, by the player's own clock; `src/game/christmas.ts`, `src/christmasUi.ts`,
+  `src/game/christmasLoads.ts`; the owner's wish of 6 December, built 8 December, then changed on the owner's
+  word the same evening: a bigger tree, a present on the roof, and Santa's sled instead of the food; then: every
+  visit begins with it, the tree already on the car, and its end offers a Christmas wish to send). **Every visit
+  begins with a Christmas run**, for every player, new or not, whichever way of playing they chose (open jobs
+  too), until 26 December: the first place of a visit; not a city to guess, nor a friend's run, party or birthday
+  wish. **The tree is on the car the player starts beside**: getting in begins the drive home (in a car already,
+  it is on that car at once; where no car is near, it is fetched as below). A run of three is the tree, the
+  presents and Santa's missing sled, all to one home: the player's own in the part of town loaded, the nearest,
+  else a family's (a house 250 to 550 m off, named by its street, and at most 1.1 km by road from the car with
+  the tree, as far as a run's first delivery goes; where no family's home is that near by road, the nearest a
+  way leads to). The presents and the sled are fetched from a place of their kind where the map has one as far from the home as a run's
+  delivery of that number goes (the presents from a bookshop, else a shop; the sled from the post office, where
+  the letters to Santa go, else a bike shop or a hardware store; a tree fetched: from a florist or garden centre,
+  else a hardware store, within 520 m of the player, `TREE_REACH`, so that the run begins where they are), else from
+  a street there; one ring at a time, round the home. So the clock,
+  the pay and the score are a run's (the owner, 8 December: "it shouldn't work differently than the normal three
+  runs": measured on runs laid out from the same spots, about $880 a run before the time left, as a run of three;
+  a first visit has the first flat's $200 after it), and a Christmas run sent to a friend compares as any run
+  does: its link marks the legs `t`, `g` and `l`, which a page from before reads as plain deliveries. So does the
+  game out of season: a friend's Christmas run opened from 27 December on is a run of three from the same places,
+  with no tree, no sleigh and no Christmas trophy (`plainLegs`; until 9 December 2026 it was a Christmas run on any
+  day). Its first package lies where the tree's car stood, which is where the friend starts: it is on board from
+  the start, as the tree was. On the way
+  the tree lies
+  on the car's roof, tied down, then a present wrapped in red with a gold ribbon (in green on a red car), with
+  O Tannenbaum on the car radio; with the sled the car sits in Santa's sleigh, red with a gold edge, two
+  reindeer in front (the left one's nose red) trotting as fast as it goes, and Jingle Bells plays. On foot the
+  tree is on the shoulder, the present in the arms, the sled pulled behind. Brought home, the tree stands lit
+  by the door, off the street, until 6 January (kept as `3da-xmas`: the newest twelve, one to a spot; not shown
+  while a city is guessed). The tour and the first line say "The car beside you has a Christmas tree on its
+  roof", and the run's result says "Merry Christmas!" with **"Send Merry Christmas to…"**: the wish's card (as the
+  birthday wish's, `inviteUi.ts`), whom it is for, who sends it, and their address if known. The link
+  (`?xmas=Anna&from=Adam`, with `home=1` where an address was given) starts the friend beside a car with a tree
+  on its roof, a run's first delivery from that address (about 800 m by road), and their run goes home there
+  ("your home"); with no address, where the sender
+  was, to a family's. Their run ends with the same card, so the wish goes on. A wish's link opened when its run
+  cannot begin (after 26 December, or with no home there a run can be laid out to) is the game as usual under the
+  wish's greeting, which says why no tree is on a car ("Merry Christmas, Anna! Adam sent you a tree: it waited
+  until 26 December", `xmasInviteLate`), and leaves the address. `?wish=christmas` opens the card from
+  the start, as `?wish=birthday` does the birthday's. Wishes are counted as invitations (`invite`: `xmas-made`, a
+  link made with an address or without, `xmas-opened`, `xmas-done`) once the owner has pasted `docs/supabase/play_counts_xmas.sql` into the server; until
+  then the server drops the words. `?try=christmas` turns it on on any day, `?try=nochristmas` off. In a browser:
+  `node tools/christmas-test.mjs` (with `SHOTS=<folder>`, close pictures of each load from above). Live since
+  8 December 2026, 18:41 UTC (#104, "Deploy the game" run 125).
+- **Snow at Christmas** (the owner, 8 December 2026: "Maybe add some snow?"; `src/game/snow.ts`,
+  `src/scene/snowCover.ts`). While the Christmas runs are on, everywhere on Earth: in Rio, Sydney, Dubai and
+  Singapore as in Nuremberg, New York and Tokyo, with no difference made between one town's winters and
+  another's (the owner, 9 December 2026: "That's the fun of it … it's just snowing everywhere. No difference",
+  and of a clip, "ever wanted to see snowfall in Rio?"). Until the evening of that day snow lay north of 35° only
+  (`SNOW_LAT`, now −90, the South Pole); a snow line by longitude and height that left San Francisco, Lisbon,
+  Seville and Rome without was built and taken out earlier the same day. Flakes fall over the picture: drawn
+  on the screen at depths of their own between the camera and the ground, so the near ones are bigger and slide
+  past faster as the car drives, a few hundred in view; they drift on a light wind, fade out above 400 m (the look
+  from high up on arriving) and fall down the picture in a leaned-back view. Snow lies on what faces the sky: the
+  roofs (85 %, so a roof keeps a hint of its colour), a cap on the trees' crowns and on a fir's top half (only on
+  their tops, with a level edge, so a tree keeps its green and is not taken for a rock; 10 December 2026), and the
+  sports grounds, whose turf and lines just show through; fields, parks, lawns and woods are painted white
+  (`SNOW_PALETTE`), again when the snow comes or goes while a part of town is played. The streets and the ground keep their colours, so they
+  stand out as before. Not while a city is guessed (hidden since the days snow told a city lay in the north, and
+  left so, as the Christmas runs are). `?try=snow` makes it snow on any day, `?try=nosnow` never. Live from
+  8 December 2026 (#105). A clip's script on it, "Ever wanted to see it snow in Rio?":
+  `docs/handoff-video-snow-in-rio.md`.
+- **One mission at a time, one arrow** (the owner, 6 December 2026, having played it in Paris: "Only one
+  mission a time meaning only one gps a time is necessary"). On a run of three the arrow and the rings are the
+  run's alone: a home's stations, whose rings flash green after it, wait until it is over (from 1 December to
+  6 December they had rings on a run too, and taking one ended the run). A way asked for in the menu meanwhile
+  (a chapter of the story, a home in Real estate, the bank, a station from a message) puts the run down first,
+  and a line says so; a way that comes by itself waits for the run's end. While someone at your door has your
+  attention (the doorbell, below), the story and the homes announce nothing new. While a home here waits for a
+  station's package (its green rings have the arrow) that is not the open chapter's own step, the story says
+  nothing new and the open jobs' note after a run is not shown: the chapter's line comes once the package is in.
 - **A story in ten chapters** (chapters 9, A stolen car, and 10, Your own garage, added 3 December 2026: the pump's scene and the garage, as chapters; and since then each chapter opens as soon as the one before is done, on any day, so the story plays through in one sitting. Only rent, the daily home point and the scenes that come round again stay tied to days. Below, where it says "one new chapter on each new day", that is no longer so.) Before that, **a story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
   has in order: Arrival, Making rent, A roof over your head (the worn-down flat), Safe money (the bank), The
   regulars (a job at each kind of station), Housewarming (a party), The whole building, and Landlord (the
@@ -27,12 +99,12 @@ the streets, buildings, water and hills come from the same map squares as
   another part of the home town the tab says "Go to your flat on Lindenstraße" instead of showing a way.
   No message interrupts a run of three, and there is no story in Where am I? or on a friend's link. Each
   chapter finished in play is counted (`chapter`, its number), once a browser; chapters ticked for a player
-  who was further on are not. The Story tab also keeps "The story so far": each choice, and how it went.
+  who was further on are not. (The server dropped chapters 9 and 10 until `docs/supabase/play_counts_firsthome.sql`.) The Story tab also keeps "The story so far": each choice, and how it went.
   Kept as `3da-story`.
 - **Landlord, the tenants' dispute** (chapter 8, `src/game/dispute.ts`; then one of the things that happen at
-  the homes). The tenants of a home in the home town stop paying (a whole building first) and leave a note in
-  one of two moods, chosen at random: the heating is broken, or money is tight. Their rent waits at the
-  building. Stop beside it and choose: **insist on all of it** (a rush job: the part from a fire station) or
+  the homes). The tenants of a home in the home town stop paying (a whole building first) and ring at its door
+  (the doorbell, below), in one of two moods, chosen at random: the heating is broken, or money is tight. Their
+  rent waits at the building. Stop at their door, hear them out, and choose: **insist on all of it** (a rush job: the part from a fire station) or
   **accept part of it** (a supply run: what the flat needs, from a fuel station); "Not now" puts it off. The
   choice that fits the note gets a longer clock (×1.4) or a lighter load (half the slowing). In time, insisting
   brings all the rent that waited and a tip; too late, the court orders them out, and the officer and a
@@ -169,14 +241,36 @@ the streets, buildings, water and hills come from the same map squares as
   place has hardly any blocks of flats, its bigger houses hold flats. Owned buildings carry a yellow house on
   the roof and on both maps. **Real estate**, a tab of the menu (☰, or the house button beside it, whose ring
   fills with home points), lists them by town with what each pays: *Go there* starts beside one, and in the
-  town you are in, *On the map* shows it blinking on the big map and then points the arrow at it. Each
-  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 31 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500").
+  town you are in, *On the map* shows it blinking on the big map and then points the arrow at it (a run of three
+  is put down for it first). Each
+  delivery earns a home point; a flat takes 2, a house 10. The menu's **Trophies** tab lists 32 things to do, from a first car to ten homes in five towns, a police station's job, a car delivered for a garage without a dent, a package brought in a bus, and a place played far from home; one that counts something says how far along it is ("312 of 500"). A group of the seasons holds those earned only in their season, from 8 December 2026 the first, "Christmas": the Christmas run finished, Santa's sled brought home, a friend's Christmas run too while it is Christmas (the owner: "So there will be some seasonal ones").
   Now and then something happens at a home (it needs renovating, or, after the story's chapter 8, the
-  tenants stop paying); its rent waits at the building until it is solved. A station's package for a home can
+  tenants stop paying); its rent waits at the building until it is solved. A home that needs a station's
+  package has its stations' rings flash green once no run of three is on. A station's package for a home can
   be taken up to 2 km from it: the spot at its door is kept as a place on the earth, so the next part of town
   loading on the way to a station doesn't turn the package into an ordinary job. Tapping "Bank" in the money box shows the way to the nearest bank. Cash and homes come along to every place you play: a new place is not a new game.
   Each player owns their own copy of the city. What you own is kept in the browser
   (`3da-homes`) beside your cash, so online saving carries it along (`src/game/homes.ts`, `src/homesUi.ts`).
+- **The doorbell** (`src/game/doorbell.ts`, `src/doorbellUi.ts`, kept as `3da-bell`): someone rings at one of
+  your homes, and a mission that fits begins at its door. A bell pops up with a ding-dong, twice, and the
+  callers' note on their own paper with *Go there now* on it; under the bell, who rang (Friends, Tenants), not
+  how far. Never during a run of three (the owner, having played it: a ring then waits, and sounds once the
+  run's result has been seen). Otherwise whatever else is on goes on: nothing starts until you are at the
+  door. Tap the bell or the note's button (or press T) and whatever is on is put down (a package on board, a
+  car being looked for, a party), and from that moment the arrow points at the door and nowhere else, in the
+  colour of the ring they wait in (green for tenants, pink for friends); no
+  station's package is offered on the way, and nothing else is announced until you have met them. As the
+  bell rings and for 45 s of play after, the story and the homes say nothing new either; a ring left for
+  later lets them go on, and a tap still puts down whatever has begun since. Driving there without tapping
+  does the same as a tap. At the door the callers stand in a ring (green for tenants, pink for friends):
+  stopped there in the car (30 m) or on foot, their words come on their own paper while the game waits a
+  moment, then the mission's card. Who rings, for now: a dispute's tenants (they want to talk; put off with
+  "Not now", the bell is quiet until the next day, and they still wait at the door), and friends, for a
+  party, once a day from the story's chapter 6 while a party still pays its home points, a while into a visit
+  with a delivery made, at a home with nothing else open there ("We're at your door. Nobody got the food!").
+  A car won and on its way home to the garage is not put down for a doorbell. Only in the home's own town; in
+  another, the bell waits for you to come back. On a computer the bell is at the bottom right; on a touch
+  screen, above the brake pedal, clear of a thumb on it.
 - **Parties.** Stop beside a home you own (or tap *Party* beside it in Real estate) to throw one: friends
   are coming over and nobody got the food. Fetch the pizza from a restaurant, or drinks and snacks from a
   supermarket, about 800 m away by road (a pink sign; made up, with a dashed ring, where the map has none
@@ -191,13 +285,13 @@ the streets, buildings, water and hills come from the same map squares as
   we're a full house". Whoever opens the link (`?p=…`) starts at that home and fetches the same food, against
   the time in it, and can send their time back. Nothing is paid for sending, and party links are not
   counted (`src/game/party.ts`, `src/partyUi.ts`, kept as `3da-party`).
-- **Birthday invitations** (`src/game/invite.ts`, `src/inviteUi.ts`). A link such as
+- **Birthday wishes** (`src/game/invite.ts`, `src/inviteUi.ts`). Sent to the one whose birthday it is: a link such as
   `…/3da/?bday=Mia&from=Sam#53.55030,9.99350` (or `#Jungfernstieg 1, Hamburg`, looked up like a search)
-  starts at that address with a card: "Sam invites you! It's Mia's birthday… the pizza is still missing."
-  Fetch the pizza from a restaurant near it and bring it back to the door before it gets cold; while it is
+  starts at that address with a card: "Sam wishes you a happy birthday, Mia! Your guests are here, and the pizza
+  is still missing." Fetch the pizza from a restaurant near it and bring it back to your own party before it gets cold; while it is
   on, the car radio plays Happy Birthday, made by the game's own synthesizer (`Sound.song`; the tune is in the
-  public domain). Such a link is made without code: the game's address with `?invite=birthday` (or the
-  German `?einladen=geburtstag`) shows a card for the name, who invites, and the address. Nothing is paid; only how many are made, opened and finished is counted.
+  public domain). Such a link is made without code: the game's address with `?wish=birthday` (the older
+  `?invite=birthday` and `?einladen=geburtstag` too) shows a card for the name, who wishes, and the address. Nothing is paid; only how many are made, opened and finished is counted.
   The other way round, a **party invitation** (`?party=<what's planned>&from=Sam#<place>`, made with a card
   of its own at `?invite=party`): whoever opens it starts a few hundred metres off, beside a car, fetches drinks and snacks on the way
   and brings them to the party; the card at the end says what is planned. With `bring=Kartoffelsalat` (the card's "What should they
@@ -205,6 +299,25 @@ the streets, buildings, water and hills come from the same map squares as
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
   has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.
+- **One owner per home** (the owner's decision of 5 December 2026; `src/claims.ts`, server side in
+  `docs/supabase/home_claims.sql`, on the server since 5 December 2026, 19:59 UTC). Before a
+  purchase the game asks the server; a house or whole building another player owns shows a grey mark and
+  their paint, and its panel says "Sold" with no buy button. A block of flats can have several owners ("8
+  of 12 flats are owned by other players"); a whole building only when no one else has a flat in it. The
+  first-home mission's worn-down flat keeps its whole building for the player, as the story goes on to it.
+  No connection: "Can't reach the realtor", and the purchase waits. Homes from before the switch are sent
+  once: whoever bought first keeps a house or whole building, the other gets the price back. Homes are
+  never released. The owner's name shows only if they tick "Show my name on my homes" in Real estate (with
+  saving on), after a word check on the server. Buildings the map has no number for are bought as before.
+  Tried in a browser against a local Postgres with `tools/claims-test.mjs`.
+  **A building is its map number and its place** (6 December 2026, `docs/supabase/home_claims_positions.sql`):
+  the map gives one number to groups of buildings (133 around Times Square share one), and until then one
+  purchase took the whole group, grey sign and "Sold" on every building in it. Now a claim is the building at
+  its place, found as a home is (the nearest building with its number within 30 m); two claims are on the same
+  building when they have the same number and stand within 5 m. A player can hold several homes under one
+  number, and a home lost to someone who bought it first is named by its place, so no other home goes with it.
+  The grey sign of another player's home is above the building only, not on the maps (the owner's choice); the
+  maps' key explains the yellow sign of the player's own homes.
 - **Banks.** The town of your first home is your home plate. Its banks carry a symbol (made up, with a
   dashed ring, where a part of town has none); stop at one to pay in your cash. Money in the bank is safe
   from fines and pays for homes in the home plate, after the cash you carry. No interest, and rent comes in
@@ -248,11 +361,16 @@ the streets, buildings, water and hills come from the same map squares as
   (`?ref=youtube`), each with the region of the map being played (a square of one degree, about
   100 km). It also counts how it is played, per day: a visit, once a day for each browser and only once
   the page is touched, as "new" (first time) or "back", with where it came from in one word (direct,
-  youtube, search, challenge, link); a run begun, and a run of three finished; a home bought; rent
+  youtube, search, challenge, link, or wish for the address that opens the birthday-wish card,
+  `?wish=birthday`); a run begun, and a run of three finished; a home bought; rent
   collected on a return; a Where am I? round; how long a visit played, as one of four spans; each step
   of the first-time tour (1 a city loaded, 2 in a car once the camera has landed, 3 a package on board,
   4 the first delivery; once a page for each), the tour skipped with the step it was at, and the page
-  left while its first card was up; and which
+  left while its first card was up; each step of the way to a first home (`firsthome`: the card "Private
+  mission: your first home" shown for the first time, or again after a "Later"; its answer, "Show me the
+  place" or "Later"; the marked worn-down flats reached; one of them bought, or another first flat; the flat
+  repaired), once a browser but for "again" and "Later", what was counted kept in the browser (`3da-counted`)
+  and never sent (`docs/supabase/play_counts_firsthome.sql`, counted only once the server has that change); and which
   city is played, once for each city in a visit: one of the well-known cities by name, or any other
   place as its square of one degree. What a visitor types is not sent, nor is "Where I am" or a
   Where am I? round (that is where they are, or a place they were not asked to pick).
@@ -270,7 +388,11 @@ the streets, buildings, water and hills come from the same map squares as
   the right way again or stop for them, and they let it go with a warning: no fine, and what you carry stays on board (a clean run is
   gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. More heat brings more police cars. Stay out of their sight and it cools off; stop next to
   one in a chase and you're caught and fined.
-- An arrow at the edge of the screen points to the drop-off (yellow), or to the nearest package (blue).
+- **The yellow arrow** shows where to go: over the ring while it is in the picture, else at the edge of the
+  screen with the distance. In a car it points the way the road goes next, a spot 25 to 70 m along the way
+  to the goal (further the faster you go), so it turns before a corner and points back for a turnaround;
+  on foot it points straight at the goal, as one can cut across a square (`src/game/wayAhead.ts`).
+- **People in the street are solid to someone on foot:** you step round them, and they give a little way.
 - **The little map can be moved:** press it and drag it to any corner; it stays there on that device. A
   short tap still opens the big map. **The big map names the main streets** (the bigger streets and
   avenues, written along them); the street view and the little map stay without names.
@@ -297,10 +419,26 @@ the streets, buildings, water and hills come from the same map squares as
   swallowed smaller houses. Around buildings every bump narrower than about 155 m is taken down to the
   ground around it; slopes and wider hills stay. The sea is put at sea level.
 - **Stations stand apart:** of several of one kind within 250 m one is kept, and no two symbols lie within 70 m.
-- **A trial: windows and doors** on the walls, with `?try=windows` in the address (remembered until
-  `?try=nowindows`). Drawn as a pattern, not from the map. Buildings differ by size and by a number from
-  their position; sights stay bare; and the part of the world nudges the odds (glazing bars in Britain,
-  shutters and a rail below the window around the Mediterranean, and so on: `src/game/windows.ts`).
+- **Windows and doors** on the walls, for everyone (a trial with `?try=windows` until December 2026;
+  `?try=nowindows` switches them off in that browser, until `?try=windows`). Drawn as a pattern, not from
+  the map. Buildings differ by size and by a number from their place on the earth, with the bays counted
+  from the building's own middle, so a building keeps its windows when the next square loads; sights stay
+  bare; and the part of the world nudges the odds (glazing bars in Britain, shutters and a rail below the
+  window around the Mediterranean, and so on: `src/game/windows.ts`).
+- **Rooms behind the windows** ("interior mapping"): the glass is no longer a flat dark pane. Each window
+  shows a room behind it (walls, floor, ceiling, some lit, some with curtains, blinds or a sofa) that shifts with
+  the camera as a real one would, all worked out in the walls' own shader: no shapes, no pictures. Only where a
+  window is big enough on the screen to show it; further off the glass stays flat. `?try=norooms` switches them
+  off in that browser, until `?try=rooms` (`ROOMS` in `src/game/windows.ts`).
+- **Cars with shapes** (December 2026): every car is drawn from its side outline, pushed out to its width with
+  the edges cut off and the ends rounded, with a cab that leans in to the roof, side windows in black frames,
+  lamps, a grille, number plates, door lines and round wheels with rims in their arches,
+  as one mesh with one shared material (the police lamps stay apart, to blink). The measures did not change, so
+  driving and crashes are as before. `?try=boxcars` shows the cars of boxes, as they were, to compare. Traffic
+  and parked cars follow the place (`src/game/carRegions.ts`): kei cars and two-tone taxis in Japan, pickups,
+  SUVs and yellow cabs in North America, black cabs in London, cream taxis in Germany, more scooters around the
+  Mediterranean and in Asia; box vans, ambulances and fire engines among the vans everywhere. No makes or names
+  of real cars. Pictures: `docs/cars-*.jpg`, from `tools/car-shots.mjs` and `tools/car-street.mjs`.
 - **A trial: a car radio** with `?try=radio` (until `?try=noradio`): an FM button plays real stations of
   the town, found through the volunteer directory Radio Browser and heard straight from each station's
   own stream. Pressing it contacts the directory and the station; without the trial nothing does.
@@ -359,15 +497,21 @@ the streets, buildings, water and hills come from the same map squares as
 
 ## Languages
 
-English and German (since 28 November 2026). The game speaks the language picked under the start screen's
-English/Deutsch switch (kept as `3da-lang`), else the browser's, else English. Every text a player reads lives
-in `src/lang/en.ts`, with the German of each in `src/lang/de.ts`: a table of the same shape, so a text missing
-in German fails the type check. A text with numbers or names in it is a small function, so each language
-builds its own sentence. The page's own texts carry `data-t`, `data-th` or `data-ta` in `index.html`
-(`src/i18n.ts`). **A new text goes into both tables.** German needs the case of a home or a car
-in a sentence, so lines about them take a `Case` and ask `T.homeRef` or `T.car` for the words. The story's
-messages are kept as they were said: those received before a switch stay in that language. Not yet moved
-over: the add-on in 3da-full.
+English, German (since 28 November 2026) and Brazilian Portuguese (since December 2026). The game speaks the
+language picked under the start screen's English/Deutsch/Português switch (kept as `3da-lang`), else the
+browser's (any `pt-…`, Brazil's or Portugal's, gets the Brazilian table), else English. Every text a player
+reads lives in `src/lang/en.ts`, with the German of each in `src/lang/de.ts` and the Portuguese in
+`src/lang/pt.ts`: tables of the same shape, so a text missing in either fails the type check. A text with
+numbers or names in it is a small function, so each language builds its own sentence. The page's own texts
+carry `data-t`, `data-th` or `data-ta` in `index.html` (`src/i18n.ts`). **A new text goes into all three
+tables.** German needs the case of a home or a car in a sentence, so lines about them take a `Case` and ask
+`T.homeRef` or `T.car` for the words; Portuguese ignores the case but needs the gender of a thing (o
+apartamento, a casa, a van), which its table knows. The game never knows a person's gender, so the
+Portuguese is written not to need it: "Lucas te mandou uma árvore" (no "o"/"a" before a name), "Boas-vindas",
+"Valeu". Money is dollars in every language, written "$1,250", "1.250 $" and "US$ 1.250" (`money`, `num`
+and `metres` in `src/i18n.ts`). The story's messages are kept as they were said: those received before a
+switch stay in that language. Not translated: the link previews in chats (the `og:` tags in `index.html`
+are read by crawlers that run no script) and the add-on in 3da-full.
 
 ## Run it
 
@@ -421,8 +565,11 @@ back to the full one when there is room (`Game.tune`).
 https://mindmacher.com/3da/ (Hostinger, by FTP), only when run by hand from the Actions tab, so that nothing
 goes live before it has been looked at. It then puts a forwarder at the old address,
 https://yourplace3d.github.io/3dcity-games/, that sends visitors on with the place, any challenge and the
-browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` only where the new address
-has no game yet). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
+browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` where the new address
+has no game yet, or one with no home, no delivery and no save online). A player who comes back by a link to
+the new address never passes the old one, so until the end of January 2027 the start screen of a browser
+with no home says where the earlier game is, and its link fetches it through the old address
+(`src/bringOver.ts`; played in `tools/bring-test.mjs`). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
 the repository secrets `FTP_SERVER`, `FTP_USERNAME` and `FTP_PASSWORD` (an FTP account in hPanel limited to
 `public_html/3da`).
 
@@ -460,7 +607,9 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
   square (0.37 m a pixel on a computer, 0.73 m on a tablet), which the close camera stretched into soft
   edges. A step in the ground's shader cuts each blend between two colours down to about a pixel of the
   screen. `?try=softground` turns it off, to compare.
-- `src/game/cars.ts`: the car: how it looks, moves and collides.
+- `src/game/cars.ts`: the car: how it moves and collides, its measures (`SPECS`, `LOOK_SPECS`) and paint.
+  `src/game/carBody.ts`: how it looks: each car a side outline pushed out to its width, with glass, lamps and
+  round wheels, one mesh a car. `src/game/carRegions.ts`: which cars drive where (the regional table).
 - `src/game/trees.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
   measured and the parked plan for trees from satellite data: `docs/trees.md`.
 - `src/game/game.ts`: you, traffic, people, police, jobs, camera.
@@ -507,9 +656,24 @@ bridge pass the cars on it.
 - `tools/story-test.mjs`: the story played through in a browser on real map tiles: a first visit to the first flat,
   a chapter on each following day with the people's messages, a player who is further on, the story away from the
   home town, and a phone. `SHOTS=<folder>` keeps a screenshot of each step.
+- `tools/firsthome-time.mjs`: a new player's first visit timed on real map tiles, from getting into a car to the
+  first flat repaired: for each step (each package of the run of three, the card "Private mission: your first
+  home", the drive to the marked flats, buying one, a station's package and the drive back) the game seconds, the
+  metres driven and the way by road. The game drives itself and is stepped by hand with the picture off, so the
+  slow test browser does not matter; where the car makes no headway it is put on along its way, and that is
+  counted. `PLACES="Cologne;Dresden=51.0504,13.7373"`, `SHOTS=<folder>`, `OUT=<file.json>`.
 - `tools/trophies-test.mjs`: the trophies in a browser on real map tiles: a player who is further on earns what
-  fits at once, in one line; the tab lists all 30, and says how far along a counting one is; the ones earned
-  in play. `SHOTS=<folder>` keeps screenshots.
+  fits at once, in one line; the tab lists all 32, and says how far along a counting one is; the ones earned
+  in play, Christmas's too. `SHOTS=<folder>` keeps screenshots.
+- `tools/christmas-pay.mjs`: what a Christmas run pays against a plain run of three, on real map tiles, none of it
+  driven: from the same spots a plain run, a Christmas run with the tree on the car and one with the tree fetched are
+  laid out, and each leg's way by road and its pay before the time left are worked out by the game's own rule.
+  Measured 9 December 2026 over 24 spots each: Nuremberg $895, $890 and $896 a run, Berlin $885, $885 and $873.
+  `PLACES="Paris=48.8566,2.3522"`, `SPOTS=40`, `OUT=<file.json>`.
+- `tools/christmas-review-test.mjs`: what the review of Christmas and snow found (8 December 2026), in a browser on
+  real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
+  the parks white after Where am I?, Rio in the snow as everywhere (`anywhere`), a wish counted without an address,
+  the trees at homes as the next square comes in. On the code before the review each check fails.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

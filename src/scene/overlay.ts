@@ -46,6 +46,16 @@ export const PALETTE = {
 };
 
 /**
+ * At Christmas, in snow (`src/game/snow.ts`): fields, parks, lawns and woods white, a little blue as snow is in
+ * the shade, so they are not taken for the beige ground. The streets keep their colours, so that they stand out.
+ */
+export const SNOW_PALETTE: Partial<Record<keyof typeof PALETTE, string>> = {
+  farmland: '#eef1f2',
+  green: '#e8eef1',
+  forest: '#dbe4e6',
+};
+
+/**
  * 'lawn' is green that is grass itself (a lawn, a meadow), as against a park or garden around it.
  * Mappers often draw a square (Berlin's Rathausforum) over the lawns in it without cutting them out:
  * painted under the square, only the bits of lawn sticking out of it showed, as odd triangles.
@@ -74,6 +84,8 @@ const AREA_ORDER: PaintKind[] = ['town', 'shops', 'industry', 'civic', 'quarry',
  * Beaches are flat, and were always painted over woods.
  */
 const UNDER_RELIEF = new Set<PaintKind>(['town', 'shops', 'industry', 'civic', 'quarry', 'farmland', 'orchard', 'vineyard', 'heath', 'green', 'scrub', 'wetland', 'rock', 'ice']);
+/** the finer greens that go white under snow at Christmas, as parks and fields do */
+const SNOWY = new Set<PaintKind>(['heath', 'scrub', 'wetland', 'orchard', 'vineyard']);
 const LAWNS = new Set(['grass', 'meadow', 'grassland', 'flowerbed', 'village_green']);
 const WET = new Set(['wetland', 'marsh', 'swamp', 'bog', 'reedbed', 'wet_meadow', 'saltmarsh', 'tidalflat', 'mangrove', 'saltern']);
 const HEATH = new Set(['heath', 'fell', 'tundra']);
@@ -171,6 +183,8 @@ export class Overlay {
    */
   relief: { image: CanvasImageSource; spanM: number; px: number } | null = null;
   private patterns = new Map<string, CanvasPattern | null>();
+  /** snow lies: fields, parks, lawns and woods painted white (`SNOW_PALETTE`), and the finer greens with them */
+  snow = false;
 
   constructor(readonly px: number) {
     this.canvas = document.createElement('canvas');
@@ -248,6 +262,9 @@ export class Overlay {
       if (!layers[AREA_LAYER[kind]]) continue;
       const list = byKind.get(kind);
       if (!list) continue;
+      const colour = (kind === 'lawn' ? 'green' : kind) as keyof typeof PALETTE;
+      // under snow the finer greens (heath, scrub, wetland, orchards, vineyards) go white as parks do
+      const snowy = this.snow ? (SNOW_PALETTE[colour] ?? (SNOWY.has(kind) ? SNOW_PALETTE.green : undefined)) : undefined;
       ctx.beginPath();
       for (const a of list) {
         for (const p of a.polys) {
@@ -257,9 +274,9 @@ export class Overlay {
       }
       // outers are counter-clockwise and holes clockwise, so nonzero keeps holes open while
       // overlapping areas of the same kind (a park on grass) stay filled; evenodd would punch them out
-      ctx.fillStyle = PALETTE[kind === 'lawn' ? 'green' : (kind as keyof typeof PALETTE)] ?? PALETTE.ground;
+      ctx.fillStyle = snowy ?? PALETTE[colour] ?? PALETTE.ground;
       ctx.fill('nonzero');
-      if (kind === 'orchard' || kind === 'vineyard' || kind === 'wetland' || kind === 'quarry' || kind === 'rock') {
+      if (!snowy && (kind === 'orchard' || kind === 'vineyard' || kind === 'wetland' || kind === 'quarry' || kind === 'rock')) {
         const pattern = this.texture_(ctx, kind, s);
         if (pattern) {
           ctx.fillStyle = pattern;

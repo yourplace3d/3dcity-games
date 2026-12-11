@@ -10,28 +10,35 @@ import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
 import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
+import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
 import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
+import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
-import { HomesUi } from './homesUi';
+import { HomesUi, icon as homeSign } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
 import { StoryUi } from './storyUi';
+import { DoorbellUi } from './doorbellUi';
+import { ChristmasUi } from './christmasUi';
+import { JINGLE_BELLS, O_TANNENBAUM, plainLegs } from './game/christmas';
+import { snowState } from './game/snow';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
-import { keepClear } from './clearOf';
+import { keepClear, type Box } from './clearOf';
+import { inFromEdge, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
 import { levelOf, rankOf, type SkillEvent } from './game/skill';
@@ -63,6 +70,8 @@ const SAVE = 'drive-it-3d';
 
 const canvas = $<HTMLCanvasElement>('scene');
 const status = $('status');
+// a game from before the move to mindmacher.com: the start screen says how to bring it over (bringOver.ts)
+const drawBring = wireBring($('bring'), () => ({ homes: loadHomes().homes.length, delivered: load().delivered }), !!BAKED);
 // the legends on the page in the colours of the rings in the game
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
@@ -84,6 +93,47 @@ let party: PartyUi | null = null;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
+/** someone rings at one of the player's homes (`doorbellUi.ts`) */
+let doorbell: DoorbellUi | null = null;
+/** Christmas: the run of three is the tree, the presents and Santa's sled, to a home (`christmasUi.ts`) */
+let xmas: ChristmasUi | null = null;
+
+/**
+ * A run of three: the one a friend sent; else, at Christmas, the tree, the presents and Santa's sled to a home
+ * (`christmasUi.ts`); else three packages from street corners, as always.
+ */
+function startRun(sent: Course | null = null): void {
+  if (!game) return;
+  const laid = !sent && !secret ? xmas?.course() ?? null : null;
+  // a friend's Christmas run is one at Christmas only: out of season its legs are plain deliveries from the same
+  // places, as a page from before reads them. Until 9 December 2026 it was a Christmas run on any day: a tree on the
+  // car, the sleigh and the Christmas trophy in March
+  const run = sent && !xmas?.season() ? { ...sent, legs: plainLegs(sent.legs) } : sent;
+  game.newRun(run ?? laid?.course ?? null, laid ? { where: laid.where } : null);
+}
+
+/** What a new run is, said as it begins. */
+function runToast(): string {
+  return game?.xmas?.where ? T.xmasRunToast(game.xmas.where, !!game.xmas.onCar) : T.newRunToast(RUN_JOBS);
+}
+
+/** the visit has begun with its Christmas run (only the first place of a visit does) */
+let xmasStarted = false;
+/** the run a Christmas wish from a link began, until it ends: counted when it is finished */
+let wishRun: Game['run'] | null = null;
+/**
+ * the Christmas wish of the link could not begin its run, for as long as its place is played: opened out of season
+ * ('over'), or at Christmas where no run can be laid out to a home ('nowhere'). Its greeting is shown all the same
+ */
+let wishLate: 'over' | 'nowhere' | null = null;
+
+/** The Christmas run from here, if it can be laid out (`christmasUi.ts`): true when it began. `home`: a wish's address. */
+function startXmas(o: { home?: LngLat } = {}): boolean {
+  const laid = game && !secret ? (xmas?.course(o) ?? null) : null;
+  if (!game || !laid) return false;
+  game.newRun(laid.course, { where: laid.where });
+  return true;
+}
 /** a run of three has just ended and its result is about to show: cards and messages wait for it */
 let resultDue = false;
 /** a friend's party from the link the page was opened with, until it starts */
@@ -221,6 +271,9 @@ function showMap(open: boolean): void {
   if (open) {
     $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
+    // it opens on the whole square; the streets around it come for zooming out
+    bigmap.resetView();
+    if (game?.world) bigmap.loadAround(game.world);
   }
 }
 
@@ -355,7 +408,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   }
   if (linkInvite) linkInvite.at = at;
   inviteShown = linkInvite?.inv ?? null;
+  wishLate = null;
   if (!dropping) endGuess();
+  // a city to guess is painted with no snow on its ground (`snow.ts`); one played after a round left unguessed is
+  // not (set before the round was ended, it painted Nuremberg green after an unguessed Berlin)
+  snowState.hidden = !!secret;
   playingAt(at);
   status.className = 'status';
   status.textContent = '';
@@ -375,12 +432,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
       game.onSave = () => save();
       // a station's job: a card, and the player takes it or not
-      game.onOffer = (kind, special, answer, pay, endsRun) => {
+      game.onOffer = (kind, special, answer, pay) => {
         const job = JOB_CARDS[kind as keyof typeof JOB_CARDS];
         if (!job) return answer(true);
         missionCard(
           job.title,
-          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}${endsRun ? ` ${T.missionEndsRun}` : ''}`,
+          `${special ? `${special}. ${job.rule}` : job.text}${pay ? ` ${T.offerPays(fmtMoney(pay))}` : ''} ${T.jobOnly}`,
           T.takeJob,
           T.notNow,
           answer,
@@ -442,6 +499,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           officer: () => story?.officer() ?? '',
           names: () => story?.peopleNames() ?? [],
         },
+        // a dispute's tenants ring at the door; with another ring waiting, they ring once it is over
+        doorbell: { tenants: (h) => void doorbell?.ring('tenants', h), holds: () => !!doorbell?.holds() },
+        leaveRun,
       });
       (window as unknown as { homes: HomesUi }).homes = homes;
       // garages: not while a city is being guessed (their symbols would be on the map all the same, as the
@@ -464,6 +524,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
         // garages are for sale once the pump's car has been brought back
         met: () => !!story?.played(),
+        // hidden gems open by the level of driving skill, as the player reads it
+        skillLevel: () => levelOf(game!.skill.save.total).level + 1,
         home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
@@ -483,8 +545,30 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         stored: () => changed(),
         card: missionCard,
         garage: (back) => garage?.handOver(back) ?? null,
+        leaveRun,
+        doorHolds: () => !!doorbell?.holds(),
       });
       (window as unknown as { story: StoryUi }).story = story;
+      doorbell = new DoorbellUi({
+        game,
+        homes: () => homes,
+        party: () => party,
+        story: () => story,
+        toast,
+        show: (el, ms) => showEl(el, ms, undefined, false),
+        cover,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
+        quiet: () => storyQuiet() || step >= 0,
+        runOver,
+        save: () => save(),
+        // the note on the open jobs after a run speaks of another mission than the bell's
+        asideOff: () => openJobs(false),
+      });
+      (window as unknown as { doorbell: DoorbellUi }).doorbell = doorbell;
+      // Christmas: the run's tree, presents and sled to a home, and the trees standing lit at homes until 6 January
+      xmas = new ChristmasUi({ game, homes: () => homes, save: () => save(), tries: new URLSearchParams(location.search).get('try')?.split(',') ?? [] });
+      (window as unknown as { xmas: ChristmasUi }).xmas = xmas;
       // a car to look for: the note on the open jobs goes, as there are none meanwhile
       {
         const g = game;
@@ -565,9 +649,33 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     if (!dropping) trophies.visit(at.lat, at.lon);
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found
     if (!BAKED && !dropping && !here) countCity(at);
+    // Christmas: the first place of a visit begins with the Christmas run, the tree on the car beside the player,
+    // whatever way of playing was chosen (the owner, 8 December: "Each player who starts the game again starts
+    // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
+    // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
+    const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
+    const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    if (wish && !xmasNow) {
+      // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
+      // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
+      // said a tree was on the car beside them, kept the story quiet all visit and stayed in the address for a reload
+      linkInvite = null;
+      wishLate = xmas?.season() ? 'nowhere' : 'over';
+    }
+    if (xmasNow) {
+      xmasStarted = true;
+      // a wish is played once: a reload is the game as usual
+      if (wish) {
+        linkInvite = null;
+        partyClosed();
+        // counted, as an invitation's: a wish opened, then its run finished (`runEnded`); nothing about who or where
+        wishRun = game.run;
+        if (!BAKED) countPlay('invite', 'xmas-opened');
+      }
+    }
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
-    if (linkParty || linkInvite) game.openPlay();
-    else if (sent || mode === 'run') game.newRun(sent?.course ?? null);
+    else if (linkParty || linkInvite) game.openPlay();
+    else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
     const known = name ?? nearCity(at);
@@ -625,12 +733,20 @@ function arrive(): void {
     : partyShown
     ? arriveLine(partyShown)
     : inviteShown
-    ? inviteShown.kind === 'party' ? T.partyInviteArrive(inviteShown.from) : T.inviteArrive(inviteShown.name)
+    ? inviteShown.kind === 'party'
+      ? T.partyInviteArrive(inviteShown.from)
+      : inviteShown.kind === 'xmas'
+        ? wishLate
+          ? T.xmasInviteLate(inviteShown.name, inviteShown.from, wishLate === 'over')
+          : T.xmasInviteArrive(inviteShown.name, inviteShown.from)
+        : T.inviteArrive(inviteShown.name)
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
       ? T.openJobsArrive
-      : T.runArrive(RUN_JOBS);
+      : game?.xmas?.where
+        ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
+        : T.runArrive(RUN_JOBS);
   const el = $('arrive');
   el.classList.toggle('sent', !!rival || !!partyShown || !!inviteShown || (!!secret && !!guessRival));
   el.hidden = true;
@@ -651,6 +767,8 @@ function withoutChallenge(): string {
   q.delete('party');
   q.delete('bring');
   q.delete('from');
+  q.delete('xmas');
+  q.delete('home');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   return location.pathname + (text ? `?${text}` : '');
 }
@@ -669,7 +787,7 @@ function begin(): void {
     return;
   }
   // a birthday invitation from the link: its card, then the pizza run, at the address it is for
-  if (linkInvite?.at && party) {
+  if (linkInvite?.at && party && linkInvite.inv.kind !== 'xmas') {
     const { inv, at } = linkInvite;
     linkInvite = null;
     if (party.startInvite(inv, at)) {
@@ -688,7 +806,9 @@ function begin(): void {
     setTimeout(() => playing && game?.run.over && openJobs(true), 3600);
     return;
   }
-  if (coached()) toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info');
+  // at Christmas the car beside them has the tree on its roof: that one
+  const touch = document.body.classList.contains('touch');
+  if (coached()) toast(game?.xmas?.onCar && !game.job ? (touch ? T.xmasGetInTouch : T.xmasGetInKeys) : touch ? T.walkTouch : T.walkKeys, 'info');
   else if (step < 0) step = 0;
 }
 
@@ -724,7 +844,7 @@ let missionAnswer: ((yes: boolean) => void) | null = null;
 function missionCard(title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker: string = T.missionKicker, later = ''): void {
   welcoming = true;
   $('mission-kicker').textContent = kicker;
-  $('mission').dataset.kind = kicker === T.party || kicker === T.invitation ? 'party' : '';
+  $('mission').dataset.kind = kicker === T.party || kicker === T.invitation || kicker === T.birthdayWish ? 'party' : '';
   controls.enabled = false;
   // the game waits while the card is read: a package's clock too
   if (game) game.held = true;
@@ -761,6 +881,17 @@ function cover(on: boolean): void {
 }
 /** a new player came by a party's link: how to take a car is said as the party starts */
 let carHint = false;
+/**
+ * A way was asked for in the menu while a run of three is on (the Story tab, a home in the list, the bank): the run
+ * is put down for it, as the doorbell's tap puts it down. One mission at a time (the owner, 6 December 2026: "Only
+ * one mission a time meaning only one gps a time is necessary"): on a run, the arrow is the run's.
+ */
+function leaveRun(): void {
+  if (!game || game.run.over) return;
+  game.openPlay();
+  runOver();
+  toast(T.runLeft, 'info', 5000);
+}
 /** A party has started: a run a friend sent is over, and leaves the address, so a reload does not bring it back. */
 function runOver(): void {
   rival = null;
@@ -780,12 +911,12 @@ function inviteToRuns(): void {
   inviteShown = null;
   setMode('run');
   openJobs(false);
-  game.newRun();
-  toast(T.newRunToast(RUN_JOBS), 'info');
+  startRun();
+  toast(runToast(), 'info');
 }
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {
-  if (!BAKED && ['p', 'bday', 'party'].some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', withoutChallenge() + location.hash);
+  if (!BAKED && ['p', 'bday', 'party', 'xmas'].some((k) => new URLSearchParams(location.search).has(k))) history.replaceState(null, '', withoutChallenge() + location.hash);
 }
 function closeWelcome(): void {
   $('firsthome').hidden = true;
@@ -1116,7 +1247,18 @@ function tour(h: Hud, dt: number): void {
   const onFoot = h.carHp === null && step > 0 && !last;
   // walked off from the car at the first step, out of its reach (the Get in button is gone): how to walk back
   const away = step === 0 && h.carHp === null && h.hint !== T.hintGetIn && h.hint !== T.hintTakeCar;
-  const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? TOUR[step].touch : TOUR[step].keys;
+  // at Christmas the first thing fetched is the tree, and it goes on the roof
+  // at Christmas with the tree on the car from the start: get into that car, and it is on board at once
+  const onCar = !!game?.xmas?.onCar && !game.job && step <= 1;
+  const xmasStep = onCar
+    ? { keys: T.tourXmasGetInKeys, touch: T.tourXmasGetInTouch }
+    : game?.xmas && (step === 1 || step === 2)
+      ? step === 1
+        ? { keys: T.tourXmasDriveKeys, touch: T.tourXmasDriveTouch }
+        : { keys: T.tourXmasDeliverKeys, touch: T.tourXmasDeliverTouch }
+      : null;
+  const said = xmasStep ?? TOUR[step];
+  const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
   put('coach-text', text);
   put('coach-skip', last ? T.gotIt : T.skipTour);
 }
@@ -1217,7 +1359,13 @@ function showBoard(run: Score | null): void {
   $('result-home').hidden = true;
   const won = !!run && !!rival && beats(run, rival);
   const them = rival?.name || T.runSent;
-  $('result-title').textContent = !run ? T.scoreboard : !rival ? T.runComplete : won ? T.runBeat(rival.name) : T.runBehind(them);
+  // a Christmas run's end: Merry Christmas
+  const xmasRun = !!run && !!freshCourse?.legs.some((l) => l.gift);
+  $('result-title').textContent = !run ? T.scoreboard : !rival ? (xmasRun ? T.xmasComplete : T.runComplete) : won ? T.runBeat(rival.name) : T.runBehind(them);
+  // and a Christmas wish to send on (the owner, 8 December: "the player gets a send merry Christmas to... as an
+  // invite link"), before the run's own link
+  $('btn-xmas-wish').hidden = !xmasRun || !!BAKED;
+  $('btn-challenge').classList.toggle('primary', !xmasRun);
   $('result-run').hidden = !run;
   if (run) {
     $('result-score').textContent = fmtMoney(run.score);
@@ -1258,7 +1406,10 @@ function closeBoard(): void {
   game?.comeDown();
   // from a run's result on into the open jobs: say where they are
   // (not while the story goes on: its next step leads, and the stations wait until later)
-  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary')) openJobs(true);
+  // (nor while someone waits at a door here: the doorbell rings now, and its way is the next step)
+  // (nor while a home here waits for a station's package: its green rings have the arrow, not the orange, red or blue)
+  const homeLeads = !!game?.special && game.specialHere();
+  if (fresh && document.body.dataset.screen === 'play' && !$('btn-close').classList.contains('primary') && !doorbell?.waitsHere() && !homeLeads) openJobs(true);
   $('result').hidden = true;
   fresh = null;
   setScreen(document.body.dataset.screen === 'play' ? 'play' : 'start');
@@ -1272,6 +1423,9 @@ function runEnded(score: number, seconds: number): void {
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
   if (!BAKED) countPlay('run');
+  // a Christmas wish's run, finished
+  if (wishRun && ended === wishRun && !BAKED) countPlay('invite', 'xmas-done');
+  wishRun = null;
   // beating a friend's run is driving skill too (the owner, 28 November), once for each run sent
   if (rival && beats(run, rival) && firstWin(packChallenge(rival))) game?.skillBonus('rival');
   // Save the completed run now, but let the final delivery's message be read. A new
@@ -1338,15 +1492,22 @@ $('btn-challenge').addEventListener('click', async () => {
   }
 });
 $('challenge-link').addEventListener('focus', (e) => (e.target as HTMLInputElement).select());
+// the Christmas wish's card over the result, and back to the result when it closes; without an address the friend
+// starts where the player is now
+$('btn-xmas-wish').addEventListener('click', () => {
+  $('result').hidden = true;
+  const here = game?.world ? game.world.proj.toLngLat(...game.pos()) : undefined;
+  openMaker('xmas', () => ($('result').hidden = false), { here, from: lastName() });
+});
 $('btn-newrun').addEventListener('click', () => {
   openJobs(false);
   rival = null;
   if (!BAKED) history.replaceState(null, '', withoutChallenge() + location.hash);
-  game?.newRun();
+  startRun();
   $('result').hidden = true;
   fresh = null;
   setScreen('play');
-  toast(T.newRunToast(RUN_JOBS), 'info');
+  toast(runToast(), 'info');
 });
 $('btn-close').addEventListener('click', closeBoard);
 $('btn-scores').addEventListener('click', () => showBoard(null));
@@ -1404,9 +1565,15 @@ function paint(h: Hud): void {
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
   const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
+  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(h.target.metres)) ?? null : null;
   paintSkill(h);
-  $('job').hidden = !h.job && !h.find && !storyTask;
-  if (!h.job && h.find) {
+  $('job').hidden = !h.job && !h.find && !storyTask && !bellTask;
+  if (bellTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'bell';
+    put('job', bellTask);
+  } else if (!h.job && h.find) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'find';
     put('job', T.findLine(h.find.stage, (c) => story?.soughtCar(c) ?? T.theCar(c), far(h.find.metres), !!game?.find?.garage));
@@ -1415,9 +1582,12 @@ function paint(h: Hud): void {
     $('job').dataset.kind = 'story';
     put('job', storyTask);
   } else if (h.job) {
-    $('job').classList.toggle('late', !h.job.care && h.job.left < 10);
+    $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
+    if (h.job.gem?.back) put('job', `${T.gemHomeLine} · ${fmtM(h.job.metres)}`);
+    else if (h.job.gem?.what === 'clock') put('job', `${T.gemLine('clock', 0, 0)} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
+    else if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${fmtM(h.job.metres)}`);
+    else if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
     else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
     else {
       // a package for a place says what it is ("Flour"); a station's job keeps the name of its kind
@@ -1472,23 +1642,56 @@ function paint(h: Hud): void {
     // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
     if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
     const margin = 46;
+    const clear = hudBoxes();
     if (off < 0.86) {
-      arrow.style.transform = `translate(${((ndcX + 1) / 2) * w}px, ${((1 - ndcY) / 2) * hh - 46}px)`;
-      arrow.style.setProperty('--rot', '180deg');
+      // over the ring, pointing down; below or beside it where the boxes and buttons are (`arrowClear.ts`)
+      const s = overRing(((ndcX + 1) / 2) * w, ((1 - ndcY) / 2) * hh, clear, w, hh, arrowSide);
+      arrowSide = s.side;
+      arrow.style.transform = `translate(${s.x}px, ${s.y}px)`;
+      arrow.style.setProperty('--rot', `${s.rot}deg`);
       arrow.style.setProperty('--ly', '-34px');
       put('arrow-m', '');
     } else {
-      const k = Math.min((w / 2 - margin) / Math.abs(ndcX * w / 2 || 1e-6), (hh / 2 - margin) / Math.abs(ndcY * hh / 2 || 1e-6));
-      let x = w / 2 + (ndcX * w / 2) * k;
-      const y = hh / 2 - (ndcY * hh / 2) * k;
+      arrowSide = 0;
+      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
+      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
+      let x = w / 2 + dx * k;
+      const y = hh / 2 - dy * k;
       // keep clear of the touch buttons in the bottom right corner
       if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
-      arrow.style.transform = `translate(${x}px, ${y}px)`;
-      arrow.style.setProperty('--rot', `${(Math.atan2(ndcX * w, ndcY * hh) * 180) / Math.PI}deg`);
-      arrow.style.setProperty('--ly', y > hh / 2 ? '-30px' : '20px');
+      // and of every box and button: in along its own line until clear (`arrowClear.ts`)
+      const p = inFromEdge(x, y, clear, w, hh);
+      arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
+      arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
       put('arrow-m', fmtM(h.target.metres));
     }
   }
+}
+
+/** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
+let arrowSide = 0;
+
+/**
+ * The game's boxes and buttons on the screen, for the arrow to keep clear of (`arrowClear.ts`): the panels
+ * (cash, the task, speed, the buttons, the radio's bar, a building's panel, the tour's card), the little map
+ * and the touch buttons. Looked up four times a second, as they seldom move.
+ */
+let boxes: Box[] = [];
+let boxesAt = -Infinity;
+function hudBoxes(): Box[] {
+  const now = performance.now();
+  if (now - boxesAt < 250) return boxes;
+  boxesAt = now;
+  boxes = [];
+  for (const el of document.querySelectorAll<HTMLElement>('#hud > .panel, #minimap, #touch button')) {
+    // a touch button fades out where it stands: gone, though it still has its size
+    if (el.classList.contains('off')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+  return boxes;
 }
 
 // ------------------------------------------------------------------ driving skill (game/skill.ts)
@@ -1701,6 +1904,9 @@ function frame(now: number): void {
     return;
   }
   estateButton();
+  // a lit tree at the player's home would give a city being guessed away, as the homes would; snow would tell it
+  // lies in the north
+  game.hideTrees = snowState.hidden = !!secret;
   game.tune(dt);
   game.update(dt, controls.read());
   if (secret) {
@@ -1711,10 +1917,15 @@ function frame(now: number): void {
   sound.hear(game.ears());
   // Happy Birthday on the car radio, for a birthday invitation's pizza run
   {
-    const song = !!party?.songOn() && !!game.car;
-    sound.song(song);
+    const birthday = !!party?.songOn() && !!game.car;
+    // and O Tannenbaum while a Christmas run's load is on board (`christmas.ts`); Jingle Bells in Santa's sleigh
+    const carol = !birthday && !!game.job?.gift && !!game.car;
+    const sleigh = carol && game.job?.gift === 'sled';
+    const song = birthday || carol;
+    sound.song(song, sleigh ? JINGLE_BELLS : carol ? O_TANNENBAUM : undefined);
     const bar = $('song-bar');
-    if (song && bar.hidden) bar.textContent = party!.songName();
+    const name = sleigh ? T.sleighSong : carol ? T.carolName : birthday ? party!.songName() : '';
+    if (song && bar.textContent !== name) bar.textContent = name;
     bar.hidden = !song;
     document.body.classList.toggle('song-on', song);
   }
@@ -1790,7 +2001,9 @@ if (baked) {
   });
 }
 // the map's key shows the same symbols the map does
-for (const el of document.querySelectorAll<HTMLElement>('#bigmap-key .ico, #openjobs .ico')) el.style.backgroundImage = `url(${serviceIcon(el.dataset.kind as ServiceKind, !!el.dataset.invented).toDataURL()})`;
+// the maps' key: the stations' signs, and the yellow house of the player's homes (the owner, 6 December 2026: "Are these
+// homes all owned?", of signs the key did not explain)
+for (const el of document.querySelectorAll<HTMLElement>('#bigmap-key .ico, #openjobs .ico')) el.style.backgroundImage = `url(${(el.dataset.kind === 'home' ? homeSign() : serviceIcon(el.dataset.kind as ServiceKind, !!el.dataset.invented)).toDataURL()})`;
 // ------------------------------------------------------------------ pause, and what to play
 
 type MenuTab = 'game' | 'story' | 'estate' | 'trophies';
@@ -1885,8 +2098,8 @@ $('btn-switch').addEventListener('click', () => {
     openJobs(true);
   } else {
     openJobs(false);
-    game.newRun();
-    toast(T.newRunToast(RUN_JOBS), 'info');
+    startRun();
+    toast(runToast(), 'info');
   }
 });
 $('btn-city').addEventListener('click', () => {
@@ -1930,6 +2143,8 @@ function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
   $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
+  // with a home here there is nothing to bring over any more
+  drawBring();
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */
@@ -1997,6 +2212,11 @@ function drawEstate(): void {
   const plate = towns.find((t) => t.plate)?.place ?? T.yourHomeTown;
   $('btn-bank-way').hidden = !playing || !homes?.hasBanks();
   $('homes-line').textContent = n ? T.homesLine(n, towns.length, rent ? fmtMoney(rent) : null, fmtMoney(game ? game.cash : load().cash), mine.saved ? fmtMoney(mine.saved) : null, plate) : T.noHomes;
+  // one owner per home: whether others see the player's name on their homes (only with a name, and once the server has claims)
+  const name = savedName();
+  $('estate-name').hidden = !n || !name || !claimsOn();
+  ($('estate-name-on') as HTMLInputElement).checked = showsName();
+  $('estate-name-note').textContent = T.showMyNameNote(name);
   drawHomes($('homes-list'), towns, {
     party: (h) => (playing && !secret && party?.can(h) ? T.party : null),
     throwParty: (h) => {
@@ -2010,9 +2230,10 @@ function drawEstate(): void {
       setScreen('play');
       // a task open at this home that leads elsewhere (the tenants' part from a station): that way
       if (story?.homeTask(h)) return;
-      // the big map, with the home blinking; the arrow points the way once it is closed
+      // the big map, with the home blinking; the arrow points the way once it is closed, a run put down for it
       const at = homes?.spotOf(h);
       if (!homes?.showWay(h) || !at) return;
+      leaveRun();
       bigmap.spot = at;
       showMap(true);
     },
@@ -2036,7 +2257,8 @@ $('btn-estate').addEventListener('click', () => {
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || !!inviteShown) && !!game?.party);
+  // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
@@ -2071,6 +2293,17 @@ $('saved').addEventListener('keydown', (e) => {
   if (!e.repeat) bankWay();
 });
 $('btn-bank-way').addEventListener('click', bankWay);
+$('estate-name-on').addEventListener('change', () => {
+  const on = ($('estate-name-on') as HTMLInputElement).checked;
+  try {
+    if (on) localStorage.setItem(SHOW_NAME, '1');
+    else localStorage.removeItem(SHOW_NAME);
+  } catch {
+    /* private window: nothing kept */
+  }
+  changed();
+  homes?.homesChanged();
+});
 $('btn-homes').addEventListener('click', () => setPause(true, owned().homes.length ? 'estate' : 'trophies'));
 
 const soundButton = (): void => {
@@ -2149,7 +2382,67 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     showMap(true);
   });
 }
-$('bigmap-canvas').addEventListener('click', () => showMap(false));
+// The big map comes closer or goes further with two fingers (or the mouse wheel) and is moved about
+// with one. A tap that moved nothing still closes it.
+{
+  const canvas = $<HTMLCanvasElement>('bigmap-canvas');
+  const fingers = new Map<number, { x: number; y: number }>();
+  let start: { x: number; y: number } | null = null;
+  let moved = false;
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const p = local(e);
+    fingers.set(e.pointerId, p);
+    if (fingers.size === 1) {
+      start = p;
+      moved = false;
+    } else moved = true;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const now = local(e);
+    if (fingers.size >= 2) {
+      const [a, b] = [...fingers.entries()].slice(0, 2).map(([id, q]) => (id === e.pointerId ? now : q));
+      const [a0, b0] = [...fingers.entries()].slice(0, 2).map(([, q]) => q);
+      const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y);
+      const d1 = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      if (d0 > 4) bigmap.zoomAt(d1 / d0, mx, my);
+      bigmap.pan(mx - (a0.x + b0.x) / 2, my - (a0.y + b0.y) / 2);
+    } else {
+      if (!moved && start && Math.hypot(now.x - start.x, now.y - start.y) < 8) return;
+      moved = true;
+      bigmap.pan(now.x - was.x, now.y - was.y);
+    }
+    fingers.set(e.pointerId, now);
+  });
+  const lift = (e: PointerEvent) => void fingers.delete(e.pointerId);
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const p = local(e);
+      bigmap.zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+    },
+    { passive: false },
+  );
+  canvas.addEventListener('click', () => {
+    // the press that moved or zoomed the map is not a tap
+    if (moved) {
+      moved = false;
+      return;
+    }
+    showMap(false);
+  });
+}
 $('btn-map-close').addEventListener('click', () => showMap(false));
 $('btn-line').addEventListener('click', toggleRoute);
 // a tap beside the card closes it too
@@ -2208,16 +2501,23 @@ if (sentRun) countOpened(sentRun.course.start);
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');
 const sentInvite = BAKED || sentRun || sentParty ? null : readInvite(new URLSearchParams(location.search));
 if (sentInvite) linkInvite = { inv: sentInvite };
-// the card that makes a birthday invitation, for whoever asks for it with `?invite=birthday` or `?invite=party` (`?einladen` too)
+// the card that makes a birthday invitation, for whoever asks for it with `?wish=birthday` (a birthday wish) or `?invite=party` (`?invite=birthday` and `?einladen` too)
 const makerKind = BAKED || sentInvite ? null : wantsMaker(new URLSearchParams(location.search));
 if (makerKind)
-  openMaker(makerKind, () => {
-    const q = new URLSearchParams(location.search);
-    q.delete('einladen');
-    q.delete('invite');
-    const text = q.toString().replace(/=(?=&|$)/g, '');
-    history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
-  });
+  openMaker(
+    makerKind,
+    () => {
+      const q = new URLSearchParams(location.search);
+      q.delete('einladen');
+      q.delete('invite');
+      q.delete('wish');
+      const text = q.toString().replace(/=(?=&|$)/g, '');
+      history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+    },
+    // a Christmas wish (`?wish=christmas`) with no address starts where the player is once the link is made: the
+    // card comes up before the place in the address has loaded (it said "Write the address first" on 8 December)
+    makerKind === 'xmas' ? { here: () => (game?.world ? game.world.proj.toLngLat(...game.pos()) : undefined), from: lastName() } : {},
+  );
 const sentGuess = BAKED || sentRun || sentParty || sentInvite ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
 if (sentGuess) countOpened(sentGuess.round.at);
 if (sentRun) void go(sentRun.course.start, sentRun.place || undefined, sentRun);

@@ -17,8 +17,9 @@ import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, load
 import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
-import { countPlay } from './linkCount';
-import { money, T } from './i18n';
+import { countFirstHome, countPlay } from './linkCount';
+import { claim, claimsIn, metresApart, mustClaim, sync as syncClaims, takenNear, type Lost, type Taken } from './claims';
+import { lang, money, T } from './i18n';
 import type { Case } from './lang/en';
 
 /**
@@ -51,8 +52,8 @@ const POINTS_NOTE_S = 9;
 
 let homeIcon: HTMLCanvasElement | null = null;
 
-/** A house on a yellow disc, for the roof of an owned building and the maps. */
-function icon(): HTMLCanvasElement {
+/** A house on a yellow disc, for the roof of an owned building, the maps and the maps' key. */
+export function icon(): HTMLCanvasElement {
   if (homeIcon) return homeIcon;
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -103,6 +104,22 @@ function forSaleIcon(): HTMLCanvasElement {
   g.textBaseline = 'middle';
   g.fillText('$', 64, 68);
   return (saleIcon = c);
+}
+
+let soldIconC: HTMLCanvasElement | null = null;
+
+/** A house on a grey disc: a home another player owns (`claims.ts`). */
+function soldIcon(): HTMLCanvasElement {
+  if (soldIconC) return soldIconC;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.drawImage(icon(), 0, 0);
+  // the yellow of the own homes' mark, greyed
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(150,156,166,0.85)';
+  g.fillRect(0, 0, 128, 128);
+  return (soldIconC = c);
 }
 
 function distanceTo(lot: Lot, x: number, y: number): number {
@@ -168,6 +185,15 @@ export interface HomesHost {
     officer: () => string;
     names: () => string[];
   };
+  /**
+   * The doorbell (`doorbellUi.ts`): a home's tenants who want to talk ring at its door, instead of a card at once,
+   * and they are met at the door (no walk inside). Without it, the card and the walk to the green ring as before.
+   * `holds`: the door has the player now (its ring just sounded, or it was tapped): nothing new begins at the homes
+   * meanwhile (one mission at a time).
+   */
+  doorbell?: { tenants: (h: Home) => void; holds?: () => boolean };
+  /** a way was asked for while a run of three is on: the run is put down for it (one mission at a time) */
+  leaveRun?: () => void;
 }
 
 export class HomesUi {
@@ -268,6 +294,24 @@ export class HomesUi {
 
   /** which building of the square being played each home is */
   private owned = new Map<Lot, Home>();
+  /** buildings of the square being played that other players own, wholly or some of their flats (`claims.ts`) */
+  private taken = new Map<Lot, Taken>();
+  private takenMarks: Array<{ remove: () => void }> = [];
+  /** the lot whose purchase is being checked with the server */
+  private claiming: Lot | null = null;
+  /** the homes were sent to the server on this visit; a send waiting (after a paint) */
+  private synced = false;
+  private syncTimer = 0;
+
+  /** Another player's claim on a lot, and whether it leaves nothing there to buy. */
+  private takenOf(lot: Lot): Taken | undefined {
+    return this.taken.get(lot);
+  }
+
+  private soldOut(lot: Lot): boolean {
+    const t = this.taken.get(lot);
+    return !!t && (t.kind !== 'flats' || t.others + (this.homeOf(lot) ? 1 : 0) >= lot.units);
+  }
 
   /** Home kept for a lot of the square being played. */
   private homeOf(lot: Lot): Home | undefined {
@@ -435,6 +479,15 @@ export class HomesUi {
     return !!this.lotOf(home);
   }
 
+  /**
+   * The player's homes in a square, with their buildings (for Christmas, `christmasUi.ts`): worked out for the
+   * square asked about, as a run can begin before this has looked at a square just loaded.
+   */
+  ownIn(world: World): Array<{ home: Home; lot: Lot }> {
+    const found = world === this.world ? this.owned : homesIn(this.homes, world.lots, (lon, lat) => world.proj.toLocal(lon, lat));
+    return [...found].map(([lot, home]) => ({ home, lot }));
+  }
+
   /** Where a home stands in the square being played, for the big map; null when it is not in it. */
   spotOf(home: Home): { x: number; y: number } | null {
     const lot = this.lotOf(home);
@@ -514,6 +567,7 @@ export class HomesUi {
       const [px, py] = game.pos();
       if (!a.here && Math.hypot(a.x - px, a.y - py) < 110) {
         a.here = true;
+        countFirstHome('arrived');
         game.guide = null;
         this.host.toast(T.fixersHere(money(this.fixerPrice(a.lots[0]))), 'info', 9000);
       }
@@ -544,7 +598,8 @@ export class HomesUi {
     // not to the street in front (which in Paris can be a block away from a house in a courtyard)
     const talking = this.talkingHome();
     const door = talking ? this.doorOf(talking) : null;
-    game.visit = door;
+    // with the doorbell, the tenants stand at the door in a ring of their own
+    game.visit = this.host.doorbell ? null : door;
     if (this.wayTo && this.wayTo === talking && door) {
       if (!game.job && !game.party) {
         // kept the same, so that the story's arrow can tell it is the home's
@@ -588,12 +643,15 @@ export class HomesUi {
     if (game.job || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = this.cheapPrice();
+    // where new players stop on the way to a first home: the card, its answer, then the steps below
+    countFirstHome('offered');
     this.card(
       T.firstHomeMission,
       T.firstHomeMissionText(money(game.cash), money(price)),
       T.showPlace,
       T.later,
       (yes) => {
+        countFirstHome(yes ? 'yes' : 'later');
         if (!yes) return;
         this.setReno({ stage: 'find', price });
         this.missionTick();
@@ -622,7 +680,7 @@ export class HomesUi {
     const world = this.world!;
     const [px, py] = game.pos();
     // within reach, and not at the square's very edge, where the next square takes over
-    const all = world.lots.filter((l) => l.kind === 'flats' && !this.owned.has(l) && Math.hypot(l.x - px, l.y - py) < 800 && Math.max(Math.abs(l.x), Math.abs(l.y)) < world.half - 120);
+    const all = world.lots.filter((l) => l.kind === 'flats' && !this.owned.has(l) && !this.taken.has(l) && Math.hypot(l.x - px, l.y - py) < 800 && Math.max(Math.abs(l.x), Math.abs(l.y)) < world.half - 120);
     // a building of 3 to 5 flats, so that repairing it is a few jobs; else the smallest there are
     const fit = all.filter((l) => l.units >= UNITS_MIN && l.units <= UNITS_MAX);
     const flats = (fit.length >= 2 ? fit : [...all].sort((a, b) => a.units - b.units).slice(0, 12)).sort((a, b) => a.price - b.price);
@@ -688,6 +746,7 @@ export class HomesUi {
     const units = r.units ?? 2;
     if (r.stage === 'flat') {
       this.setReno({ ...r, stage: 'buy' });
+      countFirstHome('repaired');
       const lot = this.renoLot();
       const rest = lot ? T.flatRepairedRest(units - 1, money(Math.max(0, lot.whole - first.paid))) : '';
       this.say(T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
@@ -721,7 +780,15 @@ export class HomesUi {
   private enter(world: World): void {
     this.world = world;
     this.marks.clear();
+    this.taken = new Map();
+    this.takenMarks = [];
+    this.claiming = null;
     this.shown = '';
+    void this.loadTaken(world);
+    if (!this.synced) {
+      this.synced = true;
+      void this.sendHomes();
+    }
     this.owned = homesIn(this.homes, world.lots, (lon, lat) => world.proj.toLocal(lon, lat));
     for (const lot of this.owned.keys()) this.marks.set(lot, world.mark(icon(), lot.x, lot.y));
     this.banks = [];
@@ -744,6 +811,79 @@ export class HomesUi {
       if ((worn && home === first) || this.renovating(home)) world.model.paintBuilding(lot.poly, WORN);
       else if (home.colour) world.model.paintBuilding(lot.poly, home.colour);
     }
+  }
+
+  /** The homes of other players in the square: their mark, their paint, and what the panel says (`claims.ts`). */
+  private async loadTaken(world: World): Promise<void> {
+    const h = world.half;
+    const a = world.proj.toLngLat(-h, -h);
+    const b = world.proj.toLngLat(h, h);
+    const claims = await takenNear(Math.min(a.lat, b.lat), Math.min(a.lon, b.lon), Math.max(a.lat, b.lat), Math.max(a.lon, b.lon));
+    if (!claims || this.world !== world) return;
+    // each claim on its own building: the map's number is shared by groups of buildings (the owner, 6 December
+    // 2026: one building bought near Times Square put a grey sign on 138)
+    this.showTaken(world, claimsIn(claims, world.lots, (lon, lat) => world.proj.toLocal(lon, lat)));
+  }
+
+  private showTaken(world: World, got: Map<Lot, Taken>): void {
+    for (const m of this.takenMarks) m.remove();
+    this.takenMarks = [];
+    this.taken = new Map();
+    for (const [lot, t] of got) {
+      this.taken.set(lot, t);
+      const mine = this.homeOf(lot);
+      // a building of the player's own keeps its own look; flats of others in it show only on the panel
+      if (mine || !this.soldOut(lot)) continue;
+      // the grey sign only above the building, not on the maps (the owner's choice, 6 December 2026): its
+      // panel says "Sold" when the player stops beside it
+      this.takenMarks.push(world.mark(soldIcon(), lot.x, lot.y, false));
+      if (t.colour) world.model.paintBuilding(lot.poly, t.colour);
+    }
+    // the first-home mission's worn-down flats: none another player has
+    if (this.area?.lots.some((l) => this.taken.has(l))) this.dropArea();
+    this.shown = '';
+  }
+
+  /**
+   * Send the homes to the server (once a visit, and after they change): homes from before one owner per
+   * home was switched on are sorted out there, and those lost to someone who bought them first come back.
+   */
+  private async sendHomes(): Promise<void> {
+    const lost = await syncClaims(this.homes.homes);
+    if (lost?.length) this.lose(lost);
+  }
+
+  /** The homes changed in a way others see (paint, the name switch): sent a moment later. */
+  homesChanged(): void {
+    clearTimeout(this.syncTimer);
+    this.syncTimer = window.setTimeout(() => void this.sendHomes(), 3000);
+  }
+
+  /** Homes another player bought first, before one owner per home: gone, and what was paid comes back. */
+  /** Homes someone else bought first, each by its number and place: only those go (never all under a number). */
+  private lose(lost: Lost[]): void {
+    const { game } = this.host;
+    const gone = this.homes.homes.filter((h) => h.id !== '' && lost.some((l) => l.id === h.id && metresApart(l.lat, l.lon, h.lat, h.lon) < 5));
+    if (!gone.length) return;
+    const first = this.homes.homes[0];
+    this.homes.homes = this.homes.homes.filter((h) => !gone.includes(h));
+    for (const h of gone) {
+      game.cash += h.paid;
+      for (const [lot, home] of this.owned) {
+        if (home !== h) continue;
+        this.owned.delete(lot);
+        this.marks.get(lot)?.remove();
+        this.marks.delete(lot);
+        this.world?.model.paintBuilding(lot.poly, null);
+      }
+      if (this.wayTo === h) this.wayTo = null;
+      this.host.toast(T.homeLost(T.homeLine(h.kind, h.street), money(h.paid)), 'info', 12000);
+    }
+    if (gone.includes(first)) this.plate = homePlate(this.homes);
+    saveHomes(this.homes);
+    this.host.save();
+    this.shown = '';
+    if (this.world) void this.loadTaken(this.world);
   }
 
   /** In the home plate, the banks' symbols: on the roof (or by the street, where one is made up) and on the maps. */
@@ -915,9 +1055,10 @@ export class HomesUi {
       toast(T.bankWayOff, 'info', 3000);
       return;
     }
-    // asked for: it goes before the way to a home, whose arrow goes too
+    // asked for: it goes before the way to a home, whose arrow goes too, and before a run of three that is on
     if (this.wayTo && this.host.game.guide && this.host.game.guide !== this.bankGuide) this.host.game.guide = null;
     this.wayTo = null;
+    this.host.leaveRun?.();
     this.bankWay = true;
     this.bankTarget = null;
     this.guideBank(true);
@@ -1138,7 +1279,8 @@ export class HomesUi {
       deliveredHere: game.delivered - Math.max(0, this.deliveredBefore),
       sinceCardS: this.playedS - this.cardAtS,
       // the first-home mission has the stations' packages while it wants one
-      busy: !!game.job || !!game.party || !!game.find || this.rentLine !== null || wantsJob(this.reno),
+      // and not on the way to a door someone rang at, nor just as someone rang at one (`doorbellUi.ts`)
+      busy: !!game.job || !!game.party || !!game.find || !!game.bell || !!this.host.doorbell?.holds?.() || this.rentLine !== null || wantsJob(this.reno),
     };
     if (!eventDue(this.events, n)) return;
     // one thing at a time in a part of town: the stations' packages go to one home, and a dispute takes only one kind
@@ -1264,6 +1406,8 @@ export class HomesUi {
    */
   private doorTick(): void {
     const { game } = this.host;
+    // with the doorbell, they are met at the door, in the car or on foot (`doorbellUi.ts`)
+    if (this.host.doorbell) return;
     const h = this.talkingHome();
     const door = h && this.doorOf(h);
     const lot = h && this.lotOf(h);
@@ -1371,7 +1515,7 @@ export class HomesUi {
   startDispute(): boolean {
     const { game } = this.host;
     if (!this.world || !this.host.card || this.host.quiet?.() || this.host.blocked?.()) return false;
-    if (game.job || game.party || game.find || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
+    if (game.job || game.party || game.find || game.bell || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
     if (this.events.open.some((e) => e.kind === 'dispute' && e.chapter) || this.playedS - this.cardAtS < 8) return false;
     // one thing at a time in a part of town: a renovation open here is done first
     if (this.events.open.some((e) => this.lotOf(this.homeOfEvent(e)))) return false;
@@ -1398,6 +1542,11 @@ export class HomesUi {
     const words = note(mood, t, h.kind);
     // the card says it: the note is kept with the messages
     this.host.people?.note('tenants', this.tenantsFrom(h, t), words, false);
+    // they ring at the door instead: what they want is said there
+    if (this.host.doorbell) {
+      this.host.doorbell.tenants(h);
+      return;
+    }
     this.card(
       T.noteTitle,
       T.noteText(words, t.names, t.what, this.nameOf(h, 'dat'), money(this.rentOf(h))),
@@ -1615,6 +1764,59 @@ export class HomesUi {
   }
 
   /** A home's building in the square being played, with its middle and outline; null when it is not in it. */
+  // ------------------------------------------------------------ for the doorbell (`doorbellUi.ts`)
+
+  /** A home of the player's by its key (`homeKey`); null when it is no longer theirs. */
+  homeByKey(key: string): Home | null {
+    return this.homes.homes.find((h) => homeKey(h) === key) ?? null;
+  }
+
+  /** The door of a home in the square being played, as a place on the earth; null when it is not in it. */
+  doorAt(h: Home): { lat: number; lon: number } | null {
+    const d = this.doorOf(h);
+    const world = this.world;
+    if (!d || !world) return null;
+    const ll = world.proj.toLngLat(d.x, d.y);
+    return { lat: ll.lat, lon: ll.lon };
+  }
+
+  /** What a home pays a day now. */
+  dayRent(h: Home): number {
+    return this.rentOf(h);
+  }
+
+  /** A home's tenants who want to talk, for the doorbell: who they are, what they say, and how many come to the door. Null when they don't. */
+  tenantsAtDoor(h: Home): { from: string; text: string; names: string; two: boolean; mood: 'broken' | 'tight' } | null {
+    const e = this.eventOf(h);
+    if (!e || e.kind !== 'dispute' || (e.stage ?? 'talk') !== 'talk') return null;
+    const t = this.tenantsAt(h);
+    const mood = e.mood ?? 'broken';
+    return { from: this.tenantsFrom(h, t), text: note(mood, t, h.kind), names: t.names, two: t.two, mood };
+  }
+
+  /** The panel beside a building is put away while the doorbell's callers speak at its door; it comes back at the next look. */
+  closePanel(): void {
+    this.panel.hidden = true;
+    this.shown = '';
+  }
+
+  /**
+   * Previews only (`?try=tenants`, `doorbellUi.ts`): the tenants of a home here begin a dispute now, as the story's
+   * chapter 8 begins one. False where something is open at that home already.
+   */
+  tryDispute(h: Home): boolean {
+    if (this.eventOf(h) || !this.lotOf(h)) return false;
+    this.beginDispute(h, false);
+    return true;
+  }
+
+  /** At their door: the tenants' card, with the choice. False when they no longer wait to talk. */
+  talkAt(h: Home): boolean {
+    if (!this.tenantsAtDoor(h)) return false;
+    this.talk(h);
+    return true;
+  }
+
   lotOfHome(home: Home): Lot | null {
     return this.lotOf(home);
   }
@@ -1689,7 +1891,57 @@ export class HomesUi {
     return this.reno?.stage === 'find' && !this.homes.homes.length && !!this.area?.lots.includes(lot);
   }
 
-  buy(lot: Lot, what: 'flat' | 'house' | 'building'): boolean {
+  /** Whether another player's claim leaves this kind of home at a lot unbuyable: all of it, or a flat of theirs in a whole building wanted. */
+  private takenFor(lot: Lot, what: 'flat' | 'house' | 'building'): boolean {
+    const t = this.takenOf(lot);
+    return !!t && (this.soldOut(lot) || what !== 'flat');
+  }
+
+  /**
+   * Buy a home at a lot. With one owner per home on (`claims.ts`) the server is asked first: the purchase
+   * then goes through a moment later, `after` is called, and this answers false at once. True: bought now.
+   */
+  buy(lot: Lot, what: 'flat' | 'house' | 'building', after?: () => void): boolean {
+    if (!this.buyable(lot, what) || this.takenFor(lot, what)) return false;
+    if (!mustClaim(lot.id)) return this.complete(lot, what);
+    if (this.claiming) return false;
+    this.claiming = lot;
+    this.shown = '';
+    this.look();
+    const world = this.world;
+    const ll = world!.proj.toLngLat(lot.x, lot.y);
+    // the first-home mission's worn-down flat comes with the rest of its building in the story: kept for the player
+    const kind = what === 'flat' && this.worn(lot) ? 'building' : what;
+    void claim(lot.id, kind, lot.units, ll.lat, ll.lon).then((got) => {
+      if (this.claiming === lot) this.claiming = null;
+      if (this.world !== world) return;
+      if (got === 'ok' || got === 'free') {
+        if (this.complete(lot, what)) after?.();
+      } else if (got === 'taken') {
+        this.taken.set(lot, { kind: lot.kind === 'house' ? 'house' : 'building', others: lot.units, colour: null, name: null, since: Date.now() });
+        if (this.area?.lots.includes(lot)) this.dropArea();
+        this.host.toast(T.justSold, 'info', 9000);
+        // what else there is to know about the square, now that it changed
+        void this.loadTaken(world!);
+      } else this.host.toast(got === 'limit' ? T.claimLimit : T.realtorOffline, 'info', 9000);
+      this.shown = '';
+      this.look();
+    });
+    return false;
+  }
+
+  /** Whether the player may buy this now, as far as the game here can tell (cash, points, what is open). */
+  private buyable(lot: Lot, what: 'flat' | 'house' | 'building'): boolean {
+    const { game } = this.host;
+    const had = this.homeOf(lot);
+    const worn = what === 'flat' && this.worn(lot);
+    const price = what === 'building' ? Math.max(0, lot.whole - (had?.paid ?? 0)) : worn ? this.fixerPrice(lot) : lot.price;
+    const pay = payFrom(price, game.cash, this.saved, this.atPlate);
+    const need = this.daySpends(lot, what) ? 0 : this.cost(lot, what);
+    return !(!pay || need > this.points || !this.open(lot, what) || (had && what !== 'building') || had?.kind === 'building');
+  }
+
+  private complete(lot: Lot, what: 'flat' | 'house' | 'building'): boolean {
     const { game } = this.host;
     const had = this.homeOf(lot);
     const worn = what === 'flat' && this.worn(lot);
@@ -1739,6 +1991,7 @@ export class HomesUi {
         /* private window */
       }
       this.dropArea(worn ? lot : undefined);
+      countFirstHome(worn ? 'bought' : 'otherflat');
       // a worn-down flat is repaired, building and all; any other first home has nothing to repair
       this.setReno(worn ? { stage: 'flat', units: lot.units } : { stage: 'done' });
       if (worn) this.world!.model.paintBuilding(lot.poly, WORN);
@@ -1787,7 +2040,7 @@ export class HomesUi {
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();
-    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''}` : '';
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
@@ -1820,14 +2073,19 @@ export class HomesUi {
       const need = this.cost(found!, what);
       const wait = this.waitFor(found!, what);
       const day = this.daySpends(found!, what);
-      b.textContent = !open
+      const others = this.takenFor(found!, what);
+      b.textContent = others
+        ? T.btnOthersFlat(text)
+        : this.claiming === found
+          ? T.btnChecking(text)
+          : !open
         ? T.btnOpens(text, opensAfter(what))
         : need > POINTS_MAX && what === 'building'
           ? T.btnTooBig(text)
           : wait
             ? T.btnAfter(text, money(price), wait)
             : T.btnPrice(text, money(price), day, need);
-      b.disabled = !open || wait > 0 || this.budget() < price;
+      b.disabled = others || !!this.claiming || !open || wait > 0 || this.budget() < price;
       b.addEventListener('click', () => this.buy(found!, what));
       this.panel.append(b);
     };
@@ -1877,8 +2135,17 @@ export class HomesUi {
       partyButton(had);
       return;
     }
+    const t = this.takenOf(found);
+    if (t && this.soldOut(found)) {
+      // another player's: no buying, and their name only where they chose to show it
+      title.textContent = T.sold;
+      this.panel.append(title);
+      line(T.soldText(t.kind === 'flats' ? 'flats' : t.kind, t.name, t.since ? new Date(t.since).toLocaleDateString(lang, { day: 'numeric', month: 'long' }) : ''));
+      return;
+    }
     title.textContent = T.forSale;
     this.panel.append(title);
+    if (t) line(T.flatsTaken(t.others, found.units));
     if (this.worn(found)) {
       const price = this.fixerPrice(found);
       title.textContent = T.forSaleWorn;
@@ -1923,6 +2190,7 @@ export class HomesUi {
         if (!this.renovating(home)) this.world?.model.paintBuilding(lot.poly, hex);
         saveHomes(this.homes);
         this.host.save();
+        this.homesChanged();
         this.shown = '';
         this.look();
       });
@@ -1951,7 +2219,7 @@ export class HomesUi {
       return;
     }
     const [px, py] = game.pos();
-    const free = world.lots.filter((l) => Math.hypot(l.x - px, l.y - py) < OFFER_M && !this.homeOf(l));
+    const free = world.lots.filter((l) => Math.hypot(l.x - px, l.y - py) < OFFER_M && !this.homeOf(l) && !this.soldOut(l));
     const cash = this.budget();
     const p = (text: string, cls = '') => {
       const el = document.createElement('p');
@@ -1990,7 +2258,7 @@ export class HomesUi {
       b.className = 'buy';
       b.textContent = T.buyFor(money(pick.price));
       b.addEventListener('click', () => {
-        if (this.buy(pick, what(pick))) this.offer(box);
+        if (this.buy(pick, what(pick), () => this.offer(box))) this.offer(box);
       });
       box.append(b);
     } else {
@@ -2003,7 +2271,7 @@ export class HomesUi {
     }
     // something bigger, to aim for: the nearest house or whole building that costs more
     const goal = free
-      .filter((l) => canBuy(this.homes, l.kind === 'house' ? 'house' : 'building') && (l.kind === 'house' ? l.price : l.whole) > Math.max(cash, pick?.price ?? 0) * 1.5)
+      .filter((l) => !this.taken.has(l) && canBuy(this.homes, l.kind === 'house' ? 'house' : 'building') && (l.kind === 'house' ? l.price : l.whole) > Math.max(cash, pick?.price ?? 0) * 1.5)
       .sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
     if (goal) p(T.alsoNear(describe(goal, goal.kind === 'house' ? 'house' : 'building'), money(goal.kind === 'house' ? goal.price : goal.whole)), 'small');
     p(T.stopBeside, 'small');

@@ -22,6 +22,7 @@ import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, MeshBasicMateria
 import type { AreaFeature } from '../geo/osm';
 import type { LngLat, Projector } from '../geo/projection';
 import { decodePng } from '../geo/png';
+import { snowOn } from '../scene/snowCover';
 import { tilesForSquare } from '../geo/tiles';
 
 export function treesWanted(): boolean {
@@ -273,6 +274,14 @@ export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number
 }
 
 const leafMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+const firMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+// At Christmas snow (`snowCover.ts`) lies as a cap, with the green around and below it: on a round crown on the faces
+// that look up, above 0.55 of its own height (the shape reaches 0.93); on a fir on its steep sides too, as on its
+// branches (a tall fir's side faces the sky by a fifth or less), above half its height. It lay on all of them: from
+// close above a crown was a white lump with green edges and a fir a white cone, and in Rio's woods the owner took
+// them for rocks (10 December 2026, on the preview of the rocks).
+snowOn(leafMat, true, 0.3, 0.9, [0.55, 0.62]);
+snowOn(firMat, true, 0, 0.35, [0.5, 0.56]);
 const crownGeo = new DodecahedronGeometry(1, 0);
 const firGeo = new ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
 /** a soft dark patch on the ground where the tree's shadow falls: far cheaper than a real one */
@@ -309,7 +318,7 @@ function patchMesh(group: Group, trees: Tree[], ground: (x: number, y: number) =
     group.add(crowns);
   }
   if (firs.length) {
-    const cones = new InstancedMesh(firGeo, leafMat, firs.length);
+    const cones = new InstancedMesh(firGeo, firMat, firs.length);
     firs.forEach((t, k) => {
       const g = ground(t.x, t.y);
       const r = crownRadius(t);

@@ -7,9 +7,9 @@
  * nothing starts before that. Off is remembered.
  */
 
-import { HAPPY_BIRTHDAY, HAPPY_BIRTHDAY_BEATS, HAPPY_BIRTHDAY_CHORDS } from './game/invite';
+import { HAPPY_BIRTHDAY_TUNE, type Tune } from './game/invite';
 
-export type Sfx = 'pickup' | 'deliver' | 'run' | 'late' | 'fine' | 'splash' | 'crash' | 'door' | 'subway' | Mumble | Skill;
+export type Sfx = 'pickup' | 'deliver' | 'run' | 'late' | 'fine' | 'splash' | 'crash' | 'door' | 'bell' | 'subway' | Mumble | Skill;
 /** driving skill (`game/skill.ts`): a move (higher with each in the chain), a chain banked, a chain lost, a new level */
 export type Skill = 'skill' | 'bank' | 'chainLost' | 'level';
 /** voices behind a door, words not to be made out (`Sound.mumble`): cross, worried, or glad */
@@ -47,10 +47,11 @@ export class Sound {
   private hornAt = -99;
   private crashAt = -99;
   on = true;
-  /** Happy Birthday on the car radio: its own volume, when the time through now ends, and its notes still to sound */
+  /** a tune on the car radio: its own volume, when the time through now ends, its notes still to sound, and which tune */
   private songOut: GainNode | null = null;
   private songEnd = 0;
   private songNotes: AudioScheduledSourceNode[] = [];
+  private songTune: Tune | null = null;
   /** The page has been out of sight since the sound was last woken: see `wake`. */
   private away = false;
 
@@ -317,15 +318,19 @@ export class Sound {
 
   /** A short sound for something that has just happened; `strength` from 0 to 1 where it varies. */
   /**
-   * Happy Birthday on the car radio (`game/invite.ts`), over and over while `on`: a birthday invitation's
-   * pizza run, in the car. Called every frame; off fades it out. Made here like every other sound: a
+   * A tune on the car radio, over and over while `on`: Happy Birthday (`game/invite.ts`) on a birthday
+   * invitation's pizza run, O Tannenbaum (`game/christmas.ts`) while a Christmas run's load is on board. Called
+   * every frame; off fades it out, and another tune begins after it has. Made here like every other sound: a
    * little band of a tune and its chords, through a filter that makes it sound like a car's speaker.
    */
-  song(on: boolean): void {
+  song(on: boolean, tune: Tune = HAPPY_BIRTHDAY_TUNE): void {
     const ctx = this.ctx;
     if (!ctx || !this.out) return;
     const t = ctx.currentTime;
-    if (!on || !this.on || ctx.state !== 'running') {
+    // another tune: the one playing stops first
+    const other = on && this.songTune !== null && this.songTune !== tune && this.songNotes.length > 0;
+    if (!on || other || !this.on || ctx.state !== 'running') {
+      this.songTune = null;
       if (this.songNotes.length) {
         this.songOut?.gain.setTargetAtTime(0, t, 0.08);
         for (const n of this.songNotes) {
@@ -354,6 +359,7 @@ export class Sound {
       this.songOut = g;
     }
     this.songOut.gain.setTargetAtTime(0.8, t, 0.15);
+    this.songTune = tune;
     // the next time through is laid out a second before this one ends
     if (this.songEnd > t + 1) return;
     const start = Math.max(t + 0.15, this.songEnd);
@@ -376,23 +382,24 @@ export class Sound {
     };
     // the tune, an octave and a bit up, with a soft second voice in it
     let beat = 0;
-    for (const [semi, len] of HAPPY_BIRTHDAY) {
+    for (const [semi, len] of tune.notes) {
       const at = start + beat * SONG_BEAT;
       add(hz(semi + 12), at, len * SONG_BEAT, 0.16, 'triangle');
       add(hz(semi + 24), at, len * SONG_BEAT, 0.025, 'sine');
       beat += len;
     }
-    // the chords: a bass note on each bar's first beat, and the chord after it on the other two
-    for (let i = 0; i < HAPPY_BIRTHDAY_CHORDS.length; i++) {
-      const [root, from] = HAPPY_BIRTHDAY_CHORDS[i];
-      const to = HAPPY_BIRTHDAY_CHORDS[i + 1]?.[1] ?? HAPPY_BIRTHDAY_BEATS;
+    // the chords: a bass note on each bar's first beat, and the chord after it on the bar's other beats
+    const meter = tune.meter ?? 3;
+    for (let i = 0; i < tune.chords.length; i++) {
+      const [root, from] = tune.chords[i];
+      const to = tune.chords[i + 1]?.[1] ?? tune.beats;
       for (let b = from; b < to; b++) {
         const at = start + b * SONG_BEAT;
-        if ((b - from) % 3 === 0) add(hz(root - 12), at, SONG_BEAT * 0.9, 0.12, 'triangle');
+        if ((b - from) % meter === 0) add(hz(root - 12), at, SONG_BEAT * 0.9, 0.12, 'triangle');
         else for (const iv of [4, 7]) add(hz(root + iv), at, SONG_BEAT * 0.5, 0.035, 'square');
       }
     }
-    this.songEnd = start + HAPPY_BIRTHDAY_BEATS * SONG_BEAT + SONG_GAP;
+    this.songEnd = start + tune.beats * SONG_BEAT + SONG_GAP;
   }
 
   play(what: Sfx, strength = 1): void {
@@ -431,6 +438,15 @@ export class Sound {
       }
       case 'door':
         this.burst(0.07, 0.2, 700);
+        break;
+      case 'bell':
+        // a doorbell: ding-dong, twice, each a bell's tone (a note, its octave and a bright overtone, dying
+        // away), louder than the other notes: it must carry over the car radio, which cannot be turned down
+        for (const [hz, at] of [[659, 0], [523, 0.45], [659, 1.25], [523, 1.7]]) {
+          this.note(hz, at, 1.2, 0.3, 'triangle');
+          this.note(hz * 2, at, 0.8, 0.09, 'sine');
+          this.note(hz * 2.76, at, 0.4, 0.05, 'sine');
+        }
         break;
       case 'subway':
         this.burst(1.3, 0.14, 420);

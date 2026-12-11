@@ -230,6 +230,8 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
   geometry.setAttribute('normal', new BufferAttribute(nrm, 3));
   geometry.setAttribute('aHag', new BufferAttribute(hag, 1));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(vCount * 3).fill(1), 3));
+  // a pitched roof's ridge, on the roof's vertices (`tintBuildings`); none: a flat roof
+  geometry.setAttribute('aRidge', new BufferAttribute(new Float32Array(vCount * 4), 4));
   // Walk it 3D: each vertex knows the middle of its building's footprint (scene x, z), so a
   // building appears whole once that spot is revealed
   const foot = new Float32Array(vCount * 2);
@@ -323,6 +325,12 @@ export function rampColor(h: number, out = new Color()): Color {
 }
 
 export function applyBuildingStyle(b: BuildingsBuild, style: keyof typeof BUILDING_COLOURS | 'ramp'): void {
+  // a style's roofs are flat: a tint may make them pitched again
+  const ridge = b.geometry.getAttribute('aRidge') as BufferAttribute | undefined;
+  if (ridge) {
+    (ridge.array as Float32Array).fill(0);
+    ridge.needsUpdate = true;
+  }
   const col = b.geometry.getAttribute('color') as BufferAttribute;
   const arr = col.array as Float32Array;
   const c = new Color();
@@ -360,18 +368,81 @@ export function paintBuildings(b: BuildingsBuild, indices: number[], color: Colo
  * null to keep the style's. It is handed the building itself, not a place in a list: asked by an
  * index into another list (the buildings before passages were cut), every building after the first
  * one cut in pieces took another's colour, and a different one in the next square.
+ * A building can also have two colours (`BuildingTint`): its roof, the faces looking up, and the rest;
+ * and a pitched roof, its two slopes in two tones (`roofRidge`; the shader in `materials.ts`).
  */
-export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[], colourAt: (e: number, n: number, building: BuildingSpec) => Color | null): void {
+export function tintBuildings(b: BuildingsBuild, specs: readonly BuildingSpec[], colourAt: (e: number, n: number, building: BuildingSpec) => BuildingTint): void {
   const col = b.geometry.getAttribute('color') as BufferAttribute;
   const arr = col.array as Float32Array;
+  const nrm = b.geometry.getAttribute('normal') as BufferAttribute;
+  const ridgeAttr = b.geometry.getAttribute('aRidge') as BufferAttribute | undefined;
+  const ridges = ridgeAttr?.array as Float32Array | undefined;
   for (let i = 0; i < b.count; i++) {
-    const c = colourAt((b.bounds[i * 4] + b.bounds[i * 4 + 2]) / 2, (b.bounds[i * 4 + 1] + b.bounds[i * 4 + 3]) / 2, specs[i]);
-    if (!c) continue;
+    const t = colourAt((b.bounds[i * 4] + b.bounds[i * 4 + 2]) / 2, (b.bounds[i * 4 + 1] + b.bounds[i * 4 + 3]) / 2, specs[i]);
+    if (!t) continue;
+    const two = t instanceof Color ? null : t;
+    // the ridge in the scene's x, z (x east, z south): across it, towards the sun, and a point on it
+    const r = two?.pitched ? roofRidge((specs[i].whole ?? specs[i].poly).outer) : null;
     for (let v = b.starts[i]; v < b.starts[i + 1]; v++) {
+      const up = nrm.getY(v) > 0.5;
+      const c = two ? (up ? two.roof : two.walls) : (t as Color);
       arr[v * 3] = c.r;
       arr[v * 3 + 1] = c.g;
       arr[v * 3 + 2] = c.b;
+      if (ridges) ridges.set(r && up ? [r.ax, -r.ay, r.x, -r.y] : [0, 0, 0, 0], v * 4);
     }
   }
   col.needsUpdate = true;
+  if (ridgeAttr) ridgeAttr.needsUpdate = true;
+}
+
+/**
+ * A building's colour from a data layer: one, or its roof and its walls apart, and the roof pitched
+ * (two slopes, the one towards the sun lighter); null keeps the style's.
+ */
+export type BuildingTint = Color | { walls: Color; roof: Color; pitched?: boolean } | null;
+
+/** Where the sun is, seen from a building (east, north): north-west, as `Game` places it. */
+export const SUN_SIDE: Pt = [-Math.SQRT1_2, Math.SQRT1_2];
+
+/**
+ * A pitched roof's ridge over a footprint: along the long side of the smallest rectangle around it,
+ * through that rectangle's middle (`x`, `y`, metres east and north), and the way across it (`ax`,
+ * `ay`, a unit vector) that points to the slope facing the sun. From above, two tones of one colour
+ * read as a roof: a box with one flat colour does not.
+ */
+export function roofRidge(outer: readonly Pt[]): { x: number; y: number; ax: number; ay: number } {
+  // the smallest rectangle lies along one of the outline's edges
+  let best = { area: Infinity, ux: 1, uy: 0, lo: 0, hi: 0, lo2: 0, hi2: 0 };
+  for (let i = 0; i < outer.length; i++) {
+    const [x0, y0] = outer[i];
+    const [x1, y1] = outer[(i + 1) % outer.length];
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 0.5) continue;
+    const ux = (x1 - x0) / len;
+    const uy = (y1 - y0) / len;
+    let lo = Infinity, hi = -Infinity, lo2 = Infinity, hi2 = -Infinity;
+    for (const [x, y] of outer) {
+      const a = x * ux + y * uy;
+      const b = -x * uy + y * ux;
+      lo = Math.min(lo, a);
+      hi = Math.max(hi, a);
+      lo2 = Math.min(lo2, b);
+      hi2 = Math.max(hi2, b);
+    }
+    const area = (hi - lo) * (hi2 - lo2);
+    // only a clearly smaller one: each square's metres stretch east and north a hair differently, which
+    // must not tip two nearly as small (the outline's own order, the same everywhere, decides those)
+    if (area < best.area * 0.995) best = { area, ux, uy, lo, hi, lo2, hi2 };
+  }
+  const { ux, uy, lo, hi, lo2, hi2 } = best;
+  const ma = (lo + hi) / 2;
+  const mb = (lo2 + hi2) / 2;
+  const x = ma * ux - mb * uy;
+  const y = ma * uy + mb * ux;
+  // the ridge runs along the longer side (along the edge, unless the other side is clearly longer):
+  // across it is the other way
+  let [ax, ay] = hi - lo >= (hi2 - lo2) * 0.99 ? [-uy, ux] : [ux, uy];
+  if (ax * SUN_SIDE[0] + ay * SUN_SIDE[1] < 0) [ax, ay] = [-ax, -ay];
+  return { x, y, ax, ay };
 }

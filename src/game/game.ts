@@ -7,7 +7,6 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -28,9 +27,13 @@ import {
   WebGLRenderer,
 } from 'three';
 import { turnSigns } from './upright';
+import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
+import { aheadOf, wayAhead } from './wayAhead';
 import type { LngLat } from '../geo/projection';
 import { Car, collideCars, type CarKind, type CarLook } from './cars';
+import { bodiesOn } from './carBody';
+import { carMixAt, trafficLook, type CarMix } from './carRegions';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
 import type { Input } from './input';
 import { Strip, boreEdges, drawnOverGround } from './roadMesh';
@@ -41,6 +44,11 @@ import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
+import { gemClock, STOP_WAY } from './specials';
+import type { Gift } from './christmas';
+import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
+import { Snowfall, snowing, SNOW_LYING } from './snow';
+import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 
 const FOV = 42;
@@ -55,6 +63,9 @@ const TRAFFIC = 13;
 const PEOPLE = 26;
 const PARKED = 70;
 const WALK_SPEED = 6.2;
+/** how much room someone on foot takes (m): the player, and the people in the street */
+const ME_R = 0.4;
+const PERSON_R = 0.35;
 const MAX_HEAT = 4;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
@@ -89,7 +100,10 @@ interface Person {
   path: PathState | null;
   side: number;
   pace: number;
-  mesh: Group;
+  /** their slot in `Game.crowd` */
+  fig: number;
+  /** where they are in their step */
+  pose: Pose;
 }
 
 interface Marker {
@@ -119,10 +133,13 @@ interface Plan {
   in: World;
 }
 
-/** The places of a run: where it began, and each delivery's package and drop-off. */
+/**
+ * The places of a run: where it began, and each delivery's package and drop-off. At Christmas each leg is one of
+ * the tree, the presents and Santa's sled (`gift`, `christmas.ts`), all to the same home.
+ */
 export interface Course {
   start: LngLat;
-  legs: Array<{ from: LngLat; to: LngLat; kind?: JobKind }>;
+  legs: Array<{ from: LngLat; to: LngLat; kind?: JobKind; gift?: Gift }>;
 }
 
 export interface Job {
@@ -145,11 +162,21 @@ export interface Job {
   clock0?: number;
   /** what the package is, where it goes to a place of a kind (`cargo.ts`): "Flour for the bakery" */
   cargo?: Cargo;
+  /** a Christmas run's load (`christmas.ts`): the tree rides on the roof */
+  gift?: Gift;
   /**
    * a car delivery from a garage (`specials.ts`): the load is this car itself. It is handed over stopped at
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
    */
   care?: Car;
+  /**
+   * a hidden gem's mission (`specials.ts`): a car delivery whose car is won, not handed over. `need` near
+   * misses on the way, or `need` stops of a round, are asked for, and `got` are done; nothing is paid.
+   * Won at the ring, the car still has to be brought `home`, to the player's garage: `back` is that way,
+   * the same job, so that nothing else begins before the car is parked (the owner, 3 December: "only one
+   * mission at a time").
+   */
+  gem?: { what: 'near' | 'stops' | 'clock'; need: number; got: number; home?: LngLat; back?: boolean };
 }
 
 /**
@@ -193,10 +220,14 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null } | null;
+  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null;
+  /**
+   * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
+   * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
+   */
+  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -223,7 +254,9 @@ export type GameEvent =
   /** the car looked for is back at its ring (`find.ts`) */
   | { kind: 'found' }
   /** a car delivered for a garage, without a dent (`specials.ts`) */
-  | { kind: 'carDelivered' };
+  | { kind: 'carDelivered' }
+  /** a Christmas run's load brought home (`christmas.ts`), at that home's ring */
+  | { kind: 'gift'; gift: Gift; at: LngLat };
 
 /** A run is this many deliveries; each asks a little more than the one before. A run someone sent keeps its own number. */
 export const RUN_JOBS = 3;
@@ -253,29 +286,16 @@ const RUN_STEPS: Array<[number, number, number]> = [
   [550, 1000, 8.5],
   [650, 1200, 9],
 ];
+/** How far each delivery of a run goes (m, from, to), for a run laid out ahead (Christmas, `christmas.ts`). */
+export const RUN_BANDS: ReadonlyArray<readonly [number, number]> = RUN_STEPS.map(([near, far]) => [near, far] as const);
 
-const SHIRTS = ['#d9534f', '#3f7fbf', '#e8c547', '#5aa469', '#8e6bbf', '#e07b39', '#f2f2f2', '#3a3f47', '#4fb3bf', '#d87ca8'];
-const personBody = new CylinderGeometry(0.3, 0.26, 1.15, 10);
-const personHead = new SphereGeometry(0.24, 12, 8);
-const skin = new MeshStandardMaterial({ color: '#e8c9a8', roughness: 0.8 });
-
-function personMesh(colour: string, you = false): Group {
-  const g = new Group();
-  // people are drawn larger than life, so you can see them from the air
-  g.scale.setScalar(1.5);
-  const body = new Mesh(personBody, new MeshStandardMaterial({ color: colour, roughness: 0.8 }));
-  body.position.y = 0.6;
-  body.castShadow = true;
-  const head = new Mesh(personHead, skin);
-  head.position.y = 1.42;
-  head.castShadow = true;
-  g.add(body, head);
-  if (you) {
-    const ring = new Mesh(new RingGeometry(0.75, 1.05, 28), new MeshBasicMaterial({ color: '#ffd400', side: DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.4;
-    g.add(ring);
-  }
+/** you, on foot: a figure in yellow with a yellow ring round it */
+function playerMesh(): Group {
+  const g = figureGroup({ shirt: '#ffd400', trousers: '#2b3a55', skin: '#e6bd98', hair: '#4a3020' });
+  const ring = new Mesh(new RingGeometry(1.25, 1.75, 28), new MeshBasicMaterial({ color: '#ffd400', side: DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.6;
+  g.add(ring);
   return g;
 }
 
@@ -319,8 +339,10 @@ export class Game {
   world!: World;
   readonly cars: Car[] = [];
   readonly people: Person[] = [];
+  /** how the people in `people` are drawn: all at once */
+  private readonly crowd = new Crowd(PEOPLE + 24);
   /** you, on foot */
-  readonly me = { x: 0, y: 0, th: 0, vx: 0, vy: 0, hp: 100, mesh: personMesh('#ffd400', true) };
+  readonly me = { x: 0, y: 0, th: 0, vx: 0, vy: 0, hp: 100, mesh: playerMesh(), pose: { phase: 0, swing: 0 } as Pose };
   /** the car you are driving, or null on foot */
   car: Car | null = null;
   private money = 0;
@@ -372,6 +394,8 @@ export class Game {
   private blown: Car | null = null;
   private routeT = 0;
   private routePts: Pt[] | null = null;
+  /** where the goal stood that `routePts` leads to, to tell it from another goal the arrow shows */
+  private routeAt: Pt | null = null;
   /** the ring the way leads to (null: the drop-off), for its colour */
   private routeTo: Marker | null = null;
   private readonly routeLine = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), new MeshBasicMaterial({ color: DROP, transparent: true, opacity: 0.6, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
@@ -443,6 +467,17 @@ export class Game {
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
+  /**
+   * The door someone rang at, once the doorbell was tapped (`doorbellUi.ts`): from that moment the arrow leads
+   * there before anything else, and no package is offered on the way (the owner, 6 December 2026: "Important
+   * that we tie the arrow to it from the moment the reminder is clicked"). A place on the earth, so it holds
+   * from the next part of town too. Any new way of playing (a run, a party, a car to find) ends it.
+   */
+  bell: LngLat | null = null;
+  /** the way to `bell` as a marker, for the little map's line: made again when the bell's door changes */
+  private bellMark: { for: LngLat; m: Marker } | null = null;
+  /** people waiting at a door (the doorbell's callers): figures standing in a ring, at a place on the earth */
+  private waiting: { at: LngLat; group: Group; ring: Group; people: Group[]; colour: string } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
   private readonly startMesh = markerMesh('#ffd400');
@@ -519,7 +554,7 @@ export class Game {
    * (wrecked, sunk, or put off by whatever else began). `car`: the car it was, which stays in the world
    * unless it was handed over.
    */
-  onCare: (e: 'done' | 'dented' | 'lost', car: Car, cash: number) => void = () => undefined;
+  onCare: (e: 'done' | 'dented' | 'lost' | 'late' | 'won', car: Car, cash: number) => void = () => undefined;
   private findStage: 'search' | 'seen' | 'back' = 'search';
   private findCar: Car | null = null;
   /** seconds of searching since the circle last closed in */
@@ -540,7 +575,7 @@ export class Game {
    * A station's job is offered on a card before it is taken (the owner, 23 November): `special` is the
    * line of a mission's package, when it goes to one. Without it, a package is taken by driving onto it.
    */
-  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void, pay?: number, endsRun?: boolean) => void) | null = null;
+  onOffer: ((kind: JobKind, special: string | null, answer: (yes: boolean) => void, pay?: number) => void) | null = null;
   /** the stations' packages the player said no to, each until they drive off */
   private declined = new Set<Marker>();
   /** the station spot where moving a package there found no way, so it is not tried again while there */
@@ -564,6 +599,29 @@ export class Game {
   course: Course = { start: { lon: 0, lat: 0 }, legs: [] };
   /** A run someone sent: its packages and drop-offs are used instead of new ones. */
   private set: Course | null = null;
+  /**
+   * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
+   * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
+   * `onCar`: the tree was on a car from the start (`waitOn`).
+   */
+  xmas: { where: string; onCar?: true } | null = null;
+  /**
+   * The car a Christmas run's tree waits on until the player is in it (the owner, 8 December: "it starts
+   * immediately with the tree on top"): the one they start beside, or the one they are in. Null once taken, or
+   * where there is none: then the tree waits in a ring, as any run's package.
+   */
+  private waitOn: Car | null = null;
+  /**
+   * A Christmas run's load as it is carried (`christmasLoads.ts`): the tree or a present on the roof of the car it
+   * rides in, or the car in Santa's sleigh; on foot, carried. Hung on what carries it (`holder`).
+   */
+  private load: { gift: Gift; holder: Group; mesh: Group } | null = null;
+  /** the reindeer's trot: how far their legs have gone round */
+  private trotT = 0;
+  /** the trees standing at homes (`setTrees`), and those drawn in the square loaded now */
+  private trees: LngLat[] = [];
+  private treeMeshes: Group[] = [];
+  private treesIn: World | null = null;
   /** where the package on board was picked up */
   private from: LngLat | null = null;
   /** where the last job was taken, so that the next comes from somewhere else */
@@ -573,12 +631,15 @@ export class Game {
   /** No run: the open jobs from the start, as many as one likes. */
   openPlay(): void {
     this.party = null;
+    this.bell = null;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
     this.moved = false;
     this.run = { done: 0, score: 0, seconds: 0, over: true, of: RUN_JOBS };
     this.set = null;
+    this.xmas = null;
+    this.waitOn = null;
     this.from = null;
     this.lastFrom = null;
     this.offerT = 0;
@@ -587,15 +648,33 @@ export class Game {
     this.stopFind('dropped');
   }
 
-  /** Start counting a new run of deliveries; with a course, the run goes to its places. */
-  newRun(course: Course | null = null): void {
+  /**
+   * Start counting a new run of deliveries; with a course, the run goes to its places. A course whose legs are a
+   * Christmas run's is one, a friend's too; `xmas` names the home it goes to, for the words.
+   */
+  newRun(course: Course | null = null, xmas: { where: string } | null = null): void {
     this.party = null;
+    this.bell = null;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
     this.moved = false;
     this.lastFrom = null;
     this.set = course && course.legs.length >= 1 && course.legs.length <= RUN_STEPS.length ? course : null;
+    this.xmas = this.set?.legs.some((l) => l.gift) ? { where: xmas?.where ?? '' } : null;
+    // at Christmas the tree is on a car from the start: the one standing where its leg begins (`treeCar`)
+    this.waitOn = null;
+    const first = this.set?.legs[0];
+    if (this.xmas && first?.gift === 'tree') {
+      const [fx, fy] = this.local({ at: first.from } as Marker);
+      const off = (c: Car) => Math.hypot(c.x - fx, c.y - fy);
+      const near = (c: Car) => !c.gone && c.hp > 0 && off(c) < 8;
+      // the car standing where the leg begins (`treeCar`), not another parked within reach of it: parked cars stand
+      // 7 m apart at the least (`parkCars`), and the first in the list was taken
+      const parked = this.cars.filter((c) => c.driver === 'none' && !railsOf(c.kind) && near(c)).sort((a, b) => off(a) - off(b));
+      this.waitOn = this.car && near(this.car) ? this.car : (parked[0] ?? null);
+      if (this.waitOn && this.xmas) this.xmas.onCar = true;
+    }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
@@ -619,6 +698,45 @@ export class Game {
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
   }
 
+  /**
+   * The doorbell is answered (`doorbellUi.ts`): whatever was on is put down, as a new way of playing puts it down
+   * (a run of three, a package on board, a car looked for, a party), and the arrow leads to the door `at`.
+   */
+  answerBell(at: LngLat): void {
+    this.openPlay();
+    this.bell = { lat: at.lat, lon: at.lon };
+    this.routeT = 0;
+  }
+
+  /** The arrow's colour on the way to a door someone rang at: of the ring they wait in (green for tenants, pink for friends). */
+  private bellColour(): string {
+    return this.waiting?.colour ?? RING.home;
+  }
+
+  /**
+   * People waiting at a door (the doorbell's callers): figures of these looks, standing side by side in a ring
+   * of `colour`, facing the player. Null: nobody waits.
+   */
+  waitAt(at: LngLat | null, looks: Look[] = [], colour: string = RING.home): void {
+    const w = this.waiting;
+    if (w && at && w.at.lat === at.lat && w.at.lon === at.lon && w.people.length === looks.length && w.colour === colour) return;
+    if (w) {
+      this.scene.remove(w.group);
+      this.waiting = null;
+    }
+    if (!at || !looks.length) return;
+    const group = new Group();
+    const ring = markerMesh(colour);
+    group.add(ring);
+    const people = looks.map((l) => {
+      const f = figureGroup(l);
+      group.add(f);
+      return f;
+    });
+    this.scene.add(group);
+    this.waiting = { at: { lat: at.lat, lon: at.lon }, group, ring, people, colour };
+  }
+
   constructor(readonly canvas: HTMLCanvasElement, private readonly small: boolean) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.fullRatio = this.ratio = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
@@ -639,7 +757,7 @@ export class Game {
     this.sun.shadow.radius = 2;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.25;
-    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.routeLine, this.mineRing, this.ghost);
+    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.crowd.group, this.routeLine, this.mineRing, this.ghost);
     this.ghost.renderOrder = 20;
     this.ghost.visible = false;
     this.mineRing.rotation.x = -Math.PI / 2;
@@ -804,7 +922,8 @@ export class Game {
       this.world.dispose();
     }
     for (const c of this.cars.splice(0)) this.scene.remove(c.mesh);
-    for (const p of this.people.splice(0)) this.scene.remove(p.mesh);
+    this.people.splice(0);
+    this.crowd.clear();
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
     if (this.job) this.scene.remove(this.job.to.mesh);
     this.job = null;
@@ -860,6 +979,9 @@ export class Game {
     this.scene.remove(old.model.group);
     this.scene.add(next.model.group);
     this.world = next;
+    // the trees at homes stand in the new square's metres at once, as the cars do: until the next frame they stood
+    // where they were in the old one, a square's step off (and behind a run's result, where no frame moves them)
+    this.putTrees(next);
     old.dispose();
     for (const c of this.cars) {
       c.lastStop = -1;
@@ -970,8 +1092,8 @@ export class Game {
     return { remove: () => void group.remove(mesh) };
   }
 
-  private addCar(kind: CarKind, x: number, y: number, th: number, colour?: string): Car {
-    const c = colour ? new Car(kind, colour) : new Car(kind);
+  private addCar(kind: CarKind, x: number, y: number, th: number, colour?: string, look: CarLook = ''): Car {
+    const c = new Car(kind, colour || undefined, undefined, look);
     c.x = x;
     c.y = y;
     c.th = th;
@@ -1059,8 +1181,29 @@ export class Game {
       if (!w.free(x, y, 1.3) || !w.free(x + hx * 1.6, y + hy * 1.6, 1.2) || !w.free(x - hx * 1.6, y - hy * 1.6, 1.2)) continue;
       if (this.carNear(x, y, 7)) continue;
       const r = Math.random();
-      this.addCar(r < 0.6 ? 'sedan' : r < 0.8 ? 'sport' : 'van', x, y, Math.atan2(hy, hx));
+      const kind = r < 0.6 ? 'sedan' : r < 0.8 ? 'sport' : 'van';
+      const pick = this.regional(kind, true);
+      this.addCar(kind, x, y, Math.atan2(hy, hx), pick.colour, pick.look);
     }
+  }
+
+  /** the cars of the place loaded, worked out once for it (`carRegions.ts`): [the square, its mix] */
+  private carMix: [World, CarMix] | null = null;
+
+  /**
+   * The body of a car of traffic or one parked, by the place's habits (`carRegions.ts`): a car or a van may be one
+   * of traffic's other bodies, in the paint that body has (a taxi's, an ambulance's) or any. With `?try=boxcars`,
+   * none: the cars of boxes are the plain kinds.
+   */
+  private regional(kind: CarKind, parked: boolean): { look: CarLook; colour?: string } {
+    if (!bodiesOn() || (kind !== 'sedan' && kind !== 'van')) return { look: '' };
+    const w = this.world;
+    if (this.carMix?.[0] !== w) {
+      const at = w.proj.toLngLat(0, 0);
+      this.carMix = [w, carMixAt(at.lat, at.lon)];
+    }
+    const pick = trafficLook(kind, this.carMix[1], Math.random, parked);
+    return { look: pick.look, ...(pick.colour ? { colour: pick.colour } : {}) };
   }
 
   private spawnTraffic(kind: CarKind, minD: number, maxD: number): Car | null {
@@ -1078,7 +1221,8 @@ export class Game {
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
     if (this.carNear(x, y, kind === 'bus' || railsOf(kind) ? 30 : 12) || !w.free(x, y, 1.2)) return null;
     const [hx, hy] = w.roads.heading(p);
-    const c = this.addCar(kind, x, y, Math.atan2(hy, hx));
+    const pick = this.regional(kind, false);
+    const c = this.addCar(kind, x, y, Math.atan2(hy, hx), pick.colour, pick.look);
     c.driver = kind === 'police' ? 'cop' : 'ai';
     c.path = p;
     const v = kind === 'train' ? 14 : kind === 'tram' || kind === 'bus' ? 6 : SPEED_LIMIT[line.kind] * 0.7;
@@ -1523,13 +1667,13 @@ export class Game {
     const side = line.kind === 'path' ? 0 : line.w / 2 + 1.4;
     const [x, y] = w.roads.lanePoint(p, side);
     if (!w.free(x, y, 0.4)) return;
-    const mesh = personMesh(pickOne(SHIRTS));
-    this.scene.add(mesh);
-    this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, mesh });
+    const fig = this.crowd.add(randomLook());
+    if (fig < 0) return;
+    this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, fig, pose: { phase: Math.random() * 6, swing: 0 } });
   }
 
   private dropPerson(i: number): void {
-    this.scene.remove(this.people[i].mesh);
+    this.crowd.remove(this.people[i].fig);
     this.people.splice(i, 1);
   }
 
@@ -1609,16 +1753,15 @@ export class Game {
           p.x += (dx / d) * speed * dt;
           p.y += (dy / d) * speed * dt;
           p.th = Math.atan2(dy, dx);
-        }
+          stepAlong(p.pose, speed * dt, speed);
+        } else stepAlong(p.pose, 0, 0);
       }
       w.solids.push(p, 0.35);
       if (w.water.at(p.x, p.y) && !net.onRoad(p.x, p.y)) {
         this.dropPerson(i);
         continue;
       }
-      p.mesh.position.set(p.x, w.groundY(p.x, p.y), -p.y);
-      p.mesh.rotation.set(0, p.th, p.state === 'down' ? Math.PI / 2 : 0);
-      if (p.state === 'down') p.mesh.position.y += 0.3;
+      this.crowd.place(p.fig, p.x, w.groundY(p.x, p.y), -p.y, p.th, p.pose, p.state === 'down');
     }
   }
 
@@ -1755,10 +1898,9 @@ export class Game {
     }
     if (c.driver !== 'none') {
       // the driver gets out and runs
-      const mesh = personMesh(c.driver === 'cop' ? '#1d3f8f' : pickOne(SHIRTS));
-      this.scene.add(mesh);
+      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook());
       const side = c.r + 1;
-      this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, mesh });
+      if (fig >= 0) this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, fig, pose: { phase: 0, swing: 0 } });
       this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? T.tookPolice : c.kind === 'bus' ? T.tookBus : T.tookCar);
     }
     c.driver = 'player';
@@ -1874,6 +2016,21 @@ export class Game {
     const y0 = me.y;
     me.x += (input.moveX * WALK_SPEED + me.vx) * dt;
     me.y += (input.moveY * WALK_SPEED + me.vy) * dt;
+    // other people are solid to someone on foot: you step round them, and they give a little way (a player
+    // on r/WebGames, 5 December 2026: "As pedestrian (i.e. not in a car), you can walk through other
+    // pedestrians"). Before the water's edge is looked at, so that nobody nudges you into a river.
+    for (const p of this.people) {
+      if (p.state === 'down') continue;
+      const dx = me.x - p.x;
+      const dy = me.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const gap = ME_R + PERSON_R - d;
+      if (gap <= 0 || d < 1e-6) continue;
+      me.x += (dx / d) * gap * 0.75;
+      me.y += (dy / d) * gap * 0.75;
+      p.x -= (dx / d) * gap * 0.25;
+      p.y -= (dy / d) * gap * 0.25;
+    }
     if (w.inWater(me.x, me.y) && !w.inWater(x0, y0)) {
       me.x = x0;
       me.y = y0;
@@ -1881,10 +2038,13 @@ export class Game {
     me.vx *= Math.exp(-5 * dt);
     me.vy *= Math.exp(-5 * dt);
     if (m > 0.05) me.th = Math.atan2(input.moveY, input.moveX);
-    w.solids.push(me, 0.4);
+    w.solids.push(me, ME_R);
     const edge = w.half - 4;
     me.x = clamp(me.x, -edge, edge);
     me.y = clamp(me.y, -edge, edge);
+    const moved = Math.hypot(me.x - x0, me.y - y0);
+    stepAlong(me.pose, moved, dt > 0 ? moved / dt : 0);
+    poseFigure(me.mesh, me.pose);
     me.hp = Math.min(100, me.hp + 1.5 * dt);
   }
 
@@ -2131,7 +2291,7 @@ export class Game {
       const j = this.job;
       const [x, y] = this.local(j.to);
       if (j.care) {
-        this.careTick(j, x, y);
+        this.careTick(j, x, y, dt);
         return;
       }
       j.metres = Math.hypot(x - px, y - py);
@@ -2162,14 +2322,17 @@ export class Game {
         if (!r.over) {
           r.done++;
           r.score += worth;
-          if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind });
-          this.onToast(`${T.deliveryOf(r.done, r.of)}  ${cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`}`, 'good');
+          if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind, ...(j.gift ? { gift: j.gift } : {}) });
+          const paid = cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`;
+          // at Christmas, what has happened at the home: the tree is up, the presents under it, Santa's sled back
+          this.onToast(j.gift ? `${T.xmasDelivered(j.gift)} (${r.done}/${r.of})  ${paid}` : `${T.deliveryOf(r.done, r.of)}  ${paid}`, 'good');
         } else this.onToast(`${T.delivered}  +${money(cash)}`, 'good');
         this.onSound(!r.over && r.done >= r.of ? 'run' : 'deliver');
         this.arrived(x, y, `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
         this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed });
+        if (j.gift) this.emit({ kind: 'gift', gift: j.gift, at: j.to.at });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")
         if (!dented && j.clock0 && j.left >= PERFECT_LEFT * j.clock0) this.skillBonus('perfect', j.special ? 2 : j.kind === 'rush' ? 1.5 : 1);
@@ -2190,6 +2353,11 @@ export class Game {
       return;
     }
     if (!this.moved && this.speed() > 3) this.moved = true;
+    // on the way to a door someone rang at: no package on the way, so the arrow stays the door's
+    if (this.bell) {
+      for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+      return;
+    }
     // a car to find: nothing else
     if (this.find) {
       this.findTick(dt);
@@ -2202,6 +2370,30 @@ export class Game {
       const [x, y] = this.local(m);
       if (Math.hypot(x - px, y - py) < 6.5) this.takeParty(m);
       return;
+    }
+    // one mission at a time (the owner, 6 December 2026: "Only one mission a time meaning only one gps a time is
+    // necessary"): on a run, only the run's packages. A home's stations, and every other station's, wait until it is over
+    if (!this.run.over) for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
+    // at Christmas the tree waits on a car from the start: getting into it begins the drive home (`waitOn`)
+    if (this.waitOn && !this.run.over && this.run.done === 0) {
+      const c = this.waitOn;
+      if (c.gone || c.hp <= 0 || !this.cars.includes(c)) {
+        // that car is gone: the tree waits where it stood, in a ring as any run's package (and the tour no longer
+        // says it is on the car beside them)
+        this.waitOn = null;
+        if (this.xmas) delete this.xmas.onCar;
+        for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
+      } else {
+        const at = this.world.proj.toLngLat(c.x, c.y);
+        // a mark for the arrow, nothing drawn: the tree on the car is what is seen
+        if (!this.pickups.length) this.pickups.push({ at, mesh: new Group(), colour: RING.plain });
+        this.pickups[0].at = at;
+        if (this.car === c) {
+          this.waitOn = null;
+          this.take(this.pickups[0]);
+        }
+        return;
+      }
     }
     // in a run someone sent there is one package at a time, where theirs was
     const sent = this.run.over ? null : this.set?.legs[this.run.done] ?? null;
@@ -2240,8 +2432,7 @@ export class Game {
     // a run is three plain packages from street corners near you, the same game for everyone, so
     // that runs compare
     if (!this.run.over) {
-      this.missionStations(dt);
-      if (this.pickups.filter((m) => !m.kind).length < 3) {
+      if (this.pickups.length < 3) {
         const p = w.roads.randomPlace('traffic', px, py, 90, 520);
         if (p) {
           const [x, y] = w.roads.point(p.line, p.s);
@@ -2306,57 +2497,6 @@ export class Game {
     }
   }
 
-  /**
-   * On a run of three, while a home waits for a station's package (`missionInRun`): a ring at the nearest
-   * station of each kind it takes, flashing green, as in open play. Taking its job ends the run (`offerJob`).
-   * The owner, 1 December 2026: "it says it will blink where you need to go but I never reached it": on a
-   * run, the tenants' part (and every package for a home) waited at the stations with no ring at all.
-   */
-  private missionStations(dt: number): void {
-    const w = this.world;
-    const on = this.missionInRun();
-    // the mission is done, or no longer here: its rings go, the run's own packages stay
-    if (!on) {
-      for (let i = this.pickups.length - 1; i >= 0; i--) if (this.pickups[i].kind) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
-      return;
-    }
-    this.offerT -= dt;
-    if (this.offerT > 0) return;
-    this.offerT = 0.6;
-    const [px, py] = this.pos();
-    for (const kind of ['fuel', 'fire', 'police'] as const) {
-      const job = JOB_OF[kind];
-      const want = !this.special!.kinds || this.special!.kinds.includes(job);
-      const i = this.pickups.findIndex((m) => m.kind === job);
-      if (!want) {
-        if (i >= 0) this.scene.remove(this.pickups.splice(i, 1)[0].mesh);
-        continue;
-      }
-      if (i >= 0) continue;
-      const near: Array<{ d: number; p: PathState }> = [];
-      for (const st of w.services) {
-        if (st.kind !== kind) continue;
-        const n = w.roads.nearest(st.x, st.y, 150, 'traffic');
-        if (!n) continue;
-        const [x, y] = w.roads.point(n.line, n.s);
-        const d = Math.hypot(x - px, y - py);
-        if (d < 1000) near.push({ d, p: { line: n.line, s: n.s, dir: 1 } });
-      }
-      near.sort((a, b) => a.d - b.d);
-      let m: Marker | null = null;
-      for (const c of near.slice(0, 4)) if ((m = this.pickupAt(c.p, job))) break;
-      if (m) this.pickups.push(m);
-    }
-  }
-
-  /**
-   * Whether a run of three is on while a home waits for a station's package that can be taken here: the
-   * stations' rings flash green on the run too. Not on a run a friend sent, which compares only as it was.
-   */
-  private missionInRun(): boolean {
-    return !this.run.over && !this.set && !this.party && !this.find && !!this.onOffer && !this.auto && this.specialHere();
-  }
-
   /** The party's food on board: to the door, on its clock. */
   private takeParty(m: Marker): void {
     const p = this.party!;
@@ -2392,7 +2532,7 @@ export class Game {
 
   /** Whether a package is a station's job, which is offered on a card before it is taken. */
   private asks(m: Marker): boolean {
-    return !!m.kind && (this.run.over || this.missionInRun()) && !!this.onOffer && !this.auto;
+    return !!m.kind && this.run.over && !!this.onOffer && !this.auto;
   }
 
   /** Whether the player is at the station whose package this is: parked by its symbol, set back from the road. */
@@ -2412,8 +2552,7 @@ export class Game {
     // the mission's package goes to its place only when that is in the part of town loaded now (`take`)
     const sp = this.special && (!this.special.kinds || this.special.kinds.includes(kind)) ? this.special : null;
     const there = sp && (this.inSquare(sp.at) || !!this.doorOf(sp));
-    // on a run, only the mission's packages have rings at the stations: taking one ends the run
-    const endsRun = !this.run.over;
+    // a station's package is offered only when no run is on (`asks`): one mission at a time
     this.onOffer!(
       kind,
       there ? sp!.say[kind] : null,
@@ -2424,14 +2563,7 @@ export class Game {
         for (const o of this.pickups) if (o.kind && Math.hypot(this.local(o)[0] - px, this.local(o)[1] - py) < 160) this.declined.add(o);
         return;
       }
-      if (this.job || !this.pickups.includes(m)) return;
-      if (endsRun && !this.run.over) {
-        // the run is off, as for a garage's job; this station's package is kept for the mission
-        this.openPlay();
-        this.scene.add(m.mesh);
-        this.pickups.push(m);
-        this.onToast(T.missionRunOff, 'info');
-      }
+      if (this.job || !this.pickups.includes(m) || !this.run.over) return;
       if (!this.take(m)) {
         this.onToast(T.noDropOff, 'bad');
         return;
@@ -2441,7 +2573,6 @@ export class Game {
       if (there && !(this.job as Job | null)?.special) this.onToast(T.noRoadHome, 'info');
       },
       sp ? undefined : m.plan?.pay,
-      endsRun,
     );
   }
 
@@ -2487,16 +2618,18 @@ export class Game {
     }
     if (!marker) return false;
     const [clock, pay, plainSay] = this.terms(kind, metres, pace);
+    // at Christmas the load is the tree, the presents or Santa's sled, for the home (`christmas.ts`)
+    const gift = leg?.gift;
     // a package for a place of a kind is what such a place waits for (`cargo.ts`); a mission's is the mission's
     const [tx, ty] = this.local(marker);
-    const at = isSpecial ? null : placeAt(w.places ?? [], tx, ty);
+    const at = isSpecial || gift ? null : placeAt(w.places ?? [], tx, ty);
     const cargo = at ? cargoFor(at) : null;
-    const say = cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
+    const say = gift ? T.xmasOnBoard(gift, this.xmas?.where ?? '') : cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
     // a mission's package: a little more time, for a drop-off that was not chosen to suit the clock
     const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
     // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
     const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
-    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}) };
+    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}), ...(gift ? { gift } : {}) };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;
@@ -2606,11 +2739,18 @@ export class Game {
   /** The way to the drop-off, as a yellow line on the road ahead of you. */
   /** Where you're headed: the drop-off, or else the nearest package. */
   private goal(): Marker | null {
+    if (this.bell) {
+      // the colour of the ring they wait in: pink for friends, so that it is not taken for a home's green rings
+      const colour = this.bellColour();
+      if (this.bellMark?.for !== this.bell || this.bellMark.m.colour !== colour) this.bellMark = { for: this.bell, m: { at: this.bell, mesh: new Group(), colour } };
+      return this.bellMark.m;
+    }
     if (this.job) return this.job.to;
     if (this.find) return this.findStage === 'back' ? this.findDrop : this.findRing;
     // a way asked for (a home, the bank, a station): the little map shows it too, not the nearest package
-    // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead)
-    if (this.guide && !this.party) {
+    // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead). Not on a run of
+    // three: one mission at a time, and the run is it (a way asked for in the menu puts the run down first)
+    if (this.guide && !this.party && this.run.over) {
       if (this.guideMark?.for !== this.guide) {
         const at = this.world.proj.toLngLat(this.guide.x, this.guide.y);
         this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: RING.home } };
@@ -2637,7 +2777,7 @@ export class Game {
    * 2 December 2026: "the navigation still shows a different mission after accepting the tenants' task").
    */
   private aimed(): Marker[] {
-    const waits = !this.job && this.specialHere() && (this.run.over || this.missionInRun());
+    const waits = !this.job && this.specialHere() && this.run.over;
     const wanted = waits ? this.pickups.filter((m) => this.wanted(m)) : [];
     return wanted.length ? wanted : this.pickups;
   }
@@ -2648,6 +2788,7 @@ export class Game {
     const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
+    this.routeAt = to && this.routePts ? this.local(to) : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
     if (!this.routeLine.visible || !r) return;
     this.routeLine.material.color.set(colour);
@@ -2965,7 +3106,7 @@ export class Game {
     this.job = null;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -2976,36 +3117,29 @@ export class Game {
    * A run of three that is on ends with it, as it does when a car is looked for (`startFind`).
    */
   startCare(
-    make: { kind: 'sedan' | 'sport'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
+    make: { kind: 'sedan' | 'sport' | 'van'; colour: string; top: number; acc: number; dent: number; len?: number; look: CarLook },
     stand: { x: number; y: number; th: number },
     near: number,
     far: number,
     pay: number,
+    /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
+    task?: { what: 'near' | 'stops' | 'clock'; n: number; /** the player's garage, where the car won is brought */ home?: LngLat },
   ): Car | null {
     if (this.job || this.party || this.find) return null;
-    const w = this.world;
-    let marker: Marker | null = null;
-    let metres = 0;
-    for (let k = 0; k < 12 && !marker; k++) {
-      // the last tries look nearer and further, where the town has little at the distance asked for
-      const place = w.roads.randomPlace('traffic', stand.x, stand.y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
-      const to = place && this.standOn(place);
-      if (!to) continue;
-      const cand = this.newMarker(DROP, to);
-      const f = this.fieldOf(cand);
-      const r = f && w.roads.route(f, stand.x, stand.y);
-      if (r && r.metres < 2400) {
-        marker = cand;
-        metres = r.metres;
-      } else this.scene.remove(cand.mesh);
-    }
-    if (!marker) return null;
+    const ring = this.careRing(stand.x, stand.y, near, far);
+    if (!ring) return null;
+    const { marker, metres } = ring;
     // a run of three that was on is over: the garage's job is taken in its place
     if (!this.run.over) this.openPlay();
     const c = this.place(make.kind, stand.x, stand.y, stand.th, make);
     this.seat(c);
     this.mine = c;
-    this.job = { to: marker, metres, left: 0, pay, kind: 'plain', hp0: c.hp, car0: c, care: c };
+    this.job = { to: marker, metres, left: 0, pay: task ? 0 : pay, kind: 'plain', hp0: c.hp, car0: c, care: c, ...(task ? { gem: { what: task.what, need: task.n, got: 0, ...(task.home ? { home: task.home } : {}) } } : {}) };
+    if (task?.what === 'clock') {
+      // the clock goes by the way by road, at the pace the mission asks
+      this.job.left = gemClock(metres, task.n);
+      this.job.gem!.need = this.job.left;
+    }
     this.careSlow = false;
     this.routeT = 0;
     this.routePts = null;
@@ -3014,11 +3148,28 @@ export class Game {
     return c;
   }
 
+  /** A ring for a car delivery, `near` to `far` metres from (x, y) where a way by road leads there; null where there is none. */
+  private careRing(x: number, y: number, near: number, far: number): { marker: Marker; metres: number } | null {
+    const w = this.world;
+    for (let k = 0; k < 12; k++) {
+      // the last tries look nearer and further, where the town has little at the distance asked for
+      const place = w.roads.randomPlace('traffic', x, y, k < 8 ? near : near * 0.6, k < 8 ? far : far * 1.5);
+      const to = place && this.standOn(place);
+      if (!to) continue;
+      const cand = this.newMarker(DROP, to);
+      const f = this.fieldOf(cand);
+      const r = f && w.roads.route(f, x, y);
+      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      this.scene.remove(cand.mesh);
+    }
+    return null;
+  }
+
   /** "Stop at the ring" has been said for this delivery */
   private careSlow = false;
 
   /** A car delivery, step by step: lost with the car, gone at a new dent, handed over stopped at the ring. */
-  private careTick(j: Job, x: number, y: number): void {
+  private careTick(j: Job, x: number, y: number, dt: number): void {
     const c = j.care!;
     // how far the car still has to go, wherever you are
     j.metres = Math.hypot(x - c.x, y - c.y);
@@ -3026,19 +3177,79 @@ export class Game {
       this.endJob(false, 'wrecked');
       return;
     }
-    if (c.hp < j.hp0 - 1) {
+    // (a gem that is won and on its way home may take a dent: the garage makes it whole)
+    if (c.hp < j.hp0 - 1 && !j.gem?.back) {
       this.onSound('late');
       this.endJob(false, 'dented');
       return;
     }
+    // a gem's mission against a clock: it runs from the start, and at nought the mission is off
+    if (j.gem?.what === 'clock' && !j.gem.back) {
+      j.left -= dt;
+      if (j.left <= 0) {
+        j.left = 0;
+        this.onSound('late');
+        this.endJob(false, 'late');
+        return;
+      }
+    }
     if (this.car !== c || j.metres >= HAND_M) return;
-    if (c.speed >= HAND_SPEED) {
+    // a gem's mission: its near misses come first
+    if (j.gem?.what === 'near' && !j.gem.back && j.gem.got < j.gem.need) {
       if (!this.careSlow) {
         this.careSlow = true;
-        this.onToast(T.stopToHand, 'info');
+        this.onToast(T.gemNotYet(j.gem.need - j.gem.got), 'info');
       }
       return;
     }
+    if (c.speed >= HAND_SPEED) {
+      if (!this.careSlow) {
+        this.careSlow = true;
+        this.onToast(j.gem?.back ? T.gemSlowHome : j.gem ? T.gemSlow(j.gem.what) : T.stopToHand, 'info');
+      }
+      return;
+    }
+    if (j.gem?.what === 'stops' && !j.gem.back) {
+      // a round: this stop is done, and the next ring is a little further on; after the last, the car is won
+      j.gem.got++;
+      const next = j.gem.got < j.gem.need ? this.careRing(c.x, c.y, STOP_WAY[0], STOP_WAY[1]) : null;
+      if (next) {
+        this.scene.remove(j.to.mesh);
+        j.to = next.marker;
+        this.routePts = null;
+        this.routeT = 0;
+        this.careSlow = false;
+        this.onSound('pickup');
+        this.onToast(T.gemStop(j.gem.got, j.gem.need), 'good');
+        return;
+      }
+      // (where the town has no further place for a ring, the round ends here)
+      j.gem.got = j.gem.need;
+    }
+    if (j.gem?.home && !j.gem.back) {
+      // won: the car is the player's, and the same job now leads it home to their garage, so nothing else begins
+      j.gem.back = true;
+      this.scene.remove(j.to.mesh);
+      j.to = this.markerAt(DROP, j.gem.home);
+      this.routePts = null;
+      this.routeT = 0;
+      this.careSlow = false;
+      this.onSound('deliver');
+      this.arrived(x, y, '★', false);
+      this.onCare('won', c, 0);
+      this.onSave();
+      return;
+    }
+    if (j.gem) {
+      // at the garage (or won where no garage was named): the car stays, and whoever handed it out keeps it
+      this.onSound('deliver');
+      if (!j.gem.back) this.arrived(x, y, '★', false);
+      this.endJob(true);
+      this.onSave();
+      return;
+    }
+    // a customer's car handed over without a dent is a perfect delivery (the owner, 29 November: "Yes")
+    this.skillBonus('perfect');
     this.cash += jobCash(j.pay, this.payLevel());
     this.delivered++;
     this.onSound('deliver');
@@ -3149,9 +3360,10 @@ export class Game {
       // a door's ring: about a person wide, not a car's
       this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
     }
+    this.placeWaiting(pulse);
     // a home waits for a package from a station: those rings are green, the colour of homes (steady: the
     // arrow and the way no longer flash with them)
-    this.flash = this.specialHere() && (this.run.over || this.missionInRun()) && !this.job;
+    this.flash = this.specialHere() && this.run.over && !this.job;
     // the ring the arrow points to, chosen: it flashes white and is bigger, the others stay as they are (the
     // owner, 2 December 2026: "sometimes it's not quite clear which mission or side mission is selected")
     const chosen = this.job || this.find ? null : this.goal();
@@ -3177,6 +3389,32 @@ export class Game {
       const grow = sel ? 1.3 + 0.12 * Math.sin(this.clock * 7) : 1;
       m.mesh.scale.set(pulse * grow, 1, pulse * grow);
     }
+  }
+
+  /** The people waiting at a door: side by side in their ring, turned to the player, in the square being played. */
+  private placeWaiting(pulse: number): void {
+    const wt = this.waiting;
+    if (!wt) return;
+    const [x, y] = this.world.proj.toLocal(wt.at.lon, wt.at.lat);
+    const h = this.world.half;
+    wt.group.visible = Math.abs(x) < h && Math.abs(y) < h;
+    if (!wt.group.visible) return;
+    const g = this.world.groundY(x, y);
+    wt.group.position.set(x, g + 0.05, -y);
+    // a ring a little wider for each one waiting, about a person wide for one, never a car's
+    const n = wt.people.length;
+    const r = (0.42 + 0.14 * (n - 1)) * pulse;
+    wt.ring.scale.set(r, 1, r);
+    const [px, py] = this.pos();
+    const th = Math.atan2(py - y, px - x);
+    // they stand across the way they look, a little apart
+    const sx = -Math.sin(th);
+    const sy = Math.cos(th);
+    wt.people.forEach((f, i) => {
+      const off = (i - (n - 1) / 2) * 1.25;
+      f.position.set(sx * off, 0, -sy * off);
+      f.rotation.y = th;
+    });
   }
 
   // ------------------------------------------------------------------ the frame
@@ -3352,8 +3590,79 @@ export class Game {
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
     this.placeMarkers();
+    this.drawTrees(dt);
     this.puff(dt);
     this.view(dt);
+  }
+
+  /**
+   * Christmas (`christmas.ts`): the load on board goes with whatever carries it, made again for each car (a sleigh
+   * fits its car), and the reindeer trot as fast as it goes; the trees brought home stand lit there, in the square
+   * loaded now.
+   */
+  private drawTrees(dt: number): void {
+    const w = this.world;
+    // a tree waiting on its car is on that car's roof; a load on board goes with whoever carries it
+    const waiting = !this.job && this.waitOn && !this.waitOn.gone ? this.waitOn : null;
+    const gift = this.job?.gift ?? (waiting ? 'tree' : null);
+    const carrier = this.job?.gift ? this.car : waiting;
+    const holder = !gift ? null : carrier ? carrier.mesh : this.me.mesh;
+    if (this.load && (this.load.gift !== gift || this.load.holder !== holder)) {
+      this.load.mesh.removeFromParent();
+      this.load = null;
+    }
+    if (gift && holder && !this.load) {
+      const mesh = carrier ? carLoad(gift, carrier) : footLoad(gift);
+      holder.add(mesh);
+      this.load = { gift, holder, mesh };
+    }
+    if (this.load?.gift === 'sled' && this.car) {
+      const speed = Math.abs(this.car.speed);
+      this.trotT += dt * (2 + speed * 0.7);
+      trot(this.load.mesh, this.trotT, speed);
+    }
+    // the trees at the homes: put up again for each square, those in it
+    if (this.treesIn !== w) this.putTrees(w);
+    for (const m of this.treeMeshes) m.visible = !this.hideTrees;
+    if (this.treeMeshes.length && !this.hideTrees) twinkle(this.clock);
+  }
+
+  /** The trees standing at homes, put up in the square `w`: those in it. */
+  private putTrees(w: World): void {
+    for (const m of this.treeMeshes.splice(0)) this.scene.remove(m);
+    this.treesIn = w;
+    for (const at of this.trees) {
+      const [x, y] = w.proj.toLocal(at.lon, at.lat);
+      if (Math.abs(x) > w.half || Math.abs(y) > w.half) continue;
+      const m = standingTree();
+      m.position.set(x, w.groundY(x, y), -y);
+      m.visible = !this.hideTrees;
+      this.scene.add(m);
+      this.treeMeshes.push(m);
+    }
+  }
+
+  /** the trees at homes are not shown: while a city is guessed, a tree at the player's home would give it away */
+  hideTrees = false;
+
+  /**
+   * The car a Christmas run's tree goes on (`christmasUi.ts`): the one the player is in; else, standing near them,
+   * the one they started beside, the one they drove last, or the nearest parked car. Null where none is near.
+   */
+  treeCar(): Car | null {
+    if (this.car) return this.car;
+    const [px, py] = this.pos();
+    const ok = (c: Car | null): c is Car => !!c && !c.gone && c.hp > 0 && !railsOf(c.kind) && c.kind !== 'bus' && this.cars.includes(c) && Math.hypot(c.x - px, c.y - py) < 40;
+    if (ok(this.startCar)) return this.startCar;
+    if (ok(this.mine)) return this.mine;
+    return this.cars.filter((c) => c.driver === 'none' && ok(c)).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0] ?? null;
+  }
+
+  /** The Christmas trees standing at homes now (`christmas.ts`): drawn where they are in the square loaded. */
+  setTrees(trees: LngLat[]): void {
+    this.trees = trees.map((t) => ({ lat: t.lat, lon: t.lon }));
+    // put up again at the next frame
+    this.treesIn = null;
   }
 
   /** What can be heard around the player, for the sounds. */
@@ -3470,7 +3779,32 @@ export class Game {
       this.sun.shadow.bias = -0.46 / (sc.far - sc.near);
       sc.updateProjectionMatrix();
     }
+    this.snow(dt, w, s);
     if (this.render) this.renderer.render(this.scene, this.camera);
+  }
+
+  /** the snowfall, made the first time it snows (`snow.ts`) */
+  private snowfall: Snowfall | null = null;
+  /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
+  private snowWhere: [World, number] | null = null;
+
+  /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
+  private snow(dt: number, w: World, s: Shot): void {
+    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
+    const on = snowing(this.snowWhere[1]);
+    SNOW_COVER.value = on ? SNOW_LYING : 0;
+    // the ground's white is painted with the square (`World.load`): painted again when the snow comes or goes while
+    // it is played, as the roofs' does (a city guessed, its name out; midnight at the end of 26 December)
+    const ground = w.model.overlay;
+    if (ground.snow !== on) {
+      ground.snow = on;
+      w.model.repaint();
+    }
+    if (on && !this.snowfall) {
+      this.snowfall = new Snowfall(this.small);
+      this.scene.add(this.snowfall.points);
+    }
+    this.snowfall?.frame(dt, on && this.render, s, FOV, this.camera.aspect, this.canvas.height / 2, this.ratio);
   }
 
   /** The dashed edges of the tunnel you are in, while you are in it; none otherwise. */
@@ -3593,14 +3927,17 @@ export class Game {
   hud(): Hud {
     const [px, py] = this.pos();
     let target: Hud['target'] = null;
-    let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide'; colour: string } | null = null;
-    if (this.job) {
+    let best: { x: number; y: number; d: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string } | null = null;
+    if (this.bell) {
+      const [x, y] = this.world.proj.toLocal(this.bell.lon, this.bell.lat);
+      best = { x, y, d: Math.hypot(x - px, y - py), kind: 'bell', colour: this.bellColour() };
+    } else if (this.job) {
       const [x, y] = this.local(this.job.to);
       best = { x, y, d: Math.hypot(x - px, y - py), kind: 'drop', colour: DROP };
     } else if (this.find) {
       const t = this.findTarget();
       if (t) best = { x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), kind: t.drop ? 'drop' : 'guide', colour: t.drop ? DROP : RING.supply };
-    } else if (this.guide && !this.party) {
+    } else if (this.guide && !this.party && this.run.over) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
       for (const m of this.aimed()) {
@@ -3610,8 +3947,21 @@ export class Game {
       }
     }
     if (best) {
-      const v = new Vector3(best.x, this.world.groundY(clamp(best.x, -this.world.half, this.world.half), clamp(best.y, -this.world.half, this.world.half)), -best.y).project(this.camera);
-      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour };
+      const h = this.world.half;
+      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.camera);
+      const v = ndc(best.x, best.y);
+      // in a car, where the way goes next: only a route to this same goal (it is worked out a moment apart)
+      let way: [number, number] | null = null;
+      const at = this.routeAt;
+      if (this.car && at && Math.hypot(at[0] - best.x, at[1] - best.y) < 25) {
+        const next = wayAhead(this.routePts, px, py, aheadOf(this.speed()));
+        if (next) {
+          const a = ndc(next[0], next[1]);
+          const me = ndc(px, py);
+          if (Math.hypot(a.x - me.x, a.y - me.y) > 1e-4) way = [a.x - me.x, a.y - me.y];
+        }
+      }
+      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour, way };
     }
     let hint = '';
     if (!this.car) {
@@ -3634,7 +3984,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.cargo?.what ?? null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.gift ? T.giftName[this.job.gift] : this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,
@@ -3689,7 +4039,21 @@ export class Game {
     const me = c && !this.auto && (!down || crash) ? c : null;
     const others: Array<[object, Car]> = [];
     if (me) for (const o of this.cars) if (o !== me && !o.gone && o.hp > 0 && (o.driver === 'ai' || o.driver === 'cop') && o.speed > 1.5 && Math.abs(o.x - me.x) < 20 && Math.abs(o.y - me.y) < 20) others.push([o, o]);
-    this.skill.step(dt, me, others, (e) => this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null), crash);
+    this.skill.step(
+      dt,
+      me,
+      others,
+      (e) => {
+        // a gem's mission counts the near misses done in that car
+        const g = this.job?.gem;
+        if (g?.what === 'near' && e.kind === 'move' && e.move === 'near' && c === this.job?.care && g.got < g.need) {
+          g.got++;
+          this.careSlow = false;
+        }
+        this.onSkill(e, c ? this.onScreen(c.x, c.y, 2) : null);
+      },
+      crash,
+    );
   }
 
   /** Driving skill that comes on its own (`SkillTracker.bonus`): from the car you drive, or from you on foot. */

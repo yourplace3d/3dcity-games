@@ -11,10 +11,10 @@ const fresh = (): Trophies => {
 };
 
 describe('the trophies there are', () => {
-  it('thirty, each once, each with a name, a way to earn it and a sign', () => {
-    expect(ALL).toHaveLength(31);
-    expect(new Set(ALL.map((t) => t.id)).size).toBe(31);
-    expect(new Set(ALL.map((t) => t.name)).size).toBe(31);
+  it('thirty-two, each once, each with a name, a way to earn it and a sign', () => {
+    expect(ALL).toHaveLength(32);
+    expect(new Set(ALL.map((t) => t.id)).size).toBe(32);
+    expect(new Set(ALL.map((t) => t.name)).size).toBe(32);
     // "Not a dent" is the garage's car delivery, not a supply run
     expect(ALL.find((t) => t.name === 'Not a dent')?.how).toBe('Deliver a car for a garage: not a dent on the way');
     for (const t of ALL) {
@@ -96,6 +96,20 @@ describe('what happens in play', () => {
 
   it('the car looked for, back at its ring', () => {
     expect(earnedIn({ kind: 'found' }, true, 'sport')).toEqual(['found']);
+  });
+
+  it('Christmas: the Christmas run finished, Santa’s sled home, in a group of the seasons of its own', () => {
+    const at = { lat: 49.45, lon: 11.07 };
+    expect(earnedIn({ kind: 'gift', gift: 'sled', at }, true, 'sedan')).toEqual(['xmas']);
+    // a friend's Christmas run too: it is the same run
+    expect(earnedIn({ kind: 'gift', gift: 'sled', at }, false, 'sedan')).toEqual(['xmas']);
+    // not for the tree or the presents alone
+    expect(earnedIn({ kind: 'gift', gift: 'tree', at }, true, 'sedan')).toEqual([]);
+    expect(earnedIn({ kind: 'gift', gift: 'gifts', at }, true, 'sedan')).toEqual([]);
+    const seasons = GROUPS[GROUPS.length - 1];
+    expect(seasons.name).toBe('Seasons');
+    expect(seasons.trophies.map((t) => t.id)).toEqual(['xmas']);
+    expect(seasons.trophies[0].name).toBe('Christmas');
   });
 });
 

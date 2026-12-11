@@ -19,12 +19,18 @@ const CAR: Record<KeptKind | SpecialId, { name: string; this: string; thisAcc: s
   convertible: { name: 'Cabrio', this: 'Dieses Cabrio', thisAcc: 'Dieses Cabrio' },
   limo: { name: 'Limousine', this: 'Diese Limousine', thisAcc: 'Diese Limousine' },
   coupe: { name: 'Coupé', this: 'Dieses Coupé', thisAcc: 'Dieses Coupé' },
+  round: { name: 'Kleines rundes Auto', this: 'Dieses kleine runde Auto', thisAcc: 'Dieses kleine runde Auto' },
+  truck: { name: 'Müllwagen', this: 'Dieser Müllwagen', thisAcc: 'Diesen Müllwagen' },
+  roadster: { name: 'Roadster', this: 'Dieser Roadster', thisAcc: 'Diesen Roadster' },
 };
 /** ein besonderes Auto, wie zuerst von ihm die Rede ist, und mit „das“ oder „die“: schlichte Worte, keine Marken */
 const SPECIAL: Record<SpecialId, { a: string; the: string }> = {
   convertible: { a: 'ein altes cremefarbenes Cabrio', the: 'Das Cabrio' },
   limo: { a: 'eine lange schwarze Limousine', the: 'Die Limousine' },
   coupe: { a: 'ein dunkelgrünes Coupé', the: 'Das Coupé' },
+  round: { a: 'ein kleines rundes altes Auto', the: 'Das kleine runde Auto' },
+  truck: { a: 'ein Müllwagen', the: 'Der Müllwagen' },
+  roadster: { a: 'ein leichter gelber Roadster', the: 'Der Roadster' },
 };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -58,7 +64,7 @@ export const de: Texts = {
   // ---------------------------------------------------------------- die Seite (index.html)
   pageTitle: '3DA: Fahr durch jede echte Stadt in 3D, kostenlos im Browser',
   mapLabel: 'Karte',
-  mapNote: '1,5 km breit · Norden ist oben · das Spiel wartet',
+  mapNote: '1,5 km breit · mit zwei Fingern zoomen · das Spiel wartet',
   mapNoteHome: 'dein Zuhause blinkt · der Pfeil zeigt den Weg, wenn du die Karte schließt',
   mapNoteHomeNear: 'dein Zuhause blinkt · du stehst direkt davor',
   keyYou: 'du',
@@ -76,6 +82,7 @@ export const de: Texts = {
   keyPolice: 'Polizei',
   keyBank: 'Bank, in deiner Heimatstadt',
   keyGarage: 'Garage',
+  keyMyHome: 'dein Zuhause',
   keyInvented: 'gestrichelt: nicht auf der Karte',
   lineOn: 'Linie auf der Straße: an',
   lineOff: 'Linie auf der Straße: aus',
@@ -134,7 +141,7 @@ export const de: Texts = {
   ringsText: '<span class="dot plain"></span> Paket abholen · <span class="dot fuel"></span> <span class="dot fire"></span> <span class="dot police"></span> Auftrag von Tankstelle, Feuerwache oder Polizei · <span class="dot party"></span> Essen für eine Party bei dir zu Hause · <span class="dot home"></span> blinkt: ein Auftrag für dein Zuhause · <span class="dot drop"></span> abliefern, bevor die Zeit abläuft',
   transitTitle: 'Nahverkehr',
   transitText: '<span class="dot sub"></span> U-Bahn-Eingang (noch keine Fahrten) · Busse halten an <span class="dot bus"></span>, Straßenbahnen an <span class="dot tram"></span>',
-  credits: 'Kartendaten © OpenStreetMap-Mitwirkende, Kacheln von OpenFreeMap; Gelände: Mapzen auf AWS. Haltestellen und Bahnhöfe aus OpenStreetMap. Suche mit Photon (komoot) und Nominatim. Gebaut auf der Your-Place-3D-Engine.',
+  credits: 'Kartendaten © OpenStreetMap-Mitwirkende, Kacheln von OpenFreeMap; Gelände: Mapzen auf AWS; Dachfarben: ESA WorldCover project 2021, enthält veränderte Copernicus-Sentinel-Daten (2021), verarbeitet vom ESA WorldCover consortium. Haltestellen und Bahnhöfe aus OpenStreetMap. Suche mit Photon (komoot) und Nominatim. Gebaut auf der Your-Place-3D-Engine.',
   language: 'Sprache',
   menu: 'Menü',
   paused: 'Pause',
@@ -262,6 +269,49 @@ export const de: Texts = {
   runShare: (place, score, time, legs) => `Schlag meine Runde in ${place}: ${score} in ${time}, ${deliveries(legs)}.`,
   runTheirs: (legs) => `Wer ihn öffnet, fährt deine ${deliveries(legs)}.`,
   newRunToast: (n) => `Neue Runde: ${deliveries(n)}`,
+
+  // ---------------------------------------------------------------- Weihnachten (christmas.ts, christmasUi.ts)
+  giftName: { tree: 'Weihnachtsbaum', gifts: 'Geschenke', sled: 'Schlitten' },
+  xmasOnBoard: (gift, where) => {
+    const to = where ? `zu ${where}` : 'zum gelben Ring';
+    return gift === 'tree'
+      ? `Der Baum ist auf dem Dach: Bring ihn ${to}`
+      : gift === 'gifts'
+        ? `Die Geschenke sind an Bord, das größte auf dem Dach: Bring sie ${to}`
+        : `Der Schlitten des Weihnachtsmanns, gefunden! Dein Auto sitzt jetzt darin: Fahr ihn ${to}`;
+  },
+  xmasDelivered: (gift) => (gift === 'tree' ? 'Der Baum steht und leuchtet bis zum 6. Januar' : gift === 'gifts' ? 'Die Geschenke liegen unterm Baum' : 'Der Schlitten ist da, gerade noch rechtzeitig'),
+  xmasMine: (kind, street, c = 'dat') => `${POSS[kind][c]}${on(street)}`,
+  xmasFamily: (street, c = 'dat') => {
+    const a = c === 'nom' || c === 'acc' ? 'eine Familie' : 'einer Familie';
+    return street ? `${a}${on(street)}` : `${a} um die Ecke`;
+  },
+  xmasArrive: (where, onCar = false) => (onCar ? `Weihnachten: Der Baum ist auf deinem Auto. Bring ihn zu ${where}` : `Weihnachten: der Baum, die Geschenke und der verschwundene Schlitten des Weihnachtsmanns, alles zu ${where}`),
+  xmasRunToast: (where, onCar = false) => (onCar ? `Weihnachtsfahrt: Der Baum ist auf deinem Auto. Bring ihn zu ${where}` : `Weihnachtsfahrt: Baum, Geschenke und der Schlitten des Weihnachtsmanns zu ${where}`),
+  xmasYours: (c = 'dat') => (c === 'nom' || c === 'acc' ? 'dein Zuhause' : 'dir nach Hause'),
+  tourXmasGetInKeys: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Drück <kbd>E</kbd> zum Einsteigen.',
+  tourXmasGetInTouch: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Tipp auf <b>Einsteigen</b>.',
+  xmasGetInKeys: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Drück E zum Einsteigen',
+  xmasGetInTouch: 'Das Auto neben dir hat einen Weihnachtsbaum auf dem Dach: Tipp auf Einsteigen',
+  xmasInviteArrive: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} schickt dir einen Baum` : 'Ein Baum für dich'}: Er ist auf dem Auto neben dir`,
+  xmasInviteLate: (name, from, over) =>
+    `Frohe Weihnachten${name ? `, ${name}` : ''}! ${from ? `${from} hat dir einen Baum geschickt` : 'Ein Baum für dich'}${over ? ': Er hat bis zum 26. Dezember gewartet' : ', aber hier in der Nähe ist kein Zuhause für ihn'}`,
+  xmasSend: 'Frohe Weihnachten schicken an …',
+  christmasWish: 'Weihnachtsgruß',
+  makerTitleXmas: 'Frohe Weihnachten',
+  makerIntroXmas: 'Schick jemandem einen Weihnachtsbaum. Wer den Link öffnet, findet ihn auf dem Auto neben sich und bringt ihn nach Hause, danach die Geschenke und den verschwundenen Schlitten des Weihnachtsmanns. Mit Adresse ist es das eigene Zuhause; ohne startet man dort, wo du bist.',
+  makerXmasName: 'Für wen?',
+  makerAddressXmas: 'Adresse (freiwillig)',
+  makerHere: 'Ohne Adresse: Es geht dort los, wo du bist.',
+  makerXmasNowhere: 'Schreib die Adresse hin, oder such dir zuerst einen Ort zum Spielen aus: Ohne Adresse geht es dort los, wo du bist.',
+  makerShareTextXmas: (name, from) => `Frohe Weihnachten${name ? `, ${name}` : ''}!${from ? ` Von ${from}:` : ''} Ein Weihnachtsbaum wartet auf deinem Auto. Bring ihn nach Hause:`,
+  xmasComplete: 'Frohe Weihnachten!',
+  carolName: '♪ O Tannenbaum',
+  sleighSong: '♪ Jingle Bells',
+  tourXmasDriveKeys: 'Fahr mit denselben Tasten, <kbd>Leertaste</kbd> ist die Handbremse. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
+  tourXmasDriveTouch: 'Zieh zum Lenken und Fahren, halt das rote <b>Bremse</b>-Pedal zum Anhalten. Folg dem Pfeil zum <b class="c">türkisen Ring</b> und fahr hindurch, um den Weihnachtsbaum abzuholen.',
+  tourXmasDeliverKeys: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und der Schlitten. <kbd>G</kbd> zeichnet den Weg auf die Straße.',
+  tourXmasDeliverTouch: 'Der Baum ist auf dem Dach. Bring ihn zum <b class="y">gelben Ring</b>, bevor die Uhr oben abläuft; danach kommen die Geschenke und der Schlitten. Tipp auf die kleine Karte für eine große.',
   hudRun: (n, of, score) => `Runde ${n}/${of} · ${score}`,
   hudToBeat: (score) => `Vorgabe: ${score}`,
   getOut: 'Aussteigen',
@@ -294,6 +344,11 @@ export const de: Texts = {
   noHomes: 'Noch kein Zuhause.',
   estateAria: (points, free) => `Immobilien und Trophäen: ${points} ${points === 1 ? 'Wohnpunkt' : 'Wohnpunkte'}${free ? `, du kannst jetzt ${free === 1 ? 'eine Wohnung' : `${free} Wohnungen`} kaufen` : ''}`,
   replaceGame: (name) => `Das Spiel auf diesem Gerät durch das gespeicherte Spiel von ${name} ersetzen? Das Spiel und die Bestenliste hier gingen verloren.`,
+  bringLine: 'Schon vor dem 29. November gespielt? Dein Spiel liegt noch unter der alten Adresse.',
+  bringLink: 'Spiel herüberholen',
+  bringAsk: 'Dein früheres Spiel herüberholen? Es ersetzt das Spiel in diesem Browser.',
+  bringDone: 'Dein früheres Spiel ist wieder da.',
+  bringNone: 'In diesem Browser wurde kein früheres Spiel gefunden.',
   cityNames: { Tokyo: 'Tokio' },
 
   // ---------------------------------------------------------------- das Spiel selbst (game.ts)
@@ -461,14 +516,14 @@ export const de: Texts = {
   seeHomes: (text, how) => `${text} ${how} um deine Immobilien zu sehen.`,
   soFar: (money) => ` (bisher ${money})`,
   needsRenovating: (so) => `Muss renoviert werden: Die Miete wartet bis dahin${so}. Ein Paket von irgendeiner Wache in diesem Teil der Stadt renoviert es`,
-  disputeNote: { talk: 'Park in der Nähe, steig aus und geh zu ihrer Tür (dem kleinen grünen Ring), um mit ihnen zu reden', insist: 'Sie warten auf das Ersatzteil: ein Eilauftrag von einer Feuerwache', accept: 'Sie warten auf das, was fehlt: eine Versorgungsfahrt von einer Tankstelle, ohne neue Delle', court: 'Der Gerichtsbeschluss: Fahr die Beamten von einer Polizeiwache hin, nach Vorschrift', replace: 'Der alte Boiler hat aufgegeben: Ein Paket von irgendeiner Wache bringt einen neuen', moving: 'Neue Mieter ziehen mit deiner nächsten Lieferung ein' },
+  disputeNote: { talk: 'Sie haben an der Tür geklingelt: Halt dort an, um mit ihnen zu reden', insist: 'Sie warten auf das Ersatzteil: ein Eilauftrag von einer Feuerwache', accept: 'Sie warten auf das, was fehlt: eine Versorgungsfahrt von einer Tankstelle, ohne neue Delle', court: 'Der Gerichtsbeschluss: Fahr die Beamten von einer Polizeiwache hin, nach Vorschrift', replace: 'Der alte Boiler hat aufgegeben: Ein Paket von irgendeiner Wache bringt einen neuen', moving: 'Neue Mieter ziehen mit deiner nächsten Lieferung ein' },
   tenantsNote: (moved, so, rest) => `${moved ? 'Die Mieter sind ausgezogen' : 'Die Mieter zahlen nicht mehr'}: Die Miete wartet, bis es geklärt ist${so}. ${rest}`,
   heldLine: (held, where, many, done) =>
     ` ${held} warten bei ${where}, bis ${many ? 'sie' : 'es'} ${done === 'renovate' ? 'renoviert' : 'geklärt'} ${many ? 'sind' : 'ist'}.`,
   nOfYourHomes: (n, c = 'nom') => `${n} ${c === 'dat' ? 'deiner' : c === 'gen' ? 'deiner' : 'deiner'} Immobilien`,
   needsRenovatingTitle: (kind) => `${cap(POSS[kind].nom)} muss renoviert werden`,
   needsRenovatingText: (home, rent, over) =>
-    `Die Wände ${home} sind abgewohnt. Bis zur Renovierung wartet die Miete von ${rent} am Tag beim Gebäude: Sie geht nicht verloren. Ein Paket von irgendeiner Tankstelle, Feuerwache oder der Polizei bringt, was fehlt${over ? ': Ihre Ringe blinken jetzt grün' : ': Ihre Ringe blinken jetzt grün, und ein Auftrag von dort beendet deine Runde'}. Liefere es ans Gebäude, und die Miete, die gewartet hat, gehört dir.`,
+    `Die Wände ${home} sind abgewohnt. Bis zur Renovierung wartet die Miete von ${rent} am Tag beim Gebäude: Sie geht nicht verloren. Ein Paket von irgendeiner Tankstelle, Feuerwache oder der Polizei bringt, was fehlt${over ? ': Ihre Ringe blinken jetzt grün' : ': Ihre Ringe blinken grün, sobald deine Runde vorbei ist'}. Liefere es ans Gebäude, und die Miete, die gewartet hat, gehört dir.`,
   repairLines: (stage, n, units) => {
     if (stage === 'paint') {
       const line = 'Farbe für die Fassade deines Gebäudes: Bring sie hin und wähl dann die Farbe';
@@ -519,6 +574,19 @@ export const de: Texts = {
   talkTenants: 'Mit den Mietern reden',
   tenantsGetOut: 'Steig aus und geh zur Tür deiner Mieter: dem kleinen grünen Ring.',
   colourLater: 'Die gewählte Farbe kommt drauf, sobald es renoviert ist.',
+  // ein Zuhause hat nur einen Besitzer (claims.ts, homesUi.ts)
+  sold: 'Verkauft',
+  soldText: (kind, name, since) =>
+    `${kind === 'house' ? 'Dieses Haus gehört' : kind === 'building' ? 'Dieses Gebäude gehört' : 'Alle Wohnungen hier gehören'} ${kind === 'flats' ? 'anderen Spielern' : (name ?? 'einem anderen Spieler')}${since ? ` seit dem ${since}` : ''}. Jedes Zuhause hier lässt sich nur einmal kaufen.`,
+  flatsTaken: (n, of) => `${n} von ${of} Wohnungen ${n === 1 ? 'gehört' : 'gehören'} anderen Spielern.`,
+  btnOthersFlat: (text) => `${text}: andere Spieler haben hier Wohnungen`,
+  btnChecking: (text) => `${text}: Makler wird gefragt …`,
+  justSold: 'Gerade an einen anderen Spieler verkauft. In der Nähe ist noch etwas zu haben.',
+  claimLimit: 'Der Makler hat heute genug für dich verkauft. Versuch es morgen wieder.',
+  realtorOffline: 'Der Makler ist gerade nicht zu erreichen. Versuch es gleich noch einmal.',
+  homeLost: (what, paid) => `Ein anderer Spieler hat es zuerst gekauft: ${what}. Du hast deine ${paid} zurückbekommen.`,
+  showMyName: 'Meinen Namen an meinen Häusern zeigen',
+  showMyNameNote: (name) => `Andere Spieler sehen dann „${name}“ an deinen Häusern und Gebäuden. Aus: nur deine Farbe und ein Verkauft-Schild.`,
   forSale: 'Zu verkaufen',
   forSaleWorn: 'Zu verkaufen, abgewohnt',
   saleWorn: (floors, street, units, price, full) =>
@@ -622,31 +690,34 @@ export const de: Texts = {
   partyAgainHost: 'An jemand anderen schicken',
   partyAgainGuest: 'Noch mal schicken',
   partyDoneHost: 'Das sind alle',
-  // ---------------------------------------------------------------- Geburtstagseinladungen (game/invite.ts, inviteUi.ts)
-  inviteNoRoute: 'Von hier führt keine Straße zu einem Restaurant: Diese Einladung kann hier nicht starten. Versuch eine Adresse an einer Straße.',
-  inviteWhere: (name) => (name ? `${genitive(name)} Geburtstagsparty` : 'der Geburtstagsparty'),
+  // ---------------------------------------------------------------- Geburtstagsgrüße (game/invite.ts, inviteUi.ts)
+  birthdayWish: 'Geburtstagsgruß',
+  wishNoteBack: 'Der Link führt wieder zu deiner Geburtstagsparty, mit deiner Zeit.',
+  inviteNoRoute: 'Von hier führt keine Straße zu einem Restaurant: Dieser Link kann hier nicht starten. Versuch eine Adresse an einer Straße.',
+  inviteWhere: () => 'deiner Geburtstagsparty',
   inviteTitle: (name) => (name ? `${genitive(name)} Geburtstag 🎂` : 'Eine Geburtstagsparty 🎂'),
   inviteText: (name, from, invented, lane) =>
-    `${from ? `${from} lädt dich ein!` : 'Du bist eingeladen!'} ${name ? `${name} hat Geburtstag` : 'Es ist Geburtstag'}, die Gäste sind da, und die Pizza fehlt noch. Nimm ein Auto, hol sie im Restaurant${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie hierher, bevor sie kalt wird. Das Autoradio weiß schon, was es spielt.${lane}`,
+    `${from ? `${from} wünscht dir alles Gute zum Geburtstag${name ? `, ${name}` : ''}!` : `Alles Gute zum Geburtstag${name ? `, ${name}` : ''}!`} Deine Gäste sind da, und die Pizza fehlt noch. Nimm ein Auto, hol sie im Restaurant${invented ? ' um die Ecke' : ''} mit dem rosa Zeichen ab (der Pfeil zeigt den Weg) und bring sie zu deiner Party, bevor sie kalt wird. Das Autoradio weiß schon, was es spielt.${lane}`,
   inviteDone: (name, time) => `Die Pizza war ${time} nach dem Abholen da, noch warm. Alles Gute zum Geburtstag${name ? `, ${name}` : ''}! 🎉`,
   inviteSong: (name) => `♪ Happy Birthday${name ? `, ${name}` : ''}`,
-  inviteArrive: (name) => `${name ? `${genitive(name)} Geburtstagsparty` : 'Eine Geburtstagsparty'}: Du bist eingeladen`,
-  makerTitle: 'Geburtstagseinladung',
-  makerIntro: 'Wer den Link öffnet, startet an der Adresse der Party und fährt die Pizza holen, mit Happy Birthday im Autoradio.',
+  inviteArrive: (name) => `Alles Gute zum Geburtstag${name ? `, ${name}` : ''}! Deine Party wartet`,
+  makerTitle: 'Geburtstagsgruß',
+  makerIntro: 'Schick ihn dem Geburtstagskind: Es startet an seiner eigenen Party, die Gäste sind da, und es fährt die Pizza holen, mit Happy Birthday im Autoradio.',
   makerName: 'Wer hat Geburtstag?',
   makerFrom: 'Dein Name',
   makerAddress: 'Adresse der Party',
+  makerAddressBday: 'Adresse des Geburtstagskinds',
   makerAddressHint: 'Straße, Hausnummer, Ort',
   makerMake: 'Link erstellen',
   makerLooking: 'Adresse wird gesucht …',
   makerFound: (place) => `Gefunden: ${place}`,
   makerNone: 'Diese Adresse wurde nicht gefunden. Versuch es mit dem Ortsnamen dazu.',
   makerSilent: 'Die Adresssuche hat nicht geantwortet. Versuch es gleich noch mal.',
-  makerEmpty: 'Schreib zuerst die Adresse der Party hin.',
+  makerEmpty: 'Schreib zuerst die Adresse hin.',
   makerShare: 'Link senden',
   makerTry: 'Selbst ausprobieren',
   makerCopied: 'Link kopiert.',
-  makerShareText: (name) => `Du bist zu ${name ? genitive(name) : 'einer'} Geburtstagsparty eingeladen! Hol die Pizza ab:`,
+  makerShareText: (name) => (name ? `Alles Gute zum Geburtstag, ${name}! Deine Gäste warten auf die Pizza. Hol sie ab:` : 'Alles Gute zum Geburtstag!'),
   makerBack: 'Zum Spiel',
   inviteToRuns: 'Weiterspielen: drei Lieferungen',
   partyInviteWhere: (from) => (from ? `${genitive(from)} Party` : 'der Party'),
@@ -717,7 +788,7 @@ export const de: Texts = {
   yourHome: 'dein Zuhause',
   goal8: (stage, at, town, first) =>
     ({
-      talk: `Die Mieter in ${at('dat')} zahlen nicht mehr: Park in der Nähe, steig aus und geh zu ihrer Tür, dem kleinen grünen Ring, um mit ihnen zu reden.`,
+      talk: `Die Mieter in ${at('dat')} zahlen nicht mehr und haben an der Tür geklingelt: Halt dort an, um mit ihnen zu reden.`,
       insist: `Bring das Ersatzteil für ${at('acc')} rechtzeitig von einer Feuerwache.`,
       accept: `Bring von einer Tankstelle, was ${at('nom')} braucht, ohne neue Delle.`,
       court: `Fahr die Beamten von einer Polizeiwache zu ${at('dat')}, nach Vorschrift.`,
@@ -793,7 +864,7 @@ export const de: Texts = {
   wayFlatsNone: 'Hier in der Nähe gibt es keine abgewohnten Wohnungen: Fahr weiter, der Pfeil zeigt die nächsten.',
   wayElsewhere: (where) => `Das ist ${where}: Der Reiter Geschichte im Menü bringt dich hin.`,
   noHomeHere: 'Keine deiner Immobilien liegt in diesem Teil der Stadt.',
-  wayTenants: 'Der Pfeil zeigt den Weg zur Tür deiner Mieter. Park in der Nähe, steig aus und geh in den kleinen grünen Ring.',
+  wayTenants: 'Der Pfeil zeigt den Weg zur Tür deiner Mieter: Halt dort an, sie warten an der Tür.',
   findLine: (stage, car, far, garage) =>
     ({
       search: `Finde ${car('acc')} · <b class="find">oranger Kreis</b>${far}`,
@@ -861,7 +932,7 @@ export const de: Texts = {
   talkTitle: 'Deine Mieter wollen reden',
   insistAll: 'Auf allem bestehen',
   acceptPart: 'Einen Teil annehmen',
-  ringsGreen: (over) => (over ? 'Ihre Ringe blinken grün' : 'Ihre Ringe blinken grün, und ein Auftrag von dort beendet deine Runde'),
+  ringsGreen: (over) => (over ? 'Ihre Ringe blinken grün' : 'Ihre Ringe blinken grün, sobald deine Runde vorbei ist'),
   choseInsist: (when, fit) => `Du bestehst auf allem. Das Ersatzteil kommt von einer Feuerwache, als Eilauftrag: ${when}.${fit ? ' Das brauchen sie am meisten: etwas mehr Zeit auf der Uhr.' : ''}`,
   choseAccept: (flat, when, fit) => `Du nimmst einen Teil an. Was ${flat ? 'die Wohnung' : 'das Haus'} braucht, kommt von einer Tankstelle, als Versorgungsfahrt: ${when}.${fit ? ' Das brauchen sie am meisten: eine leichtere Ladung.' : ''}`,
   courtDone: (names, home, bill, how, unpaid) =>
@@ -881,6 +952,23 @@ export const de: Texts = {
   newTenants: (home, names, what, waited, extra) => `Neue Mieter in ${home}: ${names}, ${what}.${waited ? ` Die ${waited} Miete, die dort gewartet hat, gehört dir.` : ''}${extra}`,
   guests: (names, two) => `${names}, ${two ? 'die bei dir zur Miete wohnen, sind' : 'die bei dir zur Miete wohnt, ist'} auch gekommen und ${two ? 'haben' : 'hat'} Nachtisch mitgebracht.`,
 
+  // ---------------------------------------------------------------- die Türklingel (doorbellUi.ts)
+  bellLabel: 'Türklingel: Jemand steht an deiner Tür',
+  bellTitle: 'Jemand hat bei dir geklingelt: jetzt hinfahren (T)',
+  friendsRing: (at, first) => (first ? `Überraschung! Wir stehen vor ${at('dat')}, zur Einweihung.` : `Ding-dong! Wir stehen vor ${at('dat')}.`),
+  bellStill: (friends) => (friends ? 'Wir warten immer noch vor deiner Tür!' : 'Wir warten immer noch darauf, mit dir zu reden.'),
+  bellRent: (rent) => `Ihre Miete von ${rent} am Tag wartet, bis es geklärt ist.`,
+  bellGoBtn: 'Jetzt hinfahren',
+  bellWho: (friends) => (friends ? 'Freunde' : 'Mieter'),
+  bellOr: 'oder fahr hin, wenn du fertig bist',
+  bellGo: (at) => `Zu ${at('dat')}: Alles andere bleibt liegen, und der Pfeil zeigt den Weg zur Tür.`,
+  bellGemFirst: 'Bring zuerst das gewonnene Auto in deine Garage. Dann die Tür.',
+  runLeft: 'Deine Runde ist beendet: Der Pfeil zeigt den Weg, den du gewählt hast.',
+  bellLine: (friends, far) => `${friends ? 'Deine Freunde' : 'Deine Mieter'} an der Tür${far}`,
+  bellWalk: 'Steig aus und geh zur Tür: Dort warten sie.',
+  friendsAtDoor: (first) => (first ? 'Da bist du ja! Keiner hat Essen für die Einweihung besorgt.' : 'Da bist du ja! Keiner hat Essen besorgt.'),
+  tenantsMeet: (two) => (two ? 'Danke, dass du kommst. Wir müssen reden.' : 'Danke, dass du kommst. Ich muss mit dir reden.'),
+
   // ---------------------------------------------------------------- die Garage (garageUi.ts)
   garage: 'Garage',
   garageCars: (n, spots, fee) => `Deine Autos hier: ${n} von ${spots} Plätzen belegt. Jedes kostet ${fee} am Tag.`,
@@ -896,8 +984,6 @@ export const de: Texts = {
   garageNoJobs: 'Ohne eigene Garage kannst du ihre Aufträge nicht annehmen.',
   garageEndsRun: 'Ein Auftrag von hier beendet deine Runde aus drei Lieferungen.',
   garageRunOff: 'Deine Runde ist beendet: Der Auftrag der Garage geht vor.',
-  missionEndsRun: 'Wenn du ihn annimmst, endet deine Runde aus drei Lieferungen.',
-  missionRunOff: 'Deine Runde ist beendet: Dein Zuhause geht vor.',
   garageOfferTitle: 'Diese Garage steht zum Verkauf',
   garageOfferText: (price, fee, have) =>
     `Eine Werkstatt mit Lackiererei und Platz für drei deiner Autos: Stell ein Auto hier ab, und es gehört dir. Ihre Aufträge sind für den Besitzer. ${price}, dann ${fee} am Tag für jedes abgestellte Auto.${have ? ` Du hast ${have}.` : ''}`,
@@ -943,6 +1029,26 @@ export const de: Texts = {
   saleHead: 'Zu verkaufen',
   saleBuy: (price) => `Kaufen ${price}`,
   saleBought: (id) => `Deins: ${SPECIAL[id].a}. Der Wagen steht hier in der Garage.`,
+  gemHead: 'Versteckte Schätze',
+  gemHidden: (level) => `Ein Auto unter einer Plane. Fahrkönnen Stufe ${level} öffnet es.`,
+  gemAsk: (what, n) => (what === 'near' ? `auf dem Weg zum Ring ${n}-mal knapp vorbei` : what === 'stops' ? `eine Runde mit ${n} Halten, an jedem eine Tonne` : 'quer durch die Stadt zum Ring, bevor die Uhr abläuft'),
+  gemText: (id, what, n) => `${cap(SPECIAL[id].a)}. Der Auftrag: ${de.gemAsk(what, n)}, und keine Delle. Dann gehört der Wagen dir.`,
+  gemOffer: 'Versuchen',
+  gemFull: 'Erst einen Platz frei machen',
+  gemStart: (id, what, n) => `${cap(SPECIAL[id].a)}: ${de.gemAsk(what, n)}, und keine Delle. ${what === 'stops' ? 'Halt an jedem gelben Ring an. ' : ''}Dann gehört der Wagen dir.`,
+  gemLine: (what, got, need) => (what === 'clock' ? 'Gegen die Uhr, ohne Delle' : `${what === 'near' ? 'Knapp vorbei' : 'Tonnen'} ${got}/${need}, ohne Delle`),
+  gemSlow: (what) => (what === 'stops' ? 'Halt am Ring an, um die Tonne zu leeren' : 'Halt am Ring an, dann gehört der Wagen dir'),
+  gemStop: (got, need) => `Tonne ${got} von ${need}. Weiter zum nächsten Ring.`,
+  gemNotYet: (n) => (n === 1 ? 'Erst noch einmal knapp vorbei.' : `Erst noch ${n}-mal knapp vorbei.`),
+  gemWon: (id) => `Deins: ${SPECIAL[id].a}. Bring den Wagen jetzt in deine Garage: Halt dort am gelben Ring an, dann bleibt er dir. Kommt er nicht an, ist er weg.`,
+  gemHomeLine: 'Deins: zu deiner Garage',
+  gemSlowHome: 'Halt am Ring an, um den Wagen abzustellen',
+  gemGone: 'Der Wagen hat deine Garage nicht erreicht. Er ist weg.',
+  gemNoSpot: 'Kein Platz frei in deiner Garage. Mach einen frei und stell den Wagen dann selbst hier ab.',
+  gemDented: 'Eine Delle. Der Wagen kommt wieder unter die Plane: Versuch es noch einmal an deiner Garage.',
+  gemLost: 'Der Auftrag ist geplatzt. Versuch es noch einmal an deiner Garage.',
+  gemLate: 'Zu spät. Der Wagen kommt wieder unter die Plane: Versuch es noch einmal an deiner Garage.',
+  garageGemNote: 'Ein versteckter Schatz lässt sich nicht verkaufen. Gib ihn ab, um den Platz frei zu machen: Dann ist er für immer weg.',
 
   // ---------------------------------------------------------------- Fahrkönnen (skill.ts, main.ts)
   skillLabel: 'Fahrkönnen',
@@ -977,7 +1083,7 @@ export const de: Texts = {
   trophiesLine: (n, of) => `${n} von ${of} verdient. Bezahlt wird dafür nichts: Sie sind für dich, und zum Zeigen.`,
   trophiesEarnedOf: (n, of) => `${n} von ${of} verdient`,
   sofarOf: (have, need) => `${have} von ${need}`,
-  trophyGroups: ['Erste Schritte', 'Immobilien', 'Fahren', 'Orte'],
+  trophyGroups: ['Erste Schritte', 'Immobilien', 'Fahren', 'Orte', 'Feste'],
   trophyText: {
     car: ['Erstes Auto', 'Nimm ein Auto'],
     delivery: ['Erste Lieferung', 'Liefere ein Paket'],
@@ -1010,5 +1116,6 @@ export const de: Texts = {
     guessed: ['Stadt erraten', 'Errate eine Stadt richtig bei Wo bin ich?'],
     sight: ['Auf den ersten Blick', 'Hol 800 Punkte oder mehr bei Wo bin ich?'],
     movein: ['Schnell eingezogen', 'Kauf deine erste Wohnung in den ersten 10 Minuten Spielzeit'],
+    xmas: ['Weihnachten', 'Bring an Weihnachten den Baum, die Geschenke und den Schlitten des Weihnachtsmanns nach Hause'],
   },
 };

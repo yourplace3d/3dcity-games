@@ -6,7 +6,8 @@
  * of one degree, roughly 100 km across. The line under the challenge button and the README say so.
  *
  * Play (`count_play`): a visit, once a day for each browser: "new" the first time, "back" after that,
- * with where it came from in one word (direct, youtube, search, challenge, link); a run of three
+ * with where it came from in one word (direct, youtube, search, challenge, link, or wish: the address that
+ * opens the birthday-wish card, `?wish=birthday`, whoever sent it); a run of three
  * finished; a home bought (flat, house or building); rent collected on a return. Whether a browser
  * was here before is a date kept in it (`3da-visit-day`); that date is never sent.
  *
@@ -133,6 +134,10 @@ function send(kind: string, detail = ''): void {
 export function visitSource(query: URLSearchParams, referrer: string, here: string): string {
   if (query.get('ref') === 'youtube') return 'youtube';
   if (query.has('c')) return 'challenge';
+  // the address that opens the birthday-wish card (`?wish=birthday`, or `?wish` alone, as `wantsMaker` reads it):
+  // counted as that link, whoever sent it and wherever the click came from (the owner, 4 December 2026: "add
+  // who comes via ?wish=birthday"). The address is read as the page opens, before the card takes `wish` off it.
+  if (query.has('wish')) return 'wish';
   let host = '';
   try {
     host = referrer ? new URL(referrer).hostname : '';
@@ -244,4 +249,45 @@ export function countTime(seconds: () => number): void {
     addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leave());
   }
+}
+
+// ---------------------------------------------------------------- the way to a first home
+
+/**
+ * The steps of a new player's way to a first home (`homesUi.ts`), sent as kind "firsthome" with the step as
+ * its word, so that the counts show where new players stop between the second delivery and the repaired flat:
+ * - "offered": the card "Private mission: your first home" shown for the first time in this browser;
+ * - "again": the card shown once more, after a "Later" (on the same visit or a later one);
+ * - "yes" ("Show me the place") and "later": its answers;
+ * - "arrived": the car among the marked worn-down flats;
+ * - "bought": one of them bought; "otherflat": a first flat bought that is not one of them;
+ * - "repaired": the worn-down flat repaired by a station's package (with it, the story's chapter 3).
+ * "again" and "later" are counted each time, the others once a browser: what was counted is kept in it
+ * (`3da-counted`, as "firsthome:offered") and never sent. Counts only: the word and a number for the day.
+ * The database drops a word it does not list (`docs/supabase/play_counts_firsthome.sql`,
+ * `tests/playCounts.test.ts`).
+ */
+export const FIRST_HOME = ['offered', 'again', 'yes', 'later', 'arrived', 'bought', 'otherflat', 'repaired'] as const;
+export type FirstHomeStep = (typeof FIRST_HOME)[number];
+
+const COUNTED = '3da-counted';
+/** counted on this page, for a browser that keeps nothing */
+const countedHere = new Set<string>();
+
+/** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
+export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
+  if (step === 'later') return send('firsthome', step);
+  const key = `firsthome:${step}`;
+  let before = countedHere.has(key);
+  countedHere.add(key);
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(COUNTED) ?? '[]');
+    const list = Array.isArray(kept) ? kept.filter((v): v is string => typeof v === 'string') : [];
+    before ||= list.includes(key);
+    if (!before) localStorage.setItem(COUNTED, JSON.stringify([...list, key].slice(-200)));
+  } catch {
+    /* nothing kept in this browser: once for this page */
+  }
+  if (!before) send('firsthome', step);
+  else if (step === 'offered') send('firsthome', 'again');
 }

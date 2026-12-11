@@ -33,8 +33,9 @@
 
 import { kmBetween } from './bank';
 import type { CarKind } from './cars';
+import { isTrafficLook, trafficKind, type TrafficLook } from './carBody';
 import { dayOf } from './homes';
-import { isSpecial, resale, special, type SpecialId } from './specials';
+import { isGem, isSpecial, resale, special, type GemId, type SpecialId } from './specials';
 
 const STORE = '3da-garage';
 /** cars a garage keeps, for now */
@@ -68,6 +69,8 @@ export interface Make {
   painted?: boolean;
   /** a special car (`specials.ts`): its looks and its numbers are that car's, whatever else is kept here */
   special?: SpecialId;
+  /** a car of traffic with a body of its own (`carRegions.ts`): a taxi, a pickup, a scooter… kept as it was */
+  look?: TrafficLook;
 }
 
 export interface KeptCar extends Make {
@@ -101,9 +104,14 @@ export interface Garage {
   done: number;
   /** the special cars delivered without a dent: for sale at the garages from then on */
   shown: SpecialId[];
+  /**
+   * the hidden gems whose mission has been passed (`specials.ts`): each is won once. One that was not parked
+   * after that is gone ("lost is lost for now"), so its mission is not offered again.
+   */
+  won: GemId[];
 }
 
-export const none = (): Garage => ({ owned: [], cars: [], next: 1, done: 0, shown: [] });
+export const none = (): Garage => ({ owned: [], cars: [], next: 1, done: 0, shown: [], won: [] });
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -126,6 +134,7 @@ export function readGarage(raw: string | null): Garage {
         ...(num(c.dent) && c.dent > 0 && c.dent < 10 ? { dent: c.dent } : {}),
         ...(c.painted === true && c.kind === 'bus' ? { painted: true } : {}),
         ...(isSpecial(c.special) && special(c.special).kind === c.kind ? { special: c.special } : {}),
+        ...(isTrafficLook(c.look) && trafficKind(c.look) === c.kind ? { look: c.look } : {}),
         lat: c.lat as number,
         lon: c.lon as number,
         at: num(c.at) ? c.at : 0,
@@ -145,8 +154,11 @@ export function readGarage(raw: string | null): Garage {
     }
     const next = Math.max(num(k.next) ? Math.floor(k.next) : 1, ...kept.map((c) => c.id + 1), 1);
     const done = num(k.done) && k.done > 0 ? Math.min(100000, Math.floor(k.done)) : 0;
-    const shown = Array.isArray(k.shown) ? [...new Set(k.shown.filter(isSpecial))] : [];
-    return { owned, cars: kept, next, done, shown };
+    // a gem is never for sale: it is won
+    const shown = Array.isArray(k.shown) ? [...new Set(k.shown.filter(isSpecial))].filter((id) => !isGem(id)) : [];
+    // a gem kept is a gem won, whatever the list says
+    const won = [...new Set([...(Array.isArray(k.won) ? k.won.filter(isGem) : []), ...kept.map((c) => c.special).filter(isGem)])];
+    return { owned, cars: kept, next, done, shown, won };
   } catch {
     return none();
   }
@@ -218,6 +230,7 @@ export function park(g: Garage, make: Make, lat: number, lon: number, now: numbe
     ...(make.dent && make.dent !== 1 ? { dent: make.dent } : {}),
     ...(make.painted && make.kind === 'bus' ? { painted: true } : {}),
     ...(make.special ? { special: make.special } : {}),
+    ...(make.look ? { look: make.look } : {}),
     lat: own.lat,
     lon: own.lon,
     at: now,
@@ -256,6 +269,11 @@ export function makeOf(id: SpecialId): Make {
   return { kind: s.kind, colour: s.colour, special: id };
 }
 
+/** A gem's mission was passed: the car is the player's to park, and the mission is not offered again. */
+export function wonGem(g: Garage, id: GemId): Garage {
+  return g.won.includes(id) ? g : { ...g, won: [...g.won, id] };
+}
+
 /** A car delivery was done well: one more for the job's level, and that car is for sale from now on. */
 export function delivered(g: Garage, id: SpecialId): Garage {
   return { ...g, done: g.done + 1, shown: g.shown.includes(id) ? g.shown : [...g.shown, id] };
@@ -279,7 +297,8 @@ export const BUS_PAINTS = ['#c8362e', '#2f6fb5', '#3f8f5a', '#7a3f8f', '#d9703a'
  * which can only be given up.
  */
 export function sellable(c: Make): 'yes' | 'paint' | 'no' {
-  if (c.kind === 'police') return 'no';
+  // a hidden gem is not sold (the owner, 29 November: "No it can t be sold"): given up, like a police car
+  if (c.kind === 'police' || isGem(c.special)) return 'no';
   return c.kind === 'bus' && !c.painted ? 'paint' : 'yes';
 }
 

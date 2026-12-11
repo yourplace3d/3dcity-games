@@ -4,6 +4,56 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: rings, the Peak Tram, the story's line" (11 December 2026, night)
+
+Written on the owner's "Deploy the game write handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, which also did the
+Portuguese (#114, below). Three changes this evening, each from something the owner saw while playing on the iPad.
+
+**Where things stand**
+
+- **Live:** `main` at the commit that brings this entry (the story's line, on top of the Peak Tram's fix and the
+  rings), deployed by "Deploy the game" right after it was pushed. Look for that run in the Actions tab, later than
+  this commit; the rings alone went live before it, at `94af45d`.
+- **What went live this evening,** each with its own entry below:
+  1. **No ring under a roof** (`94af45d`): a ring or a car to be found never lies under a building's roof, where
+     the camera straight above can't see it (New York, West 41st Street under the Port Authority Bus Terminal).
+  2. **One train on a funicular** (`209d998`): the Peak Tram had two trains that met head on half way up the hill
+     and both went back; the owner read it as the hill being too steep.
+  3. **"Continue the story"** (`e5af19d`): one line at the top as a visit begins with a run of three or the
+     Christmas run, for a player with a chapter from 4 on open, once the usual lines are through and only where it
+     covers no box of the game's.
+- **Branches:** `claude/rings-in-the-open`, `claude/funicular` and `claude/story-go-on` are all in `main` now and
+  can go. No pull requests were opened for them; the owner said to put them live.
+
+**For the owner (none asked yet, all small)**
+
+1. **The Peak Tram's car** is still the game's 25 m blue train at train speed (14 to 19 m/s). The real one is a
+   short car at about 6 m/s: a funicular could get its own look and pace.
+2. **Trains at a tunnel's mouth:** railway tunnels are not read from the tiles (`tiles.ts`), so a line that goes
+   into a hill ends at its mouth, and a train runs up to the hillside, waits and turns back. In Hong Kong that is
+   Kowloon's lines; not looked at. Road tunnels are driven through out of sight (`tunnels.ts`); trains could be too.
+3. **"Continue the story" is not counted.** Counting its taps would need a new kind on the server's list of play
+   counts (`docs/supabase/`), as the chapters needed.
+4. **At Christmas** the tree is on board as soon as one is in its car, and the line never comes with a load on
+   board (its button puts the run down, which would drop it): so in a Christmas run it mostly comes after the tree
+   is home. Say if it should come before the player gets in instead.
+
+**What cost time, so it need not again**
+
+- **The test browser's clock.** Headless Chromium on SwiftShader draws a frame or two a second, and `Game.update`
+  takes at most 0.05 s a frame: a minute of waiting is a few seconds of play. Step it yourself:
+  `game.render = false; for (…) game.update(0.05, idle); game.render = true` (as `tools/firsthome-time.mjs` does).
+  Lines at the top still leave in real time, so a stepped visit sees them longer than a player would.
+- **Trains are only put down near the player** (`viewR` + 30 to 170 m) and dropped out of sight: to watch a line,
+  keep `game.me` beside it while stepping.
+- **What the tiles say of a railway** is in its `subclass` (`rail`, `funicular`, `subway`, `tram`) and `brunnel`;
+  to read a tile by hand: `https://tiles.openfreemap.org/planet/<version>/14/<x>/<y>.pbf` (the version from the
+  TileJSON at `https://tiles.openfreemap.org/planet`), decoded with the repo's `@mapbox/vector-tile` and `pbf`.
+- **How many rings lie under a roof** in a part of town: lay rings as the game does (`roads.randomPlace` then
+  `game.standOn`) a few thousand times and ask `world.roofs.over` of each; measure how far in along the street, not
+  to the roof's edge, since the roof over a passage is only as wide as the corridor. None of these scripts are in
+  the repo; each entry below says what it measured.
+
 ## One train on the Peak Tram; "Continue the story" as a visit begins (11 December 2026, night)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's message after the rings went live: "Just been to hongkong the
@@ -11,7 +61,8 @@ mountains stop the trains there because it s being too steep for them. When ever
 or the Christmas runs, especially for people who came back something like continue with story should pop up. But
 we need to make sure it doesn't t cover additionally something on the display so dit maybe after the usual infos
 are through?" Two commits: `claude/funicular` (the trains), and `claude/story-go-on` on top of it (the story, and
-this entry). Not on `main`, not deployed when this was written: shown to the owner, who is asked.
+this entry). Shown to the owner with pictures; "Deploy the game write handoff": `main` moved up to them, and
+"Deploy the game" run right after (see the session's handoff above for the run).
 
 **The trains in Hong Kong.** Not the slope: no train in the game feels a hill. The only railway in the Central
 square is the Peak Tram, which the tiles call `class: rail, subclass: funicular`, and the game read it as ordinary

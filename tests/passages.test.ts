@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LineFeature } from '../src/geo/osm';
 import type { Pt } from '../src/geo/polygon';
-import { carvePassages, keepPassages, PASSAGE_CLEAR_M } from '../src/game/passages';
+import { carvePassages, keepPassages, PASSAGE_CLEAR_M, Roofs } from '../src/game/passages';
+import { OPEN_SKY_M, openSpot } from '../src/game/services';
 import { Solids } from '../src/game/solids';
 
 const box = (x0: number, y0: number, x1: number, y1: number, height = 15) => ({
@@ -250,5 +251,28 @@ describe('cutting a frame at a time', () => {
     const steps = await carvePassagesInSteps(bs, ls, () => Promise.resolve());
     expect(steps.shapes).toEqual(once.shapes);
     expect([...steps.opened].sort()).toEqual([...once.opened].sort());
+  });
+});
+
+describe('the roof over a passage, seen from above', () => {
+  // a street 40 m through a building, the floors above from 4 m
+  const { shapes } = carvePassages([box(-20, -10, 20, 10)], [line('minor', [[-60, 0], [60, 0]])]);
+  const roofs = new Roofs(shapes.filter((s) => s.minHeight > 2.6 && s.minHeight < 12));
+
+  it('is over the street inside, and near it at the mouth', () => {
+    expect(roofs.over(0, 0)).toBe(true);
+    expect(roofs.over(21, 0)).toBe(false);
+    expect(roofs.overNear(21, 0, OPEN_SKY_M)).toBe(true);
+    expect(roofs.overNear(20 + OPEN_SKY_M + 0.5, 0, OPEN_SKY_M)).toBe(false);
+  });
+
+  it('is no place for a ring: one stands clear of walls and under the open sky', () => {
+    const open = openSpot({ free: () => true, roofs });
+    expect(open(0, 0, 1)).toBe(false);
+    expect(open(19, 0, 1)).toBe(false);
+    expect(open(30, 0, 1)).toBe(true);
+    // the walls still count, and a stand-in world with no roofs is only its walls
+    expect(openSpot({ free: (x) => x < 25, roofs })(30, 0, 1)).toBe(false);
+    expect(openSpot({ free: () => true })(0, 0, 1)).toBe(true);
   });
 });

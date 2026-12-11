@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Group, Mesh, type MeshBasicMaterial } from 'three';
 import { Game } from '../src/game/game';
 import { jobCash, RING } from '../src/game/services';
+import { Roofs } from '../src/game/passages';
 import { RoadNet } from '../src/game/roads';
 import { World } from '../src/game/world';
 
@@ -40,8 +41,9 @@ describe('the rings in the game', () => {
     vi.unstubAllGlobals();
   });
 
-  async function playing(services: Array<{ kind: 'fuel' | 'fire' | 'police'; x: number; y: number }> = [], free: (x: number, y: number) => boolean = () => true) {
+  async function playing(services: Array<{ kind: 'fuel' | 'fire' | 'police'; x: number; y: number }> = [], free: (x: number, y: number) => boolean = () => true, roofs?: Roofs) {
     const w = {
+      roofs,
       half: 750,
       model: { group: new Group() },
       roads: new RoadNet([{ kind: 'minor', pts: [[-600, 0], [600, 0]], widthM: 6, bridge: false }], 750),
@@ -110,6 +112,42 @@ describe('the rings in the game', () => {
     }
     expect(drops.length).toBeGreaterThan(10);
     expect(drops.every((x) => x < 100)).toBe(true);
+  });
+
+  it('never under a roof, where it would be hidden: not a package, not a drop-off', async () => {
+    // the street runs 200 m under a building, east of x = 100 (as West 41st Street under the bus terminal in New York)
+    const roof = { poly: { outer: [[100, -12], [300, -12], [300, 12], [100, 12]] as Array<[number, number]>, holes: [] }, height: 30, minHeight: 4 };
+    const { g, inside } = await playing([], () => true, new Roofs([roof]));
+    const hidden = (x: number) => x > 100 - 2.5 && x < 300 + 2.5;
+    g.newRun();
+    const xs: number[] = [];
+    for (let i = 0; i < 400; i++) {
+      inside.jobs(0.1);
+      for (const m of inside.pickups.splice(0)) xs.push((m as unknown as { at: { lon: number } }).at.lon);
+    }
+    expect(xs.length).toBeGreaterThan(10);
+    expect(xs.filter(hidden)).toEqual([]);
+    g.run.over = true;
+    const drops: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      (g as unknown as { take: (m: unknown) => void }).take((g as unknown as { markerAt: (c: string, at: { lon: number; lat: number }) => unknown }).markerAt(RING.plain, { lon: -50, lat: 0 }));
+      if (g.job) drops.push(g.job.to.at.lon);
+      g.job = null;
+    }
+    expect(drops.length).toBeGreaterThan(10);
+    expect(drops.filter(hidden)).toEqual([]);
+  });
+
+  it('a ring at the mouth of a way under a building, a step out of it into the open', async () => {
+    const roof = { poly: { outer: [[100, -12], [300, -12], [300, 12], [100, 12]] as Array<[number, number]>, holes: [] }, height: 30, minHeight: 4 };
+    const { g } = await playing([], () => true, new Roofs([roof]));
+    const standOn = (g as unknown as { standOn: (p: { line: number; s: number; dir: number }) => { s: number } | null }).standOn.bind(g);
+    // the street runs from x = -600: s = 704 is 4 m in under the roof, s = 750 far in
+    const at = standOn({ line: 0, s: 704, dir: 1 });
+    expect(at).not.toBeNull();
+    expect(600 + 100 - at!.s).toBeGreaterThanOrEqual(2.5);
+    expect(600 + 100 - at!.s).toBeLessThan(10);
+    expect(standOn({ line: 0, s: 750, dir: 1 })).toBeNull();
   });
 
   it('a station whose own spot lies against a wall still has its package, a step along the street', async () => {

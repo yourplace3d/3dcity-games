@@ -4,6 +4,32 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## No ring under a roof (11 December 2026, night)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the branch `claude/rings-in-the-open`, not on `main` and not deployed
+when this was written. The owner, on the iPad in the live game (build `55d39fd`) in New York, a run's third
+delivery, sent a screenshot: their car drawn as the yellow shape over a big snowy roof, the arrow at "80 m":
+"Should not happen that the target is hidden so far inside of a building. Can be but this is too far".
+
+- **What it was:** West 41st Street runs 111 m under the Port Authority Bus Terminal (8th to 9th Avenue). The game
+  cuts a corridor through the building for it and keeps the floors above as a roof (`passages.ts`), so it is driven
+  through, as it should be. But a ring only had to be clear of walls (`World.free`), so one could lie anywhere along
+  it, under the roof, unseen from the camera straight above. Measured on real tiles at Times Square: 11 rings of
+  6,000 laid as the game lays them were under a roof, all of them on that street, 20 m or more from the open.
+- **Now:** a ring stands where no roof comes within 2.5 m of its middle (`OPEN_SKY_M`), so most of it shows: one
+  at a passage's mouth moves a step out, along the street (`ringAlong`, up to 24 m, as for walls); one further in
+  is not laid there, and another place is chosen, as for a street that runs into a building. `openSpot` in
+  `src/game/services.ts`, with `Roofs.overNear` in `passages.ts`. It is used wherever a ring is laid on a street:
+  packages, drop-offs, a mission's drop-off, a car delivery's, the Christmas run's three places and the home's
+  ring, a party's food place. The car to be found in a find job is not parked under a roof either.
+- **Unchanged:** a run a friend sent keeps its rings where theirs were, so runs compare (a run sent from a build
+  before this one can still have one under a roof). Building parts that start 12 m up or more are not roofs to the
+  game (as before, for drawing you over them): at Times Square no ring lay under one.
+- **Tested:** `npx tsc --noEmit`; 780 unit tests, among them `tests/rings.test.ts` (a street 200 m under a
+  building: no package and no drop-off under it; a ring 4 m into it moves out, one 50 m in is not laid) and
+  `tests/passages.test.ts` (the roof over a carved passage, `openSpot`). Both new ring tests fail without the
+  change. On real tiles at Times Square, by a Playwright script (not in the repo): 0 of 5,978 rings under a roof.
+
 ## Wheels no longer cut in half by the road, live (11 December 2026)
 
 By session_01SDAhzHd9PrY84tyu1W8k7i. The owner saw it in the car video: a car's wheels looked cut in half, as if

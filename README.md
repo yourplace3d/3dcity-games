@@ -645,7 +645,9 @@ one, the left-hand one where traffic keeps left): the map says of neither track 
 beside it (`railSides` in `src/game/roads.ts`); on single track trams run both ways. Where a street or
 path runs through a building (gateways, archways, passages into courtyards, gates in a town wall), a corridor is
 cut through it at ground level: walls either side, the floors above as a roof you pass under, and you are drawn
-over that roof while beneath it (`src/game/passages.ts`). A street bridge high over what the map has under it (North
+over that roof while beneath it (`src/game/passages.ts`). No ring is laid under such a roof, where it would be
+hidden, nor a car to be found: a step along the street into the open, else somewhere else (`openSpot` in
+`src/game/services.ts`). A street bridge high over what the map has under it (North
 Bridge over Waverley station in Edinburgh) cuts that away along its deck, open to the sky, and trains under a road
 bridge pass the cars on it.
 

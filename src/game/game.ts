@@ -40,7 +40,7 @@ import { Strip, boreEdges, drawnAfterRoads, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
 import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
-import { DROP, JOB_OF, jobCash, jobWorth, openPay, RING, ringAlong, type JobKind } from './services';
+import { DROP, JOB_OF, jobCash, jobWorth, openPay, openSpot, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
@@ -2266,9 +2266,9 @@ export class Game {
     return null;
   }
 
-  /** The place along its street nearest `p` where a ring can go (`ringAlong`), or null. */
+  /** The place along its street nearest `p` where a ring can go (`ringAlong`), under the open sky (`openSpot`), or null. */
   private standOn(p: PathState): PathState | null {
-    const s = ringAlong(this.world.roads, (x, y, r) => this.world.free(x, y, r), p.line, p.s);
+    const s = ringAlong(this.world.roads, openSpot(this.world), p.line, p.s);
     return s === null ? null : { ...p, s };
   }
 
@@ -2938,7 +2938,9 @@ export class Game {
       const [x, y] = w.roads.lanePoint(p, line.w / 2 + 1);
       if (!inside(x, y, 170) || Math.hypot(x - tx, y - ty) < 120) continue;
       const [hx, hy] = w.roads.heading(p);
-      if (!w.free(x, y, 1.3) || !w.free(x + hx * 1.6, y + hy * 1.6, 1.2) || !w.free(x - hx * 1.6, y - hy * 1.6, 1.2) || this.carNear(x, y, 7)) continue;
+      // and where it can be seen from above, not under a roof (`openSpot`)
+      const open = openSpot(w);
+      if (!open(x, y, 1.3) || !w.free(x + hx * 1.6, y + hy * 1.6, 1.2) || !w.free(x - hx * 1.6, y - hy * 1.6, 1.2) || this.carNear(x, y, 7)) continue;
       const z = zoneAround([x, y]);
       return { car: w.proj.toLngLat(x, y), th: Math.atan2(hy, hx), kind: look.kind, colour: look.colour, zone: w.proj.toLngLat(z.x, z.y), r: z.r, to: w.proj.toLngLat(tx, ty), ...(atGarage ? { garage: true } : {}) };
     }

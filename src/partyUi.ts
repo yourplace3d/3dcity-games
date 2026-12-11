@@ -14,7 +14,7 @@ import { dayOf, type Home } from './game/homes';
 import { loadParties, narrowWalk, OCCASIONS, packParty, PARTY_MIN, PARTY_POINTS, pickFood, pointsDue, storeParties, WALK_MAX, type FoodSpot, type SentParty } from './game/party';
 import type { Invite } from './game/invite';
 import type { FoodKind } from './game/services';
-import { RING_CLEAR_M, ringAlong, serviceIcon } from './game/services';
+import { openSpot, RING_CLEAR_M, ringAlong, serviceIcon } from './game/services';
 import { POINTS_MAX } from './game/homePoints';
 import type { World } from './game/world';
 import type { RouteField } from './game/roads';
@@ -475,14 +475,15 @@ export class PartyUi {
 
   /**
    * A home's food place kept from before, its pickup a step along the street where it lies against a wall
-   * (up to 24 m, `ringAlong`): kept so, the runs still compare. One on a street that runs into a building
-   * further than that stays as it is, and the party fetches from another place (`lay`).
+   * or under a roof (up to 24 m, `ringAlong`, `openSpot`): kept so, the runs still compare. One on a street
+   * that runs into or under a building further than that stays as it is, and the party fetches from
+   * another place (`lay`).
    */
   private standKept(world: World, kept: FoodSpot): FoodSpot {
     const [px, py] = world.proj.toLocal(kept.pick.lon, kept.pick.lat);
-    if (Math.abs(px) > world.half - 10 || Math.abs(py) > world.half - 10 || world.free(px, py, RING_CLEAR_M)) return kept;
+    if (Math.abs(px) > world.half - 10 || Math.abs(py) > world.half - 10 || openSpot(world)(px, py, RING_CLEAR_M)) return kept;
     const n = world.roads.nearest(px, py, 30, 'traffic');
-    const s = n && ringAlong(world.roads, (x, y, r) => world.free(x, y, r), n.line, n.s);
+    const s = n && ringAlong(world.roads, openSpot(world), n.line, n.s);
     if (!n || s === null) return kept;
     const [x, y] = world.roads.point(n.line, s);
     return { ...kept, pick: world.proj.toLngLat(x, y) };
@@ -500,7 +501,7 @@ export class PartyUi {
     const inside = Math.abs(px) < half && Math.abs(py) < half;
     // a home's food place kept from before, on a street that runs into a building: this party fetches
     // from another place (`plan`)
-    if (inside && !world.free(px, py, RING_CLEAR_M)) return null;
+    if (inside && !openSpot(world)(px, py, RING_CLEAR_M)) return null;
     const r = inside ? world.roads.route(f, px, py) : null;
     if (!r) {
       // well inside the part of town loaded now and no road to this door: another door
@@ -539,7 +540,7 @@ export class PartyUi {
     const cands = look.flatMap(({ p }) => {
       const n = world.roads.nearest(p.x, p.y, 150, 'traffic');
       // where a car can stand: not on a street the map has running into a building, a step along it at most
-      const s = n && ringAlong(world.roads, (x, y, r) => world.free(x, y, r), n.line, n.s);
+      const s = n && ringAlong(world.roads, openSpot(world), n.line, n.s);
       if (!n || s === null) return [];
       const [rx, ry] = world.roads.point(n.line, s);
       const metres = world.roads.route(f, rx, ry, 0)?.metres;
@@ -554,7 +555,7 @@ export class PartyUi {
       for (let i = 0; i < 12; i++) {
         const at = world.roads.randomPlace('traffic', dx, dy, i < 8 ? 500 : 250, i < 8 ? 1000 : 1400);
         if (!at) continue;
-        const s = ringAlong(world.roads, (x, y, r) => world.free(x, y, r), at.line, at.s);
+        const s = ringAlong(world.roads, openSpot(world), at.line, at.s);
         if (s === null) continue;
         const [rx, ry] = world.roads.point(at.line, s);
         const metres = world.roads.route(f, rx, ry, 0)?.metres;

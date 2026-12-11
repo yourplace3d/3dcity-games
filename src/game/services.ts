@@ -85,9 +85,28 @@ export const DROP = '#ffd400';
 export const RING_CLEAR_M = 1;
 
 /**
+ * Nor under a roof: the camera looks straight down, so a ring on a street that runs under a building is
+ * hidden by it. In New York West 41st Street runs 111 m under the Port Authority Bus Terminal, and a ring
+ * lay far in under it (the owner, 11 December 2026: "Should not happen that the target is hidden so far
+ * inside of a building"). A ring stands where no roof comes within this
+ * of its middle (m), so most of it shows; at a passage's mouth, a step out of it.
+ */
+export const OPEN_SKY_M = 2.5;
+
+/**
+ * Where a ring, or a car to be found, can stand (as `free` for `ringAlong`): clear of walls and water for
+ * its radius (`World.free`), and under the open sky (`OPEN_SKY_M`). A stand-in world in the tests may
+ * have no roofs.
+ */
+export function openSpot(w: { free(x: number, y: number, r: number): boolean; roofs?: { overNear(x: number, y: number, r: number): boolean } }): (x: number, y: number, r: number) => boolean {
+  return (x, y, r) => w.free(x, y, r) && !w.roofs?.overNear(x, y, OPEN_SKY_M);
+}
+
+/**
  * Where along a street a ring can go, nearest the place asked for: that place, or up to 24 m either
- * way along the street where a car can stand (`RING_CLEAR_M`). A station's spot on its forecourt lane
- * drawn against the kiosk still gets its package, a step along. Null where there is no such place.
+ * way along the street where a car can stand (`RING_CLEAR_M`) and, where `free` is `openSpot`, under the
+ * open sky. A station's spot on its forecourt lane drawn against the kiosk still gets its package, a step
+ * along. Null where there is no such place.
  */
 export function ringAlong(net: RoadNet, free: (x: number, y: number, r: number) => boolean, line: number, s: number): number | null {
   const len = net.lines[line].len;

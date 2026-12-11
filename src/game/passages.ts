@@ -633,4 +633,10 @@ export class Roofs {
     if (!this.roofs.length) return false;
     return this.near(x, y, x, y).some((i) => inside([x, y], this.roofs[i].poly));
   }
+
+  /** Whether a roof is over a point or comes within `r` of it: looked for at the point and at four round it. */
+  overNear(x: number, y: number, r: number): boolean {
+    if (!this.roofs.length) return false;
+    return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dy]) => this.over(x + dx, y + dy));
+  }
 }

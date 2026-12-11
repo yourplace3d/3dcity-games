@@ -9,7 +9,7 @@ import { RUN_BANDS, type Course, type Game, type GameEvent } from './game/game';
 import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS, loadXmas, MAX_WAY, MIN_WAY, planGifts, standing, storeXmas, treeKept, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
 import type { PathState } from './game/roads';
 import { dayOf, doorPoint, type Lot } from './game/homes';
-import { ringAlong } from './game/services';
+import { openSpot, ringAlong } from './game/services';
 import type { World } from './game/world';
 import type { HomesUi } from './homesUi';
 import { T } from './i18n';
@@ -113,7 +113,7 @@ export class ChristmasUi {
     // the way as the run will have it (`layOut`): from where the car stands, at the kerb (`Game.moveStart`), to where
     // the home's ring stands, moved along the street to room for it. Measured from the street's middle and the spot
     // nearest the home, a way picked near the most came out longer (1,109 m in tools/christmas-test.mjs)
-    const [rx, ry] = w.roads.point(n.line, ringAlong(w.roads, (x, y, r) => w.free(x, y, r), n.line, n.s) ?? n.s);
+    const [rx, ry] = w.roads.point(n.line, ringAlong(w.roads, openSpot(w), n.line, n.s) ?? n.s);
     const f = w.roads.field(rx, ry);
     if (!f) return;
     const inside = w.half - 120;
@@ -138,7 +138,7 @@ export class ChristmasUi {
    * fetched; its way by road from there is `MIN_WAY` to `wayMax`, or there is no way to this home.
    */
   private layOut(w: World, home: Home, me: Pt, carFirst: boolean, wayMax = MAX_WAY): { drop: LngLat; tree: LngLat; legs: Course['legs'] } | null {
-    const free = (x: number, y: number, r: number) => w.free(x, y, r);
+    const free = openSpot(w);
     const n = w.roads.nearest(home.x, home.y, DOOR_FAR, 'traffic');
     const s = n ? ringAlong(w.roads, free, n.line, n.s) : null;
     if (!n || s === null) return null;

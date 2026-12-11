@@ -31,7 +31,12 @@ try {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline' } }));
       await page.goto(`${base}?check=1${tries ? `&try=${tries}` : ''}#${at}`);
-      await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 240000 });
+      // a place with little on the map asks first (São Paulo's outskirts): play it anyway
+      await page.waitForFunction(() => {
+        const anyway = document.getElementById('btn-anyway');
+        if (anyway && document.getElementById('thin')?.hidden === false) anyway.click();
+        return window.game?.world && document.body.dataset.screen === 'play';
+      }, null, { timeout: 240000, polling: 1000 });
       await page.waitForTimeout(2500);
       // the cards over the picture (a home for sale, the tour) are not what is looked at
       await page.addStyleTag({ content: '.card, #sale, .sale, .tour, #tour, .toast { display: none !important; }' });

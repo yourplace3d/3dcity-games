@@ -5,6 +5,7 @@
 
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { bodiesOn, carBody, carMaterial, type TrafficLook } from './carBody';
+import { drawnAfterRoads } from './roadMesh';
 import type { PathState } from './roads';
 import type { World } from './world';
 
@@ -257,6 +258,7 @@ export class Car {
     this.spec = tune || own ? { ...SPECS[kind], ...own, ...tune } : SPECS[kind];
     const m = buildMesh(kind, colour, look, this.spec);
     this.mesh = m.group;
+    drawnAfterRoads(this.mesh);
     this.lights = m.lights;
     this.r = this.spec.wid / 2 + 0.05;
     this.a = this.spec.len / 2 - this.r;

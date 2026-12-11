@@ -4,6 +4,20 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Wheels no longer cut in half by the road, live (11 December 2026)
+
+By session_01SDAhzHd9PrY84tyu1W8k7i. The owner saw it in the car video: a car's wheels looked cut in half, as if
+sunk in the street. The road ribbons lie 12 cm above the ground, are drawn as if 0.3 m nearer the camera
+(`drawnOverGround`) and keep no depth, and they were drawn after the cars, so they painted over the bottom 0.3 to
+0.4 m of every car seen from the game's camera. Now cars, the people on the pavements and your own figure are
+drawn after every road layer (`drawnAfterRoads` and `OVER_ROADS` = 10 in `src/game/roadMesh.ts`; road layers are
+1 to 9). They write depth, so nothing drawn earlier is wrongly covered. `tests/overRoads.test.ts` checks the order.
+
+- Put on `main` and deployed on the owner's "Do it", on its own, without the roofs (those stay on
+  `claude/3da-roofs-cars-olzd43` until the owner has read their table).
+- The car video's drives were filmed with this build (the video is with the session "3da Paris Tokyo Vienna
+  videos").
+
 ## Brazilian Portuguese, the third language (10 and 11 December 2026)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's handoff of 10 December: "Why do we actually say the app is

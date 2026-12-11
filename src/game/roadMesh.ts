@@ -3,7 +3,7 @@
  * close as the game's camera its pixels show; the ribbons keep kerbs and lane dashes sharp.
  */
 
-import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Pt } from '../geo/polygon';
 import { PALETTE } from '../scene/overlay';
@@ -105,6 +105,20 @@ gl_Position.z = nearer.z / nearer.w * gl_Position.w;`,
     );
   };
   mat.customProgramCacheKey = () => `over-ground-${metres}`;
+}
+
+/** Above every road layer (1 to 9): what is drawn with it comes after the roads. */
+export const OVER_ROADS = 10;
+
+/**
+ * Draw this after the roads. The ribbons lie a little above the ground, are drawn as if nearer
+ * still (`drawnOverGround`) and keep no depth, so a road drawn after a car paints over its wheels
+ * and the bottom of its body. A car drawn after the roads covers the road where it stands.
+ */
+export function drawnAfterRoads(obj: Object3D): void {
+  obj.traverse((o) => {
+    o.renderOrder = OVER_ROADS;
+  });
 }
 
 export class Strip {

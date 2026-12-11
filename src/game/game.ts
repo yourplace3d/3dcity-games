@@ -36,7 +36,7 @@ import { bodiesOn } from './carBody';
 import { carMixAt, trafficLook, type CarMix } from './carRegions';
 import { closeIn, FIND_FAR, FIND_NEAR, CLOSE_IN_S, HAND_M, HAND_SPEED, seen, zoneAround, ZONE_MIN } from './find';
 import type { Input } from './input';
-import { Strip, boreEdges, drawnOverGround } from './roadMesh';
+import { Strip, boreEdges, drawnAfterRoads, drawnOverGround } from './roadMesh';
 import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, type RouteField } from './roads';
 import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
@@ -296,6 +296,7 @@ function playerMesh(): Group {
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.6;
   g.add(ring);
+  drawnAfterRoads(g);
   return g;
 }
 

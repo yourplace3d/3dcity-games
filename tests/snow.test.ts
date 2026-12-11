@@ -93,6 +93,26 @@ describe('snow lying', () => {
     expect(snowKey(false)).toBe('snow-one-0.45-0.80');
   });
 
+  it('a cap: snow only above a height of the shape itself, so the trees keep their green and are not taken for rocks', () => {
+    // the owner, on the preview of the rocks (10 December 2026), of Rio's woods in snow: "I think it's trees"; a crown
+    // under snow on every face that looks up was a white lump with green edges
+    const capped = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+    const plain = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+    snowOn(capped, true, 0.3, 0.9, [0.55, 0.62]);
+    snowOn(plain, true, 0.3, 0.9);
+    // its own program: the cap is written into its shader
+    expect(capped.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+    expect(capped.customProgramCacheKey()).toContain('cap-0.55-0.62');
+    const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
+    capped.onBeforeCompile(shader as never, null as never);
+    expect(shader.vertexShader).toContain('vSnowH = position.y;');
+    expect(shader.fragmentShader).toContain('uSnow * smoothstep(0.30, 0.90, vSnowUp) * smoothstep(0.55, 0.62, vSnowH));');
+    const without = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
+    plain.onBeforeCompile(without as never, null as never);
+    expect(without.vertexShader).not.toContain('vSnowH');
+    expect(without.fragmentShader).toContain(snowFragment(0.3, 0.9));
+  });
+
   it('on the sports grounds too, which stayed green in the snow: their turf faces the sky', () => {
     // a football pitch, 100 m by 64 m
     const pitch: Pitch = { outer: [[-50, -32], [50, -32], [50, 32], [-50, 32]], rect: { cx: 0, cy: 0, ux: 1, uy: 0, hl: 50, hw: 32 }, infill: [] };

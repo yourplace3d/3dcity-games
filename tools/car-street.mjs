@@ -5,7 +5,7 @@
 // 45 m straight down, -lean.png leaned back from 30 m. Prints the draw calls of a frame, and the cars' share of them.
 // MIX=1: instead, 18 cars of the place's own traffic (`carRegions.ts`): its saloons and vans, 45 to 18 as the game
 // draws them (its buses, police and sports cars are the same everywhere), where the game's moving traffic was taken
-// away (parked cars stay: they are the place's too), and the camera higher: <name>-mix-play.png, -mix-lean.png.
+// away (parked cars stay: they are the place's too), and the camera higher: <name>-mix-play.png, -mix-lean.png (and <name>-before-mix-*.png for the boxes).
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -98,7 +98,7 @@ try {
           if (mixed) for (const c of [...g.cars]) if (c.driver === 'ai' || c.driver === 'cop') g.remove(c);
         }, [...where, h, tilt, mixed]);
         await page.waitForTimeout(1800);
-        await page.screenshot({ path: `${OUT}/${name}-${mixed ? '' : `${tag}-`}${view}.png` });
+        await page.screenshot({ path: `${OUT}/${name}-${mixed && tag === 'after' ? '' : `${tag}-`}${view}.png` });
       }
       const calls = await page.evaluate(() => {
         const g = window.game;

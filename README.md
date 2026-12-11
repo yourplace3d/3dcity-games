@@ -488,15 +488,21 @@ the streets, buildings, water and hills come from the same map squares as
 
 ## Languages
 
-English and German (since 28 November 2026). The game speaks the language picked under the start screen's
-English/Deutsch switch (kept as `3da-lang`), else the browser's, else English. Every text a player reads lives
-in `src/lang/en.ts`, with the German of each in `src/lang/de.ts`: a table of the same shape, so a text missing
-in German fails the type check. A text with numbers or names in it is a small function, so each language
-builds its own sentence. The page's own texts carry `data-t`, `data-th` or `data-ta` in `index.html`
-(`src/i18n.ts`). **A new text goes into both tables.** German needs the case of a home or a car
-in a sentence, so lines about them take a `Case` and ask `T.homeRef` or `T.car` for the words. The story's
-messages are kept as they were said: those received before a switch stay in that language. Not yet moved
-over: the add-on in 3da-full.
+English, German (since 28 November 2026) and Brazilian Portuguese (since December 2026). The game speaks the
+language picked under the start screen's English/Deutsch/Português switch (kept as `3da-lang`), else the
+browser's (any `pt-…`, Brazil's or Portugal's, gets the Brazilian table), else English. Every text a player
+reads lives in `src/lang/en.ts`, with the German of each in `src/lang/de.ts` and the Portuguese in
+`src/lang/pt.ts`: tables of the same shape, so a text missing in either fails the type check. A text with
+numbers or names in it is a small function, so each language builds its own sentence. The page's own texts
+carry `data-t`, `data-th` or `data-ta` in `index.html` (`src/i18n.ts`). **A new text goes into all three
+tables.** German needs the case of a home or a car in a sentence, so lines about them take a `Case` and ask
+`T.homeRef` or `T.car` for the words; Portuguese ignores the case but needs the gender of a thing (o
+apartamento, a casa, a van), which its table knows. The game never knows a person's gender, so the
+Portuguese is written not to need it: "Lucas te mandou uma árvore" (no "o"/"a" before a name), "Boas-vindas",
+"Valeu". Money is dollars in every language, written "$1,250", "1.250 $" and "US$ 1.250" (`money`, `num`
+and `metres` in `src/i18n.ts`). The story's messages are kept as they were said: those received before a
+switch stay in that language. Not translated: the link previews in chats (the `og:` tags in `index.html`
+are read by crawlers that run no script) and the add-on in 3da-full.
 
 ## Run it
 

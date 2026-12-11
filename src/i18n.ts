@@ -6,18 +6,31 @@
  * A text with numbers or names in it is a small function, so each language builds its own sentence.
  *
  * Which language: the one picked in the game (kept as `3da-lang`), else the browser's (German for any
- * `de-…`), else English. Tests always run in English, whatever the machine's language.
+ * `de-…`, Brazilian Portuguese for any `pt-…`), else English. Tests always run in English, whatever the machine's language.
  * The page's own texts in `index.html` carry `data-t` (text), `data-th` (text with markup) or `data-ta`
  * ("attribute:key;…") and are filled in by `applyPage()` before anything else runs.
  */
 
 import { en, type Texts } from './lang/en';
 import { de } from './lang/de';
+import { pt } from './lang/pt';
 
-export type Lang = 'en' | 'de';
+export type Lang = 'en' | 'de' | 'pt';
 /** each language by its own name, for the switch */
-export const LANGS: Record<Lang, string> = { en: 'English', de: 'Deutsch' };
-const TABLES: Record<Lang, Texts> = { en, de };
+export const LANGS: Record<Lang, string> = { en: 'English', de: 'Deutsch', pt: 'Português' };
+const TABLES: Record<Lang, Texts> = { en, de, pt };
+
+/**
+ * How each language writes numbers: the locale for grouping ("1,250", "1.250"), the page's language tag,
+ * money around the grouped number ("$1,250", "1.250 $", "US$ 1.250"), and whether a decimal is a comma.
+ * The game's money is dollars in every language; Portuguese writes them as Brazil does, "US$".
+ */
+const NUMBERS: Record<Lang, { locale: string; tag: string; money: (v: string) => string; comma: boolean }> = {
+  en: { locale: 'en-US', tag: 'en', money: (v) => `$${v}`, comma: false },
+  de: { locale: 'de-DE', tag: 'de', money: (v) => `${v} $`, comma: true },
+  // a no-break space, so "US$" never ends a line apart from its number
+  pt: { locale: 'pt-BR', tag: 'pt-BR', money: (v) => `US$ ${v}`, comma: true },
+};
 const KEPT = '3da-lang';
 
 function isLang(l: unknown): l is Lang {
@@ -73,7 +86,7 @@ function look(key: string): string | null {
 /** Fills in the texts of `index.html` (and any part of the page added with the same marks). */
 export function applyPage(root: ParentNode = document): void {
   if (root === document) {
-    document.documentElement.lang = lang;
+    document.documentElement.lang = NUMBERS[lang].tag;
     document.title = T.pageTitle;
   }
   for (const el of root.querySelectorAll<HTMLElement>('[data-t]')) {
@@ -93,20 +106,19 @@ export function applyPage(root: ParentNode = document): void {
   }
 }
 
-/** Money as the language writes it: "$1,250" or "1.250 $". */
-export function money(n: number): string {
-  const v = Math.round(n);
-  return lang === 'de' ? `${v.toLocaleString('de-DE')} $` : `$${v.toLocaleString('en-US')}`;
+/** Money as the language writes it: "$1,250", "1.250 $", "US$ 1.250". `l`: another language than the game's (tests). */
+export function money(n: number, l: Lang = lang): string {
+  return NUMBERS[l].money(Math.round(n).toLocaleString(NUMBERS[l].locale));
 }
 
 /** A whole number with the language's grouping. */
-export function num(n: number): string {
-  return Math.round(n).toLocaleString(lang === 'de' ? 'de-DE' : 'en-US');
+export function num(n: number, l: Lang = lang): string {
+  return Math.round(n).toLocaleString(NUMBERS[l].locale);
 }
 
-/** A distance: "350 m", "1.2 km" (German "1,2 km"). */
-export function metres(m: number): string {
+/** A distance: "350 m", "1.2 km" (German and Portuguese "1,2 km"). */
+export function metres(m: number, l: Lang = lang): string {
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
   const km = (m / 1000).toFixed(1);
-  return `${lang === 'de' ? km.replace('.', ',') : km} km`;
+  return `${NUMBERS[l].comma ? km.replace('.', ',') : km} km`;
 }

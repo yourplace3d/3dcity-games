@@ -7,14 +7,12 @@
 import { kmBetween } from './game/bank';
 import type { Home } from './game/homes';
 import { rentShare, type Reno } from './game/renovation';
-import { T } from './i18n';
+import { money, T } from './i18n';
 
 /** homes this near the first home of a town are listed with it (km): the spread of a big city */
 export const TOWN_KM = 15;
 /** at most this many homes of one town are listed; the rest are counted */
 const LIST_MAX = 40;
-
-const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 export interface HomeLine {
   home: Home;

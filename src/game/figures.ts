@@ -11,6 +11,7 @@
  */
 
 import { BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { drawnAfterRoads } from './roadMesh';
 
 /** people are drawn larger than life, so you can see them from the air */
 export const FIGURE_SCALE = 1.75;
@@ -183,6 +184,8 @@ export class Crowd {
       return m;
     });
     this.group.add(...this.meshes);
+    // feet on the pavement, not cut off by it
+    drawnAfterRoads(this.group);
   }
 
   /** A slot for a new person in these clothes, or -1 when the crowd is full. */

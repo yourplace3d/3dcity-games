@@ -4,6 +4,18 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Wheels no longer cut in half by the road (11 December 2026)
+
+The owner saw it in the car video: a car's wheels looked cut in half, as if sunk in the street. The road
+ribbons lie 12 cm above the ground, are drawn as if 0.3 m nearer the camera (`drawnOverGround`) and keep no
+depth, and they were drawn after the cars, so they painted over the bottom 0.3 to 0.4 m of every car seen from
+the game's camera. Now cars, the people on the pavements and your own figure are drawn after every road layer
+(`drawnAfterRoads` and `OVER_ROADS` = 10 in `src/game/roadMesh.ts`; road layers are 1 to 9). They write depth,
+so nothing drawn earlier is wrongly covered. `tests/overRoads.test.ts` checks the order.
+
+- On this branch and not on `main`: the live game still has the cut wheels until the owner says to put it live.
+- The video's drives were filmed again with a build of `main` plus this change.
+
 ## Real roofs by region, on a branch for the owner to read (11 December 2026)
 
 By session_01SDAhzHd9PrY84tyu1W8k7i, Milestone 1 of the handoff "3DA, real roofs by region, then real-shaped

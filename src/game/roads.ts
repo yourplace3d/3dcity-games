@@ -27,6 +27,8 @@ const JOIN_M = 2.5;
  */
 const TRAIN_MIN_M = 200;
 const TRAM_MIN_M = 80;
+/** a funicular's track is enough for its one short car from this long (Lisbon's Lavra is 188 m) */
+const FUNICULAR_MIN_M = 60;
 /**
  * At the end of a line, a tram or train goes on along another unless that one doubles back (turns by more
  * than 120°): a way split at a tight corner is a corner, two legs of a loop drawn apart are not.
@@ -679,7 +681,7 @@ export class RoadNet {
     });
     for (const [i, l] of this.lines.entries())
       if (l.train || l.tram) {
-        l.short = (total.get(find(i)) ?? 0) < (l.train ? TRAIN_MIN_M : TRAM_MIN_M);
+        l.short = (total.get(find(i)) ?? 0) < (l.funicular ? FUNICULAR_MIN_M : l.train ? TRAIN_MIN_M : TRAM_MIN_M);
         l.piece = find(i);
       }
   }

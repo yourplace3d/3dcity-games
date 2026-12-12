@@ -25,7 +25,7 @@ export interface Special {
   id: SpecialId;
   /** the kind of car it drives as */
   kind: 'sedan' | 'sport' | 'van';
-  look: Exclude<CarLook, '' | 'painted'>;
+  look: Exclude<CarLook, '' | 'painted' | 'funicular'>;
   colour: string;
   /** top speed (m/s) and pull (m/s²) */
   top: number;

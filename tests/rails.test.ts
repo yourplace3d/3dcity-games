@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Group } from 'three';
-import { Car, collideCars } from '../src/game/cars';
+import { Car, collideCars, FUNICULAR, SPECS } from '../src/game/cars';
 import { Game } from '../src/game/game';
 import type { LineFeature } from '../src/geo/osm';
 import { RoadNet } from '../src/game/roads';
@@ -429,6 +429,101 @@ describe('a tram on its rails', () => {
     const on = (c: Car) => roads.lines[c.path!.line];
     expect(trains.filter((c) => on(c).funicular)).toHaveLength(1);
     expect(trains.filter((c) => !on(c).funicular).length).toBeGreaterThan(1);
+    // the funicular's is its short car, the railway's the long train
+    for (const c of trains) expect([c.look, c.spec.len]).toEqual(on(c).funicular ? ['funicular', FUNICULAR.len] : ['', SPECS.train.len]);
+  });
+
+  it("a funicular's car is short and slow, after Lisbon's: up and down a lift's length of track, waiting at each end, lying along the slope", async () => {
+    const { w, inside } = await world();
+    // a funicular as long as Lisbon's Glória, Bica or Lavra (265, 283, 188 m: here 150 m), up a hill of one in five;
+    // as much ordinary railway beside it is too short for a train, as before
+    const roads = new RoadNet([
+      { kind: 'rail', pts: [[-75, 100], [75, 100]], widthM: 3, bridge: false, funicular: true },
+      { kind: 'rail', pts: [[-75, -100], [75, -100]], widthM: 3, bridge: false },
+    ], 750);
+    const ww = w as unknown as { roads: RoadNet; groundY: (x: number, y: number) => number };
+    ww.roads = roads;
+    ww.groundY = (x: number) => 0.2 * x;
+    expect(roads.lines.map((l) => l.short)).toEqual([false, true]);
+    const spawn = (inside as unknown as { spawnTraffic: (k: string, a: number, b: number) => Car | null }).spawnTraffic.bind(inside);
+    let car: Car | null = null;
+    for (let k = 0; k < 200 && !car; k++) car = spawn('train', 0, 400);
+    expect(car).not.toBeNull();
+    const c = car!;
+    expect(c.look).toBe('funicular');
+    expect(c.spec.len).toBeLessThan(10);
+    expect(c.spec.top).toBeLessThanOrEqual(6);
+    // set off from a standstill, as after the wait at an end
+    c.vx = 0;
+    c.vy = 0;
+    let fastest = 0;
+    let still = 0;
+    let longestStill = 0;
+    // the ends it reached, in turn: 'top' and 'bottom' (within 15 m of them)
+    const ends: string[] = [];
+    for (let k = 0; k < 2400; k++) {
+      inside.drive(c, 0.05);
+      c.step(0.05, w);
+      inside.onRails(c, 0.05);
+      fastest = Math.max(fastest, c.speed);
+      still = c.speed < 0.05 ? still + 0.05 : 0;
+      longestStill = Math.max(longestStill, still);
+      const end = c.x > 60 ? 'top' : c.x < -60 ? 'bottom' : null;
+      if (end && ends.at(-1) !== end) ends.push(end);
+      // on its track all the while, never past its ends
+      expect(Math.abs(c.y - 100)).toBeLessThan(1);
+      expect(Math.abs(c.x)).toBeLessThan(76);
+    }
+    // two minutes: from end to end and back, and on again (150 m at about 4 m/s, and the waits), never faster than a
+    // funicular goes, and a wait at each end that is a wait, not a stop for good (at a pull of 0.8 it set off from
+    // nowhere, and ran at 2 m/s)
+    expect(fastest).toBeLessThanOrEqual(c.spec.top + 0.2);
+    expect(fastest).toBeGreaterThan(3.5);
+    expect(ends.length).toBeGreaterThanOrEqual(3);
+    expect(longestStill).toBeGreaterThan(6);
+    expect(longestStill).toBeLessThan(12);
+    // it lies along the hill, nose up going up and nose down going down; a car on the flat as before
+    c.th = 0;
+    c.place(w);
+    expect(c.mesh.rotation.z).toBeCloseTo(Math.atan(0.2), 3);
+    c.th = Math.PI;
+    c.place(w);
+    expect(c.mesh.rotation.z).toBeCloseTo(-Math.atan(0.2), 3);
+    const sedan = inside.addCar('sedan', 0, 0, 0);
+    sedan.place(w);
+    expect(sedan.mesh.rotation.z).toBe(0);
+  });
+
+  it("a funicular's car slows for a car on its track, as a tram does, and waits rather than turn back; a train runs on", async () => {
+    // Lisbon's run up streets with the traffic: the Glória's car had a car of traffic on top of it
+    const { w, inside } = await world();
+    (w as unknown as { roads: RoadNet }).roads = new RoadNet([{ kind: 'rail', pts: [[-75, 100], [75, 100]], widthM: 3, bridge: false, funicular: true }], 750);
+    const add = (inside as unknown as { addCar: (k: string, x: number, y: number, th: number, colour?: string, look?: string) => Car }).addCar.bind(inside);
+    const meet = (look: string, seconds: number) => {
+      const car = add('sedan', 30, 100, Math.PI / 2);
+      car.driver = 'none';
+      const c = add('train', 0, 100, 0, undefined, look);
+      c.driver = 'ai';
+      let closest = Infinity;
+      let turned = false;
+      for (let k = 0; k < seconds * 20; k++) {
+        inside.drive(c, 0.05);
+        c.step(0.05, w);
+        inside.onRails(c, 0.05);
+        closest = Math.min(closest, car.x - c.x);
+        if (Math.cos(c.th) < 0) turned = true;
+      }
+      car.gone = c.gone = true;
+      return { closest, turned };
+    };
+    // 30 m off: in 12 s it comes up behind the car and stops short of it (before it would edge through, after 5 s
+    // of waiting), facing it still
+    const fun = meet('funicular', 12);
+    expect(fun.closest).toBeGreaterThan(FUNICULAR.len / 2 + 1);
+    expect(fun.turned).toBe(false);
+    // the long train brakes for nothing but another train, as before: it is up to the car to keep off
+    const train = meet('', 12);
+    expect(train.closest).toBeLessThan(SPECS.train.len / 2);
   });
 
   it('a tram in a street under a road on stilts, or on a bridge with the street, meets the cars as before', async () => {

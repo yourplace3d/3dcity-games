@@ -4,6 +4,70 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: debugging and optimising" (13 and 14 November, closed 12 December 2026)
+
+Written on the owner's "Handoff" by session_01SDAhzH2XYMS8Lkoi4EZVeC, the session that wrote the first notes at
+the bottom of this file and started the session "3DA: what brings players back". Its own work was done on 13 and
+14 November and was never given an entry; this is it. Nothing of it is open. The session changed no code after
+14 November: it only relayed the other session's notes to the owner and brought its copy up to `main`.
+
+**What it built, all live since 14 November and all still in the code**
+
+1. **A square of the city is built in steps** (`breathe()` in `World.load`, `src/game/world.ts`). Built in one
+   piece it stopped the game for 600 to 800 ms on the test machine each time the next square came; in steps the
+   longest pause there was about 230 ms. The ribbon normals (`upNormals`) and the crossings' keys were also made
+   quicker. The owner had put the lag down to the screen recording.
+2. **`?fps` readout** (`fpsReadout` in `src/main.ts`): frames a second, the slowest frame, the size drawn and the
+   detail in percent, triangles and draws. Kept in the browser until `?fps=off`.
+3. **A coarser picture when a device can't keep up** (`Game.tune`): below 48 frames a second the resolution goes
+   down a step at a time to half, and back up when frames come easily; a raise that doesn't hold doubles the wait
+   before the next. If a coarser picture is no faster (a screen held at 30 a second), it goes back to full for
+   good. Off under a script (`navigator.webdriver`), so filming is unchanged.
+4. **The big map** (tap the little map, or `M`; the game waits while it is open), asked for by players on Reddit
+   through the session that drafts the replies. The switch for the line on the road moved onto it as a button.
+   A later session made it zoom (5 December entry).
+5. **Taps on the little map arrive on tablets** (`#hud { z-index: 1 }`): the steering area lay over it on tablets
+   and on phones held sideways and swallowed every tap, so the old tap for the route line never worked there.
+6. **The ground no longer shows through streets on slopes** (`surfaceY` in `world.ts`, `drawnOverGround` in
+   `roadMesh.ts`). The engine's `groundY` blends a square's four corners; the ground is drawn as two flat
+   triangles. On a slope the two differ by decimetres and the ground covered the asphalt in triangular patches
+   (the owner saw them in the trailers; clear in San Francisco). Everything now stands on the ground as drawn,
+   and ribbons are drawn as if 0.3 m nearer the camera. **That 0.3 m later cut the cars' wheels in half**; the
+   11 December entry below is its repair (cars are drawn after the roads). Anything new that stands lower than
+   0.3 m on a street and is drawn before the roads will be painted over the same way.
+
+**What it found out, so it need not be found again**
+
+- **The game never asked Overpass.** A commenter worried about rate limits. The Overpass code in `src/geo/osm.ts`
+  is the engine's and is not in the built game; streets and buildings come from OpenFreeMap's tiles, heights from
+  the terrain tiles on AWS, each tried twice and kept on the device. What does lean on public servers with limits
+  is the search for a place's name (Photon, then Nominatim), and there is one tile provider and no second.
+- **Where the triangles were on 13 November:** road ribbons were about 73% of a square's triangles (some 410,000
+  of 565,000 in Berlin), each layer one mesh for the whole square, so all are sent to the graphics card whatever
+  the camera sees. Cutting the ribbons into pieces that can be left out was held back until real frame rates
+  were known. The scene has changed much since; measure again before acting on this.
+- **The game's own work is small:** about 0.3 ms a frame for traffic, people and rules in Berlin on that day.
+  Slowness on a device is the drawing, not the rules.
+- **Real frame rates were never reported.** The owner was asked for the three `?fps` lines from the Mac and the
+  iPad and none came; the adaptive resolution was tested with made-up frame rates only, never on a device.
+- **How the loading was measured:** a build without minifying (`npx vite build --minify false --outDir <dir>`),
+  Chrome's profiler through Playwright's CDP session, and `PerformanceObserver` for long tasks. The scripts were
+  in the session's scratch folder and are gone; this is enough to write them again.
+- **A test that taps the little map on a sideways phone** found fault 5; `devices['iPhone 13 landscape']` in
+  Playwright is the screen it showed on.
+
+**Decided by the owner in this session**
+
+- No street names on the map, "at least not yet", and no map beyond the loaded square (13 November).
+- The traffic that queues behind a walker or a stopped car was left alone: "it is kind of real life experience".
+- A visitor counter, error reports and a second tile source were offered and not taken up then (counts came later
+  by other sessions; see the entries on play counts).
+- To look for what brings players back in a session of its own, open to leaving the first concept altogether
+  (14 November); that session's entries are below.
+
+**State of this session's copy:** `main` at `d0d8a4d`, nothing local. Its branch `claude/brave-cori-175uvw` in
+this repository is all in `main` since 14 November and can go.
+
 ## Handoff from the session "3DA: rings, the Peak Tram, the story's line" (11 December 2026, night)
 
 Written on the owner's "Deploy the game write handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, which also did the

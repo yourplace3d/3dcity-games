@@ -102,8 +102,12 @@ the streets, buildings, water and hills come from the same map squares as
   open, **"Continue the story"** (11 December 2026), with the chapter and what it asks. It comes once the place's
   name and the first lines are gone (10 s of play at least, 1.5 s with nothing said), never over a card or a box of
   the game's (measured in place first: on a phone the lines lie over the panel of a building for sale), and never
-  with a package on board. Its button is the Story tab's: the run is put down and the way shown, or "Go to"
-  the home town; "Not now" keeps the run (`goOnTick` in `src/storyUi.ts`). Each
+  with a package on board. At Christmas, though, it comes 3 s after getting into the car with the tree on it, the
+  tree on board (the owner, 11 December 2026: "It can appear three seconds after entering the car maybe?";
+  `GO_ON_IN_CAR_S`). Its button is the Story tab's: the run is put down (the tree with it) and the way shown, or
+  "Go to" the home town; "Not now" keeps the run (`goOnTick` in `src/storyUi.ts`). Counted (`story`: `offered`
+  when shown, `go` or `town` for its button, `later` for "Not now"; `docs/supabase/play_counts_story.sql`, on the
+  server since 12 December 2026). Each
   chapter finished in play is counted (`chapter`, its number), once a browser; chapters ticked for a player
   who was further on are not. (The server dropped chapters 9 and 10 until `docs/supabase/play_counts_firsthome.sql`.) The Story tab also keeps "The story so far": each choice, and how it went.
   Kept as `3da-story`.
@@ -415,8 +419,17 @@ the streets, buildings, water and hills come from the same map squares as
   beside the track. The sign is the same everywhere for now: a white bus on a blue disc, a white tram on a red one;
   no operator's own symbol is drawn (`src/game/stopShapes.ts`). Trains run on the railway tracks and
   brake for nothing but another train: keep off the track. At the end of a track a train or tram waits a moment and goes back the way it came. A funicular's track (the Peak
-  Tram in Hong Kong; the tiles' `subclass`) gets one train at a time, as the real one has one car going up and down:
-  two met head on half way up the hill (11 December 2026). A stretch of track shorter than 200 m (80 m for trams), such as a bit between two tunnels, is drawn but gets no train (`TRAIN_MIN_M` in `src/game/roads.ts`). Trams and trains run on two bogies: the
+  Tram in Hong Kong, Lisbon's lifts, Montmartre's; the tiles' `subclass`) gets one car at a time, as the real ones
+  have one car going up and down: two trains met head on half way up the hill (11 December 2026). That car is its own
+  (the owner, the same night: "funiculars in general … should get shorter cars maybe you can be inspired by
+  Lisboa?"): 9 m long, yellow below a band of cream round its five windows a side, big windows at both ends since it
+  never turns, a lamp at each, two axles and a trolley pole trailing from its roof, after the Glória's and the
+  Bica's (no company's name or emblem); it runs at about 4 m/s (5 at most), waits 8 s at each end, lies along the
+  slope (pitched to the ground under its wheels, at most 30°), goes by with no train's rumble, and slows for cars and
+  people on its track as a tram does, waiting rather than turning back, since Lisbon's run up streets with the
+  traffic (`FUNICULAR` in `src/game/cars.ts`, `funicular` in `src/game/carBody.ts`). `node tools/funicular-test.mjs` runs Lisbon's three and
+  the Peak Tram on real tiles. A stretch of track shorter than 200 m (80 m for trams, 60 m for a funicular, so
+  Lisbon's Lavra, 188 m, has its car), such as a bit between two tunnels, is drawn but gets no train (`TRAIN_MIN_M` in `src/game/roads.ts`). Trams and trains run on two bogies: the
   front follows the rails, the back follows where the front has been, and the body lies between them
   (`Game.onRails`). Trains have no stations yet. You can take a bus; trams stay on their rails. A subway
   entrance is a stairwell going down, with a sign on a post beside it (a white letter on a blue disc:

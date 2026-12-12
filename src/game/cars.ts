@@ -13,9 +13,10 @@ export type CarKind = 'sedan' | 'sport' | 'van' | 'police' | 'bus' | 'tram' | 't
 export type Driver = 'none' | 'ai' | 'cop' | 'player';
 /**
  * A look of its own: `painted`, a bus in its own paint, not the yellow of the town's buses (`game/garage.ts`);
- * the others are the special cars a garage has delivered (`game/specials.ts`), which no car in traffic looks like.
+ * `funicular`, the one short car of a funicular (`FUNICULAR`); the others are the special cars a garage has
+ * delivered (`game/specials.ts`), which no car in traffic looks like.
  */
-export type CarLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster' | TrafficLook;
+export type CarLook = '' | 'painted' | 'funicular' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster' | TrafficLook;
 
 interface Spec {
   len: number;
@@ -51,6 +52,18 @@ export const LOOK_SPECS: Partial<Record<TrafficLook, Partial<Spec>>> = {
   ambulance: { len: 6.0, wid: 2.1, body: 1.3, top: 30, acc: 6 },
   fire: { len: 8.2, wid: 2.45, body: 1.6, top: 20, acc: 4.5 },
 };
+
+/**
+ * A funicular's car, run as a train on its track: short and slow, after Lisbon's (the owner, 11 December 2026, of the
+ * Peak Tram drawn as the game's 25 m train at train speed: "funiculars in general … should get shorter cars maybe you
+ * can be inspired by Lisboa?"). The Glória's and the Bica's cars are about this long; a funicular runs at walking to
+ * cycling pace (the Peak Tram's newest cars at up to 6 m/s, Lisbon's slower). Its pull is a tram's or less, but well
+ * over the rolling's 0.4 m/s²: at 0.8 a car that had stopped at the end of its track never set off again (a step's
+ * gain under 0.02 m/s is taken for standing still), and on the way it ran at under 2 m/s.
+ */
+export const FUNICULAR: Spec = { len: 9, wid: 2.3, body: 2.4, top: 5, acc: 2.5 };
+/** the steepest a funicular's car is tilted (radians, about 30°): the Peak Tram's track is 27° at its steepest */
+const FUNICULAR_PITCH = 0.53;
 
 export const PAINT = ['#c8362e', '#2f6fb5', '#e8e6df', '#2d2f33', '#e0a526', '#3f8f5a', '#8a8f96', '#7a3f8f', '#d9703a', '#5fa8b8'];
 const box = new BoxGeometry(1, 1, 1);
@@ -108,7 +121,7 @@ function boxMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group
   const lights: Mesh[] = [];
   if (kind === 'bus' || kind === 'tram' || kind === 'train') {
     // a long box with a band of windows and a pale roof; the tram has a joint in the middle
-    const paint = kind === 'bus' ? (look === 'painted' ? colour : '#e8b923') : kind === 'train' ? '#2f5d8a' : '#e9e6df';
+    const paint = kind === 'bus' ? (look === 'painted' ? colour : '#e8b923') : look === 'funicular' ? '#f2b705' : kind === 'train' ? '#2f5d8a' : '#e9e6df';
     const stripe = kind === 'bus' ? '#20242b' : kind === 'train' ? '#e9e6df' : '#c8362e';
     g.add(part(paint, s.len, s.body, s.wid, 0, 0.35 + s.body / 2, 0));
     g.add(part('#20242b', s.len - 0.6, 0.7, s.wid + 0.04, 0, 0.35 + s.body * 0.68, 0));
@@ -254,7 +267,7 @@ export class Car {
 
   constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number; len?: number }, readonly look: CarLook = '') {
     // a car of its own make: the looks of its kind, with its own top speed, pull and length
-    const own = (LOOK_SPECS as Partial<Record<string, Partial<Spec>>>)[look];
+    const own = look === 'funicular' ? FUNICULAR : (LOOK_SPECS as Partial<Record<string, Partial<Spec>>>)[look];
     this.spec = tune || own ? { ...SPECS[kind], ...own, ...tune } : SPECS[kind];
     const m = buildMesh(kind, colour, look, this.spec);
     this.mesh = m.group;
@@ -413,7 +426,29 @@ export class Car {
     this.mesh.rotation.y = this.th;
     // going down nose first
     this.mesh.rotation.z = this.sink * 0.12;
+    // a funicular's car lies along its track, up the hill: drawn level, one end would stand in the hillside and the
+    // other over thin air (a car does not, being short and on roads that are seldom that steep)
+    if (this.look === 'funicular') {
+      const [lift, pitch] = alongSlope(world, this.x, this.y, this.th, this.spec.len);
+      this.mesh.position.y += lift;
+      // the ground's model is rougher than a track laid up a hill: steeper than any funicular, it is a viaduct or a cutting
+      this.mesh.rotation.z = Math.max(-FUNICULAR_PITCH, Math.min(FUNICULAR_PITCH, pitch));
+    }
   }
+}
+
+/**
+ * How a car `len` long at (x, y), facing `th`, lies on the ground along it: how much higher its middle is than the
+ * ground just under it (where its ends' ground is higher on average, as in a hollow), and its pitch (radians, nose up).
+ * Measured where its wheels are, a little in from its ends.
+ */
+export function alongSlope(world: Pick<World, 'groundY'>, x: number, y: number, th: number, len: number): [number, number] {
+  const a = len * 0.35;
+  const c = Math.cos(th) * a;
+  const s = Math.sin(th) * a;
+  const front = world.groundY(x + c, y + s);
+  const back = world.groundY(x - c, y - s);
+  return [Math.max(0, (front + back) / 2 - world.groundY(x, y)), Math.atan2(front - back, 2 * a)];
 }
 
 /** Two cars that overlap are pushed apart and trade speed along the line between them. */

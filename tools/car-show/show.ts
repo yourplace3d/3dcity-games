@@ -51,6 +51,7 @@ const LONG: Entry[] = [
   { name: 'bus in its own paint', kind: 'bus', colour: '#3f8f5a', look: 'painted' },
   { name: 'tram', kind: 'tram', colour: '#e9e6df', look: '' },
   { name: 'train', kind: 'train', colour: '#2f5d8a', look: '' },
+  { name: 'funicular', kind: 'train', colour: '#f2b705', look: 'funicular' },
 ];
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -189,7 +190,7 @@ if (view === 'mix') {
 } else {
   // from straight above, north up, as the game looks down
   const list = view === 'long' ? LONG : q.get('set') === 'new' ? NEW : [...TRAFFIC, ...SPECIAL];
-  const per = view === 'long' ? 4 : q.get('set') === 'new' ? 8 : 5;
+  const per = view === 'long' ? 5 : q.get('set') === 'new' ? 8 : 5;
   const gap = view === 'long' ? 5 : 3.4;
   const rowGap = view === 'long' ? 30 : q.get('set') === 'new' ? 9.5 : 7.5;
   list.forEach((e, i) => make(e, (i % per) * gap - ((per - 1) * gap) / 2, Math.floor(i / per) * rowGap - (Math.floor((list.length - 1) / per) * rowGap) / 2, Math.PI / 2));

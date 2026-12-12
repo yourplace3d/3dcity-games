@@ -72,6 +72,8 @@ const FOLLOW_M = 18;
 const FOLLOW_STOP_M = 30;
 const FOLLOW_COOL_S = 6;
 
+/** seconds a funicular's car waits at each end of its track (a train turns back after 2.5) */
+const FUNICULAR_WAIT_S = 8;
 /** What a vehicle keeps to: its rails, or the streets. */
 const railsOf = (kind: CarKind): 'tram' | 'train' | null => (kind === 'tram' || kind === 'train' ? kind : null);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -1224,11 +1226,12 @@ export class Game {
     const [x, y] = w.roads.lanePoint(p, this.lane(p, kind));
     if (this.carNear(x, y, kind === 'bus' || railsOf(kind) ? 30 : 12) || !w.free(x, y, 1.2)) return null;
     const [hx, hy] = w.roads.heading(p);
-    const pick = this.regional(kind, false);
+    // on a funicular, its one short car (`FUNICULAR`), not the long train
+    const pick: { look: CarLook; colour?: string } = line.funicular ? { look: 'funicular' } : this.regional(kind, false);
     const c = this.addCar(kind, x, y, Math.atan2(hy, hx), pick.colour, pick.look);
     c.driver = kind === 'police' ? 'cop' : 'ai';
     c.path = p;
-    const v = kind === 'train' ? 14 : kind === 'tram' || kind === 'bus' ? 6 : SPEED_LIMIT[line.kind] * 0.7;
+    const v = line.funicular ? c.spec.top * 0.8 : kind === 'train' ? 14 : kind === 'tram' || kind === 'bus' ? 6 : SPEED_LIMIT[line.kind] * 0.7;
     c.vx = hx * v;
     c.vy = hy * v;
     return c;
@@ -1372,11 +1375,12 @@ export class Game {
         c.th = wrap(c.th + Math.PI);
         c.vx = 0;
         c.vy = 0;
-        c.dwell = 2.5;
+        // a funicular's car waits at its station a while, for people to get on and off
+        c.dwell = c.look === 'funicular' ? FUNICULAR_WAIT_S : 2.5;
         c.ahead = [other ? other.line : p.line];
       }
       const base = SPEED_LIMIT[net.lines[p.line].kind] ?? 8;
-      limit = chase ? Math.min(31, base * 2.3) : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
+      limit = chase ? Math.min(31, base * 2.3) : c.look === 'funicular' ? c.spec.top : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
       // buses and trams wait a moment at each of their stops
       if (transit) {
         if (c.dwell > 0) {
@@ -1579,24 +1583,26 @@ export class Game {
     if (avoid && c.pushy <= 0) {
       const fx = Math.cos(c.th);
       const fy = Math.sin(c.th);
-      // a train needs longer to stop, and the one coming the other way is closing too
-      const look = c.kind === 'train' ? 30 + Math.max(0, vf) * 4 : 9 + Math.max(0, vf) * 1.3;
+      // a train needs longer to stop, and the one coming the other way is closing too. A funicular's car is no such
+      // train: Lisbon's run up streets with the traffic, and it slows for what is on its track as a tram does
+      const heavy = c.kind === 'train' && c.look !== 'funicular';
+      const look = heavy ? 30 + Math.max(0, vf) * 4 : 9 + Math.max(0, vf) * 1.3;
       const gapTo = (ox: number, oy: number, r: number, wide: number) => {
         const dx = ox - c.x;
         const dy = oy - c.y;
         const ahead = dx * fx + dy * fy;
         if (ahead <= 0 || ahead > look + r || Math.abs(dx * fy - dy * fx) > wide) return;
         const gap = ahead - r - c.a - c.r;
-        const cap = c.kind === 'train' ? Math.max(0, gap - 8) * 0.3 : Math.max(0, gap - 2.5) * 1.1;
+        const cap = heavy ? Math.max(0, gap - 8) * 0.3 : Math.max(0, gap - 2.5) * 1.1;
         if (cap < want) {
           want = cap;
           blocked = cap < 1;
         }
       };
       // a train brakes for another train and for nothing else: keeping off the track is up to you
-      const train = c.kind === 'train';
+      const train = heavy;
       // a tram, held on its rails and never giving way, also slows for a car close beside its track
-      const wide = c.kind === 'tram' ? c.spec.wid / 2 + 1 : 1.5;
+      const wide = c.kind === 'tram' || c.look === 'funicular' ? c.spec.wid / 2 + 1 : 1.5;
       for (const o of this.cars) {
         if (o === c || o.gone || (train && o.kind !== 'train') || Math.abs(o.x - c.x) >= 110 || Math.abs(o.y - c.y) >= 110) continue;
         // a car looking at a train ahead asks where its own way meets the train; a tram, where the car is
@@ -1637,7 +1643,8 @@ export class Game {
         });
       // from where it stands, not from the point ahead it was steering for; only where there is track to go back on
       // (the tram on the track of its own side stays; the one that came the wrong way along it goes back)
-      const turn = !!c.path && c.stuck > 2.5 && (c.kind === 'train' || (c.kind === 'tram' && !this.onRightTrack(c) && headOn()));
+      // (a funicular's car held up in its street waits, as a tram does, and then edges through: it has no other way)
+      const turn = !!c.path && c.stuck > 2.5 && ((c.kind === 'train' && c.look !== 'funicular') || (c.kind === 'tram' && !this.onRightTrack(c) && headOn()) || (c.look === 'funicular' && headOn()));
       const back = turn ? this.attach(c.x, c.y, wrap(c.th + Math.PI), railsOf(c.kind) ?? 'train') : null;
       // a train turns round even where no track is found behind it, as it always did; a tram only onto track
       if (back || (turn && c.kind === 'train')) {
@@ -3680,7 +3687,8 @@ export class Game {
       if (o.gone) continue;
       const d = Math.hypot(o.x - px, o.y - py);
       if (o.driver === 'cop' && this.heat > 0 && o.hp > 0) siren = Math.max(siren, 1 - d / 190);
-      else if (o.kind === 'train' && o.speed > 3) train = Math.max(train, 1 - d / 150);
+      // a funicular's car goes by with a hum, not a train's rumble
+      else if (o.kind === 'train' && o.look !== 'funicular' && o.speed > 3) train = Math.max(train, 1 - d / 150);
     }
     return {
       driving: !!c && c.hp > 0,

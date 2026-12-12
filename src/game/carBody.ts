@@ -593,7 +593,7 @@ export type TrafficLook = (typeof TRAFFIC_LOOKS)[number];
 export const isTrafficLook = (v: unknown): v is TrafficLook => typeof v === 'string' && (TRAFFIC_LOOKS as readonly string[]).includes(v);
 /** The kind a body of traffic drives as: a box van, an ambulance and a fire engine as vans, the rest as cars. */
 export const trafficKind = (look: TrafficLook): 'sedan' | 'van' => (look === 'boxvan' || look === 'ambulance' || look === 'fire' ? 'van' : 'sedan');
-export type BodyLook = '' | 'painted' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster' | TrafficLook;
+export type BodyLook = '' | 'painted' | 'funicular' | 'convertible' | 'coupe' | 'limo' | 'round' | 'truck' | 'roadster' | TrafficLook;
 
 /** A saloon: bonnet, cab and boot. */
 function saloon(m: Measures, long = false): Shape {
@@ -888,6 +888,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
   const L = m.len;
   const h = L / 2;
   const W = m.wid;
+  if (kind === 'train' && look === 'funicular') return funicular(b, m);
   if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m);
   if (look === 'scooter') return scooter(b, colour, m);
   if (look === 'boxvan' || look === 'ambulance' || look === 'fire') return boxTruck(b, look, colour, m);
@@ -1258,6 +1259,71 @@ function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Me
   pair(b, h - 0.08, h + 0.012, clear + 0.62, clear + 0.8, W / 2 - 0.55, W / 2 - 0.15, HEAD);
   pair(b, -h - 0.012, -h + 0.08, clear + 0.62, clear + 0.8, W / 2 - 0.55, W / 2 - 0.15, TAIL);
   return done(b, top + 0.12);
+}
+
+/**
+ * A funicular's car, after Lisbon's (the Glória, the Bica, the Lavra): short, yellow, a band of cream round its
+ * windows, big windows at both ends, since it goes up and down without turning, a lamp at each, two axles under it
+ * and a trolley pole trailing from its roof. Seen from above, the game's view: a short yellow car with cream edges
+ * and the pole, not the long blue train. No company's name or emblem.
+ */
+function funicular(b: Body, m: Measures): Built {
+  const L = m.len;
+  const W = m.wid;
+  const h = L / 2;
+  const clear = 0.36;
+  const top = clear + m.body;
+  const belt = clear + 1.05;
+  const yellow = surf('#f2b705', 0.4);
+  const cream = surf('#f4efdf', 0.35);
+  const grey = surf('#3a3d44', 0.2);
+  // the body from the side: square ends, the roof rounding down to them
+  const p = new Path().to(-h + 0.1, clear, DARK).to(h - 0.1, clear, yellow).to(h, clear + 0.12, yellow).to(h, top - 0.22, yellow).to(h - 0.3, top, yellow).to(-h + 0.3, top, yellow).to(-h, top - 0.22, yellow).to(-h, clear + 0.12, yellow);
+  prism(b, p.pts, p.edges, yellow, W / 2, 0.1);
+  // the cream round the windows, sides and ends: the sill, the posts between the windows and the band above them
+  const z = W / 2 + 0.008;
+  box(b, -h - 0.008, h + 0.008, belt, top - 0.24, -z, z, cream);
+  const win0 = belt + 0.1;
+  const win1 = top - 0.42;
+  // five windows a side, between six posts; the end windows over the lamp
+  const posts = 6;
+  const span = L - 0.7;
+  for (let k = 0; k < posts - 1; k++) {
+    const x0 = -span / 2 + (span * k) / (posts - 1) + 0.09;
+    const x1 = -span / 2 + (span * (k + 1)) / (posts - 1) - 0.09;
+    box(b, x0, x1, win0, win1, -z - 0.006, z + 0.006, GLASS);
+  }
+  box(b, -h - 0.014, h + 0.014, win0, win1, -W / 2 + 0.3, W / 2 - 0.3, GLASS);
+  // a thin dark line under the cream, along the sides
+  box(b, -h + 0.05, h - 0.05, belt - 0.07, belt - 0.02, -z - 0.004, z + 0.004, grey);
+  // a lamp at each end, in the middle of the dash
+  box(b, -h - 0.016, h + 0.016, clear + 0.5, clear + 0.72, -0.16, 0.16, HEAD);
+  // the roof: cream along both edges, so the car reads from above, and the pole's base in the middle
+  box(b, -h + 0.32, h - 0.32, top - 0.01, top + 0.025, W / 2 - 0.38, W / 2 - 0.12, cream);
+  box(b, -h + 0.32, h - 0.32, top - 0.01, top + 0.025, -W / 2 + 0.12, -W / 2 + 0.38, cream);
+  box(b, -0.5, 0.5, top, top + 0.16, -0.32, 0.32, grey);
+  // the trolley pole, trailing back and up from its base, with its shoe at the end
+  const x0 = 0.2;
+  const x1 = -h + 0.6;
+  prism(
+    b,
+    [
+      [x0 - 0.06, top + 0.12],
+      [x0 + 0.06, top + 0.16],
+      [x1 + 0.03, top + 1.05],
+      [x1 - 0.06, top + 1.0],
+    ],
+    grey,
+    grey,
+    0.035,
+  );
+  box(b, x1 - 0.14, x1 + 0.06, top + 0.98, top + 1.08, -0.12, 0.12, grey);
+  // two axles under it, close to the ends
+  for (const x of [h - 1.7, -h + 1.7]) {
+    box(b, x - 0.75, x + 0.75, 0.22, clear + 0.02, -W / 2 + 0.4, W / 2 - 0.4, DARK);
+    wheels(b, [x], 0.3, W, 0.14, 0.3, 10);
+  }
+  return done(b, top + 0.16);
 }
 
 function done(b: Body, roof: number): Built {

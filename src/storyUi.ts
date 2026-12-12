@@ -135,6 +135,12 @@ const SCENE_AFTER_S = 30;
 const GO_ON_AFTER_S = 10;
 const GO_ON_QUIET_S = 1.5;
 const GO_ON_S = 16;
+/**
+ * At Christmas the tree is on board as soon as the player is in its car, so the line came only once the tree was
+ * home. It comes this many seconds after they get in instead (the owner, 11 December 2026: "It can appear three
+ * seconds after entering the car maybe?"), with the tree on board: by then the tree's own line is going.
+ */
+const GO_ON_IN_CAR_S = 3;
 
 
 export class StoryUi {
@@ -151,6 +157,10 @@ export class StoryUi {
   /** "Continue the story" has had its turn on this visit (`goOnTick`), and its line while it shows */
   private goOnSaid = false;
   private goOnEl: HTMLElement | null = null;
+  /** the load on board when it was shown (the Christmas tree, or none): another taken while it shows sends it away */
+  private goOnLoad: unknown = null;
+  /** seconds of play in a car on this visit, since the player last got in (for the Christmas tree's run) */
+  private carS = 0;
   /** `playedS` when something was last said over the game, for `goOnTick`; and when it may look for room again */
   private saidAtS = 0;
   private goOnRetryS = 0;
@@ -197,6 +207,7 @@ export class StoryUi {
     this.goOnSaid = false;
     this.saidAtS = 0;
     this.goOnRetryS = 0;
+    this.carS = 0;
     this.goOnEl?.remove();
     this.goOnEl = null;
     this.queue = this.queue.filter((q) => !q.again);
@@ -444,7 +455,7 @@ export class StoryUi {
     }
     this.guideTick();
     this.followTick(dt);
-    if (!covered) this.goOnTick();
+    if (!covered) this.goOnTick(dt);
     // one mission at a time (the owner, 6 December 2026): nothing while a run is on, nor while the door has the
     // player (a ring, its paper and a little after; the way there once tapped, until they have been met), nor while
     // a home here waits for a station's package that is not this chapter's (its green rings have the arrow)
@@ -484,20 +495,26 @@ export class StoryUi {
    * the usual infos are through"). So once a visit, among the lines at the top, never over a card: after
    * `GO_ON_AFTER_S` of play, once nothing else has been said for `GO_ON_QUIET_S`, where it lies over none of the
    * game's boxes (`fits`), and with no package on board (its button puts the run down, which would drop the load):
-   * between two deliveries, then. Its button is the Story
-   * tab's (`goOn`); "Not now" keeps the run. The chapters of the first visit (1 to 3) have their own lines and cards.
+   * between two deliveries, then. At Christmas, though, `GO_ON_IN_CAR_S` after the player gets into the car with the
+   * tree on it, the tree on board (else it came only once the tree was home). Its button is the Story tab's (`goOn`),
+   * which puts the run down, the tree with it; "Not now" keeps the run. The chapters of the first visit (1 to 3) have
+   * their own lines and cards. Shown, and each of its two buttons, counted (`story`: offered, go or town, later).
    */
-  private goOnTick(): void {
+  private goOnTick(dt: number): void {
     const { game } = this.host;
+    this.carS = game.car ? this.carS + dt : 0;
     // a package taken while it shows: the run is played, and the line goes
-    if (this.goOnEl && (game.job || game.party || game.find || game.run.over)) {
+    if (this.goOnEl && ((game.job && game.job !== this.goOnLoad) || game.party || game.find || game.run.over)) {
       this.goOnEl.remove();
       this.goOnEl = null;
     }
     if (this.goOnSaid || game.run.over || this.host.quiet()) return;
     if (this.host.saying?.()) this.saidAtS = this.playedS;
-    if (this.playedS < GO_ON_AFTER_S || this.playedS - this.saidAtS < GO_ON_QUIET_S || this.playedS < this.goOnRetryS) return;
-    if (game.job || game.party || game.find || this.host.doorHolds?.()) return;
+    // at Christmas, in the car with the tree on it: a little after getting in, whatever else was said
+    const tree = !!game.xmas && game.job?.gift === 'tree' && !!game.car;
+    if (tree ? this.carS < GO_ON_IN_CAR_S : this.playedS < GO_ON_AFTER_S || this.playedS - this.saidAtS < GO_ON_QUIET_S) return;
+    if (this.playedS < this.goOnRetryS) return;
+    if ((game.job && !tree) || game.party || game.find || this.host.doorHolds?.()) return;
     const n = this.story.open;
     const go = n >= 4 ? this.goOn(true) : null;
     if (!go) {
@@ -519,13 +536,17 @@ export class StoryUi {
     yes.textContent = to ? go.label : T.storyGoOn;
     yes.addEventListener('click', () => {
       close();
+      countPlay('story', to ? 'town' : 'go');
       go.run();
     });
     const no = document.createElement('button');
     no.type = 'button';
     no.className = 'no';
     no.textContent = T.notNow;
-    no.addEventListener('click', close);
+    no.addEventListener('click', () => {
+      close();
+      countPlay('story', 'later');
+    });
     row.append(yes, no);
     el.append(row);
     // where it would lie over a box of the game's, it waits, and looks again in a second: on a phone the lines
@@ -536,8 +557,10 @@ export class StoryUi {
     }
     this.goOnSaid = true;
     this.goOnEl = el;
+    this.goOnLoad = game.job;
     this.shownAt = performance.now();
     this.host.show(el, GO_ON_S * 1000);
+    countPlay('story', 'offered');
   }
 
   /** The Discord's card (`discord.ts`): small, over the game, and it waits for nobody. */

@@ -191,9 +191,11 @@ export function countVisit(query: URLSearchParams): void {
  * delivery, each once a page load; "skip1" to "skip3" the tour skipped, with the step it was at; "left1"
  * the page left while the first step's card was up. So of "1": "2" got in, "skip1" skipped, "left1" left
  * looking at the first card, and the rest left during the descent or sat there. (Until 29 November 2026
- * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.)
+ * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.) "story": the line "Continue
+ * the story" as a visit begins with a run (`storyUi.ts`), "offered" when shown, then "go" or "town" (its button: the
+ * way shown here, or the home town loaded) or "later" ("Not now").
  */
-export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite', detail = ''): void {
+export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite' | 'story', detail = ''): void {
   send(kind, detail);
 }
 

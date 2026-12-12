@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // the newest change to count_play: whichever file changes it next is read here in its place
-import sql from '../docs/supabase/play_counts_xmas.sql?raw';
+import sql from '../docs/supabase/play_counts_story.sql?raw';
 import live from '../docs/supabase/play_counts_firsthome.sql?raw';
 import { ALL } from '../src/game/story';
 import { FIRST_HOME } from '../src/linkCount';
@@ -24,12 +24,12 @@ function kindsSent(): Set<string> {
   return kinds;
 }
 
-describe('the database knows every word the game sends (docs/supabase/play_counts_xmas.sql)', () => {
+describe('the database knows every word the game sends (docs/supabase/play_counts_story.sql)', () => {
   it('lists every kind the code sends', () => {
     const known = listed('if count_play.kind not in');
     const sent = kindsSent();
     // the search itself works: these are sent from linkCount.ts, main.ts, homesUi.ts and storyUi.ts
-    for (const k of ['new', 'back', 'start', 'run', 'home', 'rent', 'chapter', 'tour', 'city', 'time', 'discord', 'firsthome']) expect(sent).toContain(k);
+    for (const k of ['new', 'back', 'start', 'run', 'home', 'rent', 'chapter', 'tour', 'city', 'time', 'discord', 'firsthome', 'story']) expect(sent).toContain(k);
     // a new kind in the code needs a change to count_play with it, or the server drops it
     for (const k of sent) expect(known, `count_play drops the kind "${k}"`).toContain(k);
   });
@@ -48,9 +48,20 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     for (const w of ['xmas-opened', 'xmas-done']) expect(sources['../src/main.ts']).toContain(`countPlay('invite', '${w}')`);
     expect(sources['../src/inviteUi.ts']).toContain("countPlay('invite', `${which}-made`)");
   });
+  it('lists every word of "Continue the story" the game sends, and no other: shown, its button here or to the home town, Not now', () => {
+    const words = listed("if count_play.kind = 'story'");
+    const story = sources['../src/storyUi.ts'] ?? '';
+    const sent = [...story.matchAll(/countPlay\('story', '([a-z]+)'\)/g)].map((m) => m[1]);
+    // the button's word is chosen by where the chapter waits
+    if (story.includes("countPlay('story', to ? 'town' : 'go')")) sent.push('town', 'go');
+    expect(words.sort()).toEqual([...new Set(sent)].sort());
+    expect(words.sort()).toEqual(['go', 'later', 'offered', 'town']);
+  });
   it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
     const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
-    const drop = (text: string) => text.split('\n').filter((l) => !l.includes("count_play.kind = 'invite'") && !l.includes('xmas-'));
+    // what this file adds: the Christmas wish's words (from play_counts_xmas.sql) and the kind 'story'
+    const ours = (l: string) => l.includes("count_play.kind = 'invite'") || l.includes('xmas-') || l.includes("count_play.kind = 'story'") || l.includes('"Continue the story"') || l.includes('the way shown here; town:');
+    const drop = (text: string) => text.split('\n').map((l) => l.replace(", 'firsthome', 'story')", ", 'firsthome')")).filter((l) => !ours(l));
     expect(drop(fn(sql))).toEqual(drop(fn(live)));
     expect(sql).toContain("is distinct from '57d598eebc88194efb74f330eeae337f' then");
   });

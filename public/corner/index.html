@@ -132,6 +132,7 @@ body.paired #trk{display:flex}
      <span class="ph" id="p-size"></span>
      <span class="ph nud">Height <button type="button" id="p-dn" aria-label="Lower">&#9660;</button><output id="p-up"></output><button type="button" id="p-ub" aria-label="Higher">&#9650;</button></span>
      <span class="ph nud">Seam gap <button type="button" id="p-gl" aria-label="Smaller gap">&#9664;</button><output id="p-gap"></output><button type="button" id="p-gr" aria-label="Bigger gap">&#9654;</button></span>
+     <span class="ph nud">Angle <button type="button" id="p-al" aria-label="Smaller angle">&#9664;</button><output id="p-ang"></output><button type="button" id="p-ar" aria-label="Bigger angle">&#9654;</button></span>
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
@@ -720,7 +721,7 @@ function phoneUi(full) {
     $('p-model').innerHTML = MODELS.map(x => `<option value="${x[0]}">${x[1]}${x[0] === g ? ' (detected)' : ''}</option>`).join('');
     $('p-model').value = PC.model || g;
   }
-  $('p-up').textContent = mm(PC.up); $('p-gap').textContent = mm(PC.gap);
+  $('p-up').textContent = mm(PC.up); $('p-gap').textContent = mm(PC.gap); $('p-ang').textContent = S.angle + '°';
   // a phone lying sideways with the rotation lock on can show the picture upside down: offer a turn
   document.body.classList.toggle('rotq', !!(table() && own && own.portrait));
   document.body.classList.toggle('home', standalone);
@@ -737,6 +738,18 @@ $('p-dn').addEventListener('click', () => nudge('up', -1));
 $('p-ub').addEventListener('click', () => nudge('up', 1));
 $('p-gl').addEventListener('click', () => nudge('gap', -1));
 $('p-gr').addEventListener('click', () => nudge('gap', 1));
+// the angle between the screens, in the stand's 5° steps; a paired phone is told too
+function setAngle(a, tell) {
+  a = Math.max(70, Math.min(180, Math.round(a)));
+  if (a === S.angle) return;
+  S.angle = a; rebuild(); remeasure();
+  // keep it in the address, so the phone starts with it next time (from the home screen too)
+  const h = location.hash.replace(/^(#phone-[a-z]+-[a-z]+-)(\d+)/, '$1' + a);
+  if (h !== location.hash) { history.replaceState(null, '', h); try { localStorage.setItem('corner3d-last', h.slice(1)); } catch(e) {} }
+  if (tell && peer && peer.ch.readyState === 'open') for (const ms of [0, 150, 400, 900]) setTimeout(() => { try { peer.ch.send(JSON.stringify({angle: a})); } catch(e) {} }, ms);
+}
+$('p-al').addEventListener('click', () => setAngle(S.angle - 5, true));
+$('p-ar').addEventListener('click', () => setAngle(S.angle + 5, true));
 $('p-model').addEventListener('change', e => { PC.model = e.target.value; savePC(); remeasure(); });
 $('p-grid').addEventListener('click', () => { gridOn = !gridOn; if (gridBox) gridBox.visible = gridOn; $('p-grid').setAttribute('aria-pressed', gridOn); });
 $('p-wake').addEventListener('click', async () => {
@@ -916,7 +929,7 @@ function newPeer() {
   const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
   const p = {pc, ch};
   ch.onopen = () => { if (peer === p) paired(); };
-  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; } catch(err) {} };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
   return p;
 }
@@ -1049,6 +1062,7 @@ $('p-pair').addEventListener('click', startPairing);
 $('pair-x').addEventListener('click', () => stopPairing());
 // for tests: the code on show, and reading a code as if the camera had seen it
 window.__trk = () => trk && {rot: trk.rot, miss: trk.miss};
+window.__angle = () => S.angle;
 window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () => !!(peer && peer.ch.readyState === 'open'), remote: () => remote && remote.eye.toArray(), send: a => sendEye(V(...a)), eye: () => shown.toArray()};
 
 const qrs = {};

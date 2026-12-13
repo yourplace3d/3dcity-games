@@ -5,12 +5,38 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
+## Latest (13 December 2026, 21:05 UTC): the phones show version 5 and the game plays
+
+After the handoff below and a `/clear`, the owner wrote "It worked read handoff". Asked what worked (a
+question card), they answered: **the phones show version 5**, **the game plays with the pad at the sides**,
+and they got there by **scanning the QR codes again** (the `?v=5` codes).
+
+What that settles, and what it does not:
+
+- The site sends version 5 for the `?v=5` addresses. The case "the server sends an old page whatever the
+  address" is out.
+- Version 2 on the screens earlier was then not what those addresses give: most likely older tabs or icons.
+  That is a conclusion, not something seen; the check page was never opened and the owner was never given
+  its link.
+- **Not known:** whether a Home Screen icon made from an older address shows version 5, and whether the
+  page's own update (in the page from version 5) works on the real site. The first change after version 5
+  will show it: phones on version 5 should move to it by themselves. Do not promise that to the owner before
+  it has been seen once.
+- The iPad was not asked about and not mentioned.
+- The owner said the game plays. They gave no verdict on the stick's and buttons' size, the traffic's
+  penalty or the car's size.
+
+The check page (`public/corner/check.html`) stays until the page's own update has been seen working on a
+phone once. Then remove it.
+
+So the open list below now starts at its item 3 (only if asked), then the earlier handoff's list.
+
 ## Later handoff (13 December 2026, 21:00 UTC): the bracket, the gamepad game, devices stuck on an old page
 
 Written on the owner's "Handoff", which followed their "Stop". The session had been cleared (`/clear`) before
 this part, so it began from the files and the earlier handoff below, not from memory.
 
-### Read this first: the owner's devices show version 2, and nobody knows why
+### The owner's devices showed version 2 (over in practice: see "Latest" above)
 
 The page is at **version 5** on the branch and on the published preview. The owner's iPad and both iPhones
 show **version 2**. Until that is solved the owner cannot see anything built after 20:23 UTC, which includes
@@ -182,10 +208,9 @@ stops the car for half a second and costs 2 s, Boost is 1.6 times the speed, the
 
 ### Open, in this order
 
-1. **Why the devices show version 2:** the check page, as above. Nothing else is worth showing the owner
-   until that works.
-2. **The owner's verdict on the gamepad at the sides,** once a phone runs version 4 or later. They have only
-   ever seen the first shape.
+1. ~~Why the devices show version 2~~ Over in practice: the phones show version 5 after the codes were
+   scanned again (see "Latest" at the top).
+2. ~~The owner's verdict on the gamepad at the sides~~ "Game plays, pad at sides" (see "Latest").
 3. Then, if asked: the size of the stick and buttons, the traffic's penalty, the car's size.
 4. The earlier handoff's list, below, from its first item on (results from the phones: the face seen
    sideways, the angle against the cardboard).

@@ -12,9 +12,10 @@ next night. What it did is in the entry under this one.
 
 **Where things stand**
 
-- **Live:** "Deploy the game" run 136 was started on `main` at `a867e93` (13 December, 10:00 UTC) and was
-  uploading to mindmacher.com/3da/ when this was written; the next commit says how it ended. Look in the Actions tab
-  rather than take this line's word.
+- **Live:** the game as at `a867e93`, "Deploy the game" run 136, 13 December 2026, 10:00 to 10:01:42 UTC, on its
+  first attempt. Checked after: mindmacher.com/3da serves the same files a build of `a867e93` makes here (the same
+  hashed names, `index-Bks6qMji.js` and `events-WWtBK-tO.js`), with the funicular's paint and the `story` counts in
+  them. `main` is a commit or two further, this note alone.
 - **On the server since 12 December, about 00:05 UTC:** `count_play` from `docs/supabase/play_counts_story.sql`
   (migration `play_counts_story`): the kind `story` (`offered`, `go`, `town`, `later`) and the Christmas wishes'
   `xmas-made`, `xmas-opened`, `xmas-done`, which had been dropped since #105 because `play_counts_xmas.sql` was never

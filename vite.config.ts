@@ -29,6 +29,15 @@ export default defineConfig({
   // relative base: the build works from any static host path
   base: './',
   plugins: [previewStorage()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      // the game, and 3DA for the corner page (`src/corner/engine.ts`): a file of its own with a name that
+      // stays, `corner/3da.js`, beside `public/corner/index.html`, which loads it only when 3DA is asked for
+      input: { index: 'index.html', corner3da: 'src/corner/engine.ts' },
+      output: { entryFileNames: (chunk) => (chunk.name === 'corner3da' ? 'corner/3da.js' : 'assets/[name]-[hash].js') },
+    },
+  },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 } as Parameters<typeof defineConfig>[0]);

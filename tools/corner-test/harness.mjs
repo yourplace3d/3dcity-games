@@ -8,16 +8,28 @@ import { createRequire } from 'node:module';
 // Playwright is not one of this project's packages: it is taken from wherever this machine has it (as `require` finds it)
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = fileURLToPath(new URL('../../public/corner', import.meta.url));
-const PRE = '/3dcity-games/preview/pr-115/corner/';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png', '.task': 'application/octet-stream' };
+const SITE = '/3dcity-games/preview/pr-115/';
+const PRE = SITE + 'corner/';
+// For 3DA in the page: a built game to serve around it (`CORNER_DIST=<folder>`), with its `corner/3da.js` and
+// `assets/`. Build it with a map baked in and put the map's files in `<folder>/corner/map/` (see drive3da.mjs).
+const DIST = process.env.CORNER_DIST || '';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.task': 'application/octet-stream' };
 export function serve() {
   return new Promise(res => {
     const srv = http.createServer((q, r) => {
       const u = new URL(q.url, 'http://x');
-      if (!u.pathname.startsWith(PRE)) { r.writeHead(404); return r.end(); }
-      let f = path.join(ROOT, decodeURIComponent(u.pathname.slice(PRE.length)) || 'index.html');
-      if (f.endsWith('/')) f += 'index.html';
-      fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end('no'); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+      if (!u.pathname.startsWith(SITE)) { r.writeHead(404); return r.end(); }
+      const rel = decodeURIComponent(u.pathname.slice(SITE.length));
+      // the page itself always from this repository as it is now; the rest of the site from the built game
+      const tries = [];
+      if (rel.startsWith('corner/')) tries.push(path.join(ROOT, rel.slice(7) || 'index.html'));
+      if (DIST) tries.push(path.join(DIST, rel || 'index.html'));
+      const next = () => {
+        const f = tries.shift();
+        if (!f) { r.writeHead(404); return r.end('no'); }
+        fs.readFile(f, (e, d) => { if (e) return next(); r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+      };
+      next();
     }).listen(0, '127.0.0.1', () => res({ srv, base: `http://127.0.0.1:${srv.address().port}${PRE}` }));
   });
 }

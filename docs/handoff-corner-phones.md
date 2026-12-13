@@ -5,9 +5,122 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
+## Version 7 (13 December 2026, 22:40 UTC): 3DA itself in the corner page
+
+**Read this first.** The owner wrote: "How can we emulate 3DA now ? I think you are on the wrong branch we
+need the corner app", with the page's own `offAxis` function pasted under it. The branch was the right one:
+the link they had been given opens the game, and the corner page is the same address with `corner/` behind
+it. What they asked for is "Then 3DA" from the list below, and it is built, in this repository and inside
+the corner page, not in `3da-full`. **The owner has not seen it.** Everything below was seen in the test
+browser only, with one district of Berlin; nothing was seen on a phone.
+
+### What it is
+
+The corner page keeps everything it knew: the codes, the pairing, the Table layout, the rotation lock, the
+eye, the pad. A button in the menu, **Play 3DA: this phone is the gamepad**, with a list of 13 cities and a
+field for any place, loads the real game into the page and draws it in place of the made-up town:
+
+- **The real map and the real game**: the streets, houses with their real roofs, trees, water, the traffic,
+  the people, the rings and packages, the money, the season (white roofs and falling dots in December are
+  3DA's own snow). The stick drives as in 3DA, the round button is the brake, the second button gets you out
+  of a car and into one.
+- **The car keeps its place** in the middle of the lying phone and the town moves under it, north away from
+  you, as in version 6. The lying phone shows 100 m of town across (1 m of town is 1.4 mm on the glass);
+  **− and +** at the top right of the pad go through 60, 80, 100, 120, 150 and 200 m, and the other phone
+  follows.
+- **Houses in front of the car lie flat**, each as a whole (a house sinks or stands; it is never bent), and
+  rise from 3 to 7 m behind the car. Trees likewise. Their shadows are still drawn at full height: known,
+  left.
+- **The phone that is the gamepad plays; the other is told**, about 30 times a second: where the view is and
+  how fast it moves, the player's car, the cars and people near by, the rings, the way on the road. It
+  loads the same streets by itself and draws that moment carried on to now, by the clock comparison the
+  page already had. When the playing phone starts loading the next map square it says so, and the other
+  loads it beforehand.
+
+### How it is built
+
+| File | What |
+|---|---|
+| `src/corner/engine.ts` | 3DA for the corner page: `Corner3da`, one `Game` with its own canvas and renderer. The page gives it for every picture a `Frame` (the glass's three corners, the eye, where the view's middle sits on the desk, metres of town per metre of desk, `open` for Table), in desk metres. `render()` draws the game's scene with the projection from the page (`offAxis`, the same reckoning). The pressing down is put into the game's materials from here (`patch`, every 0.7 s, `onBeforeCompile`), so the game's own files know nothing of it. Hands itself to the page as `window.corner3da` (what a build's entry file exports is dropped). |
+| `src/corner/snap.ts` | What one phone tells the other: `Snap` (version 2), and `CornerDraw`, what the game asks of whoever draws it. |
+| `src/game/game.ts` | A section "corner mode" before `cloud(`: `present` (the one place the game draws: `corner.render` if there is a corner), `boardStart`, `snapshot`, `follow`, `followSquare`, `prefetchSquare`, `sameSquare`. In `view()`: `camLock` (the view where it was told to be) and `camV` (how fast it moves). Nothing changes for the game without a corner (`corner` is null). |
+| `vite.config.ts` | A second entry: `src/corner/engine.ts` becomes `corner/3da.js` (6 kB), a name that stays. It shares the game's code with the game's page (`assets/places-….js`, 1.16 MB; the game's own part is `assets/index-….js`, 254 kB). |
+| `src/base.ts`, `src/geo/mapCache.ts` (`setBakedFolder`), `src/game/trees.ts`, `src/geo/roofSquares.ts` | Where the game's own files lie (`roofs/`, `landcover/`, a baked map) is asked of `assetBase()` and no longer of the page's address, since the corner page is one folder further in. |
+| `public/corner/index.html` | Version 7. The section "3DA: the real map and the real game": `load3da` (`import('./3da.js?v=' + VERSION)`), `start3da`, `frame3da`, `step3da`, `zoom3`. A second canvas `#c3` over the page's own. Messages: `{g:'on', w:'3da'}`, `{q: Snap, a: metres across}`, `{h3: [top, text]}`. |
+| `tools/corner-test/drive3da.mjs`, `harness.mjs` | The test on two paired pages, below. |
+
+Two things that are easy to get wrong:
+
+- **The game takes no step longer than a twentieth of a second.** On a phone (or a test browser) that draws
+  fewer than 20 pictures a second it runs slow, and its speeds are per second of the game, not of the clock.
+  The playing phone therefore tells the speeds by the clock (`rate` in `engine.ts`). Without it the two
+  views were 0.8 m of town apart in the test browser; with it 2 cm.
+- **Moments are stamped with the start of the picture** on both phones (`performance.timeOrigin + now` of
+  the picture, not the clock after drawing), so a phone that draws slowly is not also behind by its drawing.
+
+### What was tested, and how
+
+The map servers are out of reach from this container (only the heights are), and a wider network was
+declined earlier. So the test build has one district baked in, the way the game's own artifact build has:
+
+```
+VITE_BAKED_AT="52.5170,13.3889" npx vite build --outDir <folder> --emptyOutDir
+# then that district's 18 files (t-14-880{0,1,2}-537{2,3,4}.png and v-14-….txt) into <folder>/corner/map/
+CORNER_DIST=<folder> node tools/corner-test/drive3da.mjs <pictures> [seconds] [sharpness]
+```
+
+The 18 files were read from the owner's own artifact "3DA" (its `map/` folder) into
+`/home/user/corner-testmap/map/` of this container (5.6 MB, not in the repository; they go with the
+container). Seen, in the test browser (no graphics card, 6 to 12 pictures a second):
+
+- Both pages draw 3DA; streets meet at the seam; the money and the metres to the ring on both.
+- The two views while the game drives itself: **0.02 m of town apart on average, 0.05 m at the worst**
+  (15 looks, each compared at the moment it was drawn).
+- The button: out of the car ("Get in" on the button), and in again. − : 120 m on both.
+- Exit: both back in the page's own town. Then the other phone takes the pad and plays, and the first is
+  told. No errors on either page in any run.
+- The game's own page from the same build still reaches play; `npm test` 794 passed; `tsc` clean;
+  `npm run build` passes. The page's own game (`drive.mjs`): as before, 1.2 mm apart on average.
+
+**Not seen, any of it on phones:** whether it runs smoothly there (each phone draws about 420 thousand
+triangles and a shadow map with a second WebGL canvas beside the page's own); the real map servers from
+the corner page (only the baked district); a typed place (the search is out of reach here); the stick
+(only the game's own autopilot drove, plus the brake and the button); the other phone when the playing one
+crosses into the next map square (the code for it has never run); the upright corner (not Table) with 3DA;
+the page's own update from version 6 to 7 on real phones.
+
+Known: **nothing here touches a saved game.** The corner page lies on the same address as the game, and the
+game's parts keep things in the browser's store under names beginning with `3da-` (skill, garage, story,
+Christmas, events…); the preview's own-store script is put into the game's page only. So the page sends
+those names to `corner3d-3da/…` before it loads 3DA (`ownStore` in the page; without it 3DA is not loaded),
+and the test checks it (a name of the game's written from the page lands at `corner3d-3da/…`; in the
+test's short drives the game itself wrote nothing at all). Money is not kept at all: every start
+is at $0 (the game's page does the saving, and it is not here). A station's job is taken without asking (there is no card here to answer); no little
+map, no sound controls, no shop, no houses to buy: the corner page has the stick, the brake, one button.
+`corner/3da.js` names the shared file by its hash, so for the minutes after a new deployment a phone can
+hold a `3da.js` whose shared file is gone; "3DA did not load: Exit, and try again" then loads it afresh.
+
+### Where things stand
+
+| What | Where, and how far |
+|---|---|
+| The branch | `claude/quirky-galileo-31gcyc`, version 7 pushed. |
+| Pull request #115 | Open, draft, unmerged; it must stay so. |
+| The codes | `…/corner/?v=7#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing), made with `node tools/corner-test/codes.mjs <picture.png> 7` and sent as a file. |
+| `yourplace3d/3da-full` | Untouched. Its older corner mode (two upright screens in one browser) is not what runs here. |
+
+**Open, in this order:**
+
+1. **What the owner sees of version 7 on the phones**: does 3DA load (how long), does it run smoothly, do
+   the two phones stay together, how does it drive. If it is too slow: fewer metres across (+), the shadow
+   map, the second phone's houses.
+2. Still unanswered from version 6: whether the phones moved to the new version by themselves.
+3. The check page (`public/corner/check.html`) goes once the page's own update has been seen to work.
+4. Shadows of the pressed houses; the map-square change on the second phone, tested with two baked districts.
+
 ## Version 6 (13 December 2026, 21:35 UTC): the town follows the car
 
-**Read this first.** The game in the page is no longer what "The game" further down describes (that is
+The game in the page is no longer what "The game" further down describes (that is
 version 5). Version 6 is on the branch and on the published preview (deployment `success` 21:33:03 UTC, the
 `site` branch's `index.html` and `check.html` equal the branch's). **The owner has not seen it yet**: they
 were sent the two codes (`…/corner/?v=6#phone-floor-tab-100-30-15-0-4`, `…#phone-back-tab-100-30-15-0-4`) and

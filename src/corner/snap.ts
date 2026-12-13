@@ -1,0 +1,48 @@
+/**
+ * Corner mode (`engine.ts`): what the game hands its picture to, and what the phone that plays tells the
+ * phone that only shows. Types only: the game imports this file, never the engine.
+ */
+
+import type { Scene, WebGLRenderer } from 'three';
+
+/** In place of the picture from above: the town through the glasses of a corner. */
+export interface CornerDraw {
+  /** how far around the player traffic and people come and go, metres */
+  viewR: number;
+  /** how far around the view's middle the town is lit and shaded, metres */
+  reach: number;
+  /** the view's middle (game metres, and the ground's height there) */
+  render(r: WebGLRenderer, scene: Scene, x: number, y: number, gy: number): void;
+}
+
+/** [id, kind, colour, look, x, y, heading] */
+export type SnapCar = [number, string, string, string, number, number, number];
+/** [id, shirt, trousers, skin, hair, x, y, heading, step, swing, lying down] */
+export type SnapPerson = [number, string, string, string, string, number, number, number, number, number, number];
+/** [colour, x, y, z, size] in the scene */
+export type SnapRing = [string, number, number, number, number];
+
+/** One moment of the game, for a phone that draws it without playing. */
+export interface Snap {
+  v: 2;
+  /** when, on the clock of the phone that plays (ms) */
+  t: number;
+  /** centre of the loaded square: lon, lat */
+  o: [number, number];
+  /** the view's middle and how it moves: x, y, per second x, y */
+  cam: [number, number, number, number];
+  /** you on foot: x, y, heading */
+  me: [number, number, number];
+  /** the car you are in, by id, or -1; and how you move, per second */
+  car: number;
+  pv: [number, number];
+  cars: SnapCar[];
+  people: SnapPerson[];
+  rings: SnapRing[];
+  /** the line on the road: a number that changes with it, its colour, and now and then its points (x, y, x, y…) */
+  way: [number, string, number[] | null] | null;
+  /** how the town is pressed down in front of the car (`engine.ts`), so both phones do the same */
+  press: [number, number, number, number] | null;
+  /** the square the phone that plays is loading to move on to (lon, lat), so the other loads it too */
+  nx: [number, number] | null;
+}

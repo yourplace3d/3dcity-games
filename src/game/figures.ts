@@ -166,6 +166,8 @@ export class Crowd {
   readonly group = new Group();
   private readonly meshes: InstancedMesh[];
   private readonly used: boolean[];
+  /** what the figure in each slot wears (corner mode tells the other phone) */
+  readonly looks: Array<Look | null> = [];
   private readonly hidden = new Matrix4().makeScale(0, 0, 0);
   private top = 0;
 
@@ -193,6 +195,7 @@ export class Crowd {
     const i = this.used.indexOf(false);
     if (i < 0) return -1;
     this.used[i] = true;
+    this.looks[i] = look;
     this.meshes.forEach((m, k) => {
       m.setColorAt(i, tmpC.set(colourOf(look, PARTS[k].colour)));
       if (m.instanceColor) m.instanceColor.needsUpdate = true;

@@ -19,6 +19,7 @@
 import { cacheGet, cacheSet } from './cache';
 import { BAKED, mapFetch } from './mapCache';
 import type { LngLat } from './projection';
+import { assetBase } from '../base';
 
 /** sRGB, 0 to 255 */
 export type Rgb = [number, number, number];
@@ -181,7 +182,7 @@ interface RoofIndex {
   squares: Record<string, { file: string; sha?: string }>;
 }
 
-const folder = (): string => `${import.meta.env.BASE_URL}roofs/`;
+const folder = (): string => `${assetBase()}roofs/`;
 let index: Promise<RoofIndex | null> | null = null;
 const files = new Map<string, Promise<RoofFile | null>>();
 

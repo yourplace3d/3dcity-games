@@ -771,7 +771,8 @@ async function startTracking() {
     let lm;
     try { lm = await mp.FaceLandmarker.createFromOptions(files, opts('GPU')); }
     catch(e) { lm = await mp.FaceLandmarker.createFromOptions(files, opts('CPU')); }
-    trk = {video, stream, lm, eye:G.eye.clone(), raw:null, seen:0, last:-1, n:0};
+    // a phone lying sideways with the rotation lock on starts with the picture turned a quarter
+    trk = {video, stream, lm, eye:G.eye.clone(), raw:null, seen:0, last:-1, n:0, miss:0, rot: table() && own.portrait ? (own.rot === -1 ? 3 : 1) : 0};
     document.body.classList.add('trk');
     b.textContent = 'Eye tracking on'; b.setAttribute('aria-pressed', 'true');
     $('p-cal').textContent = `Calibrate at ${calCm()} cm`;
@@ -810,16 +811,30 @@ function trackStep(now) {
   const v = trk.video;
   if (v.readyState < 2 || v.currentTime === trk.last) return;
   trk.last = v.currentTime;
+  // The face finder only finds faces standing roughly upright. With the rotation lock on, a phone lying
+  // sideways sees you turned a quarter, so the picture is turned first: 0, a quarter clockwise (1) or
+  // anticlockwise (3). While no face is found it tries each in turn and keeps the one that works.
+  let src = v, w = v.videoWidth, h = v.videoHeight;
+  if (trk.rot) {
+    const c = trk.cv ||= document.createElement('canvas');
+    if (c.width !== h || c.height !== w) { c.width = h; c.height = w; }
+    const cx = c.getContext('2d');
+    if (trk.rot === 1) cx.setTransform(0, 1, -1, 0, h, 0); else cx.setTransform(0, -1, 1, 0, 0, w);
+    cx.drawImage(v, 0, 0);
+    src = c; [w, h] = [h, w];
+  }
   let res;
-  try { res = trk.lm.detectForVideo(v, now); } catch(e) { return; }
+  try { res = trk.lm.detectForVideo(src, now); } catch(e) { return; }
   const f = res.faceLandmarks && res.faceLandmarks[0];
   const tag = $('trk'), txt = $('trk-t');
   if (!f) {
     if (now - trk.seen > 1200) trk.eye.lerp(G.eye, .04);
+    if (now - trk.seen > 600 && ++trk.miss % 6 === 0) trk.rot = trk.rot === 0 ? 1 : trk.rot === 1 ? 3 : 0;
     tag.classList.remove('on'); txt.textContent = 'Looking for your face';
     return;
   }
-  const w = v.videoWidth, h = v.videoHeight, P = i => [f[i].x*w, f[i].y*h];
+  trk.miss = 0;
+  const P = i => [f[i].x*w, f[i].y*h];
   const iris = (c, a, b) => { const p = P(c), A = P(a), B = P(b); return {u:p[0], v:p[1], d:Math.hypot(A[0]-B[0], A[1]-B[1])}; };
   const e1 = iris(468, 469, 471), e2 = iris(473, 474, 476);
   // the person's right eye is on the left of an unmirrored front-camera picture
@@ -1033,6 +1048,7 @@ function unpair() {
 $('p-pair').addEventListener('click', startPairing);
 $('pair-x').addEventListener('click', () => stopPairing());
 // for tests: the code on show, and reading a code as if the camera had seen it
+window.__trk = () => trk && {rot: trk.rot, miss: trk.miss};
 window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () => !!(peer && peer.ch.readyState === 'open'), remote: () => remote && remote.eye.toArray(), send: a => sendEye(V(...a)), eye: () => shown.toArray()};
 
 const qrs = {};

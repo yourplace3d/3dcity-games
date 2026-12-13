@@ -38,7 +38,8 @@ import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './
 import { fullNote } from './full';
 import { wireRadio } from './radio';
 import { keepClear, type Box } from './clearOf';
-import { inFromEdge, overRing } from './arrowClear';
+import { OneByOne } from './oneByOne';
+import { inFromEdge, nameAtEdge, nameOver, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
 import { levelOf, rankOf, type SkillEvent } from './game/skill';
@@ -167,8 +168,9 @@ const JOB_CARDS = {
 /** things done in the game, kept with the day (`trophies.ts`) */
 const trophies = new Trophies();
 trophies.onStored = () => changed();
+// in its turn after the line of what earned it (`later`): a delivery's own line is read first
 trophies.onEarned = (names) =>
-  toast(names.length === 1 ? T.trophy(names[0]) : T.trophiesEarned(names), 'good', 8000, secret ? undefined : () => setPause(true, 'trophies'));
+  later(names.length === 1 ? T.trophy(names[0]) : T.trophiesEarned(names), 'good', 8000, secret ? undefined : () => setPause(true, 'trophies'));
 /** the big map is up and the game waits behind it */
 let mapOpen = false;
 /** the game waits behind the menu (`setPause`) */
@@ -365,6 +367,18 @@ function showEl(el: HTMLElement, ms: number, tap?: () => void, nudge = true): vo
 }
 
 /**
+ * A line that can wait its turn (`oneByOne.ts`): a trophy, a word on what comes next. It is shown once no other
+ * line is up, one at a time, and not while a card lies over the game or the result of a run is about to.
+ */
+const waitingLines = new OneByOne<{ text: string; kind: 'good' | 'bad' | 'info'; ms: number; tap?: () => void }>((l, more) =>
+  // with another waiting behind it, a line makes room sooner
+  toast(l.text, l.kind, more ? Math.min(l.ms, 5000) : l.ms, l.tap),
+);
+function later(text: string, kind: 'good' | 'bad' | 'info' = 'info', ms = 3300, tap?: () => void): void {
+  waitingLines.add({ text, kind, ms, tap });
+}
+
+/**
  * Whether a line, shown now among those at the top, would lie over none of the game's boxes: a panel (the money, a
  * building for sale, a job), the little map, the radio's bar, the coach, a button. Measured in its place, unseen.
  */
@@ -502,6 +516,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         game,
         track: (h) => story?.followTenants(h),
         toast,
+        later,
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
@@ -1202,8 +1217,15 @@ const TOUR: Array<{ keys: string; touch: string; done: (h: Hud) => boolean }> = 
 ];
 /** which step of the tour is showing; -1: none */
 let step = -1;
-/** seconds the last step has been up */
+/** seconds since the last step was reached */
 let lastFor = 0;
+/**
+ * The last card comes this long after the first delivery (s): the delivery's own line and the money are read
+ * first. Until 13 December 2026 it came in the same moment, one of five texts within a second.
+ */
+const LAST_AFTER = 3.5;
+/** and stays up this long (s) */
+const LAST_FOR = 14;
 /** seconds with no package anywhere to point at */
 let noTarget = 0;
 /** the tour's steps shown on this page, each counted once (it goes back from 3 to 2 when a package runs out) */
@@ -1256,13 +1278,19 @@ function tour(h: Hud, dt: number): void {
   }
   if (last) {
     lastFor += dt;
-    if (lastFor > 14) return endTour();
+    if (lastFor > LAST_AFTER + LAST_FOR) return endTour();
   }
-  $('coach').hidden = false;
+  // counted when the step is reached, as always: the last one with the first delivery, not when its card comes
   if (!toured.has(step)) {
     toured.add(step);
     if (!BAKED) countPlay('tour', String(step + 1));
   }
+  if (last && lastFor < LAST_AFTER) {
+    firstStep(false);
+    $('coach').hidden = true;
+    return;
+  }
+  $('coach').hidden = false;
   put('coach-n', T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
   firstStep(step === 0);
@@ -1624,19 +1652,38 @@ function paint(h: Hud): void {
   if (h.hint) put('hint', `<kbd>E</kbd>${h.hint === 'wrecked' ? T.hintWrecked : h.hint}`);
   touchButtons(h);
 
-  // names over the well-known sights in the picture
+  // names over the well-known sights in the picture, clear of the game's boxes and of the lines at the top
+  // (`arrowClear.ts`): on a phone a name lay across the line of the job, and one near the side ran off the screen
   const box = $('sights');
+  const clear = hudBoxes();
+  const clearOfLines = hudBoxes(true);
   while (box.children.length < h.sights.length) box.append(document.createElement('div'));
   for (let i = 0; i < box.children.length; i++) {
     const el = box.children[i] as HTMLElement;
     // a sight's name would give the city away
     const s = secret ? undefined : h.sights[i];
-    el.hidden = !s;
-    if (!s) continue;
+    if (!s) {
+      el.hidden = true;
+      continue;
+    }
+    const far = s.metres !== null;
     const text = s.metres === null ? s.name : `${s.name} · ${fmtM(s.metres)}`;
-    if (el.textContent !== text) el.textContent = text;
-    el.classList.toggle('far', s.metres !== null);
-    el.style.transform = `translate(${((s.ndcX + 1) / 2) * innerWidth}px, ${((1 - s.ndcY) / 2) * innerHeight}px) translate(-50%, ${s.metres === null ? -100 : -50}%)`;
+    // its size, measured when what it says changes (shown for that: a hidden one has none)
+    let n = names.get(el);
+    if (!n || n.text !== text || n.far !== far || !n.w) {
+      el.hidden = false;
+      el.textContent = text;
+      el.classList.toggle('far', far);
+      n = { text, far, w: el.offsetWidth, h: el.offsetHeight, side: n?.side ?? 0 };
+      names.set(el, n);
+    }
+    const x = ((s.ndcX + 1) / 2) * innerWidth;
+    const y = ((1 - s.ndcY) / 2) * innerHeight;
+    const over = far ? null : nameOver(x, y, n.w, n.h, clearOfLines, innerWidth, n.side);
+    const at = far ? nameAtEdge(x, y, n.w, n.h, clearOfLines, innerWidth, innerHeight) : over;
+    n.side = over ? over.side : at ? 0 : -1;
+    el.hidden = !at;
+    if (at) el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
   }
 
   // the pay over each package's ring (Svrljig Auto Theft has it over each job, 2 December 2026)
@@ -1665,7 +1712,6 @@ function paint(h: Hud): void {
     // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
     if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
     const margin = 46;
-    const clear = hudBoxes();
     if (off < 0.86) {
       // over the ring, pointing down; below or beside it where the boxes and buttons are (`arrowClear.ts`)
       const s = overRing(((ndcX + 1) / 2) * w, ((1 - ndcY) / 2) * hh, clear, w, hh, arrowSide);
@@ -1695,6 +1741,8 @@ function paint(h: Hud): void {
 
 /** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
 let arrowSide = 0;
+/** The names over the sights: what each says, its size on the screen, and the side it was on the frame before (`nameOver`). */
+const names = new WeakMap<Element, { text: string; far: boolean; w: number; h: number; side: number }>();
 
 /**
  * The game's boxes and buttons on the screen, for the arrow to keep clear of (`arrowClear.ts`): the panels
@@ -1702,10 +1750,12 @@ let arrowSide = 0;
  * and the touch buttons. Looked up four times a second, as they seldom move.
  */
 let boxes: Box[] = [];
+/** and with them the lines at the top (a delivery's word, a trophy), which the names of the sights keep clear of too */
+let boxesAndLines: Box[] = [];
 let boxesAt = -Infinity;
-function hudBoxes(): Box[] {
+function hudBoxes(lines = false): Box[] {
   const now = performance.now();
-  if (now - boxesAt < 250) return boxes;
+  if (now - boxesAt < 250) return lines ? boxesAndLines : boxes;
   boxesAt = now;
   boxes = [];
   for (const el of document.querySelectorAll<HTMLElement>('#hud > .panel, #minimap, #touch button')) {
@@ -1714,7 +1764,12 @@ function hudBoxes(): Box[] {
     const r = el.getBoundingClientRect();
     if (r.width && r.height) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
   }
-  return boxes;
+  boxesAndLines = [...boxes];
+  for (const el of $('toasts').children) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) boxesAndLines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+  return lines ? boxesAndLines : boxes;
 }
 
 // ------------------------------------------------------------------ driving skill (game/skill.ts)
@@ -1949,13 +2004,16 @@ function frame(now: number): void {
     const bar = $('song-bar');
     const name = sleigh ? T.sleighSong : carol ? T.carolName : birthday ? party!.songName() : '';
     if (song && bar.textContent !== name) bar.textContent = name;
-    bar.hidden = !song;
+    // only when it changes: the bar is watched, to be kept clear of the little map (`clearOf.ts`)
+    if (bar.hidden !== !song) bar.hidden = !song;
     document.body.classList.toggle('song-on', song);
   }
   if (showFps) fpsReadout(dt);
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  // the lines that wait their turn: the next one, once nothing else is being said
+  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden, resultDue || !$('result').hidden);
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2557,4 +2615,4 @@ else if (linked) {
 // a trial (`?try=radio`): a car radio with stations of the town. Kept a trial on purpose: see radio.ts
 wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car && !party?.songOn(), toast, () => !!secret);
 // its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
-keepClear($('radio-bar'), $('forsale'), $('minimap'));
+keepClear([$('radio-bar'), $('song-bar')], $('forsale'), $('minimap'));

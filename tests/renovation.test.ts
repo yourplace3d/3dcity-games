@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { jobLines, readReno, rentShare, wantsJob } from '../src/game/renovation';
+import { jobLines, offerAgainFrom, readReno, rentShare, wantsJob } from '../src/game/renovation';
 import { HomesUi } from '../src/homesUi';
 import type { Home } from '../src/game/homes';
 
@@ -61,5 +61,50 @@ describe('the way to a first home and its building', () => {
     expect(ui.payRent()).toBe(0);
     expect(game.cash).toBe(0);
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe('the card of the first flat, put off', () => {
+  it('comes again after 3 more deliveries, then 6, then 12 each time', () => {
+    expect(offerAgainFrom(3, 1)).toBe(6);
+    expect(offerAgainFrom(6, 2)).toBe(12);
+    expect(offerAgainFrom(12, 3)).toBe(24);
+    expect(offerAgainFrom(24, 4)).toBe(36);
+  });
+
+  it('in the open jobs: "Later" is not answered by the same card after the very next delivery', () => {
+    vi.stubGlobal('navigator', { webdriver: true });
+    const game = { cash: 900, delivered: 2, run: { over: true }, job: null, party: null, guide: null, visit: null, pos: () => [0, 0] };
+    const cards: Array<(yes: boolean) => void> = [];
+    const ui = Object.assign(Object.create(HomesUi.prototype), {
+      host: { game, save: vi.fn(), toast: vi.fn(), card: (_t: string, _x: string, _y: string, _n: string, answer: (yes: boolean) => void) => cards.push(answer) },
+      homes: { v: 1, homes: [], paidDay: '2026-12-13' },
+      world: {},
+      reno: null,
+      noted: new Set(['one']),
+      offeredAt: -1,
+      putOff: 0,
+      offerFrom: 0,
+      wayTo: null,
+      playedS: 0,
+      syncSpecial: () => undefined,
+      talkingHome: () => null,
+      cheapPrice: () => 400,
+    }) as { missionTick: () => void };
+    /** the deliveries at which the card came, delivering up to `to` and saying "Later" each time */
+    const cameAt: number[] = [];
+    for (let d = 2; d <= 30; d++) {
+      game.delivered = d;
+      const before = cards.length;
+      // looked at many times between two deliveries, as the game does
+      for (let i = 0; i < 5; i++) ui.missionTick();
+      if (cards.length > before) {
+        expect(cards.length).toBe(before + 1);
+        cameAt.push(d);
+        cards[cards.length - 1](false);
+      }
+    }
+    // before: 2, 3, 4, 5, … every delivery
+    expect(cameAt).toEqual([2, 5, 11, 23]);
   });
 });

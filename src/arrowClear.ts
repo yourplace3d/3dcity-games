@@ -102,3 +102,49 @@ export function inFromEdge(x: number, y: number, boxes: readonly Box[], w: numbe
   }
   return best;
 }
+
+// ------------------------------------------------------------------ the names of the sights
+
+/** a name over a sight keeps this far from the edge of the screen (px) */
+const NAME_EDGE = 6;
+/** a name put under its sight starts this far below the spot it was over (px) */
+const NAME_UNDER = 26;
+/** room a name keeps to a box, and one at the edge to the side of the screen (px) */
+const NAME_GAP = 4;
+
+/** How much of `a` lies under the boxes (px²), whatever the screen. */
+const under = (a: Box, boxes: readonly Box[]): number => boxes.reduce((n, b) => n + overlap(a, b), 0);
+
+/**
+ * Where the name of a sight in the picture goes (the owner's phone, 13 December 2026: "★ Reichstag · 240 m" lay
+ * across the line of the job). The name is `lw` × `lh` px and sits over the sight, its bottom middle at (x, y),
+ * pushed sideways to stay on a screen `w` wide. Where that lies on one of the game's boxes it goes under the sight
+ * instead, and where that does too it is not shown (null): a name is an extra, the job's line is not.
+ * `last` is the side it had the frame before (0 over, 1 under, -1 not shown), kept while it is clear; another side
+ * is taken only with room to spare, so the name does not flicker at the edge of a box.
+ */
+export function nameOver(x: number, y: number, lw: number, lh: number, boxes: readonly Box[], w: number, last = 0): { left: number; top: number; side: number } | null {
+  const left = Math.max(NAME_EDGE, Math.min(w - lw - NAME_EDGE, x - lw / 2));
+  for (const [side, top] of [[0, y - lh], [1, y + NAME_UNDER]] as const) {
+    const a: Box = { left, top, right: left + lw, bottom: top + lh };
+    if (under(grow(a, side === last ? NAME_GAP : SPARE), boxes) === 0) return { left, top, side };
+  }
+  return null;
+}
+
+/**
+ * Where the name of a sight out of the picture goes: at the edge on the side it lies, its middle at (x, y), and
+ * from there in along its line toward the middle of a screen `w` × `h` until it is clear of the boxes and all on
+ * the screen, at most `MOST` of the way. Null where no spot on the way is clear: it is then not shown.
+ */
+export function nameAtEdge(x: number, y: number, lw: number, lh: number, boxes: readonly Box[], w: number, h: number): { left: number; top: number } | null {
+  const d = Math.hypot(w / 2 - x, h / 2 - y);
+  for (let i = 0; i * STEP <= d * MOST; i++) {
+    const t = d > 0 ? (i * STEP) / d : 0;
+    const cx = x + (w / 2 - x) * t;
+    const cy = y + (h / 2 - y) * t;
+    const a: Box = { left: cx - lw / 2, top: cy - lh / 2, right: cx + lw / 2, bottom: cy + lh / 2 };
+    if (hidden(grow(a, NAME_GAP), boxes, w, h) === 0) return { left: a.left, top: a.top };
+  }
+  return null;
+}

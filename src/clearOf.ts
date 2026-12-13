@@ -50,8 +50,12 @@ export function clearOf(map: Box | null, bar: Box | null, panel: Box | null): { 
   return { bar: b, panel: p };
 }
 
-/** Keep the bar and the panel clear of the little map and of each other, whenever any of them changes. */
-export function keepClear(bar: HTMLElement, panel: HTMLElement, map: HTMLElement): void {
+/**
+ * Keep the bar and the panel clear of the little map and of each other, whenever any of them changes. `bars`: the
+ * radio's bar and the bar with the name of a song on the car radio, of which one shows at a time (until 13 December
+ * 2026 only the radio's was kept clear, and on a phone a song's name lay over the little map and the job's line).
+ */
+export function keepClear(bars: HTMLElement[], panel: HTMLElement, map: HTMLElement): void {
   const box = (el: HTMLElement): Box | null => {
     if (el.hidden || !el.offsetParent) return null;
     const r = el.getBoundingClientRect();
@@ -62,12 +66,14 @@ export function keepClear(bar: HTMLElement, panel: HTMLElement, map: HTMLElement
   /** whether they were last moved from where the style sheet puts them */
   let styled = false;
   const place = (): void => {
-    if (bar.hidden && panel.hidden && !styled) return;
+    if (bars.every((b) => b.hidden) && panel.hidden && !styled) return;
     // where the style sheet puts them, then moved from there
-    for (const el of [bar, panel]) {
+    for (const el of [...bars, panel]) {
       el.style.top = '';
       el.style.right = '';
     }
+    // the one that shows
+    const bar = bars.find((b) => box(b)) ?? bars[0];
     panel.style.left = '';
     panel.style.transform = '';
     const was = { bar: box(bar), panel: whole(box(panel)) };
@@ -99,7 +105,7 @@ export function keepClear(bar: HTMLElement, panel: HTMLElement, map: HTMLElement
     });
   };
   const watch = new MutationObserver(soon);
-  for (const el of [bar, panel]) watch.observe(el, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+  for (const el of [...bars, panel]) watch.observe(el, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
   watch.observe(map, { attributes: true, attributeFilter: ['data-corner', 'style', 'hidden'] });
   // the body's class (the radio on, a touch screen) and its screen (back to play from a menu)
   watch.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-screen'] });

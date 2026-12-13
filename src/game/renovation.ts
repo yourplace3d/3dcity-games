@@ -43,6 +43,16 @@ export const UNITS_MAX = 5;
 export const FIXER_MIN = 200;
 /** deliveries before a flat is offered */
 export const FIXER_AFTER = 2;
+/**
+ * The card of the first flat put off ("Later"): how many more deliveries until it comes again, the first time, the
+ * second, and from the third on. Until 13 December 2026 it came back with the very next delivery, every time: in
+ * the open jobs after each one, in runs with the result of each.
+ */
+export const LATER_WAITS = [3, 6, 12];
+/** The deliveries from which the card may come again, put off for the `times`-th time (1, 2, …) at `delivered`. */
+export function offerAgainFrom(delivered: number, times: number): number {
+  return delivered + LATER_WAITS[Math.min(Math.max(1, times), LATER_WAITS.length) - 1];
+}
 /** The colour of worn-down walls, until the building is done. */
 export const WORN = '#8f8a80';
 

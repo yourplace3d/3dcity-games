@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="7">
+<meta name="corner-version" content="8">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -122,8 +122,8 @@ body.pad #mon,body.pad #trk{display:none!important}
 #gp-top span{background:rgba(8,20,17,.6);padding:3px 12px;border-radius:999px;font:700 16px Inter,sans-serif;font-variant-numeric:tabular-nums}
 #gp-top small{font:500 12px Inter,sans-serif;color:#dfe8e4;background:rgba(8,20,17,.5);padding:2px 8px;border-radius:999px}
 #gp-top small:empty{display:none}
-#gp-x{position:absolute;top:6px;left:8px;min-height:32px;padding:0 12px;font-size:13px;background:rgba(8,20,17,.55)}
-#gp-zoom{position:absolute;top:6px;right:8px;display:flex;gap:6px}#gp-zoom[hidden]{display:none}
+#gp-x{position:absolute;top:8px;left:66px;min-height:32px;padding:0 12px;font-size:13px;background:rgba(8,20,17,.55)}
+#gp-zoom{position:absolute;top:8px;right:66px;display:flex;gap:6px}#gp-zoom[hidden]{display:none}
 #gp-zoom .btn{min-height:32px;min-width:38px;padding:0;font-size:18px;background:rgba(8,20,17,.55)}
 #gp-stick{position:absolute;left:12px;top:50%;margin-top:calc(var(--s)/-2);width:var(--s);height:var(--s);border-radius:50%;background:rgba(8,20,17,.28);border:2px solid rgba(255,255,255,.45)}
 #gp-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(230,245,200,.85);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
@@ -1219,10 +1219,11 @@ function padStep(now) {
   if (g.kind === '3da') {
     setText('gp-hud', g.top); setText('gp-start', g.button); setText('gp-msgt', g.text);
     $('gp-start').style.visibility = g.button ? '' : 'hidden';
+    boostBtn.style.visibility = g.onFoot ? 'hidden' : '';        // on foot there is nothing to brake
     if (peer) setText('gp-sub', now - g.heard < 3000 ? '' : 'Waiting for the other phone…');
     return;
   }
-  $('gp-start').style.visibility = '';
+  $('gp-start').style.visibility = ''; boostBtn.style.visibility = '';
   setText('gp-hud', `★ ${g.score}` + (g.state === 'run' ? `   ${clock(g.left)}` : ''));
   setText('gp-start', g.state === 'run' ? 'Restart' : g.state === 'over' ? 'Play again' : 'Start');
   setText('gp-msgt', hint(now));
@@ -1270,7 +1271,7 @@ function stopGame() {
   clearInterval(game.pinger);
   const tda = game.kind === '3da';
   game = null; document.body.classList.remove('game'); $('ghud').hidden = true; $('c3').hidden = true;
-  $('gp-start').style.visibility = ''; $('gp-zoom').hidden = true;
+  $('gp-start').style.visibility = ''; boostBtn.style.visibility = ''; $('gp-zoom').hidden = true;
   if (tda) return;             // 3DA drew on a canvas of its own: the page's town is as it was
   layout(); buildCity(); remeasure();
 }
@@ -1590,6 +1591,9 @@ function step3da(now) {
     if (now - g.snapAt > 30) { g.snapAt = now; send({q: e.snapshot(Math.round(performance.timeOrigin + now)), a: g.area}); }
     const h = e.hud(); g.top = h.top; g.text = now < g.saidUntil ? g.said : h.text;
     g.button = h.inCar ? 'Get out' : h.button ? h.button[0].toUpperCase() + h.button.slice(1) : '';
+    g.onFoot = !h.inCar;
+    // on foot with no car in reach the pad has one thing left, the stick: say what it is for
+    if (g.onFoot && !g.button && !g.text) g.text = 'On foot: walk up to a car to get in';
     if (now - g.hudAt > 250 || g.text !== g.sentText) { g.hudAt = now; g.sentText = g.text; send({h3: [h.top, g.text]}); }
   }
   $('c3').hidden = !g.drawn;

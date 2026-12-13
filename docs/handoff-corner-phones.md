@@ -5,9 +5,44 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
+## Version 8 (13 December 2026, 23:10 UTC): what the owner's video of version 7 showed
+
+**Read this first.** Ten minutes after the codes for version 7 the owner sent a video of 10 seconds
+(`IMG_0674.mov`, no words with it, and next to no sound in it): **3DA runs in the corner page on both
+iPhones.** It is the first time any of it was seen on phones. What the pictures taken out of it show:
+
+- Both phones draw 3DA with the real map (brick houses, snow on the roofs, falling snow, a road with its
+  way drawn on it), full screen, with the status bar's signs along one short side (opened from the Home
+  Screen, it seems).
+- **The two phones are in step**: "$300 290 m" on both, and both go 290, 287, 284 while the owner pushes
+  the stick.
+- **The picture carries over the seam**: a brick house stands up out of the lying phone and its roof goes on
+  across the standing one.
+- The face is found: the standing phone says "54 cm from the seam" (at one moment "Looking for your face").
+- The owner is **on foot** (the figure with the yellow ring), with $300 earned and 290 m to the next ring,
+  and no car near: no second button, and the round one still said "Brake".
+- **Exit lay in the glass's rounded corner under the status bar's signs** and could not be read; **+** was
+  half cut by the other corner.
+
+Not to be told from a video: whether it runs smoothly, and how the driving feels. The owner has been asked.
+
+Version 8 (the page only; 3DA's file is unchanged) mends what was seen:
+
+- Exit and − / + are 66 px in from the short sides (`#gp-x`, `#gp-zoom`), clear of the corners and of the
+  status bar's signs.
+- On foot the round button is hidden (nothing to brake), and with no car in reach the text line says
+  "On foot: walk up to a car to get in".
+
+Tested as before (`drive3da.mjs`, now with a picture on foot): the brake hidden on foot and back in a car,
+no errors; the page's own game as before. The codes for version 8 were sent as a file.
+
+Open: the owner's word on smoothness and on the driving; whether walking 290 m to the next car is wanted
+in the corner (3DA's own way), or a button that brings a car when none is near. The stick's ring still lies
+partly under the Dynamic Island; the knob is free, and the owner used it.
+
 ## Version 7 (13 December 2026, 22:40 UTC): 3DA itself in the corner page
 
-**Read this first.** The owner wrote: "How can we emulate 3DA now ? I think you are on the wrong branch we
+The owner wrote: "How can we emulate 3DA now ? I think you are on the wrong branch we
 need the corner app", with the page's own `offAxis` function pasted under it. The branch was the right one:
 the link they had been given opens the game, and the corner page is the same address with `corner/` behind
 it. What they asked for is "Then 3DA" from the list below, and it is built, in this repository and inside
@@ -106,7 +141,7 @@ hold a `3da.js` whose shared file is gone; "3DA did not load: Exit, and try agai
 |---|---|
 | The branch | `claude/quirky-galileo-31gcyc`, version 7 is commit `aa654d1`, pushed 22:37 UTC. |
 | Pull request #115 | Open, draft, unmerged; it must stay so. This session is subscribed to its activity. |
-| The checks | On `aa654d1`: "Build preview" and both "Check game and engines" passed. "Play it and take pictures" (it plays the game's own page with the real map, so it is the one check that says the game still runs after its code was split in two files) was still running when this was written. |
+| The checks | On `aa654d1` and on `f506c89`: "Build preview" and both "Check game and engines" passed. "Play it and take pictures" (it plays the game's own page with the real map, so it is the one check that says the game still runs after its code was split in two files) passed on `f506c89`; on `aa654d1` it was cancelled, overtaken by the next push. |
 | The published preview | Version 7: the `site` branch (commit `fe7bc6a`, 22:38:43 UTC) holds `corner/index.html` equal to the branch's, `corner/3da.js` and the `assets/places-….js` it names; deployment `success` at 22:39:10 UTC. `yourplace3d.github.io` itself cannot be opened from this container, so the page was not loaded from there. |
 | The codes | `…/corner/?v=7#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing), made with `node tools/corner-test/codes.mjs <picture.png> 7` and sent as a file after the deployment, with two pictures of the test pair. |
 | `yourplace3d/3da-full` | Untouched. Its older corner mode (two upright screens in one browser) is not what runs here. |

@@ -43,10 +43,11 @@ await A.evaluate(() => { window.__3da.eng().game.auto = false; window.__game.sti
 await A.waitForFunction(() => { const c = window.__3da.eng().game.car; return !c || c.speed < 3; }, null, { timeout: 60000, polling: 200 });
 await A.evaluate(() => { window.__game.stick(0, 0, false); document.getElementById('gp-start').click(); });
 await A.waitForTimeout(1500);
-console.log('after the button:', await A.evaluate(() => { const g = window.__3da.eng().game; return (g.car ? 'in a car' : 'on foot') + ', button says "' + window.__3da.state().button + '"'; }));
+console.log('after the button:', await A.evaluate(() => { const g = window.__3da.eng().game; return (g.car ? 'in a car' : 'on foot') + ', button says "' + window.__3da.state().button + '", the brake is ' + (document.getElementById('gp-boost').style.visibility || 'shown'); }));
+await shot('on-foot');
 await A.evaluate(() => document.getElementById('gp-start').click());
 await A.waitForTimeout(800);
-console.log('and again:', await A.evaluate(() => (window.__3da.eng().game.car ? 'in a car' : 'on foot')));
+console.log('and again:', await A.evaluate(() => (window.__3da.eng().game.car ? 'in a car' : 'on foot') + ', the brake is ' + (document.getElementById('gp-boost').style.visibility || 'shown')));
 // closer and farther
 await A.evaluate(() => document.getElementById('gp-zo').click()); await A.waitForTimeout(1200);
 console.log('farther:', (await A.evaluate(() => window.__3da.state())).area, 'm on the lying phone,', (await B.evaluate(() => window.__3da.state())).area, 'm on the standing one');

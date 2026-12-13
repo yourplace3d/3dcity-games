@@ -103,6 +103,15 @@ export function openSpot(w: { free(x: number, y: number, r: number): boolean; ro
 }
 
 /**
+ * Where a door's ring shows from above (as `free` for `ringAlong`): not in a building and under the open sky
+ * (`OPEN_SKY_M`). Unlike `openSpot` it does not ask for room for a car: a door can lie up a lane too narrow for
+ * one, and the last metres are walked.
+ */
+export function skySpot(w: { solids: { inside(x: number, y: number): boolean }; roofs?: { overNear(x: number, y: number, r: number): boolean } }): (x: number, y: number) => boolean {
+  return (x, y) => !w.solids.inside(x, y) && !w.roofs?.overNear(x, y, OPEN_SKY_M);
+}
+
+/**
  * Where along a street a ring can go, nearest the place asked for: that place, or up to 24 m either
  * way along the street where a car can stand (`RING_CLEAR_M`) and, where `free` is `openSpot`, under the
  * open sky. A station's spot on its forecourt lane drawn against the kiosk still gets its package, a step

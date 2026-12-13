@@ -27,8 +27,11 @@ live". **All of it is live since 13 December 2026**, and so is the start car's f
   of `play_counts_story.sql`), `e0665b889ee51b719249749ff4851b0c` now; of the table's comment
   `007cd893bc98d5cdcaea6ac969c9d281` now. `anon` may call it as before; the table has row level security on and
   no policy, as before. **A later change to `count_play` starts from this file and checks for its md5.**
-- **The start car's fix** ("The start car stands where a car fits", below) was built after that, on the same
-  word, and put live with a second deploy: see the last line of "Checked".
+- **Live since 13 December 2026, about 18:11 UTC: the start car's fix** ("The start car stands where a car
+  fits", below), built after the first deploy on the same word. `main` was fast-forwarded to `b959e45` and
+  "Deploy the game" run again (run 49144968650, success). On https://mindmacher.com/3da/, from the start in the
+  old town of Nuremberg where the car stood in a wall, the game's own driver brought the tree home in 24 s, the
+  car unscratched; the script files it serves have the names of the build of `b959e45`.
 - No pull request was opened (none was asked for). The branch is `claude/brave-cori-175uvw`; `main` has all of
   it.
 
@@ -268,8 +271,8 @@ of 29 November, a first visit that begins in the driver's seat. Bring them up wh
   `tools/ui-test.mjs`: all pass. `tools/first-delivery.mjs` was not run again: its numbers above are from before
   the fix. The ways it measures begin at the car, which now stands somewhere else at 28 of the 96 corners
   measured for the fix: a metre or three nearer the middle of its street at 12, up to 20 m along it at 16.
-- Written to the server: the one migration under "Where things stand", nothing else. Deployed twice, each on the
-  owner's word above.
+- Written to the server: the one migration under "Where things stand", nothing else. Deployed twice (runs
+  49141820132 and 49144968650), both on the owner's word above. Anything further needs a new yes.
 
 **What cost time, so it need not again**
 

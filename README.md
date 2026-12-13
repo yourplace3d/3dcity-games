@@ -159,24 +159,24 @@ the streets, buildings, water and hills come from the same map squares as
   takes two taps: the card lies bottom left, where the thumb that steers comes down, so a first tap only asks
   ("Skip? Tap again") and a second within four seconds skips; with a mouse it is one click. The last card comes
   3.5 s after the first delivery, once the delivery's own line has been read (both live since 13 December 2026).
-- You start on foot beside a parked car. Walk up to any car and get in: parked ones are free, taking one
-  with a driver in it is an offence. The car you start beside stands the way its street goes on: on a one-way
-  street the way the traffic goes (it stood against it on every one the map draws the other way round), and not
-  facing a dead end where the other way leads on (`wayToFace` in `src/game/firstDelivery.ts`; live since 13
-  December 2026). And it stands where a car fits (`src/game/startSpot.ts`; the owner on 13 December 2026: "fix
-  the start car sitting in walls as well"). It was put 1 m outside the edge of its street, as wide as the map
-  gives the street, and nothing asked whether a car fits there: on a lane between houses that is narrower than
-  the map says, that is inside a house, and from one such start in the old town of Nuremberg the game's own
-  driver could not get the car out. Now: at the kerb there, as always, where a car fits (its middle and both its
-  ends clear, as the game asks before it parks any car); else at the kerb a few metres along the same street,
-  either way, the nearest place it fits within 24 m; else in the road there, as near its side as the houses
-  leave room for; and in the middle of the road where not even that fits, rather than in a wall. The player
-  stands on its pavement side, or on its road side, or behind or before it, wherever they are clear of walls.
-  The same after being caught, when the player is put down beside a car a few streets away, and where a wish or
-  a party puts them down a little way off. At 96 street corners in Nuremberg, Lisbon, Tübingen and Berlin a car
-  did not fit where it used to be put at 28 (its middle inside a building at 9), and fits at all 96 now: 68 at
-  the kerb as before, 16 moved along the street (20 m at most), 12 in the road (8 of them in Lisbon), none in
-  the middle.
+- You start on foot beside a parked car. Walk up to any car and get in: parked ones are free, taking one with a
+  driver in it is an offence. The car you start beside stands the way its street goes on: on a one-way street
+  the way the traffic goes (it stood against it on every one the map draws the other way round), and not facing
+  a dead end where the other way leads on (`wayToFace` in `src/game/firstDelivery.ts`; live since 13 December
+  2026). And it stands where a car fits (`src/game/startSpot.ts`; the owner on 13 December 2026: "fix the start
+  car sitting in walls as well"; live since that day). It was put 1 m outside the edge of its street, as wide as
+  the map gives the street, and nothing asked whether a car fits there: on a lane between houses that is
+  narrower than the map says, that is inside a house, and from one such start in the old town of Nuremberg the
+  game's own driver could not get the car out. Now: at the kerb there, as always, where a car fits (its middle
+  and both its ends clear, as the game asks before it parks any car); else at the kerb a few metres along the
+  same street, either way, the nearest place it fits within 24 m; else in the road there, as near its side as
+  the houses leave room for; and in the middle of the road where not even that fits, rather than in a wall. The
+  player stands on its pavement side, or on its road side, or behind or before it, wherever they are clear of
+  walls. The same after being caught, when the player is put down beside a car a few streets away, and where a
+  wish or a party puts them down a little way off. At 96 street corners in Nuremberg, Lisbon, Tübingen and
+  Berlin a car did not fit where it used to be put at 28 (its middle inside a building at 9), and fits at all 96
+  now: 68 at the kerb as before, 16 moved along the street (20 m at most), 12 in the road (8 of them in Lisbon),
+  none in the middle.
 - **The first delivery is a short one** (`src/game/firstDelivery.ts`; proposed in the review of December 2026,
   the owner on 13 December: "do the 1. Of the bigger ones"; built and put live that day). For a player who has
   never delivered anything (kept in the browser), the first delivery is about 300 m of road from where they

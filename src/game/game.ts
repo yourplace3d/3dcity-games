@@ -160,6 +160,12 @@ export interface Job {
   party?: boolean;
   /** the clock it started with (s) */
   clock0?: number;
+  /**
+   * the clock has not started yet: the load came on board as the player got into a standing car (a Christmas
+   * run's tree, `waitOn`), and it starts once they set off (`CLOCK_GO`). Before, that clock ran from the moment
+   * of getting in, while a new player was still reading how to drive.
+   */
+  wait?: true;
   /** what the package is, where it goes to a place of a kind (`cargo.ts`): "Flour for the bakery" */
   cargo?: Cargo;
   /** a Christmas run's load (`christmas.ts`): the tree rides on the roof */
@@ -278,6 +284,8 @@ const WALK_AUTO_M = 80;
 export const MAX_CASH = 1_000_000;
 /** open jobs pay more with each delivery made, up to this many */
 const OPEN_JOBS_GROW = 50;
+/** a load that came on board in a standing car: its clock starts once the player moves faster than this (m/s) */
+export const CLOCK_GO = 1;
 /** Per delivery of a run: how far the drop-off is (m, from, to) and the speed the clock assumes (m/s). */
 const RUN_STEPS: Array<[number, number, number]> = [
   [250, 550, 7],
@@ -603,7 +611,8 @@ export class Game {
   /**
    * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
-   * `onCar`: the tree was on a car from the start (`waitOn`).
+   * `onCar`: the tree is on a car: it waits on one from the start (`waitOn`), then rides home on it. No longer
+   * once it was lost on the way (`endJob`): then it waits in a ring.
    */
   xmas: { where: string; onCar?: true } | null = null;
   /**
@@ -2298,7 +2307,9 @@ export class Game {
         return;
       }
       j.metres = Math.hypot(x - px, y - py);
-      j.left -= dt;
+      // a load taken on board standing (`Job.wait`): its clock starts as the player sets off
+      if (j.wait && this.speed() > CLOCK_GO) delete j.wait;
+      if (!j.wait) j.left -= dt;
 
       if (j.metres < 6.5 && j.party) {
         // the food is at the door: no pay, and the time from the pickup is what counts
@@ -2393,7 +2404,8 @@ export class Game {
         this.pickups[0].at = at;
         if (this.car === c) {
           this.waitOn = null;
-          this.take(this.pickups[0]);
+          // its clock waits until they drive off
+          if (this.take(this.pickups[0]) && this.job) (this.job as Job).wait = true;
         }
         return;
       }
@@ -3107,8 +3119,13 @@ export class Game {
     const special = !!this.job.special;
     const care = this.job.care;
     const pay = this.job.pay;
+    const gift = this.job.gift;
     this.scene.remove(this.job.to.mesh);
     this.job = null;
+    // a Christmas tree that did not get home (too late, caught, wrecked) is on no car any more: it waits in a ring
+    // where its leg began, as any run's package, and the words no longer say it is on the car beside the player.
+    // Not when the run itself is put down (`dropped`): a new run has its own tree by then (`newRun`)
+    if (!done && why !== 'dropped' && gift === 'tree' && this.xmas) delete this.xmas.onCar;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
     if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);

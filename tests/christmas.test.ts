@@ -553,6 +553,84 @@ describe('a Christmas run in the game', () => {
     expect(g2.job?.gift).toBe('tree');
   });
 
+  it('the clock of a tree taken by getting in waits until the car first moves', async () => {
+    const { g, jobs } = await playing();
+    const car = new Car('sedan', '#2f6fb5');
+    Object.assign(car, { x: 100, y: 0, driver: 'none' });
+    g.cars.push(car);
+    g.me.x = 97;
+    g.newRun(course, { where: 'a family' });
+    jobs();
+    g.car = car;
+    jobs();
+    const clock = g.job!.left;
+    expect(g.job?.wait).toBe(true);
+    // sitting in it, reading how to drive: no time is lost
+    for (let i = 0; i < 10; i++) jobs(1);
+    expect(g.job?.left).toBe(clock);
+    // rolling at walking pace is not driving off yet; faster is
+    car.vx = 0.5;
+    jobs(1);
+    expect(g.job?.left).toBe(clock);
+    car.vx = 3;
+    jobs(1);
+    expect(g.job?.wait).toBeUndefined();
+    expect(g.job?.left).toBe(clock - 1);
+    // and it does not stop again when the car does
+    car.vx = 0;
+    jobs(1);
+    expect(g.job?.left).toBe(clock - 2);
+  });
+
+  it('a tree driven through its ring is on a clock that runs at once, as any package', async () => {
+    const { g, jobs } = await playing();
+    g.newRun(course, { where: '' });
+    jobs();
+    g.me.x = 100;
+    jobs();
+    const clock = g.job!.left;
+    expect(g.job?.wait).toBeUndefined();
+    jobs(1);
+    expect(g.job?.left).toBe(clock - 1);
+  });
+
+  it('a tree that ran out of time is on no car any more: it waits in a ring where its leg began', async () => {
+    const { g, jobs, pickups } = await playing();
+    const said: string[] = [];
+    g.onToast = (t) => said.push(t);
+    const car = new Car('sedan', '#2f6fb5');
+    Object.assign(car, { x: 100, y: 0, driver: 'none' });
+    g.cars.push(car);
+    g.me.x = 97;
+    g.newRun(course, { where: 'a family' });
+    jobs();
+    g.car = car;
+    jobs();
+    expect(g.xmas?.onCar).toBe(true);
+    // driven off, and the clock runs out on the way
+    car.vx = 5;
+    car.x = 40;
+    jobs(0.1);
+    g.job!.left = 0.05;
+    jobs(0.1);
+    expect(g.job).toBeNull();
+    expect(said.at(-1)).toBe('Too late: the job is gone');
+    expect(g.xmas).toEqual({ where: 'a family' });
+    // the tree is fetched again where the car stood at the start
+    jobs();
+    expect(pickups().map((m) => m.at)).toEqual([{ lon: 100, lat: 0 }]);
+    // a new run has its own tree on the car the player is in
+    car.x = 100;
+    g.newRun(course, { where: 'a family' });
+    expect(g.xmas?.onCar).toBe(true);
+    // and keeps it when the run before is put down with its tree still on board
+    jobs();
+    expect(g.job?.gift).toBe('tree');
+    g.newRun(course, { where: 'a family' });
+    expect(g.job).toBeNull();
+    expect(g.xmas?.onCar).toBe(true);
+  });
+
   it('the tree on the car standing where its leg begins, not on another parked within reach of it', async () => {
     const { g } = await playing();
     // parked cars stand 7 m apart at the least (`parkCars`): one 7.5 m off, earlier in the list

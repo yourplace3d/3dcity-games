@@ -157,7 +157,7 @@ body.pad #mon,body.pad #trk{display:none!important}
      <div id="gp-right"><button type="button" class="btn" id="gp-start">Start</button><button type="button" id="gp-boost">Boost</button><p id="gp-msg">Push the stick the way the car should drive. Collect the stars before the time runs out.</p></div>
     </div></div>
     <div id="ghud" hidden><div class="uly" id="gh-ly"><div id="gh-top"><span id="gh-score">★ 0</span></div><div id="gh-msg"><span id="gh-text"></span></div></div></div>
-    <div id="mon"><span id="mon-t">Left screen</span><span class="ph" id="p-ver" style="font-size:12px;color:#a7b7b1">Version 2: gamepad</span>
+    <div id="mon"><span id="mon-t">Left screen</span><span class="ph" id="p-ver" style="font-size:12px;color:#a7b7b1">Version 3: gamepad</span>
      <span class="ph"><select id="p-model" aria-label="Phone model"></select></span>
      <span class="ph" id="p-size"></span>
      <span class="ph nud">Height <button type="button" id="p-dn" aria-label="Lower">&#9660;</button><output id="p-up"></output><button type="button" id="p-ub" aria-label="Higher">&#9650;</button></span>
@@ -166,7 +166,7 @@ body.pad #mon,body.pad #trk{display:none!important}
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
-     <button type="button" class="btn ph pair-only main" id="p-play">Play: this phone is the gamepad</button>
+     <button type="button" class="btn ph main" id="p-play">Play: this phone is the gamepad</button>
      <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
      <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
      <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
@@ -1163,7 +1163,11 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEve
 $('gp-start').addEventListener('click', () => sendSure({g: 'start'}));
 $('gp-x').addEventListener('click', () => setPad(false));
 $('gpad').addEventListener('contextmenu', e => e.preventDefault());
-$('p-play').addEventListener('click', () => setPad(true));
+$('p-play').addEventListener('click', () => {
+  if (peer && peer.ch.readyState === 'open') return setPad(true);
+  const b = $('p-play'); b.textContent = 'Pair the phones first: tap Pair the phones on both';
+  setTimeout(() => b.textContent = 'Play: this phone is the gamepad', 5000);
+});
 function padStep(now) {
   if (now - pad.lastSent > 33) { pad.lastSent = now; send({p: [Math.round(pad.x*100)/100, Math.round(pad.y*100)/100, pad.boost ? 1 : 0]}); }
   const h = pad.hud;

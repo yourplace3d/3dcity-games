@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Corner 3D">
+<meta name="theme-color" content="#00463c">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Corner screen 3D</title>
+<meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--bg:light-dark(#fff,#0b1412);--ink:light-dark(#10201c,#e8f0ec);--mut:light-dark(#4b5c56,#a7b7b1);--line:light-dark(#dce5e1,#20302c);--card:light-dark(#f2f6f4,#121e1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:14px}h3{font-size:19px;margin-bottom:6px;line-height:1.2}
+pre{overflow-x:auto}code{overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
+header{background:var(--g);color:#fff;padding:calc(30px + env(safe-area-inset-top)) 0 34px}
+header p{color:var(--lime);max-width:70ch;margin:12px 0 22px;font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;background:#132420;border-radius:10px;overflow:hidden;height:min(64vh,620px);min-height:340px}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+.tabs{position:absolute;top:10px;left:10px;display:flex;gap:6px;z-index:2;flex-wrap:wrap}
+.tabs button,.btn{font:600 14px Inter,sans-serif;border:0;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer;background:rgba(255,255,255,.12);color:#fff}
+.tabs button[aria-pressed=true]{background:var(--lime);color:var(--g)}
+#status{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;color:#fff;font-size:14px;background:rgba(8,20,17,.72);padding:8px 12px;border-radius:8px;pointer-events:none}
+#status b{color:var(--lime)}#status b.off{color:var(--coral)}
+.lab{position:absolute;color:var(--lime);font-size:13px;font-weight:600;display:none;pointer-events:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--lime);padding:20px;text-align:center}
+.panel{display:grid;gap:14px;align-content:start;color:#fff;font-size:14px}
+.panel fieldset{border:0;padding:0;margin:0}
+.panel legend{font-weight:600;margin-bottom:6px;color:var(--lime)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:grid;place-items:center;text-align:center;min-height:44px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.1);cursor:pointer;line-height:1.2}
+.seg input:checked+span{background:var(--lime);color:var(--g);font-weight:600}
+.seg input:focus-visible+span,.panel input:focus-visible,.panel select:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.rng{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.rng input{grid-column:1/-1;width:100%;accent-color:var(--lime);height:28px}
+.rng output{color:var(--lime);font-variant-numeric:tabular-nums}
+select{font:16px Inter,sans-serif;width:100%;min-height:44px;border-radius:8px;border:0;padding:0 10px;background:#fff;color:var(--g)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--coral)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn.main{background:var(--coral);color:#fff}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.35)}
+section{padding:46px 0;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+.lead{color:var(--mut);max-width:70ch;margin:0 0 22px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.card{background:var(--card);border-radius:10px;padding:18px}
+.card p{margin:0;color:var(--mut)}
+.card svg{display:block;width:100%;height:auto;margin-bottom:12px}
+ol.steps{padding-left:22px;max-width:75ch}ol.steps li{margin-bottom:10px}
+.codebox{position:relative;background:#0f1c19;color:#dff0e6;border-radius:10px;padding:16px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.codebox pre{margin:0}
+.codebox .btn{position:absolute;top:10px;right:10px;min-height:36px;background:var(--lime);color:var(--g)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;align-items:start}
+ul.tight{padding-left:20px;margin:0}ul.tight li{margin-bottom:8px}
+.note{font-size:13px;color:var(--mut)}
+.ph{display:none}body.phone .ph{display:inline-flex}body.phone #m-full{display:none}
+#mon .nud{align-items:center;gap:4px}
+#mon .nud button{min-width:44px;min-height:40px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;cursor:pointer}
+#mon select{width:auto;min-height:40px}
+#mon output{min-width:4.2em;text-align:center;color:var(--lime);font-variant-numeric:tabular-nums}
+body.phone #mon{border-radius:14px;width:calc(100% - 20px);max-width:520px;top:calc(10px + env(safe-area-inset-top));padding:10px}
+#p-eye[aria-pressed=true]{background:var(--lime);color:var(--g)}
+.trk-only{display:none!important}body.trk .trk-only{display:inline-flex!important}
+#trk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:3;display:none;align-items:center;gap:6px;font-size:12px;color:#fff;background:rgba(8,20,17,.6);padding:3px 10px;border-radius:999px;pointer-events:none}
+body.trk #trk{display:flex}
+#trk i{width:8px;height:8px;border-radius:50%;background:#8a958f}#trk.on i{background:#7be07b}
+#camv{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#p-grid[aria-pressed=true]{background:var(--coral)}
+.qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px}
+.qcard{background:var(--card);border-radius:10px;padding:16px;display:grid;gap:10px;justify-items:start}
+.qr{background:#fff;padding:10px;border-radius:8px}.qr img,.qr canvas{display:block;width:160px;height:160px}
+.qcard code{font-size:12px;color:var(--mut)}
+footer{padding:26px 0 40px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+/* one screen full window */
+body.mon{overflow:hidden}
+body.mon #stage{position:fixed;inset:0;height:auto;border-radius:0;z-index:50;background:#000}
+body.mon .tabs,body.mon #status{display:none}
+#mon{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:3;display:none;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,20,17,.82);color:#fff;padding:8px 10px 8px 16px;border-radius:999px;font-size:14px;transition:opacity .6s}
+body.mon #mon{display:flex}
+#mon.hide{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#mon{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Two screens at a corner make one 3D window</h1>
+  <p>Join two flat screens at an angle and draw on each what your eye would see through it. From the right spot the corner disappears and the city stands in real depth, inside the box or behind the glass. Drag to walk around the desk, then stand at the sweet spot.</p>
+  <div class="top">
+   <div id="stage">
+    <canvas id="c" aria-label="3D view of two screens at a corner showing a city block"></canvas>
+    <div id="msg">Loading the 3D view…</div>
+    <div class="tabs" role="group" aria-label="View">
+     <button type="button" id="t-room" aria-pressed="true">The desk</button>
+     <button type="button" id="t-scr" aria-pressed="false">What each screen shows</button>
+    </div>
+    <div class="lab" id="lab0">Left screen</div><div class="lab" id="lab1">Right screen</div>
+    <div id="status"></div>
+    <div id="trk"><i></i><span id="trk-t">Looking for your face</span></div>
+    <div id="mon"><span id="mon-t">Left screen</span>
+     <span class="ph"><select id="p-model" aria-label="Phone model"></select></span>
+     <span class="ph" id="p-size"></span>
+     <span class="ph nud">Height <button type="button" id="p-dn" aria-label="Lower">&#9660;</button><output id="p-up"></output><button type="button" id="p-ub" aria-label="Higher">&#9650;</button></span>
+     <span class="ph nud">Seam gap <button type="button" id="p-gl" aria-label="Smaller gap">&#9664;</button><output id="p-gap"></output><button type="button" id="p-gr" aria-label="Bigger gap">&#9654;</button></span>
+     <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
+     <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
+     <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
+     <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
+     <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
+     <button type="button" class="btn ph" id="p-wake">Keep screen on</button><button type="button" class="btn" id="m-full">Full screen</button><button type="button" class="btn ghost" id="m-back">Back to setup</button></div>
+   </div>
+   <form class="panel" id="f">
+    <fieldset class="seg"><legend>Corner</legend>
+     <label><input type="radio" name="mode" value="inside"><span>Inside: screens face you</span></label>
+     <label><input type="radio" name="mode" value="outside"><span>Outside: like a billboard</span></label>
+    </fieldset>
+    <label class="rng">Angle between the screens <output id="o-angle"></output><input type="range" id="angle" min="70" max="180" step="1"></label>
+    <label>Screens<select id="size">
+     <option value="24">24 inch monitors</option><option value="27">27 inch monitors</option><option value="32">32 inch monitors</option><option value="55">55 inch TVs</option><option value="phone">Two iPhones</option>
+    </select></label>
+    <label class="rng">Bezel at the seam <output id="o-bezel"></output><input type="range" id="bezel" min="0" max="30" step="1"></label>
+    <fieldset><legend>Your eyes</legend>
+     <div style="display:grid;gap:10px">
+      <label class="rng">Distance from the corner <output id="o-dist"></output><input type="range" id="dist" min="15" max="300" step="1"></label>
+      <label class="rng">Above the screen middle <output id="o-up"></output><input type="range" id="up" min="-40" max="60" step="1"></label>
+      <label class="rng">To the side <output id="o-side"></output><input type="range" id="side" min="-100" max="100" step="1"></label>
+     </div>
+    </fieldset>
+    <label class="chk"><input type="checkbox" id="follow">Screens follow your head (head tracking)</label>
+    <div class="btns"><button type="button" class="btn main" id="b-sweet">Stand at the sweet spot</button><button type="button" class="btn ghost" id="b-back">Step back</button></div>
+   </form>
+  </div>
+ </div>
+</header>
+
+<main>
+<section><div class="wrap">
+ <h2>Each screen is a window, drawn from your eye</h2>
+ <p class="lead">A normal 3D view assumes you look straight at the middle of one screen. Here every screen gets its own camera, placed at your eye and aimed through that screen's four corners (an off-axis projection). The two pictures then meet exactly at the seam.</p>
+ <div class="grid3">
+  <div class="card">
+   <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M100 18 L40 62 M100 18 L160 62" stroke="#00463c" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="98" r="7" fill="#ff6f59"/><path d="M100 98 L40 62 M100 98 L100 18 M100 98 L160 62" stroke="#ff6f59" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
+   <h3>Find the eye</h3><p>Measure where the viewer's eyes are relative to the two screens: distance, height and side.</p></div>
+  <div class="card">
+   <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M100 18 L40 62" stroke="#00463c" stroke-width="6" stroke-linecap="round"/><path d="M100 98 L40 62 L18 36 M100 98 L100 18 L84 4" stroke="#ff6f59" stroke-width="1.5"/><path d="M40 62 L18 36 L84 4 L100 18Z" fill="#ff6f59" opacity=".18"/></svg>
+   <h3>Look through each screen</h3><p>Each screen's camera sees the city through that screen's own frame, at a slant, never straight on.</p></div>
+  <div class="card">
+   <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M100 18 L40 62 M100 18 L160 62" stroke="#00463c" stroke-width="6" stroke-linecap="round"/><rect x="82" y="-10" width="36" height="36" transform="rotate(45 100 8)" fill="#e2cdb0" stroke="#00463c" stroke-width="2"/><rect x="92" y="-2" width="16" height="16" transform="rotate(45 100 6)" fill="#ff6f59"/></svg>
+   <h3>Join the two at the seam</h3><p>A building that crosses the corner is half on each screen, and from the sweet spot it reads as one solid object.</p></div>
+ </div>
+</div></section>
+
+<section><div class="wrap two">
+ <div>
+  <h2>Try it on two real monitors</h2>
+  <ol class="steps">
+   <li>Set the corner, angle, screen size and bezel above to match your desk. Measure from your eyes to the seam for the distance.</li>
+   <li>Open this page in two windows. Show the left image in one and the right image in the other with these buttons (or add <code>#left</code> and <code>#right</code> to the page address).</li>
+   <li>Drag each window onto its monitor and make it full screen. The traffic runs on the clock, so both screens stay in step.</li>
+   <li>Sit with your eyes at the spot you set. Close one eye: with both open your eyes can tell the screens are flat; with one the city takes over.</li>
+  </ol>
+  <div class="btns"><button type="button" class="btn main" id="go-l">Show the left screen here</button><button type="button" class="btn main" id="go-r">Show the right screen here</button></div>
+  <p class="note">The setup is kept in this browser, so both windows use the same numbers.</p>
+ </div>
+ <div>
+  <h2>What to expect</h2>
+  <ul class="tight">
+   <li><b>One viewer at a time.</b> The picture is exact for one eye position. The farther away the sweet spot, the more forgiving it is, which is why street billboards work for a whole crowd.</li>
+   <li><b>Head tracking frees the viewer.</b> Tick the box above and walk around: the screens redraw for wherever you stand. On a real desk this needs a webcam and face tracking in the app itself (this page can't use the camera).</li>
+   <li><b>No glasses, no true stereo.</b> Depth comes from perspective and from parallax as you move. Stereo would need a 3D screen or glasses.</li>
+   <li><b>Bezels</b> cut a strip out of the picture; set their width so streets line up across the seam. Wide-angle panels (IPS, OLED) keep colours even when seen at a slant.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section id="phones"><div class="wrap two">
+ <div>
+  <h2>Two iPhones work too, even different models</h2>
+  <ol class="steps">
+   <li>Pick <b>Two iPhones</b> under Screens above, then set the corner, the angle and your eyes. About 30 cm away is good.</li>
+   <li>Scan the left code with the left phone and the right code with the right phone. Both must be signed in to the Claude account that owns this page, or the page must be shared with them.</li>
+   <li>Stand the phones upright on a table, inner edges touching, at the angle you set. Two books or a stand help. Take thick cases off.</li>
+   <li>Tap a screen for its controls. Turn on the grid and nudge <b>Height</b> until the red lines meet across the seam, then <b>Seam gap</b> until the streets join. Grid off, close one eye, look.</li>
+   <li><b>Full screen:</b> opened from mindmacher.com/corner, tap Share, then <b>Add to Home Screen</b>, and start it from the new icon: no browser bars at all.</li>
+   <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
+  </ol>
+  <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
+ </div>
+ <div class="qrs">
+  <div class="qcard"><div class="qr" id="qr-l"></div><b>Left phone</b><code id="ln-l"></code><div class="btns"><button type="button" class="btn main" id="cp-l">Copy link</button><button type="button" class="btn main" id="me-l">This phone is the left one</button></div></div>
+  <div class="qcard"><div class="qr" id="qr-r"></div><b>Right phone</b><code id="ln-r"></code><div class="btns"><button type="button" class="btn main" id="cp-r">Copy link</button><button type="button" class="btn main" id="me-r">This phone is the right one</button></div></div>
+ </div>
+</div></section>
+
+<section><div class="wrap two">
+ <div>
+  <h2>Bringing it into 3DA and Your Place</h2>
+  <p class="lead">Both already draw the map with three.js and one camera. The corner needs one camera per screen with this projection; the map, roads and buildings stay as they are. The sample city here stands in for the real map squares.</p>
+  <ul class="tight">
+   <li>One window or canvas per screen, each rendering the same scene with its own camera.</li>
+   <li>Screen corners in metres, measured once (or picked from presets like the ones above).</li>
+   <li>The eye point from the setup, or every frame from face tracking.</li>
+   <li>Scale the city so a block fits the box: a 60 cm screen showing 300 m of town is a 1:500 model.</li>
+  </ul>
+ </div>
+ <div class="codebox"><button type="button" class="btn" id="copy">Copy</button><pre id="code">// pa, pb, pc: the screen's lower-left, lower-right and
+// upper-left corners; pe: the eye. All THREE.Vector3, metres.
+function offAxis(cam, pa, pb, pc, pe, near = 0.02, far = 100) {
+  const vr = pb.clone().sub(pa).normalize();   // screen right
+  const vu = pc.clone().sub(pa).normalize();   // screen up
+  const vn = new THREE.Vector3().crossVectors(vr, vu).normalize();
+  const va = pa.clone().sub(pe), vb = pb.clone().sub(pe),
+        vc = pc.clone().sub(pe);
+  const d = -va.dot(vn);            // eye to screen plane
+  if (d &lt;= 0) return false;         // eye is behind this screen
+  const k = near / d;
+  cam.projectionMatrix.makePerspective(
+    vr.dot(va) * k, vr.dot(vb) * k,  // left, right
+    vu.dot(vc) * k, vu.dot(va) * k,  // top, bottom
+    near, far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cam.position.copy(pe);
+  cam.quaternion.setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(vr, vu, vn));
+  return true;  // never call cam.updateProjectionMatrix() after this
+}</pre></div>
+</div></section>
+</main>
+<footer><div class="wrap">The city block is a made-up sample, not map data. Projection after Robert Kooima, "Generalized Perspective Projection" (2008). Drawn with three.js 0.170.</div></footer>
+
+<script>
+setTimeout(()=>{ if(!window.__c3d){ const m=document.getElementById('msg'); if(m) m.textContent='The 3D view could not load. Reload the page; if it stays blank, a content blocker may be stopping its script.'; } },12000);
+</script>
+<script src="lib/qrcode.js"></script>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+{
+window.__c3d = true;
+const $ = s => document.getElementById(s);
+const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+const SIZES = {'24':[53.1,29.9],'27':[59.8,33.6],'32':[70.8,39.8],'55':[121.8,68.5]};
+const DEF = {mode:'inside',angle:90,size:'27',bezel:8,dist:75,up:0,side:0,follow:false};
+const KEY = 'corner3d-setup';
+const load = () => { try { return {...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch(e) { return {...DEF}; } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
+const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
+const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
+const BASE = onClaude ? ART : location.href.split('#')[0];
+const SITE = 'https://mindmacher.com/corner/';
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S = load();
+let G = null;            // layout in metres
+let view = 'room';       // room | screens
+let mon = null;          // left | right | null
+let phone = false;       // this window is one phone of a pair
+
+const canvas = $('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+} catch(e) { $('msg').textContent = 'This browser could not start WebGL, so the 3D view cannot show.'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('msg').remove();
+
+/* ---------- layout ---------- */
+const PHONE = {W:.068, H:.142, yb:.012};   // a typical iPhone picture, standing upright
+let own = null;          // on a phone: its own picture, measured
+function layout() {
+  const ph = S.size === 'phone', m = SIZES[S.size] || SIZES['27'];
+  const sz = ph ? PHONE : {W:m[0]/100, H:m[1]/100, yb:0};
+  const {W,H,yb} = sz, b = S.bezel/1000, Lb = W + b;
+  const th = S.angle*Math.PI/360, s = Math.sin(th), c = Math.cos(th);
+  const sg = S.mode === 'inside' ? 1 : -1;
+  const dL = V(-s,0,sg*c), dR = V(s,0,sg*c);
+  const o = own || {W,H,yb,b};
+  const at = (d,t) => d.clone().multiplyScalar(t).setY(o.yb);
+  const scr = [{pa:at(dL,o.b+o.W), pb:at(dL,o.b)}, {pa:at(dR,o.b), pb:at(dR,o.b+o.W)}];
+  for (const q of scr) {
+    q.W = o.W; q.H = o.H; q.camY = o.camY ?? o.yb + o.H;
+    q.pc = q.pa.clone().setY(o.yb + o.H);
+    q.vr = q.pb.clone().sub(q.pa).normalize();
+    q.vu = V(0,1,0);
+    q.vn = V().crossVectors(q.vr, q.vu).normalize();
+    q.mid = q.pa.clone().add(q.pb).multiplyScalar(.5).setY(o.yb + o.H/2);
+    q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
+  }
+  const k = S.mode === 'inside' ? 1.5 : 1;
+  G = {W,H,yb,b,Lb,s,c,sg,dL,dR,scr,k,ph,zc:-Lb*Math.max(c,.55)*k,y0:yb+.06*H,eye:V()};
+  setEye();
+}
+function setEye() { G.eye.set(S.side/100, G.yb + G.H/2 + S.up/100, S.dist/100); }
+const target = () => V(0, G.yb + G.H/2, 0);
+
+/* ---------- off-axis cameras ---------- */
+const cams = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera()];
+const mB = new THREE.Matrix4();
+function offAxis(cam, q, pe, near=.01, far=60) {
+  const va = q.pa.clone().sub(pe), vb = q.pb.clone().sub(pe), vc = q.pc.clone().sub(pe);
+  const d = -va.dot(q.vn);
+  if (d <= .005) return false;
+  const k = near/d;
+  cam.projectionMatrix.makePerspective(q.vr.dot(va)*k, q.vr.dot(vb)*k, q.vu.dot(vc)*k, q.vu.dot(va)*k, near, far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cam.position.copy(pe);
+  cam.quaternion.setFromRotationMatrix(mB.makeBasis(q.vr, q.vu, q.vn));
+  cam.updateMatrixWorld(true);
+  return true;
+}
+
+/* ---------- the city (what the screens show) ---------- */
+const city = new THREE.Scene();
+const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x5b4c3c, 1.3);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .002;
+city.add(hemi, sun, sun.target);
+let world = null, movers = [], drone = null, gridBox = null, gridOn = false;
+const PAL = ['#efe6d6','#e2cdb0','#d3dde3','#ecc4ab','#f5f2ea','#cbd8c6','#e9d8bd','#d9c9d6'];
+const CARS = ['#e63b2e','#f2c230','#2f6fd1','#ffffff','#2a2f33','#ff6f59'];
+function rng(seed) { let s = seed; return () => (s = s*16807 % 2147483647) / 2147483647; }
+function dispose(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) [].concat(m.material).forEach(x => x.dispose()); }); }
+
+function buildCity() {
+  if (world) { city.remove(world); dispose(world); }
+  world = new THREE.Group(); city.add(world); movers = [];
+  const {W,H,Lb,zc,y0,sg,dL,dR} = G;
+  const R = rng(11);
+  const L = Lb*.94*G.k, hU = H/L;
+  const mats = {};
+  const mat = (c, o={}) => mats[c+JSON.stringify(o)] ||= new THREE.MeshStandardMaterial({color:c, roughness:.85, ...o});
+  const box = new THREE.BoxGeometry(1,1,1); box.translate(0,.5,0);
+  const cyl = new THREE.CylinderGeometry(1,1,1,20); cyl.translate(0,.5,0);
+  const ball = new THREE.SphereGeometry(1,20,14);
+  const add = (p,g,m,x,y,z,sx,sy,sz) => { const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+
+  const d = new THREE.Group();
+  d.position.set(0,y0,zc); d.rotation.y = Math.PI/4; d.scale.setScalar(L);
+  world.add(d);
+  add(d, box, mat('#33413c'), 0,-.054,0, 1.04,.05,1.04);
+  add(d, box, mat('#8e9497'), 0,-.004,0, 1,.004,1);
+  // lane marks
+  const STREETS = [-.475,-.16,.16,.475];
+  for (const s of [-.16,.16]) { add(d, box, mat('#e8e6dc'), s,0,0, .003,.0006,.98); add(d, box, mat('#e8e6dc'), 0,0,s, .98,.0006,.003); }
+  const tree = (x,z,r) => { add(d, cyl, mat('#6b4f36'), x,.008,z, .004,.03*r,.004); add(d, ball, mat('#4f8d4a'), x,.008+.045*r,z, .022*r,.024*r,.022*r); };
+  for (let i=0;i<3;i++) for (let j=0;j<3;j++) {
+    const cx = -.32+i*.32, cz = -.32+j*.32;
+    const type = i===2&&j===2 ? 'tower' : i===0&&j===2 ? 'park' : i===2&&j===0 ? 'water' : 'houses';
+    if (type === 'water') {
+      add(d, box, mat('#c9c2b4'), cx,0,cz, .26,.008,.26);
+      add(d, box, mat('#4f93c9',{roughness:.25,metalness:.1}), cx,.0,cz, .22,.0085,.22);
+      const boat = add(d, box, mat('#ffffff'), cx,.008,cz, .05,.012,.02);
+      movers.push(t => { boat.position.x = cx + .06*Math.sin(t*.4); boat.rotation.y = Math.cos(t*.4) > 0 ? 0 : Math.PI; });
+      continue;
+    }
+    add(d, box, mat(type==='park' ? '#7fae6a' : type==='tower' ? '#ddd6c6' : '#c9c2b4'), cx,0,cz, .26,.008,.26);
+    if (type === 'park') { for (let k=0;k<8;k++) tree(cx-.1+R()*.2, cz-.1+R()*.2, .8+R()*.5); continue; }
+    if (type === 'tower') {
+      const h = hU;
+      add(d, cyl, mat('#eef0f2'), cx,.008,cz, .016,.66*h,.016);
+      add(d, ball, mat('#c6cdd5',{metalness:.3,roughness:.4}), cx,.008+.68*h,cz, .045,.045,.045);
+      add(d, cyl, mat('#eef0f2'), cx,.008+.7*h,cz, .005,.22*h,.005);
+      add(d, cyl, mat('#ff6f59',{emissive:'#ff3b20',emissiveIntensity:.8}), cx,.008+.92*h,cz, .006,.03*h,.006);
+      for (const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) add(d, box, mat(PAL[(a+b+4)%PAL.length]), cx+a*.085,.008,cz+b*.085, .06,.12*h,.06);
+      continue;
+    }
+    for (let a=0;a<3;a++) for (let b=0;b<3;b++) {
+      const x = cx-.085+a*.085, z = cz-.085+b*.085;
+      const near = 1 - .5*Math.hypot(cx,cz);
+      const h = hU*(.1 + R()*.42*near);
+      const c = PAL[Math.floor(R()*PAL.length)];
+      add(d, box, mat(c), x,.008,z, .072,h,.072);
+      if (R() < .45) add(d, box, mat('#8d918e'), x+(R()-.5)*.03,.008+h,z+(R()-.5)*.03, .022,.012,.03);
+    }
+  }
+  for (const s of [-.475,.475]) for (let k=0;k<5;k++) tree(s*1.0,-.4+k*.2,.55);
+  // cars
+  for (let k=0;k<14;k++) {
+    const g = new THREE.Group();
+    add(g, box, mat(CARS[k%CARS.length]), 0,0,0, .034,.011,.017);
+    add(g, box, mat('#dfe8ee',{roughness:.3}), -.002,.011,0, .018,.008,.015);
+    d.add(g);
+    const alongX = k%2===0, s = STREETS[Math.floor(R()*4)], dir = R()<.5 ? 1 : -1;
+    const lane = s + dir*.012*(alongX?1:-1), sp = .03+R()*.03, off = R();
+    movers.push(t => {
+      const u = ((t*sp + off) % 1)*.98 - .49, p = dir*u;
+      if (alongX) { g.position.set(p,0,lane); g.rotation.y = dir>0 ? 0 : Math.PI; }
+      else { g.position.set(lane,0,p); g.rotation.y = dir>0 ? -Math.PI/2 : Math.PI/2; }
+      g.position.y = .0;
+    });
+  }
+  // drone: flies around the block and out in front of the corner
+  drone = new THREE.Group();
+  const body = new THREE.Group(); drone.add(body);
+  const dm = mat('#ff6f59'), dk = mat('#26302d');
+  add(body, box, dm, 0,-.06,0, .34,.12,.42);
+  for (const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+    const arm = add(body, box, dk, a*.2,-.02,b*.2, .36,.03,.05); arm.rotation.y = a*b>0 ? -Math.PI/4 : Math.PI/4; arm.position.set(a*.16,-.02,b*.16);
+    add(body, cyl, mat('#cfd8d4',{transparent:true,opacity:.55}), a*.3,.02,b*.3, .15,.01,.15);
+  }
+  add(body, ball, mat('#e6f5c8',{emissive:'#e6f5c8',emissiveIntensity:1}), 0,-.06,.22, .04,.04,.04);
+  drone.scale.setScalar(Lb*.13);
+  world.add(drone);
+  const path = u => V(.42*Lb*Math.sin(u), y0 + H*(.52 + .12*Math.sin(2*u)), zc + .5*Lb*Math.cos(u) + (-zc - .25*Lb)*Math.max(0,Math.cos(u))**2);
+  movers.push(t => {
+    const u = t*.32, p = path(u), q = path(u+.02);
+    drone.position.copy(p); drone.lookAt(q); body.rotation.x = .18;
+  });
+  // the room behind the screens
+  if (S.mode === 'outside') {
+    city.background = new THREE.Color('#0d1a17'); city.fog = null;
+    const A = dL.clone().multiplyScalar(Lb), B = dR.clone().multiplyScalar(Lb), F = A.clone().add(B);
+    const wm = new THREE.MeshStandardMaterial({color:'#24352f', roughness:1, side:THREE.DoubleSide});
+    for (const [p,q] of [[A,F],[B,F]]) {
+      const along = q.clone().sub(p), len = along.length(); along.normalize();
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(len, H*1.6), wm);
+      w.position.copy(p.clone().add(q).multiplyScalar(.5)).setY(G.yb + H*.75);
+      w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, V(0,1,0), V().crossVectors(along, V(0,1,0))));
+      w.receiveShadow = true; world.add(w);
+    }
+    const fg = new THREE.BufferGeometry().setFromPoints([V(), A, F, V(), F, B].map(v => v.clone().setY(y0 - .054*L)));
+    fg.computeVertexNormals();
+    const fl = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({color:'#1b2925', side:THREE.DoubleSide}));
+    fl.receiveShadow = true; world.add(fl);
+  } else {
+    const sky = new THREE.Color('#cfe2ea');
+    city.background = sky; city.fog = new THREE.Fog(sky, 4*Lb, 14*Lb);
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(20*Lb, 48), new THREE.MeshStandardMaterial({color:'#d8d1c3', roughness:1}));
+    gr.rotation.x = -Math.PI/2; gr.position.set(0, y0 - .055*L, zc); gr.receiveShadow = true; world.add(gr);
+  }
+  gridBox = new THREE.Group(); world.add(gridBox);
+  const gm = new THREE.LineBasicMaterial({color:'#ff3b20', depthTest:false, transparent:true});
+  const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1));
+  for (const fr of [1,.5]) { const e = new THREE.LineSegments(eg, gm); e.scale.set(L, H*fr, L); e.position.set(0, y0 + H*fr/2, zc); e.rotation.y = Math.PI/4; e.renderOrder = 9; gridBox.add(e); }
+  gridBox.visible = gridOn;
+  const ctr = V(0,y0,zc);
+  sun.position.copy(ctr).add(V(-.7*L, 1.6*L, .9*L));
+  sun.target.position.copy(ctr);
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -.8*L; sc.right = sc.top = .8*L; sc.near = .01; sc.far = 5*L; sc.updateProjectionMatrix();
+}
+
+/* ---------- the desk (seen from outside) ---------- */
+const room = new THREE.Scene();
+room.background = new THREE.Color('#132420');
+room.add(new THREE.HemisphereLight(0xffffff, 0x2a3a35, 1.4));
+const rl = new THREE.DirectionalLight(0xffffff, 1.6); rl.position.set(-1,3,2); room.add(rl);
+let deskGroup = null, rts = [], eyeMark, eyeLines;
+{
+  eyeMark = new THREE.Mesh(new THREE.SphereGeometry(1,20,14), new THREE.MeshBasicMaterial({color:'#ff6f59'}));
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16*3), 3));
+  eyeLines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color:'#ff6f59', transparent:true, opacity:.5}));
+  room.add(eyeMark, eyeLines);
+}
+function buildDesk() {
+  if (deskGroup) { room.remove(deskGroup); dispose(deskGroup); }
+  rts.forEach(r => r.dispose());
+  const {W,H,b,Lb,scr,ph} = G;
+  const rs = 1280/Math.max(W,H), rw = Math.round(W*rs), rh = Math.round(H*rs);
+  rts = scr.map(() => new THREE.WebGLRenderTarget(rw, rh, {samples:4, type:THREE.HalfFloatType}));
+  deskGroup = new THREE.Group(); room.add(deskGroup);
+  const deskY = ph ? 0 : -b - .1;
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(3.6*Lb, .04, 2.8*Lb), new THREE.MeshStandardMaterial({color:'#7a634c', roughness:.8}));
+  desk.position.set(0, deskY-.02, -.5*Lb); deskGroup.add(desk);
+  const dark = new THREE.MeshStandardMaterial({color:'#1d2322', roughness:.6});
+  scr.forEach((q,i) => {
+    const fd = ph ? .008 : .022;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W+2*b, H+2*b+(ph ? .014 : 0), fd), dark);
+    frame.position.copy(q.mid).addScaledVector(q.vn, -fd/2 - .0005); frame.quaternion.copy(q.quat); deskGroup.add(frame);
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(W,H), new THREE.MeshBasicMaterial({map:rts[i].texture, toneMapped:false}));
+    sm.position.copy(q.mid).addScaledVector(q.vn, .0006); sm.quaternion.copy(q.quat); deskGroup.add(sm);
+    if (ph) return;
+    const neckH = H/2 - deskY;
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(.05, neckH, .025), dark);
+    neck.position.copy(q.mid).addScaledVector(q.vn, -.045).setY(deskY + neckH/2); neck.quaternion.copy(q.quat); deskGroup.add(neck);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(.2, .012, .16), dark);
+    foot.position.copy(q.mid).addScaledVector(q.vn, -.05).setY(deskY + .006); foot.quaternion.copy(q.quat); deskGroup.add(foot);
+  });
+  eyeMark.scale.setScalar(Math.max(.005, .018*Lb/.6));
+}
+
+/* ---------- observer (you, walking round the desk) ---------- */
+const obs = new THREE.PerspectiveCamera(45, 1, .01, 80);
+let O = {r:2, yaw:.8, pitch:.4}, anim = null;
+const overview = () => ({r: G.Lb*2.3 + S.dist/100, yaw: .5, pitch: .5});
+function sweetSph() { const v = G.eye.clone().sub(target()), r = v.length(); return {r, yaw: Math.atan2(v.x, v.z), pitch: Math.asin(v.y/r)}; }
+function obsPos(o=O) { const t = target(); return V(t.x + o.r*Math.sin(o.yaw)*Math.cos(o.pitch), t.y + o.r*Math.sin(o.pitch), t.z + o.r*Math.cos(o.yaw)*Math.cos(o.pitch)); }
+function goTo(g) {
+  if (still) { O = {...g}; anim = null; return; }
+  let dy = g.yaw - O.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  anim = {from:{...O}, to:{...g, yaw:O.yaw+dy}, t0:performance.now(), d:1000};
+}
+const atEye = () => obsPos().distanceTo(G.eye) < .012;
+
+/* ---------- controls ---------- */
+const f = $('f');
+const RANGES = {angle:v=>v+'°', bezel:v=>v+' mm', dist:v=>v+' cm', up:v=>(v>0?'+':'')+v+' cm', side:v=>(v>0?'+':'')+v+' cm'};
+function syncForm() {
+  for (const r of f.querySelectorAll('input[name=mode]')) r.checked = r.value === S.mode;
+  for (const k in RANGES) { $(k).value = S[k]; $('o-'+k).textContent = RANGES[k](S[k]); }
+  $('size').value = S.size; $('follow').checked = !!S.follow;
+}
+function rebuild() { layout(); buildCity(); buildDesk(); }
+f.addEventListener('input', e => {
+  const el = e.target, wasAt = atEye();
+  if (el.name === 'mode') S.mode = el.value;
+  else if (el.id === 'size') {
+    const was = S.size === 'phone'; S.size = el.value;
+    if (was !== (S.size === 'phone')) { Object.assign(S, S.size === 'phone' ? {dist:30, bezel:4} : {dist:75, bezel:8}, {up:0, side:0}); syncForm(); }
+  }
+  else if (el.id === 'follow') S.follow = el.checked;
+  else if (el.id in RANGES) { S[el.id] = +el.value; $('o-'+el.id).textContent = RANGES[el.id](S[el.id]); }
+  save();
+  if (['mode','size','angle','bezel'].includes(el.name || el.id)) rebuild(); else setEye();
+  if (wasAt && !anim) O = sweetSph();
+  updLinks();
+});
+f.addEventListener('submit', e => e.preventDefault());
+$('b-sweet').addEventListener('click', () => { setView('room'); goTo(sweetSph()); });
+$('b-back').addEventListener('click', () => { setView('room'); goTo(overview()); });
+function setView(v) { view = v; $('t-room').setAttribute('aria-pressed', v==='room'); $('t-scr').setAttribute('aria-pressed', v==='screens'); for (const l of [$('lab0'),$('lab1')]) l.style.display = v==='screens' ? 'block' : 'none'; canvas.style.cursor = v==='room' ? '' : 'default'; }
+$('t-room').addEventListener('click', () => setView('room'));
+$('t-scr').addEventListener('click', () => setView('screens'));
+addEventListener('storage', e => { if (e.key === KEY && !phone) { S = load(); syncForm(); rebuild(); } });
+
+const ptrs = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { if (mon) { pokeMon(); return; } if (view!=='room') return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); anim = null; });
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 1) {
+    O.yaw -= (e.clientX - p.x)*.006;
+    O.pitch = Math.min(1.35, Math.max(-.25, O.pitch + (e.clientY - p.y)*.005));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2) {
+    const [a,b] = [...ptrs.values()], dd = Math.hypot(a.x-b.x, a.y-b.y);
+    if (pinch) O.r = clampR(O.r*pinch/dd);
+    pinch = dd;
+  }
+});
+const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+const clampR = r => Math.min(12*G.Lb + 3, Math.max(.12, r));
+canvas.addEventListener('wheel', e => { if (view!=='room' || mon) return; e.preventDefault(); anim = null; O.r = clampR(O.r*Math.exp(e.deltaY*.0012)); }, {passive:false});
+
+/* ---------- one screen per window (#left / #right) ---------- */
+let monTimer = 0;
+function route() {
+  const h = location.hash.slice(1);
+  const pm = h.match(/^phone-(left|right)(?:-(in|out)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
+  const wasPhone = phone;
+  phone = !!pm;
+  mon = pm ? pm[1] : h === 'left' || h === 'right' ? h : null;
+  document.body.classList.toggle('mon', !!mon);
+  document.body.classList.toggle('phone', phone);
+  if (phone) {
+    S = {...DEF, size:'phone', dist:30, bezel:4};
+    if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
+    try { localStorage.setItem('corner3d-last', h); } catch(e) {}
+    own = phoneOwn(); rebuild(); phoneUi(true);
+  } else if (wasPhone) { stopTracking(); own = null; S = load(); syncForm(); rebuild(); }
+  if (mon) { $('mon-t').textContent = (mon === 'left' ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
+}
+function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
+$('mon').addEventListener('pointerdown', pokeMon);
+addEventListener('hashchange', route);
+addEventListener('pointermove', () => { if (mon) pokeMon(); });
+const full = () => { const p = $('stage').requestFullscreen?.(); if (p) p.catch(() => {}); };
+$('m-full').addEventListener('click', full);
+$('m-back').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); location.hash = phone ? 'phones' : 'setup'; });
+
+/* ---------- a pair of phones (#phone-left-… / #phone-right-…) ---------- */
+// [id, name, screen width and height in points (portrait), points per inch]
+const MODELS = [
+  ['se','iPhone SE, 6 to 8',375,667,163], ['plus','iPhone 6 to 8 Plus',414,736,153.6],
+  ['x','iPhone X, XS, 11 Pro',375,812,152.7], ['mini','iPhone 12 mini, 13 mini',375,812,158.7],
+  ['xr','iPhone XR, 11',414,896,163], ['xsmax','iPhone XS Max, 11 Pro Max',414,896,152.7],
+  ['i12','iPhone 12 to 14, 16e',390,844,153.3], ['i12max','iPhone 12 and 13 Pro Max, 14 Plus',428,926,152.7],
+  ['i15','iPhone 14 Pro, 15, 15 Pro, 16',393,852,153.3], ['i15max','iPhone 14 Pro Max, 15 Plus and Pro Max, 16 Plus',430,932,153.3],
+  ['i16pro','iPhone 16 Pro, 17, 17 Pro',402,874,153.3], ['air','iPhone Air',420,912,153.3],
+  ['i16max','iPhone 16 Pro Max, 17 Pro Max',440,956,153.3], ['other','Another phone',0,0,160]
+];
+const PKEY = 'corner3d-phone';
+let PC = {up:0, gap:0, model:null, f:1, flip:false, which:'both'};
+try { PC = {...PC, ...JSON.parse(localStorage.getItem(PKEY) || '{}')}; } catch(e) {}
+const savePC = () => { try { localStorage.setItem(PKEY, JSON.stringify(PC)); } catch(e) {} };
+function guessModel() {
+  const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
+  if (w === 414 && h === 896) return devicePixelRatio >= 3 ? 'xsmax' : 'xr';
+  const m = MODELS.find(x => x[2] === w && x[3] === h);
+  return m ? m[0] : 'other';
+}
+function phoneOwn() {
+  const id = PC.model || guessModel(), M = MODELS.find(x => x[0] === id) || MODELS[MODELS.length-1];
+  const ppm = M[4]/25.4, r = canvas.getBoundingClientRect();
+  const portrait = innerHeight >= innerWidth;
+  const sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const fullGlass = r.height >= sh - 2;                 // started from the home screen
+  const glassBottom = .004;                             // phone edge to glass, standing on the table
+  const yb = (fullGlass ? 4 : 12)/1000 + PC.up/1000;
+  // front camera: centred, about 6 mm below the top of the glass (above it on phones with a home button)
+  const camY = glassBottom + sh/ppm/1000 + (id === 'se' || id === 'plus' ? .009 : -.006);
+  return {W: r.width/ppm/1000, H: r.height/ppm/1000, yb, b: (S.bezel + PC.gap)/1000, camY, portrait};
+}
+const mm = v => (v > 0 ? '+' : '') + v + ' mm';
+function phoneUi(full) {
+  if (full) {
+    const g = guessModel();
+    $('p-model').innerHTML = MODELS.map(x => `<option value="${x[0]}">${x[1]}${x[0] === g ? ' (detected)' : ''}</option>`).join('');
+    $('p-model').value = PC.model || g;
+  }
+  $('p-up').textContent = mm(PC.up); $('p-gap').textContent = mm(PC.gap);
+  if (own) $('p-size').textContent = `${(own.W*100).toFixed(1)} × ${(own.H*100).toFixed(1)} cm`;
+}
+function remeasure() { own = phoneOwn(); layout(); phoneUi(false); }
+const nudge = (k, d) => { PC[k] += d; savePC(); remeasure(); };
+$('p-dn').addEventListener('click', () => nudge('up', -1));
+$('p-ub').addEventListener('click', () => nudge('up', 1));
+$('p-gl').addEventListener('click', () => nudge('gap', -1));
+$('p-gr').addEventListener('click', () => nudge('gap', 1));
+$('p-model').addEventListener('change', e => { PC.model = e.target.value; savePC(); remeasure(); });
+$('p-grid').addEventListener('click', () => { gridOn = !gridOn; if (gridBox) gridBox.visible = gridOn; $('p-grid').setAttribute('aria-pressed', gridOn); });
+$('p-wake').addEventListener('click', async () => {
+  try { await navigator.wakeLock.request('screen'); $('p-wake').textContent = 'Screen stays on'; }
+  catch(e) { $('p-wake').textContent = 'Set Auto-Lock to Never in Settings'; }
+});
+/* ---------- eye tracking with the front camera ---------- */
+let trk = null;
+const IRIS = .0117;                 // an adult iris is about 11.7 mm across
+const HFOV = 74*Math.PI/180;        // front camera, across the long side of its picture
+function camMsg(e) {
+  if (onClaude) return 'Camera blocked here: open mindmacher.com/corner';
+  if (e && e.name === 'NotAllowedError') return 'Camera not allowed: Settings › Safari › Camera';
+  return 'Eye tracking could not start';
+}
+async function startTracking() {
+  const b = $('p-eye');
+  if (trk) { stopTracking(); return; }
+  b.textContent = 'Starting camera…';
+  let stream;
+  try {
+    if (!own || !own.portrait) throw Object.assign(new Error('turn'), {name:'Turn'});
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false});
+    const video = document.createElement('video');
+    video.id = 'camv'; video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
+    video.srcObject = stream; $('stage').appendChild(video);
+    await video.play();
+    b.textContent = 'Loading face tracking…';
+    const mp = await import('./lib/mp/vision.js');
+    const files = await mp.FilesetResolver.forVisionTasks(new URL('lib/mp/wasm', location.href).href);
+    const opts = d => ({baseOptions:{modelAssetPath:new URL('lib/mp/face_landmarker.task', location.href).href, delegate:d}, runningMode:'VIDEO', numFaces:1});
+    let lm;
+    try { lm = await mp.FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    catch(e) { lm = await mp.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    trk = {video, stream, lm, eye:G.eye.clone(), raw:null, seen:0, last:-1, n:0};
+    document.body.classList.add('trk');
+    b.textContent = 'Eye tracking on'; b.setAttribute('aria-pressed', 'true');
+    $('p-cal').textContent = `Calibrate at ${S.dist} cm`;
+  } catch(e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    document.getElementById('camv')?.remove();
+    b.textContent = e && e.name === 'Turn' ? 'Stand the phone upright first' : camMsg(e);
+  }
+}
+function stopTracking() {
+  if (!trk) return;
+  trk.stream.getTracks().forEach(t => t.stop()); trk.video.remove();
+  try { trk.lm.close(); } catch(e) {}
+  trk = null; document.body.classList.remove('trk');
+  $('p-eye').textContent = 'Eye tracking'; $('p-eye').setAttribute('aria-pressed', 'false');
+}
+// one camera reading -> eye position in the corner's world, for a given focal scale
+function eyeFrom(raw, fs) {
+  const q = G.scr[mon === 'left' ? 0 : 1];
+  const f = Math.max(raw.w, raw.h)/2/Math.tan(HFOV/2)*fs;
+  const z = f*IRIS/raw.d;                                   // metres from the camera
+  const xc = (raw.u - raw.w/2)/f*z, yc = (raw.v - raw.h/2)/f*z;
+  const cam = q.mid.clone().setY(q.camY);
+  return cam.addScaledVector(q.vr, PC.flip ? xc : -xc).addScaledVector(q.vu, -yc).addScaledVector(q.vn, z);
+}
+function trackStep(now) {
+  const v = trk.video;
+  if (v.readyState < 2 || v.currentTime === trk.last) return;
+  trk.last = v.currentTime;
+  let res;
+  try { res = trk.lm.detectForVideo(v, now); } catch(e) { return; }
+  const f = res.faceLandmarks && res.faceLandmarks[0];
+  const tag = $('trk'), txt = $('trk-t');
+  if (!f) {
+    if (now - trk.seen > 1200) trk.eye.lerp(G.eye, .04);
+    tag.classList.remove('on'); txt.textContent = 'Looking for your face';
+    return;
+  }
+  const w = v.videoWidth, h = v.videoHeight, P = i => [f[i].x*w, f[i].y*h];
+  const iris = (c, a, b) => { const p = P(c), A = P(a), B = P(b); return {u:p[0], v:p[1], d:Math.hypot(A[0]-B[0], A[1]-B[1])}; };
+  const e1 = iris(468, 469, 471), e2 = iris(473, 474, 476);
+  // the person's right eye is on the left of an unmirrored front-camera picture
+  const [rEye, lEye] = (e1.u < e2.u) !== PC.flip ? [e1, e2] : [e2, e1];
+  const pick = PC.which === 'left' ? lEye : PC.which === 'right' ? rEye : {u:(e1.u+e2.u)/2, v:(e1.v+e2.v)/2};
+  const raw = {u:pick.u, v:pick.v, d:Math.max(e1.d, e2.d), w, h};
+  const e = eyeFrom(raw, PC.f);
+  if (!(e.z > .08 && e.z < 3)) return;
+  trk.raw = raw; trk.seen = now;
+  trk.eye.lerp(e, trk.n++ < 3 ? 1 : .45);
+  if (window.__debugEye) window.__debugEye(trk.eye.toArray());
+  tag.classList.add('on');
+  txt.textContent = `${Math.round(Math.hypot(trk.eye.x, trk.eye.z)*100)} cm from the seam`;
+}
+$('p-eye').addEventListener('click', startTracking);
+$('p-cal').addEventListener('click', () => {
+  if (!trk || !trk.raw) { $('p-cal').textContent = 'No face yet: look at the phones'; return; }
+  // find the focal scale that puts your eyes at the set distance from the seam
+  const want = S.dist/100; let lo = .25, hi = 4;
+  for (let k=0;k<40;k++) { const m = (lo+hi)/2, e = eyeFrom(trk.raw, m); if (Math.hypot(e.x, e.z) < want) lo = m; else hi = m; }
+  PC.f = (lo+hi)/2; savePC(); trk.n = 0;
+  $('p-cal').textContent = 'Calibrated ✓';
+  setTimeout(() => $('p-cal').textContent = `Calibrate at ${S.dist} cm`, 2000);
+});
+const WHICH = {both:'Both eyes', left:'Left eye open', right:'Right eye open'};
+$('p-which').textContent = WHICH[PC.which] || WHICH.both;
+$('p-which').addEventListener('click', () => {
+  PC.which = PC.which === 'both' ? 'left' : PC.which === 'left' ? 'right' : 'both'; savePC();
+  $('p-which').textContent = WHICH[PC.which];
+});
+$('p-flip').addEventListener('click', () => { PC.flip = !PC.flip; savePC(); trk && (trk.n = 0); $('p-flip').textContent = PC.flip ? 'Flipped: tap to undo' : 'Moves the wrong way? Flip'; });
+addEventListener('pagehide', stopTracking);
+
+const qrs = {};
+function phoneLink(role) {
+  const q = S.size === 'phone' ? S : {...S, dist:30, up:0, side:0, bezel:4};
+  return `${BASE}#phone-${role}-${q.mode === 'inside' ? 'in' : 'out'}-${q.angle}-${q.dist}-${enc(q.up)}-${enc(q.side)}-${q.bezel}`;
+}
+function updLinks() {
+  if (phone) return;
+  for (const [r,k] of [['left','l'],['right','r']]) {
+    const u = phoneLink(r);
+    $('ln-'+k).textContent = u;
+    if (!window.QRCode) { $('qr-'+k).style.display = 'none'; continue; }
+    try { if (!qrs[k]) qrs[k] = new QRCode($('qr-'+k), {text:u, width:160, height:160, correctLevel:QRCode.CorrectLevel.M}); else { qrs[k].clear(); qrs[k].makeCode(u); } }
+    catch(e) { $('qr-'+k).style.display = 'none'; }
+  }
+}
+for (const k of ['l','r']) $('cp-'+k).addEventListener('click', async () => {
+  const b = $('cp-'+k);
+  try { await navigator.clipboard.writeText($('ln-'+k).textContent); b.textContent = 'Copied'; }
+  catch(e) { getSelection().selectAllChildren($('ln-'+k)); b.textContent = 'Selected: copy it'; }
+  setTimeout(() => b.textContent = 'Copy link', 2200);
+});
+$('me-l').addEventListener('click', () => { location.hash = phoneLink('left').split('#')[1]; scrollTo(0,0); });
+$('me-r').addEventListener('click', () => { location.hash = phoneLink('right').split('#')[1]; scrollTo(0,0); });
+$('go-l').addEventListener('click', () => { location.hash = 'left'; scrollTo(0,0); });
+$('go-r').addEventListener('click', () => { location.hash = 'right'; scrollTo(0,0); });
+addEventListener('keydown', e => { if (mon && (e.key === 'f' || e.key === 'F')) full(); });
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
+  catch(e) { getSelection().selectAllChildren($('code')); $('copy').textContent = 'Selected: press Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'Copy', 2200);
+});
+
+/* ---------- status ---------- */
+let lastStatus = '';
+function status(eye, ok) {
+  let s;
+  if (view === 'screens') s = 'These two pictures go on the two screens. Each is drawn at a slant, for your eye, so neither looks right on its own.';
+  else if (S.follow) s = ok ? '<b>Head tracking on:</b> the screens redraw for wherever you stand. Drag to walk around.' : '<b class="off">You are behind a screen.</b> Walk back round to the front.';
+  else {
+    const cm = Math.round(obsPos().distanceTo(G.eye)*100);
+    s = cm < 2 ? '<b>You are at the sweet spot.</b> The seam disappears and the city stands in depth. Drag to step away.'
+      : `<b class="off">${cm} cm from the sweet spot:</b> the city bends at the corner. The orange dot is where the pictures are drawn for.`;
+  }
+  if (s !== lastStatus) { $('status').innerHTML = s; lastStatus = s; }
+}
+
+/* ---------- loop ---------- */
+let cw = 0, ch = 0;
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (w && h && (w !== cw || h !== ch)) { cw = w; ch = h; renderer.setSize(w, h, false); obs.aspect = w/h; obs.updateProjectionMatrix(); if (phone) remeasure(); }
+}
+function placeLab(el, x, y) { el.style.left = x + 'px'; el.style.top = y + 'px'; }
+function frame(now) {
+  requestAnimationFrame(frame);
+  resize(); if (!cw) return;
+  const t = still ? 3 : (Date.now() % 1e7)/1000;
+  for (const m of movers) m(t);
+  if (anim) {
+    const k = Math.min(1, (now - anim.t0)/anim.d), e = k < .5 ? 2*k*k : 1 - (-2*k+2)**2/2;
+    for (const p of ['r','yaw','pitch']) O[p] = anim.from[p] + (anim.to[p] - anim.from[p])*e;
+    if (k === 1) anim = null;
+  }
+  renderer.setScissorTest(false);
+  if (mon) {
+    const i = mon === 'left' ? 0 : 1;
+    if (trk) trackStep(now);
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
+    if (offAxis(cams[i], G.scr[i], trk ? trk.eye : G.eye)) renderer.render(city, cams[i]);
+    else { renderer.setClearColor(0x000000); renderer.clear(); }
+    return;
+  }
+  if (view === 'screens') {
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0x132420); renderer.setViewport(0, 0, cw, ch); renderer.clear();
+    const a = G.W/G.H, gap = 14, top = 64, bot = 64;
+    const iw = Math.min((cw - 3*gap)/2, (ch - top - bot)*a), ih = iw/a;
+    const x0 = (cw - 2*iw - gap)/2, y0 = top + (ch - top - bot - ih)/2;
+    renderer.setScissorTest(true);
+    for (let i=0;i<2;i++) {
+      const x = x0 + i*(iw + gap);
+      renderer.setViewport(x, ch - y0 - ih, iw, ih); renderer.setScissor(x, ch - y0 - ih, iw, ih);
+      if (offAxis(cams[i], G.scr[i], G.eye)) renderer.render(city, cams[i]);
+      else { renderer.setClearColor(0x000000); renderer.clear(); }
+      placeLab($('lab'+i), x, y0 + ih + 6);
+    }
+    renderer.setScissorTest(false);
+    status(G.eye, true);
+    return;
+  }
+  const me = obsPos();
+  const eye = S.follow ? me : G.eye;
+  let ok = true;
+  for (let i=0;i<2;i++) {
+    renderer.setRenderTarget(rts[i]);
+    if (offAxis(cams[i], G.scr[i], eye)) renderer.render(city, cams[i]);
+    else { ok = false; renderer.setClearColor(0x000000); renderer.clear(); }
+  }
+  renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
+  // the eye marker and its sight lines
+  const show = !S.follow && me.distanceTo(G.eye) > .02;
+  eyeMark.visible = eyeLines.visible = show;
+  if (show) {
+    eyeMark.position.copy(G.eye);
+    const a = eyeLines.geometry.attributes.position; let n = 0;
+    for (const q of G.scr) for (const p of [q.pa, q.pb, q.pc, q.pc.clone().add(q.pb).sub(q.pa)]) { a.setXYZ(n++, G.eye.x, G.eye.y, G.eye.z); a.setXYZ(n++, p.x, p.y, p.z); }
+    a.needsUpdate = true;
+  }
+  obs.position.copy(me); obs.lookAt(target());
+  renderer.render(room, obs);
+  status(eye, ok);
+}
+
+if (standalone && !location.hash) { try { const last = localStorage.getItem('corner3d-last'); if (last) history.replaceState(null, '', '#' + last); } catch(e) {} }
+syncForm(); rebuild(); O = overview(); route(); updLinks();
+if (!mon && !['#setup','#phones'].includes(location.hash)) setTimeout(() => goTo(sweetSph()), still ? 0 : 1600);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

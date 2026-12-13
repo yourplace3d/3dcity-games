@@ -181,9 +181,12 @@ try {
   await page.getByRole('button', { name: 'Berlin', exact: true }).click();
   const points = Number((await page.locator('#guess-score').textContent()).replace(/\D/g, ''));
   assert.ok(points >= 800, `picked within 50 seconds: ${points}`);
-  await line('Trophy: At first sight');
+  // earned with the pick; its line waits its turn (`oneByOne.ts`, 13 December 2026) and comes once the card is
+  // closed: until then it was shown at once, dimmed under the card
   have = await got();
   assert.ok(have.sight > 0);
+  await page.locator('#btn-guess-stay').click();
+  await line('Trophy: At first sight');
   // a city to guess is no place played: it changed neither the places nor the furthest
   assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('3da-trophies')).places)).length, 5);
   await shot('04-sight');

@@ -19,7 +19,8 @@ page.on('pageerror', (e) => console.log('ERR', e.message));
 await fakeMap(page);
 const tag = `${phone ? 'phone' : 'desk'}-${lang}`;
 const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` });
-await page.goto(base);
+// a plain run whatever the day: until 26 December a visit begins with the Christmas run, which lays no rings
+await page.goto(`${base}?try=nochristmas`);
 await page.waitForTimeout(1000);
 await page.locator('#start .places button').first().click();
 await page.locator('#btn-anyway').click({ timeout: 30000 });
@@ -35,7 +36,8 @@ await page.evaluate(() => {
   g.seat(c);
   for (const m of g.pickups.splice(0)) g.scene.remove(m.mesh);
 });
-await page.waitForFunction(() => window.game.pickups.length >= 2, null, { timeout: 30000 });
+// one ring: this player has never delivered, and their first package waits alone, a short way on (`firstDelivery.ts`)
+await page.waitForFunction(() => window.game.pickups.length >= 1, null, { timeout: 30000 });
 // drive a little way, so the clock has run and the rings are in the picture
 await page.waitForTimeout(4000);
 const line = await page.textContent('#movein');

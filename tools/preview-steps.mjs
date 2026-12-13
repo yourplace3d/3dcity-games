@@ -25,11 +25,17 @@ export default async function steps(page, { size, out, note }) {
     }, sel);
     if (pressed) await page.waitForTimeout(500);
   };
-  await press('#coach-skip');
+  // "Skip the tour" takes two taps on a touch screen (13 December 2026): the first only asks. With a mouse the
+  // first skips, and the second finds no card to press.
+  const skip = async () => {
+    await press('#coach-skip');
+    await press('#coach-skip');
+  };
+  await skip();
   for (const scene of ['top-ring', 'top-edge']) {
     const set = await page.evaluate(placeScene, scene);
     // the tour's next card, once in a car
-    await press('#coach-skip');
+    await skip();
     await page.waitForTimeout(3000);
     const seen = await page.evaluate(measure);
     note(set.error ? `${scene}: ${set.error}` : `${scene}: ${describe(scene, set, seen)}`);

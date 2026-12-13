@@ -108,6 +108,29 @@ body.paired #trk{display:flex}
 #pair-t{margin:0;font-size:16px;line-height:1.35;color:#10201c}
 #pair-v{width:110px;height:82px;object-fit:cover;border-radius:8px;transform:scaleX(-1);background:#ddd}
 #pair .btn{background:#10201c;color:#fff}
+/* the game: the lying phone as a gamepad, the standing one drives the town */
+.pair-only{display:none!important}body.paired .pair-only{display:inline-flex!important}
+body.pad #mon,body.pad #trk{display:none!important}
+.uly{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#gpad{position:absolute;inset:0;z-index:5;background:#0b1412;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#gpad[hidden],#ghud[hidden]{display:none}
+#gpad .uly{display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;padding:max(10px,env(safe-area-inset-top)) 18px 14px}
+#gp-top{position:absolute;top:10px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:14px;font:700 20px Inter,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
+#gp-top small{font:500 13px Inter,sans-serif;color:#a7b7b1}
+#gp-x{position:absolute;top:8px;left:10px;min-height:36px;background:rgba(255,255,255,.12)}
+#gp-stick{position:relative;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.04) 0,rgba(255,255,255,.1) 70%);border:2px solid rgba(255,255,255,.22);touch-action:none}
+#gp-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:var(--lime);box-shadow:0 4px 14px rgba(0,0,0,.5);pointer-events:none}
+#gp-right{display:grid;gap:14px;justify-items:center}
+#gp-boost{width:calc(var(--s)*.62);height:calc(var(--s)*.62);border-radius:50%;border:0;background:var(--coral);color:#fff;font:700 18px Inter,sans-serif;touch-action:none}
+#gp-boost.on{filter:brightness(1.25);transform:scale(.95)}
+#gp-start{min-height:44px;padding:0 22px;background:var(--lime);color:var(--g);font-size:16px}
+#gp-msg{font-size:13px;color:#a7b7b1;text-align:center;max-width:30ch;margin:0}
+#ghud{position:absolute;inset:0;z-index:4;pointer-events:none;color:#fff}
+#gh-top{position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center}
+#gh-top span{background:rgba(8,20,17,.72);padding:4px 14px;border-radius:999px;font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums}
+#gh-msg{position:absolute;left:0;right:0;bottom:12px;text-align:center}
+#gh-msg span{background:rgba(8,20,17,.72);padding:6px 14px;border-radius:10px;font:600 14px Inter,sans-serif}
+#gh-msg span:empty{display:none}
 </style>
 </head>
 <body>
@@ -127,6 +150,13 @@ body.paired #trk{display:flex}
     <div id="status"></div>
     <div id="trk"><i></i><span id="trk-t">Looking for your face</span></div>
     <div id="pair" hidden><div id="pair-qr"></div><div id="pair-side"><video id="pair-v" playsinline muted></video><p id="pair-t"></p><button type="button" class="btn" id="pair-x">Cancel</button></div></div>
+    <div id="gpad" hidden><div class="uly" id="gp-ly">
+     <div id="gp-top"><span id="gp-hud">★ 0</span><small id="gp-sub">Gamepad</small></div>
+     <button type="button" class="btn" id="gp-x">Exit</button>
+     <div id="gp-stick" aria-label="Steering: push the way the car should go"><div id="gp-knob"></div></div>
+     <div id="gp-right"><button type="button" class="btn" id="gp-start">Start</button><button type="button" id="gp-boost">Boost</button><p id="gp-msg">Push the stick the way the car should drive. Collect the stars before the time runs out.</p></div>
+    </div></div>
+    <div id="ghud" hidden><div class="uly" id="gh-ly"><div id="gh-top"><span id="gh-score">★ 0</span></div><div id="gh-msg"><span id="gh-text"></span></div></div></div>
     <div id="mon"><span id="mon-t">Left screen</span>
      <span class="ph"><select id="p-model" aria-label="Phone model"></select></span>
      <span class="ph" id="p-size"></span>
@@ -136,6 +166,7 @@ body.paired #trk{display:flex}
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
+     <button type="button" class="btn ph pair-only main" id="p-play">Play: this phone is the gamepad</button>
      <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
      <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
      <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
@@ -221,6 +252,7 @@ body.paired #trk{display:flex}
    <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
    <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
    <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
+   <li><b>Play:</b> with the phones paired in Table, tap the lying phone for its controls, then <b>Play: this phone is the gamepad</b>. It turns into a stick, <b>Boost</b> and <b>Start</b>, and the whole town moves behind the standing phone's glass. Push the stick the way the car should go, as you see it: up drives into the town. Collect the stars in 60 seconds; bumping into a car costs 2 seconds. <b>Exit</b> brings the town back.</li>
   </ol>
   <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
  </div>
@@ -371,6 +403,8 @@ function layoutTable(ph, m) {
   }
   const L = Lb*1.9;
   G = {W,H,yb:o.yb,yF,b,Lb,s:1,c:0,sg:1,dL:V(-1,0,0),dR:V(1,0,0),scr,k:1,ph,L,zc:b + H + .02*Lb - L/2,y0:yF - .003,eye:V(),tgt:V(0, H*.3, H*.4)};
+  // playing with the lying phone as the gamepad: the whole town stands behind the standing glass
+  if (gameOn() && mon === 'back') { G.L = Lb*1.05; G.zc = -G.L/2 - .012; }
   setEye();
 }
 function setEye() { G.eye.set(S.side/100, G.yb + G.H/2 + S.up/100, S.dist/100); }
@@ -400,7 +434,7 @@ const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x5b4c3c, 1.3);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .002;
 city.add(hemi, sun, sun.target);
-let world = null, movers = [], drone = null, gridBox = null, gridOn = false;
+let world = null, movers = [], drone = null, gridBox = null, gridOn = false, town = null, traffic = [];
 const PAL = ['#efe6d6','#e2cdb0','#d3dde3','#ecc4ab','#f5f2ea','#cbd8c6','#e9d8bd','#d9c9d6'];
 const CARS = ['#e63b2e','#f2c230','#2f6fd1','#ffffff','#2a2f33','#ff6f59'];
 function rng(seed) { let s = seed; return () => (s = s*16807 % 2147483647) / 2147483647; }
@@ -408,7 +442,7 @@ function dispose(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if
 
 function buildCity() {
   if (world) { city.remove(world); dispose(world); }
-  world = new THREE.Group(); city.add(world); movers = [];
+  world = new THREE.Group(); city.add(world); movers = []; traffic = [];
   const {W,H,Lb,zc,y0,sg,dL,dR,b} = G;
   const R = rng(11);
   const L = G.L || Lb*.94*G.k, hU = H/L;
@@ -421,7 +455,7 @@ function buildCity() {
 
   const d = new THREE.Group();
   d.position.set(0,y0,zc); d.rotation.y = table() ? 0 : Math.PI/4; d.scale.setScalar(L);
-  world.add(d);
+  world.add(d); town = d;
   add(d, box, mat('#33413c'), 0,-.054,0, 1.04,.05,1.04);
   add(d, box, mat('#8e9497'), 0,-.004,0, 1,.004,1);
   // lane marks
@@ -464,7 +498,7 @@ function buildCity() {
     const g = new THREE.Group();
     add(g, box, mat(CARS[k%CARS.length]), 0,0,0, .034,.011,.017);
     add(g, box, mat('#dfe8ee',{roughness:.3}), -.002,.011,0, .018,.008,.015);
-    d.add(g);
+    d.add(g); traffic.push(g);
     const alongX = k%2===0, s = STREETS[Math.floor(R()*4)], dir = R()<.5 ? 1 : -1;
     const lane = s + dir*.012*(alongX?1:-1), sp = .03+R()*.03, off = R();
     movers.push(t => {
@@ -485,7 +519,8 @@ function buildCity() {
   }
   add(body, ball, mat('#e6f5c8',{emissive:'#e6f5c8',emissiveIntensity:1}), 0,-.06,.22, .04,.04,.04);
   drone.scale.setScalar(Lb*.13);
-  world.add(drone);
+  world.add(drone); drone.visible = !gameOn();
+  if (gameOn()) gameMeshes(d, add, box, cyl, mat);
   const path = u => V(.42*Lb*Math.sin(u), y0 + H*(.52 + .12*Math.sin(2*u)), zc + .5*Lb*Math.cos(u) + (-zc - .25*Lb)*Math.max(0,Math.cos(u))**2);
   movers.push(t => {
     const u = t*.32, p = path(u), q = path(u+.02);
@@ -660,7 +695,7 @@ function route() {
 function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
 $('mon').addEventListener('pointerdown', pokeMon);
 addEventListener('hashchange', route);
-addEventListener('pointermove', () => { if (mon) pokeMon(); });
+addEventListener('pointermove', () => { if (mon && !pad) pokeMon(); });
 const full = () => { const p = $('stage').requestFullscreen?.(); if (p) p.catch(() => {}); };
 $('m-full').addEventListener('click', full);
 $('m-back').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); location.hash = phone ? 'phones' : 'setup'; });
@@ -929,7 +964,7 @@ function newPeer() {
   const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
   const p = {pc, ch};
   ch.onopen = () => { if (peer === p) paired(); };
-  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); } catch(err) {} };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.p || m.g || m.h) gameMsg(m); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
   return p;
 }
@@ -1049,10 +1084,13 @@ function paired() {
   $('p-pair').textContent = 'Paired ✓ (tap to unpair)'; $('p-pair').setAttribute('aria-pressed', 'true');
 }
 function lost() {
+  if (pad) $('gp-sub').textContent = 'Connection lost: Exit and pair again';
   peer = null; remote = null; document.body.classList.remove('paired');
   $('p-pair').textContent = 'Connection lost: pair again'; $('p-pair').setAttribute('aria-pressed', 'false');
 }
 function unpair() {
+  if (pad) setPad(false);
+  if (game) stopGame();
   stopPairing();
   if (peer) { try { peer.pc.close(); } catch(e) {} }
   peer = null; remote = null; document.body.classList.remove('paired');
@@ -1064,6 +1102,199 @@ $('pair-x').addEventListener('click', () => stopPairing());
 window.__trk = () => trk && {rot: trk.rot, miss: trk.miss};
 window.__angle = () => S.angle;
 window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () => !!(peer && peer.ch.readyState === 'open'), remote: () => remote && remote.eye.toArray(), send: a => sendEye(V(...a)), eye: () => shown.toArray()};
+
+/* ---------- the game: the lying phone is the gamepad, the standing phone drives a car through the town ---------- */
+// Paired phones only. "Play" on one phone makes it the gamepad: a stick (push the way the car should go,
+// as seen from where you sit), Boost and Start. It sends the stick about 30 times a second; the other
+// phone runs the game, with the whole town behind its glass, and sends back the score and the time.
+let pad = null;          // on the gamepad: {x, y, boost, id, lastSent, hud}
+let game = null;         // on the phone that draws: the game's state
+const gameOn = () => !!game;
+const ROUND = 60, VMAX = .26, R_CAR = .013, BLOCKS = [-.32, 0, .32], LINES = [-.475, -.16, .16, .475];
+function send(m) { if (peer && peer.ch.readyState === 'open') { try { peer.ch.send(JSON.stringify(m)); } catch(e) {} } }
+const sendSure = m => { for (const ms of [0, 120, 350, 800]) setTimeout(() => send(m), ms); };
+// the page turned so that it reads upright from where you sit, when the rotation lock keeps it upright on a phone lying sideways
+function uprightLayer(el) {
+  const st = $('stage').getBoundingClientRect();
+  const r = table() && own && own.portrait ? 90*(own.rot || 1) : 0;
+  el.style.width = (r ? st.height : st.width) + 'px'; el.style.height = (r ? st.width : st.height) + 'px';
+  el.style.transform = `translate(-50%,-50%) rotate(${r}deg)`;
+  return r;
+}
+// from the page's own x and y (y down) to yours (x right, y away from you)
+function toYou(dx, dy) {
+  const r = table() && own && own.portrait ? (own.rot || 1) : 0;
+  return r === 1 ? [dy, dx] : r === -1 ? [-dy, -dx] : [dx, -dy];
+}
+
+// ----- the gamepad -----
+function setPad(on) {
+  if (on && !(peer && peer.ch.readyState === 'open')) return;
+  pad = on ? {x: 0, y: 0, boost: false, id: null, lastSent: 0, hud: null} : null;
+  document.body.classList.toggle('pad', !!pad);
+  $('gpad').hidden = !pad;
+  if (pad) { $('gp-sub').textContent = 'Gamepad'; layoutPad(); sendSure({g: 'on'}); }
+  else { sendSure({g: 'off'}); knob(0, 0); }
+}
+function layoutPad() {
+  if (!pad) return;
+  uprightLayer($('gp-ly'));
+  const ly = $('gp-ly'), s = Math.min(parseFloat(ly.style.height)*.62, parseFloat(ly.style.width)*.4, 260);
+  ly.style.setProperty('--s', Math.round(s) + 'px');
+}
+function knob(x, y) { $('gp-knob').style.transform = `translate(${x*70}%, ${y*70}%)`; }
+const stick = $('gp-stick');
+function stickAt(e) {
+  const r = stick.getBoundingClientRect(), rad = r.width/2;     // a circle: its box is the same however it is turned
+  let [x, y] = toYou((e.clientX - r.left - rad)/rad, (e.clientY - r.top - rad)/rad);
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  pad.x = x; pad.y = y;
+  // the knob moves in the layer's own frame: x right, y down as you see it
+  knob(x, -y);
+}
+stick.addEventListener('pointerdown', e => { if (!pad) return; e.preventDefault(); stick.setPointerCapture(e.pointerId); pad.id = e.pointerId; stickAt(e); });
+stick.addEventListener('pointermove', e => { if (pad && e.pointerId === pad.id) stickAt(e); });
+const stickUp = e => { if (pad && e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; knob(0, 0); } };
+stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
+const boostBtn = $('gp-boost');
+const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); };
+boostBtn.addEventListener('pointerdown', boost(true));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEventListener(ev, boost(false));
+$('gp-start').addEventListener('click', () => sendSure({g: 'start'}));
+$('gp-x').addEventListener('click', () => setPad(false));
+$('gpad').addEventListener('contextmenu', e => e.preventDefault());
+$('p-play').addEventListener('click', () => setPad(true));
+function padStep(now) {
+  if (now - pad.lastSent > 33) { pad.lastSent = now; send({p: [Math.round(pad.x*100)/100, Math.round(pad.y*100)/100, pad.boost ? 1 : 0]}); }
+  const h = pad.hud;
+  if (h && now - h.at < 1500) {
+    $('gp-hud').textContent = `★ ${h.score}` + (h.state === 'run' ? `   ${clock(h.left)}` : '');
+    $('gp-start').textContent = h.state === 'run' ? 'Restart' : h.state === 'over' ? 'Play again' : 'Start';
+    $('gp-msg').textContent = h.state === 'over' ? `Time! ${h.score} ${h.score === 1 ? 'star' : 'stars'}${h.best ? `, best ${h.best}` : ''}.` : h.state === 'run' ? 'Bumping into a car costs 2 seconds.' : 'Push the stick the way the car should drive. Collect the stars before the time runs out.';
+    if (peer) $('gp-sub').textContent = 'Gamepad';
+  } else if (peer) $('gp-sub').textContent = 'Waiting for the other phone…';
+}
+const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0'); };
+
+// ----- the game, on the phone that draws -----
+const BKEY = 'corner3d-best';
+function gameMsg(m) {
+  const now = performance.now();
+  if (m.h && pad) pad.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], at: now};
+  if (m.g === 'on' && !game) startGame();
+  if (m.g === 'off' && game) stopGame();
+  if (m.g === 'start') { if (!game) startGame(); newRound(); }
+  if (m.p && game) game.input = {x: m.p[0], y: m.p[1], b: !!m.p[2], at: now};
+}
+function startGame() {
+  let best = 0; try { best = +localStorage.getItem(BKEY) || 0; } catch(e) {}
+  game = {state: 'ready', score: 0, left: ROUND, best, car: {x: .16, z: .4, a: Math.PI/2, v: 0}, stars: [], input: null, stall: 0, bumpAt: 0, hudAt: 0, msg: '', msgUntil: 0, last: performance.now()};
+  document.body.classList.add('game');
+  $('ghud').hidden = false;
+  layout(); buildCity(); remeasure();
+  say('Drive around, then press Start on the gamepad', 0);
+}
+function stopGame() {
+  game = null; document.body.classList.remove('game'); $('ghud').hidden = true;
+  layout(); buildCity(); remeasure();
+}
+function newRound() {
+  Object.assign(game, {state: 'run', score: 0, left: ROUND, stall: 0});
+  Object.assign(game.car, {x: .16, z: .4, a: Math.PI/2, v: 0});
+  for (const s of game.stars) placeStar(s);
+  say('Go!', 1200);
+}
+function say(t, ms) { game.msg = t; game.msgUntil = ms ? performance.now() + ms : Infinity; }
+// the car, the stars and their meshes, built with the town (it is rebuilt when the layout changes)
+function gameMeshes(d, add, box, cyl, mat) {
+  const car = new THREE.Group();
+  add(car, box, mat('#b8f04a'), 0, 0, 0, .042, .013, .021);
+  add(car, box, mat('#1d2a26', {roughness: .3}), -.003, .013, 0, .02, .009, .018);
+  add(car, box, mat('#fff7c2', {emissive: '#fff3a0', emissiveIntensity: 1}), .021, .004, .006, .002, .004, .005);
+  add(car, box, mat('#fff7c2', {emissive: '#fff3a0', emissiveIntensity: 1}), .021, .004, -.006, .002, .004, .005);
+  add(car, cyl, mat('#26302d'), -.012, .022, 0, .0012, .03, .0012);
+  add(car, box, mat('#ff6f59', {emissive: '#ff3b20', emissiveIntensity: .5}), -.006, .044, 0, .012, .008, .001);
+  d.add(car); game.mesh = car;
+  const old = game.stars; game.stars = [];
+  const sg = new THREE.OctahedronGeometry(1, 0);
+  const sm = mat('#ffcf33', {emissive: '#ffb000', emissiveIntensity: .7, metalness: .2, roughness: .35});
+  for (let k = 0; k < 3; k++) {
+    const m = new THREE.Mesh(sg, sm); m.scale.set(.014, .02, .014); m.castShadow = true; d.add(m);
+    const s = {mesh: m, x: 0, z: 0};
+    if (old[k]) { s.x = old[k].x; s.z = old[k].z; } else placeStar(s);
+    game.stars.push(s);
+  }
+}
+const inBlock = (x, z, r) => BLOCKS.some(cx => BLOCKS.some(cz => Math.abs(x - cx) < .13 + r && Math.abs(z - cz) < .13 + r));
+const roadside = (x, z, r) => [-.475, .475].some(sx => Math.abs(x - sx) < .012 + r && Math.abs(Math.round((z + .4)/.2)*.2 - .4 - z) < .012 + r && z > -.42 && z < .42);
+const free = (x, z, r = R_CAR) => Math.abs(x) < .5 - r && Math.abs(z) < .5 - r && !inBlock(x, z, r) && !roadside(x, z, r);
+function placeStar(s) {
+  const c = game.car;
+  for (let i = 0; i < 60; i++) {
+    const line = LINES[Math.floor(Math.random()*4)], along = Math.random()*.9 - .45, ax = Math.random() < .5;
+    const x = ax ? along : line, z = ax ? line : along;
+    if (!free(x, z, .016) || Math.hypot(x - c.x, z - c.z) < .25 || game.stars.some(o => o !== s && Math.hypot(o.x - x, o.z - z) < .15)) continue;
+    s.x = x; s.z = z; return;
+  }
+  s.x = .16; s.z = -.16;
+}
+function gameStep(now) {
+  const g = game, dt = Math.min(.05, (now - g.last)/1000); g.last = now;
+  if (!g.mesh) return;
+  const c = g.car, inp = g.input && now - g.input.at < 500 ? g.input : {x: 0, y: 0, b: false};
+  // the stick says where to go, as seen from where you sit: up is away from you, into the town
+  const mag = Math.min(1, Math.hypot(inp.x, inp.y));
+  let want = 0;
+  if (now > g.stall && mag > .18) {
+    const ta = Math.atan2(inp.y, inp.x);              // heading: 0 along +x, turning towards -z
+    let da = ((ta - c.a + Math.PI*3) % (Math.PI*2)) - Math.PI;
+    const back = Math.abs(da) > 2.4 && c.v < .05;     // pulled right back: reverse instead of turning round
+    if (back) da = ((ta + Math.PI - c.a + Math.PI*3) % (Math.PI*2)) - Math.PI;
+    c.a += Math.max(-1, Math.min(1, da/(5*dt + 1e-6)))*5*dt*Math.min(1, .4 + Math.abs(c.v)/VMAX);
+    want = (back ? -.45 : 1)*mag*VMAX*(inp.b ? 1.6 : 1)*Math.max(.25, Math.cos(Math.min(Math.abs(da), 1.4)));
+  }
+  c.v += (want - c.v)*Math.min(1, dt*(want ? 3 : 4));
+  const fx = Math.cos(c.a), fz = -Math.sin(c.a), nx = c.x + fx*c.v*dt, nz = c.z + fz*c.v*dt;
+  if (free(nx, nz)) { c.x = nx; c.z = nz; }
+  else if (free(nx, c.z)) { c.x = nx; c.v *= .9; }
+  else if (free(c.x, nz)) { c.z = nz; c.v *= .9; }
+  else c.v *= .3;
+  // the traffic: a bump stops you for a moment and costs 2 seconds
+  for (const t of traffic) {
+    const dx = c.x - t.position.x, dz = c.z - t.position.z, dd = Math.hypot(dx, dz);
+    if (dd < .03 && now - g.bumpAt > 900) {
+      g.bumpAt = now; g.stall = now + 500; c.v = -.4*c.v;
+      const px = c.x + dx/(dd || 1)*.02, pz = c.z + dz/(dd || 1)*.02;
+      if (free(px, pz)) { c.x = px; c.z = pz; }
+      if (g.state === 'run') { g.left -= 2; say('Bump! −2 s', 900); } else say('Bump!', 700);
+    }
+  }
+  g.mesh.position.set(c.x, 0, c.z); g.mesh.rotation.set(0, c.a, 0);
+  g.mesh.rotation.z = now < g.stall ? Math.sin(now/40)*.08 : 0;
+  // the stars
+  for (const s of g.stars) {
+    s.mesh.position.set(s.x, .022 + .004*Math.sin(now/300 + s.x*9), s.z); s.mesh.rotation.y = now/400;
+    if (Math.hypot(c.x - s.x, c.z - s.z) < .034) {
+      if (g.state === 'run') { g.score++; say('★ +1', 600); }
+      placeStar(s);
+    }
+  }
+  if (g.state === 'run') {
+    g.left -= dt;
+    if (g.left <= 0) {
+      g.left = 0; g.state = 'over';
+      const rec = g.score > g.best; if (rec) { g.best = g.score; try { localStorage.setItem(BKEY, g.best); } catch(e) {} }
+      say(rec && g.score ? `Time! ${g.score} stars: a new best` : `Time! ${g.score} ${g.score === 1 ? 'star' : 'stars'} (best ${g.best})`, 0);
+    }
+  }
+  uprightLayer($('gh-ly'));
+  $('gh-score').textContent = `★ ${g.score}` + (g.state === 'run' ? `   ${clock(g.left)}` : '');
+  $('gh-text').textContent = now < g.msgUntil ? g.msg : g.state === 'ready' ? (g.input && now - g.input.at < 1500 ? 'Press Start on the gamepad' : 'Waiting for the gamepad: tap Play on the other phone') : '';
+  if (now - g.hudAt > 200) { g.hudAt = now; send({h: [g.score, Math.round(g.left*10)/10, g.state, g.best]}); }
+}
+addEventListener('resize', () => setTimeout(layoutPad, 100));
+// for tests
+window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost, hud: pad.hud}, state: () => game && {state: game.state, score: game.score, left: game.left, car: {...game.car}, stars: game.stars.map(s => [s.x, s.z])}, msg: m => gameMsg(m), free};
 
 const qrs = {};
 const ROLES = () => table() ? ['floor','back'] : ['left','right'];
@@ -1137,6 +1368,8 @@ function frame(now) {
   if (mon) {
     const i = mi();
     if (trk) trackStep(now);
+    if (pad) { padStep(now); renderer.setRenderTarget(null); renderer.setClearColor(0x0b1412); renderer.clear(); return; }
+    if (game) gameStep(now);
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
     if (offAxis(cams[i], G.scr[i], phoneEye(now))) renderer.render(city, cams[i]);
     else { renderer.setClearColor(0x000000); renderer.clear(); }

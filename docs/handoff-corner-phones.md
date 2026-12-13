@@ -77,7 +77,23 @@ PETG. Unknown: the owner's printer and bed (never answered; it fits 200 × 200).
    offered (not built): a small QR taped beside the iPad's camera as the "face"; jsQR already gives its
    corners, its known size gives the distance. Asked whether to build it; no answer yet.
 3. A **stand preset** on the page (the seam and heights of the printed stand), once it is printed.
-4. **Touch on the lying phone** for games (walking or driving) and moving the town; not built.
+4. **Touch on the lying phone** for games: **built** as a gamepad (below). Moving the town by touch: not built.
+
+## The game: the lying phone as a gamepad (13 December, later)
+
+The owner, building the cardboard stand: "Can we make the game playable so that the lower cell works as the
+gamepad?", and chose the corner page's town over the real 3DA game. On paired phones, **Play: this phone is
+the gamepad** (in the controls, paired only) turns that phone into a pad: a stick (push the way the car
+should go, as seen from where you sit; pulled right back while slow, it reverses), Boost (×1.6) and Start.
+The pad sends `{p:[x,y,boost]}` about 30 times a second and `{g:'on'|'off'|'start'}` four times over; the
+other phone runs the game (`startGame`, `gameStep`) with the whole town moved behind the standing glass
+(`layoutTable`: `G.L = Lb*1.05`, behind the seam) and sends `{h:[score, seconds left, state, best]}` 5 times
+a second. A green car drives the streets (blocks, the town's edge and the roadside trees are solid), three
+stars to collect, 60 s a round, a bump into traffic stops you for half a second and costs 2 s, best score in
+`localStorage` (`corner3d-best`). Both screens turn their buttons and score to read upright from your seat
+when the rotation lock keeps the page upright on a sideways phone (`uprightLayer`, `toYou`). Tested with
+two paired Playwright pages (a drag on the pad's stick drove the car into the town; the score reached the
+pad); hook `window.__game`. **Not seen on the phones yet.**
 5. From before: two phones over the internet (Supabase Realtime) only if direct pairing is not enough;
    corner mode in the game itself (3da-full, behind 3dcity-games); walking the streets on corner screens
    (analysis given: easier in 3DA than in Your Place, `yourplace3d/3d-city-floor-view`).

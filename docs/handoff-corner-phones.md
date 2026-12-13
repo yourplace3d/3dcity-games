@@ -104,9 +104,11 @@ hold a `3da.js` whose shared file is gone; "3DA did not load: Exit, and try agai
 
 | What | Where, and how far |
 |---|---|
-| The branch | `claude/quirky-galileo-31gcyc`, version 7 pushed. |
-| Pull request #115 | Open, draft, unmerged; it must stay so. |
-| The codes | `…/corner/?v=7#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing), made with `node tools/corner-test/codes.mjs <picture.png> 7` and sent as a file. |
+| The branch | `claude/quirky-galileo-31gcyc`, version 7 is commit `aa654d1`, pushed 22:37 UTC. |
+| Pull request #115 | Open, draft, unmerged; it must stay so. This session is subscribed to its activity. |
+| The checks | On `aa654d1`: "Build preview" and both "Check game and engines" passed. "Play it and take pictures" (it plays the game's own page with the real map, so it is the one check that says the game still runs after its code was split in two files) was still running when this was written. |
+| The published preview | Version 7: the `site` branch (commit `fe7bc6a`, 22:38:43 UTC) holds `corner/index.html` equal to the branch's, `corner/3da.js` and the `assets/places-….js` it names; deployment `success` at 22:39:10 UTC. `yourplace3d.github.io` itself cannot be opened from this container, so the page was not loaded from there. |
+| The codes | `…/corner/?v=7#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing), made with `node tools/corner-test/codes.mjs <picture.png> 7` and sent as a file after the deployment, with two pictures of the test pair. |
 | `yourplace3d/3da-full` | Untouched. Its older corner mode (two upright screens in one browser) is not what runs here. |
 
 **Open, in this order:**

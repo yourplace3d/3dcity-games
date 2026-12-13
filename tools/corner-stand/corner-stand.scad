@@ -154,7 +154,7 @@ function path(a, r) = let(f = 180 - a) [-r*cos(f), A + r*sin(f)];
 module groove(a) {
   p = path(a, R);
   translate([FX - eps, p[0], p[1]]) rotate([a, 0, 0]) rotate([0, 90, 0])
-    hull() { translate([0, -1.6, 0]) cylinder(r = 1.1, h = 1.2, $fn = 16); translate([0, 1.6, 0]) cylinder(r = 1.1, h = 1.2, $fn = 16); }
+    hull() { translate([0, -1.6, 0]) cylinder(r = 0.7, h = 1.2, $fn = 16); translate([0, 1.6, 0]) cylinder(r = 0.7, h = 1.2, $fn = 16); }
 }
 
 // ---------- the back plate, printed flat behind the hinge ----------
@@ -187,7 +187,7 @@ module arm() {
   x0 = FX - C - at;
   translate([x0, -R - 22, 0]) cube([at, 25, A + 3]);
   translate([half - eps, -R - 22, 0]) cube([x0 - half + 2*eps, 6, T + 1]);   // root, joined to the plate
-  translate([x0 + at - eps, -R, A]) rotate([0, 90, 0]) cylinder(r = 0.95, h = C + 0.8, $fn = 16);
+  translate([x0 + at - eps, -R, A]) rotate([0, 90, 0]) cylinder(r = 0.6, h = C + 0.8, $fn = 16);
 }
 
 // ---------- put together ----------

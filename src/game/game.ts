@@ -50,6 +50,7 @@ import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads
 import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
 
 const FOV = 42;
 /** cars down in a tunnel, seen through the ground above it */
@@ -641,6 +642,8 @@ export class Game {
   course: Course = { start: { lon: 0, lat: 0 }, legs: [] };
   /** A run someone sent: its packages and drop-offs are used instead of new ones. */
   private set: Course | null = null;
+  /** how often a newcomer's first ring has been tried for in this run (`firstDelivery.ts`) */
+  private firstTries = 0;
   /**
    * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
@@ -719,6 +722,7 @@ export class Game {
       if (this.waitOn && this.xmas) this.xmas.onCar = true;
     }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
+    this.firstTries = 0;
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
     this.from = null;
@@ -917,7 +921,8 @@ export class Game {
     const world = await World.load(areaCentre(at), this.texturePx);
     const [x, y] = world.proj.toLocal(at.lon, at.lat);
     const spot = world.roads.nearest(x, y, 500, 'traffic') ?? world.roads.nearest(x, y, 900, 'drive');
-    const place: PathState | null = spot ? { line: spot.line, s: spot.s, dir: 1 } : world.roads.randomPlace('drive', 0, 0, 0, 2000);
+    // the car stands the way its street goes on: never against a one-way street, nor facing a dead end (`wayToFace`)
+    const place: PathState | null = spot ? { line: spot.line, s: spot.s, dir: wayToFace(world.roads, spot.line, spot.s) } : world.roads.randomPlace('drive', 0, 0, 0, 2000);
     if (!place) {
       // nowhere to stand: keep whatever was loaded before
       world.dispose();
@@ -2294,6 +2299,45 @@ export class Game {
   }
 
   /**
+   * Whether the player has never delivered anything (kept in the browser, `delivered`): their first delivery is
+   * laid out as a short one (`firstDelivery.ts`), in a plain run here (`jobs`) and in a Christmas run in
+   * `christmasUi.ts`. Not in a run a friend sent: its places are theirs.
+   */
+  get newcomer(): boolean {
+    return this.delivered === 0;
+  }
+
+  /**
+   * A newcomer's first ring (`firstDelivery.ts`): a short way by road, with a drop-off a short way on.
+   * `along`: a place on along the streets from the car beside them, the way it faces, so that they drive off
+   * forwards and need not turn round in the street first; otherwise any street near by. Null where this try
+   * found none.
+   */
+  private firstRing(px: number, py: number, along: boolean): Marker | null {
+    const w = this.world;
+    const car = this.treeCar();
+    // from the car where one stands by: that is where the drive begins
+    const [ox, oy] = car ? [car.x, car.y] : [px, py];
+    const from = along ? streetAt(w.roads, ox, oy, car ? car.th : Math.random() * Math.PI * 2) : null;
+    const at = along ? from && onAlong(w.roads, from, FIRST_RING_ON[0] + Math.random() * (FIRST_RING_ON[1] - FIRST_RING_ON[0])) : w.roads.randomPlace('traffic', px, py, FIRST_RING[0], FIRST_RING[1]);
+    const p = at && this.standOn(at);
+    if (!p) return null;
+    const [x, y] = w.roads.point(p.line, p.s);
+    const edge = w.half - 25;
+    if (Math.hypot(x - ox, y - oy) < FIRST_RING_OFF || Math.abs(x) > edge || Math.abs(y) > edge) return null;
+    const m = this.newMarker(RING.plain, p);
+    const f = this.fieldOf(m);
+    const r = f && w.roads.route(f, ox, oy);
+    // its drop-off on from there the way the player comes to it, which is the way by road, whichever way the ring
+    // was found. No ring whose only way in this square runs against a one-way street (`RoadNet.route`): the arrow
+    // would send a newcomer up it against the traffic
+    if (r && !r.against && r.metres <= FIRST_RING_WAY) m.plan = this.plan(m, comingAlong(w.roads, p, r.pts));
+    if (m.plan) return m;
+    this.scene.remove(m.mesh);
+    return null;
+  }
+
+  /**
    * A package to pick up at a place on a street, or null if no road leads there from where you
    * are: a street cut off from the rest (by the edge of the loaded square, a river, a gap in the
    * map) would be a ring you can see and never reach. If place after place fails, you yourself
@@ -2489,6 +2533,16 @@ export class Game {
     // a run is three plain packages from street corners near you, the same game for everyone, so
     // that runs compare
     if (!this.run.over) {
+      // but a player's very first package waits in one ring a short way on along the street and goes a short
+      // way on from there (`firstDelivery.ts`): the first "Delivered" inside the first minute. Where the streets
+      // here have no such ring, the usual three
+      if (this.newcomer && this.run.done === 0 && this.firstTries < FIRST_TRIES) {
+        if (!this.pickups.length) {
+          const m = this.firstRing(px, py, this.firstTries++ < FIRST_TRIES / 2);
+          if (m) this.pickups.push(m);
+        }
+        return;
+      }
       if (this.pickups.length < 3) {
         const p = w.roads.randomPlace('traffic', px, py, 90, 520);
         if (p) {
@@ -2702,33 +2756,74 @@ export class Game {
    * A drop-off between `near` and `far` from (px, py) that the roads lead to, and the way there (m). A shop
    * or public place of a kind a package can be for (`cargo.ts`), or a well-known sight, makes it where one
    * lies at a fitting distance; otherwise a real street. Null when none was found.
+   *
+   * `first`: a newcomer's first (`firstDelivery.ts`), from the ring at this place on its street, going the way
+   * the player comes to it: only one whose way by road is within `FIRST_DROP_WAY` and nowhere against a one-way
+   * street, and none further off than `far`. The first tries go on along the streets from the ring that way, so that they drive on and need not turn
+   * round, and count only where the way by road sets off that way too; then a place or sight near by, then any
+   * street. Fewer are tried (`FIRST_DROP_TRIES`), as each costs a search of the streets and its ring is tried for
+   * again in the next frame.
    */
-  private dropFrom(px: number, py: number, near: number, far: number): { marker: Marker; metres: number } | null {
+  private dropFrom(px: number, py: number, near: number, far: number, first?: PathState): { marker: Marker; metres: number } | null {
     const w = this.world;
     const fits = (s: { x: number; y: number }) => {
       const d = Math.hypot(s.x - px, s.y - py);
-      return d > near * 0.8 && d < far * 1.5;
+      return d > near * 0.8 && d < far * (first ? 1 : 1.5);
     };
     const sights = w.sights.filter(fits);
     // a stand-in world in the tests may have none
     const places = (w.places ?? []).filter(fits);
-    for (let k = 0; k < 10; k++) {
-      // the first tries at a place or sight, a sight now and then where both are near
-      const toPlace = places.length > 0 && !(k === 0 && sights.length && Math.random() < 0.4);
-      const pool: Array<{ x: number; y: number }> = k >= 3 ? [] : toPlace ? places : sights;
-      const spot = pool.length ? pickOne(pool) : null;
-      // a place's package goes to the street in front of it (`PLACE_M`), a sight's may be a little further off
-      const at = spot && w.roads.nearest(spot.x, spot.y, toPlace ? PLACE_M - 5 : 160, 'traffic');
-      const place: PathState | null = at ? { line: at.line, s: at.s, dir: 1 } : w.roads.randomPlace('traffic', px, py, k < 6 ? near : 150, k < 6 ? far : 3000);
+    const edge = w.half - 25;
+    const [wayMin, wayMax] = FIRST_DROP_WAY;
+    // the way the player comes to the ring, along its street
+    const onward = first ? w.roads.heading(first) : null;
+    for (let k = 0; k < (first ? FIRST_DROP_TRIES : 10); k++) {
+      let place: PathState | null;
+      if (first && k < 2) place = this.dropOn(first);
+      else {
+        // the first tries at a place or sight, a sight now and then where both are near
+        const toPlace = places.length > 0 && !(k === 0 && sights.length && Math.random() < 0.4);
+        const pool: Array<{ x: number; y: number }> = (first ? k > 2 : k >= 3) ? [] : toPlace ? places : sights;
+        const spot = pool.length ? pickOne(pool) : null;
+        // a place's package goes to the street in front of it (`PLACE_M`), a sight's may be a little further off
+        const at = spot && w.roads.nearest(spot.x, spot.y, toPlace ? PLACE_M - 5 : 160, 'traffic');
+        place = at ? { line: at.line, s: at.s, dir: 1 } : w.roads.randomPlace('traffic', px, py, k < 6 || first ? near : 150, k < 6 || first ? far : 3000);
+      }
       const to = place && this.standOn(place);
       if (!to) continue;
+      const [x, y] = w.roads.point(to.line, to.s);
+      if (first && (Math.abs(x) > edge || Math.abs(y) > edge)) continue;
       const cand = this.newMarker(DROP, to);
       const f = this.fieldOf(cand);
       const r = f && w.roads.route(f, px, py);
-      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      // one found by going on from the ring counts only where the way by road goes on too: round a block the
+      // shorter way can lead back past where the player came from, and the arrow would turn them round
+      const on = !onward || k >= 2 || (!!r && setsOffAhead(r.pts, Math.atan2(onward[1], onward[0])));
+      // nor, for a newcomer's first, one whose only way runs against a one-way street
+      if (r && on && (first ? !r.against && r.metres >= wayMin && r.metres <= wayMax : r.metres < 2400)) return { marker: cand, metres: r.metres };
       this.scene.remove(cand.mesh);
     }
     return null;
+  }
+
+  /**
+   * A place for a newcomer's first drop-off, on along the streets from its ring (`onAlong`): of a few such, one
+   * in front of a shop or public place a package can be for, where there is one, so that the first package is
+   * somebody's. Null where the streets lead no further.
+   */
+  private dropOn(ring: PathState): PathState | null {
+    const w = this.world;
+    const [wayMin, wayMax] = FIRST_DROP_WAY;
+    let any: PathState | null = null;
+    for (let k = 0; k < 5; k++) {
+      // a little inside the two lengths: the ring is moved a step along its street where it cannot stand (`standOn`)
+      const p = onAlong(w.roads, ring, wayMin + 15 + Math.random() * (wayMax - wayMin - 30));
+      if (!p) continue;
+      const [x, y] = w.roads.point(p.line, p.s);
+      if (placeAt(w.places ?? [], x, y)) return p;
+      any ??= p;
+    }
+    return any;
   }
 
   /**
@@ -2748,15 +2843,17 @@ export class Game {
 
   /**
    * A package's drop-off, chosen as its ring is laid, and the cash it will pay (before the time left on top):
-   * as `take` would choose it from there. None for a mission's package or in a run a friend sent.
+   * as `take` would choose it from there. None for a mission's package or in a run a friend sent. `first`: a
+   * newcomer's first, whose ring is at this place on its street: a short way on (`firstDelivery.ts`); its clock
+   * and pay by its way, as any delivery's.
    */
-  private plan(m: Marker): Plan | null {
+  private plan(m: Marker, first?: PathState): Plan | null {
     const kind = m.kind ?? 'plain';
     if (!this.run.over && this.set) return null;
     if (this.run.over && m.kind && this.special && (!this.special.kinds || this.special.kinds.includes(m.kind))) return null;
     const [near, far, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
     const [mx, my] = this.local(m);
-    const d = this.dropFrom(mx, my, near, far);
+    const d = first ? this.dropFrom(mx, my, FIRST_DROP[0], FIRST_DROP[1], first) : this.dropFrom(mx, my, near, far);
     if (!d) return null;
     // put up only once the package is taken
     this.scene.remove(d.marker.mesh);

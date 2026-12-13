@@ -2,10 +2,16 @@
 // "Play in Berlin" to the first delivery, on a phone upright (390×844, 360×740) and on its side by touch and
 // on a desktop with keys, in English and in German. At each step of the tour: the card is up only once the
 // camera has landed, it covers no button, the Get in button is there and pulses and the starting car is
-// ringed; and what is counted (`tour`: 1, 2, 3, 4, skip1, left1) is what the page sends. Then a browser that
-// has done the tour: it starts as it always did.
+// ringed; and what is counted (`tour`: 1, 2, 3, 4, late, skip1, left1) is what the page sends. A newcomer's
+// first delivery is a short one (`src/game/firstDelivery.ts`): one ring a short way on, its drop-off a short
+// way on from there, and the seconds of play it took the game's own driver are printed. These eight set-ups are
+// a plain run whatever the day (`?try=nochristmas`); a ninth is a Christmas run (`?try=christmas`): the tree is
+// on the car, so getting in goes straight to "deliver it", its clock waits till the car moves, and the tree's
+// way is a short one. Then: skipped at the first step (the steps after go on being counted) and left at it;
+// and a browser that has done the tour, which starts as it always did.
 // Needs Playwright (see tools/ui-test.mjs). SHOTS=<folder> keeps a picture of each step.
-// ONLY=0,3 runs some of the eight set-ups (they take about a minute each); ONLY=-1 only what follows them.
+// ONLY=0,3 runs some of the nine set-ups (they take about a minute each); ONLY=-1 only what follows them.
+// HTTPS_PROXY, where the map tiles are reached through one.
 // node tools/first-minute-test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -18,7 +24,12 @@ const SIZES = [
   { name: 'phone-side', viewport: { width: 844, height: 390 }, touch: true },
   { name: 'desktop', viewport: { width: 1280, height: 800 }, touch: false },
 ];
-const SETUPS = SIZES.flatMap((size) => ['en', 'de'].map((lang) => ({ ...size, lang })));
+const SETUPS = [...SIZES.flatMap((size) => ['en', 'de'].map((lang) => ({ ...size, lang }))), { ...SIZES[0], lang: 'en', xmas: true }];
+// the longest a newcomer's first ways may be (m): as `src/game/firstDelivery.ts` lays them (FIRST_RING_WAY,
+// FIRST_DROP_WAY, FIRST_TREE_FAR)
+const RING_WAY = 170;
+const DROP_WAY = 280;
+const TREE_WAY = 600;
 const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
 // the page counts nothing on localhost: it is served under another name, and every call to the live
 // service is answered here (503) and written down
@@ -29,8 +40,13 @@ const port = new URL(server.resolvedUrls.local[0]).port;
 const base = `http://${HOST}:${port}/`;
 let browser;
 try {
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--host-resolver-rules=MAP ${HOST} 127.0.0.1`] });
+  browser = await chromium.launch({
+    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: `127.0.0.1,localhost,${HOST}` } } : {}),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--host-resolver-rules=MAP ${HOST} 127.0.0.1`],
+  });
   const open = async (setup, coachedBefore = false) => {
+    // a plain run or a Christmas run, whatever the day
+    const url = `${base}?try=${setup.xmas ? 'christmas' : 'nochristmas'}`;
     const ctx = await browser.newContext({ viewport: setup.viewport, hasTouch: setup.touch, isMobile: setup.touch, locale: setup.lang === 'de' ? 'de-DE' : 'en-US' });
     const page = await ctx.newPage();
     page.setDefaultTimeout(180000);
@@ -46,10 +62,10 @@ try {
       } catch { /* not a count */ }
       return route.fulfill({ status: 503, json: { message: 'Offline for this test' } });
     });
-    await page.goto(base);
+    await page.goto(url);
     if (coachedBefore) {
       await page.evaluate(() => localStorage.setItem('3da-coached', '1'));
-      await page.goto(base);
+      await page.goto(url);
     }
     const tours = () => counted.filter((c) => c.startsWith('tour:')).map((c) => c.slice(5));
     return { ctx, page, errors, tours };
@@ -74,7 +90,8 @@ try {
       ring: g.startMesh.visible, landed: g.landed, inCar: !!g.car, touch: document.body.classList.contains('touch'),
     };
   });
-  // the game on by hand till something holds: the test browser draws a real city slowly
+  // the game on by hand till something holds: the test browser draws a real city slowly. The seconds of play
+  // it took, or null where it did not come to hold
   const until = (page, cond, seconds) => page.evaluate(async ([cond, seconds]) => {
     const g = window.game;
     const test = new Function('g', `return ${cond}`);
@@ -86,13 +103,23 @@ try {
       if (Math.round(t * 30) % 90 === 0) await new Promise((r) => setTimeout(r, 0));
     }
     g.render = true;
-    return test(g);
+    return test(g) ? t : null;
   }, [cond, seconds]);
+  // the way by road from the car the player is in or beside to a ring (m), as the arrow counts it
+  const wayTo = (page, what) => page.evaluate((what) => {
+    const g = window.game;
+    const m = what === 'ring' ? g.pickups[0] : g.job.to;
+    const c = g.treeCar();
+    const [x, y] = g.local(m);
+    const f = g.world.roads.field(x, y);
+    const r = f && c && g.world.roads.route(f, c.x, c.y);
+    return r ? Math.round(r.metres) : null;
+  }, what);
   const cardSays = (page, n) => page.waitForFunction((n) => !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.startsWith(n), n);
 
   for (const [i, setup] of SETUPS.entries()) {
     if (only && !only.includes(i)) continue;
-    const tag = `${setup.name}-${setup.lang}`;
+    const tag = `${setup.name}-${setup.lang}${setup.xmas ? '-christmas' : ''}`;
     console.log(tag);
     const { ctx, page, errors, tours } = await open(setup);
     const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${tag}-${name}.png` }); };
@@ -115,7 +142,8 @@ try {
     assert.deepEqual(tours(), ['1'], 'a city loaded is counted, nothing more yet');
     assert.equal(s.touch, setup.touch);
     assert.match(s.n, de ? /^1 von 4/ : /^1 of 4/);
-    assert.match(s.text, setup.touch ? (de ? /^Tipp auf Einsteigen/ : /^Tap Get in/) : de ? /^Drück E, um ins Auto/ : /^Press E to get into/);
+    if (setup.xmas) assert.match(s.text, /^The car beside you has a Christmas tree on its roof: tap Get in/);
+    else assert.match(s.text, setup.touch ? (de ? /^Tipp auf Einsteigen/ : /^Tap Get in/) : de ? /^Drück E, um ins Auto/ : /^Press E to get into/);
     assert.ok(s.ring, 'the starting car is ringed');
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView, 'the card is on the screen');
@@ -138,24 +166,61 @@ try {
     // get in: by the button, or by E
     if (setup.touch) await page.locator('#btn-action').tap({ force: true });
     else await page.keyboard.press('e');
-    await cardSays(page, '2 ');
-    s = await look(page);
-    await shot('2-drive');
-    assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
-    assert.deepEqual(tours(), ['1', '2']);
-    assert.match(s.text, setup.touch ? (de ? /^Zieh zum Lenken/ : /^Drag to steer/) : de ? /^Fahr mit/ : /^Drive with/);
-    assert.deepEqual(s.over, [], 'the card covers no button');
-    assert.ok(s.inView);
+    let played = 0;
+    if (setup.xmas) {
+      // the tree is on the car: getting in is having it on board, and the card goes on to "deliver it". Both
+      // steps passed are counted
+      await cardSays(page, '3 ');
+      s = await look(page);
+      await shot('3-deliver');
+      assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
+      assert.deepEqual(tours(), ['1', '2', '3']);
+      assert.match(s.text, /^The tree is on the roof\. Bring it to the yellow ring/);
+      assert.deepEqual(s.over, [], 'the card covers no button');
+      assert.ok(s.inView);
+      // its clock waits till the car moves
+      const before = await page.evaluate(() => ({ wait: window.game.job.wait, left: window.game.job.left }));
+      assert.equal(before.wait, true, 'the clock waits');
+      await until(page, 'false', 3);
+      assert.equal(await page.evaluate(() => window.game.job.left), before.left, 'three seconds standing: the clock has not run');
+      // a newcomer's tree goes a short way
+      const tree = await wayTo(page, 'drop');
+      assert.ok(tree !== null && tree <= TREE_WAY, `the tree's way is a short one: ${tree} m`);
+      console.log(`  the tree's way: ${tree} m`);
+      await page.evaluate(() => { window.game.auto = true; });
+    } else {
+      await cardSays(page, '2 ');
+      s = await look(page);
+      await shot('2-drive');
+      assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
+      assert.deepEqual(tours(), ['1', '2']);
+      assert.match(s.text, setup.touch ? (de ? /^Zieh zum Lenken/ : /^Drag to steer/) : de ? /^Fahr mit/ : /^Drive with/);
+      assert.deepEqual(s.over, [], 'the card covers no button');
+      assert.ok(s.inView);
+      // a newcomer's first package waits in one ring, a short way on
+      await until(page, 'g.pickups.length > 0', 5);
+      assert.equal(await page.evaluate(() => window.game.pickups.length), 1, 'one ring');
+      const ring = await wayTo(page, 'ring');
+      assert.ok(ring !== null && ring <= RING_WAY, `the ring is a short way on: ${ring} m`);
 
-    // the game drives: a package on board, then the first delivery
-    await page.evaluate(() => { window.game.auto = true; });
-    assert.ok(await until(page, '!!g.job', 400), 'a package on board');
-    await cardSays(page, '3 ');
-    s = await look(page);
-    await shot('3-deliver');
-    assert.deepEqual(s.over, [], 'the card covers no button');
-    assert.ok(s.inView);
-    assert.ok(await until(page, 'g.delivered > 0', 500), 'the first delivery');
+      // the game drives: a package on board, then the first delivery
+      await page.evaluate(() => { window.game.auto = true; });
+      const fetched = await until(page, '!!g.job', 400);
+      assert.ok(fetched !== null, 'a package on board');
+      played += fetched;
+      await cardSays(page, '3 ');
+      s = await look(page);
+      await shot('3-deliver');
+      assert.deepEqual(s.over, [], 'the card covers no button');
+      assert.ok(s.inView);
+      const drop = await wayTo(page, 'drop');
+      assert.ok(drop !== null && drop <= DROP_WAY + 10, `its drop-off is a short way on: ${drop} m`);
+      console.log(`  to the ring ${ring} m, on to its drop-off ${drop} m`);
+    }
+    const delivered = await until(page, 'g.delivered > 0', 500);
+    assert.ok(delivered !== null, 'the first delivery');
+    played += delivered;
+    console.log(`  the first delivery after ${Math.round(played)} s of play with the game's own driver`);
     await cardSays(page, '4 ');
     s = await look(page);
     await shot('4-delivered');
@@ -193,6 +258,12 @@ try {
       if (how === 'skip') {
         const s = await look(page);
         assert.ok(!s.card && !s.ring && !s.pulse, 'skipped: the card, the ring and the pulse go');
+        // the steps after a skip go on being counted, with no card: where those who skip leave can be read too
+        await page.locator('#btn-action').tap({ force: true });
+        await page.waitForFunction(() => !!window.game.car);
+        await until(page, 'false', 1);
+        assert.deepEqual(tours(), ['1', 'skip1', '2']);
+        assert.ok(!(await look(page)).card, 'still no card');
       }
       await ctx.close();
     }

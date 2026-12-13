@@ -5,9 +5,122 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
+## Version 9, and the plan for the real game (13 December 2026, 23:20 UTC)
+
+**Read this first.** After a `/clear` the owner wrote, as their answer to version 8's questions: "Actually
+i need the handbreak. Can we put this live like the radio as a version only i can turn on? So that we can
+try with the real game. That would mean of course as well organization of menu and buttons. The mini map
+for example is completely missing in this version. But it is the right way". They asked for it to be
+**planned**. Two things came of it: version 9 (the handbrake, which needed no decision), and the plan below,
+**which the owner has not yet agreed to**. Nothing of the plan is built except the trial script.
+
+### Version 9: a handbrake on the pad
+
+- A yellow round button **Hand brake** beside the red Brake, held (`#gp-hand`, `pad.hand`; `Pad.hand` in
+  `src/corner/engine.ts` goes to the game as `handbrake`, what Space is on a keyboard). The back wheels
+  lock and the car swings round the way the stick points. Only with 3DA, only in a car. The brake held in
+  a hard turn still slides the car as on any touch screen (`steerMine` in `game.ts`).
+- Tested (`drive3da.mjs`, which now does this too): at 8.4 m/s, held, the pad and the car both say
+  handbrake and the car turned 34° in 1.2 s; let go, the car says no; on foot the button is hidden. No
+  errors, the two views as before. `npm test` 794 passed, `tsc` clean, `npm run build` passes.
+- **Not seen on phones.** The codes for version 9 were sent as a file.
+
+### The plan: the real game in the corner, switched on like the radio
+
+**How the radio does it** (`radioOn()` in `src/radio.ts`): `?try=radio` in the address once, kept in that
+browser (`3da-radio`) until `?try=noradio`; without it there is no button. The corner gets the same:
+`?try=corner` / `?try=nocorner`, kept as `3da-corner`.
+
+**The idea.** Version 7 and 8 load a cut-down 3DA into the corner page (`corner/3da.js`: one `Game`, no
+menu, no little map, no saved game, the page's own pad). The game's own page is 2560 lines of exactly
+what is missing (`src/main.ts`: saving, the menu, the little map, the big map, sound, the radio, jobs'
+cards, homes, the story). So it is not built a second time: **on the lying phone the corner page shows the
+game's own page, in a frame turned a quarter** so that it reads upright from the seat, and the game draws
+through the corner instead of from above. The corner page keeps what it is good at and what was seen
+working on the phones: the pairing, the eye, the Table layout, the rotation lock. The standing phone stays
+as it is in version 8 (it is told, and draws).
+
+**Tried, in the test browser** (`tools/corner-test/turned.mjs`, kept): the game's page in a frame turned
+with `rotate(90deg)` inside an upright page of 402 × 874. The game sees a screen of 874 × 402 and lays
+itself out as on a phone held sideways (money and level top left, the little map under them, home, sound
+and menu top right, the job at the top, the brake pedal and the button at the right, the stick where the
+finger goes down at the left). A finger pushed away from you moves the stick up, to your right moves it
+right; a tap where the button is seen gets you into the car; a tap on ☰ opens the menu. No errors. The
+picture in that trial is the game's own from above: drawing through the corner inside the frame is not
+built.
+
+**What is to be built, in this order:**
+
+1. *The game through the corner, inside the frame* (the preview, the next version of the page).
+   - `src/corner/engine.ts`: `Corner3da` split in two: the drawing (`render`, `press`, `patch`, which need
+     only a `Game`) and the part with a game of its own (the standing phone, unchanged).
+   - `src/corner/inGame.ts`, new, loaded by `main.ts` only when the page runs inside the corner page: sets
+     `game.corner`, takes the `Frame` the corner page gives for every picture (same address, so the corner
+     page reaches into the frame directly; a page's picture is drawn before its frames' in the same turn),
+     and hands back `snapshot()` for the other phone. `body.corner` for what only shows there.
+   - The corner page: the frame in place of `#c3` and the pad on the phone that plays; `frame3da` for a
+     glass seen turned; sends `{q: Snap, a}` and `{h3}` on as now. The page's own pad is not shown for 3DA:
+     the game's own stick, brake and button take over.
+   - **The handbrake** as a button of the game's own touch controls (`#touch`, `Controls` in
+     `src/game/input.ts`), shown only with `body.corner`: the game's touch layout for everyone else stays
+     as it is, unless the owner wants it for all.
+   - The pause menu gets a block shown only in the corner: metres of town across (− / +), and "Leave the
+     corner". While the menu is open the other phone is told to stand still.
+   - What the game writes over the picture by the camera from above (`project(this.camera)` in `game.ts`:
+     sights' names, name tags, the pay that floats up, skill words) must go by the glass's view instead.
+   - The glass's rounded corners and the Dynamic Island: the game keeps clear of them with
+     `env(safe-area-inset-…)` (67 places in `styles.css`), which a frame turned a quarter cannot know. They
+     go through variables that the corner page sets as seen from the seat; outside the corner they are
+     what they are now.
+   - The switch: `?try=corner` shows "Two phones (corner)" on the start screen and in the menu, which
+     leads to `corner/`. On the live address the corner page says only that it is a trial unless the
+     switch is on in that browser.
+   - Tests: `drive3da.mjs` with the frame (stick by touches as in `turned.mjs`, handbrake, menu, the
+     little map there, the two views in step, the saved game written under the game's own names).
+2. *On the phones.* The owner judges: is a turned frame as quick on iPhones as the plain picture (not
+   known), do touches and sound work there, how does the game's phone layout read on a glass seen at a
+   slant. Then the organising: what moves to the standing phone, which faces you (the little map, the
+   money, the job, the speed, what is said), and what stays under the thumbs.
+3. *Live.* Only on the owner's word, as every deploy: the branch into `main` and "Deploy the game" run by
+   hand. Then codes for `mindmacher.com/3da/corner/?try=corner`.
+
+**What it means, to be said to the owner plainly:**
+
+- On the live address the trial plays **their real saved game** (money, homes, skill), as the radio trial
+  does: it is the game's own page that saves. On the preview it is the preview's own copy.
+- For everyone else nothing shows. The game's own files change in three places (the hidden handbrake
+  button, the variables for the glass's edges, the hook), and the face finder's 18 MB
+  (`public/corner/lib/mp/`) go up with every deploy.
+- Pull request #115 exists for its preview and its address is in the phones' icons and codes. Merging it
+  takes the preview down; the phones then need the live codes. Ask before merging, and say this.
+
+**Not known:**
+
+- iPhones: a turned frame's speed, touch, sound. The first thing to see, so step 1 goes to the preview as
+  soon as it draws, before any polish.
+- Whether `mindmacher.com` lets a page show its own pages in a frame (it cannot be reached from this
+  container; GitHub's preview does). To be looked at before the deploy.
+- Typing a place on a lying phone: the keyboard comes up along a short side. The city buttons and "Back
+  to the game" need no typing.
+- The first tour, the cards of jobs and the big map inside the corner: unseen.
+
+### Where things stand
+
+| What | Where, and how far |
+|---|---|
+| The branch | `claude/quirky-galileo-31gcyc`, all pushed. Version 9 is commit `00427e6`. |
+| Pull request #115 | Open, draft, unmerged; it must stay so until the owner says otherwise. |
+| The codes | Version 9: `…/corner/?v=9#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing), sent as a file. |
+| Seen on phones | Version 7, by the owner's video. Versions 8 and 9 by nobody yet. |
+| The plan | Put to the owner with two pictures from the trial (the game's page as the lying phone would show it, in a car, with the handbrake drawn in as a proposal; and its menu). **Not yet agreed.** Do not start step 1 before they say so. |
+| The test build | `/tmp/…/scratchpad/dist-baked` of this session goes with the container: build it again as under "What was tested, and how" (version 7), with the map's 18 files also in `<folder>/map/` for the game's own page. |
+
+Still unanswered from version 8: does it run smoothly on the phones; a car that comes when none is near;
+whether the phones found the newer version by themselves.
+
 ## Version 8 (13 December 2026, 23:00 UTC): what the owner's video of version 7 showed
 
-**Read this first.** Ten minutes after the codes for version 7 the owner sent a video of 10 seconds
+Ten minutes after the codes for version 7 the owner sent a video of 10 seconds
 (`IMG_0674.mov`, no words with it, and next to no sound in it): **3DA runs in the corner page on both
 iPhones.** It is the first time any of it was seen on phones. What the pictures taken out of it show:
 

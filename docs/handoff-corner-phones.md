@@ -1,9 +1,112 @@
 # Handoff: the corner page on two iPhones (13 December 2026)
 
-Two handoffs of the same day by session_01SDAhzJJZj3zh6AYvmgSuUN, the later one first. Everything is on the
+Notes of one day by session_01SDAhzJJZj3zh6AYvmgSuUN, the latest first. Everything is on the
 branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull request #115** ("Corner page with
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
+
+## Version 6 (13 December 2026, 21:35 UTC): the town follows the car
+
+**Read this first.** The game in the page is no longer what "The game" further down describes (that is
+version 5). Version 6 is on the branch and on the published preview (deployment `success` 21:33:03 UTC, the
+`site` branch's `index.html` and `check.html` equal the branch's). **The owner has not seen it yet**: they
+were sent the two codes (`…/corner/?v=6#phone-floor-tab-100-30-15-0-4`, `…#phone-back-tab-100-30-15-0-4`) and
+two pictures from the test browser as files.
+
+### What the owner asked, and what was answered
+
+"So thing is that we need to follow the car. Can we do that with a 3DA branch or should we take the game how
+it is now to have a little more effect and gameplay training first before we try o get it play 3DA".
+
+Answered: in the corner page first, then 3DA, and built at once. The reasons, from the code:
+
+- The phone set-up (pairing, Table, the rotation lock, the pad) exists only in the page.
+- 3DA's corner mode (`yourplace3d/3da-full`, `src/corner/`, commit `b57f0cf`) already follows the player (the
+  corner sits at `game.cam`), but knows only two upright screens in one browser (BroadcastChannel). For the
+  phones it needs the pairing, the Table layout, the rotation lock and the pad moved into it, and 3da-full
+  is about 80 files behind this repository, which is where the preview is published from.
+- What following raises is about the two glasses, not about 3DA: where the car sits, what hides it, how the
+  two phones stay in step when everything moves. The answers carry over.
+
+3DA's own camera looks straight down with north up (`camera.up.set(0, 0, -1)` in `src/game/game.ts`), and its
+touch stick "points where you want to go on the screen" (`src/game/input.ts`). Version 6 keeps both, so the
+steering is what 3DA will have.
+
+### What version 6 does (`public/corner/index.html`, the section "the game")
+
+- **The car keeps its place**, the middle of the lying phone (`spotZ` in `buildCity`: `b + H/2`, from the
+  nominal phone, so both phones agree), and the town moves under it. North stays away from you; the stick
+  is as before.
+- **The view runs a little ahead of the car** (`AX`, `AZF`, `AZB`, eased over about half a second), so that
+  more is seen in the direction of travel. Driving towards you the car moves up to near the seam.
+- **The town has no end.** It repeats every 6 blocks (`NB`, `P` = 1.92 towns, about 53 cm on the glass),
+  further than can be seen; everything is reckoned the short way round (`wrapP`, `wrapZ`). One tower, 4
+  parks, 2 waters, 7 blocks of big houses, the rest small houses (`followTown`, seeded, the same on both
+  phones). It is drawn as three shapes many times over (three `InstancedMesh`: box, cylinder, ball; about
+  1000 entries), put anew for every picture (`place`, about 0.02 ms on the test machine).
+- **Whatever stands in front of the car lies flat** (`rise`): a house is flat while its far wall is in front
+  of the car, and rises as the car comes level with it. Without this the near row of houses hides the car
+  in every street that runs across (seen from 35° a 3 cm house hides 4 cm behind it). Trees, the tower and
+  roofs do the same. The far end goes into the sky on the standing phone (the fog is set in `place`, by the
+  depth along that glass's own direction; the lying phone has none).
+- **The phone that is the gamepad runs the game** (`gameStep`), so the car answers the stick at once. Before,
+  the other phone ran it. The other phone (`mirror: true`, `mirrorStep`) is told, every picture,
+  `{s: [time, car x, z, heading, its speed x, z, view x, z, its speed x, z, stalled, the stars…]}` and carries
+  that on to its own moment by the speeds. Five times a second `{h: [score, seconds left, state, best,
+  the line of text]}`. The clocks: the told phone asks `{k: [its time]}` five times a second from a timer of
+  its own, the pad answers `{k: [that, its own time]}`; the answer that came back quickest of the last 20
+  gives the difference (`game.off`). The town's cars run on the pad's clock on both phones.
+- `{g: 'on'}` / `{g: 'off'}` as before; a phone that is the pad and hears `on` gives way (the last Play wins).
+  **Start** is the pad's own now. The best score is kept on the pad phone (`corner3d-best`), so a best from
+  version 5, kept on the other phone, is not shown.
+- **Also:** a small arrow on the road at the car towards the nearest star; stars are put on streets within
+  about 0.8 towns of the car and come back near it when left far behind; a town car is hit as a long narrow
+  box, so there is room to pass it on the other side of the street (before, there was none); 30 town cars
+  on 12 streets, about a third as dense as before. A bump still stops the car for half a second and costs
+  2 s, and now shakes the whole town by 5 mm, since the town goes with the car.
+- Outside Table (the upright corner) the game runs too, the car at the town's middle behind the corner. It was
+  only checked not to fail there; it is not made for it.
+- The check page holds `NEWEST = 6` and asks for `?v=6` as well.
+
+### Tested, and not
+
+Test scripts are kept now, in `tools/corner-test/` (they were lost twice with the scratchpad):
+`harness.mjs` (serves `public/corner/` under the preview's path, opens two phone pages in Playwright and
+pairs them), `drive.mjs` (half a minute with turns, a round started; prints how far the second phone's view
+is from the first's), `shots.mjs <folder> [1|2]` (pictures of both phones, and both as seen from the seat,
+through `compose.py`). Playwright is not one of this project's packages; the scripts take it from the machine.
+
+- Two paired pages, lying and standing, rotation lock (upright pages) and without it: play, drive, turn,
+  pass the place where the town repeats in both directions, Exit, then the other phone as the pad. No errors.
+- How well the second phone keeps to the first: the test browser draws 6 to 12 pictures a second, and there
+  the views were 3.9 mm apart on average at 6 a second and 1.4 mm at 12. It goes with the square of the time
+  between pictures, so on phones at 60 a second about 0.1 to 0.3 mm is to be expected. **That is a reckoning,
+  not something seen.** The clock difference came out at -0.7 ms where the truth was 0.
+- **Not seen on phones:** any of it. In particular how it runs (1000 shapes and a 2048 shadow map each
+  picture), whether the streets hold together at the seam while driving, and whether houses rising and
+  lying down reads well or is restless.
+- **The page's own update is being tried for the first time:** the owner's phones are on version 5, which
+  has the check. Opened afresh, unpaired, they should go to `?v=6` by themselves; paired, the version label
+  says "tap for version 6". Whether that happened is not known. Ask, and do not promise it.
+
+### For the owner to judge, once seen
+
+- The car's place (the middle of the lying phone), and how far the view runs ahead.
+- Houses in front lying flat: good, or better another way (a cut, see-through houses, a lower town).
+- The size: a block is 8.9 cm, a street 1.7 cm, the car 1.2 cm, as in version 5. The lying phone shows 1.6
+  blocks across and three quarters of one in depth; a smaller town would show more road.
+- The stick and buttons over the two ends of the lying phone, where the road to the left and right is.
+- The score and the line of text show on both phones, twice near the seam.
+
+### Then 3DA
+
+What has to move into the game's corner mode, in the order it would be done: (1) the corner code from
+3da-full into this repository; (2) the Table layout and the rotation lock (`layoutTable`, `own.portrait`);
+(3) the direct pairing (`pack`/`unpack`, the `eye` channel) in place of BroadcastChannel, with the clock
+comparison and the carried-on view from `mirrorStep` (the game's `Snap` already carries cars, people and
+rings); (4) the pad on the lying phone; (5) what hides the car: 3DA cuts everything between the eye and the
+glass and draws houses from both sides (`openUp()` in `view.ts`), and its handoff says the nearest row
+"still looks sliced". Lying flat, as here, is the thing to try there. Nothing of this is started.
 
 ## Latest (13 December 2026, 21:05 UTC): the phones show version 5 and the game plays
 
@@ -149,7 +252,7 @@ pushed: the earlier part's glue-on hinge (`corner-hinge.scad`, `.stl`; the brack
 click grooves in `corner-stand.scad`. **`corner-stand.stl` is older than that last change, and
 `corner-hinge.stl` may be older than its source too: export again before printing either.**
 
-### The game (in `public/corner/index.html`, the section "the game")
+### The game as it was in version 5 (replaced: see "Version 6" at the top)
 
 On paired phones in Table, **Play: this phone is the gamepad** (in the controls) makes that phone the pad.
 The town stays on both phones. The pad is a see-through layer over the lying phone's picture: a stick at

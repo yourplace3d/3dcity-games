@@ -94,6 +94,18 @@ body.mon .tabs,body.mon #status{display:none}
 body.mon #mon{display:flex}
 #mon.hide{opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){#mon{transition:none}}
+.seg label.wide{grid-column:1/-1}
+body.paired #trk{display:flex}
+#p-pair[aria-pressed=true]{background:var(--lime);color:var(--g)}
+#pair{position:absolute;inset:0;z-index:6;background:#fff;color:#10201c;display:flex;align-items:center;justify-content:center;gap:14px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));text-align:center;flex-direction:column}
+#pair[hidden]{display:none}
+@media(orientation:landscape){#pair{flex-direction:row;text-align:left}}
+#pair-qr{background:#fff;line-height:0}#pair-qr img,#pair-qr canvas{display:block}
+#pair-side{display:grid;gap:10px;justify-items:center;max-width:330px}
+@media(orientation:landscape){#pair-side{justify-items:start}}
+#pair-t{margin:0;font-size:16px;line-height:1.35;color:#10201c}
+#pair-v{width:110px;height:82px;object-fit:cover;border-radius:8px;transform:scaleX(-1);background:#ddd}
+#pair .btn{background:#10201c;color:#fff}
 </style>
 </head>
 <body>
@@ -112,6 +124,7 @@ body.mon #mon{display:flex}
     <div class="lab" id="lab0">Left screen</div><div class="lab" id="lab1">Right screen</div>
     <div id="status"></div>
     <div id="trk"><i></i><span id="trk-t">Looking for your face</span></div>
+    <div id="pair" hidden><div id="pair-qr"></div><div id="pair-side"><video id="pair-v" playsinline muted></video><p id="pair-t"></p><button type="button" class="btn" id="pair-x">Cancel</button></div></div>
     <div id="mon"><span id="mon-t">Left screen</span>
      <span class="ph"><select id="p-model" aria-label="Phone model"></select></span>
      <span class="ph" id="p-size"></span>
@@ -119,6 +132,7 @@ body.mon #mon{display:flex}
      <span class="ph nud">Seam gap <button type="button" id="p-gl" aria-label="Smaller gap">&#9664;</button><output id="p-gap"></output><button type="button" id="p-gr" aria-label="Bigger gap">&#9654;</button></span>
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
+     <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
      <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
      <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
      <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
@@ -128,6 +142,7 @@ body.mon #mon{display:flex}
     <fieldset class="seg"><legend>Corner</legend>
      <label><input type="radio" name="mode" value="inside"><span>Inside: screens face you</span></label>
      <label><input type="radio" name="mode" value="outside"><span>Outside: like a billboard</span></label>
+     <label class="wide"><input type="radio" name="mode" value="table"><span>Table: one lies flat, one stands behind it</span></label>
     </fieldset>
     <label class="rng">Angle between the screens <output id="o-angle"></output><input type="range" id="angle" min="70" max="180" step="1"></label>
     <label>Screens<select id="size">
@@ -198,12 +213,14 @@ body.mon #mon{display:flex}
    <li>Tap a screen for its controls. Turn on the grid and nudge <b>Height</b> until the red lines meet across the seam, then <b>Seam gap</b> until the streets join. Grid off, close one eye, look.</li>
    <li><b>Full screen:</b> opened from mindmacher.com/corner, tap Share, then <b>Add to Home Screen</b>, and start it from the new icon: no browser bars at all.</li>
    <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
+   <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
+   <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
   </ol>
   <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
  </div>
  <div class="qrs">
-  <div class="qcard"><div class="qr" id="qr-l"></div><b>Left phone</b><code id="ln-l"></code><div class="btns"><button type="button" class="btn main" id="cp-l">Copy link</button><button type="button" class="btn main" id="me-l">This phone is the left one</button></div></div>
-  <div class="qcard"><div class="qr" id="qr-r"></div><b>Right phone</b><code id="ln-r"></code><div class="btns"><button type="button" class="btn main" id="cp-r">Copy link</button><button type="button" class="btn main" id="me-r">This phone is the right one</button></div></div>
+  <div class="qcard"><div class="qr" id="qr-l"></div><b id="nm-l">Left phone</b><code id="ln-l"></code><div class="btns"><button type="button" class="btn main" id="cp-l">Copy link</button><button type="button" class="btn main" id="me-l">This phone is the left one</button></div></div>
+  <div class="qcard"><div class="qr" id="qr-r"></div><b id="nm-r">Right phone</b><code id="ln-r"></code><div class="btns"><button type="button" class="btn main" id="cp-r">Copy link</button><button type="button" class="btn main" id="me-r">This phone is the right one</button></div></div>
  </div>
 </div></section>
 
@@ -247,6 +264,7 @@ function offAxis(cam, pa, pb, pc, pe, near = 0.02, far = 100) {
 setTimeout(()=>{ if(!window.__c3d){ const m=document.getElementById('msg'); if(m) m.textContent='The 3D view could not load. Reload the page; if it stays blank, a content blocker may be stopping its script.'; } },12000);
 </script>
 <script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
 {
@@ -283,9 +301,13 @@ $('msg').remove();
 
 /* ---------- layout ---------- */
 const PHONE = {W:.068, H:.142, yb:.012};   // a typical iPhone picture, standing upright
+const PHONE_FLAT = {W:.142, H:.066, yb:.004, yF:.008};   // the same, turned sideways (Table)
 let own = null;          // on a phone: its own picture, measured
+const table = () => S.mode === 'table';
+const mi = () => (mon === 'left' || mon === 'floor') ? 0 : 1;   // which screen this window shows
 function layout() {
   const ph = S.size === 'phone', m = SIZES[S.size] || SIZES['27'];
+  if (table()) return layoutTable(ph, m);
   const sz = ph ? PHONE : {W:m[0]/100, H:m[1]/100, yb:0};
   const {W,H,yb} = sz, b = S.bezel/1000, Lb = W + b;
   const th = S.angle*Math.PI/360, s = Math.sin(th), c = Math.cos(th);
@@ -301,14 +323,44 @@ function layout() {
     q.vu = V(0,1,0);
     q.vn = V().crossVectors(q.vr, q.vu).normalize();
     q.mid = q.pa.clone().add(q.pb).multiplyScalar(.5).setY(o.yb + o.H/2);
+    q.cam = q.mid.clone().setY(q.camY);
     q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
   }
   const k = S.mode === 'inside' ? 1.5 : 1;
-  G = {W,H,yb,b,Lb,s,c,sg,dL,dR,scr,k,ph,zc:-Lb*Math.max(c,.55)*k,y0:yb+.06*H,eye:V()};
+  G = {W,H,yb,b,Lb,s,c,sg,dL,dR,scr,k,ph,zc:-Lb*Math.max(c,.55)*k,y0:yb+.06*H,eye:V(),tgt:V(0, yb + H/2, 0)};
+  setEye();
+}
+// Table: screen 0 lies flat in front, its far edge at the seam; screen 1 stands behind it, leaning
+// back by (angle - 90)°. Both sideways. The seam runs left to right along x, at z = 0.
+function layoutTable(ph, m) {
+  const sz = ph ? PHONE_FLAT : {W:m[0]/100, H:m[1]/100, yb:0, yF:.03};
+  const o = own ? {...sz, ...own} : {...sz, b:S.bezel/1000};
+  const {W,H} = sz, b = S.bezel/1000, Lb = W + b;
+  const lean = (S.angle - 90)*Math.PI/180;
+  const up = V(0, Math.cos(lean), -Math.sin(lean));
+  const yF = o.yF ?? sz.yF;
+  const fl = {pa:V(-o.W/2, yF, o.b + o.H), pb:V(o.W/2, yF, o.b + o.H), pc:V(-o.W/2, yF, o.b), vu:V(0,0,-1)};
+  const base = up.clone().multiplyScalar(o.yb);
+  const bk = {pa:base.clone().setX(-o.W/2), pb:base.clone().setX(o.W/2), vu:up};
+  bk.pc = bk.pa.clone().addScaledVector(up, o.H);
+  const scr = [fl, bk];
+  for (const q of scr) {
+    q.W = o.W; q.H = o.H;
+    q.vr = V(1,0,0);
+    q.vn = V().crossVectors(q.vr, q.vu).normalize();
+    q.mid = q.pb.clone().add(q.pc).multiplyScalar(.5);
+    // front camera: the middle of a short side (which one depends on how the phone was turned)
+    q.cam = q.mid.clone().addScaledVector(q.vr, o.camU ?? 0).addScaledVector(q.vu, o.camV ?? 0);
+    q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
+  }
+  const L = Lb*1.9;
+  G = {W,H,yb:o.yb,yF,b,Lb,s:1,c:0,sg:1,dL:V(-1,0,0),dR:V(1,0,0),scr,k:1,ph,L,zc:b + H + .02*Lb - L/2,y0:yF - .003,eye:V(),tgt:V(0, H*.3, H*.4)};
   setEye();
 }
 function setEye() { G.eye.set(S.side/100, G.yb + G.H/2 + S.up/100, S.dist/100); }
-const target = () => V(0, G.yb + G.H/2, 0);
+const target = () => G.tgt.clone();
+// how far an eye is from the seam
+const seamDist = e => table() ? Math.hypot(e.y, e.z) : Math.hypot(e.x, e.z);
 
 /* ---------- off-axis cameras ---------- */
 const cams = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera()];
@@ -341,9 +393,9 @@ function dispose(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if
 function buildCity() {
   if (world) { city.remove(world); dispose(world); }
   world = new THREE.Group(); city.add(world); movers = [];
-  const {W,H,Lb,zc,y0,sg,dL,dR} = G;
+  const {W,H,Lb,zc,y0,sg,dL,dR,b} = G;
   const R = rng(11);
-  const L = Lb*.94*G.k, hU = H/L;
+  const L = G.L || Lb*.94*G.k, hU = H/L;
   const mats = {};
   const mat = (c, o={}) => mats[c+JSON.stringify(o)] ||= new THREE.MeshStandardMaterial({color:c, roughness:.85, ...o});
   const box = new THREE.BoxGeometry(1,1,1); box.translate(0,.5,0);
@@ -352,7 +404,7 @@ function buildCity() {
   const add = (p,g,m,x,y,z,sx,sy,sz) => { const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 
   const d = new THREE.Group();
-  d.position.set(0,y0,zc); d.rotation.y = Math.PI/4; d.scale.setScalar(L);
+  d.position.set(0,y0,zc); d.rotation.y = table() ? 0 : Math.PI/4; d.scale.setScalar(L);
   world.add(d);
   add(d, box, mat('#33413c'), 0,-.054,0, 1.04,.05,1.04);
   add(d, box, mat('#8e9497'), 0,-.004,0, 1,.004,1);
@@ -448,7 +500,15 @@ function buildCity() {
   gridBox = new THREE.Group(); world.add(gridBox);
   const gm = new THREE.LineBasicMaterial({color:'#ff3b20', depthTest:false, transparent:true});
   const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1));
-  for (const fr of [1,.5]) { const e = new THREE.LineSegments(eg, gm); e.scale.set(L, H*fr, L); e.position.set(0, y0 + H*fr/2, zc); e.rotation.y = Math.PI/4; e.renderOrder = 9; gridBox.add(e); }
+  for (const fr of [1,.5]) { const e = new THREE.LineSegments(eg, gm); e.scale.set(L, H*fr, L); e.position.set(0, y0 + H*fr/2, zc); e.rotation.y = table() ? 0 : Math.PI/4; e.renderOrder = 9; gridBox.add(e); }
+  if (table()) {
+    // lines on the ground across the seam, and posts standing on it, to line the two phones up
+    const pts = [], z1 = zc - L/2, z2 = b + H + .01;
+    for (const x of [-.36, -.12, .12, .36]) pts.push(V(x*W, y0 + .0005, z1), V(x*W, y0 + .0005, z2));
+    for (const z of [.5, -.25, -1]) pts.push(V(-.6*W, y0 + .0005, z*H), V(.6*W, y0 + .0005, z*H));
+    for (const x of [-.36, .36]) pts.push(V(x*W, y0, -.15*H), V(x*W, y0 + .7*H, -.15*H));
+    const lg = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), gm); lg.renderOrder = 9; gridBox.add(lg);
+  }
   gridBox.visible = gridOn;
   const ctr = V(0,y0,zc);
   sun.position.copy(ctr).add(V(-.7*L, 1.6*L, .9*L));
@@ -481,11 +541,11 @@ function buildDesk() {
   const dark = new THREE.MeshStandardMaterial({color:'#1d2322', roughness:.6});
   scr.forEach((q,i) => {
     const fd = ph ? .008 : .022;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(W+2*b, H+2*b+(ph ? .014 : 0), fd), dark);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W+2*b+(ph && table() ? .014 : 0), H+2*b+(ph && !table() ? .014 : 0), fd), dark);
     frame.position.copy(q.mid).addScaledVector(q.vn, -fd/2 - .0005); frame.quaternion.copy(q.quat); deskGroup.add(frame);
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(W,H), new THREE.MeshBasicMaterial({map:rts[i].texture, toneMapped:false}));
     sm.position.copy(q.mid).addScaledVector(q.vn, .0006); sm.quaternion.copy(q.quat); deskGroup.add(sm);
-    if (ph) return;
+    if (ph || table()) return;
     const neckH = H/2 - deskY;
     const neck = new THREE.Mesh(new THREE.BoxGeometry(.05, neckH, .025), dark);
     neck.position.copy(q.mid).addScaledVector(q.vn, -.045).setY(deskY + neckH/2); neck.quaternion.copy(q.quat); deskGroup.add(neck);
@@ -519,10 +579,13 @@ function syncForm() {
 function rebuild() { layout(); buildCity(); buildDesk(); }
 f.addEventListener('input', e => {
   const el = e.target, wasAt = atEye();
-  if (el.name === 'mode') S.mode = el.value;
+  if (el.name === 'mode') {
+    const was = table(); S.mode = el.value;
+    if (was !== table()) { Object.assign(S, table() ? {angle:100, up:S.size === 'phone' ? 15 : 40, side:0} : {angle:90, up:0, side:0}); syncForm(); }
+  }
   else if (el.id === 'size') {
     const was = S.size === 'phone'; S.size = el.value;
-    if (was !== (S.size === 'phone')) { Object.assign(S, S.size === 'phone' ? {dist:30, bezel:4} : {dist:75, bezel:8}, {up:0, side:0}); syncForm(); }
+    if (was !== (S.size === 'phone')) { Object.assign(S, S.size === 'phone' ? {dist:30, bezel:4} : {dist:75, bezel:8}, {up:table() ? (S.size === 'phone' ? 15 : 40) : 0, side:0}); syncForm(); }
   }
   else if (el.id === 'follow') S.follow = el.checked;
   else if (el.id in RANGES) { S[el.id] = +el.value; $('o-'+el.id).textContent = RANGES[el.id](S[el.id]); }
@@ -563,19 +626,20 @@ canvas.addEventListener('wheel', e => { if (view!=='room' || mon) return; e.prev
 let monTimer = 0;
 function route() {
   const h = location.hash.slice(1);
-  const pm = h.match(/^phone-(left|right)(?:-(in|out)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
+  const pm = h.match(/^phone-(left|right|floor|back)(?:-(in|out|tab)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
   const wasPhone = phone;
   phone = !!pm;
   mon = pm ? pm[1] : h === 'left' || h === 'right' ? h : null;
   document.body.classList.toggle('mon', !!mon);
   document.body.classList.toggle('phone', phone);
   if (phone) {
-    S = {...DEF, size:'phone', dist:30, bezel:4};
-    if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
+    const flat = pm[1] === 'floor' || pm[1] === 'back';
+    S = {...DEF, size:'phone', dist:30, bezel:4, ...(flat ? {mode:'table', angle:100, up:15} : {})};
+    if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : pm[2] === 'tab' ? 'table' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
     try { localStorage.setItem('corner3d-last', h); } catch(e) {}
     own = phoneOwn(); rebuild(); phoneUi(true);
-  } else if (wasPhone) { stopTracking(); own = null; S = load(); syncForm(); rebuild(); }
-  if (mon) { $('mon-t').textContent = (mon === 'left' ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
+  } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); }
+  if (mon) { $('mon-t').textContent = {left:'Left ', right:'Right ', floor:'Lying ', back:'Standing '}[mon] + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
 }
 function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
 $('mon').addEventListener('pointerdown', pokeMon);
@@ -616,7 +680,18 @@ function phoneOwn() {
   const yb = (fullGlass ? 4 : 12)/1000 + PC.up/1000;
   // front camera: centred, about 6 mm below the top of the glass (above it on phones with a home button)
   const camY = glassBottom + sh/ppm/1000 + (id === 'se' || id === 'plus' ? .009 : -.006);
-  return {W: r.width/ppm/1000, H: r.height/ppm/1000, yb, b: (S.bezel + PC.gap)/1000, camY, portrait};
+  const o = {W: r.width/ppm/1000, H: r.height/ppm/1000, yb, b: (S.bezel + PC.gap)/1000, camY, portrait};
+  if (table()) {
+    // sideways: the camera sits in the middle of the left or the right end of the glass
+    const long = Math.max(screen.width, screen.height)/ppm/1000, short = Math.min(screen.width, screen.height)/ppm/1000;
+    const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
+    const side = ang === 90 ? -1 : 1;                      // turned with its top to the left: camera on the left
+    const inset = id === 'se' || id === 'plus' ? -.009 : .006;
+    Object.assign(o, {camU: side*(long/2 - inset), camV: (short - o.H)/2,
+      // the lying phone's Height moves its glass up (a case, a stand); the standing one's its picture
+      yF: PHONE_FLAT.yF + (mon === 'floor' ? PC.up/1000 : 0), yb: PHONE_FLAT.yb + (mon === 'back' ? PC.up/1000 : 0)});
+  }
+  return o;
 }
 const mm = v => (v > 0 ? '+' : '') + v + ' mm';
 function phoneUi(full) {
@@ -655,7 +730,7 @@ async function startTracking() {
   b.textContent = 'Starting camera…';
   let stream;
   try {
-    if (!own || !own.portrait) throw Object.assign(new Error('turn'), {name:'Turn'});
+    if (!own || own.portrait === table()) throw Object.assign(new Error('turn'), {name:'Turn'});
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false});
     const video = document.createElement('video');
     video.id = 'camv'; video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
@@ -671,11 +746,11 @@ async function startTracking() {
     trk = {video, stream, lm, eye:G.eye.clone(), raw:null, seen:0, last:-1, n:0};
     document.body.classList.add('trk');
     b.textContent = 'Eye tracking on'; b.setAttribute('aria-pressed', 'true');
-    $('p-cal').textContent = `Calibrate at ${S.dist} cm`;
+    $('p-cal').textContent = `Calibrate at ${calCm()} cm`;
   } catch(e) {
     if (stream) stream.getTracks().forEach(t => t.stop());
     document.getElementById('camv')?.remove();
-    b.textContent = e && e.name === 'Turn' ? 'Stand the phone upright first' : camMsg(e);
+    b.textContent = e && e.name === 'Turn' ? (table() ? 'Turn the phone sideways first' : 'Stand the phone upright first') : camMsg(e);
   }
 }
 function stopTracking() {
@@ -686,14 +761,23 @@ function stopTracking() {
   $('p-eye').textContent = 'Eye tracking'; $('p-eye').setAttribute('aria-pressed', 'false');
 }
 // one camera reading -> eye position in the corner's world, for a given focal scale
+const calCm = () => Math.round(seamDist(G.eye)*100);
 function eyeFrom(raw, fs) {
-  const q = G.scr[mon === 'left' ? 0 : 1];
+  const q = G.scr[mi()];
   const f = Math.max(raw.w, raw.h)/2/Math.tan(HFOV/2)*fs;
   const z = f*IRIS/raw.d;                                   // metres from the camera
-  const xc = (raw.u - raw.w/2)/f*z, yc = (raw.v - raw.h/2)/f*z;
-  const cam = q.mid.clone().setY(q.camY);
-  return cam.addScaledVector(q.vr, PC.flip ? xc : -xc).addScaledVector(q.vu, -yc).addScaledVector(q.vn, z);
+  const xc = raw.du/f*z, yc = raw.dv/f*z;
+  return q.cam.clone().addScaledVector(q.vr, PC.flip ? xc : -xc).addScaledVector(q.vu, -yc).addScaledVector(q.vn, z);
 }
+// The picture may come turned (a phone lying sideways): turn offsets by quarter turns until the face
+// stands upright in it, forehead above chin, which is the way the screen's up points.
+function upright(f, w, h) {
+  const fx = f[10].x*w - f[152].x*w, fy = f[10].y*h - f[152].y*h;
+  let best = 0, bv = -Infinity;
+  for (let k=0;k<4;k++) { const [x,y] = turn(fx, fy, k); if (-y > bv) { bv = -y; best = k; } }
+  return best;
+}
+const turn = (x, y, k) => k === 0 ? [x, y] : k === 1 ? [-y, x] : k === 2 ? [-x, -y] : [y, -x];
 function trackStep(now) {
   const v = trk.video;
   if (v.readyState < 2 || v.currentTime === trk.last) return;
@@ -713,24 +797,26 @@ function trackStep(now) {
   // the person's right eye is on the left of an unmirrored front-camera picture
   const [rEye, lEye] = (e1.u < e2.u) !== PC.flip ? [e1, e2] : [e2, e1];
   const pick = PC.which === 'left' ? lEye : PC.which === 'right' ? rEye : {u:(e1.u+e2.u)/2, v:(e1.v+e2.v)/2};
-  const raw = {u:pick.u, v:pick.v, d:Math.max(e1.d, e2.d), w, h};
+  const [du, dv] = turn(pick.u - w/2, pick.v - h/2, upright(f, w, h));
+  const raw = {du, dv, d:Math.max(e1.d, e2.d), w, h};
   const e = eyeFrom(raw, PC.f);
   if (!(e.z > .08 && e.z < 3)) return;
   trk.raw = raw; trk.seen = now;
   trk.eye.lerp(e, trk.n++ < 3 ? 1 : .45);
   if (window.__debugEye) window.__debugEye(trk.eye.toArray());
+  sendEye(trk.eye);
   tag.classList.add('on');
-  txt.textContent = `${Math.round(Math.hypot(trk.eye.x, trk.eye.z)*100)} cm from the seam`;
+  txt.textContent = `${Math.round(seamDist(trk.eye)*100)} cm from the seam`;
 }
 $('p-eye').addEventListener('click', startTracking);
 $('p-cal').addEventListener('click', () => {
   if (!trk || !trk.raw) { $('p-cal').textContent = 'No face yet: look at the phones'; return; }
   // find the focal scale that puts your eyes at the set distance from the seam
-  const want = S.dist/100; let lo = .25, hi = 4;
-  for (let k=0;k<40;k++) { const m = (lo+hi)/2, e = eyeFrom(trk.raw, m); if (Math.hypot(e.x, e.z) < want) lo = m; else hi = m; }
+  const want = calCm()/100; let lo = .25, hi = 4;
+  for (let k=0;k<40;k++) { const m = (lo+hi)/2, e = eyeFrom(trk.raw, m); if (seamDist(e) < want) lo = m; else hi = m; }
   PC.f = (lo+hi)/2; savePC(); trk.n = 0;
   $('p-cal').textContent = 'Calibrated ✓';
-  setTimeout(() => $('p-cal').textContent = `Calibrate at ${S.dist} cm`, 2000);
+  setTimeout(() => $('p-cal').textContent = `Calibrate at ${calCm()} cm`, 2000);
 });
 const WHICH = {both:'Both eyes', left:'Left eye open', right:'Right eye open'};
 $('p-which').textContent = WHICH[PC.which] || WHICH.both;
@@ -739,15 +825,199 @@ $('p-which').addEventListener('click', () => {
   $('p-which').textContent = WHICH[PC.which];
 });
 $('p-flip').addEventListener('click', () => { PC.flip = !PC.flip; savePC(); trk && (trk.n = 0); $('p-flip').textContent = PC.flip ? 'Flipped: tap to undo' : 'Moves the wrong way? Flip'; });
-addEventListener('pagehide', stopTracking);
+addEventListener('pagehide', () => { stopTracking(); unpair(); });
+
+/* ---------- two phones paired directly (WebRTC; the codes are shown screen to screen) ---------- */
+// The first phone (left or lying) offers, the second answers. Each code is a QR the other phone reads
+// with its front camera; after that they talk over the Wi-Fi with no server in between. The phone that
+// sees your face sends where your eyes are; the other draws for that eye when it can't see you itself.
+let peer = null;         // {pc, ch}
+let remote = null;       // the other phone's eye: {eye, at}
+let pairing = null;      // while the codes are being shown and read
+const shown = V();       // the eye this phone draws for, eased
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const toB64 = a => { let s = '', v = 0, n = 0; for (const x of a) { v = v << 8 | x; n += 8; while (n >= 6) { n -= 6; s += B64[v >> n & 63]; } } if (n) s += B64[v << (6 - n) & 63]; return s; };
+const fromB64 = s => { const out = []; let v = 0, n = 0; for (const ch of s) { const i = B64.indexOf(ch); if (i < 0) throw new Error('code'); v = v << 6 | i; n += 6; if (n >= 8) { n -= 8; out.push(v >> n & 255); } } return out; };
+const UUID = /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\.local$/i;
+// A session description cut down to what changes between phones: about 150 letters, a small QR.
+function pack(sdp, kind) {
+  const g = re => (sdp.match(re) || [])[1];
+  const uf = g(/a=ice-ufrag:(\S+)/), pw = g(/a=ice-pwd:(\S+)/), fp = g(/a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/), st = g(/a=setup:(\w+)/);
+  if (!uf || !pw || !fp) throw new Error('sdp');
+  const cs = [];
+  for (const m of sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)) {
+    const u = m[1].match(UUID), a = u ? 'm' + toB64((u.slice(1).join('').match(/../g)).map(h => parseInt(h, 16))) : m[1];
+    const c = a + ',' + m[2];
+    if (!cs.includes(c) && cs.length < 4) cs.push(c);
+  }
+  if (!cs.length) throw Object.assign(new Error('no address'), {name:'NoAddress'});
+  return ['C1', kind, uf, pw, toB64(fp.split(':').map(h => parseInt(h, 16))), st === 'passive' ? 'p' : 'a', ...cs].join('!');
+}
+function unpack(code) {
+  const f = code.split('!');
+  if (f[0] !== 'C1' || f.length < 7) return null;
+  const c = f.slice(6).map(x => { const [a, port] = x.split(','); const addr = a[0] === 'm' ? fromB64(a.slice(1)).map(b => b.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') + '.local' : a; return {addr, port}; });
+  return {kind:f[1], uf:f[2], pw:f[3], fp:fromB64(f[4]).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(':'), setup:f[5] === 'p' ? 'passive' : 'active', c};
+}
+function sdpFrom(p, type) {
+  const L = ['v=0', `o=- ${Date.now()} 2 IN IP4 127.0.0.1`, 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+    `a=ice-ufrag:${p.uf}`, `a=ice-pwd:${p.pw}`, 'a=ice-options:trickle', `a=fingerprint:sha-256 ${p.fp}`,
+    `a=setup:${type === 'offer' ? 'actpass' : p.setup}`, 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144'];
+  p.c.forEach((c, i) => L.push(`a=candidate:${i + 1} 1 udp ${2122260223 - i} ${c.addr} ${c.port} typ host generation 0`));
+  L.push('a=end-of-candidates');
+  return L.join('\r\n') + '\r\n';
+}
+function newPeer() {
+  const pc = new RTCPeerConnection({iceServers: []});
+  const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
+  const p = {pc, ch};
+  ch.onopen = () => { if (peer === p) paired(); };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; } catch(err) {} };
+  pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
+  return p;
+}
+const gathered = pc => pc.iceGatheringState === 'complete' ? Promise.resolve() : new Promise(r => {
+  const t = setTimeout(r, 3000);
+  pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
+});
+let lastSent = 0;
+function sendEye(e) {
+  const now = performance.now();
+  if (!peer || peer.ch.readyState !== 'open' || now - lastSent < 30) return;
+  lastSent = now;
+  try { peer.ch.send(JSON.stringify({e: e.toArray().map(v => Math.round(v*1e4)/1e4)})); } catch(err) {}
+}
+// the eye to draw for: your face as this phone sees it, else as the other phone sees it
+function phoneEye(now) {
+  const mine = trk && now - trk.seen < 400, theirs = remote && now - remote.at < 700;
+  const want = mine ? trk.eye : theirs ? remote.eye : trk ? trk.eye : G.eye;
+  if (!shown.lengthSq() || still) shown.copy(want); else shown.lerp(want, .5);
+  if (peer && !mine) {
+    const tag = $('trk'), txt = $('trk-t');
+    tag.classList.toggle('on', !!theirs);
+    txt.textContent = theirs ? `Eyes from the other phone: ${Math.round(seamDist(remote.eye)*100)} cm` : trk ? 'Looking for your face' : 'Paired: the other phone looks for your face';
+  }
+  return shown;
+}
+function setPairText(s) { $('pair-t').textContent = s; }
+function showCode(code) {
+  const box = $('pair-qr'); box.innerHTML = '';
+  const st = $('stage').getBoundingClientRect(), land = st.width > st.height;
+  const size = Math.floor(Math.min(land ? st.height - 24 : st.width - 24, land ? st.width*.6 : st.height*.6));
+  box.style.padding = Math.round(size*.06) + 'px';
+  new QRCode(box, {text: code, width: size, height: size, correctLevel: QRCode.CorrectLevel.L});
+  pairing.code = code;
+}
+async function startPairing() {
+  if (pairing) return stopPairing();
+  if (peer) { unpair(); return; }
+  if (!window.RTCPeerConnection || !window.jsQR) { $('p-pair').textContent = 'This browser cannot pair'; return; }
+  const resume = !!trk; stopTracking();
+  const offer = mi() === 0;
+  pairing = {resume, offer, code: null, read: false, timer: 0, stream: null};
+  $('pair').hidden = false; $('pair-qr').innerHTML = ''; $('pair-qr').style.padding = '0';
+  setPairText('Starting the camera…');
+  try {
+    // the camera first: while it runs, Safari lets the page see the phone's own Wi-Fi address
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    if (!pairing) { stream.getTracks().forEach(t => t.stop()); return; }
+    pairing.stream = stream;
+    const v = $('pair-v'); v.srcObject = pairing.stream; await v.play();
+    const p = newPeer(); peer = p; pairing.peer = p;
+    if (offer) {
+      await p.pc.setLocalDescription(await p.pc.createOffer());
+      await gathered(p.pc);
+      if (!pairing) return;
+      showCode(pack(p.pc.localDescription.sdp, 'o'));
+      setPairText('Hold the two phones screen to screen, about 20 cm apart. The other phone reads this code, then this one reads its answer.');
+    } else setPairText('Hold this phone screen to screen with the other one, about 20 cm apart, so its camera (top of the glass) sees the other phone\'s code.');
+    scanLoop();
+  } catch(e) {
+    const msg = e && e.name === 'NoAddress' ? 'No Wi-Fi address found. Turn on Wi-Fi on both phones (the same network) and try again.' : onClaude ? 'The camera is blocked on this page.' : e && e.name === 'NotAllowedError' ? 'Camera not allowed: Settings › Safari › Camera.' : 'Pairing could not start: ' + (e && e.message || e);
+    setPairText(msg); $('pair-qr').innerHTML = '';
+    if (peer) { try { peer.pc.close(); } catch(err) {} peer = null; }
+  }
+}
+const scanCv = document.createElement('canvas');
+function scanLoop() {
+  if (!pairing) return;
+  pairing.timer = setTimeout(scanLoop, 120);
+  const v = $('pair-v');
+  if (v.readyState < 2 || !v.videoWidth) return;
+  const k = Math.min(1, 960/Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth*k), h = Math.round(v.videoHeight*k);
+  scanCv.width = w; scanCv.height = h;
+  const cx = scanCv.getContext('2d', {willReadFrequently:true});
+  pairing.mirror = !pairing.mirror;
+  cx.setTransform(pairing.mirror ? -1 : 1, 0, 0, 1, pairing.mirror ? w : 0, 0);
+  cx.drawImage(v, 0, 0, w, h);
+  const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts:'dontInvert'});
+  if (r && r.data) gotCode(r.data);
+}
+async function gotCode(code) {
+  if (!pairing || pairing.read) return;
+  const p = unpack(code);
+  if (!p) return;
+  const pc = pairing.peer.pc;
+  try {
+    if (pairing.offer && p.kind === 'a') {
+      pairing.read = true;
+      await pc.setRemoteDescription({type:'answer', sdp: sdpFrom(p, 'answer')});
+      setPairText('Got the answer. Connecting…');
+    } else if (!pairing.offer && p.kind === 'o') {
+      pairing.read = true;
+      await pc.setRemoteDescription({type:'offer', sdp: sdpFrom(p, 'offer')});
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc);
+      if (!pairing) return;
+      showCode(pack(pc.localDescription.sdp, 'a'));
+      setPairText('Got it. Keep holding: now the other phone reads this code.');
+    } else return;
+    const me = pairing;
+    setTimeout(() => { if (pairing === me && !(peer && peer.ch.readyState === 'open')) setPairText('They could not connect. Both phones must be on the same Wi-Fi (a guest Wi-Fi can keep phones apart; a personal hotspot from one of them works). Cancel and try again.'); }, 15000);
+  } catch(e) { pairing.read = false; setPairText('That code did not work: ' + (e && e.message || e)); }
+}
+function stopPairing(keep) {
+  if (!pairing) return;
+  const pr = pairing; pairing = null;
+  clearTimeout(pr.timer);
+  if (pr.stream) pr.stream.getTracks().forEach(t => t.stop());
+  $('pair-v').srcObject = null; $('pair').hidden = true; $('pair-qr').innerHTML = '';
+  if (!keep && peer === pr.peer) { try { peer.pc.close(); } catch(e) {} peer = null; }
+  if (pr.resume) startTracking();
+}
+function paired() {
+  stopPairing(true);
+  document.body.classList.add('paired');
+  $('p-pair').textContent = 'Paired ✓ (tap to unpair)'; $('p-pair').setAttribute('aria-pressed', 'true');
+}
+function lost() {
+  peer = null; remote = null; document.body.classList.remove('paired');
+  $('p-pair').textContent = 'Connection lost: pair again'; $('p-pair').setAttribute('aria-pressed', 'false');
+}
+function unpair() {
+  stopPairing();
+  if (peer) { try { peer.pc.close(); } catch(e) {} }
+  peer = null; remote = null; document.body.classList.remove('paired');
+  $('p-pair').textContent = 'Pair the phones'; $('p-pair').setAttribute('aria-pressed', 'false');
+}
+$('p-pair').addEventListener('click', startPairing);
+$('pair-x').addEventListener('click', () => stopPairing());
+// for tests: the code on show, and reading a code as if the camera had seen it
+window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () => !!(peer && peer.ch.readyState === 'open'), remote: () => remote && remote.eye.toArray(), send: a => sendEye(V(...a)), eye: () => shown.toArray()};
 
 const qrs = {};
+const ROLES = () => table() ? ['floor','back'] : ['left','right'];
 function phoneLink(role) {
-  const q = S.size === 'phone' ? S : {...S, dist:30, up:0, side:0, bezel:4};
-  return `${BASE}#phone-${role}-${q.mode === 'inside' ? 'in' : 'out'}-${q.angle}-${q.dist}-${enc(q.up)}-${enc(q.side)}-${q.bezel}`;
+  const q = S.size === 'phone' ? S : {...S, dist:30, up:table() ? 15 : 0, side:0, bezel:4};
+  role = ROLES()[role === 'left' ? 0 : 1];
+  return `${BASE}#phone-${role}-${q.mode === 'inside' ? 'in' : q.mode === 'table' ? 'tab' : 'out'}-${q.angle}-${q.dist}-${enc(q.up)}-${enc(q.side)}-${q.bezel}`;
 }
 function updLinks() {
   if (phone) return;
+  $('nm-l').textContent = table() ? 'Lying phone' : 'Left phone'; $('nm-r').textContent = table() ? 'Standing phone' : 'Right phone';
+  $('me-l').textContent = table() ? 'This phone lies flat' : 'This phone is the left one';
+  $('me-r').textContent = table() ? 'This phone stands' : 'This phone is the right one';
   for (const [r,k] of [['left','l'],['right','r']]) {
     const u = phoneLink(r);
     $('ln-'+k).textContent = u;
@@ -806,10 +1076,10 @@ function frame(now) {
   }
   renderer.setScissorTest(false);
   if (mon) {
-    const i = mon === 'left' ? 0 : 1;
+    const i = mi();
     if (trk) trackStep(now);
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
-    if (offAxis(cams[i], G.scr[i], trk ? trk.eye : G.eye)) renderer.render(city, cams[i]);
+    if (offAxis(cams[i], G.scr[i], phoneEye(now))) renderer.render(city, cams[i]);
     else { renderer.setClearColor(0x000000); renderer.clear(); }
     return;
   }

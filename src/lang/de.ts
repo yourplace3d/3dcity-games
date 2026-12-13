@@ -413,6 +413,7 @@ export const de: Texts = {
   hintSubway: 'U-Bahn nehmen',
   hintWrecked: 'Totalschaden',
   caught: 'Erwischt!',
+  afterFine: (load, car) => `${load ? 'Deine Ladung ist weg, und du stehst' : 'Du stehst'} zu Fuß ein paar Straßen weiter.${car ? ' Nimm das Auto neben dir.' : ''}`,
   wrecked: 'Totalschaden!',
   splash: 'Platsch!',
   delivered: 'Geliefert',

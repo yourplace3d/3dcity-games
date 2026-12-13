@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Group } from 'three';
-import { Game, rammedPolice } from '../src/game/game';
+import { Game, rammedPolice, type Job } from '../src/game/game';
 import type { Car } from '../src/game/cars';
 import { RoadNet } from '../src/game/roads';
 import { Solids } from '../src/game/solids';
@@ -134,5 +134,38 @@ describe('a crash with a patrol car, the whole game stepped', () => {
     run(g, 12, { ...idle, throttle: 1 });
     expect(said).toContain(T.rammedPolice);
     expect(g.hud().heat).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('caught by the police', () => {
+  /** stopped in a chase with a patrol car right behind, $1,000 in the pocket; `load`: a package on board */
+  async function caught(load: boolean): Promise<{ g: Game; said: string[]; flashed: string[] }> {
+    const { g, said } = await driving(0, -1.5, 0);
+    const flashed: string[] = [];
+    g.onFlash = (t) => flashed.push(t);
+    g.cash = 1000;
+    if (load) g.job = { to: { at: { lon: 300, lat: 0 }, mesh: new Group(), colour: '#ffd400' }, metres: 300, left: 60, pay: 100, kind: 'plain', hp0: 100 } as Job;
+    const cop = inside(g).addCar('police', -7, -1.5, 0);
+    cop.driver = 'cop';
+    // a moment before the patrol car has stood by long enough: the game's own rule then takes it from there
+    Object.assign(inside(g), { heat: 1, caughtT: 1.25 });
+    run(g, 0.2);
+    return { g, said, flashed };
+  }
+
+  it('the fine in the middle, and under it that the load is gone and where the player is now', async () => {
+    const { g, said, flashed } = await caught(true);
+    expect(flashed).toEqual(['Caught!  −$250']);
+    expect(g.job).toBeNull();
+    expect(g.car).toBeNull();
+    expect(said).toContain('Your load is gone, and you are on foot a few streets away. Take the car beside you.');
+    // and a car does stand there
+    expect(g.cars.some((c) => c.driver === 'none' && !c.gone && Math.hypot(c.x - g.me.x, c.y - g.me.y) < 8)).toBe(true);
+  });
+
+  it('with nothing on board it does not speak of a load', async () => {
+    const { said, flashed } = await caught(false);
+    expect(flashed).toEqual(['Caught!  −$250']);
+    expect(said).toContain('You are on foot a few streets away. Take the car beside you.');
   });
 });

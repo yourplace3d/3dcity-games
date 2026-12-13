@@ -431,6 +431,7 @@ export const pt: Texts = {
   hintSubway: 'pegar o metrô',
   hintWrecked: 'perda total',
   caught: 'Te pegaram!',
+  afterFine: (load, car) => `${load ? 'Sua carga já era, e você está' : 'Você está'} a pé a algumas ruas dali.${car ? ' Pegue o carro do seu lado.' : ''}`,
   wrecked: 'Perda total!',
   splash: 'Tchibum!',
   delivered: 'Entregue',

@@ -403,6 +403,9 @@ export const en = {
   hintSubway: 'take the subway',
   hintWrecked: 'wrecked',
   caught: 'Caught!',
+  /** under a fine's word ("Caught!", "Wrecked!", "Knocked out!"): what else it cost and where one stands now; `load`: something was on board; `car`: a car to take stands beside the player */
+  afterFine: (load: boolean, car: boolean) =>
+    `${load ? 'Your load is gone, and you are' : 'You are'} on foot a few streets away.${car ? ' Take the car beside you.' : ''}`,
   wrecked: 'Wrecked!',
   splash: 'Splash!',
   delivered: 'Delivered',

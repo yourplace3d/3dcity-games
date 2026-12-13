@@ -475,7 +475,8 @@ export class Game {
   private fullRatio = 1;
   private ratio = 1;
   private readonly pace = { t: 0, n: 0, hold: 0, calm: 0, wait: 9, sinceRaise: 1e9, before: 0, useless: 0 };
-  onToast: (text: string, kind?: 'good' | 'bad' | 'info') => void = () => undefined;
+  /** a line over the game; `ms`: how long it stays, for one that takes longer to read */
+  onToast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void = () => undefined;
   onFlash: (text: string) => void = () => undefined;
   onRide: (text: string) => void = () => undefined;
   onSquare: (state: 'loading' | 'ready') => void = () => undefined;
@@ -2247,6 +2248,7 @@ export class Game {
     this.onSound('fine');
     // a party's food on board is lost with it: the party says so, and offers to fetch it again
     const food = !!this.job?.party;
+    const load = !!this.job && !food;
     if (this.job) this.endJob(false, 'caught');
     if (food) {
       this.party = null;
@@ -2262,6 +2264,9 @@ export class Game {
       this.addCar('sedan', cx, cy, Math.atan2(hy, hx)).driver = 'none';
       [this.me.x, this.me.y] = this.standBeside(p);
     }
+    // what else it cost, and where one is now: the word in the middle says the fine alone, and a load silently
+    // gone and a strange street were left for the player to work out
+    this.onToast(T.afterFine(load, !!p), 'info', 6000);
     this.onSave();
   }
 

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="8">
+<meta name="corner-version" content="9">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -127,10 +127,13 @@ body.pad #mon,body.pad #trk{display:none!important}
 #gp-zoom .btn{min-height:32px;min-width:38px;padding:0;font-size:18px;background:rgba(8,20,17,.55)}
 #gp-stick{position:absolute;left:12px;top:50%;margin-top:calc(var(--s)/-2);width:var(--s);height:var(--s);border-radius:50%;background:rgba(8,20,17,.28);border:2px solid rgba(255,255,255,.45)}
 #gp-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(230,245,200,.85);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
-#gp-right{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:10px;justify-items:center}
+#gp-right{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:auto auto;gap:10px;justify-items:center;align-items:end}
 #gp-boost{width:calc(var(--s)*.6);height:calc(var(--s)*.6);border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,111,89,.7);color:#fff;font:700 15px Inter,sans-serif}
 #gp-boost.on{background:rgba(255,111,89,.95);transform:scale(.95)}
-#gp-start{min-height:36px;padding:0 14px;font-size:14px;background:rgba(230,245,200,.85);color:var(--g)}
+#gp-hand{width:calc(var(--s)*.5);height:calc(var(--s)*.5);border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,212,0,.7);color:#1c1f24;font:700 13px/1.1 Inter,sans-serif;padding:0}
+#gp-hand.on{background:rgba(255,212,0,.97);transform:scale(.95)}#gp-hand[hidden]{display:none}
+#gp-start{grid-column:1/-1;min-height:36px;padding:0 14px;font-size:14px;background:rgba(230,245,200,.85);color:var(--g)}
+#gp-boost{grid-column:2}
 #gp-msg{position:absolute;left:0;right:0;bottom:8px;text-align:center;margin:0;pointer-events:none}
 #gp-msg span{background:rgba(8,20,17,.65);padding:4px 12px;border-radius:10px;font:600 13px Inter,sans-serif}
 #gp-msg span:empty{display:none}
@@ -166,7 +169,7 @@ body.pad #mon,body.pad #trk{display:none!important}
      <button type="button" class="btn" id="gp-x">Exit</button>
      <div id="gp-zoom" hidden><button type="button" class="btn" id="gp-zo" aria-label="See more of the town">&minus;</button><button type="button" class="btn" id="gp-zi" aria-label="See the town closer">+</button></div>
      <div id="gp-stick" aria-label="Steering: push the way the car should go"><div id="gp-knob"></div></div>
-     <div id="gp-right"><button type="button" class="btn" id="gp-start">Start</button><button type="button" id="gp-boost">Boost</button></div>
+     <div id="gp-right"><button type="button" class="btn" id="gp-start">Start</button><button type="button" id="gp-hand" hidden>Hand<br>brake</button><button type="button" id="gp-boost">Boost</button></div>
      <p id="gp-msg"><span id="gp-msgt"></span></p>
     </div></div>
     <div id="ghud" hidden><div class="uly" id="gh-ly"><div id="gh-top"><span id="gh-score">★ 0</span></div><div id="gh-msg"><span id="gh-text"></span></div></div></div>
@@ -1170,10 +1173,11 @@ function toYou(dx, dy) {
 function setPad(on, quiet, tda) {
   if (on && !(peer && peer.ch.readyState === 'open')) return;
   if (on === !!pad) return;
-  pad = on ? {x: 0, y: 0, boost: false, id: null} : null;
+  pad = on ? {x: 0, y: 0, boost: false, hand: false, id: null} : null;
   document.body.classList.toggle('pad', !!pad);
   $('gpad').hidden = !pad;
   boostBtn.textContent = tda ? 'Brake' : 'Boost';
+  handBtn.hidden = !(pad && tda); handBtn.classList.remove('on');        // the handbrake is 3DA's: the page's own game has none
   if (pad && tda) { setText('gp-sub', ''); sendSure({g: 'on', w: '3da'}, () => !!pad); start3da(false); layoutPad(); }
   else if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, () => !!pad); startGame(false); layoutPad(); }
   else {
@@ -1206,6 +1210,11 @@ const boostBtn = $('gp-boost');
 const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); };
 boostBtn.addEventListener('pointerdown', boost(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEventListener(ev, boost(false));
+// 3DA's handbrake, held: the back wheels lock and the car swings round the way the stick points (Space on a keyboard)
+const handBtn = $('gp-hand');
+const hand = on => e => { if (!pad) return; e.preventDefault(); pad.hand = on; handBtn.classList.toggle('on', on); };
+handBtn.addEventListener('pointerdown', hand(true));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) handBtn.addEventListener(ev, hand(false));
 $('gp-start').addEventListener('click', () => { if (!game || game.mirror) return; if (game.kind === '3da') { if (game.eng) game.eng.action(); } else newRound(); });
 $('gp-x').addEventListener('click', () => setPad(false));
 $('gpad').addEventListener('contextmenu', e => e.preventDefault());
@@ -1219,7 +1228,8 @@ function padStep(now) {
   if (g.kind === '3da') {
     setText('gp-hud', g.top); setText('gp-start', g.button); setText('gp-msgt', g.text);
     $('gp-start').style.visibility = g.button ? '' : 'hidden';
-    boostBtn.style.visibility = g.onFoot ? 'hidden' : '';        // on foot there is nothing to brake
+    boostBtn.style.visibility = handBtn.style.visibility = g.onFoot ? 'hidden' : '';        // on foot there is nothing to brake
+    if (g.onFoot && pad && pad.hand) { pad.hand = false; handBtn.classList.remove('on'); }
     if (peer) setText('gp-sub', now - g.heard < 3000 ? '' : 'Waiting for the other phone…');
     return;
   }
@@ -1271,7 +1281,7 @@ function stopGame() {
   clearInterval(game.pinger);
   const tda = game.kind === '3da';
   game = null; document.body.classList.remove('game'); $('ghud').hidden = true; $('c3').hidden = true;
-  $('gp-start').style.visibility = ''; boostBtn.style.visibility = ''; $('gp-zoom').hidden = true;
+  $('gp-start').style.visibility = ''; boostBtn.style.visibility = handBtn.style.visibility = ''; $('gp-zoom').hidden = true;
   if (tda) return;             // 3DA drew on a canvas of its own: the page's town is as it was
   layout(); buildCity(); remeasure();
 }
@@ -1586,7 +1596,7 @@ function step3da(now) {
     setText('gh-score', live ? h.top : ''); setText('gh-text', text);
   } else if (e && g.state === 'ready') {
     e.frame = frame3da(now);
-    e.play(dt, {x: pad ? pad.x : 0, y: pad ? pad.y : 0, brake: !!(pad && pad.boost)}, real);
+    e.play(dt, {x: pad ? pad.x : 0, y: pad ? pad.y : 0, brake: !!(pad && pad.boost), hand: !!(pad && pad.hand)}, real);
     g.drawn = true;
     if (now - g.snapAt > 30) { g.snapAt = now; send({q: e.snapshot(Math.round(performance.timeOrigin + now)), a: g.area}); }
     const h = e.hud(); g.top = h.top; g.text = now < g.saidUntil ? g.said : h.text;
@@ -1608,7 +1618,7 @@ window.__3da = {zoom: zoom3, state: () => game && game.kind === '3da' && {mirror
 
 addEventListener('resize', () => setTimeout(layoutPad, 100));
 // for tests
-window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost}, stick: (x, y, b) => { if (pad) { pad.x = x; pad.y = y; pad.boost = !!b; } },
+window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost, hand: pad.hand}, stick: (x, y, b, h) => { if (pad) { pad.x = x; pad.y = y; pad.boost = !!b; pad.hand = !!h; } },
   state: () => game && {mirror: game.mirror, state: game.state, score: game.score, left: game.left, car: {...game.car}, view: {...game.view}, at: game.at, stars: game.stars.map(s => [s.x, s.z]), off: game.off, pings: game.pings.length, hud: game.hud},
   msg: m => gameMsg(m), free, cost: (n = 200) => { const t = performance.now(); for (let i = 0; i < n; i++) place(game.at, t); return (performance.now() - t)/n; }};
 

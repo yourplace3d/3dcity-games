@@ -38,12 +38,30 @@ console.log(`views apart: ${(sum/n).toFixed(2)} m of town on average, ${worst.to
 console.log('lying phone', await A.evaluate(() => window.__3da.state()), await where(A));
 console.log('standing phone', await B.evaluate(() => window.__3da.state()), await where(B));
 await shot('end');
+// the handbrake: up to speed with the stick, then the stick across and the handbrake's own button held
+await A.evaluate(() => { window.__3da.eng().game.auto = false; });
+{
+  const car = () => A.evaluate(() => { const c = window.__3da.eng().game.car; return c && { th: c.th, speed: c.speed, hand: c.controls.handbrake }; });
+  const dir = await A.evaluate(() => { const c = window.__3da.eng().game.car; return c ? [Math.cos(c.th), Math.sin(c.th)] : [0, 1]; });
+  await A.evaluate(d => window.__game.stick(d[0], d[1], false), dir);          // straight on, the way the car points
+  try { await A.waitForFunction(() => { const c = window.__3da.eng().game.car; return c && c.speed > 8; }, null, { timeout: 25000, polling: 100 }); } catch (e) {}
+  const before = await car();
+  await A.evaluate(d => { window.__game.stick(-d[1], d[0]); document.getElementById('gp-hand').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }, dir);
+  await A.waitForTimeout(1200);
+  const held = await car(), padHeld = await A.evaluate(() => window.__game.pad().hand);
+  await shot('handbrake');
+  await A.evaluate(() => document.getElementById('gp-hand').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  await A.waitForTimeout(400);
+  const after = await car();
+  const turn = a => Math.round(Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))*180/Math.PI);
+  console.log(`the handbrake: at ${before && before.speed.toFixed(1)} m/s; held, the pad says ${padHeld} and the car ${held && held.hand}, turned ${before && held ? turn(held.th - before.th) : '?'}° in 1.2 s, ${held && held.speed.toFixed(1)} m/s; let go, the car says ${after && after.hand}; the button is ${await A.evaluate(() => { const b = document.getElementById('gp-hand'); return b.hidden ? 'hidden' : b.style.visibility || 'shown'; })}`);
+}
 // the stick and the buttons: out of the car, a few steps, back in
-await A.evaluate(() => { window.__3da.eng().game.auto = false; window.__game.stick(0, 0, true); });
+await A.evaluate(() => { window.__game.stick(0, 0, true); });
 await A.waitForFunction(() => { const c = window.__3da.eng().game.car; return !c || c.speed < 3; }, null, { timeout: 60000, polling: 200 });
 await A.evaluate(() => { window.__game.stick(0, 0, false); document.getElementById('gp-start').click(); });
 await A.waitForTimeout(1500);
-console.log('after the button:', await A.evaluate(() => { const g = window.__3da.eng().game; return (g.car ? 'in a car' : 'on foot') + ', button says "' + window.__3da.state().button + '", the brake is ' + (document.getElementById('gp-boost').style.visibility || 'shown'); }));
+console.log('after the button:', await A.evaluate(() => { const g = window.__3da.eng().game; return (g.car ? 'in a car' : 'on foot') + ', button says "' + window.__3da.state().button + '", the brake is ' + (document.getElementById('gp-boost').style.visibility || 'shown') + ', the handbrake ' + (document.getElementById('gp-hand').style.visibility || 'shown'); }));
 await shot('on-foot');
 await A.evaluate(() => document.getElementById('gp-start').click());
 await A.waitForTimeout(800);

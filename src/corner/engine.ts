@@ -51,6 +51,8 @@ export interface Pad {
   x: number;
   y: number;
   brake: boolean;
+  /** the handbrake, held: the back wheels lock and the car swings round the way the stick points */
+  hand?: boolean;
 }
 
 const basis = new Matrix4();
@@ -208,7 +210,7 @@ export class Corner3da implements CornerDraw {
     this.rate = real > 0 ? Math.min(1, Math.min(dt, GAME_STEP) / real) : 1;
     const m = Math.hypot(pad.x, pad.y);
     this.game.tune(dt);
-    this.game.update(dt, { moveX: pad.x, moveY: pad.y, stick: m > 0.12, throttle: 0, steer: 0, brake: pad.brake, handbrake: false });
+    this.game.update(dt, { moveX: pad.x, moveY: pad.y, stick: m > 0.12, throttle: 0, steer: 0, brake: pad.brake, handbrake: !!pad.hand });
   }
 
   /** The button: get out, get in, take a car. */

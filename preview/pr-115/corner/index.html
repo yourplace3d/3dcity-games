@@ -95,6 +95,8 @@ body.mon #mon{display:flex}
 #mon.hide{opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){#mon{transition:none}}
 .seg label.wide{grid-column:1/-1}
+.rot-only{display:none!important}body.rotq .rot-only{display:inline-flex!important}
+body.home .fs-only{display:none!important}
 body.paired #trk{display:flex}
 #p-pair[aria-pressed=true]{background:var(--lime);color:var(--g)}
 #pair{position:absolute;inset:0;z-index:6;background:#fff;color:#10201c;display:flex;align-items:center;justify-content:center;gap:14px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));text-align:center;flex-direction:column}
@@ -136,6 +138,8 @@ body.paired #trk{display:flex}
      <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
      <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
      <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
+     <button type="button" class="btn ph rot-only" id="p-rot">Picture upside down? Turn</button>
+     <button type="button" class="btn ph fs-only" id="p-fs">Full screen</button>
      <button type="button" class="btn ph" id="p-wake">Keep screen on</button><button type="button" class="btn" id="m-full">Full screen</button><button type="button" class="btn ghost" id="m-back">Back to setup</button></div>
    </div>
    <form class="panel" id="f">
@@ -208,10 +212,11 @@ body.paired #trk{display:flex}
   <h2>Two iPhones work too, even different models</h2>
   <ol class="steps">
    <li>Pick <b>Two iPhones</b> under Screens above, then set the corner, the angle and your eyes. About 30 cm away is good.</li>
-   <li>Scan the left code with the left phone and the right code with the right phone. Both must be signed in to the Claude account that owns this page, or the page must be shared with them.</li>
+   <li>Scan the left code with the left phone and the right code with the right phone (Table: the lying and the standing one). The codes open this page at its own address, where the camera works.</li>
    <li>Stand the phones upright on a table, inner edges touching, at the angle you set. Two books or a stand help. Take thick cases off.</li>
    <li>Tap a screen for its controls. Turn on the grid and nudge <b>Height</b> until the red lines meet across the seam, then <b>Seam gap</b> until the streets join. Grid off, close one eye, look.</li>
-   <li><b>Full screen:</b> opened from mindmacher.com/corner, tap Share, then <b>Add to Home Screen</b>, and start it from the new icon: no browser bars at all.</li>
+   <li><b>Full screen:</b> on each phone, opened from its code, tap Share, then <b>Add to Home Screen</b>, and start it from the new icon: no browser bars at all. Pair them again after.</li>
+   <li><b>Screens that stay put:</b> turn on the rotation lock (Control Centre) so a phone laid flat or tilted never turns the picture. Table works either way: with the lock on, lay both phones sideways with their cameras on the left; if a picture is upside down, tap <b>Turn</b> on that phone.</li>
    <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
    <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
    <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
@@ -279,8 +284,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
 const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
 const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
-const BASE = onClaude ? ART : location.href.split('#')[0];
-const SITE = 'https://mindmacher.com/corner/';
+const SITE = 'https://yourplace3d.github.io/3dcity-games/preview/pr-115/corner/';
+const BASE = onClaude ? SITE : location.href.split('#')[0];
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = load();
@@ -324,6 +329,7 @@ function layout() {
     q.vn = V().crossVectors(q.vr, q.vu).normalize();
     q.mid = q.pa.clone().add(q.pb).multiplyScalar(.5).setY(o.yb + o.H/2);
     q.cam = q.mid.clone().setY(q.camY);
+    q.ex = q.vr; q.ey = q.vu;                // the glass's own right and up (the same here)
     q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
   }
   const k = S.mode === 'inside' ? 1.5 : 1;
@@ -339,17 +345,26 @@ function layoutTable(ph, m) {
   const lean = (S.angle - 90)*Math.PI/180;
   const up = V(0, Math.cos(lean), -Math.sin(lean));
   const yF = o.yF ?? sz.yF;
-  const fl = {pa:V(-o.W/2, yF, o.b + o.H), pb:V(o.W/2, yF, o.b + o.H), pc:V(-o.W/2, yF, o.b), vu:V(0,0,-1)};
-  const base = up.clone().multiplyScalar(o.yb);
-  const bk = {pa:base.clone().setX(-o.W/2), pb:base.clone().setX(o.W/2), vu:up};
-  bk.pc = bk.pa.clone().addScaledVector(up, o.H);
-  const scr = [fl, bk];
+  // the glass, its long side along the seam (Lp) and its short side across (Sp)
+  const tall = !!(own && own.portrait);
+  const Lp = tall ? o.H : o.W, Sp = tall ? o.W : o.H;
+  const ex = V(1,0,0);
+  const scr = [{ey:V(0,0,-1), c:V(0, yF, o.b + Sp/2)}, {ey:up, c:up.clone().multiplyScalar(o.yb + Sp/2)}];
   for (const q of scr) {
-    q.W = o.W; q.H = o.H;
-    q.vr = V(1,0,0);
+    q.ex = ex;
+    // The page's own right and up on the glass. Turned sideways the page lies along the seam. With the
+    // rotation lock on, the page stays upright on a phone lying sideways: its up points to the phone's
+    // top, to the left (rot 1) or to the right (rot -1).
+    const rot = o.rot || 1, w = tall ? Sp : Lp, h = tall ? Lp : Sp;
+    q.vr = tall ? q.ey.clone().multiplyScalar(rot) : ex.clone();
+    q.vu = tall ? ex.clone().multiplyScalar(-rot) : q.ey.clone();
+    q.pa = q.c.clone().addScaledVector(q.vr, -w/2).addScaledVector(q.vu, -h/2);
+    q.pb = q.pa.clone().addScaledVector(q.vr, w);
+    q.pc = q.pa.clone().addScaledVector(q.vu, h);
+    q.W = w; q.H = h;
     q.vn = V().crossVectors(q.vr, q.vu).normalize();
-    q.mid = q.pb.clone().add(q.pc).multiplyScalar(.5);
-    // front camera: the middle of a short side (which one depends on how the phone was turned)
+    q.mid = q.c.clone();
+    // front camera, in the page's own right and up
     q.cam = q.mid.clone().addScaledVector(q.vr, o.camU ?? 0).addScaledVector(q.vu, o.camV ?? 0);
     q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
   }
@@ -682,14 +697,19 @@ function phoneOwn() {
   const camY = glassBottom + sh/ppm/1000 + (id === 'se' || id === 'plus' ? .009 : -.006);
   const o = {W: r.width/ppm/1000, H: r.height/ppm/1000, yb, b: (S.bezel + PC.gap)/1000, camY, portrait};
   if (table()) {
-    // sideways: the camera sits in the middle of the left or the right end of the glass
-    const long = Math.max(screen.width, screen.height)/ppm/1000, short = Math.min(screen.width, screen.height)/ppm/1000;
-    const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
-    const side = ang === 90 ? -1 : 1;                      // turned with its top to the left: camera on the left
-    const inset = id === 'se' || id === 'plus' ? -.009 : .006;
-    Object.assign(o, {camU: side*(long/2 - inset), camV: (short - o.H)/2,
-      // the lying phone's Height moves its glass up (a case, a stand); the standing one's its picture
-      yF: PHONE_FLAT.yF + (mon === 'floor' ? PC.up/1000 : 0), yb: PHONE_FLAT.yb + (mon === 'back' ? PC.up/1000 : 0)});
+    // the lying phone's Height moves its glass up (a case, a stand); the standing one's its picture
+    Object.assign(o, {yF: PHONE_FLAT.yF + (mon === 'floor' ? PC.up/1000 : 0), yb: PHONE_FLAT.yb + (mon === 'back' ? PC.up/1000 : 0)});
+    if (portrait) {
+      // rotation lock on: the page stays upright, the camera at its top
+      Object.assign(o, {rot: PC.rot || 1, camU: 0, camV: camY - ((fullGlass ? 4 : 12)/1000 + o.H/2)});
+    } else {
+      // turned sideways: the camera sits in the middle of the left or the right end of the glass
+      const long = Math.max(screen.width, screen.height)/ppm/1000, short = Math.min(screen.width, screen.height)/ppm/1000;
+      const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
+      const side = ang === 90 ? -1 : 1;                    // turned with its top to the left: camera on the left
+      const inset = id === 'se' || id === 'plus' ? -.009 : .006;
+      Object.assign(o, {camU: side*(long/2 - inset), camV: (short - o.H)/2});
+    }
   }
   return o;
 }
@@ -701,9 +721,17 @@ function phoneUi(full) {
     $('p-model').value = PC.model || g;
   }
   $('p-up').textContent = mm(PC.up); $('p-gap').textContent = mm(PC.gap);
+  // a phone lying sideways with the rotation lock on can show the picture upside down: offer a turn
+  document.body.classList.toggle('rotq', !!(table() && own && own.portrait));
+  document.body.classList.toggle('home', standalone);
   if (own) $('p-size').textContent = `${(own.W*100).toFixed(1)} × ${(own.H*100).toFixed(1)} cm`;
 }
 function remeasure() { own = phoneOwn(); layout(); phoneUi(false); }
+$('p-rot').addEventListener('click', () => { PC.rot = -(PC.rot || 1); savePC(); remeasure(); });
+$('p-fs').addEventListener('click', () => {
+  $('p-fs').textContent = 'Share › Add to Home Screen, then start Corner 3D from its icon';
+  setTimeout(() => $('p-fs').textContent = 'Full screen', 8000);
+});
 const nudge = (k, d) => { PC[k] += d; savePC(); remeasure(); };
 $('p-dn').addEventListener('click', () => nudge('up', -1));
 $('p-ub').addEventListener('click', () => nudge('up', 1));
@@ -720,7 +748,7 @@ let trk = null;
 const IRIS = .0117;                 // an adult iris is about 11.7 mm across
 const HFOV = 74*Math.PI/180;        // front camera, across the long side of its picture
 function camMsg(e) {
-  if (onClaude) return 'Camera blocked here: open mindmacher.com/corner';
+  if (onClaude) return 'Camera blocked on claude.ai: open the phone links';
   if (e && e.name === 'NotAllowedError') return 'Camera not allowed: Settings › Safari › Camera';
   return 'Eye tracking could not start';
 }
@@ -730,7 +758,7 @@ async function startTracking() {
   b.textContent = 'Starting camera…';
   let stream;
   try {
-    if (!own || own.portrait === table()) throw Object.assign(new Error('turn'), {name:'Turn'});
+    if (!own || (!table() && !own.portrait)) throw Object.assign(new Error('turn'), {name:'Turn'});
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false});
     const video = document.createElement('video');
     video.id = 'camv'; video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
@@ -767,7 +795,7 @@ function eyeFrom(raw, fs) {
   const f = Math.max(raw.w, raw.h)/2/Math.tan(HFOV/2)*fs;
   const z = f*IRIS/raw.d;                                   // metres from the camera
   const xc = raw.du/f*z, yc = raw.dv/f*z;
-  return q.cam.clone().addScaledVector(q.vr, PC.flip ? xc : -xc).addScaledVector(q.vu, -yc).addScaledVector(q.vn, z);
+  return q.cam.clone().addScaledVector(q.ex, PC.flip ? xc : -xc).addScaledVector(q.ey, -yc).addScaledVector(q.vn, z);
 }
 // The picture may come turned (a phone lying sideways): turn offsets by quarter turns until the face
 // stands upright in it, forehead above chin, which is the way the screen's up points.
@@ -912,6 +940,7 @@ function showCode(code) {
 async function startPairing() {
   if (pairing) return stopPairing();
   if (peer) { unpair(); return; }
+  if (onClaude) { $('p-pair').textContent = camMsg(); return; }
   if (!window.RTCPeerConnection || !window.jsQR) { $('p-pair').textContent = 'This browser cannot pair'; return; }
   const resume = !!trk; stopTracking();
   const offer = mi() === 0;

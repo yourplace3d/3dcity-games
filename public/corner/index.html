@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
+<meta name="corner-version" content="5">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -163,7 +164,7 @@ body.pad #mon,body.pad #trk{display:none!important}
      <p id="gp-msg"><span id="gp-msgt"></span></p>
     </div></div>
     <div id="ghud" hidden><div class="uly" id="gh-ly"><div id="gh-top"><span id="gh-score">★ 0</span></div><div id="gh-msg"><span id="gh-text"></span></div></div></div>
-    <div id="mon"><span id="mon-t">Left screen</span><span class="ph" id="p-ver" style="font-size:12px;color:#a7b7b1">Version 4: gamepad at the sides</span>
+    <div id="mon"><span id="mon-t">Left screen</span><span class="ph" id="p-ver" style="font-size:12px;color:#a7b7b1"></span>
      <span class="ph"><select id="p-model" aria-label="Phone model"></select></span>
      <span class="ph" id="p-size"></span>
      <span class="ph nud">Height <button type="button" id="p-dn" aria-label="Lower">&#9660;</button><output id="p-up"></output><button type="button" id="p-ub" aria-label="Higher">&#9650;</button></span>
@@ -1438,9 +1439,39 @@ function frame(now) {
 }
 
 if (standalone && !location.hash) { try { const last = localStorage.getItem('corner3d-last'); if (last) history.replaceState(null, '', '#' + last); } catch(e) {} }
+/* ---------- new versions ---------- */
+// A Home Screen icon keeps opening the address it was made from, and the phone (and the host's cache, per
+// address) can hold on to an old copy of the page. So the page asks for itself afresh, under an address
+// nothing can have kept, and if that copy is newer it moves to "?v=<number>", which the phone has never
+// loaded. The number is the corner-version meta tag at the top: raise it with every change to the page.
+const VERSION = +(document.querySelector('meta[name="corner-version"]')?.content || 0);
+let newer = 0, lastCheck = 0;
+$('p-ver').textContent = 'Version ' + VERSION;
+const update = () => location.replace(location.pathname + '?v=' + newer + location.hash);
+async function checkVersion() {
+  if (onClaude || !/^https?:$/.test(location.protocol) || Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(location.pathname + '?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const m = (await r.text()).match(/<meta name="corner-version" content="(\d+)">/);
+    if (!m || +m[1] <= VERSION) return;
+    newer = +m[1];
+    // already at the newer one's address and still old: leave it, rather than go round and round
+    if (new URLSearchParams(location.search).get('v') === String(newer)) return;
+    // paired, pairing or playing: a reload would drop the other phone, so only offer it
+    if (peer || pairing || pad || game) { $('p-ver').textContent = `Version ${VERSION} · tap for version ${newer}`; $('p-ver').style.color = '#e6f5c8'; return; }
+    update();
+  } catch(e) {}
+}
+$('p-ver').addEventListener('click', () => { if (newer > VERSION) update(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+window.__version = {own: VERSION, newer: () => newer, check: () => { lastCheck = 0; return checkVersion(); }};
+
 syncForm(); rebuild(); O = overview(); route(); updLinks();
 if (!mon && !['#setup','#phones'].includes(location.hash)) setTimeout(() => goTo(sweetSph()), still ? 0 : 1600);
 requestAnimationFrame(frame);
+checkVersion();
 }
 </script>
 </body>

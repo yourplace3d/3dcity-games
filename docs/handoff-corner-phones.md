@@ -98,8 +98,8 @@ the screen … the 3d effect is lost": the pad no longer covers the lying phone 
 behind the standing glass. The town stays on both phones as in Table; the pad is a see-through overlay (stick
 at your left, Boost and Start at your right, score at the top, Exit in the corner) and the pad phone keeps its
 own copy of the car and stars (`mirrorGame`, `mirrorStep`), placed from `{s:[x, z, heading, stalled, stars…]}`
-which the other phone sends about 30 times a second. The controls show "Version 4" (a label added so the
-owner can tell which page a Home Screen icon runs; links with `?v=N` load fresh). The Play button always
+which the other phone sends about 30 times a second. The controls show the page's version (so the
+owner can tell which page a Home Screen icon runs). The Play button always
 shows and asks to pair first. **The owner saw version 2 on the phones** (pad covering the screen); the
 overlay version not yet.
 5. From before: two phones over the internet (Supabase Realtime) only if direct pairing is not enough;
@@ -116,3 +116,22 @@ overlay version not yet.
 - The fake camera shows no face, so face finding can't be tested this way. Using a face picture to test needs
   the owner's say-so first (see `HANDOFF-corner.md` in 3da-full).
 - The owner follows on an iPad: send pictures as files, not Markdown images of container paths.
+
+## Versions, and why the phones kept showing an old page (13 December, late)
+
+The owner's Home Screen icons kept showing version 2 after 3 and 4 were published ("Still saying v2"),
+although the publish had succeeded (the `site` branch held the new page; deployment `success`). An icon opens
+the address it was made from, and both the phone and GitHub Pages' cache (per address, query included) may
+keep a page for 10 minutes each. Fixed in the page from **version 5** on:
+
+- The version is one number, `<meta name="corner-version" content="N">` at the top of
+  `public/corner/index.html`. **Raise it with every change to the page.** The controls show it.
+- At start, and whenever the page comes back to the front, it fetches itself as `?t=<now>` (an address
+  nothing can have kept). If that copy's number is higher it goes to `?v=<number>`, keeping the `#phone-…`
+  part. Already at that address and still old: it stays (no loop). Paired, pairing or playing: no reload,
+  the version label offers "tap for version N" instead. Not on claude.ai.
+- Tested with Playwright by serving an old copy for the icon's address (also an icon made from `?v=2`):
+  one move to `?v=5`; no loop; a paired phone keeps its pairing and takes the new version on a tap. Hook
+  `window.__version`.
+- A phone that still holds a page older than 5 has no such check: it needs one fresh load (a `?v=5` link in
+  Safari, or waiting out the caches), after which its icon keeps itself up to date.

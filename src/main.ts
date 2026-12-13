@@ -39,6 +39,7 @@ import { fullNote } from './full';
 import { wireRadio } from './radio';
 import { keepClear, type Box } from './clearOf';
 import { OneByOne } from './oneByOne';
+import { LAST_STEP, tourMove } from './tourSteps';
 import { inFromEdge, nameAtEdge, nameOver, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
@@ -482,13 +483,14 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSkill = skillSaid;
       game.onPop = (text, at) => pop(text, at, 'cash');
       game.turnView = turnView();
-      // let the last delivery's message be read before the result covers it
-      // a run is counted as started when its first package is on board
+      // a run is counted as started when its first package is on board and its clock runs. At Christmas the tree
+      // is on board the moment the player is in the car beside it, and its clock starts as the car first moves
+      // (`Job.wait`): from 8 December 2026 until this was released "started" there meant no more than "got into the car"
       {
         const g = game;
         let counted: unknown = null;
         g.ticks.push(() => {
-          if (BAKED || g.run.over || !g.job || counted === g.run) return;
+          if (BAKED || g.run.over || !g.job || g.job.wait || counted === g.run) return;
           counted = g.run;
           countPlay('start');
         });
@@ -1192,28 +1194,15 @@ function firstLook(): void {
   city.textContent = first ? T.playIn(city.dataset.first!) : city.dataset.first!;
 }
 
-/** The tour's steps: what to say (keys, touch) and what the player must have done to move on. */
-const TOUR: Array<{ keys: string; touch: string; done: (h: Hud) => boolean }> = [
-  {
-    keys: T.tourGetInKeys,
-    touch: T.tourGetInTouch,
-    done: (h) => h.carHp !== null,
-  },
-  {
-    keys: T.tourDriveKeys,
-    touch: T.tourDriveTouch,
-    done: (h) => h.job !== null,
-  },
-  {
-    keys: T.tourDeliverKeys,
-    touch: T.tourDeliverTouch,
-    done: (h) => h.job === null,
-  },
-  {
-    keys: T.tourPolice(RUN_JOBS),
-    touch: T.tourPolice(RUN_JOBS),
-    done: () => false,
-  },
+/**
+ * The tour's steps: what to say (keys, touch). What the player must have done to move on is in `tourSteps.ts`:
+ * got into a car, a package on board, the first delivery made.
+ */
+const TOUR: Array<{ keys: string; touch: string }> = [
+  { keys: T.tourGetInKeys, touch: T.tourGetInTouch },
+  { keys: T.tourDriveKeys, touch: T.tourDriveTouch },
+  { keys: T.tourDeliverKeys, touch: T.tourDeliverTouch },
+  { keys: T.tourPolice(RUN_JOBS), touch: T.tourPolice(RUN_JOBS) },
 ];
 /** which step of the tour is showing; -1: none */
 let step = -1;
@@ -1228,8 +1217,32 @@ const LAST_AFTER = 3.5;
 const LAST_FOR = 14;
 /** seconds with no package anywhere to point at */
 let noTarget = 0;
-/** the tour's steps shown on this page, each counted once (it goes back from 3 to 2 when a package runs out) */
-const toured = new Set<number>();
+/**
+ * What of the tour has been counted on this page, each once: '1' a city loaded, '2' in a car, '3' a package on
+ * board, '4' the first delivery, and 'late', the first package lost to its clock before any delivery (`linkCount.ts`).
+ */
+const toured = new Set<string>();
+function countTour(what: string): void {
+  if (toured.has(what)) return;
+  toured.add(what);
+  if (!BAKED) countPlay('tour', what);
+}
+/**
+ * The step the player is at now, from the one they were at (`tourSteps.ts`), each step passed on the way counted.
+ * At Christmas the tree is on board the moment the player is in the car: both steps are passed at once, and both
+ * are counted (before, only the one whose card showed was: from 8 December 2026 nobody "got into a car").
+ */
+function tourOn(from: number, h: Hud): number {
+  const m = tourMove(from, { inCar: h.carHp !== null, job: h.job !== null, first: h.run?.n === 1 });
+  for (const n of m.reached) countTour(String(n + 1));
+  if (m.late) countTour('late');
+  return m.step;
+}
+/**
+ * The tour was skipped: the step the player was at, counted on from there without cards, up to the first delivery;
+ * -1: nothing to count. Before, nothing was counted after a skip, so how far those players came could not be seen.
+ */
+let afterSkip = -1;
 
 /** The tour's first step is on the screen: the starting car is ringed and the Get in button pulses. */
 function firstStep(on: boolean): void {
@@ -1249,27 +1262,25 @@ function endTour(): void {
 }
 
 function tour(h: Hud, dt: number): void {
-  if (step < 0) return;
-  // a city loaded: counted at the first frame of play, as it always was
-  if (!toured.has(0)) {
-    toured.add(0);
-    if (!BAKED) countPlay('tour', '1');
+  if (step < 0) {
+    if (afterSkip >= 0 && game?.landed) {
+      afterSkip = tourOn(afterSkip, h);
+      if (afterSkip >= LAST_STEP) afterSkip = -1;
+    }
+    return;
   }
+  // a city loaded: counted at the first frame of play, as it always was
+  countTour('1');
   // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
   // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
   if (step === 0 && !game?.landed) {
     $('coach').hidden = true;
     return;
   }
-  while (step < TOUR.length - 1 && TOUR[step].done(h)) {
-    // the package ran out of time: back to fetching one
-    if (step === 2 && h.run?.n === 1) {
-      step = 1;
-      break;
-    }
-    step++;
-  }
-  const last = step === TOUR.length - 1;
+  // on to the step the player is at (a package that ran out of time: back to fetching one), each one counted when
+  // it is reached, as always: the last one with the first delivery, not when its card comes
+  step = tourOn(step, h);
+  const last = step === LAST_STEP;
   // a place with hardly a street to drive on has no deliveries: say so and stop
   noTarget = step === 1 && !h.target && !h.job ? noTarget + dt : 0;
   if (noTarget > 12) {
@@ -1279,11 +1290,6 @@ function tour(h: Hud, dt: number): void {
   if (last) {
     lastFor += dt;
     if (lastFor > LAST_AFTER + LAST_FOR) return endTour();
-  }
-  // counted when the step is reached, as always: the last one with the first delivery, not when its card comes
-  if (!toured.has(step)) {
-    toured.add(step);
-    if (!BAKED) countPlay('tour', String(step + 1));
   }
   if (last && lastFor < LAST_AFTER) {
     firstStep(false);
@@ -1322,7 +1328,7 @@ const SKIP_ASK_MS = 4000;
 /** until when (`performance.now()`) a second tap skips the tour */
 let skipAsked = 0;
 $('coach-skip').addEventListener('click', () => {
-  const skipping = step >= 0 && step < TOUR.length - 1;
+  const skipping = step >= 0 && step < LAST_STEP;
   if (skipping && document.body.classList.contains('touch') && performance.now() >= skipAsked) {
     skipAsked = performance.now() + SKIP_ASK_MS;
     // said at once, whatever the picture's pace; `tour` puts the link back when the time is up
@@ -1333,6 +1339,8 @@ $('coach-skip').addEventListener('click', () => {
   // the last step's button says "Got it": that is the end of the tour, not a skip
   // (with the step it happened at: 'skip1' before getting in, 'skip2' before a package, 'skip3' before the delivery)
   if (skipping && !BAKED) countPlay('tour', `skip${step + 1}`);
+  // what the player goes on to do is still counted (`afterSkip`)
+  afterSkip = skipping ? step : -1;
   endTour();
 });
 // the page left while the first step's card was up: someone who landed and did not get into the car
@@ -1456,6 +1464,8 @@ function showBoard(run: Score | null): void {
   $('result').hidden = false;
   playing = false;
   controls.enabled = false;
+  // the result of a run on the screen, and below what is pressed on it: whether players go for another run
+  if (run && !BAKED) countPlay('result', 'shown');
 }
 
 /** How to find the open jobs: shown as a run's result is left behind, until it is tapped away or a while has passed. */
@@ -1567,6 +1577,8 @@ $('btn-xmas-wish').addEventListener('click', () => {
   openMaker('xmas', () => ($('result').hidden = false), { here, from: lastName() });
 });
 $('btn-newrun').addEventListener('click', () => {
+  // "New run" on the result of a run (the same button is on the scoreboard opened from the start screen or the menu)
+  if (fresh && !BAKED) countPlay('result', 'again');
   openJobs(false);
   rival = null;
   if (!BAKED) history.replaceState(null, '', withoutChallenge() + location.hash);
@@ -1576,7 +1588,11 @@ $('btn-newrun').addEventListener('click', () => {
   setScreen('play');
   toast(runToast(), 'info');
 });
-$('btn-close').addEventListener('click', closeBoard);
+$('btn-close').addEventListener('click', () => {
+  // the way on from the result of a run: on with the story or the open jobs, no new run
+  if (fresh && !BAKED) countPlay('result', 'on');
+  closeBoard();
+});
 $('btn-scores').addEventListener('click', () => showBoard(null));
 
 // ------------------------------------------------------------------ screen

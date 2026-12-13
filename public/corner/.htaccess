@@ -1,0 +1,8 @@
+AddType text/javascript .js .mjs
+AddType application/wasm .wasm
+AddType application/octet-stream .task
+<IfModule mod_headers.c>
+  <FilesMatch "\.(wasm|task)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>

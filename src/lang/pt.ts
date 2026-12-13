@@ -112,6 +112,7 @@ export const pt: Texts = {
   openJobsArrow: 'A seta aponta o mais próximo. Todos estão no mapa: toque no mapinha.',
   gotIt: 'Entendi',
   skipTour: 'Pular o tutorial',
+  skipTourSure: 'Pular? Toque de novo',
   menuLabel: 'Menu: pausa, imóveis, troféus',
   soundLabel: 'Som',
   soundOn: 'Som ligado: desligar',

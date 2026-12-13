@@ -180,8 +180,14 @@ try {
         }
       }
       await page.waitForFunction(() => window.game.landed && !document.getElementById('coach').hidden);
-      if (how === 'skip') await page.locator('#coach-skip').tap();
-      else await page.evaluate(() => { dispatchEvent(new Event('pagehide')); dispatchEvent(new Event('pagehide')); });
+      if (how === 'skip') {
+        // on a touch screen the card lies under the steering thumb: the first tap only asks, the second skips
+        await page.locator('#coach-skip').tap();
+        assert.equal((await page.locator('#coach-skip').textContent()).trim(), 'Skip? Tap again');
+        assert.ok((await look(page)).card, 'one tap: the tour is still on');
+        assert.deepEqual(tours(), ['1']);
+        await page.locator('#coach-skip').tap();
+      } else await page.evaluate(() => { dispatchEvent(new Event('pagehide')); dispatchEvent(new Event('pagehide')); });
       await page.waitForFunction((n) => true, null);
       assert.deepEqual(tours(), ['1', how === 'skip' ? 'skip1' : 'left1']);
       if (how === 'skip') {

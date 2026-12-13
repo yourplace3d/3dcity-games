@@ -74,6 +74,7 @@ export const en = {
   openJobsArrow: 'The arrow points to the nearest. All of them are on the map: tap the little map.',
   gotIt: 'Got it',
   skipTour: 'Skip the tour',
+  skipTourSure: 'Skip? Tap again',
   menuLabel: 'Menu: pause, real estate, trophies',
   soundLabel: 'Sound',
   soundOn: 'Sound is on: turn it off',

@@ -101,6 +101,7 @@ export const de: Texts = {
   openJobsArrow: 'Der Pfeil zeigt zum nächsten. Alle stehen auf der Karte: tipp auf die kleine Karte.',
   gotIt: 'Verstanden',
   skipTour: 'Einführung überspringen',
+  skipTourSure: 'Überspringen? Nochmal tippen',
   menuLabel: 'Menü: Pause, Immobilien, Trophäen',
   soundLabel: 'Ton',
   soundOn: 'Ton ist an: ausschalten',

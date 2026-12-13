@@ -1311,12 +1311,28 @@ function tour(h: Hud, dt: number): void {
   const said = xmasStep ?? TOUR[step];
   const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
   put('coach-text', text);
-  put('coach-skip', last ? T.gotIt : T.skipTour);
+  put('coach-skip', last ? T.gotIt : performance.now() < skipAsked ? T.skipTourSure : T.skipTour);
 }
+/**
+ * On a touch screen the tour's card lies where the thumb that steers comes down, and one touch on "Skip the tour"
+ * ended the tour for good. There a first tap only asks ("Skip? Tap again"), and a second within this time skips.
+ * With a mouse it is one click, as it was.
+ */
+const SKIP_ASK_MS = 4000;
+/** until when (`performance.now()`) a second tap skips the tour */
+let skipAsked = 0;
 $('coach-skip').addEventListener('click', () => {
+  const skipping = step >= 0 && step < TOUR.length - 1;
+  if (skipping && document.body.classList.contains('touch') && performance.now() >= skipAsked) {
+    skipAsked = performance.now() + SKIP_ASK_MS;
+    // said at once, whatever the picture's pace; `tour` puts the link back when the time is up
+    put('coach-skip', T.skipTourSure);
+    return;
+  }
+  skipAsked = 0;
   // the last step's button says "Got it": that is the end of the tour, not a skip
   // (with the step it happened at: 'skip1' before getting in, 'skip2' before a package, 'skip3' before the delivery)
-  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', `skip${step + 1}`);
+  if (skipping && !BAKED) countPlay('tour', `skip${step + 1}`);
   endTour();
 });
 // the page left while the first step's card was up: someone who landed and did not get into the car

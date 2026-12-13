@@ -37,3 +37,19 @@ Preview it folded with `openscad -D angle=100 corner-stand.scad`.
 Not printed yet. Checked in OpenSCAD: two separate parts (base and back plate) that do not touch at
 any click, from flat to 90°, and sliders and jaws that stay clear of their slots over their whole
 travel.
+
+## The fixed bracket (`corner-bracket.scad`)
+
+The simple version: an L that you glue between the two phone cases. Nothing moves. It is fixed at
+**100°**, which leans the standing phone back so its camera points up at your face; set **Angle**
+to 100 on the phones. One leaf goes under the lying case, the other behind the standing case.
+
+- **Marking holes:** a 5 mm hole goes through the middle of each leaf. Put the cases on the phones,
+  stand them in place with the seam closed, hold the bracket on, and mark each case through its
+  hole with a pen. That mark is where the middle of each leaf goes when you glue it.
+- **Size:** each leaf 60 × 60 mm (62 mm on the standing one), 3 mm thick, with a brace behind the
+  corner that sits flat on the table. 60 mm along the seam keeps it clear of the camera bumps.
+- **Printing:** `corner-bracket.stl` comes on its end, so it needs no supports and the layers run
+  around the corner. The holes have a pointed top so they print clean. Roughen the glue faces a
+  little; for TPU or silicone cases use a glue made for them.
+- **Another angle:** `openscad -D angle=95 -o corner-bracket.stl corner-bracket.scad`.

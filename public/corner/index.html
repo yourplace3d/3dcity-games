@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="5">
+<meta name="corner-version" content="6">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -109,7 +109,7 @@ body.paired #trk{display:flex}
 #pair-t{margin:0;font-size:16px;line-height:1.35;color:#10201c}
 #pair-v{width:110px;height:82px;object-fit:cover;border-radius:8px;transform:scaleX(-1);background:#ddd}
 #pair .btn{background:#10201c;color:#fff}
-/* the game: the lying phone as a gamepad, the standing one drives the town */
+/* the game: one phone is the gamepad, the town moves under the car */
 .pair-only{display:none!important}body.paired .pair-only{display:inline-flex!important}
 body.pad #mon,body.pad #trk{display:none!important}
 .uly{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
@@ -259,7 +259,7 @@ body.pad #mon,body.pad #trk{display:none!important}
    <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
    <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
    <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
-   <li><b>Play:</b> with the phones paired in Table, tap the lying phone for its controls, then <b>Play: this phone is the gamepad</b>. The town stays on both phones; a see-through stick appears at the left of the lying one, <b>Boost</b> and <b>Start</b> at its right. Push the stick the way the car should go, as you see it: up drives into the town, across the seam and up into the standing phone. Collect the stars in 60 seconds; bumping into a car costs 2 seconds. <b>Exit</b> takes the controls away.</li>
+   <li><b>Play:</b> with the phones paired in Table, tap the lying phone for its controls, then <b>Play: this phone is the gamepad</b>. The town stays on both phones; a see-through stick appears at the left of the lying one, <b>Boost</b> and <b>Start</b> at its right. Push the stick the way the car should go, as you see it: up drives away from you. The car keeps its place on the lying phone and the town moves under it, on and on; whatever stands in front of the car lies flat, so that it never hides the car, and rises as you come level with it. A small arrow at the car points to the nearest star. Collect the stars in 60 seconds; bumping into a car costs 2 seconds, and there is room to pass one on the other side of the street. <b>Exit</b> takes the controls away.</li>
   </ol>
   <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
  </div>
@@ -459,8 +459,12 @@ function buildCity() {
   const add = (p,g,m,x,y,z,sx,sy,sz) => { const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 
   const d = new THREE.Group();
-  d.position.set(0,y0,zc); d.rotation.y = table() ? 0 : Math.PI/4; d.scale.setScalar(L);
+  // in the game the car keeps one place, the middle of the lying phone, and the town moves under it
+  const follow = gameOn(), spotZ = follow && table() ? b + H/2 : zc;
+  d.position.set(0,y0,spotZ); d.rotation.y = table() || follow ? 0 : Math.PI/4; d.scale.setScalar(L);
   world.add(d); town = d;
+  if (follow) followTown(d, hU, add, box, cyl, mat);
+  else {
   add(d, box, mat('#33413c'), 0,-.054,0, 1.04,.05,1.04);
   add(d, box, mat('#8e9497'), 0,-.004,0, 1,.004,1);
   // lane marks
@@ -513,6 +517,7 @@ function buildCity() {
       g.position.y = .0;
     });
   }
+  }
   // drone: flies around the block and out in front of the corner
   drone = new THREE.Group();
   const body = new THREE.Group(); drone.add(body);
@@ -524,8 +529,7 @@ function buildCity() {
   }
   add(body, ball, mat('#e6f5c8',{emissive:'#e6f5c8',emissiveIntensity:1}), 0,-.06,.22, .04,.04,.04);
   drone.scale.setScalar(Lb*.13);
-  world.add(drone); drone.visible = !gameOn();
-  if (gameOn()) gameMeshes(d, add, box, cyl, mat);
+  world.add(drone); drone.visible = !follow;
   const path = u => V(.42*Lb*Math.sin(u), y0 + H*(.52 + .12*Math.sin(2*u)), zc + .5*Lb*Math.cos(u) + (-zc - .25*Lb)*Math.max(0,Math.cos(u))**2);
   movers.push(t => {
     const u = t*.32, p = path(u), q = path(u+.02);
@@ -569,7 +573,14 @@ function buildCity() {
   const ctr = V(0,y0,zc);
   sun.position.copy(ctr).add(V(-.7*L, 1.6*L, .9*L));
   sun.target.position.copy(ctr);
-  const sc = sun.shadow.camera; sc.left = sc.bottom = -.8*L; sc.right = sc.top = .8*L; sc.near = .01; sc.far = 5*L; sc.updateProjectionMatrix();
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -.8*L; sc.right = sc.top = .8*L; sc.near = .01; sc.far = 5*L;
+  if (follow) {
+    // the light stays with the car's place, and reaches as far back as the town is drawn
+    const c2 = V(0, y0, spotZ - .6*L);
+    sun.position.copy(c2).add(V(-.7*L, 1.6*L, .9*L)); sun.target.position.copy(c2);
+    sc.left = sc.bottom = -1.15*L; sc.right = sc.top = 1.15*L;
+  }
+  sc.updateProjectionMatrix();
 }
 
 /* ---------- the desk (seen from outside) ---------- */
@@ -969,7 +980,7 @@ function newPeer() {
   const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
   const p = {pc, ch};
   ch.onopen = () => { if (peer === p) paired(); };
-  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.p || m.g || m.h || m.s) gameMsg(m); } catch(err) {} };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k) gameMsg(m); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
   return p;
 }
@@ -1108,16 +1119,29 @@ window.__trk = () => trk && {rot: trk.rot, miss: trk.miss};
 window.__angle = () => S.angle;
 window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () => !!(peer && peer.ch.readyState === 'open'), remote: () => remote && remote.eye.toArray(), send: a => sendEye(V(...a)), eye: () => shown.toArray()};
 
-/* ---------- the game: the lying phone is the gamepad, the standing phone drives a car through the town ---------- */
-// Paired phones only. "Play" on one phone makes it the gamepad: a stick (push the way the car should go,
-// as seen from where you sit), Boost and Start. It sends the stick about 30 times a second; the other
-// phone runs the game, with the whole town behind its glass, and sends back the score and the time.
-let pad = null;          // on the gamepad: {x, y, boost, id, lastSent, hud}
-let game = null;         // on the phone that draws: the game's state
+/* ---------- the game: one phone is the gamepad, and the town moves under the car ---------- */
+// Paired phones only. "Play" on one phone makes it the gamepad, and that phone runs the game, so the car
+// answers the stick at once, where the finger is. The car keeps its place on the lying phone and the town
+// moves under it; north stays away from you, as in 3DA. The town has no end: it repeats every NB blocks,
+// further than anyone sees. Whatever stands in front of the car lies flat, so that it never hides the car.
+// The other phone is told where the car and the view are, and at what time, and draws the town for now.
+let pad = null;          // on the gamepad: {x, y, boost, id}
+let game = null;         // on both phones: the game's state; mirror: true on the phone that is told
 const gameOn = () => !!game;
-const ROUND = 60, VMAX = .26, R_CAR = .013, BLOCKS = [-.32, 0, .32], LINES = [-.475, -.16, .16, .475];
+const ROUND = 60, VMAX = .26, R_CAR = .013;
+const CELL = .32, NB = 6, P = CELL*NB;       // a block with its street; the town comes round again after NB blocks
+const HALF = .03, FRONT = .3;                // half a street's width; how far in front of the view the town is drawn
+const AX = .11, AZF = .075, AZB = .05;       // the view runs ahead of the car: sideways, towards you, away from you
+const wrapP = v => v - P*Math.round(v/P);                 // the shortest way round, -P/2 … P/2
+const wrapZ = z => z - P*Math.ceil((z - FRONT)/P);        // from FRONT back into the distance
+const cellOff = v => v - CELL*Math.round(v/CELL);         // from the middle of the nearest street
+// how far a house has risen: flat while its far wall is still in front of the car, up once the car is level with it
+const rise = r => { const t = Math.min(1, Math.max(0, (r + .045)/.057)); return 1 - t*t*(3 - 2*t); };
+const clk = () => performance.timeOrigin + performance.now();
 function send(m) { if (peer && peer.ch.readyState === 'open') { try { peer.ch.send(JSON.stringify(m)); } catch(e) {} } }
-const sendSure = m => { for (const ms of [0, 120, 350, 800]) setTimeout(() => send(m), ms); };
+// the channel may drop a message: say it four times, as long as it still holds
+const sendSure = (m, ok = () => true) => { for (const ms of [0, 120, 350, 800]) setTimeout(() => { if (ok()) send(m); }, ms); };
+function setText(id, s) { const el = $(id); if (el.textContent !== s) el.textContent = s; }
 // the page turned so that it reads upright from where you sit, when the rotation lock keeps it upright on a phone lying sideways
 function uprightLayer(el) {
   const st = $('stage').getBoundingClientRect();
@@ -1133,13 +1157,18 @@ function toYou(dx, dy) {
 }
 
 // ----- the gamepad -----
-function setPad(on) {
+function setPad(on, quiet) {
   if (on && !(peer && peer.ch.readyState === 'open')) return;
-  pad = on ? {x: 0, y: 0, boost: false, id: null, lastSent: 0, hud: null} : null;
+  if (on === !!pad) return;
+  pad = on ? {x: 0, y: 0, boost: false, id: null} : null;
   document.body.classList.toggle('pad', !!pad);
   $('gpad').hidden = !pad;
-  if (pad) { $('gp-sub').textContent = ''; layoutPad(); sendSure({g: 'on'}); game = mirrorGame(); buildCity(); }
-  else { sendSure({g: 'off'}); knob(0, 0); if (game && game.mirror) { game = null; buildCity(); } }
+  if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, () => !!pad); startGame(false); layoutPad(); }
+  else {
+    knob(0, 0); boostBtn.classList.remove('on');
+    if (!quiet) sendSure({g: 'off'}, () => !pad);
+    if (game && !game.mirror) stopGame();
+  }
 }
 function layoutPad() {
   if (!pad) return;
@@ -1165,7 +1194,7 @@ const boostBtn = $('gp-boost');
 const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); };
 boostBtn.addEventListener('pointerdown', boost(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEventListener(ev, boost(false));
-$('gp-start').addEventListener('click', () => sendSure({g: 'start'}));
+$('gp-start').addEventListener('click', () => { if (game && !game.mirror) newRound(); });
 $('gp-x').addEventListener('click', () => setPad(false));
 $('gpad').addEventListener('contextmenu', e => e.preventDefault());
 $('p-play').addEventListener('click', () => {
@@ -1174,60 +1203,120 @@ $('p-play').addEventListener('click', () => {
   setTimeout(() => b.textContent = 'Play: this phone is the gamepad', 5000);
 });
 function padStep(now) {
-  if (now - pad.lastSent > 33) { pad.lastSent = now; send({p: [Math.round(pad.x*100)/100, Math.round(pad.y*100)/100, pad.boost ? 1 : 0]}); }
-  const h = pad.hud;
-  if (h && now - h.at < 1500) {
-    $('gp-hud').textContent = `★ ${h.score}` + (h.state === 'run' ? `   ${clock(h.left)}` : '');
-    $('gp-start').textContent = h.state === 'run' ? 'Restart' : h.state === 'over' ? 'Play again' : 'Start';
-    $('gp-msgt').textContent = h.state === 'over' ? `Time! ${h.score} ${h.score === 1 ? 'star' : 'stars'}${h.best ? `, best ${h.best}` : ''}` : h.state === 'ready' ? 'Press Start, then drive to the stars' : '';
-    if (peer) $('gp-sub').textContent = '';
-  } else if (peer) $('gp-sub').textContent = 'Waiting for the other phone…';
+  const g = game; if (!g) return;
+  setText('gp-hud', `★ ${g.score}` + (g.state === 'run' ? `   ${clock(g.left)}` : ''));
+  setText('gp-start', g.state === 'run' ? 'Restart' : g.state === 'over' ? 'Play again' : 'Start');
+  setText('gp-msgt', hint(now));
+  if (peer) setText('gp-sub', now - g.heard < 3000 ? '' : 'Waiting for the other phone…');
 }
 const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0'); };
+const hint = now => now < game.msgUntil ? game.msg : game.state === 'ready' ? 'Press Start, then drive to the stars' : '';
 
-// ----- the game, on the phone that draws -----
+// ----- the game: started and stopped on both phones -----
 const BKEY = 'corner3d-best';
 function gameMsg(m) {
   const now = performance.now();
-  if (m.h && pad) pad.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], at: now};
-  if (m.s && game && game.mirror) game.snap = m.s;
-  if (m.g === 'on' && (!game || game.mirror)) startGame();
-  if (m.g === 'off' && game && !game.mirror) stopGame();
-  if (m.g === 'start') { if (!game || game.mirror) startGame(); newRound(); }
-  if (m.p && game) game.input = {x: m.p[0], y: m.p[1], b: !!m.p[2], at: now};
+  if (m.k) {
+    // the two clocks: the phone that is told asks, the gamepad answers with its own time
+    if (m.k.length === 1) { if (game && !game.mirror) { game.heard = now; send({k: [m.k[0], clk()]}); } }
+    else if (game && game.mirror) {
+      const t = clk(); game.pings.push([t - m.k[0], m.k[1] - (m.k[0] + t)/2]);
+      if (game.pings.length > 20) game.pings.shift();
+      game.off = game.pings.reduce((a, b) => b[0] < a[0] ? b : a)[1];     // the answer that came back quickest is the truest
+    }
+    return;
+  }
+  if (m.g === 'on') { if (pad) setPad(false, true); if (!game) startGame(true); }
+  if (m.g === 'off' && game && game.mirror) stopGame();
+  if (m.s && !pad) { if (!game) startGame(true); if (game.mirror && (!game.snap || m.s[0] >= game.snap[0])) game.snap = m.s; }
+  if (m.h && game && game.mirror) game.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], text: m.h[4] || '', at: now};
 }
-function startGame() {
-  let best = 0; try { best = +localStorage.getItem(BKEY) || 0; } catch(e) {}
-  game = {state: 'ready', score: 0, left: ROUND, best, car: {x: .16, z: .4, a: Math.PI/2, v: 0}, stars: [], input: null, stall: 0, bumpAt: 0, hudAt: 0, msg: '', msgUntil: 0, last: performance.now()};
+function startGame(mirror) {
+  let best = 0; if (!mirror) { try { best = +localStorage.getItem(BKEY) || 0; } catch(e) {} }
+  const now = performance.now();
+  game = {mirror, state: 'ready', score: 0, left: ROUND, best, car: {x: 0, z: 0, a: Math.PI/2, v: 0, vx: 0, vz: 0}, look: {x: 0, z: 0}, view: {x: 0, z: 0, vx: 0, vz: 0},
+    stars: [], tr: [], fol: null, stall: 0, bumpAt: 0, hudAt: 0, snapAt: 0, sentText: null, msg: '', msgUntil: 0, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0};
   document.body.classList.add('game');
-  $('ghud').hidden = false;
+  $('ghud').hidden = !mirror;
   layout(); buildCity(); remeasure();
-  say('Drive around, then press Start on the gamepad', 0);
+  if (!mirror) for (const s of game.stars) placeStar(s);
+  // the two clocks are compared again and again, apart from the pictures' rhythm, so that some answers come back unhindered
+  else { const g = game; g.pinger = setInterval(() => { if (game === g) send({k: [clk()]}); else clearInterval(g.pinger); }, 190); send({k: [clk()]}); }
 }
 function stopGame() {
+  clearInterval(game.pinger);
   game = null; document.body.classList.remove('game'); $('ghud').hidden = true;
   layout(); buildCity(); remeasure();
 }
-// on the gamepad: the same car and stars, put where the other phone says, so the town stays on both phones
-function mirrorGame() { return {mirror: true, car: {x: .16, z: .4, a: Math.PI/2, v: 0}, stars: [], snap: null, state: 'ready', score: 0, left: ROUND, best: 0}; }
-function mirrorStep(now) {
-  const g = game, sn = g.snap;
-  if (!g.mesh || !sn) return;
-  const c = g.car, k = still ? 1 : .5;
-  c.x += (sn[0] - c.x)*k; c.z += (sn[1] - c.z)*k;
-  let da = ((sn[2] - c.a + Math.PI*3) % (Math.PI*2)) - Math.PI; c.a += da*k;
-  g.mesh.position.set(c.x, 0, c.z); g.mesh.rotation.set(0, c.a, sn[3] ? Math.sin(now/40)*.08 : 0);
-  g.stars.forEach((s, i) => { if (sn[4 + 2*i] !== undefined) { s.x = sn[4 + 2*i]; s.z = sn[5 + 2*i]; } s.mesh.position.set(s.x, .022 + .004*Math.sin(now/300 + s.x*9), s.z); s.mesh.rotation.y = now/400; });
-}
 function newRound() {
   Object.assign(game, {state: 'run', score: 0, left: ROUND, stall: 0});
-  Object.assign(game.car, {x: .16, z: .4, a: Math.PI/2, v: 0});
   for (const s of game.stars) placeStar(s);
   say('Go!', 1200);
 }
 function say(t, ms) { game.msg = t; game.msgUntil = ms ? performance.now() + ms : Infinity; }
-// the car, the stars and their meshes, built with the town (it is rebuilt when the layout changes)
-function gameMeshes(d, add, box, cyl, mat) {
+
+// ----- the town of the game -----
+// Built with the town (it is rebuilt when the layout changes). Every house, tree and street mark is one
+// entry of three shapes drawn many times over (box, cylinder, ball), put anew for every picture: where it
+// lies from the view, the short way round, and how far it has risen. `d` is the town's own measure, the
+// view's middle at its origin.
+function followTown(d, hU, add, box, cyl, mat) {
+  const R = rng(23), items = [];
+  // back: how far behind its own middle the thing it belongs to ends (null: it never lies down)
+  const put = (g, c, x, y, z, sx, sy, sz, back = null, lift = 0) => items.push({g, c, x, y, z, sx, sy, sz, back, lift});
+  const tree = (x, z, r) => { put(1, '#6b4f36', x, .008, z, .004, .03*r, .004, .022*r); put(2, '#4f8d4a', x, .008, z, .022*r, .024*r, .022*r, .022*r, .045*r); };
+  // what each block is: one tower, parks, water, big houses, and the rest small houses
+  const kinds = Array.from({length: NB*NB}, (_, k) => k === 0 ? 'tower' : k < 5 ? 'park' : k < 7 ? 'water' : k < 14 ? 'big' : 'houses');
+  for (let k = kinds.length - 1; k > 0; k--) { const j = Math.floor(R()*(k + 1)); [kinds[k], kinds[j]] = [kinds[j], kinds[k]]; }
+  for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
+    const cx = (i + .5 - NB/2)*CELL, cz = (j + .5 - NB/2)*CELL, type = kinds[i*NB + j];
+    // the marks down the middle of the two streets this block brings along
+    for (const u of [-.08, 0, .08]) { put(0, '#e8e6dc', cx + u, 0, cz - CELL/2, .04, .0006, .003); put(0, '#e8e6dc', cx - CELL/2, 0, cz + u, .003, .0006, .04); }
+    if (type === 'water') {
+      put(0, '#c9c2b4', cx, 0, cz, .26, .008, .26); put(0, '#4f93c9', cx, 0, cz, .22, .0085, .22);
+      put(0, '#ffffff', cx + .04, .008, cz - .03, .05, .012, .02, .01);
+      continue;
+    }
+    put(0, type === 'park' ? '#7fae6a' : type === 'tower' ? '#ddd6c6' : '#c9c2b4', cx, 0, cz, .26, .008, .26);
+    if (type === 'park') { for (let k = 0; k < 8; k++) tree(cx - .1 + R()*.2, cz - .1 + R()*.2, .8 + R()*.5); continue; }
+    if (type === 'tower') {
+      put(1, '#eef0f2', cx, .008, cz, .016, .66*hU, .016, .045);
+      put(2, '#c6cdd5', cx, .008, cz, .045, .045, .045, .045, .68*hU);
+      put(1, '#eef0f2', cx, .008, cz, .005, .22*hU, .005, .045, .7*hU);
+      put(1, '#ff6f59', cx, .008, cz, .006, .03*hU, .006, .045, .92*hU);
+      for (const [a, b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) put(0, PAL[(a + b + 4) % PAL.length], cx + a*.085, .008, cz + b*.085, .06, .12*hU, .06, .03);
+      continue;
+    }
+    const big = type === 'big', n = big ? 2 : 3, step = big ? .125 : .085, size = big ? .11 : .072, tall = big ? .75 + R()*.25 : .3 + R()*.6;
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      const x = cx + (a - (n - 1)/2)*step, z = cz + (b - (n - 1)/2)*step;
+      const h = hU*(.1 + R()*.42*tall), c = PAL[Math.floor(R()*PAL.length)];
+      put(0, c, x, .008, z, size, h, size, size/2);
+      if (R() < .45) { const ox = (R() - .5)*.03, oz = (R() - .5)*.03; put(0, '#8d918e', x + ox, .008, z + oz, .022, .012, .03, size/2 + oz, h); }
+    }
+  }
+  // the town's cars: each keeps to a street and to one side of it, round and round
+  const tr = [];
+  for (let k = 0; k < 30; k++) {
+    const alongX = k % 2 === 0, line = (Math.floor(R()*NB) - NB/2)*CELL, dir = R() < .5 ? 1 : -1;
+    tr.push({alongX, dir, lane: line + dir*.012*(alongX ? 1 : -1), sp: (.03 + R()*.03)/P, off: R(), c: CARS[k % CARS.length]});
+  }
+  const count = [0, 0, 0];
+  for (const it of items) it.slot = count[it.g]++;
+  for (const t of tr) { t.slot = count[0]; count[0] += 2; }
+  const col = new THREE.Color();
+  const im = [box, cyl, new THREE.SphereGeometry(1, 14, 10)].map((geo, i) => {
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness: .85}), count[i]);
+    m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const a = m.instanceMatrix.array; a.fill(0); for (let k = 0; k < count[i]; k++) a[k*16 + 15] = 1;
+    d.add(m); return m;
+  });
+  for (const it of items) im[it.g].setColorAt(it.slot, col.set(it.c));
+  for (const t of tr) { im[0].setColorAt(t.slot, col.set(t.c)); im[0].setColorAt(t.slot + 1, col.set('#dfe8ee')); }
+  // the road under all of it: one grey sheet that stays with the view
+  add(d, box, mat('#8e9497'), 0, -.004, FRONT - P/2 - .1, 3*P, .004, P + .4);
+  // your car
   const car = new THREE.Group();
   add(car, box, mat('#b8f04a'), 0, 0, 0, .042, .013, .021);
   add(car, box, mat('#1d2a26', {roughness: .3}), -.003, .013, 0, .02, .009, .018);
@@ -1235,34 +1324,81 @@ function gameMeshes(d, add, box, cyl, mat) {
   add(car, box, mat('#fff7c2', {emissive: '#fff3a0', emissiveIntensity: 1}), .021, .004, -.006, .002, .004, .005);
   add(car, cyl, mat('#26302d'), -.012, .022, 0, .0012, .03, .0012);
   add(car, box, mat('#ff6f59', {emissive: '#ff3b20', emissiveIntensity: .5}), -.006, .044, 0, .012, .008, .001);
-  d.add(car); game.mesh = car;
+  d.add(car);
+  // the stars, and an arrow on the road towards the nearest one
   const old = game.stars; game.stars = [];
   const sg = new THREE.OctahedronGeometry(1, 0);
   const sm = mat('#ffcf33', {emissive: '#ffb000', emissiveIntensity: .7, metalness: .2, roughness: .35});
   for (let k = 0; k < 3; k++) {
     const m = new THREE.Mesh(sg, sm); m.scale.set(.014, .02, .014); m.castShadow = true; d.add(m);
-    const s = {mesh: m, x: 0, z: 0};
-    if (old[k]) { s.x = old[k].x; s.z = old[k].z; } else if (!game.mirror) placeStar(s); else { s.x = 9; s.z = 9; }
-    game.stars.push(s);
+    game.stars.push({mesh: m, x: old[k] ? old[k].x : 0, z: old[k] ? old[k].z : 0});
   }
+  const ag = new THREE.BufferGeometry().setFromPoints([V(.013, 0, 0), V(-.006, 0, -.008), V(-.006, 0, .008)]); ag.computeVertexNormals();
+  const arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({color: '#ffcf33', side: THREE.DoubleSide})); d.add(arrow);
+  game.fol = {items, tr, im, car, arrow};
+  game.tr = tr.map(() => ({x: 9, z: 9}));
 }
-const inBlock = (x, z, r) => BLOCKS.some(cx => BLOCKS.some(cz => Math.abs(x - cx) < .13 + r && Math.abs(z - cz) < .13 + r));
-const roadside = (x, z, r) => [-.475, .475].some(sx => Math.abs(x - sx) < .012 + r && Math.abs(Math.round((z + .4)/.2)*.2 - .4 - z) < .012 + r && z > -.42 && z < .42);
-const free = (x, z, r = R_CAR) => Math.abs(x) < .5 - r && Math.abs(z) < .5 - r && !inBlock(x, z, r) && !roadside(x, z, r);
+// a block is solid; the streets between run on for ever
+const inBlock = (x, z, r) => Math.abs(cellOff(x)) > HALF - r && Math.abs(cellOff(z)) > HALF - r;
+const free = (x, z, r = R_CAR) => !inBlock(x, z, r);
+const apart = (ax, az, bx, bz) => Math.hypot(wrapP(ax - bx), wrapP(az - bz));
+// a star goes onto a street not far from the car, and not where one already is
 function placeStar(s) {
   const c = game.car;
-  for (let i = 0; i < 60; i++) {
-    const line = LINES[Math.floor(Math.random()*4)], along = Math.random()*.9 - .45, ax = Math.random() < .5;
-    const x = ax ? along : line, z = ax ? line : along;
-    if (!free(x, z, .016) || Math.hypot(x - c.x, z - c.z) < .25 || game.stars.some(o => o !== s && Math.hypot(o.x - x, o.z - z) < .15)) continue;
+  for (let i = 0; i < 80; i++) {
+    const w = Math.random()*Math.PI*2, r = .28 + Math.random()*.5;
+    let x = c.x + Math.cos(w)*r, z = c.z + Math.sin(w)*r;
+    if (Math.random() < .5) x = Math.round(x/CELL)*CELL + (Math.random() - .5)*.02; else z = Math.round(z/CELL)*CELL + (Math.random() - .5)*.02;
+    x = wrapP(x); z = wrapP(z);
+    if (!free(x, z, .016) || apart(x, z, c.x, c.z) < .22 || game.stars.some(o => o !== s && apart(o.x, o.z, x, z) < .2)) continue;
     s.x = x; s.z = z; return;
   }
-  s.x = .16; s.z = -.16;
+  s.x = wrapP(Math.round(c.x/CELL)*CELL + CELL); s.z = wrapP(Math.round(c.z/CELL)*CELL);
 }
+// put the town, the cars, the stars and your car where they are seen from the view, at the time T
+function place(T, now) {
+  const g = game, F = g.fol, c = g.car, v = g.view;
+  g.at = T;
+  const cx = wrapP(c.x - v.x), cz = wrapP(c.z - v.z);
+  const A = F.im.map(m => m.instanceMatrix.array);
+  for (const it of F.items) {
+    const z = wrapZ(it.z - v.z), a = A[it.g], o = it.slot*16;
+    let y = it.y, sy = it.sy;
+    if (it.back !== null) { const f = rise(z - it.back - cz); sy = sy*f + .0015*(1 - f); y += it.lift*f; }
+    a[o] = it.sx; a[o + 5] = sy; a[o + 10] = it.sz; a[o + 12] = wrapP(it.x - v.x); a[o + 13] = y; a[o + 14] = z;
+  }
+  const tt = (T % 1e7)/1000, a0 = A[0];
+  for (let k = 0; k < F.tr.length; k++) {
+    const t = F.tr[k], u = t.dir*(((tt*t.sp + t.off) % 1)*P - P/2), ax = t.alongX, x = ax ? u : t.lane, z = ax ? t.lane : u;
+    g.tr[k].x = x; g.tr[k].z = z;
+    const dx = wrapP(x - v.x), dz = wrapZ(z - v.z), o = t.slot*16;
+    a0[o] = ax ? .034 : .017; a0[o + 5] = .011; a0[o + 10] = ax ? .017 : .034; a0[o + 12] = dx; a0[o + 13] = 0; a0[o + 14] = dz;
+    a0[o + 16] = ax ? .018 : .015; a0[o + 21] = .008; a0[o + 26] = ax ? .015 : .018; a0[o + 28] = dx - (ax ? .002*t.dir : 0); a0[o + 29] = .011; a0[o + 30] = dz - (ax ? 0 : .002*t.dir);
+  }
+  for (const m of F.im) m.instanceMatrix.needsUpdate = true;
+  F.car.position.set(cx, 0, cz); F.car.rotation.set(0, c.a, now < g.stall ? Math.sin(now/40)*.08 : 0);
+  const known = !g.mirror || !!g.snap;
+  let near = null, nd = 9;
+  for (const s of g.stars) {
+    s.mesh.visible = known;
+    s.mesh.position.set(wrapP(s.x - v.x), .022 + .004*Math.sin(tt*3.3 + s.x*9), wrapZ(s.z - v.z)); s.mesh.rotation.y = tt*2.5;
+    const ex = wrapP(s.x - c.x), ez = wrapP(s.z - c.z), dd = Math.hypot(ex, ez);
+    if (dd < nd) { nd = dd; near = [ex, ez]; }
+  }
+  F.arrow.visible = known && !!near && nd > .07;
+  if (F.arrow.visible) { F.arrow.position.set(cx + near[0]/nd*.038, .003, cz + near[1]/nd*.038); F.arrow.rotation.y = Math.atan2(-near[1], near[0]); }
+  // the far end of the town goes into the sky, on the phone that looks into the distance
+  if (city.fog && mon) {
+    const q = G.scr[mi()], e = shown.lengthSq() ? shown : G.eye, deep = z => -(town.position.z + z*town.scale.x - e.z)*q.vn.z - (town.position.y - e.y)*q.vn.y + e.x*q.vn.x;
+    if (table() && mi() === 0) { city.fog.near = 1e3; city.fog.far = 1e3 + 1; }
+    else { const n = deep(-.9); city.fog.near = n; city.fog.far = Math.max(deep(-1.5), n + .05); }
+  }
+}
+// ----- on the gamepad: the game itself -----
 function gameStep(now) {
   const g = game, dt = Math.min(.05, (now - g.last)/1000); g.last = now;
-  if (!g.mesh) return;
-  const c = g.car, inp = g.input && now - g.input.at < 500 ? g.input : {x: 0, y: 0, b: false};
+  if (!g.fol) return;
+  const T = clk(), c = g.car, inp = pad || {x: 0, y: 0, boost: false};
   // the stick says where to go, as seen from where you sit: up is away from you, into the town
   const mag = Math.min(1, Math.hypot(inp.x, inp.y));
   let want = 0;
@@ -1272,33 +1408,32 @@ function gameStep(now) {
     const back = Math.abs(da) > 2.4 && c.v < .05;     // pulled right back: reverse instead of turning round
     if (back) da = ((ta + Math.PI - c.a + Math.PI*3) % (Math.PI*2)) - Math.PI;
     c.a += Math.max(-1, Math.min(1, da/(5*dt + 1e-6)))*5*dt*Math.min(1, .4 + Math.abs(c.v)/VMAX);
-    want = (back ? -.45 : 1)*mag*VMAX*(inp.b ? 1.6 : 1)*Math.max(.25, Math.cos(Math.min(Math.abs(da), 1.4)));
+    want = (back ? -.45 : 1)*mag*VMAX*(inp.boost ? 1.6 : 1)*Math.max(.25, Math.cos(Math.min(Math.abs(da), 1.4)));
   }
   c.v += (want - c.v)*Math.min(1, dt*(want ? 3 : 4));
-  const fx = Math.cos(c.a), fz = -Math.sin(c.a), nx = c.x + fx*c.v*dt, nz = c.z + fz*c.v*dt;
+  const fx = Math.cos(c.a), fz = -Math.sin(c.a), x0 = c.x, z0 = c.z, nx = c.x + fx*c.v*dt, nz = c.z + fz*c.v*dt;
   if (free(nx, nz)) { c.x = nx; c.z = nz; }
   else if (free(nx, c.z)) { c.x = nx; c.v *= .9; }
   else if (free(c.x, nz)) { c.z = nz; c.v *= .9; }
   else c.v *= .3;
+  c.vx = dt ? (c.x - x0)/dt : 0; c.vz = dt ? (c.z - z0)/dt : 0;
   // the traffic: a bump stops you for a moment and costs 2 seconds
-  for (const t of traffic) {
-    const dx = c.x - t.position.x, dz = c.z - t.position.z, dd = Math.hypot(dx, dz);
-    if (dd < .03 && now - g.bumpAt > 900) {
+  // (a town car is long and narrow: there is room to pass it on the other side of the street)
+  for (let k = 0; k < g.tr.length; k++) {
+    const t = g.tr[k], dx = wrapP(c.x - t.x), dz = wrapP(c.z - t.z), dd = Math.hypot(dx, dz), ax = g.fol.tr[k].alongX;
+    if (Math.abs(ax ? dx : dz) < .034 && Math.abs(ax ? dz : dx) < .0165 && now - g.bumpAt > 900) {
       g.bumpAt = now; g.stall = now + 500; c.v = -.4*c.v;
       const px = c.x + dx/(dd || 1)*.02, pz = c.z + dz/(dd || 1)*.02;
       if (free(px, pz)) { c.x = px; c.z = pz; }
       if (g.state === 'run') { g.left -= 2; say('Bump! −2 s', 900); } else say('Bump!', 700);
     }
   }
-  g.mesh.position.set(c.x, 0, c.z); g.mesh.rotation.set(0, c.a, 0);
-  g.mesh.rotation.z = now < g.stall ? Math.sin(now/40)*.08 : 0;
-  // the stars
+  c.x = wrapP(c.x); c.z = wrapP(c.z);
+  // the stars: one that was left far behind comes back near the car
   for (const s of g.stars) {
-    s.mesh.position.set(s.x, .022 + .004*Math.sin(now/300 + s.x*9), s.z); s.mesh.rotation.y = now/400;
-    if (Math.hypot(c.x - s.x, c.z - s.z) < .034) {
-      if (g.state === 'run') { g.score++; say('★ +1', 600); }
-      placeStar(s);
-    }
+    const ds = apart(c.x, c.z, s.x, s.z);
+    if (ds < .034) { if (g.state === 'run') { g.score++; say('★ +1', 600); } placeStar(s); }
+    else if (ds > .95) placeStar(s);
   }
   if (g.state === 'run') {
     g.left -= dt;
@@ -1308,15 +1443,42 @@ function gameStep(now) {
       say(rec && g.score ? `Time! ${g.score} stars: a new best` : `Time! ${g.score} ${g.score === 1 ? 'star' : 'stars'} (best ${g.best})`, 0);
     }
   }
+  // the view goes with the car and a little ahead of it, so that you see where you are driving
+  const sp = Math.max(-1.2, Math.min(1.2, c.v/VMAX)), k = 1 - Math.exp(-dt/.45), vx0 = g.view.x, vz0 = g.view.z;
+  g.look.x += (AX*fx*sp - g.look.x)*k; g.look.z += (fz*sp*(fz*sp > 0 ? AZF : AZB) - g.look.z)*k;
+  g.view.x = wrapP(c.x + g.look.x); g.view.z = wrapP(c.z + g.look.z);
+  g.view.vx = dt ? wrapP(g.view.x - vx0)/dt : 0; g.view.vz = dt ? wrapP(g.view.z - vz0)/dt : 0;
+  place(T, now);
+  // tell the other phone: the time, the car and how it moves, the view and how it moves, the stars
+  const r4 = n => Math.round(n*1e4)/1e4;
+  if (now - g.snapAt > 14) { g.snapAt = now; send({s: [Math.round(T), r4(c.x), r4(c.z), r4(c.a), r4(c.vx), r4(c.vz), r4(g.view.x), r4(g.view.z), r4(g.view.vx), r4(g.view.vz), now < g.stall ? 1 : 0, ...g.stars.flatMap(s => [r4(s.x), r4(s.z)])]}); }
+  const text = hint(now);
+  if (now - g.hudAt > 200 || text !== g.sentText) { g.hudAt = now; g.sentText = text; send({h: [g.score, Math.round(g.left*10)/10, g.state, g.best, text]}); }
+}
+// ----- on the other phone: the same town, for the same moment -----
+function mirrorStep(now) {
+  const g = game;
   uprightLayer($('gh-ly'));
-  $('gh-score').textContent = `★ ${g.score}` + (g.state === 'run' ? `   ${clock(g.left)}` : '');
-  $('gh-text').textContent = now < g.msgUntil ? g.msg : g.state === 'ready' ? (g.input && now - g.input.at < 1500 ? 'Press Start on the gamepad' : 'Waiting for the gamepad: tap Play on the other phone') : '';
-  if (now - g.hudAt > 200) { g.hudAt = now; send({h: [g.score, Math.round(g.left*10)/10, g.state, g.best]}); }
-  if (now - (g.snapAt || 0) > 33) { g.snapAt = now; const r4 = v => Math.round(v*1e4)/1e4; send({s: [r4(c.x), r4(c.z), r4(c.a), now < g.stall ? 1 : 0, ...g.stars.flatMap(s => [r4(s.x), r4(s.z)])]}); }
+  const h = g.hud, live = h && now - h.at < 1500;
+  setText('gh-score', live ? `★ ${h.score}` + (h.state === 'run' ? `   ${clock(h.left)}` : '') : '★ 0');
+  setText('gh-text', live ? h.text : 'Waiting for the gamepad: tap Play on the other phone');
+  if (!g.fol) return;
+  const T = clk() + g.off, sn = g.snap;
+  if (sn) {
+    // what the gamepad said, carried on to this moment by how it was moving
+    const dt = g.pings.length ? Math.max(0, Math.min(.25, (T - sn[0])/1000)) : 0, c = g.car;
+    c.x = sn[1] + sn[4]*dt; c.z = sn[2] + sn[5]*dt; c.a = sn[3];
+    g.view.x = sn[6] + sn[8]*dt; g.view.z = sn[7] + sn[9]*dt;
+    g.stall = sn[10] ? now + 100 : 0;
+    g.stars.forEach((s, i) => { if (sn[12 + 2*i] !== undefined) { s.x = sn[11 + 2*i]; s.z = sn[12 + 2*i]; } });
+  }
+  place(T, now);
 }
 addEventListener('resize', () => setTimeout(layoutPad, 100));
 // for tests
-window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost, hud: pad.hud}, state: () => game && {state: game.state, score: game.score, left: game.left, car: {...game.car}, stars: game.stars.map(s => [s.x, s.z])}, msg: m => gameMsg(m), free};
+window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost}, stick: (x, y, b) => { if (pad) { pad.x = x; pad.y = y; pad.boost = !!b; } },
+  state: () => game && {mirror: game.mirror, state: game.state, score: game.score, left: game.left, car: {...game.car}, view: {...game.view}, at: game.at, stars: game.stars.map(s => [s.x, s.z]), off: game.off, pings: game.pings.length, hud: game.hud},
+  msg: m => gameMsg(m), free, cost: (n = 200) => { const t = performance.now(); for (let i = 0; i < n; i++) place(game.at, t); return (performance.now() - t)/n; }};
 
 const qrs = {};
 const ROLES = () => table() ? ['floor','back'] : ['left','right'];

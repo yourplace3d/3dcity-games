@@ -286,6 +286,26 @@ export const MAX_CASH = 1_000_000;
 const OPEN_JOBS_GROW = 50;
 /** a load that came on board in a standing car: its clock starts once the player moves faster than this (m/s) */
 export const CLOCK_GO = 1;
+/** a crash is the player's doing only when they were driving at the other car faster than this (m/s) */
+const RAM_SPEED = 4;
+/** in a chase, a patrol car hit while it drove at the player was rammed only at more than this many times its own speed */
+const RAM_SHARE = 2;
+
+/**
+ * Whether a crash with a patrol car is the player ramming it. `mine`: how fast the player was driving at the
+ * patrol car (m/s); `theirs`: how fast it was driving at the player; `chasing`: it is after the player.
+ *
+ * Until 13 December 2026 only the player's own speed counted, so a patrol car in a chase that drove head on into
+ * a player keeping their lane was "You rammed the police" and another badge (measured: the player at 90 km/h,
+ * the patrol car at 97, two badges after). A patrol car that is after the player and drives into them is its own
+ * doing: the player rammed it only by driving into it at more than `RAM_SHARE` times its speed towards them, so
+ * one that stands across the road, crosses or creeps is still rammed. A patrol car on its round, not chasing,
+ * keeps to its lane, and driving into it counts as it always did.
+ */
+export function rammedPolice(mine: number, theirs: number, chasing: boolean): boolean {
+  if (mine <= RAM_SPEED) return false;
+  return !chasing || mine > theirs * RAM_SHARE;
+}
 /** Per delivery of a run: how far the drop-off is (m, from, to) and the speed the clock assumes (m/s). */
 const RUN_STEPS: Array<[number, number, number]> = [
   [250, 550, 7],
@@ -3484,19 +3504,23 @@ export class Game {
           // one down in a tunnel, the other up on the ground
           if (p.under !== q.under) continue;
           if ((railsOf(p.kind) || railsOf(q.kind)) && Math.abs(p.x - q.x) < 80 && Math.abs(p.y - q.y) < 80 && this.apart(p, q)) continue;
-          // whose fault a crash is: yours if you were driving into the other car
+          // whose fault a crash is: yours if you were driving into the other car; not if a patrol car that is
+          // after you drove into you (`rammedPolice`)
           const mine = p === this.car ? p : q === this.car ? q : null;
           let closing = 0;
+          let theirs = 0;
           if (mine) {
             const other = mine === p ? q : p;
             const d = Math.hypot(other.x - mine.x, other.y - mine.y) || 1;
             closing = (mine.vx * (other.x - mine.x) + mine.vy * (other.y - mine.y)) / d;
+            theirs = (other.vx * (mine.x - other.x) + other.vy * (mine.y - other.y)) / d;
           }
           const impact = collideCars(p, q);
-          if (mine && impact > 5 && closing > 4) {
+          if (mine && impact > 5 && closing > RAM_SPEED) {
             const other = mine === p ? q : p;
-            if (other.driver === 'cop') this.offence(1, T.rammedPolice);
-            else if (other.driver === 'ai' && impact > 9) this.offence(1, T.crash);
+            if (other.driver === 'cop') {
+              if (rammedPolice(closing, theirs, this.chasing(other))) this.offence(1, T.rammedPolice);
+            } else if (other.driver === 'ai' && impact > 9) this.offence(1, T.crash);
           }
         }
       }

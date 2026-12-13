@@ -1,0 +1,138 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Group } from 'three';
+import { Game, rammedPolice } from '../src/game/game';
+import type { Car } from '../src/game/cars';
+import { RoadNet } from '../src/game/roads';
+import { Solids } from '../src/game/solids';
+import { World } from '../src/game/world';
+import { T } from '../src/i18n';
+
+vi.mock('three', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('three')>();
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      shadowMap = {};
+      setPixelRatio() {}
+      setSize() {}
+      getContext() { return { MAX_TEXTURE_SIZE: 0, getParameter: () => 4096 }; }
+      render() {}
+    },
+  };
+});
+
+/** One wide street from west to east through an empty square, for the whole game to be stepped on. */
+function street(): World {
+  const w = Object.assign(Object.create(World.prototype), {
+    half: 750,
+    centre: { lat: 50, lon: 10 },
+    model: { group: new Group(), overlay: { snow: false }, repaint() {}, dispose() {} },
+    roads: new RoadNet([{ kind: 'primary', pts: [[-700, 0], [700, 0]], widthM: 12, bridge: false }], 750),
+    solids: new Solids([]),
+    proj: { toLocal: (lon: number, lat: number): [number, number] => [lon, lat], toLngLat: (x: number, y: number) => ({ lon: x, lat: y }) },
+    water: { at: () => false },
+    streams: { at: () => false },
+    roofs: { over: () => false, overNear: () => false },
+    tunnels: { any: false, step() {} },
+    stops: [], services: [], sights: [], places: [], banks: [], garages: [], food: [], buildings: [], lots: [], reserved: [], streetNames: [], marks: [],
+  }) as World;
+  Object.assign(w, { groundY: () => 0, needsRecentre: () => null, dispose: () => undefined });
+  return w;
+}
+
+interface Inside {
+  parkCars: () => void;
+  spawnTraffic: () => null;
+  spawnPerson: () => void;
+  descent: number;
+  heat: number;
+  addCar: (kind: string, x: number, y: number, th: number) => Car;
+}
+const inside = (g: Game): Inside => g as unknown as Inside;
+
+/** The game on that street with nobody else about: the player in a car at (x, y) heading east at `v` m/s. */
+async function driving(x: number, y: number, v: number): Promise<{ g: Game; car: Car; said: string[] }> {
+  vi.spyOn(World, 'load').mockResolvedValue(street());
+  const g = new Game({ clientWidth: 1280, clientHeight: 800 } as HTMLCanvasElement, false);
+  inside(g).parkCars = () => undefined;
+  g.render = false;
+  await g.start({ lon: x, lat: y });
+  for (const c of g.cars.splice(0)) c.gone = true;
+  Object.assign(inside(g), { spawnTraffic: () => null, spawnPerson: () => undefined, descent: 0 });
+  const said: string[] = [];
+  g.onToast = (t) => said.push(t);
+  const car = inside(g).addCar('sedan', x, y, 0);
+  g.seat(car);
+  car.vx = v;
+  return { g, car, said };
+}
+
+const idle = { moveX: 0, moveY: 0, stick: false, throttle: 0, steer: 0, brake: false, handbrake: false };
+const run = (g: Game, seconds: number, input = idle): void => {
+  for (let i = 0; i < seconds * 60; i++) g.update(1 / 60, input);
+};
+
+beforeEach(() => {
+  vi.stubGlobal('navigator', { webdriver: true });
+  vi.stubGlobal('location', { search: '?try=nosnow' });
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('ResizeObserver', class { observe() {} });
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('who rammed whom', () => {
+  it('not in a chase: driving into a patrol car is ramming it, as it always was', () => {
+    expect(rammedPolice(20, 0, false)).toBe(true);
+    // head on with one on its round, in its own lane
+    expect(rammedPolice(15, 12, false)).toBe(true);
+    // rolling into it at a walking pace is not
+    expect(rammedPolice(3, 0, false)).toBe(false);
+  });
+
+  it('in a chase: a patrol car that drives into the player is its own doing', () => {
+    // head on, both at speed (as measured: the player at 90 km/h, the patrol car at 97)
+    expect(rammedPolice(25, 27, true)).toBe(false);
+    expect(rammedPolice(20, 12, true)).toBe(false);
+    // one that stands across the road, crosses, creeps or drives away is rammed
+    expect(rammedPolice(20, 0, true)).toBe(true);
+    expect(rammedPolice(25, 5, true)).toBe(true);
+    expect(rammedPolice(15, -8, true)).toBe(true);
+  });
+});
+
+describe('a crash with a patrol car, the whole game stepped', () => {
+  it('chased with one badge, keeping to the lane: a patrol car that comes head on adds no badge', async () => {
+    const { g, car, said } = await driving(-150, -1.5, 20);
+    const cop = inside(g).addCar('police', 50, 1.5, Math.PI);
+    cop.driver = 'cop';
+    cop.vx = -15;
+    inside(g).heat = 1;
+    let hit = false;
+    for (let i = 0; i < 8 * 60 && !hit; i++) {
+      g.update(1 / 60, { ...idle, throttle: 1 });
+      hit = car.knock > 2.5;
+    }
+    // they did meet, hard
+    expect(hit).toBe(true);
+    expect(car.hp).toBeLessThan(90);
+    expect(said).not.toContain(T.rammedPolice);
+    expect(g.hud().heat).toBe(1);
+  });
+
+  it('driving into the back of a patrol car on its round is ramming it: a badge', async () => {
+    const { g, said } = await driving(-80, -1.5, 20);
+    const cop = inside(g).addCar('police', 0, -1.5, 0);
+    cop.driver = 'cop';
+    cop.vx = 3;
+    // it drives on along the street, as traffic does: caught up with at full speed
+    run(g, 12, { ...idle, throttle: 1 });
+    expect(said).toContain(T.rammedPolice);
+    expect(g.hud().heat).toBeGreaterThanOrEqual(1);
+  });
+});

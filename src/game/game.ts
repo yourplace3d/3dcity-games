@@ -226,14 +226,15 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
+  job: { left: number; metres: number; /** how far it is by road, while driving with a way to the door known; else null, and `metres` (a straight line) is all there is */ road: number | null; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   /**
    * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
    * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
+   * `metres` is a straight line; `road`, in a car with a route to it, how far it is by road (`Game.byRoad`).
    */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
+  target: { ndcX: number; ndcY: number; metres: number; road: number | null; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -286,6 +287,11 @@ export const MAX_CASH = 1_000_000;
 const OPEN_JOBS_GROW = 50;
 /** a load that came on board in a standing car: its clock starts once the player moves faster than this (m/s) */
 export const CLOCK_GO = 1;
+/** the package the arrow leads to is chosen again this often (s) */
+const AIM_EVERY_S = 0.5;
+/** another package takes the arrow only when its way by road is under this share of the chosen one's, and shorter by this many metres */
+const AIM_NEARER = 0.85;
+const AIM_NEARER_M = 30;
 /** a crash is the player's doing only when they were driving at the other car faster than this (m/s) */
 const RAM_SPEED = 4;
 /** in a chase, a patrol car hit while it drove at the player was rammed only at more than this many times its own speed */
@@ -425,6 +431,10 @@ export class Game {
   private routePts: Pt[] | null = null;
   /** where the goal stood that `routePts` leads to, to tell it from another goal the arrow shows */
   private routeAt: Pt | null = null;
+  /** how far it is by road to the goal at `routeAt`, as last worked out with the way (m); null: no way known */
+  private routeM: number | null = null;
+  /** the package the arrow leads to, and when it was last chosen (`nearestPickup`) */
+  private aim: { m: Marker; at: number } | null = null;
   /** the ring the way leads to (null: the drop-off), for its colour */
   private routeTo: Marker | null = null;
   private readonly routeLine = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), new MeshBasicMaterial({ color: DROP, transparent: true, opacity: 0.6, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
@@ -2797,18 +2807,46 @@ export class Game {
       }
       return this.guideMark.m;
     }
+    return this.nearestPickup();
+  }
+
+  /**
+   * The package the arrow and the way lead to: the nearest by road. Until 13 December 2026 it was the nearest in a
+   * straight line, which in a town with a river or a railway is often the one across it, the long way round.
+   * Chosen again twice a second, and the one chosen is kept unless another is clearly nearer (`AIM_NEARER`,
+   * `AIM_NEARER_M`), so that the arrow does not swing between two rings about as far away. Where no way by road
+   * is known from here (on foot far from any street), the nearest in a straight line, as before.
+   */
+  private nearestPickup(): Marker | null {
+    const list = this.aimed();
+    const was = this.aim && list.includes(this.aim.m) ? this.aim : null;
+    if (was && this.clock - was.at < AIM_EVERY_S) return was.m;
     const [px, py] = this.pos();
     let best: Marker | null = null;
     let bd = Infinity;
-    for (const m of this.aimed()) {
+    let kept = Infinity;
+    let nearAir: Marker | null = null;
+    let ad = Infinity;
+    for (const m of list) {
       const [x, y] = this.local(m);
-      const d = Math.hypot(x - px, y - py);
+      const air = Math.hypot(x - px, y - py);
+      if (air < ad) {
+        ad = air;
+        nearAir = m;
+      }
+      const f = this.fieldOf(m);
+      const r = f ? this.world.roads.route(f, px, py, 0, this.under) : null;
+      if (!r) continue;
+      const d = Math.max(air, r.metres);
+      if (m === was?.m) kept = d;
       if (d < bd) {
         bd = d;
         best = m;
       }
     }
-    return best;
+    const m = best && was && Number.isFinite(kept) && !(bd < kept * AIM_NEARER && bd < kept - AIM_NEARER_M) ? was.m : best ?? nearAir;
+    this.aim = m ? { m, at: this.clock } : null;
+    return m;
   }
 
   /**
@@ -2829,6 +2867,7 @@ export class Game {
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
     this.routeAt = to && this.routePts ? this.local(to) : null;
+    this.routeM = r && this.routePts ? r.metres : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
     if (!this.routeLine.visible || !r) return;
     this.routeLine.material.color.set(colour);
@@ -3974,6 +4013,18 @@ export class Game {
     };
   }
 
+  /**
+   * How far it is by road to a goal at (x, y), `air` metres off in a straight line: known while driving, for the goal
+   * the way was last worked out to (three times a second); never less than the straight line, so that the last
+   * metres to a ring beside the road count down to it. Null on foot (a walk does not follow the one-way streets)
+   * and where no way is known: the straight line is then all there is to show.
+   */
+  private byRoad(x: number, y: number, air: number): number | null {
+    const at = this.routeAt;
+    if (!this.car || !at || this.routeM === null || Math.hypot(at[0] - x, at[1] - y) > 25) return null;
+    return Math.max(air, this.routeM);
+  }
+
   /** What the screen shows around the picture. */
   hud(): Hud {
     const [px, py] = this.pos();
@@ -3991,10 +4042,11 @@ export class Game {
     } else if (this.guide && !this.party && this.run.over) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
-      for (const m of this.aimed()) {
+      // the same package the way on the road leads to: the nearest by road
+      const m = this.nearestPickup();
+      if (m) {
         const [x, y] = this.local(m);
-        const d = Math.hypot(x - px, y - py);
-        if (!best || d < best.d) best = { x, y, d, kind: 'job', colour: this.ringNow(m) };
+        best = { x, y, d: Math.hypot(x - px, y - py), kind: 'job', colour: this.ringNow(m) };
       }
     }
     if (best) {
@@ -4012,7 +4064,7 @@ export class Game {
           if (Math.hypot(a.x - me.x, a.y - me.y) > 1e-4) way = [a.x - me.x, a.y - me.y];
         }
       }
-      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour, way };
+      target = { ndcX: v.x, ndcY: v.y, metres: best.d, road: this.byRoad(best.x, best.y, best.d), kind: best.kind, colour: best.colour, way };
     }
     let hint = '';
     if (!this.car) {
@@ -4035,7 +4087,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.gift ? T.giftName[this.job.gift] : this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, road: this.byRoad(...this.local(this.job.to), this.job.metres), pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.gift ? T.giftName[this.job.gift] : this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,

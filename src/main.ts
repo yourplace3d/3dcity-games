@@ -1631,9 +1631,13 @@ function paint(h: Hud): void {
   // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
-  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  // how far it is, as shown: by road while driving with the way known (`Hud.target.road`), else a straight line.
+  // Until 13 December 2026 always a straight line, which across a river or a railway read far too short
+  const toGoal = h.target ? h.target.road ?? h.target.metres : 0;
+  const toDoor = h.job ? fmtM(h.job.road ?? h.job.metres) : '';
+  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
-  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(h.target.metres)) ?? null : null;
+  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
   $('job').hidden = !h.job && !h.find && !storyTask && !bellTask;
   if (bellTask) {
@@ -1651,17 +1655,17 @@ function paint(h: Hud): void {
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.gem?.back) put('job', `${T.gemHomeLine} · ${fmtM(h.job.metres)}`);
-    else if (h.job.gem?.what === 'clock') put('job', `${T.gemLine('clock', 0, 0)} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
-    else if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${fmtM(h.job.metres)}`);
-    else if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
-    else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
+    if (h.job.gem?.back) put('job', `${T.gemHomeLine} · ${toDoor}`);
+    else if (h.job.gem?.what === 'clock') put('job', `${T.gemLine('clock', 0, 0)} · <b class="time">${fmtTime(h.job.left)}</b> · ${toDoor}`);
+    else if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${toDoor}`);
+    else if (h.job.care) put('job', `${T.careLine} · ${toDoor} · <b>${fmtMoney(h.job.pay)}</b>`);
+    else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${toDoor}`);
     else {
       // a package for a place says what it is ("Flour"); a station's job keeps the name of its kind
       const what = h.job.kind === 'plain' && h.job.cargo ? h.job.cargo : { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
       // the money on the line is the cash the job pays, which stops at a job's most: in a run a delivery
       // can be worth more to the score, and the line at the door says both
-      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
+      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${toDoor} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
     }
   }
   $('hint').hidden = !h.hint;
@@ -1750,7 +1754,7 @@ function paint(h: Hud): void {
       arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
       arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
       arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
-      put('arrow-m', fmtM(h.target.metres));
+      put('arrow-m', fmtM(h.target.road ?? h.target.metres));
     }
   }
 }

@@ -93,7 +93,15 @@ stars to collect, 60 s a round, a bump into traffic stops you for half a second 
 `localStorage` (`corner3d-best`). Both screens turn their buttons and score to read upright from your seat
 when the rotation lock keeps the page upright on a sideways phone (`uprightLayer`, `toYou`). Tested with
 two paired Playwright pages (a drag on the pad's stick drove the car into the town; the score reached the
-pad); hook `window.__game`. **Not seen on the phones yet.**
+pad); hook `window.__game`. **Changed the same evening** on the owner's "the gamepad must be like in the game at the side not hiding
+the screen … the 3d effect is lost": the pad no longer covers the lying phone and the town is no longer moved
+behind the standing glass. The town stays on both phones as in Table; the pad is a see-through overlay (stick
+at your left, Boost and Start at your right, score at the top, Exit in the corner) and the pad phone keeps its
+own copy of the car and stars (`mirrorGame`, `mirrorStep`), placed from `{s:[x, z, heading, stalled, stars…]}`
+which the other phone sends about 30 times a second. The controls show "Version 4" (a label added so the
+owner can tell which page a Home Screen icon runs; links with `?v=N` load fresh). The Play button always
+shows and asks to pair first. **The owner saw version 2 on the phones** (pad covering the screen); the
+overlay version not yet.
 5. From before: two phones over the internet (Supabase Realtime) only if direct pairing is not enough;
    corner mode in the game itself (3da-full, behind 3dcity-games); walking the streets on corner screens
    (analysis given: easier in 3DA than in Your Place, `yourplace3d/3d-city-floor-view`).

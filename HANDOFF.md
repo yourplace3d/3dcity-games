@@ -4,6 +4,112 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A party's door under the open sky; people with faces, hats and bags (13 December 2026, not live)
+
+Written by session_01SDAhzH2XYMS8Lkoi4EZVeC ("3DA: debugging and optimising"), after the entry below. The owner
+played the live game on an iPad in New York, sent a picture from beside Times Square (the job's line "Pizza ·
+0:48 · 40 m", the arrow over a roof in the middle of a block) and wrote: "The cars look really good. But i
+couldn t deliver the pizza in New York. We need another enhancement of the people as well". Both are built on
+the branch `claude/brave-cori-175uvw`. **Neither is live: `main` and the live game are at `b7910d8`, and merging
+and deploying need the owner's yes.**
+
+**Why the pizza could not be delivered**
+
+A party's door was put on the lane nearest the home that a car may use (`doorsOf` in `src/partyUi.ts`), and
+nothing asked whether that spot can be seen. Between West 43rd and West 44th Street a service lane 3.5 m wide
+and 61 m long runs under the block (the map marks it as a passage; the game cuts a way through the buildings at
+the ground and keeps the floors above as a roof, `src/game/passages.ts`). Two homes on West 43rd Street and two
+on West 44th had their door in the middle of it: at local (31, -160) from `40.7580,-73.9855`, which is where the
+owner's arrow was. From the camera straight above, only the roof shows there: no ring, no lane, no way in. The
+game's own driver does get a car through (after 9 s standing at its mouth), so the party could be finished; a
+player has no way to know.
+
+Rings have been kept from under roofs since 11 December ("No ring under a roof", below); the party's door was
+left out of it then.
+
+**What was changed for it**
+
+- `skySpot(world)` in `src/game/services.ts`: a spot that is in no building and has no roof within 2.5 m
+  (`OPEN_SKY_M`). Unlike `openSpot` it does not ask for room for a car, so a door up a lane too narrow for one
+  stays where it was and the walk to it is offered as before.
+- `doorsOf`: each of its two candidates (the lane at the home within 60 m, the nearest street with traffic
+  within 200 m) is moved along its own line to the nearest spot under the sky, up to 24 m (`ringAlong`), and
+  dropped where there is none. With both dropped, the streets round about are tried (eight directions at 50, 100
+  and 150 m), the nearest three.
+- A door kept with the home from an earlier party (`spot.lane.door`), and one that came in a party link, is used
+  only if it shows (`doorShows`); else the door is laid anew. Outside the loaded square a kept door is taken as
+  it is, as before.
+- `tests/party.test.ts`: 5 new tests (the lane where the sky is open; a lane far under a building, so the street
+  in front; an arch at the door, so a step along the lane; lane and street both under a roof; a kept door under
+  a roof).
+
+**Measured, the rule that is live against the new one**
+
+Every home within 600 m of the middle, each town loaded once in a browser, the door's spot asked of `party.plan`:
+
+| town (homes) | door under a roof | door inside a building | a walk asked |
+| --- | --- | --- | --- |
+| New York, Times Square (675) | 8 → 0 | 7 → 0 | 0 → 0 |
+| Lisbon (1,138) | 8 → 0 | 0 → 0 | 104 → 103 |
+| Nuremberg, old town (819) | 29 → 0 | 10 → 0 | 16 → 12 |
+| Edinburgh (540) | 27 → 0 | 7 → 0 | 12 → 11 |
+
+In all 72 of 3,172 doors lay under a roof, and none does now. The four homes at the passage have their door on
+the street in front (the home at local (35, -162): door at (16, -197) on West 43rd Street), and the game's own
+driver delivered that party.
+
+**Known gaps of the party, found on the way, none built**
+
+- **The arrow and the route line still lead through a covered lane where that is the shorter way** (to that same
+  door from West 44th Street, both streets being one-way). A higher cost for covered lanes in `RoadNet.toll` was
+  weighed and left: it would change every route in the game.
+- **Doors in walled courtyards, Nuremberg's old town** (17 of 819 homes; 21 with the live rule). At
+  Augustinerhof the lane goes in under a building that the game treats as a tunnel: the party asks for a walk of
+  70 m, nobody walks through a tunnel, the driver on foot stopped 62 m short and the food got cold.
+  Luitpoldstraße: no walk asked, the door walled in.
+- **A car that cannot quite reach the door and no walk asked** (10 homes of 540 in Edinburgh, 15 with the live
+  rule; a few elsewhere): the car stops short and nothing says to get out, though walking the last metres
+  delivers.
+- Three more New York homes showed trouble only because they lie at the edge of the loaded square.
+
+**The people**
+
+`src/game/figures.ts` is written anew; what it gives the rest of the game is the same (`randomLook`, `lookOf`,
+`officerLook`, `figureGroup`, `poseFigure`, `Crowd`, `stepAlong`), so `game.ts` only passes on whether snow
+lies. A person was seven boxes. Now a person is up to 16 parts, each one instanced mesh for the whole crowd: two
+legs with dark shoes, two arms, two hands, a body that narrows to the waist under round shoulders, a round head
+with a neck and a nose, and of these only what the person has: hair (short, long, a bun; one in ten has none), a
+woolly hat with a bobble or a cap with a peak, a scarf, a rucksack, a shopping bag in the right hand. A part's
+second colour (a shoe, a hat's turn-up, a rucksack's lid) is a darker shade painted into its corners, so a part
+still costs one draw. The shoulders turn a little with each step, and each person is 0.93 to 1.07 times as tall
+and 0.9 to 1.12 times as broad as the usual.
+
+- **`Look` has new fields, all optional** (`cut`, `hat`, `scarf`, `carry`, `tall`, `broad`): a look of only
+  shirt, trousers, skin and hair is still a whole person with short hair (the player on foot is one).
+- **Winter.** `randomLook(shirt, winter)`: `Game.winter()` says whether snow lies (`snowing`, so until 26
+  December, and never while a city is guessed). Then 54 % wear a woolly hat, 45 % a scarf and every other one a
+  coat; otherwise 14 % a cap and nothing woolly (of 10,000 looks each).
+- **No children**, on purpose: people get knocked over.
+- **What it costs to draw.** With 16 people about in Berlin the crowd is 22 of 113 draws (16 parts, 6 of them
+  throwing a shadow; it was 14) and 28 thousand of 912 thousand triangles.
+- `tests/figures.test.ts`: 12 tests (3 before). The head is found by its name now, not by its place in the list
+  (`PART_NAMES`, `partsOf`).
+- Pictures: `node tools/people-shot.mjs <folder>` (play view, close, above, from the side) shows them as it did
+  the old ones.
+
+**Checked**
+
+- `npx tsc --noEmit` clean; `npx vitest run`: 77 files, 896 tests pass; `npm run build` builds.
+- In a browser on the working tree: the four towns of the table; the party at the passage played by the game's
+  own driver; the people looked at from above with and without snow and from the side; in the game with
+  `?try=snow` one of the three people then about had a woolly hat and a scarf on, with `?try=nosnow` none of 17
+  did.
+- **`tools/doorbell-test.mjs` and `tools/arrow-people-test.mjs` fail, and fail the same on `b7910d8`** (run
+  there in a second checkout): the first at "tapped: the arrow is theirs, nothing else is shown" (the tenants'
+  note is still up after the tap), the second in its part 2 (the arrow in a car: a wait of 30 s runs out). Its
+  part 1, walking into someone, passes on both. They are among the old tools known to fail; not looked into.
+- Not tried on a real phone or tablet.
+
 ## Handoff from the session "3DA: debugging and optimising" (13 December 2026): the first minute
 
 Written by session_01SDAhzH2XYMS8Lkoi4EZVeC, the debugging session of the entry of 12 December further down. The

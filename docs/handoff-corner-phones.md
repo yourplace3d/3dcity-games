@@ -1,4 +1,196 @@
-# Handoff: the corner page on two iPhones, direct pairing, the Table layout and a stand to print (13 December 2026)
+# Handoff: the corner page on two iPhones (13 December 2026)
+
+Two handoffs of the same day by session_01SDAhzJJZj3zh6AYvmgSuUN, the later one first. Everything is on the
+branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull request #115** ("Corner page with
+eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
+Nothing was merged and nothing was deployed to mindmacher.com/3da.
+
+## Later handoff (13 December 2026, 21:00 UTC): the bracket, the gamepad game, devices stuck on an old page
+
+Written on the owner's "Handoff", which followed their "Stop". The session had been cleared (`/clear`) before
+this part, so it began from the files and the earlier handoff below, not from memory.
+
+### Read this first: the owner's devices show version 2, and nobody knows why
+
+The page is at **version 5** on the branch and on the published preview. The owner's iPad and both iPhones
+show **version 2**. Until that is solved the owner cannot see anything built after 20:23 UTC, which includes
+the gamepad in the shape they asked for.
+
+What happened (UTC; the owner's clock is one hour ahead):
+
+| When | What |
+|---|---|
+| 20:12 | The first game page published (no version shown). Owner: "Ok i m in but the game version isn t loaded". |
+| 20:23 | Version 2 published (a label in the controls, added so the owner could tell). They scanned codes for `…/corner/?v=2#phone-…`: "It says v2". |
+| 20:29, 20:36, 20:46 | Versions 3, 4 and 5 published. Each time the deployment reported `success` and the `site` branch held the new page. |
+| about 20:40 | Owner, after being told the icons would take version 4 by themselves: "Still saying v2". |
+| 20:48 | A screenshot of the iPad in the DuckDuckGo browser, reached from the Claude app by a link: "Lying phone · Version 2: gamepad", no Play button (so it really is version 2's page), "Another phone (detected) 19.2 × 11.1 cm". With it: "Same for the phones". The browser hides the address, so **which address that tab had is not known**; the newest links in the chat were the `?v=5` ones, sent a minute before. |
+
+Established:
+
+- **The publish worked.** The "Publish preview" run succeeded after every push. Where it was looked at
+  (the first game page, versions 4 and 5, the check page) the blob hash of the file on the `site` branch
+  equalled `git hash-object` of the branch's, and the `github-pages` deployment's last status was `success`
+  (20:36:35 for version 4, 20:46:55 for version 5, 20:56:21 for the check page below).
+- **Nothing in this repository keeps pages:** no service worker anywhere (searched), and the corner page
+  links no manifest.
+- **What the site actually sends was never seen.** This session's network refuses `yourplace3d.github.io`
+  (the web-fetch agent too). To get it the session asked once to move onto the owner's "3DA game" environment
+  (it lists these four repositories; it does not allow that host yet, so a second approval would have
+  followed). **The owner declined.** Nothing else was tried that way.
+
+Not established, the two candidates:
+
+1. **The devices show kept copies:** old tabs, icons made from older addresses, pages the phone kept. Then
+   the `?v=5` links were not what was on the screens.
+2. **GitHub Pages sends old copies for some addresses,** longer than its ten minutes, or without regard to
+   the `?…` part. If so, the page's own update (below) is weaker than the owner was told, because it relies
+   on a never-used `?t=…` address reaching the server.
+
+**The next step, ready but not yet given to the owner:** a check page,
+https://yourplace3d.github.io/3dcity-games/preview/pr-115/corner/check.html (`public/corner/check.html`,
+published 20:56 UTC). Opened on a device, it fetches the corner page seven ways (the plain address, `?v=2`,
+`?v=5`, each once as the device opens it and once with `cache: 'reload'`, then a never-used `?t=…` with
+`no-store`) and shows for each the version it got and the answer's `age`, `x-cache`, `x-served-by`,
+`cache-control`, `last-modified`, `date`. A sentence at the top says what it means, and two buttons open the
+page for the lying and the standing phone under a never-used address. It sends nothing anywhere. Its path
+never existed before, so no device can hold an old copy of it. **The owner said "Stop" while it was
+publishing: they were told it was coming, never given the link, and have not opened it.** Offer it; do not
+assume they know of it. One screenshot of it from the iPad, and one from a phone, settles which candidate it
+is:
+
+- Every row version 5: the devices had old tabs or icons. The buttons on the check page open the new page.
+- "As this device opens it" old, "asked again from the server" new: the device kept copies (the check has
+  just replaced them for that browser; a Home Screen icon keeps its own, separate from Safari).
+- "Asked again from the server" old for `?v=2` or `?v=5`, the never-used address new: GitHub's cache holds old
+  copies per address. A fresh address works; so does the page's own update.
+- The never-used address old too: the server sends an old page whatever the address. Then publish the page
+  under a new path (a path that never existed cannot be kept anywhere) and rethink the update, for example
+  file names that carry the version.
+- The check page itself "not found": the deploy does not reach that device.
+
+**Tell the owner only what was seen.** Twice they asked "Do i need to update the home screen buttons?" and
+twice were told no, the icons take the new version by themselves; that did not hold. "Close it and open it
+again" was said over and over this evening and never helped.
+
+### Where things stand
+
+| What | Where, and how far |
+|---|---|
+| The branch | `claude/quirky-galileo-31gcyc`, all pushed. Before this note its head was `3216228`. |
+| Pull request #115 | Open, draft. "Check game and engines" passed on `3216228`; "Preview check" (about 10 minutes, it plays the local build and says nothing about the live site) was still running when this was written. |
+| The corner page | `public/corner/index.html`, **version 5** (`<meta name="corner-version" content="5">`). Published: the `site` branch's copy is the same file. |
+| The check page | `public/corner/check.html`, published. Made to find the fault above; it can go once that is solved (it holds `NEWEST = 5`, to be raised with the page if it stays). |
+| The game with the gamepad at the sides | In the page since version 4. Tested with two paired pages in a test browser. **Never seen on the phones.** |
+| The page updating itself | In the page since version 5. Tested in a test browser. **Not confirmed on the real site,** and a device still on a page older than 5 has no such check. |
+| The fixed bracket | `tools/corner-stand/corner-bracket.scad` and `.stl`. One solid in OpenSCAD. **Not printed.** |
+| Codes for the phones | Pictures of two QR codes were sent as files (made with the `qrcode` package and Playwright in the scratchpad; not kept). The addresses: `…/corner/?v=5#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing). The pairing codes cannot be made ahead: each phone makes its own. |
+
+### What the owner said, in order
+
+- Of the stand, to begin with: "We actually can just build it already fixed. You can decide the angle nothing
+  has to move Only thing news are is make a whole in the middle of the sockets to measure the fix glue points
+  on the cases should be easy". Read as: no hinge, no clicks, a fixed angle of the session's choosing, and a
+  hole through the middle of each leaf to mark where it is glued on a case.
+- Of the bracket: "Ok good for a model. I continue with the cardboard stand." So the cardboard stand is what
+  they use; the bracket and the printed stand are for later.
+- "Can we make the game playable so that the lower cell works as the gamepad?" Asked which game (a question
+  card), they chose **the corner page's town** over the real 3DA game on the standing phone.
+- Of the first gamepad, which filled the lying phone's screen and moved the whole town behind the standing
+  glass: "Nice try but obviously the gamepad most be like in the game at the side not hiding the screen. The
+  screen is completely hidden therefore the 3d effect s lost". **The town must stay on both phones;** controls
+  go at the sides, as the touch controls do in 3DA.
+- "It says v2 but i may be to stupid to find the play button": the Play button showed only once the phones
+  were paired. From version 3 it always shows and says to pair first.
+- "So i need to try the link. Can you just put me here the two qr codes for the pairing?" They want codes to
+  scan from the iPad's screen, not steps to follow.
+- "Still saying v2", the screenshot, "Same for the phones", the declined environment change, "Stop",
+  "Handoff".
+
+### The fixed bracket (`tools/corner-stand/corner-bracket.scad`)
+
+An L to glue between the two phone cases: one leaf under the lying case, one behind the standing case. Fixed
+at **100°** (`angle`; it leans the standing phone back so its camera looks up at the face, as the page
+suggests). Leaves 60 mm along the seam (clear of the camera bumps), 60 mm and 62 mm long, 3 mm thick. A 5 mm
+hole through the middle of each leaf (`HD`), drop-shaped so it prints lying sideways: put a pen through to
+mark the case. A brace behind the corner, flat underneath so it does not rock on the table. The STL lies on
+its end (`print = true`): no supports, and the layers run round the corner. The README there has a section on
+it. Rendered as one solid; **not printed.** Where exactly the two cases sit in the corner (the standing case's
+edge on the lying leaf, the lying case pushed against it) is left to the gluing; the holes are for that.
+
+Also committed, because the repository's stop hook asks for everything left uncommitted to be committed and
+pushed: the earlier part's glue-on hinge (`corner-hinge.scad`, `.stl`; the bracket takes its place) and finer
+click grooves in `corner-stand.scad`. **`corner-stand.stl` is older than that last change, and
+`corner-hinge.stl` may be older than its source too: export again before printing either.**
+
+### The game (in `public/corner/index.html`, the section "the game")
+
+On paired phones in Table, **Play: this phone is the gamepad** (in the controls) makes that phone the pad.
+The town stays on both phones. The pad is a see-through layer over the lying phone's picture: a stick at
+your left, Boost and Start at your right, the score at the top, Exit in the corner. Push the stick the way
+the car should go as you see it (up is away from you, into the town and up the standing phone); pulled right
+back while slow, the car reverses. A round is 60 s: collect stars (three at a time), a bump into traffic
+stops the car for half a second and costs 2 s, Boost is 1.6 times the speed, the best score is kept in
+`localStorage` (`corner3d-best`). Blocks, the town's edge and the roadside trees are solid.
+
+- **Who does what.** The pad (`setPad`, `padStep`) sends `{p:[x, y, boost]}` about 30 times a second and
+  `{g:'on'|'off'|'start'}` four times over (the channel may drop messages). The other phone runs the game
+  (`gameMsg`, `startGame`, `newRound`, `gameStep`) and sends `{h:[score, seconds left, state, best]}` 5 times
+  a second and `{s:[x, z, heading, stalled, the stars…]}` about 30 times a second. The pad draws its own copy
+  of the car and stars from that (`mirrorGame`, `mirrorStep`), so the car crosses the seam. Everything is in
+  the town's own measure (the town is 1 across; `ROUND`, `VMAX`, `BLOCKS`, `LINES`); the meshes are built with
+  the town (`gameMeshes`, called from `buildCity`), so they come back when the layout is rebuilt.
+- **Upright from your seat.** With the rotation lock the page stays upright on a phone lying sideways, so
+  the pad and the score are turned a quarter (`uprightLayer`) and touches are turned back (`toYou`).
+- **Tested** with two paired pages in Playwright (see "Testing without phones" below): pair with
+  `window.__pair`, click `#p-play` on one, drag on `#gp-stick`, read `window.__game.state()` on both. A drag
+  towards the page's right (away from you, with the lock) drove the car into the town on both pages, and the
+  score reached the pad. The test scripts were in the scratchpad and are gone.
+- **Told to the owner as things to look at:** the stick and the buttons cover a little of the town at the two
+  ends of the lying phone; with 14 cars of traffic the 2 s penalty may be harsh. By the numbers the car is
+  about 12 mm long on the glass (the owner was told 6 mm, which was the first shape's, with a smaller town).
+
+### Versions, and the page updating itself (from version 5)
+
+- The version is one number, `<meta name="corner-version" content="N">` at the top of the page. **Raise it
+  with every change to the page.** The controls show it.
+- At its start, and when it comes back to the front, the page fetches itself as `?t=<now>` with `no-store`
+  (`checkVersion`). If that copy's number is higher it goes to `?v=<number>`, keeping the `#phone-…` part.
+  Already at that address and still old: it stays (no loop). Paired, pairing or playing: no reload, the
+  version label says "tap for version N" instead. Not on claude.ai. Hook `window.__version`.
+- Tested in Playwright by serving an old copy for the icon's address, also for an icon made from `?v=2`: one
+  move to `?v=5`; no loop when even that address is old; a paired phone kept its pairing and took the new
+  version on a tap of the label.
+
+### What cost time, so it need not again
+
+- **A `?v=N` link given out before its deploy has finished pins the old page to that address.** Wait for the
+  deployment: `gh api "repos/yourplace3d/3dcity-games/deployments?environment=github-pages&per_page=1"`, then
+  `…/deployments/<id>/statuses` (the first is the latest), and compare `git hash-object <file>` with
+  `gh api "repos/…/contents/preview/pr-115/corner/<file>?ref=site" --jq .sha`. `repos/…/pages` is refused
+  here. From a push to the deployment's `success` took about a minute each time.
+- **`var name` at the top of a plain script is `window.name`:** a function put there becomes a string. It
+  made every row of the check page read "failed".
+- **OpenSCAD 2021:** flat shapes that touch only at a point give "mesh not closed" once extruded; let them
+  overlap. A picture needs `xvfb-run -a openscad -o x.png …`; without it the file is empty and nothing says so.
+- **Playwright from a script outside the repository:**
+  `createRequire('/home/user/3dcity-games/')('playwright')`.
+- **Pairing in a test:** wait for the answering page's "Hold this phone…" before `__pair.read(code)`, and
+  give the offer up to 30 s when other pages are open.
+- **A picture from the phone test is the page as it lies on the glass,** a quarter turned. Say so when
+  sending one, or it reads as a mistake.
+
+### Open, in this order
+
+1. **Why the devices show version 2:** the check page, as above. Nothing else is worth showing the owner
+   until that works.
+2. **The owner's verdict on the gamepad at the sides,** once a phone runs version 4 or later. They have only
+   ever seen the first shape.
+3. Then, if asked: the size of the stick and buttons, the traffic's penalty, the car's size.
+4. The earlier handoff's list, below, from its first item on (results from the phones: the face seen
+   sideways, the angle against the cardboard).
+
+## Earlier handoff (13 December 2026, 18:10 UTC): direct pairing, the Table layout and a stand to print
 
 From session_01SDAhzJJZj3zh6AYvmgSuUN, on the owner's "Handoff". It carries on from `HANDOFF-corner.md` in
 `yourplace3d/3da-full` (corner mode in the game, the first prototype). Everything here is on the branch
@@ -77,31 +269,8 @@ PETG. Unknown: the owner's printer and bed (never answered; it fits 200 × 200).
    offered (not built): a small QR taped beside the iPad's camera as the "face"; jsQR already gives its
    corners, its known size gives the distance. Asked whether to build it; no answer yet.
 3. A **stand preset** on the page (the seam and heights of the printed stand), once it is printed.
-4. **Touch on the lying phone** for games: **built** as a gamepad (below). Moving the town by touch: not built.
-
-## The game: the lying phone as a gamepad (13 December, later)
-
-The owner, building the cardboard stand: "Can we make the game playable so that the lower cell works as the
-gamepad?", and chose the corner page's town over the real 3DA game. On paired phones, **Play: this phone is
-the gamepad** (in the controls, paired only) turns that phone into a pad: a stick (push the way the car
-should go, as seen from where you sit; pulled right back while slow, it reverses), Boost (×1.6) and Start.
-The pad sends `{p:[x,y,boost]}` about 30 times a second and `{g:'on'|'off'|'start'}` four times over; the
-other phone runs the game (`startGame`, `gameStep`) with the whole town moved behind the standing glass
-(`layoutTable`: `G.L = Lb*1.05`, behind the seam) and sends `{h:[score, seconds left, state, best]}` 5 times
-a second. A green car drives the streets (blocks, the town's edge and the roadside trees are solid), three
-stars to collect, 60 s a round, a bump into traffic stops you for half a second and costs 2 s, best score in
-`localStorage` (`corner3d-best`). Both screens turn their buttons and score to read upright from your seat
-when the rotation lock keeps the page upright on a sideways phone (`uprightLayer`, `toYou`). Tested with
-two paired Playwright pages (a drag on the pad's stick drove the car into the town; the score reached the
-pad); hook `window.__game`. **Changed the same evening** on the owner's "the gamepad must be like in the game at the side not hiding
-the screen … the 3d effect is lost": the pad no longer covers the lying phone and the town is no longer moved
-behind the standing glass. The town stays on both phones as in Table; the pad is a see-through overlay (stick
-at your left, Boost and Start at your right, score at the top, Exit in the corner) and the pad phone keeps its
-own copy of the car and stars (`mirrorGame`, `mirrorStep`), placed from `{s:[x, z, heading, stalled, stars…]}`
-which the other phone sends about 30 times a second. The controls show the page's version (so the
-owner can tell which page a Home Screen icon runs). The Play button always
-shows and asks to pair first. **The owner saw version 2 on the phones** (pad covering the screen); the
-overlay version not yet.
+4. **Touch on the lying phone** for games: **built** as a gamepad (the later handoff, above). Moving the
+   town by touch: not built.
 5. From before: two phones over the internet (Supabase Realtime) only if direct pairing is not enough;
    corner mode in the game itself (3da-full, behind 3dcity-games); walking the streets on corner screens
    (analysis given: easier in 3DA than in Your Place, `yourplace3d/3d-city-floor-view`).
@@ -116,22 +285,3 @@ overlay version not yet.
 - The fake camera shows no face, so face finding can't be tested this way. Using a face picture to test needs
   the owner's say-so first (see `HANDOFF-corner.md` in 3da-full).
 - The owner follows on an iPad: send pictures as files, not Markdown images of container paths.
-
-## Versions, and why the phones kept showing an old page (13 December, late)
-
-The owner's Home Screen icons kept showing version 2 after 3 and 4 were published ("Still saying v2"),
-although the publish had succeeded (the `site` branch held the new page; deployment `success`). An icon opens
-the address it was made from, and both the phone and GitHub Pages' cache (per address, query included) may
-keep a page for 10 minutes each. Fixed in the page from **version 5** on:
-
-- The version is one number, `<meta name="corner-version" content="N">` at the top of
-  `public/corner/index.html`. **Raise it with every change to the page.** The controls show it.
-- At start, and whenever the page comes back to the front, it fetches itself as `?t=<now>` (an address
-  nothing can have kept). If that copy's number is higher it goes to `?v=<number>`, keeping the `#phone-…`
-  part. Already at that address and still old: it stays (no loop). Paired, pairing or playing: no reload,
-  the version label offers "tap for version N" instead. Not on claude.ai.
-- Tested with Playwright by serving an old copy for the icon's address (also an icon made from `?v=2`):
-  one move to `?v=5`; no loop; a paired phone keeps its pairing and takes the new version on a tap. Hook
-  `window.__version`.
-- A phone that still holds a page older than 5 has no such check: it needs one fresh load (a `?v=5` link in
-  Safari, or waiting out the caches), after which its icon keeps itself up to date.

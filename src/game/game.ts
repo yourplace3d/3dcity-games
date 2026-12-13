@@ -1722,7 +1722,7 @@ export class Game {
     const side = line.kind === 'path' ? 0 : line.w / 2 + 1.4;
     const [x, y] = w.roads.lanePoint(p, side);
     if (!w.free(x, y, 0.4)) return;
-    const fig = this.crowd.add(randomLook());
+    const fig = this.crowd.add(randomLook(undefined, this.winter()));
     if (fig < 0) return;
     this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, fig, pose: { phase: Math.random() * 6, swing: 0 } });
   }
@@ -1953,7 +1953,7 @@ export class Game {
     }
     if (c.driver !== 'none') {
       // the driver gets out and runs
-      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook());
+      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook(undefined, this.winter()));
       const side = c.r + 1;
       if (fig >= 0) this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, fig, pose: { phase: 0, swing: 0 } });
       this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? T.tookPolice : c.kind === 'bus' ? T.tookBus : T.tookCar);
@@ -3982,6 +3982,11 @@ export class Game {
   private snowfall: Snowfall | null = null;
   /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
   private snowWhere: [World, number] | null = null;
+
+  /** Whether snow lies here just now: the people in the street then come in coats, woolly hats and scarves (`figures.ts`). */
+  private winter(): boolean {
+    return !!this.snowWhere && snowing(this.snowWhere[1]);
+  }
 
   /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
   private snow(dt: number, w: World, s: Shot): void {

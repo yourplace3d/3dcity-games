@@ -31,16 +31,23 @@ next night. What it did is in the entry under this one.
   fast-forwarded to it. **Branches:** `claude/funicular-cars-story-count` is all in `main` now and can go; no pull
   request was opened, the owner said to deploy.
 
-**For the owner (none asked yet)**
+**Decided by the owner (13 December, after the deploy)**
 
-1. **The tree goes with the run** when "Continue the story" is tapped in the car at Christmas: its button puts the
-   run down, as it does on any run. If the tree should stay on the car and the run wait instead, that is a change.
-2. **A funicular's car waits for whoever is on its track** (as a tram does) and edges through after 5 s. In
-   Lisbon's narrow streets that once made a 15.6 s stand at the Bica. Say if it should rather ring and push on.
-3. **Not looked at, still:** trains turning back at tunnel mouths (Kowloon); railway tunnels are not read from the
-   tiles (`tiles.ts`). Road tunnels are driven through out of sight (`tunnels.ts`); trains could be too.
-4. **The counts:** in a week, `select detail, sum(n) from public.play_counts where kind = 'story' group by detail`
-   says how many of those offered "Continue the story" took it (`go`, `town`) or said "Not now" (`later`).
+- **"Continue the story" ends the tree as well:** "Continue the story ends the tree as well". Tapped in the car at
+  Christmas, its button puts the run down with the tree on board, as on any run: that is how it is meant, and how it
+  is live. Nothing to change.
+
+**Side quests, to be remembered** (the owner: "the others stay side quests to be remembered"; none to be built
+until asked, but bring them up when they fit)
+
+1. **A funicular's car waits for whoever is on its track** (as a tram does) and edges through after 5 s. In
+   Lisbon's narrow streets that once made a 15.6 s stand at the Bica. It could ring and push on sooner.
+2. **Trains turning back at tunnel mouths** (Kowloon's lines; not looked at): railway tunnels are not read from the
+   tiles (`tiles.ts`), so a line into a hill ends at its mouth. Road tunnels are driven through out of sight
+   (`tunnels.ts`); trains could be too.
+3. **Read the story's counts after a week** (from 20 December): `select detail, sum(n) from public.play_counts where
+   kind = 'story' group by detail` says how many of those offered "Continue the story" took it (`go`, `town`) or said
+   "Not now" (`later`). The counts go to the owner in the chat, never into this repository.
 
 **What cost time, so it need not again**
 

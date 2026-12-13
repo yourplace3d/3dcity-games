@@ -5,7 +5,7 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
-## Version 8 (13 December 2026, 23:10 UTC): what the owner's video of version 7 showed
+## Version 8 (13 December 2026, 23:00 UTC): what the owner's video of version 7 showed
 
 **Read this first.** Ten minutes after the codes for version 7 the owner sent a video of 10 seconds
 (`IMG_0674.mov`, no words with it, and next to no sound in it): **3DA runs in the corner page on both
@@ -39,6 +39,59 @@ no errors; the page's own game as before. The codes for version 8 were sent as a
 Open: the owner's word on smoothness and on the driving; whether walking 290 m to the next car is wanted
 in the corner (3DA's own way), or a button that brings a car when none is near. The stick's ring still lies
 partly under the Dynamic Island; the knob is free, and the owner used it.
+
+### Where things stand (the owner's "Handoff", 23:02 UTC)
+
+The owner asked for this handoff one message after version 8 was sent, as they did after version 6. Their
+last words on the thing itself are the video; **the three questions put to them are unanswered** (below).
+
+| What | Where, and how far |
+|---|---|
+| The branch | `claude/quirky-galileo-31gcyc`, all pushed, nothing left uncommitted. Version 8 is commit `9bfbc8a`; version 7 is `aa654d1`. |
+| Pull request #115 | Open, draft, unmerged, no conflict, no reviews, no review threads; its one comment is the preview bot's link. It must stay open and unmerged. This session is subscribed to its activity and had one safety-net check-in set for 23:05 UTC. |
+| The checks | On `9bfbc8a`: "Build preview" and both "Check game and engines" passed; "Play it and take pictures" was still running at 23:01 UTC. On `f506c89` (the same game code) all four passed. |
+| The published preview | Version 8: the `site` branch holds it since 23:00:54 UTC, deployment `success` at 23:01:18 UTC; the bot's comment says "Built from 9bfbc8a". The site itself cannot be opened from this container. |
+| The codes | Version 8, sent as a file with a picture of the new pad: `…/corner/?v=8#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing). Again: `node tools/corner-test/codes.mjs <picture.png> <version>`, only once that version's deployment has finished. |
+| Seen on phones | Version 7, by the owner's video. Version 8 by nobody yet. |
+| Nothing else touched | Nothing merged, nothing deployed to mindmacher.com/3da, `yourplace3d/3da-full` untouched, no saved game read or written (see "Known" under version 7). |
+
+**Asked of the owner, unanswered:**
+
+1. Does it run smoothly on the phones? (A video cannot tell.)
+2. How does the driving feel, with the stick and the brake?
+3. On foot the next car can be far (in the video: 290 m to the ring, no car near). Keep 3DA's own way (you
+   walk), or a button that brings a car when none is near?
+
+Also never answered, and now there is a way to see it: whether the phones find a newer version by
+themselves. A phone on version 7 that is paired or playing shows "Version 7 · tap for version 8" in the
+menu; one that is neither moves to version 8 when the page comes to the front (`checkVersion`).
+
+**Open, in this order:**
+
+1. The owner's answers, above. Change what they name, raise the version, wait for the deployment, send
+   new codes.
+2. If it is slow on the phones: fewer metres across (+ on the pad), then the shadow map and what the second
+   phone draws. The game already lowers its sharpness by itself when pictures come slowly (`Game.tune`).
+3. Shadows of the houses that lie flat are still drawn at full height (a shadow with no house to it).
+4. The second phone when the playing one crosses into the next map square: the code has never run. Test
+   with two baked districts side by side.
+5. A typed place, and the cities of the list other than the one the owner tried: unseen. Which city the
+   video shows was not said (Hamburg is the first of the list).
+6. The stick's ring lies partly under the Dynamic Island; the knob is free and the owner used it.
+7. The check page (`public/corner/check.html`) goes once the page's own update has been seen to work.
+8. The earlier lists further down (the face seen sideways, the angle against the cardboard, the filming idea).
+
+**What goes with this container** (none of it is in the repository, all of it can be made again):
+
+- The district of Berlin for the test build: `/home/user/corner-testmap/map/` (18 files, from the `map/`
+  folder of the owner's own artifact "3DA"; see "What was tested, and how" under version 7 for the build).
+- The owner's video (`/root/.claude/uploads/…/52c343b0-IMG_0674.mov`) and the stills taken out of it with
+  `ffmpeg`; the pictures and codes that were sent.
+
+**To pick up:** read this section and "Version 7" below it; `npm ci`, then `npx tsc --noEmit`, `npm test`,
+`npm run build` are the fast checks; the page itself is plain JavaScript in `public/corner/index.html` and
+is tried with `tools/corner-test/drive.mjs` (its own game) and `drive3da.mjs` (3DA, needs the test build).
+Raise `corner-version` in the page and `NEWEST` in `check.html` with every change to the page.
 
 ## Version 7 (13 December 2026, 22:40 UTC): 3DA itself in the corner page
 

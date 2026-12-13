@@ -9,22 +9,28 @@ lives.
 Written by session_01SDAhzH2XYMS8Lkoi4EZVeC, the debugging session of the entry of 12 December further down. The
 owner asked for a review ("Review the game as is focus on the game loop ... what can we improve?"), got eight
 small fixes and seven bigger changes proposed, and answered: "Of the small fixes do 2-8 leave 1 as is then do
-the 1. Of the bigger ones". This entry is what was built on that. **None of it is live.**
+the 1. Of the bigger ones". This entry is what was built on that. Shown pictures and asked whether to put it
+live, the owner answered: "Yes live and merge an fix the start car sitting in walls as well already and put it
+live". **All of it is live since 13 December 2026**, and so is the start car's fix asked for in that answer.
 
 **Where things stand**
 
-- **Not live and not in `main`.** All of it is on the branch `claude/brave-cori-175uvw`, on top of `main` as at
-  `9e112c3` (merged in with `6856463`), pushed. No pull request was opened (none was asked for; one would give
-  the owner a copy to play at `…/preview/pr-<n>/`). The owner was shown pictures and asked whether to put it
-  live; not answered when this was written.
-- **NOT on the server:** `docs/supabase/play_counts_firstminute.sql`. It lets three new words through (`tour`:
-  `late`; and the kind `result`: `shown`, `again`, `on`) and is otherwise the function that is live
-  (`play_counts_story.sql`). Until the owner says yes the server drops the three, as it drops any word it does
-  not list; the game plays the same either way. Tried on a throwaway Postgres on this machine, never on the
-  server.
-- **To put it live, on the owner's yes only:** merge the branch into `main`, apply that file (if they say yes to
-  it too; before the deploy, so that no day's counts are lost), run "Deploy the game", and look at the live
-  game.
+- **Live since 13 December 2026, about 17:41 UTC:** small fixes 2 to 8 and the short first delivery. `main` was
+  fast-forwarded from `9e112c3` to `c87ecaf` and "Deploy the game" run by hand (run 49141820132, success).
+  Looked at on https://mindmacher.com/3da/ with the counters answered locally: a first visit in Berlin gets its
+  tree to a family 336 m on by road, no way against a one-way street; the new words are in the files it serves.
+- **On the server since 13 December 2026, 17:39 UTC:** `docs/supabase/play_counts_firstminute.sql`, through the
+  Supabase connector as migration `play_counts_firstminute`, before the deploy so that no day's counts are lost,
+  after a trial in a transaction that was rolled back (as `anon`: `result` with `again`, `on`, `shown` and
+  `tour` with `late` were stored; `result` with a word it does not list or with none, `tour` with a made-up word
+  and a made-up kind were dropped). md5 of `count_play`'s body: `9ac8afe3d42144a1c4e178191e3e52db` before (that
+  of `play_counts_story.sql`), `e0665b889ee51b719249749ff4851b0c` now; of the table's comment
+  `007cd893bc98d5cdcaea6ac969c9d281` now. `anon` may call it as before; the table has row level security on and
+  no policy, as before. **A later change to `count_play` starts from this file and checks for its md5.**
+- **The start car's fix** ("The start car stands where a car fits", below) was built after that, on the same
+  word, and put live with a second deploy: see the last line of "Checked".
+- No pull request was opened (none was asked for). The branch is `claude/brave-cori-175uvw`; `main` has all of
+  it.
 
 **What is on the branch**
 
@@ -127,7 +133,45 @@ them, none driven):
   rule itself costs nothing: at the same 24 corners in Lisbon a ring was found along the streets in 781 of 960
   tries with it and in 781 without, and at 16 in Tübingen in 462 and 466 of 640.
 
-**For the owner to know** (said to them in the chat with the pictures; none of it answered yet)
+**The start car stands where a car fits** (`src/game/startSpot.ts`, whose header has the why;
+`Game.parkedBeside` in `src/game/game.ts`, used by `Game.start`, `Game.moveStart` and the spot after being
+caught; 16 tests in `tests/startSpot.test.ts`). The owner, 13 December: "fix the start car sitting in walls as
+well".
+
+- **What was wrong:** the car was put 1 m outside the edge of its street, as wide as the map gives the street,
+  and nothing asked whether a car fits there (`standBeside` did ask, for the player only). On lanes narrower
+  than the map says, that is inside a building: at 24 of 192 street corners its middle was (9 of 24 in Lisbon, 6
+  in Nuremberg, 5 in Tübingen, 2 in Paris, 1 each in Hamburg and New York, none in Berlin and São Paulo). From
+  one such start, `49.4521,11.0767` in the old town of Nuremberg (the tools' own spot, not the one a search for
+  the town gives), the game's own driver wedged after 11 m and the tree came too late, 6 drives of 6; on the
+  code before this branch it did not leave the spot at all in 130 s.
+- **Now, in this order:** at the kerb there, as always, where a car fits (its middle clear by 1.3 m and both its
+  ends, 1.6 m before and behind, by 1.2 m: what `Game.parkCars` asks before it parks a car); else at the kerb
+  the nearest place along the same street where it fits, either way, 4 m at a time up to 24 m, never on the
+  street's last metres; else in the road there, half a metre nearer its middle at a time; else in the middle of
+  the road. The player stands 2.4 m from the car's middle on its pavement side where they are clear of walls,
+  else on its road side, else 3.6 m behind or before it. Where a car fits at the kerb nothing changed.
+- **Measured** at 24 street corners each in Nuremberg, Lisbon, Tübingen and Berlin, the old place and the new at
+  the same corners (a script outside the repository: the car as `Game.moveStart` puts it, asked with
+  `World.free` as above): a car did not fit where it used to be put at 28 of 96 (Lisbon 12, Nuremberg 9,
+  Tübingen 6, Berlin 1), its middle inside a building at 9. Now it fits at all 96: 68 at the kerb as before, 16
+  moved along the street (20 m at most), 12 in the road (Lisbon 8, Tübingen 3, Nuremberg 1), none in the middle;
+  the player clear of walls at all 96, 2.4 m from the car.
+- **Driven** with `tools/spawn-test.mjs`: from the Nuremberg start above the first Christmas delivery was made
+  in 3 drives of 3 (after 21, 24 and 27 s). After being caught there, the player stood 3.6 m from the car:
+  behind it, with no room on either side.
+- **A car in the road is in the way of traffic.** On a lane with houses close on both sides the start car now
+  stands where cars drive. One that comes waits behind it for 5 s and then pushes past (`pilot`: `stuck`, then
+  `pushy`), as with any car left in the road. Before, such a car stood half in the wall and half in the same
+  lane. Not watched over minutes with a player who never gets in.
+- **Not changed:** `World.free` knows walls, water and what stands in the street, not other cars. At the start
+  the car is put down before any other is parked, so nothing is in its place; after being caught, and where a
+  wish or a party moves the start, it can be put where a parked car stands, as it could before. And `startAway`
+  in `src/christmasUi.ts` measures its way from the kerb at the place it asks for; the car may stand up to 24 m
+  along from it.
+
+**For the owner to know** (said to them in the chat with the pictures; their answer was the yes above, with
+nothing on these points)
 
 - **A newcomer's first run pays and scores less:** its first delivery pays $70 to $140 before the time left (the
   tree $90 to $290) where a usual one's way is worth about $500 (paid out up to $300), so the run scores a few
@@ -167,17 +211,14 @@ them, none driven):
 - **The next part of town is still loaded during many first deliveries** (56 and 63 of 191; nearly always
   before). The game goes on while it loads. Keeping a first delivery inside the middle was weighed and not
   built: from a start near the edge of the middle it would turn the player round.
-- **The car a player starts beside can be put into a house wall, on the live game too.** `Game.start` and
-  `moveStart` put it 1 m outside the edge of the street as the map gives its width, and do not ask whether a car
-  fits there (`standBeside` does ask, for the player). On lanes narrower than the map says, that is inside a
-  building: at 24 of 192 street corners its middle was (9 of 24 in Lisbon, 6 in Nuremberg, 5 in Tübingen, 2 in
-  Paris, 1 each in Hamburg and New York, none in Berlin and São Paulo), and at as many on the other kerb, where
-  it stood before this branch turned it. Of the nine town starts driven with `tools/spawn-test.mjs` one is such
-  a spot, `49.4521,11.0767` in the old town of Nuremberg (the tools' own spot, not the one a search for the town
-  gives): there the game's own driver wedges after 11 m and the tree comes too late, 6 drives of 6, with and
-  without the one-way rule; on the live code it does not leave the spot at all in 130 s. Whether a player gets
-  such a car out was not tried. Older than this branch and not changed: it was not asked for. Told to the owner
-  and offered as a next step.
+- **A first delivery's home up a lane too narrow for the game's own driver** (Lisbon, from the start
+  `38.7139,-9.1394`: "a family on Travessa do Arco da Graça"). The lane is some 4 m wide between its walls where
+  it leaves the street at local (-234, 304); the driver bumped into its corner, went back and forth there, 28 m
+  short of the ring, and the tree came too late. 2 drives of 11 from that start ended so (the one that was
+  followed went there; the tree's home is drawn anew each time, and none of the 13 drives before the start car's
+  fix went to that lane). The start is the same as before the fix: the car fits at its kerb there. Whether a
+  player gets a car up that lane was not tried. Nothing asks how wide a street really is between its houses when
+  a ring is put on it, for anyone's delivery. Told to the owner; not asked for, not built.
 - **The game's own driver took 30 s to the first delivery in one of nine set-ups** of
   `tools/first-minute-test.mjs` (a phone on its side, English; 351 m of road) and 16 to 22 s in the others; in
   an earlier run 52 s in one. The tool prints the seconds and asserts none.
@@ -193,8 +234,8 @@ of 29 November, a first visit that begins in the driver's seat. Bring them up wh
 
 **Checked**
 
-- `npx tsc --noEmit` clean; `npx vitest run`: 76 files, 866 tests pass (36 new in `tests/firstDelivery.test.ts`
-  and one in `tests/roads.test.ts` for `against`); `npm run build` builds.
+- `npx tsc --noEmit` clean; `npx vitest run`: 77 files, 882 tests pass (36 new in `tests/firstDelivery.test.ts`,
+  one in `tests/roads.test.ts` for `against`, 16 in `tests/startSpot.test.ts`); `npm run build` builds.
 - `tools/first-delivery.mjs` (new): the measurement above. It also counts the ways against a one-way street and
   those that leave the middle of the part of town loaded.
 - `tools/first-minute-test.mjs`: "ok". Nine set-ups (phones upright and on their side, a desktop, English and
@@ -202,9 +243,12 @@ of 29 November, a first visit that begins in the driver's seat. Bring them up wh
   driver, and the first ring and its drop-off a short way on.
 - `tools/christmas-test.mjs`: "All good." (a first visit's Christmas run: the numbers above).
   `tools/route-test.mjs`: "ok" (552 routes across Dresden, none against a one-way street).
-- `tools/spawn-test.mjs` (a first visit with the tour, the game's own driver, against `vite preview`): the first
-  Christmas delivery made at every start but the one where the car stands in a wall ("Known gaps"): Lisbon 27 s,
-  São Paulo 18, Paris 36, Hamburg 42, Berlin 30 and 24 (two starts), New York 24, Tübingen 27, Nuremberg 24.
+- `tools/spawn-test.mjs` (a first visit with the tour, the game's own driver, against `vite preview`). Before
+  the start car's fix the first Christmas delivery was made at every start but the one where the car stood in a
+  wall: Lisbon 27 s, São Paulo 18, Paris 36, Hamburg 42, Berlin 30 and 24 (two starts), New York 24, Tübingen
+  27, Nuremberg 24. With it: Nuremberg's wall start 24, 27 and 21 s, its other start 24, Berlin 33 and 27,
+  Tübingen 54, São Paulo 33, Paris 42, Hamburg 24, New York 24; Lisbon 9 drives of 11, after 18 to 51 s (the two
+  others: "Known gaps", the narrow lane).
 - **The other browser tools, each run on the branch and, where it failed, on `main` as well.** Pass: ui, police,
   route, interruptions, try-link, skill, gem, bring, funicular, square-change, christmas-review, bigmap (with
   its arguments). Pass after being brought up to this branch: `trophies-test` (closes the card before it looks
@@ -218,7 +262,14 @@ of 29 November, a first visit that begins in the driver's seat. Bring them up wh
   part 2 of `claims-test` (needs a local Postgres), `selfdrive-test`.
 - Played in a browser at phone size from Berlin's start, a Christmas run and a plain one, with pictures of each
   step for the owner. Not tried on a real phone.
-- Nothing was written to the server, and nothing was deployed.
+- With the start car's fix, run again: `tools/first-minute-test.mjs` "ok" (the first "Delivered" after 15 to 22
+  s in its nine set-ups), `tools/christmas-test.mjs` "All good." (a wish to an address moves the start with
+  `moveStart`), `tools/bring-test.mjs`, `tools/takeaways-test.mjs`, `tools/police-test.mjs` and
+  `tools/ui-test.mjs`: all pass. `tools/first-delivery.mjs` was not run again: its numbers above are from before
+  the fix. The ways it measures begin at the car, which now stands somewhere else at 28 of the 96 corners
+  measured for the fix: a metre or three nearer the middle of its street at 12, up to 20 m along it at 16.
+- Written to the server: the one migration under "Where things stand", nothing else. Deployed twice, each on the
+  owner's word above.
 
 **What cost time, so it need not again**
 

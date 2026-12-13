@@ -1,6 +1,6 @@
 -- The first minute counted so that it can be read again (written 13 December 2026, "play_counts_firstminute").
--- NOT applied: to be applied on the owner's yes. Until it is in, the server drops the three new words below, as it
--- drops any word it does not list; nothing else changes, and the game plays the same either way.
+-- Applied to the server on 13 December 2026, 17:39 UTC, on the owner's yes ("Yes live and merge"), before that
+-- day's deploy. Before it the server dropped the three new words below, as it drops any word it does not list.
 --
 -- Why. The review of the game in December 2026 found that the counts of the first minute no longer say what they
 -- seem to:

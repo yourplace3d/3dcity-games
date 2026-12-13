@@ -20,8 +20,8 @@ the streets, buildings, water and hills come from the same map squares as
   wish. **The tree is on the car the player starts beside**: getting in begins the drive home (in a car already,
   it is on that car at once; where no car is near, it is fetched as below). Its clock waits until the car first
   moves (faster than 1 m/s), so that a new player loses no time reading how to drive; a tree that did not get home
-  (too late, caught, the car wrecked) waits in a ring where its leg began, and the words say so (both built
-  13 December 2026, not live yet). A run of three is the tree, the
+  (too late, caught, the car wrecked) waits in a ring where its leg began, and the words say so (both live since
+  13 December 2026). A run of three is the tree, the
   presents and Santa's missing sled, all to one home: the player's own in the part of town loaded, the nearest,
   else a family's (a house 250 to 550 m off, named by its street, and at most 1.1 km by road from the car with
   the tree, as far as a run's first delivery goes; where no family's home is that near by road, the nearest a
@@ -158,15 +158,27 @@ the streets, buildings, water and hills come from the same map squares as
   card says how to walk back (`tour` and `firstStep` in `src/main.ts`). On a touch screen "Skip the tour"
   takes two taps: the card lies bottom left, where the thumb that steers comes down, so a first tap only asks
   ("Skip? Tap again") and a second within four seconds skips; with a mouse it is one click. The last card comes
-  3.5 s after the first delivery, once the delivery's own line has been read (both built 13 December 2026, not
-  live yet).
+  3.5 s after the first delivery, once the delivery's own line has been read (both live since 13 December 2026).
 - You start on foot beside a parked car. Walk up to any car and get in: parked ones are free, taking one
   with a driver in it is an offence. The car you start beside stands the way its street goes on: on a one-way
   street the way the traffic goes (it stood against it on every one the map draws the other way round), and not
-  facing a dead end where the other way leads on (`wayToFace` in `src/game/firstDelivery.ts`; built 13 December
-  2026, not live yet).
+  facing a dead end where the other way leads on (`wayToFace` in `src/game/firstDelivery.ts`; live since 13
+  December 2026). And it stands where a car fits (`src/game/startSpot.ts`; the owner on 13 December 2026: "fix
+  the start car sitting in walls as well"). It was put 1 m outside the edge of its street, as wide as the map
+  gives the street, and nothing asked whether a car fits there: on a lane between houses that is narrower than
+  the map says, that is inside a house, and from one such start in the old town of Nuremberg the game's own
+  driver could not get the car out. Now: at the kerb there, as always, where a car fits (its middle and both its
+  ends clear, as the game asks before it parks any car); else at the kerb a few metres along the same street,
+  either way, the nearest place it fits within 24 m; else in the road there, as near its side as the houses
+  leave room for; and in the middle of the road where not even that fits, rather than in a wall. The player
+  stands on its pavement side, or on its road side, or behind or before it, wherever they are clear of walls.
+  The same after being caught, when the player is put down beside a car a few streets away, and where a wish or
+  a party puts them down a little way off. At 96 street corners in Nuremberg, Lisbon, Tübingen and Berlin a car
+  did not fit where it used to be put at 28 (its middle inside a building at 9), and fits at all 96 now: 68 at
+  the kerb as before, 16 moved along the street (20 m at most), 12 in the road (8 of them in Lisbon), none in
+  the middle.
 - **The first delivery is a short one** (`src/game/firstDelivery.ts`; proposed in the review of December 2026,
-  the owner on 13 December: "do the 1. Of the bigger ones"; built that day, not live yet). For a player who has
+  the owner on 13 December: "do the 1. Of the bigger ones"; built and put live that day). For a player who has
   never delivered anything (kept in the browser), the first delivery is about 300 m of road from where they
   stand to "Delivered", and begins the way the car beside them faces. In a plain run one ring waits 45 to 140 m
   on along the street, and its drop-off is 120 to 280 m on from there, the way they come to the ring (the way to
@@ -198,9 +210,13 @@ the streets, buildings, water and hills come from the same map squares as
   there the usual three rings are laid. Played in a fresh browser from Berlin's start with the game's own driver
   (`tools/first-minute-test.mjs`): the first "Delivered" after 16 to 30 s of play in its nine set-ups, a
   Christmas run among them. And from the starts of eight towns with the tour (`tools/spawn-test.mjs`: Berlin,
-  Hamburg, Nuremberg, Tübingen, Lisbon, New York, Paris, São Paulo), each first Christmas delivery was made, 18
-  to 42 s into the play.
-- **One text at a time** (built 13 December 2026, not live yet). After a delivery a trophy and the homes' words
+  Hamburg, Nuremberg, Tübingen, Lisbon, New York, Paris, São Paulo), with the start car where a car fits: each
+  first Christmas delivery was made, 18 to 54 s into the play, also from the start in the old town of Nuremberg
+  where the car stood in a wall (3 drives of 3; none of 6 before). In Lisbon 9 drives of 11 delivered. In the
+  two others the tree came too late; the one that was followed went to a family's home up a lane some 4 m wide
+  between its walls, and the game's own driver wedged at its mouth, 28 m short. Whether a player gets a car up
+  that lane was not tried.
+- **One text at a time** (live since 13 December 2026). After a delivery a trophy and the homes' words
   wait their turn (`src/oneByOne.ts`): one at a time, never while another line is up, and not while a run's
   result is due. A trophy earned while the game waits behind a card, as on a right guess of the city, is said
   once the card is closed (it showed at once, dimmed under the card). The card "Private mission: your first
@@ -430,14 +446,14 @@ the streets, buildings, water and hills come from the same map squares as
   collected on a return; a Where am I? round; how long a visit played, as one of four spans; each step
   of the first-time tour (1 a city loaded, 2 in a car once the camera has landed, 3 a package on board,
   4 the first delivery; once a page for each), the tour skipped with the step it was at, and the page
-  left while its first card was up (built 13 December 2026, not live yet: every step that is passed is counted,
+  left while its first card was up (live since 13 December 2026: every step that is passed is counted,
   in order, also one whose card never shows and after the tour was skipped, `src/tourSteps.ts`; at Christmas
   getting in is having the tree on board, steps 2 and 3 at once, and from 8 December only a card that showed was
   counted, so the counts read as if nobody got into the car. "A run begun" waits for its first package's clock
   to run, which at Christmas is when the car first moves with the tree. And three new words: the first package
   lost to its clock before any delivery, `tour`: `late`; a run's result on the screen and which of its two
-  buttons is pressed, `result`: `shown`, `again`, `on`. The server counts these three only once the owner has had
-  `docs/supabase/play_counts_firstminute.sql` put on it, and drops them until then); each step of the way to
+  buttons is pressed, `result`: `shown`, `again`, `on`. The server counts these three since
+  `docs/supabase/play_counts_firstminute.sql` was put on it on 13 December 2026); each step of the way to
   a first home (`firsthome`: the card "Private
   mission: your first home" shown for the first time, or again after a "Later"; its answer, "Show me the
   place" or "Later"; the marked worn-down flats reached; one of them bought, or another first flat; the flat
@@ -459,7 +475,7 @@ the streets, buildings, water and hills come from the same map squares as
   it: then they follow you, at a distance, and never catch you for that alone. Turn off the street, drive
   the right way again or stop for them, and they let it go with a warning: no fine, and what you carry stays on board (a clean run is
   gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. More heat brings more police cars. Stay out of their sight and it cools off; stop next to
-  one in a chase and you're caught and fined. Built 13 December 2026, not live yet: a patrol car in a chase that
+  one in a chase and you're caught and fined. Live since 13 December 2026: a patrol car in a chase that
   drives into you is not you ramming it (it steers at the player, and head on into one keeping their lane it
   counted as "You rammed the police" and another badge); it is rammed only when you drove into it at more than
   twice its own speed towards you, so one standing across the road, crossing or creeping still counts
@@ -469,8 +485,8 @@ the streets, buildings, water and hills come from the same map squares as
 - **The yellow arrow** shows where to go: over the ring while it is in the picture, else at the edge of the
   screen with the distance. In a car it points the way the road goes next, a spot 25 to 70 m along the way
   to the goal (further the faster you go), so it turns before a corner and points back for a turnaround;
-  on foot it points straight at the goal, as one can cut across a square (`src/game/wayAhead.ts`). Built
-  13 December 2026, not live yet: with several packages waiting, the arrow, the line on the road and the little
+  on foot it points straight at the goal, as one can cut across a square (`src/game/wayAhead.ts`). Live since
+  13 December 2026: with several packages waiting, the arrow, the line on the road and the little
   map lead to the one nearest by road, not the one nearest in a straight line, which in a town with a river or a
   railway is often the ring across it (chosen again twice a second and kept unless another is clearly nearer, by
   15 % and 30 m, so the arrow does not swing between two rings); and in a car the distance on the arrow and on
@@ -733,7 +749,7 @@ sees you going the wrong way follows you, without catching you for it (`wrongWay
 The arrow's way keeps to one-way streets too, and on a street the map has as two carriageways takes the one that goes its way: it leads
 against a one-way street only where the map has no other way (`wrongWay` in `src/game/roads.ts`). So a place just behind you on a one-way
 street is shown round the block, and a job's distance and clock are those of that way. A way says when it does run against one (`against`
-of `RoadNet.route`): a player's very first delivery is not laid out to such a place (built 13 December 2026, not live yet).
+of `RoadNet.route`): a player's very first delivery is not laid out to such a place (live since 13 December 2026).
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
 the streets and tracks and mostly carry straight on. On double track a tram keeps to the track of its side of the road (the right-hand
 one, the left-hand one where traffic keeps left): the map says of neither track which way it is run, so that is told from the other track

@@ -50,6 +50,7 @@ import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads
 import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { besideCar, startSpot } from './startSpot';
 import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
 
 const FOV = 42;
@@ -934,13 +935,12 @@ export class Game {
     this.clearSkids();
     this.world = world;
     this.scene.add(world.model.group);
-    const line = world.roads.lines[place.line];
-    const [cx, cy] = world.roads.lanePoint(place, line.w / 2 + 1);
-    const [hx, hy] = world.roads.heading(place);
-    const car = this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
+    // the car where a car fits, and the player beside it (`startSpot.ts`)
+    const parked = this.parkedBeside(place);
+    const car = this.addCar('sedan', parked.car[0], parked.car[1], parked.th);
     car.driver = 'none';
     this.startCar = car;
-    const [px, py] = this.standBeside(place);
+    const [px, py] = parked.me;
     this.me.x = px;
     this.me.y = py;
     this.me.hp = 100;
@@ -2025,24 +2025,27 @@ export class Game {
   moveStart(place: PathState): void {
     const w = this.world;
     if (!w || this.car) return;
-    const line = w.roads.lines[place.line];
-    const [cx, cy] = w.roads.lanePoint(place, line.w / 2 + 1);
-    const [hx, hy] = w.roads.heading(place);
+    const spot = this.parkedBeside(place);
     const c = this.startCar;
-    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: cx, y: cy, th: Math.atan2(hy, hx), vx: 0, vy: 0 });
-    const [px, py] = this.standBeside(place);
+    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: spot.car[0], y: spot.car[1], th: spot.th, vx: 0, vy: 0 });
+    const [px, py] = spot.me;
     this.me.x = px;
     this.me.y = py;
     this.me.vx = this.me.vy = 0;
     this.cam = { ...this.cam, x: px, y: py };
   }
 
-  /** Where to stand next to a car parked at the kerb there: on the pavement, or in the road where a wall is in the way. */
-  private standBeside(p: PathState): [number, number] {
+  /**
+   * A car parked for the player at a place on a street, and where they stand beside it: at the kerb where a car
+   * fits, else a few metres along the street, else in the road, never in a house wall on a lane narrower than the
+   * map says (`startSpot.ts`); the player on its pavement side, or in the road where a wall is in the way.
+   */
+  private parkedBeside(place: PathState): { car: [number, number]; th: number; me: [number, number] } {
     const w = this.world;
-    const half = w.roads.lines[p.line].w / 2;
-    const [x, y] = w.roads.lanePoint(p, half + 3.4);
-    return w.free(x, y, 0.5) ? [x, y] : w.roads.lanePoint(p, half - 1.4);
+    const free = (x: number, y: number, r: number): boolean => w.free(x, y, r);
+    const at = startSpot(w.roads, free, place);
+    const [hx, hy] = w.roads.heading(at.place);
+    return { car: w.roads.lanePoint(at.place, at.side), th: Math.atan2(hy, hx), me: besideCar(w.roads, free, at.place, at.side) };
   }
 
   private toRoad(minD: number, maxD: number): PathState | null {
@@ -2279,12 +2282,9 @@ export class Game {
     // start again as the game began: on foot, with a parked car to take right beside you
     const p = this.toRoad(120, 320);
     if (p) {
-      const w = this.world;
-      const half = w.roads.lines[p.line].w / 2;
-      const [cx, cy] = w.roads.lanePoint(p, half + 1);
-      const [hx, hy] = w.roads.heading(p);
-      this.addCar('sedan', cx, cy, Math.atan2(hy, hx)).driver = 'none';
-      [this.me.x, this.me.y] = this.standBeside(p);
+      const spot = this.parkedBeside(p);
+      this.addCar('sedan', spot.car[0], spot.car[1], spot.th).driver = 'none';
+      [this.me.x, this.me.y] = spot.me;
     }
     // what else it cost, and where one is now: the word in the middle says the fine alone, and a load silently
     // gone and a strange street were left for the player to work out

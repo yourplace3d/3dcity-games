@@ -13,6 +13,31 @@ version 5). Version 6 is on the branch and on the published preview (deployment 
 were sent the two codes (`…/corner/?v=6#phone-floor-tab-100-30-15-0-4`, `…#phone-back-tab-100-30-15-0-4`) and
 two pictures from the test browser as files.
 
+### Where things stand (the owner's "Handoff", 21:36 UTC)
+
+The owner asked for this handoff one message after version 6 was sent. **They have said nothing about
+version 6**: not whether the phones took it, not how it drives. Start by asking.
+
+| What | Where, and how far |
+|---|---|
+| The branch | `claude/quirky-galileo-31gcyc`, all pushed, nothing left uncommitted. Head before this note: `62c96ca`. |
+| Pull request #115 | Open, draft, unmerged; it must stay so. This session is subscribed to its activity: check results and the preview bot's comment arrive as notifications by themselves. |
+| The checks | "Check game and engines" and "Build preview" passed on `d63b706` (version 6) and on `62c96ca`. "Play it and take pictures" was cancelled on `d63b706` (overtaken by the next push, not failed) and still running on `62c96ca`. It plays the game's own build and says nothing about the corner page. |
+| The published preview | Version 6: the `site` branch's `corner/index.html` and `check.html` equal the branch's; last deployment `success` at 21:35:27 UTC. |
+| The codes | Sent as a file. To make them again, for any version: `node tools/corner-test/codes.mjs <picture.png> <version>`. The pictures sent lie in `/home/user/corner-qr/` of this container and go with it. |
+| The game in 3DA | Not started. `yourplace3d/3da-full` is untouched this session. |
+
+**Open, in this order:**
+
+1. **What the owner saw of version 6**: did the phones move to it by themselves, on a tap of the version
+   label, or only by the codes (the first try of the page's own update on real phones); does it run smoothly;
+   do the streets hold at the seam while driving.
+2. **Their verdict on the driving**: the list under "For the owner to judge" below. Change what they name,
+   raise the version, wait for the deployment, send new codes.
+3. **The check page** (`public/corner/check.html`) goes once the page's own update has been seen to work.
+4. **Then 3DA**, as under "Then 3DA" below. Ask before starting: it is the larger piece, in another repository.
+5. The earlier lists further down (the face seen sideways, the angle against the cardboard, the filming idea).
+
 ### What the owner asked, and what was answered
 
 "So thing is that we need to follow the car. Can we do that with a 3DA branch or should we take the game how
@@ -72,7 +97,7 @@ steering is what 3DA will have.
 
 Test scripts are kept now, in `tools/corner-test/` (they were lost twice with the scratchpad):
 `harness.mjs` (serves `public/corner/` under the preview's path, opens two phone pages in Playwright and
-pairs them), `drive.mjs` (half a minute with turns, a round started; prints how far the second phone's view
+pairs them), `codes.mjs` (the two codes to scan, as a picture), `drive.mjs` (half a minute with turns, a round started; prints how far the second phone's view
 is from the first's), `shots.mjs <folder> [1|2]` (pictures of both phones, and both as seen from the seat,
 through `compose.py`). Playwright is not one of this project's packages; the scripts take it from the machine.
 

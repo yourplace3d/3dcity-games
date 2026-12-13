@@ -1,3 +1,6 @@
+-- SUPERSEDED, never applied: its three words went onto the server with play_counts_story.sql (12 December 2026),
+-- which carries them. Kept for its notes; do not paste it (its guard would stop it, as the function has moved on).
+--
 -- Christmas wishes counted (written 8 December 2026, "play_counts_xmas"). For the owner to paste into the
 -- Supabase SQL editor whenever they like ("The count is not that important i can add that whenever you give it
 -- for me to paste"). Until it is in, the server drops the three new words, as it drops any word it does not list;

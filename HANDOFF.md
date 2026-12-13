@@ -4,6 +4,139 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: funiculars, the story's count" (13 December 2026)
+
+Written on the owner's "Yes deploy and then write a handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, the session that
+wrote the handoff of 11 December below (rings, the Peak Tram, the story's line) and answered its three questions the
+next night. What it did is in the entry under this one.
+
+**Where things stand**
+
+- **Live:** the game as at `a867e93`, "Deploy the game" run 136, 13 December 2026, 10:00 to 10:01:42 UTC, on its
+  first attempt. Checked after: mindmacher.com/3da serves the same files a build of `a867e93` makes here (the same
+  hashed names, `index-Bks6qMji.js` and `events-WWtBK-tO.js`), with the funicular's paint and the `story` counts in
+  them. `main` is a commit or two further, this note alone.
+- **On the server since 12 December, about 00:05 UTC:** `count_play` from `docs/supabase/play_counts_story.sql`
+  (migration `play_counts_story`): the kind `story` (`offered`, `go`, `town`, `later`) and the Christmas wishes'
+  `xmas-made`, `xmas-opened`, `xmas-done`, which had been dropped since #105 because `play_counts_xmas.sql` was never
+  applied. Checked by md5 after (in the entry below). `story` rows come from the deploy above on.
+- **What went live with this deploy,** each in the entry below:
+  1. **A funicular's own car** (`e580915`): short, slow and yellow, after Lisbon's lifts, on every funicular (the
+     Peak Tram, the Glória, the Bica, the Lavra, Montmartre); it lies along the slope and gives way like a tram.
+  2. **"Continue the story" counted, and at Christmas 3 s after getting into the car with the tree** (`b260feb`).
+  3. **`tools/funicular-test.mjs`**, a browser check of Lisbon's three and the Peak Tram on real tiles.
+- **`main` moved under the branch:** session_01SDAhzH2XYMS8Lkoi4EZVeC put its notes on `main` (`6a70a2a`, the
+  debugging session's handoff, HANDOFF.md only) on 12 December. The branch was rebased onto it (one clash, at the
+  top of this file: both entries kept, newest first), tested again (794 unit tests, `tsc`, the build) and `main`
+  fast-forwarded to it. **Branches:** `claude/funicular-cars-story-count` is all in `main` now and can go; no pull
+  request was opened, the owner said to deploy.
+
+**Decided by the owner (13 December, after the deploy)**
+
+- **"Continue the story" ends the tree as well:** "Continue the story ends the tree as well". Tapped in the car at
+  Christmas, its button puts the run down with the tree on board, as on any run: that is how it is meant, and how it
+  is live. Nothing to change.
+
+**Side quests, to be remembered** (the owner: "the others stay side quests to be remembered"; none to be built
+until asked, but bring them up when they fit)
+
+1. **A funicular's car waits for whoever is on its track** (as a tram does) and edges through after 5 s. In
+   Lisbon's narrow streets that once made a 15.6 s stand at the Bica. It could ring and push on sooner.
+2. **Trains turning back at tunnel mouths** (Kowloon's lines; not looked at): railway tunnels are not read from the
+   tiles (`tiles.ts`), so a line into a hill ends at its mouth. Road tunnels are driven through out of sight
+   (`tunnels.ts`); trains could be too.
+3. **Read the story's counts after a week** (from 20 December): `select detail, sum(n) from public.play_counts where
+   kind = 'story' group by detail` says how many of those offered "Continue the story" took it (`go`, `town`) or said
+   "Not now" (`later`). The counts go to the owner in the chat, never into this repository.
+
+**What cost time, so it need not again**
+
+- **A pull too gentle never starts again.** `Car.step` takes a speed under 0.02 m/s for standing still, after rolling
+  takes 0.4 m/s² off: a car whose pull is under about 0.8 m/s² gains less than that in one 0.05 s step and is put back
+  to zero, every step. Any new vehicle needs a pull well over the rolling (the funicular's is 2.5).
+- **A browser check must look for the failure, not the success.** The first `funicular-test.mjs` passed with a car
+  stuck for 162 s, because it asked only for a car, its length and its top speed (which was the speed it was put
+  down at). It now asks for end to end and no stand over 30 s. The unit test had the same blind spot.
+- **A `MutationObserver` reports nothing inside one synchronous `page.evaluate`** loop of `game.update` steps: its
+  records come after the loop. Look at the DOM after each step instead.
+- **One square of Lisbon holds the Glória, the Bica and the Lavra.** Loading each by name gives the same square; pick
+  the piece nearest the place (`funicular-test.mjs` does).
+- **A screenshot in the test browser takes about 20 s** of real time with SwiftShader at the iPad's size: lines over
+  the game that leave after their time (16 s for "Continue the story") are gone after it. Probe the DOM before.
+- **The "Open jobs" card comes 3.6 s into a visit on a real-time timer,** whatever the stepped clock says: close it
+  (`#btn-openjobs`) right before a picture, not after stepping.
+
+## Funiculars get their own car; "Continue the story" counted, and at Christmas in the car (12 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's answers to the three questions of the handoff below: "I didn't
+just think of that peak tram. I was thinking funiculars in general which should get shorter cars maybe you can be
+inspired by Lisboa?"; of the story's taps not being counted, "Do it"; and of the Christmas run, "It can appear three
+seconds after entering the car maybe?". Built on `claude/funicular-cars-story-count`, put on `main` and deployed on
+the owner's "Yes deploy and then write a handoff" (13 December; the handoff above says how it went). The server half
+went live first, on 12 December (below), as "Do it" asked.
+
+**A funicular's own car.** Every funicular's track (the tiles' `subclass: funicular`: the Peak Tram, Lisbon's lifts,
+Montmartre's) now runs a car of its own instead of the game's 25 m blue train: 9 m, yellow below a cream band round
+five windows a side, big windows at both ends (it never turns), a lamp at each, two axles, a trolley pole trailing
+from the roof; after the Glória's and the Bica's, with no company's name or emblem (`FUNICULAR` in
+`src/game/cars.ts`, the look `funicular` of a train; its body `funicular()` in `src/game/carBody.ts`). It runs at
+about 4 m/s (top 5), waits 8 s at each end (`FUNICULAR_WAIT_S` in `game.ts`), makes no train's rumble, and slows
+for cars and people on its track as a tram does, waiting and then edging through rather than turning back (`heavy` in
+`Game.pilot`: a train brakes for nothing but trains; Lisbon's lifts run up streets with the traffic, and the first
+picture of the Glória had a car of traffic on top of its car). It is drawn pitched along the ground under its
+wheels (`alongSlope` in `cars.ts`, at most 30°, since the ground's model is rougher than a track: on the Peak it read
+39° in places). No other car is pitched. A funicular's piece of track
+needs 60 m, not a train's 200 (`FUNICULAR_MIN_M`, `roads.ts`), so Lisbon's Lavra (188 m) gets its car.
+- **What cost time:** its pull. At 0.8 m/s² (a funicular's real gentleness) a car that stopped never set off
+  again: a step's gain was under the 0.02 m/s that `Car.step` takes for standing still, so the Glória's car stood
+  at its bottom end turning round every 3.5 s for good (the train's "stuck" turn), and on the way it ran at 1.9 m/s.
+  2.5 m/s² it is. The first unit test passed all the same, since it counted the speed the car was put down at and
+  took the standing for the wait: it now starts the car from a standstill and asks for end, end, end.
+- **Tested:** `tests/rails.test.ts` (a 150 m funicular up a hill of one in five: its car, short and slow, from a
+  standstill end to end and back, a wait of 6 to 12 s, pitched both ways; ordinary railway as long beside it gets no
+  train; fails at the old pull. And a car standing on its track: the funicular's stops short of it without turning,
+  the long train runs on into it as before; fails without the change). In a browser on real tiles,
+  `node tools/funicular-test.mjs` (new; `SHOTS=<folder>` for pictures, `PLACE=Hong` for one place), three
+  game-minutes stepped at each with the player beside the car: Lisbon's Glória (247 m end to
+  end, 34 m up), Bica (232 m, 27 m) and Lavra (170 m, 31 m), all in one square of tiles, each one car at a time, 9 m,
+  4 m/s at most, from end to end (221 of 247 m, 205 of 232, 153 of 170 measured along), tilted 11° to 18°; the
+  longest stand 8 to 11 s, but 15.6 s at the Bica, held up by someone on the track in its narrow street (the check
+  allows 30 s: never for good). The Bica is two tracks on the map, so it has two cars, as the real one has. Before
+  the pull was raised, the Glória's car stood at its bottom end for 162 s, turning round every 3.5 s: that is what
+  the check is for. The Peak Tram (one piece, 1,698 m, 320 m up) ran its car without a stop on the first run;
+  with the car giving way, one car, 4 m/s, 8 s at its end and no other stand, tilted up to the 30° cap; it went 437 m
+  along the straight line between the ends in three minutes (the track bends 1,698 m over 1,085), which the check's
+  first bar of 500 m took for a failure: the bar is 300 m now, and it passed again (403 m).
+- **Pictures:** `tools/car-show/` has it among the long vehicles (`node tools/car-shots.mjs <folder> long`).
+
+**"Continue the story" counted.** A new kind on the server's list, `story`: `offered` when the line shows, `go` or
+`town` for its button (the way shown here, or the home town loaded), `later` for "Not now" (`goOnTick` in
+`src/storyUi.ts`, `countPlay` in `src/linkCount.ts`). `docs/supabase/play_counts_story.sql`, **applied 12 December,
+about 00:05 UTC** through the Supabase connector as migration `play_counts_story`, after a trial in a rolled-back
+transaction (as `anon`: the four words stored, a made-up one dropped). The function's body and the table's comment
+on the server are the file's exactly since (md5 `9ac8afe3d42144a1c4e178191e3e52db` and
+`742f3861458f08ac409def1ae2e700e3`); `anon` may still call it. Until the game that sends `story` is live, no rows come.
+- **It also put the Christmas wishes on the server.** `play_counts_xmas.sql` had never been pasted: on 11 December the
+  live `count_play` was still `play_counts_firsthome.sql`'s, so the `xmas-made`, `xmas-opened` and `xmas-done` the
+  game has sent since #105 were dropped. The new file carries those three words, so they count from now; the old file
+  is marked superseded. Nothing before can be had back.
+- A later change to `count_play` starts from `play_counts_story.sql` and checks for its md5;
+  `tests/playCounts.test.ts` reads it now.
+
+**At Christmas, 3 s after getting into the car.** The tree is on board as soon as the player is in its car, and the
+line never came with a load on board, so in a Christmas run it came after the tree was home. Now, at Christmas, it
+comes 3 s of play after getting into a car with the tree on board (`GO_ON_IN_CAR_S`), whatever else is said then (the
+tree's own line is going by then); still never over a card or a box of the game's, nor while the doorbell has the
+player. Out of the car and in again counts from the new getting in. The tree on board does not send it away; a load
+taken while it shows still does (the presents, after the tree). Its button puts the run down, the tree with it, as
+the Story tab's always did; "Not now" keeps it. Runs of three are as before.
+- **Tested:** `tests/storyUi.test.ts` (40, three new: the counts; three seconds after getting in, with the tree,
+  and again after getting out and in; a package or the presents keep it away). In a browser on real tiles
+  (Nuremberg, `?try=christmas`, a made-up returning player on chapter 4, the iPad's 1000 × 690 touch screen, the
+  clock stepped; the script was not kept): nothing in 15 s on foot beside the car with the tree; got in, the line
+  came 3.05 s later, the tree on board, the run on, third among the lines at the top under the tree's line and
+  "Trophy: First car", over nothing; it stayed its 16 s. No page errors.
+
 ## Handoff from the session "3DA: debugging and optimising" (13 and 14 November, closed 12 December 2026)
 
 Written on the owner's "Handoff" by session_01SDAhzH2XYMS8Lkoi4EZVeC, the session that wrote the first notes at

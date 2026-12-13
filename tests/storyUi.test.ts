@@ -6,6 +6,10 @@ import { addPending, HELLO, keep, none, REGULARS, type Story } from '../src/game
 import { namesFor } from '../src/game/names';
 import type { Stage } from '../src/game/events';
 import type { RenoStage } from '../src/game/renovation';
+import { countPlay } from '../src/linkCount';
+
+// what the story counts (`count_play`), as the game would send it
+vi.mock('../src/linkCount', async (importOriginal) => ({ ...(await importOriginal<typeof import('../src/linkCount')>()), countPlay: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -107,7 +111,9 @@ function setup(story: Story, town: Partial<Town> = {}) {
     delivered: 10,
     cash: 500,
     run: { over: true },
-    job: null,
+    job: null as unknown,
+    car: null as unknown,
+    xmas: null as { where: string } | null,
     party: null,
     find: null,
     auto: false,
@@ -516,7 +522,7 @@ describe('"Continue the story", as a visit begins with a run of three or the Chr
     const play = (seconds: number) => {
       for (let k = 0; k < Math.round(seconds * 10); k++) {
         (s.inner as unknown as { playedS: number }).playedS += 0.1;
-        s.inner.goOnTick();
+        s.inner.goOnTick(0.1);
       }
     };
     const lines = () => s.host.show.mock.calls.map((c) => c[0] as El).filter((e) => e.classes.has('story-go'));
@@ -619,6 +625,95 @@ describe('"Continue the story", as a visit begins with a run of three or the Chr
     w.lines()[0].all('button')[1].click();
     expect(w.lines()[0].removed).toBe(true);
     expect(w.leaveRun).not.toHaveBeenCalled();
+  });
+
+  it('counts each time it is shown, and which of its buttons was tapped: go, town (the home town) or later', () => {
+    const story = () => vi.mocked(countPlay).mock.calls.filter((c) => c[0] === 'story').map((c) => c[1]);
+    vi.mocked(countPlay).mockClear();
+    const here = visit(at(8), { here: [flat] });
+    here.hush();
+    here.play(12);
+    expect(story()).toEqual(['offered']);
+    here.lines()[0].all('button')[0].click();
+    expect(story()).toEqual(['offered', 'go']);
+    const away = visit(at(8), { here: [], inTown: false });
+    away.hush();
+    away.play(12);
+    away.lines()[0].all('button')[0].click();
+    const no = visit(at(8), { here: [flat] });
+    no.hush();
+    no.play(12);
+    no.lines()[0].all('button')[1].click();
+    expect(story()).toEqual(['offered', 'go', 'offered', 'town', 'offered', 'later']);
+    // not shown: nothing counted
+    const first = visit(at(3), { here: [flat] });
+    first.hush();
+    first.play(20);
+    expect(story()).toHaveLength(6);
+  });
+
+  it('at Christmas, three seconds after getting into the car with the tree on it, the tree on board', () => {
+    // the owner, 11 December 2026: "It can appear three seconds after entering the car maybe?"
+    const v = visit(at(8), { here: [flat] });
+    const tree = { gift: 'tree' };
+    v.game.xmas = { where: '' };
+    v.game.job = tree;
+    // on foot beside the car, while lines come and go: not yet
+    v.play(20);
+    expect(v.lines()).toHaveLength(0);
+    // in the car: three seconds of driving, whatever else is said meanwhile (the tree's own line)
+    v.game.car = {};
+    v.play(2.9);
+    expect(v.lines()).toHaveLength(0);
+    v.play(0.2);
+    const [line] = v.lines();
+    expect(line).toBeDefined();
+    // the tree stays on board meanwhile and the line with it; home with the tree, then the presents taken: it goes
+    v.play(2);
+    expect(line.removed).toBe(false);
+    v.game.job = null;
+    v.play(0.2);
+    expect(line.removed).toBe(false);
+    v.game.job = { gift: 'presents' };
+    v.play(0.1);
+    expect(line.removed).toBe(true);
+    // its button puts the run down, the tree with it, as the Story tab's does
+    const w = visit(at(8), { here: [flat] });
+    w.game.xmas = { where: '' };
+    w.game.job = tree;
+    w.game.car = {};
+    w.play(3.1);
+    w.lines()[0].all('button')[0].click();
+    expect(w.leaveRun).toHaveBeenCalledOnce();
+    // out of the car and in again: three seconds from getting in again
+    const x = visit(at(8), { here: [flat] });
+    x.game.xmas = { where: '' };
+    x.game.job = tree;
+    x.game.car = {};
+    x.play(2);
+    x.game.car = null;
+    x.play(5);
+    x.game.car = {};
+    x.play(2.5);
+    expect(x.lines()).toHaveLength(0);
+    x.play(0.6);
+    expect(x.lines()).toHaveLength(1);
+  });
+
+  it("a run of three's package on board keeps it away, in the car or not; and at Christmas the presents too", () => {
+    const v = visit(at(8), { here: [flat] });
+    v.game.job = {};
+    v.game.car = {};
+    v.hush();
+    v.play(30);
+    expect(v.lines()).toHaveLength(0);
+    const x = visit(at(8), { here: [flat] });
+    x.game.xmas = { where: '' };
+    x.game.job = { gift: 'presents' };
+    x.game.car = {};
+    x.hush();
+    x.play(30);
+    expect(x.lines()).toHaveLength(0);
   });
 
   it("not with the run over, in the first visit's chapters, before a chapter opens, nor on a friend's link", () => {

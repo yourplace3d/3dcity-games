@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="6">
+<meta name="corner-version" content="7">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -29,6 +29,7 @@ header p{color:var(--lime);max-width:70ch;margin:12px 0 22px;font-size:17px}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 #stage{position:relative;background:#132420;border-radius:10px;overflow:hidden;height:min(64vh,620px);min-height:340px}
 #c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#c3{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}#c3[hidden]{display:none}
 #c:active{cursor:grabbing}
 .tabs{position:absolute;top:10px;left:10px;display:flex;gap:6px;z-index:2;flex-wrap:wrap}
 .tabs button,.btn{font:600 14px Inter,sans-serif;border:0;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer;background:rgba(255,255,255,.12);color:#fff}
@@ -122,6 +123,8 @@ body.pad #mon,body.pad #trk{display:none!important}
 #gp-top small{font:500 12px Inter,sans-serif;color:#dfe8e4;background:rgba(8,20,17,.5);padding:2px 8px;border-radius:999px}
 #gp-top small:empty{display:none}
 #gp-x{position:absolute;top:6px;left:8px;min-height:32px;padding:0 12px;font-size:13px;background:rgba(8,20,17,.55)}
+#gp-zoom{position:absolute;top:6px;right:8px;display:flex;gap:6px}#gp-zoom[hidden]{display:none}
+#gp-zoom .btn{min-height:32px;min-width:38px;padding:0;font-size:18px;background:rgba(8,20,17,.55)}
 #gp-stick{position:absolute;left:12px;top:50%;margin-top:calc(var(--s)/-2);width:var(--s);height:var(--s);border-radius:50%;background:rgba(8,20,17,.28);border:2px solid rgba(255,255,255,.45)}
 #gp-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(230,245,200,.85);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
 #gp-right{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:10px;justify-items:center}
@@ -136,7 +139,8 @@ body.pad #mon,body.pad #trk{display:none!important}
 #gh-top span{background:rgba(8,20,17,.72);padding:4px 14px;border-radius:999px;font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums}
 #gh-msg{position:absolute;left:0;right:0;bottom:12px;text-align:center}
 #gh-msg span{background:rgba(8,20,17,.72);padding:6px 14px;border-radius:10px;font:600 14px Inter,sans-serif}
-#gh-msg span:empty{display:none}
+#gh-msg span:empty,#gh-top span:empty,#gp-top span:empty{display:none}
+#mon input{min-height:40px;width:11em;border:0;border-radius:8px;padding:0 10px;font:inherit}
 </style>
 </head>
 <body>
@@ -147,6 +151,7 @@ body.pad #mon,body.pad #trk{display:none!important}
   <div class="top">
    <div id="stage">
     <canvas id="c" aria-label="3D view of two screens at a corner showing a city block"></canvas>
+    <canvas id="c3" hidden aria-label="3DA: the real map through this screen"></canvas>
     <div id="msg">Loading the 3D view…</div>
     <div class="tabs" role="group" aria-label="View">
      <button type="button" id="t-room" aria-pressed="true">The desk</button>
@@ -159,6 +164,7 @@ body.pad #mon,body.pad #trk{display:none!important}
     <div id="gpad" hidden><div class="uly" id="gp-ly">
      <div id="gp-top"><span id="gp-hud">★ 0</span><small id="gp-sub"></small></div>
      <button type="button" class="btn" id="gp-x">Exit</button>
+     <div id="gp-zoom" hidden><button type="button" class="btn" id="gp-zo" aria-label="See more of the town">&minus;</button><button type="button" class="btn" id="gp-zi" aria-label="See the town closer">+</button></div>
      <div id="gp-stick" aria-label="Steering: push the way the car should go"><div id="gp-knob"></div></div>
      <div id="gp-right"><button type="button" class="btn" id="gp-start">Start</button><button type="button" id="gp-boost">Boost</button></div>
      <p id="gp-msg"><span id="gp-msgt"></span></p>
@@ -174,6 +180,9 @@ body.pad #mon,body.pad #trk{display:none!important}
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
      <button type="button" class="btn ph main" id="p-play">Play: this phone is the gamepad</button>
+     <button type="button" class="btn ph main" id="p-play3">Play 3DA: this phone is the gamepad</button>
+     <span class="ph"><select id="p-city" aria-label="City for 3DA"></select></span>
+     <span class="ph"><input id="p-place" type="search" placeholder="or type any place" aria-label="Any place for 3DA" autocomplete="off" enterkeyhint="done"></span>
      <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
      <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
      <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
@@ -260,6 +269,7 @@ body.pad #mon,body.pad #trk{display:none!important}
    <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
    <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
    <li><b>Play:</b> with the phones paired in Table, tap the lying phone for its controls, then <b>Play: this phone is the gamepad</b>. The town stays on both phones; a see-through stick appears at the left of the lying one, <b>Boost</b> and <b>Start</b> at its right. Push the stick the way the car should go, as you see it: up drives away from you. The car keeps its place on the lying phone and the town moves under it, on and on; whatever stands in front of the car lies flat, so that it never hides the car, and rises as you come level with it. A small arrow at the car points to the nearest star. Collect the stars in 60 seconds; bumping into a car costs 2 seconds, and there is room to pass one on the other side of the street. <b>Exit</b> takes the controls away.</li>
+   <li><b>Play 3DA:</b> the same, with the real map and the real game. Choose a city (or type any place), then tap <b>Play 3DA: this phone is the gamepad</b>. The streets load on both phones, you sit in a car, and the town moves under it. The stick drives as in 3DA; the round button is the <b>Brake</b>, the other one gets you <b>out of the car and into one</b>. Drive into the rings to take a package and to bring it. Houses in front of the car are pressed down, so they never hide it.</li>
   </ol>
   <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
  </div>
@@ -980,7 +990,7 @@ function newPeer() {
   const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
   const p = {pc, ch};
   ch.onopen = () => { if (peer === p) paired(); };
-  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k) gameMsg(m); } catch(err) {} };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3) gameMsg(m); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
   return p;
 }
@@ -1127,7 +1137,7 @@ window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () =>
 // The other phone is told where the car and the view are, and at what time, and draws the town for now.
 let pad = null;          // on the gamepad: {x, y, boost, id}
 let game = null;         // on both phones: the game's state; mirror: true on the phone that is told
-const gameOn = () => !!game;
+const gameOn = () => !!game && game.kind !== '3da';     // the page's own game: its town is built for it
 const ROUND = 60, VMAX = .26, R_CAR = .013;
 const CELL = .32, NB = 6, P = CELL*NB;       // a block with its street; the town comes round again after NB blocks
 const HALF = .03, FRONT = .3;                // half a street's width; how far in front of the view the town is drawn
@@ -1157,13 +1167,15 @@ function toYou(dx, dy) {
 }
 
 // ----- the gamepad -----
-function setPad(on, quiet) {
+function setPad(on, quiet, tda) {
   if (on && !(peer && peer.ch.readyState === 'open')) return;
   if (on === !!pad) return;
   pad = on ? {x: 0, y: 0, boost: false, id: null} : null;
   document.body.classList.toggle('pad', !!pad);
   $('gpad').hidden = !pad;
-  if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, () => !!pad); startGame(false); layoutPad(); }
+  boostBtn.textContent = tda ? 'Brake' : 'Boost';
+  if (pad && tda) { setText('gp-sub', ''); sendSure({g: 'on', w: '3da'}, () => !!pad); start3da(false); layoutPad(); }
+  else if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, () => !!pad); startGame(false); layoutPad(); }
   else {
     knob(0, 0); boostBtn.classList.remove('on');
     if (!quiet) sendSure({g: 'off'}, () => !pad);
@@ -1194,7 +1206,7 @@ const boostBtn = $('gp-boost');
 const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); };
 boostBtn.addEventListener('pointerdown', boost(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEventListener(ev, boost(false));
-$('gp-start').addEventListener('click', () => { if (game && !game.mirror) newRound(); });
+$('gp-start').addEventListener('click', () => { if (!game || game.mirror) return; if (game.kind === '3da') { if (game.eng) game.eng.action(); } else newRound(); });
 $('gp-x').addEventListener('click', () => setPad(false));
 $('gpad').addEventListener('contextmenu', e => e.preventDefault());
 $('p-play').addEventListener('click', () => {
@@ -1204,6 +1216,13 @@ $('p-play').addEventListener('click', () => {
 });
 function padStep(now) {
   const g = game; if (!g) return;
+  if (g.kind === '3da') {
+    setText('gp-hud', g.top); setText('gp-start', g.button); setText('gp-msgt', g.text);
+    $('gp-start').style.visibility = g.button ? '' : 'hidden';
+    if (peer) setText('gp-sub', now - g.heard < 3000 ? '' : 'Waiting for the other phone…');
+    return;
+  }
+  $('gp-start').style.visibility = '';
   setText('gp-hud', `★ ${g.score}` + (g.state === 'run' ? `   ${clock(g.left)}` : ''));
   setText('gp-start', g.state === 'run' ? 'Restart' : g.state === 'over' ? 'Play again' : 'Start');
   setText('gp-msgt', hint(now));
@@ -1226,10 +1245,14 @@ function gameMsg(m) {
     }
     return;
   }
-  if (m.g === 'on') { if (pad) setPad(false, true); if (!game) startGame(true); }
+  // which game the gamepad plays: the page's own town, or 3DA (`w: '3da'`); what is on here gives way to it
+  const want = tda => { if (game && (game.kind === '3da') !== tda) stopGame(); if (!game) (tda ? start3da : startGame)(true); };
+  if (m.g === 'on') { if (pad) setPad(false, true); want(m.w === '3da'); }
   if (m.g === 'off' && game && game.mirror) stopGame();
-  if (m.s && !pad) { if (!game) startGame(true); if (game.mirror && (!game.snap || m.s[0] >= game.snap[0])) game.snap = m.s; }
-  if (m.h && game && game.mirror) game.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], text: m.h[4] || '', at: now};
+  if (m.s && !pad) { want(false); if (game.mirror && (!game.snap || m.s[0] >= game.snap[0])) game.snap = m.s; }
+  if (m.h && game && game.mirror && game.kind !== '3da') game.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], text: m.h[4] || '', at: now};
+  if (m.q && !pad) { want(true); if (game.mirror && (!game.snap || m.q.t >= game.snap.t)) { game.snap = m.q; if (m.a) game.area = m.a; } }
+  if (m.h3 && game && game.mirror && game.kind === '3da') game.hud = {top: m.h3[0], text: m.h3[1], at: now};
 }
 function startGame(mirror) {
   let best = 0; if (!mirror) { try { best = +localStorage.getItem(BKEY) || 0; } catch(e) {} }
@@ -1245,7 +1268,10 @@ function startGame(mirror) {
 }
 function stopGame() {
   clearInterval(game.pinger);
-  game = null; document.body.classList.remove('game'); $('ghud').hidden = true;
+  const tda = game.kind === '3da';
+  game = null; document.body.classList.remove('game'); $('ghud').hidden = true; $('c3').hidden = true;
+  $('gp-start').style.visibility = ''; $('gp-zoom').hidden = true;
+  if (tda) return;             // 3DA drew on a canvas of its own: the page's town is as it was
   layout(); buildCity(); remeasure();
 }
 function newRound() {
@@ -1474,6 +1500,108 @@ function mirrorStep(now) {
   }
   place(T, now);
 }
+/* ---------- 3DA: the real map and the real game ---------- */
+// The game itself, built into a file beside this page (3da.js, from src/corner/engine.ts of the game) and loaded
+// only when asked for. This page stays what it is: it knows the glasses, the eye, the pairing and the pad, and
+// tells 3DA for every picture where this phone's glass is and where the eye is. The phone that is the gamepad
+// plays; the other is told each moment ({q: …}) and draws it for now, as in the page's own game.
+const AREAS = [60, 80, 100, 120, 150, 200], AKEY = 'corner3d-area';   // metres of town across the lying phone: − and + on the pad
+let area3 = 100; try { const a = +localStorage.getItem(AKEY); if (AREAS.includes(a)) area3 = a; } catch(e) {}
+const zoom3 = d => { if (!game || game.kind !== '3da' || game.mirror) return; area3 = AREAS[Math.max(0, Math.min(AREAS.length - 1, AREAS.indexOf(area3) + d))]; try { localStorage.setItem(AKEY, area3); } catch(e) {} game.said = `${area3} m of town across this phone`; game.saidUntil = performance.now() + 1500; };
+$('gp-zo').addEventListener('click', () => zoom3(1)); $('gp-zi').addEventListener('click', () => zoom3(-1));
+const CITIES3 = [['Hamburg',53.5503,9.993],['Berlin',52.517,13.3889],['Munich',48.1372,11.5755],['Cologne',50.9384,6.9599],['Vienna',48.2083,16.3731],['Zurich',47.3769,8.5417],['Paris',48.8566,2.3522],['London',51.5074,-.1278],['Amsterdam',52.3731,4.8926],['Rome',41.8986,12.4769],['New York',40.758,-73.9855],['San Francisco',37.7879,-122.4075],['Tokyo',35.6595,139.7005]];
+const CKEY = 'corner3d-city';
+$('p-city').innerHTML = CITIES3.map((c, i) => `<option value="${i}">${c[0]}</option>`).join('');
+try { const k = JSON.parse(localStorage.getItem(CKEY) || '{}'); if (CITIES3[k.city]) $('p-city').value = k.city; if (k.place) $('p-place').value = k.place; } catch(e) {}
+let eng3 = null, lib3 = null, tries3 = 0;
+// 3DA keeps things in the browser's store under names that begin with "3da-" (the skill, the garage, the story,
+// Christmas…), and this page lies on the same address as the game. So before 3DA is loaded those names are sent
+// to a place of their own: playing here never reads or writes a saved game. This page's own names stay as they are.
+function ownStore() {
+  let real; try { real = window.localStorage; } catch(e) { return true; }     // no store at all: nothing can be written
+  if (!real || real.corner3da) return true;
+  const at = k => /^(3da-|drive-it-3d$)/.test(k = String(k)) ? 'corner3d-3da/' + k : k;
+  const store = {corner3da: true, getItem: k => real.getItem(at(k)), setItem: (k, v) => real.setItem(at(k), String(v)), removeItem: k => real.removeItem(at(k)),
+    key: i => real.key(i), clear() {}, get length() { return real.length; }};
+  try { Object.defineProperty(window, 'localStorage', {value: store, configurable: true}); } catch(e) {}
+  let got; try { got = window.localStorage; } catch(e) {}
+  return got === store;
+}
+// the file is asked for under this page's version, so that a new page never runs an old copy of it; after a
+// failure under another address, since a browser may remember that an address did not load
+const load3da = () => lib3 ||= (ownStore() ? import('./3da.js?v=' + VERSION + (tries3 ? '&r=' + tries3 : '')) : Promise.reject(new Error('no store of its own'))).then(() => { if (!window.corner3da) throw new Error('no 3DA in this copy'); return window.corner3da; }).catch(e => { lib3 = null; tries3++; throw e; });
+function start3da(mirror) {
+  const now = performance.now();
+  const g = game = {kind: '3da', mirror, eng: null, state: 'loading', drawn: false, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0,
+    snapAt: 0, hudAt: 0, sentText: null, top: '', text: 'Loading 3DA…', button: '', area: area3, said: '', saidUntil: 0};
+  document.body.classList.add('game');
+  $('ghud').hidden = !mirror; $('gp-zoom').hidden = false;
+  if (mirror) { g.pinger = setInterval(() => { if (game === g) send({k: [clk()]}); else clearInterval(g.pinger); }, 190); send({k: [clk()]}); }
+  const typed = mirror ? '' : $('p-place').value.trim(), c = CITIES3[+$('p-city').value] || CITIES3[0];
+  if (!mirror) { try { localStorage.setItem(CKEY, JSON.stringify({city: +$('p-city').value, place: typed})); } catch(e) {} }
+  load3da().then(async E => {
+    if (game !== g) return;
+    g.eng = eng3 ||= E.open($('c3'), phone);
+    if (mirror) { g.state = 'ready'; return; }         // it loads the streets the gamepad is in, once told
+    let at = {lat: c[1], lon: c[2]};
+    if (E.BAKED_AT) { const [lat, lon] = E.BAKED_AT.split(',').map(Number); at = {lat, lon}; }
+    else if (typed) {
+      g.text = `Looking for ${typed}…`;
+      const f = await E.placeNamed(typed);
+      if (game !== g) return;
+      if (!f) { g.state = 'failed'; g.text = `"${typed}" was not found: Exit, and try another name`; return; }
+      at = f.at;
+    }
+    g.text = 'Loading the streets…';
+    await g.eng.start(at);
+    if (game === g) { g.state = 'ready'; g.text = ''; }
+  }).catch(e => { if (game === g) { g.state = 'failed'; g.text = g.eng ? 'These streets did not load: Exit, and try again' : '3DA did not load: Exit, and try again'; } });
+}
+// where this phone's glass is and where the eye is, for 3DA
+const arr = v => [v.x, v.y, v.z];
+function frame3da(now) {
+  const q = G.scr[mi()], tb = table();
+  return {glass: [{pa: arr(q.pa), pb: arr(q.pb), pc: arr(q.pc)}], eye: arr(phoneEye(now)),
+    // Table: the view's middle at the middle of the lying phone (the nominal one, so both phones agree), as in the page's own game
+    anchor: tb ? [0, G.y0, G.b + G.H/2] : [0, G.yb, G.zc], scale: game.area/G.W, open: tb};
+}
+function step3da(now) {
+  const g = game, e = g.eng, real = (now - g.last)/1000, dt = Math.min(.1, real); g.last = now;
+  if (!g.mirror) g.area = area3;            // the gamepad chooses how much town is seen, and says so with every moment
+  if (e) { e.viewR = g.area*1.3; e.reach = g.area*1.6; }
+  if (g.mirror) {
+    uprightLayer($('gh-ly'));
+    const h = g.hud, live = h && now - h.at < 2500;
+    let text = live ? h.text : g.snap ? 'The gamepad has gone quiet' : 'Waiting for the gamepad…';
+    if (e && g.snap) {
+      e.frame = frame3da(now);
+      // what the gamepad said, carried on to this moment. Both phones count from the start of their picture,
+      // not from when they get round to it, so a phone that draws slowly is not also behind by its drawing
+      const age = g.pings.length ? Math.max(0, Math.min(.25, (performance.timeOrigin + now + g.off - g.snap.t)/1000)) : 0;
+      const st = e.show(g.snap, dt, age);
+      if (st === 'ok') g.drawn = true;
+      else text = st === 'failed' ? 'These streets did not load. Trying again…' : 'Loading the streets…';
+    }
+    setText('gh-score', live ? h.top : ''); setText('gh-text', text);
+  } else if (e && g.state === 'ready') {
+    e.frame = frame3da(now);
+    e.play(dt, {x: pad ? pad.x : 0, y: pad ? pad.y : 0, brake: !!(pad && pad.boost)}, real);
+    g.drawn = true;
+    if (now - g.snapAt > 30) { g.snapAt = now; send({q: e.snapshot(Math.round(performance.timeOrigin + now)), a: g.area}); }
+    const h = e.hud(); g.top = h.top; g.text = now < g.saidUntil ? g.said : h.text;
+    g.button = h.inCar ? 'Get out' : h.button ? h.button[0].toUpperCase() + h.button.slice(1) : '';
+    if (now - g.hudAt > 250 || g.text !== g.sentText) { g.hudAt = now; g.sentText = g.text; send({h3: [h.top, g.text]}); }
+  }
+  $('c3').hidden = !g.drawn;
+}
+$('p-play3').addEventListener('click', () => {
+  if (peer && peer.ch.readyState === 'open') return setPad(true, false, true);
+  const b = $('p-play3'); b.textContent = 'Pair the phones first: tap Pair the phones on both';
+  setTimeout(() => b.textContent = 'Play 3DA: this phone is the gamepad', 5000);
+});
+// for tests
+window.__3da = {zoom: zoom3, state: () => game && game.kind === '3da' && {mirror: game.mirror, state: game.state, area: game.area, drawn: game.drawn, text: game.text, top: game.top, button: game.button, off: game.off, pings: game.pings.length, snap: !!game.snap, hud: game.hud, at: performance.timeOrigin + game.last}, eng: () => eng3};
+
 addEventListener('resize', () => setTimeout(layoutPad, 100));
 // for tests
 window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost}, stick: (x, y, b) => { if (pad) { pad.x = x; pad.y = y; pad.boost = !!b; } },
@@ -1553,7 +1681,8 @@ function frame(now) {
     const i = mi();
     if (trk) trackStep(now);
     if (pad) padStep(now);
-    if (game) (game.mirror ? mirrorStep : gameStep)(now);
+    if (game) (game.kind === '3da' ? step3da : game.mirror ? mirrorStep : gameStep)(now);
+    if (game && game.kind === '3da' && game.drawn) return;       // 3DA has drawn this glass on its own canvas
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
     if (offAxis(cams[i], G.scr[i], phoneEye(now))) renderer.render(city, cams[i]);
     else { renderer.setClearColor(0x000000); renderer.clear(); }

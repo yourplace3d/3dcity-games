@@ -104,19 +104,58 @@ built.
   to the game" need no typing.
 - The first tour, the cards of jobs and the big map inside the corner: unseen.
 
-### Where things stand
+### Where things stand (the owner's "Handoff", 14 December 2026, 17:25 UTC)
+
+The owner asked for this handoff 18 hours after version 9 and the plan were sent, with the one word. **They
+have said nothing about either**: not whether the phones took version 9, not how the handbrake drives, not
+whether the plan is what they meant. Start by asking; build nothing of the plan before they answer.
 
 | What | Where, and how far |
 |---|---|
-| The branch | `claude/quirky-galileo-31gcyc`, all pushed. Version 9 is commit `00427e6`. |
-| Pull request #115 | Open, draft, unmerged; it must stay so until the owner says otherwise. |
-| The codes | Version 9: `…/corner/?v=9#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing), sent as a file. |
+| The branch | `claude/quirky-galileo-31gcyc`, all pushed, nothing left uncommitted. Version 9 is commit `00427e6`; the head before this note was `d9e6d54`. |
+| Pull request #115 | Open, draft, unmerged, no conflict, no reviews, no review threads; its one comment is the preview bot's link. It must stay open and unmerged until the owner says otherwise. This session is subscribed to its activity. |
+| The checks | On `d9e6d54`: all four passed ("Build preview", both "Check game and engines", "Play it and take pictures"). On `00427e6`: three passed, "Play it and take pictures" was cancelled, overtaken by the next push, not failed. |
+| The published preview | Version 9: the `site` branch's `corner/index.html` equals the branch's; the last deployment is `success`, 13 December 23:20:44 UTC; the bot's comment says "Built from d9e6d54". The site itself cannot be opened from this container. |
+| The codes | Version 9, sent as a file with a picture of the new pad: `…/corner/?v=9#phone-floor-tab-100-30-15-0-4` (lying) and `…#phone-back-tab-100-30-15-0-4` (standing). Again: `node tools/corner-test/codes.mjs <picture.png> <version>`, only once that version's deployment has finished. |
 | Seen on phones | Version 7, by the owner's video. Versions 8 and 9 by nobody yet. |
-| The plan | Put to the owner with two pictures from the trial (the game's page as the lying phone would show it, in a car, with the handbrake drawn in as a proposal; and its menu). **Not yet agreed.** Do not start step 1 before they say so. |
-| The test build | `/tmp/…/scratchpad/dist-baked` of this session goes with the container: build it again as under "What was tested, and how" (version 7), with the map's 18 files also in `<folder>/map/` for the game's own page. |
+| The plan | Put to the owner on 13 December, 23:20 UTC, with two pictures from the trial (the game's own page as the lying phone would show it, in a car, with a handbrake drawn in as a proposal; and its menu). **Not agreed, not refused.** Of it only `tools/corner-test/turned.mjs` exists. |
+| Check-ins | None waiting. The one set for 00:11 UTC was cancelled when all checks were green; the next GitHub event or a message brings the session back. |
+| Nothing else touched | Nothing merged, nothing deployed to mindmacher.com/3da, `yourplace3d/3da-full` untouched, no saved game read or written. |
 
-Still unanswered from version 8: does it run smoothly on the phones; a car that comes when none is near;
-whether the phones found the newer version by themselves.
+**Asked of the owner, unanswered:**
+
+1. Shall step 1 of the plan be built (the real game on the lying phone, on the preview)? The last question
+   put to them, three times over.
+2. How does the handbrake drive on the phones (version 9)?
+3. From version 8: does it run smoothly on the phones; on foot with no car near, walk (3DA's own way) or a
+   button that brings a car; did the phones find the newer version by themselves ("Version 8 · tap for
+   version 9" in the menu of a phone that is paired or playing).
+
+**Open, in this order:**
+
+1. The owner's answers. What they name about version 9 is changed in the page as before: raise
+   `corner-version` and `NEWEST` in `check.html`, wait for the deployment, send new codes.
+2. If they say yes to the plan: step 1 as listed above, to the preview as soon as it draws through the
+   corner, since the first thing to learn is how a turned frame runs on iPhones. Tell them before starting
+   what it means on the live address (their real saved game; merging #115 takes the preview's address down).
+3. If they want the plan another way (everything on the standing phone, or no frame): the trial's pictures
+   and `turned.mjs` are the base to talk from. The other way known is to move the pairing, the eye and the
+   Table layout into the game's own page, which is the larger piece (see "Then 3DA" under version 6).
+4. The lists of version 8 and 7 below, from their item 2 on (speed on the phones, the shadows of flat houses,
+   the second phone at a map square's edge, a typed place, the check page).
+
+**What goes with this container** (none of it is in the repository, all of it can be made again):
+
+- The test build with one district of Berlin: `/tmp/claude-0/s/829054522035/scratchpad/dist-baked`, made
+  with `VITE_BAKED_AT="52.5170,13.3889" npx vite build --outDir <folder> --emptyOutDir` and the map's 18
+  files copied into both `<folder>/map/` (for the game's own page, which `turned.mjs` opens) and
+  `<folder>/corner/map/` (for `drive3da.mjs`). The 18 files: `/home/user/corner-testmap/map/`.
+- The pictures and codes that were sent (`…/scratchpad/send/`), the pictures of the tests.
+
+**To pick up:** read this section and "The plan" above it; `npm ci`, then `npx tsc --noEmit`, `npm test`
+(794), `npm run build` are the fast checks; the page is tried with `tools/corner-test/drive.mjs` (its own
+game), `drive3da.mjs` (3DA on two paired pages, with the handbrake) and `turned.mjs` (the game's own page
+turned in a frame), the last two with `CORNER_DIST=<the test build>`.
 
 ## Version 8 (13 December 2026, 23:00 UTC): what the owner's video of version 7 showed
 

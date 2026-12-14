@@ -5,9 +5,121 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
-## Version 11: the even split (14 December 2026, 19:00 UTC)
+## Where it stands, and the next thing to try: a third-person angle (14 December 2026, 18:45 UTC)
 
-**Read this first.** The owner stopped the session while version 10's tests ran, then wrote: "Send the case
+**Read this first.** The owner's last words of the day, after version 11 and its codes were sent: "Do nothing
+for today anymore besides writing the handoff but write to it the point that we should try out a different
+angle as well. Maybe it makes it easier as you are now shrinking the buildings which get in the way. Can you
+calculate an ideal 3d third person angle? I would think going slightly above the car with the camera to be
+actually in the street valleys. Don t build it yet we will need to test it. And see what you think would be
+best."
+
+### Where everything stands
+
+| | |
+|---|---|
+| The corner page | **Version 11** (the even split, the section below) is on the preview of pull request #115; its deployment had finished before the codes went out. |
+| The codes | Sent as a file, with two pictures of the test pair. **The owner has not yet said whether the phones took them, and has seen nothing of versions 10 or 11 on phones.** |
+| Pull request #115 | Open, a draft, unmerged; `main` was merged *into* the branch on 14 December so that previews are built again. Nothing is live. Going live is still only on the owner's word. |
+| The printed case | A session of its own made a first model on the branch `claude/corner-case-stl`. It found a mistake in the spec's seam. **The correction waits for the owner's go-ahead in that session** (see "The case" in the next section). |
+| Asked for, not started | The third-person angle below: **calculated, not built**, on the owner's word ("Don t build it yet we will need to test it"). |
+
+Nothing else was done after those words: the case's branch was not merged here and no files were sent from
+here.
+
+### A different angle: third person, down in the street (calculated, not built)
+
+**Why buildings get in the way now.** Two things, and the second is the bigger one.
+
+1. From the seat you look down on the lying phone at about 35°. At 100 m of town across, that eye is, in
+   the town's own metres, **185 m behind the car and 128 m up**: a helicopter.
+2. **North is always away from you.** On a street that runs from left to right the houses on your side
+   stand between you and the car, and at 35° a house hides the car once it is higher than 0.7 times its
+   distance from it (a house 8 m in front of the car, from 5.5 m of height). So nearly every house there
+   has to be pressed flat. How far you see ahead also depends on where you drive: 156 m driving away from
+   you, 50 m sideways, 23 m towards you.
+
+**What can be chosen at all.** The two phones are a window and your eye is where it is: there is no camera
+to move. What can be chosen is how the town lies behind the window: whether it **turns with the car**, how
+far it is **tilted away from you**, and its **scale**. "A camera behind and above the car" is the same
+thing, said from the town's side.
+
+**The window is narrow.** From the page's own seat (eye 30 cm from the corner line, 18.7 cm above the
+table) the two glasses fill 23.6° from left to right and 17.3° from top to bottom (the lying glass 6.8° of
+that, the standing glass 10.7°). That is a long lens. A camera close behind the car would show little but
+the car, so a true window puts the camera far behind it.
+
+**The calculation** (`python3 tools/corner-test/chase-angle.py`, the page's own measures):
+
+- α: how steeply the seat looks down at the car on the lying phone (34.7°). β: how steeply at the top edge
+  of the standing glass (20.6°).
+- The town turns with the car, so the street always runs away from you and the houses stand at its sides.
+- **The town is tilted away from you by β + 2° (22.6°).** Its horizon then lies 2° under the top edge of
+  the upper screen: the street runs out to the horizon and almost no glass is spent on sky. You then look
+  down on the car at **α − β − 2° = 12°**, in the town's own terms.
+- The scale is the metres of town across the lying phone at the car, as now. For this seat the camera is
+  2.2 times that behind the car and 0.46 times that above the street.
+
+| Across at the car | Camera behind | Camera up | Lying glass shows the street | The car looks |
+|---|---|---|---|---|
+| 20 m | 43 m | 9.3 m | from 9 m behind the car to 18 m ahead | 13 × 17 mm |
+| **25 m** | **54 m** | **11.6 m** | from 12 m behind to 23 m ahead | 10 × 14 mm |
+| 30 m | 65 m | 13.9 m | from 14 m behind to 28 m ahead | 9 × 12 mm |
+| 40 m | 86 m | 18.5 m | from 19 m behind to 37 m ahead | 7 × 9 mm |
+| now: 100 m, from above | 185 m | 128 m | 23 m towards you to 23 m away | 2.6 × 6.4 mm |
+
+The standing glass shows the street from where the lying glass ends out to the horizon, with the houses
+as walls on both sides.
+
+**What this session thinks is best: 12° down, 20 to 25 m across.** The camera is then 9 to 12 m above the
+street, the height of a third floor: under the roofs of a town of four or five floors, so down in the
+street's valley as the owner pictures it, and above the traffic, so that no lorry hides the car. The car is
+four times as wide as now. The lower screen has the car and some 35 m of street round it, under the
+thumbs; the upper screen has the way ahead. That is the even split again, now for the picture too.
+
+**What it cannot give: a camera close behind the car** (8 m back, 4 m up). The window is too narrow. A
+closer camera needs a picture drawn wider than the window gives (drawn for an eye nearer than yours), and
+then straight lines break at the seam as you see them: a kerb by 2° at 1.25 times as wide, 4° at 1.5 times,
+7° at twice, 10° at 2.5 times. Up to about 1.25 or 1.5 times may pass unnoticed. **To be seen on the
+phones, not decided here.**
+
+**Other seats** change the tilt, hardly the result (the same script): a lower, farther seat (40 cm away,
+15.7 cm up) gives a tilt of 14° and 8.8° down; a higher one (25.7 cm up) a tilt of 33° and 10.8° down. In
+all three, 25 m across puts the camera 10 to 12 m up.
+
+**Tried in the calculation and dropped:** the town's upright parallel to the standing glass (a tilt of 10°
+only). It reads well, but you then look down at 25°, the camera is 23 m up, above the roofs, there is no
+horizon and only 73 m of street ahead.
+
+**What it needs when it is built, for a test** (none of it is there):
+
+1. The view that turns with the car. The game has one (`turnView` in `game.ts`), and with it the stick
+   steers as seen from the car; `view()` switches it off in the corner ("a corner's glasses never turn").
+2. The tilt and the scale in the corner's drawing: `Frame` (`src/corner/view.ts`) gets the town's tilt
+   beside `anchor`, `scale` and `open`; the page gives them (`frame3da`, `frameReal`).
+3. **The tilt is set from the seat, once, not from the moving head**, or the town would tip whenever you
+   move. The head still moves the picture as through a window.
+4. The other phone must be told how the view is turned and how fast it turns (`Snap.cam`), as it is told
+   where the view is. A delay between the phones shows at the seam as a break, and turning makes it
+   bigger than sliding does. This is the part most likely to cost time.
+5. After a corner the camera's long arm (50 m) swings through the block. What then stands between the
+   eye and the car must still be taken out of the way: the pressing stays, but is needed only then.
+6. Nothing may stand in front of the glass: the tilted ground should meet the lying glass at its near
+   edge, or be cut there.
+7. The upper screen becomes the way ahead, and the little map, the job and the money now lie over it:
+   they must go to its edges or get smaller.
+8. Three knobs on the page for the test: how steeply down (8° to 20°), metres across at the car (20 to
+   40), and how much wider than the window (1 to 2 times).
+
+**The order to test in, cheapest first:**
+
+1. *Only the turning, all else as now.* One switch. It shows whether a town that turns feels right on
+   the corner and with this stick, and how seldom houses then need pressing. Still from high above.
+2. *The view calculated above*, with the three knobs.
+
+## Version 11: the even split (14 December 2026, 18:30 UTC)
+
+The owner stopped the session while version 10's tests ran, then wrote: "Send the case
 spec to its own sonnet session to build a stl from it. The mini map should go like the other buttons on the
 upper screen in the case of the iPhones or iPads (you can leave it in the spec that for different screens
 different settings might be relevant but for now we try to equally split. Buttons driving the car and direct
@@ -30,8 +142,14 @@ It was told what is not known (the iPhone 18 Pro's measures, the buttons' places
 - **The correction** (sent to that session at 18:35 UTC): the standing picture's lower edge sits **0.75 mm
   below the lying glass** (0.6 to 0.9), on the line of sight from 35°; then the black is the lying border
   alone, about 1.4 mm. It was asked to set `SINK = 0.75`, make the files again, and correct
-  `seam-figure.py`, `seam.svg` and `CASE-SPEC.md`. **Until that branch is merged here, this branch's
-  `CASE-SPEC.md` and `seam.svg` still carry the mistake.**
+  `seam-figure.py`, `seam.svg` and `CASE-SPEC.md`.
+- **It has not done so: it waits for the owner's go-ahead** (a message from another session is not its
+  user's word, rightly). The owner says "go" in that session, or the next session here makes the change.
+  Its branch's head is `6c24b00` (the first model, and `CASE-PRINT-INSTRUCTIONS.txt`), with the standing
+  picture 0.25 mm below the lying glass and about 1.9 mm of black.
+- **This branch's `CASE-SPEC.md` and `seam.svg` still carry the mistake**, and the case's branch is not
+  merged here. Once it is corrected, merge it (it touches only `tools/corner-stand/`) or carry the
+  corrected spec over.
 
 ### The even split: which screen shows what
 

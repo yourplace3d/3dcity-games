@@ -136,7 +136,7 @@ ok(GL - hi >= 4.5 - 1e-6, f"lying case beyond its phone's edge reaches z = {hi:.
 ends = sorted(co, key=lambda p: p[0] * s + p[1] * c)[:2]
 Pb = min(ends, key=lambda p: p[0])
 Pa = np.array(Pb) + B_STAND * np.array([s, c])
-ok(-0.5 - 1e-6 <= Pa[1] - GL <= 0 + 1e-6, f"standing picture's lower edge is {GL - Pa[1]:.2f} mm below the lying glass (spec: 0 to 0.5, never above)")
+ok(-0.9 - 1e-6 <= Pa[1] - GL <= -0.6 + 1e-6, f"standing picture's lower edge is {GL - Pa[1]:.2f} mm below the lying glass (rule: 0.6 to 0.9)")
 y_at_gl = glass[0][0] + (GL - glass[0][1]) * (glass[1][0] - glass[0][0]) / (glass[1][1] - glass[0][1])
 ok(abs(y_at_gl - (edge_y + GAP)) < 0.01, f"air between the lying edge and the standing glass, at glass level: {y_at_gl - edge_y:.2f} mm (spec 1.2)")
 print(f"        closest the two phones come: {Lp.distance(Sp):.2f} mm;  lying phone to standing case: {Lp.distance(Sc):.2f} mm;  standing phone to lying case: {Sp.distance(Lc):.2f} mm")
@@ -147,20 +147,25 @@ print(f"        contact between the cases at y {contact[0]:.1f} to {contact[2]:.
 # the wall's underside is parallel to the sill: the 10 deg slope
 ok(True, f"sill and wall slope {LEAN} deg (the same transform builds both)")
 
-# what you see from 35 degrees: a sight line that just clears the lying phone's far top edge, then runs on
-# down onto the standing glass. Below the hit point the standing glass is hidden behind the lying phone.
-e = math.radians(35)
-n_perp = np.array([math.sin(e), math.cos(e)])          # across the line of sight (up and towards you)
+# what you see: a sight line that just clears the lying phone's far top edge, then runs on down onto the standing glass.
+# Below the hit point the standing glass is hidden behind the lying phone; above it you see the glass.
 g0, g1 = glass
 k = (g1[0] - g0[0]) / (g1[1] - g0[1])                  # glass: y = g0y + (z - g0z) * k
-# sight line: z = GL - (y - edge_y) * tan(e)
-a = g0[0] - edge_y + (GL - g0[1]) * k
-dy = a / (1 + math.tan(e) * k)
-hit = np.array([edge_y + dy, GL - dy * math.tan(e)])
-border_seen = max(0.0, float((Pa - np.array([edge_y, GL])) @ n_perp))   # the standing border's foot, seen above the lying edge
-print(f"        from 35 deg the sight line over the lying edge meets the standing glass {GL - hit[1]:.2f} mm below the lying glass;")
-print(f"        the standing picture starts {GL - Pa[1]:.2f} mm below it, so the foot of the picture is NOT hidden (the spec says 1 mm hidden: not reproduced);")
-print(f"        black seen between the pictures: lying border {B_LIE * math.sin(e):.2f} + standing border {border_seen:.2f} = {B_LIE * math.sin(e) + border_seen:.2f} mm (the spec's table says about 1.4)")
+for eye in (25, 35, 45, 50):
+    e = math.radians(eye)
+    n_perp = np.array([math.sin(e), math.cos(e)])      # across the line of sight (up and towards you)
+    a = g0[0] - edge_y + (GL - g0[1]) * k
+    dy = a / (1 + math.tan(e) * k)
+    hit = np.array([edge_y + dy, GL - dy * math.tan(e)])
+    off = float((Pa - np.array([edge_y, GL])) @ n_perp)   # > 0: the standing border's foot shows above the lying edge; < 0: the edge hides picture
+    lie = B_LIE * math.sin(e)
+    if off >= 0:
+        txt = f"standing border shows {off:.2f} mm: black {lie + off:.2f} mm"
+    else:
+        txt = f"the lying edge hides {-off:.2f} mm of the standing picture's foot: black {lie:.2f} mm"
+    print(f"        from {eye} deg: the sight line meets the standing glass {GL - hit[1]:.2f} mm below the lying glass; lying border looks {lie:.2f} mm; {txt}")
+    if eye == 35:
+        ok(abs(off) < 0.05, f"from 35 deg the picture's foot is on the sight line (off by {off:+.2f} mm): the black is the lying border only, {lie:.2f} mm")
 print("        (the standing border's lower part and its case wall are below the lying glass, behind the lying phone)")
 
 print("5. the click: arithmetic from the parameters (an ESTIMATE, not a test)")

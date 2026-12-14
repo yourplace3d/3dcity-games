@@ -35,13 +35,13 @@ openscad -D 'part="seamtest"' -o corner-case-seam-test.stl corner-case.scad
 5. Both fit a 180 × 180 mm bed.
 6. Stick four 8 mm rubber feet in the round recesses under L. The two at the back are under the sill.
 
-**Bridges** (flat roofs, nothing else is steeper than 45°): the four round foot recesses (8.4 mm wide, 1.2 mm deep), and the engraved letters "L 100°" and "S 100°" (0.6 mm deep, strokes a few mm). The barb of the click is a slope of about 47°: allowed.
+**Bridges** (flat roofs, nothing else is steeper than 45°): the four round foot recesses (8.4 mm wide, 1.0 mm deep), and the engraved letters "L 100°" and "S 100°" (0.6 mm deep, strokes a few mm). The barb of the click is a slope of about 47°: allowed.
 
 ## What the parameters are for
 
 | Group | What you set |
 |---|---|
-| The seam | `LEAN`, `FLOOR`, `GAP`, `WALL`, `BACK`, `TONGUE`, `PLAY`: the numbers of `seam-figure.py`. `SINK` is new: the standing picture sits 0.25 mm **below** the lying glass (spec: 0 to 0.5, never above), so a printing error cannot lift it above. `seam-figure.py` draws 0. |
+| The seam | `LEAN`, `FLOOR`, `GAP`, `WALL`, `BACK`, `TONGUE`, `PLAY`: the numbers of `seam-figure.py`. `SINK`: the standing picture sits 0.75 mm **below** the lying glass (rule 0.6 to 0.9), on the 35° sight line. |
 | The phones | Lengths, widths and thicknesses. The 18 Pro uses the 17 Pro's numbers (`S_*`): **to be measured.** |
 | Pockets and walls | `CLR` (0.3 mm round the phone), `CLR_X` (0.15 mm at the two ends, see below), wall thickness, how far the walls stop below the glass (`TOPDROP`), and `LIP` (0 = no lip). |
 | Buttons | Where each button is, and how long (from the phone's top end), how far it stands out, and how much deeper and longer each pocket is. |
@@ -62,7 +62,7 @@ openscad -D 'part="seamtest"' -o corner-case-seam-test.stl corner-case.scad
 | 6 | No wall on a button | Pockets for Action, volume up and down (left edge) and for power and Camera Control (right edge), on both phones. Each pocket is 1 mm deeper and 1 mm longer each end than the button, plus 3 mm each end because the places are guessed. **The places are not measured.** |
 | 7 | Camera bumps | Lying: a hole in the floor (floor 5.5 mm, bump taken as 4.5). Standing: a window in the back plate. **Sizes not measured.** |
 | 8 | Charging while playing | 14 × 8 mm opening in each right wall, and two speaker slots (open at the top, so they print without bridges). **Places not measured.** |
-| 9 | Feet | Four recesses, 8.4 mm wide, 1.2 mm deep; the back two under the sill. |
+| 9 | Feet | Four recesses, 8.4 mm wide, 1.0 mm deep; the back two under the sill. |
 | 10 | Cool | Windows in the floor of L and in the back plate of S. Seen from below, about 40 % of L's and half of S's outline is open. |
 | 11 | Matt black | **Not a model matter.** Pick matt black PETG. The seam parts are the ones that matter. |
 | 12 | Printable at home | Yes in the model: one closed solid each, flat, no supports, fits 180 × 180. Pocket 0.3 mm. Marked "L 100°" and "S 100°" under the case. |
@@ -74,24 +74,22 @@ openscad -D 'part="seamtest"' -o corner-case-seam-test.stl corner-case.scad
 - **Closed solid:** each STL is watertight with one solid. (The test slice has two, on purpose.)
 - **Overhangs:** every underside steeper than 45° is flat. The only ones are the bridges named above.
 - **No cutting into each other (OpenSCAD intersections):** L ∩ S is empty. Each phone dummy ∩ its own case is empty (faces touch, no volume). Each phone ∩ the other case is empty. Phone ∩ phone is empty.
-- **Touching:** push S 0.05 mm down and it meets L only on the sill (y 0.7 to 8.7 mm).
+- **Touching:** push S 0.05 mm down and it meets L only on the sill (y 0.7 to 8.6 mm).
 - **Cut across the seam at x = 25 mm, measured from the meshes:**
   - the two glasses are at **100.00°**;
-  - the lying glass is 13.75 mm above the table, and its far edge is bare: the sill behind it stops 4.56 mm below the glass (5.0 mm where a button pocket is cut; spec: 4.5 or more);
-  - the standing picture's lower edge is **0.25 mm below** the lying glass (spec: 0 to 0.5);
+  - the lying glass is 13.75 mm above the table, and its far edge is bare: the sill behind it stops 5.3 mm below the glass (5.5 mm where a button pocket is cut; spec: 4.5 or more);
+  - the standing picture's lower edge is **0.74 mm below** the lying glass (rule: 0.6 to 0.9, measured along the vertical);
   - **1.20 mm of air** at glass level;
-  - the closest a phone comes to the other case or phone is 0.70 mm: glass never touches metal;
+  - the closest a phone comes to the other case or phone is 0.61 mm: glass never touches metal;
   - the standing case's wall rests on the sill and does not cut into it. Wall and sill both slope 10°.
 - **The click, as arithmetic only:** each finger is pushed out 0.4 mm by the barb (strain 1.2 %), then has 0.1 mm of air on each side. Beam formula, PETG taken as 2000 N/mm² along the layers, friction 0.3: about 2.8 N of spring per finger and **about 10 N** to pull the pair apart. Every number there is a guess.
 
-## What does not match the spec
+## History of the seam rule
 
-The spec says the lying phone's edge hides about 1 mm of the standing picture from 35°, and that the seam shows about 1.4 mm of black. **The model does not give that.**
-
-- The sight line over the lying edge meets the standing glass 0.75 mm below the lying glass. The standing picture starts 0.25 mm below it. So **the picture's foot is not hidden**; what the edge hides is the standing phone's border and its case wall, as intended.
-- The black you see is the lying border (1.41 mm) **plus** about 0.46 mm of the standing border, seen over the lying edge: **about 1.9 mm**.
-- Why: in `seam-figure.py` the sight line meets the glass *above* the lying glass (`zg` is positive). It should be below. That looks like a sign slip.
-- It gets better the lower the standing picture sits (`SINK`). At 0.5 mm (the spec's limit) the extra black is about 0.28 mm. But a printing error could then push it past 0.5. That is why `SINK` is 0.25.
+The first spec put the standing picture's edge level with the lying glass (0 to 0.5 mm below). The model
+showed that left about 1.9 mm of black from the seat, because the spec's sight-line formula had the wrong sign.
+Corrected: the picture's edge sits 0.75 mm below the lying glass (`SINK`, 0.6 to 0.9 allowed), on the sight line
+from 35°. The black from the seat is now about 1.4 mm.
 
 ## What is NOT known: measure before printing
 

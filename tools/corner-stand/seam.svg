@@ -2,33 +2,34 @@
 <rect width="1430" height="965" fill="#fff"/>
 <rect x="0" y="897.0" width="1430" height="67.6" fill="#ece7df"/>
 <line x1="0.0" y1="897.0" x2="1430.0" y2="897.0" stroke="#10201c" stroke-width="1.5" />
-<polygon points="0.0,897.0 1045.7,897.0 1045.7,726.5 954.7,710.5 930.7,846.2 853.9,832.6 877.8,696.9 650.0,656.8 650.0,754.0 0.0,754.0" fill="#9db8b0" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
-<polygon points="679.5,609.2 670.4,660.4 884.2,698.1 861.7,826.1 925.7,837.4 1067.9,30.8 1003.9,19.5 893.3,646.9" fill="#d9b27c" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
+<polygon points="0.0,897.0 1042.3,897.0 1042.3,745.7 951.3,729.7 927.3,865.4 850.5,851.8 874.5,716.1 650.0,676.6 650.0,754.0 0.0,754.0" fill="#9db8b0" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
+<polygon points="676.1,628.4 667.1,679.6 880.9,717.3 858.3,845.3 922.3,856.6 1064.5,50.0 1000.5,38.7 889.9,666.1" fill="#d9b27c" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
 <polygon points="0.0,754.0 624.0,754.0 650.0,728.0 650.0,565.5 624.0,539.5 0.0,539.5" fill="#2b3433" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
-<polygon points="694.8,611.9 867.7,642.3 897.8,621.3 1003.9,19.5 779.8,-20.0 673.8,581.7" fill="#2b3433" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
+<polygon points="691.5,631.1 864.3,661.5 894.4,640.5 1000.5,38.7 776.5,-0.8 670.4,601.0" fill="#2b3433" stroke="#10201c" stroke-width="1.5" stroke-linejoin="round" />
 <line x1="0.0" y1="539.5" x2="586.3" y2="539.5" stroke="#2fd0a5" stroke-width="7" />
 <line x1="586.3" y1="539.5" x2="650.0" y2="539.5" stroke="#e2483d" stroke-width="7" />
-<line x1="681.2" y1="539.5" x2="779.8" y2="-20.0" stroke="#2fd0a5" stroke-width="7" />
-<line x1="669.2" y1="607.4" x2="681.2" y2="539.5" stroke="#8a9391" stroke-width="7" />
-<line x1="26.0" y1="102.6" x2="685.6" y2="514.6" stroke="#3b62d6" stroke-width="2" stroke-dasharray="9 6"/>
+<line x1="677.8" y1="558.7" x2="776.5" y2="-0.8" stroke="#2fd0a5" stroke-width="7" />
+<line x1="665.8" y1="626.6" x2="677.8" y2="558.9" stroke="#8a9391" stroke-width="7" />
+<line x1="677.8" y1="558.9" x2="677.8" y2="558.7" stroke="#e2483d" stroke-width="7" />
+<line x1="26.0" y1="102.6" x2="677.8" y2="558.9" stroke="#3b62d6" stroke-width="2" stroke-dasharray="9 6"/>
 <text x="78.0" y="89.6" font-size="17" text-anchor="start" font-weight="700" fill="#3b62d6"><tspan x="78.0" dy="0">your line of sight, 35° above the table</tspan></text>
 <text x="20.8" y="720.2" font-size="18" text-anchor="start" font-weight="700" fill="#fff"><tspan x="20.8" dy="0">lying phone</tspan></text>
-<text x="867.7" y="140.7" font-size="18" text-anchor="middle" font-weight="700" fill="#fff"><tspan x="867.7" dy="0">standing</tspan></text>
-<text x="862.7" y="168.9" font-size="18" text-anchor="middle" font-weight="700" fill="#fff"><tspan x="862.7" dy="0">phone</tspan></text>
+<text x="864.3" y="159.9" font-size="18" text-anchor="middle" font-weight="700" fill="#fff"><tspan x="864.3" dy="0">standing</tspan></text>
+<text x="859.3" y="188.1" font-size="18" text-anchor="middle" font-weight="700" fill="#fff"><tspan x="859.3" dy="0">phone</tspan></text>
 <text x="20.8" y="839.8" font-size="16" text-anchor="start" font-weight="400" fill="#10201c"><tspan x="20.8" dy="0">lying case</tspan></text>
-<line x1="1118.0" y1="345.8" x2="979.5" y2="345.2" stroke="#10201c" stroke-width="1.2" /><circle cx="979.5" cy="345.2" r="3.5" fill="#10201c"/>
+<line x1="1118.0" y1="345.8" x2="976.1" y2="364.4" stroke="#10201c" stroke-width="1.2" /><circle cx="976.1" cy="364.4" r="3.5" fill="#10201c"/>
 <text x="1125.8" y="351.0" font-size="16" text-anchor="start" font-weight="400" fill="#10201c"><tspan x="1125.8" dy="0">standing case</tspan></text>
 <line x1="306.8" y1="479.7" x2="618.1" y2="533.0" stroke="#10201c" stroke-width="1.2" /><circle cx="618.1" cy="533.0" r="3.5" fill="#10201c"/>
 <text x="20.8" y="425.1" font-size="16" text-anchor="start" font-weight="700" fill="#e2483d"><tspan x="20.8" dy="0">1  the only black you see:</tspan><tspan x="20.8" dy="20.0">the lying phone's own border, 2.45 mm</tspan><tspan x="20.8" dy="20.0">(from your seat it looks like 1.4 mm)</tspan></text>
-<line x1="587.6" y1="133.9" x2="683.5" y2="526.7" stroke="#10201c" stroke-width="1.2" /><circle cx="683.5" cy="526.7" r="3.5" fill="#10201c"/>
-<text x="431.6" y="87.1" font-size="16" text-anchor="start" font-weight="700" fill="#0e8a69"><tspan x="431.6" dy="0">2  the standing picture starts</tspan><tspan x="431.6" dy="20.0">level with the lying glass</tspan></text>
+<line x1="587.6" y1="133.9" x2="680.1" y2="545.9" stroke="#10201c" stroke-width="1.2" /><circle cx="680.1" cy="545.9" r="3.5" fill="#10201c"/>
+<text x="431.6" y="87.1" font-size="16" text-anchor="start" font-weight="700" fill="#0e8a69"><tspan x="431.6" dy="0">2  the standing picture starts 0.75 mm</tspan><tspan x="431.6" dy="20.0">below the lying glass: on the sight line</tspan></text>
 <line x1="530.4" y1="289.9" x2="664.0" y2="552.5" stroke="#10201c" stroke-width="1.2" /><circle cx="664.0" cy="552.5" r="3.5" fill="#10201c"/>
 <text x="379.6" y="243.1" font-size="16" text-anchor="start" font-weight="700" fill="#10201c"><tspan x="379.6" dy="0">3  1.2 mm of air:</tspan><tspan x="379.6" dy="20.0">no wall, no lip</tspan></text>
-<line x1="486.2" y1="621.4" x2="674.6" y2="576.8" stroke="#fff" stroke-width="1.2" /><circle cx="674.6" cy="576.8" r="3.5" fill="#fff"/>
+<line x1="486.2" y1="621.4" x2="671.2" y2="596.0" stroke="#fff" stroke-width="1.2" /><circle cx="671.2" cy="596.0" r="3.5" fill="#fff"/>
 <text x="20.8" y="600.6" font-size="16" text-anchor="start" font-weight="700" fill="#fff"><tspan x="20.8" dy="0">4  the standing phone's border and its</tspan><tspan x="20.8" dy="20.0">case wall lie below the lying glass: hidden</tspan></text>
-<line x1="1118.0" y1="652.6" x2="788.2" y2="681.1" stroke="#10201c" stroke-width="1.2" /><circle cx="788.2" cy="681.1" r="3.5" fill="#10201c"/>
+<line x1="1118.0" y1="652.6" x2="784.8" y2="700.3" stroke="#10201c" stroke-width="1.2" /><circle cx="784.8" cy="700.3" r="3.5" fill="#10201c"/>
 <text x="1125.8" y="621.4" font-size="16" text-anchor="start" font-weight="700" fill="#10201c"><tspan x="1125.8" dy="0">5  the standing case's</tspan><tspan x="1125.8" dy="20.0">wall rests on the sill</tspan></text>
-<line x1="1118.0" y1="787.8" x2="902.7" y2="780.5" stroke="#10201c" stroke-width="1.2" /><circle cx="902.7" cy="780.5" r="3.5" fill="#10201c"/>
+<line x1="1118.0" y1="787.8" x2="899.3" y2="799.7" stroke="#10201c" stroke-width="1.2" /><circle cx="899.3" cy="799.7" r="3.5" fill="#10201c"/>
 <text x="1125.8" y="777.4" font-size="16" text-anchor="start" font-weight="700" fill="#10201c"><tspan x="1125.8" dy="0">6  tongue in groove,</tspan><tspan x="1125.8" dy="20.0">with the click</tspan></text>
-<text x="20.8" y="943.8" font-size="15" text-anchor="start" font-weight="400" fill="#444"><tspan x="20.8" dy="0">Cut across the seam, 7 times life size. Green: picture. Red: black you see. Grey: black that is hidden. 100° between the glasses.</tspan></text>
+<text x="20.8" y="943.8" font-size="15" text-anchor="start" font-weight="400" fill="#444"><tspan x="20.8" dy="0">Cut across the seam, 7 times life size. Green: picture. Red: black you see. Grey: black that is hidden (from your seat). 100° between the glasses.</tspan></text>
 </svg>

@@ -34,9 +34,9 @@ BACK = 2.5;
 TONGUE = 5.0;
 // Clearance of the tongue in the groove (each side)
 PLAY = 0.25;
-// Extra: the standing picture's lower edge sits this far BELOW the lying glass (spec: 0 to 0.5, never above).
-// seam-figure.py draws 0; 0.25 leaves room for printing errors so it is never above.
-SINK = 0.25;
+// The standing picture's lower edge sits this far BELOW the lying glass. 0.75 puts it exactly on the sight line
+// from the seat (35 deg above the table), so the standing border is hidden from there. Allowed: 0.6 to 0.9.
+SINK = 0.75;
 
 /* [Lying phone: iPhone 16 Pro (measured by Apple's spec)] */
 L_LEN = 149.6;     // length
@@ -106,7 +106,7 @@ SPK_OFF = 18; SPK_LEN = 18; SPK_H = 5;
 
 /* [Feet and cooling] */
 // Rubber feet: diameter of the round recesses (feet are 8 mm), their depth
-FOOT_D = 8.4; FOOT_DEPTH = 1.2;
+FOOT_D = 8.4; FOOT_DEPTH = 1.0;
 // Feet from the middle (x), the front ones from the seam (y), the back ones from the seam (y, under the sill)
 FOOT_X = 50; FOOT_Y_FRONT = -60; FOOT_Y_BACK = 4.5;
 // Cooling windows: width, pitch along x; length, pitch across (the bars between are 5 mm)

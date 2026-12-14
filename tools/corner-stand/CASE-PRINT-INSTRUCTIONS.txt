@@ -42,7 +42,7 @@ Perimeters:    4 or more (the snap fingers are 1.6 mm wide: exactly 4 lines)
 Infill:        hardly matters (the walls are thin)
 
 Bridges (flat roofs, printed over air; nothing else is steeper than 45 degrees):
-  - the four round foot recesses under L (8.4 mm wide, 1.2 mm deep)
+  - the four round foot recesses under L (8.4 mm wide, 1.0 mm deep)
   - the engraved letters "L 100" and "S 100" under each case (0.6 mm deep)
 The barb of the click is a slope of about 47 degrees: allowed.
 

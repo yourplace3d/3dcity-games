@@ -21,6 +21,7 @@ BACK = 2.5       # the standing case's back plate
 TONGUE = 5.0     # how far the back plate goes on down, into the groove
 PLAY = 0.25      # clearance of the tongue in the groove
 EYE = 35.0       # where you sit: degrees above the table, seen from the seam
+SINK = 0.75      # the standing picture's lower edge sits this far below the lying glass, along the glass (0.6 to 0.9 allowed)
 
 s, c = math.sin(math.radians(LEAN)), math.cos(math.radians(LEAN))
 U = (s, c)       # up the standing glass
@@ -32,7 +33,7 @@ def add(p, k, v):
     return (p[0] + k * v[0], p[1] + k * v[1])
 
 
-Pa = (GAP, GL)                    # the standing picture's lower edge: level with the lying glass
+Pa = (GAP - SINK * s, GL - SINK * c)   # the standing picture's lower edge: SINK below the lying glass, on the same glass plane
 Pb = add(Pa, -B_STAND, U)         # the standing phone's lower edge
 Pw = add(Pb, -WALL, U)            # under the standing case's wall: it rests on the sill here
 
@@ -109,12 +110,18 @@ o.append(poly([add(Pb, r, N), add(add(Pb, T_STAND - r, N), 0, U), add(add(Pb, T_
 o.append(line((U0, GL), (-B_LIE, GL), PICT, 7))
 o.append(line((-B_LIE, GL), (0, GL), DEAD, 7))
 o.append(line(Pa, add(Pb, top, U), PICT, 7))
-o.append(line(Pb, Pa, "#8a9391", 7))
+# the sight line over the lying edge meets the standing glass below the lying glass; the border below that point is hidden
+t = math.tan(math.radians(EYE))
+dg = GAP * t / (1 + t * s / c)                        # how far BELOW the lying glass it meets the standing glass
+hit = (GAP - dg * s / c, GL - dg)
+hs = ((hit[0] - Pb[0]) * U[0] + (hit[1] - Pb[1]) * U[1])   # along the glass from the phone's lower edge
+if hs < B_STAND:
+    o.append(line(Pb, add(Pb, max(hs, 0), U), "#8a9391", 7))
+    o.append(line(add(Pb, max(hs, 0), U), Pa, DEAD, 7))
+else:
+    o.append(line(Pb, Pa, "#8a9391", 7))
 
 # your line of sight over the lying phone's far edge
-t = math.tan(math.radians(EYE))
-zg = GAP * t / (1 - t * s / c)
-hit = (GAP + zg * s / c, GL + zg)
 far = (U0 + 1.0, GL + (0 - (U0 + 1.0)) * t)
 o.append(line(far, hit, "#3b62d6", 2, 'stroke-dasharray="9 6"'))
 o.append(text(add(far, 2.0, (1, 0.25)), f"your line of sight, {EYE:.0f}° above the table", 17, fill="#3b62d6", weight="700"))
@@ -131,7 +138,7 @@ o.append(lead((-13.2, GL + 2.3), (-B_LIE / 2, GL + 0.25)))
 o.append(text((U0 + 0.8, GL + 4.4), f"1  the only black you see:\nthe lying phone's own border, {B_LIE} mm\n(from your seat it looks like {B_LIE * math.sin(math.radians(EYE)):.1f} mm)", 16, weight="700", fill=DEAD))
 
 o.append(lead((-2.4, GL + 15.6), add(Pa, 0.5, U)))
-o.append(text((-8.4, GL + 17.4), "2  the standing picture starts\nlevel with the lying glass", 16, weight="700", fill="#0e8a69"))
+o.append(text((-8.4, GL + 17.4), f"2  the standing picture starts {SINK} mm\nbelow the lying glass: on the sight line", 16, weight="700", fill="#0e8a69"))
 
 o.append(lead((-4.6, GL + 9.6), (GAP * 0.45, GL - 0.5)))
 o.append(text((-10.4, GL + 11.4), f"3  {GAP} mm of air:\nno wall, no lip", 16, weight="700"))
@@ -145,7 +152,7 @@ o.append(text((18.3, 10.6), "5  the standing case's\nwall rests on the sill", 16
 o.append(lead((18.0, 4.2), add(add(Pw, T_STAND + BACK / 2, N), -TONGUE * 0.6, U)))
 o.append(text((18.3, 4.6), "6  tongue in groove,\nwith the click", 16, weight="700"))
 
-o.append(text((U0 + 0.8, H0 + 0.8), f"Cut across the seam, {S / 3.78:.0f} times life size. Green: picture. Red: black you see. Grey: black that is hidden. {90 + LEAN:.0f}° between the glasses.", 15, fill="#444"))
+o.append(text((U0 + 0.8, H0 + 0.8), f"Cut across the seam, {S / 3.78:.0f} times life size. Green: picture. Red: black you see. Grey: black that is hidden (from your seat). {90 + LEAN:.0f}° between the glasses.", 15, fill="#444"))
 o.append("</svg>")
 
 out = sys.argv[1] if len(sys.argv) > 1 else "seam.svg"
@@ -154,4 +161,4 @@ with open(out, "w") as f:
 print(out, f"{W:.0f}x{H:.0f}",
       f"glass {GL} mm above the table; standing phone's lower edge {Pb[0]:.2f} mm behind the lying phone;",
       f"sill {sill(0):.2f} to {sill(end):.2f} mm high; groove floor {add(Gf, -depth, U)[1]:.2f} mm;",
-      f"picture hidden from {EYE:.0f}°: {zg:.2f} mm")
+      f"sight line meets the standing glass {dg:.2f} mm below the lying glass")

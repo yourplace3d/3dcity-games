@@ -50,10 +50,14 @@ along it at a flat angle, and the 16 Pro's is the narrower one.
 1. **The lying phone's far edge is bare.** No wall and no lip there: the lying case's wall on that
    side ends 4.5 mm below the glass. The phone's own border, 2.45 mm from the picture to the
    outside of the frame, is the only black in the seam.
-2. **The standing phone sits lower, behind that edge.** Its picture's lower edge is level with the
-   lying glass: 0 to 0.5 mm below it, never above.
+2. **The standing phone sits lower, behind that edge.** Its picture's lower edge is 0.75 mm below
+   the lying glass (0.6 to 0.9 allowed): exactly on the sight line from the seat at 35°. Then from
+   35° the standing border is hidden, and the only black is the lying phone's own border. Never
+   above the sight line by much: every 0.1 mm higher shows 0.1 mm more of the standing border.
 3. **1.2 mm of air** between the lying phone's edge and the standing glass. Glass never touches
-   metal. The gap costs nothing, since you look over the edge and not into the gap.
+   metal, and 1.2 mm is the least that keeps it so. The wider the gap, the lower the sight line
+   meets the standing glass (0.75 mm below the lying glass at 35°), so a wider gap means a deeper
+   picture edge and more of the standing border showing from higher up.
 4. **What is hidden.** The standing phone's border (about 2.65 mm) and the wall of its case under
    it lie below the lying glass, behind the lying phone. So that wall can be 2 mm thick and strong.
 5. **The joint is below and behind.** The standing case's wall rests on a sill of the lying case,
@@ -70,15 +74,16 @@ What you see of black, from the seat (35° above the table):
 | Two bare phones, edge to edge | about 3.8 mm |
 | This seam | about 1.4 mm |
 
-> Note after modelling: in the model the lying edge does not hide the standing picture's foot from 35°, and the
-> black is about 1.9 mm, not 1.4. See "What does not match the spec" in [CASE-README.md](CASE-README.md).
-
 Less is not to be had with two iPhones: one border always shows, and this is the smaller one seen
 at the flatter angle.
 
-- From higher up, the lying phone's edge hides the foot of the standing picture (1 mm of it from
-  35°, 1.8 mm from 50°). That is as it should be: the page draws each glass where it really is, and
-  the edge hides the town behind it as a window sill would.
+- The sight line that grazes the lying phone's far edge meets the standing glass 0.52 mm below the
+  lying glass from 25°, 0.75 mm from 35°, 1.02 mm from 45° and 1.18 mm from 50°. With the picture
+  0.75 mm down, **from 35° the black is the lying border only (1.4 mm); from higher up a little of
+  the standing border shows** (1.97 mm of black at 45°, 2.22 mm at 50°); **from lower down the
+  lying edge hides a little of the standing picture's foot** (0.22 mm at 25°, black 1.0 mm). That
+  is as it should be: the page draws each glass where it really is, and the edge hides the town
+  behind it as a window sill would.
 - If the bare frame glints in the seam, a strip of matt black tape on it (0.1 mm). Not a printed
   wall: 0.8 mm of wall makes the black a third wider.
 
@@ -91,7 +96,7 @@ Three measures, taken once from the print, to go into the page as a preset:
 - the standing picture's lower edge along its glass, from that same line.
 
 With the numbers drawn here that is about **Height + 6 mm and Seam gap − 3 mm on the lying phone,
-and Height + 10 mm on the standing phone**, to be checked with the page's grid.
+and Height + 9.25 mm on the standing phone** (the standing picture sits 0.75 mm lower than a level one, which would have been + 10), to be checked with the page's grid.
 
 ## Not known
 

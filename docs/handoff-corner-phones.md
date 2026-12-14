@@ -124,8 +124,8 @@ whether the plan is what they meant. Start by asking; build nothing of the plan 
 
 **Asked of the owner, unanswered:**
 
-1. Shall step 1 of the plan be built (the real game on the lying phone, on the preview)? The last question
-   put to them, three times over.
+1. Shall step 1 of the plan be built (the real game on the lying phone, on the preview)? Asked on
+   13 December with the plan, and open since.
 2. How does the handbrake drive on the phones (version 9)?
 3. From version 8: does it run smoothly on the phones; on foot with no car near, walk (3DA's own way) or a
    button that brings a car; did the phones find the newer version by themselves ("Version 8 · tap for

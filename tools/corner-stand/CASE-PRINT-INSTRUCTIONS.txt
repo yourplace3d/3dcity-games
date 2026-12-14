@@ -1,0 +1,73 @@
+CORNER CASE: HOW TO PRINT
+=========================
+
+Status: this is a model only. Nothing has been printed yet. The click and the
+fit of the phones are NOT tested.
+
+FILES
+-----
+corner-case-seam-test.stl   Test slice of the seam, 30 mm long. TWO small parts
+                            on one bed (a lying piece and a standing piece).
+                            PRINT THIS FIRST. About 20 minutes.
+corner-case-lying.stl       Lying case "L" (iPhone 16 Pro). 153.9 x 89.0 x 13.4 mm.
+corner-case-standing.stl    Standing case "S" (iPhone 18 Pro). 154.3 x 81.2 x 10.9 mm.
+
+Both cases fit a 180 x 180 mm bed. Print each one exactly as the STL file
+lies. Do not rotate it.
+  - L lies on its floor.
+  - S lies on its back plate (the flat side).
+
+STEP 1: PRINT THE TEST SLICE
+----------------------------
+1. Print corner-case-seam-test.stl.
+2. Put the two small pieces together: the standing piece goes into the groove
+   of the lying piece, from above.
+3. Check:
+   - Does it click, and can you feel it?
+   - Does it come apart by hand, without a tool?
+   - Does it hold when you pull on it? (The goal is 10 N, about 1 kg.)
+   - Is the angle between the two flat faces 100 degrees?
+4. If the click is too hard: make KEY_BARB smaller in corner-case.scad.
+   If it is loose: make KEY_BARB larger.
+   Change it in steps of 0.1 mm, then make the STL files again.
+
+STEP 2: PRINT THE CASES
+-----------------------
+Material:      PETG (the snap fingers have to bend). Matt black, so the seam
+               does not mirror the pictures.
+Nozzle:        0.4 mm
+Layer height:  0.2 mm
+Supports:      NONE
+Perimeters:    4 or more (the snap fingers are 1.6 mm wide: exactly 4 lines)
+Infill:        hardly matters (the walls are thin)
+
+Bridges (flat roofs, printed over air; nothing else is steeper than 45 degrees):
+  - the four round foot recesses under L (8.4 mm wide, 1.2 mm deep)
+  - the engraved letters "L 100" and "S 100" under each case (0.6 mm deep)
+The barb of the click is a slope of about 47 degrees: allowed.
+
+STEP 3: FINISH
+--------------
+- Stick four 8 mm rubber feet into the round recesses under L.
+  The two at the back are under the sill.
+- Put the iPhone 16 Pro in L and the iPhone 18 Pro in S.
+- Clip S onto L from above, with a click.
+
+BEFORE YOU PRINT: MEASURE THESE
+-------------------------------
+The model uses guesses here. Measure the phones and change the numbers at the
+top of corner-case.scad:
+  - iPhone 18 Pro: length, width, thickness, picture border, camera.
+    (The model uses the 17 Pro: 150.0 x 71.9 x 8.75 mm, border 2.65 mm.)
+  - iPhone 16 Pro camera bump (taken as 38 x 38 x 4.5 mm).
+  - Places and sizes of the buttons, sockets and speaker holes on both phones.
+    (The openings are wide on purpose.)
+  - Corner radius of both phones (taken as 8 mm).
+  - Thickness of your rubber feet.
+
+To make the STL files again (OpenSCAD):
+  openscad -D 'part="lying"'    -o corner-case-lying.stl     corner-case.scad
+  openscad -D 'part="standing"' -o corner-case-standing.stl  corner-case.scad
+  openscad -D 'part="seamtest"' -o corner-case-seam-test.stl corner-case.scad
+
+Full notes: CASE-README.md

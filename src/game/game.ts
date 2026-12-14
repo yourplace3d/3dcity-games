@@ -52,6 +52,8 @@ import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import type { CornerDraw, Snap, SnapCar, SnapPerson, SnapRing } from '../corner/snap';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { besideCar, startSpot } from './startSpot';
+import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
 
 const FOV = 42;
 /** cars down in a tunnel, seen through the ground above it */
@@ -164,6 +166,12 @@ export interface Job {
   party?: boolean;
   /** the clock it started with (s) */
   clock0?: number;
+  /**
+   * the clock has not started yet: the load came on board as the player got into a standing car (a Christmas
+   * run's tree, `waitOn`), and it starts once they set off (`CLOCK_GO`). Before, that clock ran from the moment
+   * of getting in, while a new player was still reading how to drive.
+   */
+  wait?: true;
   /** what the package is, where it goes to a place of a kind (`cargo.ts`): "Flour for the bakery" */
   cargo?: Cargo;
   /** a Christmas run's load (`christmas.ts`): the tree rides on the roof */
@@ -224,14 +232,15 @@ export interface Hud {
   health: number;
   carHp: number | null;
   kmh: number;
-  job: { left: number; metres: number; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
+  job: { left: number; metres: number; /** how far it is by road, while driving with a way to the door known; else null, and `metres` (a straight line) is all there is */ road: number | null; pay: number; kind: JobKind; party: boolean; /** a car delivery: no clock, and the way is the car's */ care: boolean; /** what the package is ("Flour"), if it is for a place */ cargo: string | null; /** a hidden gem's mission: near misses or stops asked for and done */ gem: { what: 'near' | 'stops' | 'clock'; need: number; got: number; back?: boolean } | null } | null;
   hint: string;
   /** where the arrow points: the drop-off, or the nearest job; `colour` is the colour of the ring it points to */
   /**
    * The goal the arrow shows: where it is on the screen (-1 … 1 each way). `way`, in a car with a route to
    * it: the direction on the screen from the player to a spot some way along the route (`wayAhead.ts`).
+   * `metres` is a straight line; `road`, in a car with a route to it, how far it is by road (`Game.byRoad`).
    */
-  target: { ndcX: number; ndcY: number; metres: number; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
+  target: { ndcX: number; ndcY: number; metres: number; road: number | null; kind: 'drop' | 'job' | 'guide' | 'bell'; colour: string; way: [number, number] | null } | null;
   delivered: number;
   /** well-known sights in the picture, to write their names over them */
   sights: Array<{ name: string; ndcX: number; ndcY: number; metres: number | null }>;
@@ -282,6 +291,33 @@ const WALK_AUTO_M = 80;
 export const MAX_CASH = 1_000_000;
 /** open jobs pay more with each delivery made, up to this many */
 const OPEN_JOBS_GROW = 50;
+/** a load that came on board in a standing car: its clock starts once the player moves faster than this (m/s) */
+export const CLOCK_GO = 1;
+/** the package the arrow leads to is chosen again this often (s) */
+const AIM_EVERY_S = 0.5;
+/** another package takes the arrow only when its way by road is under this share of the chosen one's, and shorter by this many metres */
+const AIM_NEARER = 0.85;
+const AIM_NEARER_M = 30;
+/** a crash is the player's doing only when they were driving at the other car faster than this (m/s) */
+const RAM_SPEED = 4;
+/** in a chase, a patrol car hit while it drove at the player was rammed only at more than this many times its own speed */
+const RAM_SHARE = 2;
+
+/**
+ * Whether a crash with a patrol car is the player ramming it. `mine`: how fast the player was driving at the
+ * patrol car (m/s); `theirs`: how fast it was driving at the player; `chasing`: it is after the player.
+ *
+ * Until 13 December 2026 only the player's own speed counted, so a patrol car in a chase that drove head on into
+ * a player keeping their lane was "You rammed the police" and another badge (measured: the player at 90 km/h,
+ * the patrol car at 97, two badges after). A patrol car that is after the player and drives into them is its own
+ * doing: the player rammed it only by driving into it at more than `RAM_SHARE` times its speed towards them, so
+ * one that stands across the road, crosses or creeps is still rammed. A patrol car on its round, not chasing,
+ * keeps to its lane, and driving into it counts as it always did.
+ */
+export function rammedPolice(mine: number, theirs: number, chasing: boolean): boolean {
+  if (mine <= RAM_SPEED) return false;
+  return !chasing || mine > theirs * RAM_SHARE;
+}
 /** Per delivery of a run: how far the drop-off is (m, from, to) and the speed the clock assumes (m/s). */
 const RUN_STEPS: Array<[number, number, number]> = [
   [250, 550, 7],
@@ -401,6 +437,10 @@ export class Game {
   private routePts: Pt[] | null = null;
   /** where the goal stood that `routePts` leads to, to tell it from another goal the arrow shows */
   private routeAt: Pt | null = null;
+  /** how far it is by road to the goal at `routeAt`, as last worked out with the way (m); null: no way known */
+  private routeM: number | null = null;
+  /** the package the arrow leads to, and when it was last chosen (`nearestPickup`) */
+  private aim: { m: Marker; at: number } | null = null;
   /** the ring the way leads to (null: the drop-off), for its colour */
   private routeTo: Marker | null = null;
   private readonly routeLine = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), new MeshBasicMaterial({ color: DROP, transparent: true, opacity: 0.6, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
@@ -471,7 +511,8 @@ export class Game {
   private fullRatio = 1;
   private ratio = 1;
   private readonly pace = { t: 0, n: 0, hold: 0, calm: 0, wait: 9, sinceRaise: 1e9, before: 0, useless: 0 };
-  onToast: (text: string, kind?: 'good' | 'bad' | 'info') => void = () => undefined;
+  /** a line over the game; `ms`: how long it stays, for one that takes longer to read */
+  onToast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void = () => undefined;
   onFlash: (text: string) => void = () => undefined;
   onRide: (text: string) => void = () => undefined;
   onSquare: (state: 'loading' | 'ready') => void = () => undefined;
@@ -624,10 +665,13 @@ export class Game {
   course: Course = { start: { lon: 0, lat: 0 }, legs: [] };
   /** A run someone sent: its packages and drop-offs are used instead of new ones. */
   private set: Course | null = null;
+  /** how often a newcomer's first ring has been tried for in this run (`firstDelivery.ts`) */
+  private firstTries = 0;
   /**
    * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
-   * `onCar`: the tree was on a car from the start (`waitOn`).
+   * `onCar`: the tree is on a car: it waits on one from the start (`waitOn`), then rides home on it. No longer
+   * once it was lost on the way (`endJob`): then it waits in a ring.
    */
   xmas: { where: string; onCar?: true } | null = null;
   /**
@@ -701,6 +745,7 @@ export class Game {
       if (this.waitOn && this.xmas) this.xmas.onCar = true;
     }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
+    this.firstTries = 0;
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
     this.from = null;
@@ -899,7 +944,8 @@ export class Game {
     const world = await World.load(areaCentre(at), this.texturePx);
     const [x, y] = world.proj.toLocal(at.lon, at.lat);
     const spot = world.roads.nearest(x, y, 500, 'traffic') ?? world.roads.nearest(x, y, 900, 'drive');
-    const place: PathState | null = spot ? { line: spot.line, s: spot.s, dir: 1 } : world.roads.randomPlace('drive', 0, 0, 0, 2000);
+    // the car stands the way its street goes on: never against a one-way street, nor facing a dead end (`wayToFace`)
+    const place: PathState | null = spot ? { line: spot.line, s: spot.s, dir: wayToFace(world.roads, spot.line, spot.s) } : world.roads.randomPlace('drive', 0, 0, 0, 2000);
     if (!place) {
       // nowhere to stand: keep whatever was loaded before
       world.dispose();
@@ -911,13 +957,12 @@ export class Game {
     this.clearSkids();
     this.world = world;
     this.scene.add(world.model.group);
-    const line = world.roads.lines[place.line];
-    const [cx, cy] = world.roads.lanePoint(place, line.w / 2 + 1);
-    const [hx, hy] = world.roads.heading(place);
-    const car = this.addCar('sedan', cx, cy, Math.atan2(hy, hx));
+    // the car where a car fits, and the player beside it (`startSpot.ts`)
+    const parked = this.parkedBeside(place);
+    const car = this.addCar('sedan', parked.car[0], parked.car[1], parked.th);
     car.driver = 'none';
     this.startCar = car;
-    const [px, py] = this.standBeside(place);
+    const [px, py] = parked.me;
     this.me.x = px;
     this.me.y = py;
     this.me.hp = 100;
@@ -1707,7 +1752,7 @@ export class Game {
     const side = line.kind === 'path' ? 0 : line.w / 2 + 1.4;
     const [x, y] = w.roads.lanePoint(p, side);
     if (!w.free(x, y, 0.4)) return;
-    const fig = this.crowd.add(randomLook());
+    const fig = this.crowd.add(randomLook(undefined, this.winter()));
     if (fig < 0) return;
     this.people.push({ x, y, th: 0, vx: 0, vy: 0, state: 'walk', t: 0, path: p, side, pace: 1.2 + Math.random() * 0.8, fig, pose: { phase: Math.random() * 6, swing: 0 } });
   }
@@ -1938,7 +1983,7 @@ export class Game {
     }
     if (c.driver !== 'none') {
       // the driver gets out and runs
-      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook());
+      const fig = this.crowd.add(c.driver === 'cop' ? officerLook() : randomLook(undefined, this.winter()));
       const side = c.r + 1;
       if (fig >= 0) this.people.push({ x: c.x + Math.sin(c.th) * side, y: c.y - Math.cos(c.th) * side, th: c.th, vx: 0, vy: 0, state: 'flee', t: 6, path: this.attach(c.x, c.y, c.th + Math.PI, 'walk'), side: 3, pace: 1.6, fig, pose: { phase: 0, swing: 0 } });
       this.offence(c.driver === 'cop' ? 2 : 1, c.driver === 'cop' ? T.tookPolice : c.kind === 'bus' ? T.tookBus : T.tookCar);
@@ -2010,24 +2055,27 @@ export class Game {
   moveStart(place: PathState): void {
     const w = this.world;
     if (!w || this.car) return;
-    const line = w.roads.lines[place.line];
-    const [cx, cy] = w.roads.lanePoint(place, line.w / 2 + 1);
-    const [hx, hy] = w.roads.heading(place);
+    const spot = this.parkedBeside(place);
     const c = this.startCar;
-    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: cx, y: cy, th: Math.atan2(hy, hx), vx: 0, vy: 0 });
-    const [px, py] = this.standBeside(place);
+    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: spot.car[0], y: spot.car[1], th: spot.th, vx: 0, vy: 0 });
+    const [px, py] = spot.me;
     this.me.x = px;
     this.me.y = py;
     this.me.vx = this.me.vy = 0;
     this.cam = { ...this.cam, x: px, y: py };
   }
 
-  /** Where to stand next to a car parked at the kerb there: on the pavement, or in the road where a wall is in the way. */
-  private standBeside(p: PathState): [number, number] {
+  /**
+   * A car parked for the player at a place on a street, and where they stand beside it: at the kerb where a car
+   * fits, else a few metres along the street, else in the road, never in a house wall on a lane narrower than the
+   * map says (`startSpot.ts`); the player on its pavement side, or in the road where a wall is in the way.
+   */
+  private parkedBeside(place: PathState): { car: [number, number]; th: number; me: [number, number] } {
     const w = this.world;
-    const half = w.roads.lines[p.line].w / 2;
-    const [x, y] = w.roads.lanePoint(p, half + 3.4);
-    return w.free(x, y, 0.5) ? [x, y] : w.roads.lanePoint(p, half - 1.4);
+    const free = (x: number, y: number, r: number): boolean => w.free(x, y, r);
+    const at = startSpot(w.roads, free, place);
+    const [hx, hy] = w.roads.heading(at.place);
+    return { car: w.roads.lanePoint(at.place, at.side), th: Math.atan2(hy, hx), me: besideCar(w.roads, free, at.place, at.side) };
   }
 
   private toRoad(minD: number, maxD: number): PathState | null {
@@ -2255,6 +2303,7 @@ export class Game {
     this.onSound('fine');
     // a party's food on board is lost with it: the party says so, and offers to fetch it again
     const food = !!this.job?.party;
+    const load = !!this.job && !food;
     if (this.job) this.endJob(false, 'caught');
     if (food) {
       this.party = null;
@@ -2263,13 +2312,13 @@ export class Game {
     // start again as the game began: on foot, with a parked car to take right beside you
     const p = this.toRoad(120, 320);
     if (p) {
-      const w = this.world;
-      const half = w.roads.lines[p.line].w / 2;
-      const [cx, cy] = w.roads.lanePoint(p, half + 1);
-      const [hx, hy] = w.roads.heading(p);
-      this.addCar('sedan', cx, cy, Math.atan2(hy, hx)).driver = 'none';
-      [this.me.x, this.me.y] = this.standBeside(p);
+      const spot = this.parkedBeside(p);
+      this.addCar('sedan', spot.car[0], spot.car[1], spot.th).driver = 'none';
+      [this.me.x, this.me.y] = spot.me;
     }
+    // what else it cost, and where one is now: the word in the middle says the fine alone, and a load silently
+    // gone and a strange street were left for the player to work out
+    this.onToast(T.afterFine(load, !!p), 'info', 6000);
     this.onSave();
   }
 
@@ -2277,6 +2326,45 @@ export class Game {
 
   private local(m: Marker): [number, number] {
     return this.world.proj.toLocal(m.at.lon, m.at.lat);
+  }
+
+  /**
+   * Whether the player has never delivered anything (kept in the browser, `delivered`): their first delivery is
+   * laid out as a short one (`firstDelivery.ts`), in a plain run here (`jobs`) and in a Christmas run in
+   * `christmasUi.ts`. Not in a run a friend sent: its places are theirs.
+   */
+  get newcomer(): boolean {
+    return this.delivered === 0;
+  }
+
+  /**
+   * A newcomer's first ring (`firstDelivery.ts`): a short way by road, with a drop-off a short way on.
+   * `along`: a place on along the streets from the car beside them, the way it faces, so that they drive off
+   * forwards and need not turn round in the street first; otherwise any street near by. Null where this try
+   * found none.
+   */
+  private firstRing(px: number, py: number, along: boolean): Marker | null {
+    const w = this.world;
+    const car = this.treeCar();
+    // from the car where one stands by: that is where the drive begins
+    const [ox, oy] = car ? [car.x, car.y] : [px, py];
+    const from = along ? streetAt(w.roads, ox, oy, car ? car.th : Math.random() * Math.PI * 2) : null;
+    const at = along ? from && onAlong(w.roads, from, FIRST_RING_ON[0] + Math.random() * (FIRST_RING_ON[1] - FIRST_RING_ON[0])) : w.roads.randomPlace('traffic', px, py, FIRST_RING[0], FIRST_RING[1]);
+    const p = at && this.standOn(at);
+    if (!p) return null;
+    const [x, y] = w.roads.point(p.line, p.s);
+    const edge = w.half - 25;
+    if (Math.hypot(x - ox, y - oy) < FIRST_RING_OFF || Math.abs(x) > edge || Math.abs(y) > edge) return null;
+    const m = this.newMarker(RING.plain, p);
+    const f = this.fieldOf(m);
+    const r = f && w.roads.route(f, ox, oy);
+    // its drop-off on from there the way the player comes to it, which is the way by road, whichever way the ring
+    // was found. No ring whose only way in this square runs against a one-way street (`RoadNet.route`): the arrow
+    // would send a newcomer up it against the traffic
+    if (r && !r.against && r.metres <= FIRST_RING_WAY) m.plan = this.plan(m, comingAlong(w.roads, p, r.pts));
+    if (m.plan) return m;
+    this.scene.remove(m.mesh);
+    return null;
   }
 
   /**
@@ -2335,7 +2423,9 @@ export class Game {
         return;
       }
       j.metres = Math.hypot(x - px, y - py);
-      j.left -= dt;
+      // a load taken on board standing (`Job.wait`): its clock starts as the player sets off
+      if (j.wait && this.speed() > CLOCK_GO) delete j.wait;
+      if (!j.wait) j.left -= dt;
 
       if (j.metres < 6.5 && j.party) {
         // the food is at the door: no pay, and the time from the pickup is what counts
@@ -2430,7 +2520,8 @@ export class Game {
         this.pickups[0].at = at;
         if (this.car === c) {
           this.waitOn = null;
-          this.take(this.pickups[0]);
+          // its clock waits until they drive off
+          if (this.take(this.pickups[0]) && this.job) (this.job as Job).wait = true;
         }
         return;
       }
@@ -2472,6 +2563,16 @@ export class Game {
     // a run is three plain packages from street corners near you, the same game for everyone, so
     // that runs compare
     if (!this.run.over) {
+      // but a player's very first package waits in one ring a short way on along the street and goes a short
+      // way on from there (`firstDelivery.ts`): the first "Delivered" inside the first minute. Where the streets
+      // here have no such ring, the usual three
+      if (this.newcomer && this.run.done === 0 && this.firstTries < FIRST_TRIES) {
+        if (!this.pickups.length) {
+          const m = this.firstRing(px, py, this.firstTries++ < FIRST_TRIES / 2);
+          if (m) this.pickups.push(m);
+        }
+        return;
+      }
       if (this.pickups.length < 3) {
         const p = w.roads.randomPlace('traffic', px, py, 90, 520);
         if (p) {
@@ -2685,33 +2786,74 @@ export class Game {
    * A drop-off between `near` and `far` from (px, py) that the roads lead to, and the way there (m). A shop
    * or public place of a kind a package can be for (`cargo.ts`), or a well-known sight, makes it where one
    * lies at a fitting distance; otherwise a real street. Null when none was found.
+   *
+   * `first`: a newcomer's first (`firstDelivery.ts`), from the ring at this place on its street, going the way
+   * the player comes to it: only one whose way by road is within `FIRST_DROP_WAY` and nowhere against a one-way
+   * street, and none further off than `far`. The first tries go on along the streets from the ring that way, so that they drive on and need not turn
+   * round, and count only where the way by road sets off that way too; then a place or sight near by, then any
+   * street. Fewer are tried (`FIRST_DROP_TRIES`), as each costs a search of the streets and its ring is tried for
+   * again in the next frame.
    */
-  private dropFrom(px: number, py: number, near: number, far: number): { marker: Marker; metres: number } | null {
+  private dropFrom(px: number, py: number, near: number, far: number, first?: PathState): { marker: Marker; metres: number } | null {
     const w = this.world;
     const fits = (s: { x: number; y: number }) => {
       const d = Math.hypot(s.x - px, s.y - py);
-      return d > near * 0.8 && d < far * 1.5;
+      return d > near * 0.8 && d < far * (first ? 1 : 1.5);
     };
     const sights = w.sights.filter(fits);
     // a stand-in world in the tests may have none
     const places = (w.places ?? []).filter(fits);
-    for (let k = 0; k < 10; k++) {
-      // the first tries at a place or sight, a sight now and then where both are near
-      const toPlace = places.length > 0 && !(k === 0 && sights.length && Math.random() < 0.4);
-      const pool: Array<{ x: number; y: number }> = k >= 3 ? [] : toPlace ? places : sights;
-      const spot = pool.length ? pickOne(pool) : null;
-      // a place's package goes to the street in front of it (`PLACE_M`), a sight's may be a little further off
-      const at = spot && w.roads.nearest(spot.x, spot.y, toPlace ? PLACE_M - 5 : 160, 'traffic');
-      const place: PathState | null = at ? { line: at.line, s: at.s, dir: 1 } : w.roads.randomPlace('traffic', px, py, k < 6 ? near : 150, k < 6 ? far : 3000);
+    const edge = w.half - 25;
+    const [wayMin, wayMax] = FIRST_DROP_WAY;
+    // the way the player comes to the ring, along its street
+    const onward = first ? w.roads.heading(first) : null;
+    for (let k = 0; k < (first ? FIRST_DROP_TRIES : 10); k++) {
+      let place: PathState | null;
+      if (first && k < 2) place = this.dropOn(first);
+      else {
+        // the first tries at a place or sight, a sight now and then where both are near
+        const toPlace = places.length > 0 && !(k === 0 && sights.length && Math.random() < 0.4);
+        const pool: Array<{ x: number; y: number }> = (first ? k > 2 : k >= 3) ? [] : toPlace ? places : sights;
+        const spot = pool.length ? pickOne(pool) : null;
+        // a place's package goes to the street in front of it (`PLACE_M`), a sight's may be a little further off
+        const at = spot && w.roads.nearest(spot.x, spot.y, toPlace ? PLACE_M - 5 : 160, 'traffic');
+        place = at ? { line: at.line, s: at.s, dir: 1 } : w.roads.randomPlace('traffic', px, py, k < 6 || first ? near : 150, k < 6 || first ? far : 3000);
+      }
       const to = place && this.standOn(place);
       if (!to) continue;
+      const [x, y] = w.roads.point(to.line, to.s);
+      if (first && (Math.abs(x) > edge || Math.abs(y) > edge)) continue;
       const cand = this.newMarker(DROP, to);
       const f = this.fieldOf(cand);
       const r = f && w.roads.route(f, px, py);
-      if (r && r.metres < 2400) return { marker: cand, metres: r.metres };
+      // one found by going on from the ring counts only where the way by road goes on too: round a block the
+      // shorter way can lead back past where the player came from, and the arrow would turn them round
+      const on = !onward || k >= 2 || (!!r && setsOffAhead(r.pts, Math.atan2(onward[1], onward[0])));
+      // nor, for a newcomer's first, one whose only way runs against a one-way street
+      if (r && on && (first ? !r.against && r.metres >= wayMin && r.metres <= wayMax : r.metres < 2400)) return { marker: cand, metres: r.metres };
       this.scene.remove(cand.mesh);
     }
     return null;
+  }
+
+  /**
+   * A place for a newcomer's first drop-off, on along the streets from its ring (`onAlong`): of a few such, one
+   * in front of a shop or public place a package can be for, where there is one, so that the first package is
+   * somebody's. Null where the streets lead no further.
+   */
+  private dropOn(ring: PathState): PathState | null {
+    const w = this.world;
+    const [wayMin, wayMax] = FIRST_DROP_WAY;
+    let any: PathState | null = null;
+    for (let k = 0; k < 5; k++) {
+      // a little inside the two lengths: the ring is moved a step along its street where it cannot stand (`standOn`)
+      const p = onAlong(w.roads, ring, wayMin + 15 + Math.random() * (wayMax - wayMin - 30));
+      if (!p) continue;
+      const [x, y] = w.roads.point(p.line, p.s);
+      if (placeAt(w.places ?? [], x, y)) return p;
+      any ??= p;
+    }
+    return any;
   }
 
   /**
@@ -2731,15 +2873,17 @@ export class Game {
 
   /**
    * A package's drop-off, chosen as its ring is laid, and the cash it will pay (before the time left on top):
-   * as `take` would choose it from there. None for a mission's package or in a run a friend sent.
+   * as `take` would choose it from there. None for a mission's package or in a run a friend sent. `first`: a
+   * newcomer's first, whose ring is at this place on its street: a short way on (`firstDelivery.ts`); its clock
+   * and pay by its way, as any delivery's.
    */
-  private plan(m: Marker): Plan | null {
+  private plan(m: Marker, first?: PathState): Plan | null {
     const kind = m.kind ?? 'plain';
     if (!this.run.over && this.set) return null;
     if (this.run.over && m.kind && this.special && (!this.special.kinds || this.special.kinds.includes(m.kind))) return null;
     const [near, far, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
     const [mx, my] = this.local(m);
-    const d = this.dropFrom(mx, my, near, far);
+    const d = first ? this.dropFrom(mx, my, FIRST_DROP[0], FIRST_DROP[1], first) : this.dropFrom(mx, my, near, far);
     if (!d) return null;
     // put up only once the package is taken
     this.scene.remove(d.marker.mesh);
@@ -2797,18 +2941,46 @@ export class Game {
       }
       return this.guideMark.m;
     }
+    return this.nearestPickup();
+  }
+
+  /**
+   * The package the arrow and the way lead to: the nearest by road. Until 13 December 2026 it was the nearest in a
+   * straight line, which in a town with a river or a railway is often the one across it, the long way round.
+   * Chosen again twice a second, and the one chosen is kept unless another is clearly nearer (`AIM_NEARER`,
+   * `AIM_NEARER_M`), so that the arrow does not swing between two rings about as far away. Where no way by road
+   * is known from here (on foot far from any street), the nearest in a straight line, as before.
+   */
+  private nearestPickup(): Marker | null {
+    const list = this.aimed();
+    const was = this.aim && list.includes(this.aim.m) ? this.aim : null;
+    if (was && this.clock - was.at < AIM_EVERY_S) return was.m;
     const [px, py] = this.pos();
     let best: Marker | null = null;
     let bd = Infinity;
-    for (const m of this.aimed()) {
+    let kept = Infinity;
+    let nearAir: Marker | null = null;
+    let ad = Infinity;
+    for (const m of list) {
       const [x, y] = this.local(m);
-      const d = Math.hypot(x - px, y - py);
+      const air = Math.hypot(x - px, y - py);
+      if (air < ad) {
+        ad = air;
+        nearAir = m;
+      }
+      const f = this.fieldOf(m);
+      const r = f ? this.world.roads.route(f, px, py, 0, this.under) : null;
+      if (!r) continue;
+      const d = Math.max(air, r.metres);
+      if (m === was?.m) kept = d;
       if (d < bd) {
         bd = d;
         best = m;
       }
     }
-    return best;
+    const m = best && was && Number.isFinite(kept) && !(bd < kept * AIM_NEARER && bd < kept - AIM_NEARER_M) ? was.m : best ?? nearAir;
+    this.aim = m ? { m, at: this.clock } : null;
+    return m;
   }
 
   /**
@@ -2830,6 +3002,7 @@ export class Game {
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
     this.wayN++;
     this.routeAt = to && this.routePts ? this.local(to) : null;
+    this.routeM = r && this.routePts ? r.metres : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
     if (!this.routeLine.visible || !r) return;
     this.routeLine.material.color.set(colour);
@@ -3145,8 +3318,13 @@ export class Game {
     const special = !!this.job.special;
     const care = this.job.care;
     const pay = this.job.pay;
+    const gift = this.job.gift;
     this.scene.remove(this.job.to.mesh);
     this.job = null;
+    // a Christmas tree that did not get home (too late, caught, wrecked) is on no car any more: it waits in a ring
+    // where its leg began, as any run's package, and the words no longer say it is on the car beside the player.
+    // Not when the run itself is put down (`dropped`): a new run has its own tree by then (`newRun`)
+    if (!done && why !== 'dropped' && gift === 'tree' && this.xmas) delete this.xmas.onCar;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
     if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
@@ -3505,19 +3683,23 @@ export class Game {
           // one down in a tunnel, the other up on the ground
           if (p.under !== q.under) continue;
           if ((railsOf(p.kind) || railsOf(q.kind)) && Math.abs(p.x - q.x) < 80 && Math.abs(p.y - q.y) < 80 && this.apart(p, q)) continue;
-          // whose fault a crash is: yours if you were driving into the other car
+          // whose fault a crash is: yours if you were driving into the other car; not if a patrol car that is
+          // after you drove into you (`rammedPolice`)
           const mine = p === this.car ? p : q === this.car ? q : null;
           let closing = 0;
+          let theirs = 0;
           if (mine) {
             const other = mine === p ? q : p;
             const d = Math.hypot(other.x - mine.x, other.y - mine.y) || 1;
             closing = (mine.vx * (other.x - mine.x) + mine.vy * (other.y - mine.y)) / d;
+            theirs = (other.vx * (mine.x - other.x) + other.vy * (mine.y - other.y)) / d;
           }
           const impact = collideCars(p, q);
-          if (mine && impact > 5 && closing > 4) {
+          if (mine && impact > 5 && closing > RAM_SPEED) {
             const other = mine === p ? q : p;
-            if (other.driver === 'cop') this.offence(1, T.rammedPolice);
-            else if (other.driver === 'ai' && impact > 9) this.offence(1, T.crash);
+            if (other.driver === 'cop') {
+              if (rammedPolice(closing, theirs, this.chasing(other))) this.offence(1, T.rammedPolice);
+            } else if (other.driver === 'ai' && impact > 9) this.offence(1, T.crash);
           }
         }
       }
@@ -3840,6 +4022,11 @@ export class Game {
   /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
   private snowWhere: [World, number] | null = null;
 
+  /** Whether snow lies here just now: the people in the street then come in coats, woolly hats and scarves (`figures.ts`). */
+  private winter(): boolean {
+    return !!this.snowWhere && snowing(this.snowWhere[1]);
+  }
+
   /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
   private snow(dt: number, w: World, s: Shot): void {
     if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
@@ -3954,7 +4141,18 @@ export class Game {
     const people: SnapPerson[] = [];
     for (const p of this.people) {
       const l = this.crowd.looks[p.fig];
-      if (l && near(p.x, p.y)) people.push([id(p), l.shirt, l.trousers, l.skin, l.hair, r(p.x), r(p.y), r(p.th), r(p.pose.phase), r(p.pose.swing), p.state === 'down' ? 1 : 0]);
+      if (!l || !near(p.x, p.y)) continue;
+      // what they wear beyond the four colours, written out once for each of them
+      let more = this.lookMore.get(l);
+      if (more === undefined) {
+        const rest: Record<string, unknown> = { ...l };
+        for (const k of ['shirt', 'trousers', 'skin', 'hair']) delete rest[k];
+        more = Object.keys(rest).length ? JSON.stringify(rest) : '';
+        this.lookMore.set(l, more);
+      }
+      const one: SnapPerson = [id(p), l.shirt, l.trousers, l.skin, l.hair, r(p.x), r(p.y), r(p.th), r(p.pose.phase), r(p.pose.swing), p.state === 'down' ? 1 : 0];
+      if (more) one.push(more);
+      people.push(one);
     }
     let way: Snap['way'] = null;
     if (this.routeLine.visible && this.routePts) {
@@ -4067,10 +4265,18 @@ export class Game {
     }
     this.car = s.car >= 0 ? (this.puppets.get(s.car) ?? null) : null;
     seen.clear();
-    for (const [n, shirt, trousers, skin, hair, x, y, th, phase, swing, down] of s.people) {
+    for (const [n, shirt, trousers, skin, hair, x, y, th, phase, swing, down, more] of s.people) {
       let p = this.puppetPeople.get(n);
       if (!p) {
-        const fig = this.crowd.add({ shirt, trousers, skin, hair });
+        let rest: Partial<Look> = {};
+        if (more) {
+          try {
+            rest = JSON.parse(more) as Partial<Look>;
+          } catch {
+            // told badly: they come in the four colours alone
+          }
+        }
+        const fig = this.crowd.add({ ...rest, shirt, trousers, skin, hair });
         if (fig < 0) continue;
         p = { fig, x, y, th, pose: { phase, swing }, down: !!down };
         this.puppetPeople.set(n, p);
@@ -4190,6 +4396,18 @@ export class Game {
     };
   }
 
+  /**
+   * How far it is by road to a goal at (x, y), `air` metres off in a straight line: known while driving, for the goal
+   * the way was last worked out to (three times a second); never less than the straight line, so that the last
+   * metres to a ring beside the road count down to it. Null on foot (a walk does not follow the one-way streets)
+   * and where no way is known: the straight line is then all there is to show.
+   */
+  private byRoad(x: number, y: number, air: number): number | null {
+    const at = this.routeAt;
+    if (!this.car || !at || this.routeM === null || Math.hypot(at[0] - x, at[1] - y) > 25) return null;
+    return Math.max(air, this.routeM);
+  }
+
   /** What the screen shows around the picture. */
   hud(): Hud {
     const [px, py] = this.pos();
@@ -4207,10 +4425,11 @@ export class Game {
     } else if (this.guide && !this.party && this.run.over) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
-      for (const m of this.aimed()) {
+      // the same package the way on the road leads to: the nearest by road
+      const m = this.nearestPickup();
+      if (m) {
         const [x, y] = this.local(m);
-        const d = Math.hypot(x - px, y - py);
-        if (!best || d < best.d) best = { x, y, d, kind: 'job', colour: this.ringNow(m) };
+        best = { x, y, d: Math.hypot(x - px, y - py), kind: 'job', colour: this.ringNow(m) };
       }
     }
     if (best) {
@@ -4228,7 +4447,7 @@ export class Game {
           if (Math.hypot(a.x - me.x, a.y - me.y) > 1e-4) way = [a.x - me.x, a.y - me.y];
         }
       }
-      target = { ndcX: v.x, ndcY: v.y, metres: best.d, kind: best.kind, colour: best.colour, way };
+      target = { ndcX: v.x, ndcY: v.y, metres: best.d, road: this.byRoad(best.x, best.y, best.d), kind: best.kind, colour: best.colour, way };
     }
     let hint = '';
     if (!this.car) {
@@ -4251,7 +4470,7 @@ export class Game {
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,
-      job: this.job ? { left: this.job.left, metres: this.job.metres, pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.gift ? T.giftName[this.job.gift] : this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
+      job: this.job ? { left: this.job.left, metres: this.job.metres, road: this.byRoad(...this.local(this.job.to), this.job.metres), pay: this.job.pay, kind: this.job.kind, party: !!this.job.party, care: !!this.job.care, cargo: this.job.gift ? T.giftName[this.job.gift] : this.job.cargo?.what ?? null, gem: this.job.gem ? { ...this.job.gem } : null } : null,
       hint,
       target,
       delivered: this.delivered,
@@ -4292,6 +4511,8 @@ export class Game {
   }
 
   /** The camera the picture was drawn with: the game's own from above, or the one of a corner's glass. */
+  /** for the corner's other phone: what each look has beyond its four colours, as text */
+  private readonly lookMore = new WeakMap<Look, string>();
   private eyeCam(): Camera {
     return this.corner?.camera ?? this.camera;
   }

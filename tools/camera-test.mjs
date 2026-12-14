@@ -32,7 +32,8 @@ for (const size of sizes) {
   await page.locator('#btn-anyway').tap({ timeout: 30000 });
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 90000 });
   await page.waitForTimeout(5000);
-  if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').tap();
+  // "Skip the tour" takes two taps on a touch screen (13 December 2026): the first only asks
+  for (let k = 0; k < 2 && (await page.locator('#coach-skip').isVisible()); k++) await page.locator('#coach-skip').tap();
   const setup = () => page.evaluate(() => {
     const g = window.game;
     if (!g.car) {

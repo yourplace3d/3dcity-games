@@ -204,14 +204,17 @@ export const FAMILY_WAY_MAX = 1100;
  * Families' homes, where the player has none in the part of town loaded, best first: houses, else buildings of
  * flats, `FAMILY_NEAR` to `FAMILY_FAR` from the player, those named after their street first, the nearest to the
  * middle of that first. The first few in an order by chance, so it is not the same family every time. At most `n`.
+ * `band`: another distance from the player (m, as the crow flies: from, to), as a newcomer's first tree goes a
+ * short way (`firstDelivery.ts`).
  */
-export function familyLots<L extends { x: number; y: number; kind: 'flats' | 'house'; street: string }>(lots: readonly L[], me: Pt, half: number, rnd: () => number = Math.random, n = 8): L[] {
+export function familyLots<L extends { x: number; y: number; kind: 'flats' | 'house'; street: string }>(lots: readonly L[], me: Pt, half: number, rnd: () => number = Math.random, n = 8, band: readonly [number, number] = [FAMILY_NEAR, FAMILY_FAR]): L[] {
   const edge = half - 60;
+  const mid = (band[0] + band[1]) / 2;
   const fit = lots
     .filter((l) => Math.abs(l.x) < edge && Math.abs(l.y) < edge)
     .map((l) => ({ l, d: Math.hypot(l.x - me[0], l.y - me[1]) }))
-    .filter((c) => c.d >= FAMILY_NEAR && c.d <= FAMILY_FAR)
-    .sort((a, b) => (a.l.street ? 0 : 1) - (b.l.street ? 0 : 1) || Math.abs(a.d - 400) - Math.abs(b.d - 400));
+    .filter((c) => c.d >= band[0] && c.d <= band[1])
+    .sort((a, b) => (a.l.street ? 0 : 1) - (b.l.street ? 0 : 1) || Math.abs(a.d - mid) - Math.abs(b.d - mid));
   // houses where there are any, else buildings of flats
   const houses = fit.filter((c) => c.l.kind === 'house');
   const pool = (houses.length ? houses : fit).slice(0, n).map((c) => c.l);

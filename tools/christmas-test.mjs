@@ -17,7 +17,8 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logL
 await server.listen();
 let browser;
 try {
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // HTTPS_PROXY, where the map tiles are reached through one
+  browser = await chromium.launch({ ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const base = server.resolvedUrls.local[0];
   const { readChallenge } = await server.ssrLoadModule('/src/challenge.ts');
   const { packHomes } = await server.ssrLoadModule('/src/game/homes.ts');

@@ -194,8 +194,19 @@ export function countVisit(query: URLSearchParams): void {
  * a skip was "skip", and "2" was counted from the moment of getting in, landed or not.) "story": the line "Continue
  * the story" as a visit begins with a run (`storyUi.ts`), "offered" when shown, then "go" or "town" (its button: the
  * way shown here, or the home town loaded) or "later" ("Not now").
+ *
+ * From the release that came with `docs/supabase/play_counts_firstminute.sql` (written 13 December 2026):
+ * - every step of the tour passed is counted, also when its card never shows. At Christmas the tree is on board the
+ *   moment the player is in the car, so "2" and "3" are counted together there; from 8 December until that release
+ *   "2" was not counted at Christmas at all.
+ * - after "Skip the tour" the steps go on being counted on that page load ("2" to "4"), without cards.
+ * - tour "late": the first package was lost to its clock before any delivery, once a page load.
+ * - "start" waits for the first package's clock to run: at Christmas that is when the car first moves with the tree,
+ *   not the moment of getting in.
+ * - "result": the result of a run on the screen ("shown"), then "again" ("New run" pressed on it) or "on" (the other
+ *   way out of it: on with the story or the open jobs). Of "shown", the rest left the page at the card.
  */
-export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite' | 'story', detail = ''): void {
+export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite' | 'story' | 'result', detail = ''): void {
   send(kind, detail);
 }
 

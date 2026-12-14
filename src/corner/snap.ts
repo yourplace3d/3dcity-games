@@ -19,8 +19,12 @@ export interface CornerDraw {
 
 /** [id, kind, colour, look, x, y, heading] */
 export type SnapCar = [number, string, string, string, number, number, number];
-/** [id, shirt, trousers, skin, hair, x, y, heading, step, swing, lying down] */
-export type SnapPerson = [number, string, string, string, string, number, number, number, number, number, number];
+/**
+ * [id, shirt, trousers, skin, hair, x, y, heading, step, swing, lying down, the rest of what they wear]: the
+ * rest (a hat, a scarf, a bag, the hair's cut, how tall and broad) as the look's other fields in JSON, left
+ * out when there are none
+ */
+export type SnapPerson = [number, string, string, string, string, number, number, number, number, number, number, string?];
 /** [colour, x, y, z, size] in the scene */
 export type SnapRing = [string, number, number, number, number];
 

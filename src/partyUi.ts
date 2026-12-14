@@ -14,7 +14,7 @@ import { dayOf, type Home } from './game/homes';
 import { loadParties, narrowWalk, OCCASIONS, packParty, PARTY_MIN, PARTY_POINTS, pickFood, pointsDue, storeParties, WALK_MAX, type FoodSpot, type SentParty } from './game/party';
 import type { Invite } from './game/invite';
 import type { FoodKind } from './game/services';
-import { openSpot, RING_CLEAR_M, ringAlong, serviceIcon } from './game/services';
+import { openSpot, RING_CLEAR_M, ringAlong, serviceIcon, skySpot } from './game/services';
 import { POINTS_MAX } from './game/homePoints';
 import type { World } from './game/world';
 import type { RouteField } from './game/roads';
@@ -255,6 +255,10 @@ export class PartyUi {
     // (not the first flat while it is still worn down: no party there, as `can` says)
     const mine = homes?.mine().homes.find((h) => Math.abs(h.lat - s.home.lat) < 2e-5 && Math.abs(h.lon - s.home.lon) < 2e-5 && !homes.wornDown(h));
     const whose = mine ? 'your' : s.name ? `${s.name}’s` : 'your friend’s';
+    // a door sent on from before doors were kept out from under roofs: the door as it is laid now
+    const world = this.host.game.world;
+    const [hx, hy] = world ? world.proj.toLocal(s.home.lon, s.home.lat) : [0, 0];
+    const moved = world && !this.doorShows(world, s.door) ? this.doorsOf(world, hx, hy)[0] : undefined;
     const p: Playing = {
       key: mine ? homeKey(mine) : null,
       where: mine ? T.homeRef(mine.kind, mine.street, 'dat') : T.friendPlace(s.name),
@@ -264,12 +268,12 @@ export class PartyUi {
       occasion: s.occasion,
       spot: { food: s.food, invented: s.invented, shop: s.shop, pick: s.pick },
       home: s.home,
-      door: s.door,
-      walk: s.walk,
-      corner: s.corner,
+      door: moved ? moved.ll : s.door,
+      walk: moved ? 0 : s.walk,
+      corner: moved ? false : s.corner,
       sent: s,
     };
-    const lane = laneWords(s.walk, s.corner, mine ? 'your' : s.name ? 'their' : 'the');
+    const lane = laneWords(p.walk, p.corner, mine ? 'your' : s.name ? 'their' : 'the');
     const back = backBy(s);
     const text = T.partySent(s.food === 'shop', back, !!mine, s.name, s.by, s.occasion, s.seconds ? clockText(s.seconds) : null, lane.card);
     this.host.card(
@@ -507,7 +511,9 @@ export class PartyUi {
       // well inside the part of town loaded now and no road to this door: another door
       if (inside && Math.abs(px) < half - EDGE_M && Math.abs(py) < half - EDGE_M) return null;
       // the food place out of it, or near its edge: as last worked out where the whole way could be seen
-      return spot.lane ? { ll: spot.lane.door, walk: spot.lane.walk, corner: spot.lane.corner, known: false } : { ll: door, walk: 0, corner: false, known: false };
+      // (a door kept from before doors were kept out from under roofs: the door as it is laid now)
+      const lane = spot.lane && this.doorShows(world, spot.lane.door) ? spot.lane : null;
+      return lane ? { ll: lane.door, walk: lane.walk, corner: lane.corner, known: false } : { ll: door, walk: 0, corner: false, known: false };
     }
     const n = narrowWalk(r.pts, (x, y) => !world.solids.inside(x, y) && !world.solids.push({ x, y }, CAR_FIT));
     if (!n) return { ll: door, walk: 0, corner: false, known: true };
@@ -517,13 +523,45 @@ export class PartyUi {
     return { ll: world.proj.toLngLat(n.stop[0], n.stop[1]), walk: 0, corner: true, known: true };
   }
 
-  /** Where the food may be brought to at a home: the lane at its door, else the nearest main road. */
+  /**
+   * Where the food may be brought to at a home: the lane at its door, else the nearest main road. Each under the
+   * open sky, a step along its street at most (`skySpot`, `ringAlong`): the camera looks straight down, and a door
+   * on a lane that runs under a building is hidden by its roof, with nothing to show the way in. In New York a
+   * service lane runs 61 m under a block from West 43rd Street to West 44th, the door of the homes above it lay in
+   * the middle of it, and the owner stood 40 m from it in the street with the pizza (13 December 2026: "i couldn't
+   * deliver the pizza in New York"). Where both lie under a roof (a home over a bus station), the streets round
+   * about, the nearest first.
+   */
   private doorsOf(world: World, x: number, y: number): Array<{ at: [number, number]; ll: LngLat }> {
-    return [world.roads.nearest(x, y, DOOR_NEAR, 'drive'), world.roads.nearest(x, y, DOOR_FAR, 'traffic')].flatMap((n) => {
-      if (!n) return [];
-      const at = world.roads.point(n.line, n.s);
+    const sky = skySpot(world);
+    const door = (n: { line: number; s: number } | null): Array<{ at: [number, number]; ll: LngLat }> => {
+      const s = n ? ringAlong(world.roads, sky, n.line, n.s) : null;
+      if (!n || s === null) return [];
+      const at = world.roads.point(n.line, s);
       return [{ at, ll: world.proj.toLngLat(at[0], at[1]) }];
-    });
+    };
+    const doors = [world.roads.nearest(x, y, DOOR_NEAR, 'drive'), world.roads.nearest(x, y, DOOR_FAR, 'traffic')].flatMap(door);
+    if (doors.length) return doors;
+    const round: Array<{ at: [number, number]; ll: LngLat }> = [];
+    for (const r of [50, 100, 150]) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        for (const d of door(world.roads.nearest(x + Math.cos(a) * r, y + Math.sin(a) * r, DOOR_NEAR, 'traffic'))) {
+          if (!round.some((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1]) < 20)) round.push(d);
+        }
+      }
+    }
+    const off = (d: { at: [number, number] }) => Math.hypot(d.at[0] - x, d.at[1] - y);
+    return round.filter((d) => off(d) <= DOOR_FAR).sort((a, b) => off(a) - off(b)).slice(0, 3);
+  }
+
+  /**
+   * Whether a door kept from before (with a home's food place, or in a party sent on) still shows: one in the part
+   * of town loaded that lies in a building or under a roof does not. One outside it cannot be told, and stays.
+   */
+  private doorShows(world: World, door: LngLat): boolean {
+    const [x, y] = world.proj.toLocal(door.lon, door.lat);
+    return Math.abs(x) > world.half - 10 || Math.abs(y) > world.half - 10 || skySpot(world)(x, y);
   }
 
   /** A food place for a home that has none yet: of those a road leads to from the door (`f`), the best fit; else one made up. */

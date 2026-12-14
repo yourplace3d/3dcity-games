@@ -4,6 +4,423 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A party's door under the open sky; people with faces, hats and bags (live since 14 December 2026)
+
+Written by session_01SDAhzH2XYMS8Lkoi4EZVeC ("3DA: debugging and optimising"), after the entry below. The owner
+played the live game on an iPad in New York, sent a picture from beside Times Square (the job's line "Pizza ·
+0:48 · 40 m", the arrow over a roof in the middle of a block) and wrote: "The cars look really good. But i
+couldn t deliver the pizza in New York. We need another enhancement of the people as well". Both were built on
+the branch `claude/brave-cori-175uvw`. Shown pictures of the people and asked, the owner answered on 14
+December: "Merge them and put them live". **Both are live since 14 December 2026, about 17:35 UTC:** `main` was
+fast-forwarded from `b7910d8` to `435b36d` and "Deploy the game" run by hand. The first run (49348243803) and
+the first attempt of the second (49348498564) failed at "Find the game's folder on the server": the FTP server
+did not answer within 20 s, as on 11 December, and nothing was uploaded. Two minutes later the second run's
+failed job was run again and went through. Anything further needs a new yes.
+
+**Why the pizza could not be delivered**
+
+A party's door was put on the lane nearest the home that a car may use (`doorsOf` in `src/partyUi.ts`), and
+nothing asked whether that spot can be seen. Between West 43rd and West 44th Street a service lane 3.5 m wide
+and 61 m long runs under the block (the map marks it as a passage; the game cuts a way through the buildings at
+the ground and keeps the floors above as a roof, `src/game/passages.ts`). Two homes on West 43rd Street and two
+on West 44th had their door in the middle of it: at local (31, -160) from `40.7580,-73.9855`, which is where the
+owner's arrow was. From the camera straight above, only the roof shows there: no ring, no lane, no way in. The
+game's own driver does get a car through (after 9 s standing at its mouth), so the party could be finished; a
+player has no way to know.
+
+Rings have been kept from under roofs since 11 December ("No ring under a roof", below); the party's door was
+left out of it then.
+
+**What was changed for it**
+
+- `skySpot(world)` in `src/game/services.ts`: a spot that is in no building and has no roof within 2.5 m
+  (`OPEN_SKY_M`). Unlike `openSpot` it does not ask for room for a car, so a door up a lane too narrow for one
+  stays where it was and the walk to it is offered as before.
+- `doorsOf`: each of its two candidates (the lane at the home within 60 m, the nearest street with traffic
+  within 200 m) is moved along its own line to the nearest spot under the sky, up to 24 m (`ringAlong`), and
+  dropped where there is none. With both dropped, the streets round about are tried (eight directions at 50, 100
+  and 150 m), the nearest three.
+- A door kept with the home from an earlier party (`spot.lane.door`), and one that came in a party link, is used
+  only if it shows (`doorShows`); else the door is laid anew. Outside the loaded square a kept door is taken as
+  it is, as before.
+- `tests/party.test.ts`: 5 new tests (the lane where the sky is open; a lane far under a building, so the street
+  in front; an arch at the door, so a step along the lane; lane and street both under a roof; a kept door under
+  a roof).
+
+**Measured, the rule that is live against the new one**
+
+Every home within 600 m of the middle, each town loaded once in a browser, the door's spot asked of `party.plan`:
+
+| town (homes) | door under a roof | door inside a building | a walk asked |
+| --- | --- | --- | --- |
+| New York, Times Square (675) | 8 → 0 | 7 → 0 | 0 → 0 |
+| Lisbon (1,138) | 8 → 0 | 0 → 0 | 104 → 103 |
+| Nuremberg, old town (819) | 29 → 0 | 10 → 0 | 16 → 12 |
+| Edinburgh (540) | 27 → 0 | 7 → 0 | 12 → 11 |
+
+In all 72 of 3,172 doors lay under a roof, and none does now. The four homes at the passage have their door on
+the street in front (the home at local (35, -162): door at (16, -197) on West 43rd Street), and the game's own
+driver delivered that party.
+
+**Known gaps of the party, found on the way, none built**
+
+- **The arrow and the route line still lead through a covered lane where that is the shorter way** (to that same
+  door from West 44th Street, both streets being one-way). A higher cost for covered lanes in `RoadNet.toll` was
+  weighed and left: it would change every route in the game.
+- **Doors in walled courtyards, Nuremberg's old town** (17 of 819 homes; 21 with the live rule). At
+  Augustinerhof the lane goes in under a building that the game treats as a tunnel: the party asks for a walk of
+  70 m, nobody walks through a tunnel, the driver on foot stopped 62 m short and the food got cold.
+  Luitpoldstraße: no walk asked, the door walled in.
+- **A car that cannot quite reach the door and no walk asked** (10 homes of 540 in Edinburgh, 15 with the live
+  rule; a few elsewhere): the car stops short and nothing says to get out, though walking the last metres
+  delivers.
+- Three more New York homes showed trouble only because they lie at the edge of the loaded square.
+
+**The people**
+
+`src/game/figures.ts` is written anew; what it gives the rest of the game is the same (`randomLook`, `lookOf`,
+`officerLook`, `figureGroup`, `poseFigure`, `Crowd`, `stepAlong`), so `game.ts` only passes on whether snow
+lies. A person was seven boxes. Now a person is up to 16 parts, each one instanced mesh for the whole crowd: two
+legs with dark shoes, two arms, two hands, a body that narrows to the waist under round shoulders, a round head
+with a neck and a nose, and of these only what the person has: hair (short, long, a bun; one in ten has none), a
+woolly hat with a bobble or a cap with a peak, a scarf, a rucksack, a shopping bag in the right hand. A part's
+second colour (a shoe, a hat's turn-up, a rucksack's lid) is a darker shade painted into its corners, so a part
+still costs one draw. The shoulders turn a little with each step, and each person is 0.93 to 1.07 times as tall
+and 0.9 to 1.12 times as broad as the usual.
+
+- **`Look` has new fields, all optional** (`cut`, `hat`, `scarf`, `carry`, `tall`, `broad`): a look of only
+  shirt, trousers, skin and hair is still a whole person with short hair (the player on foot is one).
+- **Winter.** `randomLook(shirt, winter)`: `Game.winter()` says whether snow lies (`snowing`, so until 26
+  December, and never while a city is guessed). Then 54 % wear a woolly hat, 45 % a scarf and every other one a
+  coat; otherwise 14 % a cap and nothing woolly (of 10,000 looks each).
+- **No children**, on purpose: people get knocked over.
+- **What it costs to draw.** With 16 people about in Berlin the crowd is 22 of 113 draws (16 parts, 6 of them
+  throwing a shadow; it was 14) and 28 thousand of 912 thousand triangles.
+- `tests/figures.test.ts`: 12 tests (3 before). The head is found by its name now, not by its place in the list
+  (`PART_NAMES`, `partsOf`).
+- Pictures: `node tools/people-shot.mjs <folder>` (play view, close, above, from the side) shows them as it did
+  the old ones.
+
+**Checked**
+
+- `npx tsc --noEmit` clean; `npx vitest run`: 77 files, 896 tests pass; `npm run build` builds.
+- In a browser on the working tree: the four towns of the table; the party at the passage played by the game's
+  own driver; the people looked at from above with and without snow and from the side; in the game with
+  `?try=snow` one of the three people then about had a woolly hat and a scarf on, with `?try=nosnow` none of 17
+  did.
+- **`tools/doorbell-test.mjs` and `tools/arrow-people-test.mjs` fail, and fail the same on `b7910d8`** (run
+  there in a second checkout): the first at "tapped: the arrow is theirs, nothing else is shown" (the tenants'
+  note is still up after the tap), the second in its part 2 (the arrow in a car: a wait of 30 s runs out). Its
+  part 1, walking into someone, passes on both. They are among the old tools known to fail; not looked into.
+- Not tried on a real phone or tablet.
+- **Live, 14 December:** https://mindmacher.com/3da/ serves the script files of the build of `435b36d`
+  (`index-BRVblnm8.js`, `events-C4OXzMbX.js`). There, with the counters answered locally: of the 100 homes
+  within 260 m of Times Square none has its party's door under a roof or in a building, and all can be reached
+  by car; the crowd is made of the 16 parts, and with `?try=snow` three of the four people about had a scarf or
+  a woolly hat on.
+- **The first person of a visit can be dressed for summer while it snows** (the fourth of those four wore a cap,
+  which nobody gets with snow): `Game.winter()` reads what `Game.snow()` works out when the picture is drawn,
+  and whoever is put in the street before the first picture is drawn gets a summer look. Put right on the branch
+  in the commit after this one ("The first person of a visit is dressed for the snow too"); **that commit is not
+  on `main` and not live**, and can go with the next deploy the owner asks for.
+
+## Handoff from the session "3DA: debugging and optimising" (13 December 2026): the first minute
+
+Written by session_01SDAhzH2XYMS8Lkoi4EZVeC, the debugging session of the entry of 12 December further down. The
+owner asked for a review ("Review the game as is focus on the game loop ... what can we improve?"), got eight
+small fixes and seven bigger changes proposed, and answered: "Of the small fixes do 2-8 leave 1 as is then do
+the 1. Of the bigger ones". This entry is what was built on that. Shown pictures and asked whether to put it
+live, the owner answered: "Yes live and merge an fix the start car sitting in walls as well already and put it
+live". **All of it is live since 13 December 2026**, and so is the start car's fix asked for in that answer.
+
+**Where things stand**
+
+- **Live since 13 December 2026, about 17:41 UTC:** small fixes 2 to 8 and the short first delivery. `main` was
+  fast-forwarded from `9e112c3` to `c87ecaf` and "Deploy the game" run by hand (run 49141820132, success).
+  Looked at on https://mindmacher.com/3da/ with the counters answered locally: a first visit in Berlin gets its
+  tree to a family 336 m on by road, no way against a one-way street; the new words are in the files it serves.
+- **On the server since 13 December 2026, 17:39 UTC:** `docs/supabase/play_counts_firstminute.sql`, through the
+  Supabase connector as migration `play_counts_firstminute`, before the deploy so that no day's counts are lost,
+  after a trial in a transaction that was rolled back (as `anon`: `result` with `again`, `on`, `shown` and
+  `tour` with `late` were stored; `result` with a word it does not list or with none, `tour` with a made-up word
+  and a made-up kind were dropped). md5 of `count_play`'s body: `9ac8afe3d42144a1c4e178191e3e52db` before (that
+  of `play_counts_story.sql`), `e0665b889ee51b719249749ff4851b0c` now; of the table's comment
+  `007cd893bc98d5cdcaea6ac969c9d281` now. `anon` may call it as before; the table has row level security on and
+  no policy, as before. **A later change to `count_play` starts from this file and checks for its md5.**
+- **Live since 13 December 2026, about 18:11 UTC: the start car's fix** ("The start car stands where a car
+  fits", below), built after the first deploy on the same word. `main` was fast-forwarded to `b959e45` and
+  "Deploy the game" run again (run 49144968650, success). On https://mindmacher.com/3da/, from the start in the
+  old town of Nuremberg where the car stood in a wall, the game's own driver brought the tree home in 24 s, the
+  car unscratched; the script files it serves have the names of the build of `b959e45`.
+- No pull request was opened (none was asked for). The branch is `claude/brave-cori-175uvw`; `main` has all of
+  it.
+
+**What is on the branch**
+
+Small fixes 2 to 8 of the review, one commit each:
+
+2. **The Christmas tree's clock starts when the car first moves** (`14a34ca`), faster than 1 m/s: a new player
+   lost time while still reading how to drive. And a tree that did not get home (too late, caught, the car
+   wrecked) waits in a ring where its leg began; the words said "on the car beside you" to someone in the car.
+3. **A patrol car that drives into you is not you ramming it** (`0448a7b`). In a chase the patrol cars steer at
+   the player, and one that came head on into a player keeping their lane counted as "You rammed the police" and
+   a badge more. Now it is rammed only when the player drove into it at more than twice its own speed towards
+   them (`rammedPolice`); a patrol car on its round counts as before.
+4. **Under "Caught!": that the load is gone, and where you are now** (`e2d45b7`): "Your load is gone, and you
+   are on foot a few streets away. Take the car beside you." The same after being knocked out or wrecking the
+   car.
+5. **One text at a time after a delivery, and a phone screen that can be read** (`e2126e4`). A trophy and the
+   homes' words wait their turn (`src/oneByOne.ts`); the tour's last card comes 3.5 s after the delivery; the
+   first flat's card, put off with "Later", comes back after 3 more deliveries, then 6, then 12 (it came back
+   with every one); on a phone a sight's name keeps clear of the game's boxes and lines, and a song's name goes
+   under the little map. **A side effect, kept:** the waiting lines are stepped only while the game runs, so a
+   trophy earned behind a card ("At first sight" on a right guess of the city) says so once the card is closed.
+   It was shown at once, dimmed under the card and hardly to be read; `tools/trophies-test.mjs` now closes the
+   card first.
+6. **"Skip the tour" takes two taps on a touch screen** (`9e4a1cf`): the card lies where the steering thumb
+   comes down. With a mouse it stays one click.
+7. **The arrow leads by road, and says how far it is by road** (`ec8b3af`): to the package nearest by road, kept
+   unless another is clearly nearer (15 % and 30 m); in a car the metres are the way by road. On foot a straight
+   line, as before.
+8. **The first minute counted so that it can be read again** (`f22fe5e`): every step of the tour that is passed
+   is counted, in order, also one whose card never shows and after a skip (`src/tourSteps.ts`); "a run begun"
+   waits for its first package's clock to run; and the three new words above. Days before the release do not
+   compare for `2`, `3`, `4` and `start` (the header of the SQL file says why).
+
+**Small fix 1 was left as it is, on the owner's word** ("leave 1 as is"): at Christmas the tour goes from its
+first card to its third and never shows the card that says how to steer, and on a computer no card names the
+driving keys. Do not "fix" it unasked.
+
+**Bigger change 1: a newcomer's first delivery is a short one** (`src/game/firstDelivery.ts`, whose header has
+the why and the numbers; `Game.firstRing`, `dropFrom` and `dropOn` in `src/game/game.ts`; `course()` in
+`src/christmasUi.ts`). For a player who has never delivered anything (`Game.delivered` is 0, kept in the
+browser), in a run of the game's own:
+
+- **A plain run:** one ring waits 45 to 140 m on along the street from the car beside them, the way it faces,
+  and its drop-off is 120 to 280 m on from there, in front of a shop where one is passed. From the second
+  delivery on a run is laid out as always (three rings).
+- **A Christmas run:** the tree on the car goes to a family's home 200 to 400 m on. Where no home is that near
+  by road, to "a family round the corner": a place on the street, the tree standing beside it. Where the streets
+  ahead wind or end, a place 160 to 230 m on.
+- **How the places are found:** by going on along the streets as they may be driven (`onAlong`: mostly straight
+  on, a turn now and then, never against a one-way street, never round the block and back), each checked by its
+  own way by road. The first version picked them by the straight line, as every other ring is: on one-way
+  streets a place 100 m off is often a long way round, and none was found at 17 of 190 street corners, 14 of
+  them in Lisbon, New York and São Paulo.
+- **None of these places is one whose only way runs against a one-way street.** The route finder leads against
+  one only where the map of the part of town loaded leaves no other way (`wrongWay` in `src/game/roads.ts`), and
+  gives such a way's real metres, so it looked short. `RoadNet.route` now says so (`against`), and `firstRing`,
+  `dropFrom` (for a first) and the newcomer's part of `course()` take no such place. Found with
+  `tools/spawn-test.mjs` in Lisbon: from the start `38.7139,-9.1394` the tree's way ran against a one-way street
+  in 10 of 12 lay-outs (a family's home near by as the crow flies, its street entered from outside the part of
+  town loaded), the arrow led up it against the traffic, oncoming cars blocked the game's own driver, and the
+  tree came too late in one of 7 drives (in another the driver stood still for 45 s on a legal way until the
+  next part of town arrived; not looked into). With the rule: none of 12 against, and 6 drives of 6 delivered in
+  18 to 27 s. Where a newcomer's run falls back to the usual lay-out, a home with a legal way is tried first.
+- **The car a player starts beside stands the way its street goes on** (`wayToFace`, in `Game.start`): on a
+  one-way street the way the traffic goes, and not facing a dead end where the other way leads on. **This is for
+  everyone, not only newcomers.** It stood against the traffic on every one-way street the map draws the other
+  way round.
+- **Its clock and pay are any delivery's,** worked out from its way: in the middle $100 and 53 s on the clock
+  for a package ($70 to $140, 44 to 64 s), $150 and 67 s for the tree ($90 to $290, 50 to 109 s), before the
+  time left; a usual first delivery's way is worth $510 in the middle by the same rule, the tree's $350, of
+  which a job pays out $300 at most. Nothing about the rules of pay was changed. The first flat's card comes
+  after the second delivery, as it did (`FIXER_AFTER`), which a newcomer now reaches sooner.
+- **Not changed:** anyone who has delivered before; a run a friend sent (its places are theirs); a Christmas
+  wish to an address; a player with a home in this part of town.
+
+Measured on 13 December 2026 with `tools/first-delivery.mjs` from 24 street corners each in Berlin, Hamburg,
+Nuremberg, Lisbon, New York, Paris, Tübingen and São Paulo (192 corners; the runs laid out as the game lays
+them, none driven):
+
+| the middle of 191 corners (the towns' middles) | a player who has delivered before | a newcomer now |
+|---|---|---|
+| a plain run: from the car to the ring | 423 m (265 to 622) | 89 m (74 to 96) |
+| from the ring to its drop-off | 1,028 m (822 to 1,239) | 194 m (174 to 212) |
+| both: to the first "Delivered" | 1,509 m (1,219 to 1,797); the longest 3,921 m | 292 m (269 to 306); the longest 386 m |
+| a Christmas run: the tree's way | 696 m (632 to 878); the longest 2,308 m | 297 m (265 to 333); the longest 585 m |
+| ways against a one-way street | 2 of 191 plain, 4 of 190 trees | none |
+| ways that leave the middle of the part of town loaded, so the next is loaded on the way | 166 of 191 plain, 118 of 190 trees | 56 of 191 plain, 63 of 191 trees |
+
+- At one corner of the 192 (in Lisbon) no run can be laid for anyone. Of the other 191, a newcomer got one ring
+  near by at 190: at 166 at the first try, at 184 within the fifteen tries that go on along the streets, at six
+  by the fallback (any street near by: where the streets ahead end, three of them in the old town of Tübingen).
+  The one without is on a viaduct in New York ("Known gaps").
+- The way to the ring sets off the way the car faces at 182 of the 190, and the way on to its drop-off does not
+  turn the player round at the ring at 185. The tree's way sets off the way the car faces at 180 of 191.
+- No tree went further than 585 m; 2 of 191 went over 400 m.
+- Laying a newcomer's run out took 39 ms in the middle (the longest frame of it 10 ms, at most 24 ms), measured
+  while two runs shared the machine.
+- The corners are drawn anew each run, so two runs differ a little. The run before this one, before the one-way
+  rule: 274 m and 282 m in the middle, a near ring at 190 of 191, 4 trees over 400 m, the longest 501 m. The
+  rule itself costs nothing: at the same 24 corners in Lisbon a ring was found along the streets in 781 of 960
+  tries with it and in 781 without, and at 16 in Tübingen in 462 and 466 of 640.
+
+**The start car stands where a car fits** (`src/game/startSpot.ts`, whose header has the why;
+`Game.parkedBeside` in `src/game/game.ts`, used by `Game.start`, `Game.moveStart` and the spot after being
+caught; 16 tests in `tests/startSpot.test.ts`). The owner, 13 December: "fix the start car sitting in walls as
+well".
+
+- **What was wrong:** the car was put 1 m outside the edge of its street, as wide as the map gives the street,
+  and nothing asked whether a car fits there (`standBeside` did ask, for the player only). On lanes narrower
+  than the map says, that is inside a building: at 24 of 192 street corners its middle was (9 of 24 in Lisbon, 6
+  in Nuremberg, 5 in Tübingen, 2 in Paris, 1 each in Hamburg and New York, none in Berlin and São Paulo). From
+  one such start, `49.4521,11.0767` in the old town of Nuremberg (the tools' own spot, not the one a search for
+  the town gives), the game's own driver wedged after 11 m and the tree came too late, 6 drives of 6; on the
+  code before this branch it did not leave the spot at all in 130 s.
+- **Now, in this order:** at the kerb there, as always, where a car fits (its middle clear by 1.3 m and both its
+  ends, 1.6 m before and behind, by 1.2 m: what `Game.parkCars` asks before it parks a car); else at the kerb
+  the nearest place along the same street where it fits, either way, 4 m at a time up to 24 m, never on the
+  street's last metres; else in the road there, half a metre nearer its middle at a time; else in the middle of
+  the road. The player stands 2.4 m from the car's middle on its pavement side where they are clear of walls,
+  else on its road side, else 3.6 m behind or before it. Where a car fits at the kerb nothing changed.
+- **Measured** at 24 street corners each in Nuremberg, Lisbon, Tübingen and Berlin, the old place and the new at
+  the same corners (a script outside the repository: the car as `Game.moveStart` puts it, asked with
+  `World.free` as above): a car did not fit where it used to be put at 28 of 96 (Lisbon 12, Nuremberg 9,
+  Tübingen 6, Berlin 1), its middle inside a building at 9. Now it fits at all 96: 68 at the kerb as before, 16
+  moved along the street (20 m at most), 12 in the road (Lisbon 8, Tübingen 3, Nuremberg 1), none in the middle;
+  the player clear of walls at all 96, 2.4 m from the car.
+- **Driven** with `tools/spawn-test.mjs`: from the Nuremberg start above the first Christmas delivery was made
+  in 3 drives of 3 (after 21, 24 and 27 s). After being caught there, the player stood 3.6 m from the car:
+  behind it, with no room on either side.
+- **A car in the road is in the way of traffic.** On a lane with houses close on both sides the start car now
+  stands where cars drive. One that comes waits behind it for 5 s and then pushes past (`pilot`: `stuck`, then
+  `pushy`), as with any car left in the road. Before, such a car stood half in the wall and half in the same
+  lane. Not watched over minutes with a player who never gets in.
+- **Not changed:** `World.free` knows walls, water and what stands in the street, not other cars. At the start
+  the car is put down before any other is parked, so nothing is in its place; after being caught, and where a
+  wish or a party moves the start, it can be put where a parked car stands, as it could before. And `startAway`
+  in `src/christmasUi.ts` measures its way from the kerb at the place it asks for; the car may stand up to 24 m
+  along from it.
+
+**For the owner to know** (said to them in the chat with the pictures; their answer was the yes above, with
+nothing on these points)
+
+- **A newcomer's first run pays and scores less:** its first delivery pays $70 to $140 before the time left (the
+  tree $90 to $290) where a usual one's way is worth about $500 (paid out up to $300), so the run scores a few
+  hundred dollars lower. In `tools/christmas-test.mjs` a first visit's Christmas run paid $130 + $300 + $300 =
+  $730 before the time left and $880 with it. It touches the owner's line of 8 December on the Christmas run
+  ("it shouldn't work differently than the normal three runs or first players will have no money to start after
+  the three runs"): the money to start is still there (`tools/christmas-test.mjs` asserts $200 before the time
+  left on a first visit and passes), but the first leg is shorter than a usual one. If they want the old pay
+  with the short way, that is a change to the pay rule, not built.
+- **A run sent on to a friend from a newcomer's first run** carries its places, so the friend's has the same
+  short first leg, and the two scores compare.
+- **Corrections to the review,** found while building: (a) the job's line shows the cash a job pays out, capped
+  at $300, not the $190 to $820 the review said; what does not add up for a player is "+$510 for the run · $300
+  cash" and the big figure on the result. (b) The first chase does show how to cool off, for 7 s; only the
+  tour's card on what brings the police comes after the first delivery. (c) The first delivery was longer than
+  the review's "about 1 km" in a plain run (the numbers above).
+- **Seen, not fixed:** on a phone, right after the first pickup, the top left is crowded (the job's line under
+  the money box, the "Trophy: First car" chip, the pickup's line, a sight's name) and the arrow can sit behind
+  the line for a few seconds. It was so before.
+
+**Known gaps**
+
+- **A start on a viaduct over other streets** (met at one corner of 191: a one-way primary street the map marks
+  as a bridge, at local (276, -183) from New York's middle `40.7549,-73.984`). The way by road is worked out
+  from the line nearest the car's spot, which there is a street below (`RoadNet.route` has `under` for tunnels
+  and nothing for bridges): every place ahead counts as about 1 km away, no near ring is found in 30 tries, and
+  the usual three rings are laid. The arrow has the same trouble there, for anyone.
+- **Where the streets ahead end** (the pedestrian old town of Nuremberg, a dead end) the fallbacks take any
+  street near by: the ring can lie behind the car (4 of 190) or the drop-off back round the corner (3 of 190).
+- **A pocket of streets with no way out under a kilometre** (one corner of 192 in Tübingen in an earlier run):
+  the tree went 2.4 km there, as it does for anyone. Not met again, but `placesAhead` finds nothing where the
+  streets ahead end within 160 m, and then the run is laid out as it always was.
+- **For players who have delivered before, a first way can still run against a one-way street** (2 of 191 plain
+  runs and 4 of 190 trees in the measurement, 4 of the 6 in Lisbon), as it does in the live game: the rule above
+  is for a newcomer's first delivery only, as asked. The arrow then leads up a street against its traffic, and a
+  police car that sees it follows. Offered to the owner as a next step, not built.
+- **The next part of town is still loaded during many first deliveries** (56 and 63 of 191; nearly always
+  before). The game goes on while it loads. Keeping a first delivery inside the middle was weighed and not
+  built: from a start near the edge of the middle it would turn the player round.
+- **A first delivery's home up a lane too narrow for the game's own driver** (Lisbon, from the start
+  `38.7139,-9.1394`: "a family on Travessa do Arco da Graça"). The lane is some 4 m wide between its walls where
+  it leaves the street at local (-234, 304); the driver bumped into its corner, went back and forth there, 28 m
+  short of the ring, and the tree came too late. 2 drives of 11 from that start ended so (the one that was
+  followed went there; the tree's home is drawn anew each time, and none of the 13 drives before the start car's
+  fix went to that lane). The start is the same as before the fix: the car fits at its kerb there. Whether a
+  player gets a car up that lane was not tried. Nothing asks how wide a street really is between its houses when
+  a ring is put on it, for anyone's delivery. Told to the owner; not asked for, not built.
+- **The game's own driver took 30 s to the first delivery in one of nine set-ups** of
+  `tools/first-minute-test.mjs` (a phone on its side, English; 351 m of road) and 16 to 22 s in the others; in
+  an earlier run 52 s in one. The tool prints the seconds and asserts none.
+- **Not tried on a real phone.** No new words were needed: "a family round the corner" is `xmasFamily('')` in
+  all three languages.
+
+**The review's bigger changes 2 to 7 were not asked for** and are not built. For the record, since the chat is
+not kept: 2 shorter runs (the first result sooner; old scores on the board would no longer compare); 3 let
+driving well change the result (most deliveries reach the $300 top before any time left, so fast and slow pay
+the same); 4 a result card that invites one more go ("New run" at the top, "your best here", "Same run again");
+5 fines by the run, not by the pocket; 6 on a return, say where the player left off; 7 the owner's open question
+of 29 November, a first visit that begins in the driver's seat. Bring them up when they fit; build none unasked.
+
+**Checked**
+
+- `npx tsc --noEmit` clean; `npx vitest run`: 77 files, 882 tests pass (36 new in `tests/firstDelivery.test.ts`,
+  one in `tests/roads.test.ts` for `against`, 16 in `tests/startSpot.test.ts`); `npm run build` builds.
+- `tools/first-delivery.mjs` (new): the measurement above. It also counts the ways against a one-way street and
+  those that leave the middle of the part of town loaded.
+- `tools/first-minute-test.mjs`: "ok". Nine set-ups (phones upright and on their side, a desktop, English and
+  German, one of them a Christmas run): the first "Delivered" after 16 to 30 s of play with the game's own
+  driver, and the first ring and its drop-off a short way on.
+- `tools/christmas-test.mjs`: "All good." (a first visit's Christmas run: the numbers above).
+  `tools/route-test.mjs`: "ok" (552 routes across Dresden, none against a one-way street).
+- `tools/spawn-test.mjs` (a first visit with the tour, the game's own driver, against `vite preview`). Before
+  the start car's fix the first Christmas delivery was made at every start but the one where the car stood in a
+  wall: Lisbon 27 s, São Paulo 18, Paris 36, Hamburg 42, Berlin 30 and 24 (two starts), New York 24, Tübingen
+  27, Nuremberg 24. With it: Nuremberg's wall start 24, 27 and 21 s, its other start 24, Berlin 33 and 27,
+  Tübingen 54, São Paulo 33, Paris 42, Hamburg 24, New York 24; Lisbon 9 drives of 11, after 18 to 51 s (the two
+  others: "Known gaps", the narrow lane).
+- **The other browser tools, each run on the branch and, where it failed, on `main` as well.** Pass: ui, police,
+  route, interruptions, try-link, skill, gem, bring, funicular, square-change, christmas-review, bigmap (with
+  its arguments). Pass after being brought up to this branch: `trophies-test` (closes the card before it looks
+  for the trophy's line), `takeaways-test` (a plain run whatever the day, and one ring for a newcomer),
+  `camera-test` and `preview-steps` (two taps on "Skip the tour"). **Fail the same way on `main`, so not from
+  this branch, and not fixed:** `story-test` (expects "Chapter 3 of 8", the game has 10), `pay-test` and
+  `garage-test` (expect no run at the start; a Christmas run begins every visit), `find-test` (Laura's card does
+  not come in 90 s), `tenants-run-test` (line 51), `gem-jobs-test` (43 !== 44), `camera-test` (the next part of
+  town takes over 30 s to load in the test browser), `doorbell-test` (line 216), `arrow-people-test` (waits for
+  a ring the Christmas run does not lay). Now and then, on `main` too: `care-test` and `tram-test`. Not run:
+  part 2 of `claims-test` (needs a local Postgres), `selfdrive-test`.
+- Played in a browser at phone size from Berlin's start, a Christmas run and a plain one, with pictures of each
+  step for the owner. Not tried on a real phone.
+- With the start car's fix, run again: `tools/first-minute-test.mjs` "ok" (the first "Delivered" after 15 to 22
+  s in its nine set-ups), `tools/christmas-test.mjs` "All good." (a wish to an address moves the start with
+  `moveStart`), `tools/bring-test.mjs`, `tools/takeaways-test.mjs`, `tools/police-test.mjs` and
+  `tools/ui-test.mjs`: all pass. `tools/first-delivery.mjs` was not run again: its numbers above are from before
+  the fix. The ways it measures begin at the car, which now stands somewhere else at 28 of the 96 corners
+  measured for the fix: a metre or three nearer the middle of its street at 12, up to 20 m along it at 16.
+- Written to the server: the one migration under "Where things stand", nothing else. Deployed twice (runs
+  49141820132 and 49144968650), both on the owner's word above. Anything further needs a new yes.
+
+**What cost time, so it need not again**
+
+- **"Near" has to be by road, and ahead.** Places picked by the straight line and then checked by road failed on
+  one-way grids, and a ring behind the car means turning round in the street before the first metre. Walking on
+  along the streets from the car finds them at the first try nearly everywhere; the straight line is only the
+  fallback.
+- **A way on is not the way by road.** A place reached by going on round a corner can be nearer the other way
+  round the block: the arrow, which follows the shorter way, then turns the player round at the ring. A unit
+  test that asked for too much (the drop-off never nearer the car than the ring) failed one run in twenty and
+  led to it; `dropFrom` now takes such a place only where the way by road sets off the way the player came.
+- **A street drawn as two carriageways** (Ebertstraße in Berlin) let the way on lead to the next crossing and
+  back down the other side: the drop-off lay 15 m across the road from its ring. Hence `ON_SHARE`.
+- **`job.metres` is the straight line to the goal, refreshed every frame,** not the way by road; the way by road
+  is `byRoad` on the HUD, or a route of one's own (`wayTo` in `tools/first-minute-test.mjs`).
+- **A way's metres say nothing about one-way streets.** `RoadNet.route` leads against a one-way street where the
+  part of town loaded has no other way, and its `metres` are the real ones: a place 300 m off that way looked as
+  good as any. Ask `against` wherever a place is picked for a player by its way. `tools/first-delivery.mjs` lays
+  runs out and drives none, so it did not show; the game's own driver in `tools/spawn-test.mjs` did, in Lisbon.
+- **Compare a failure with `main` before looking for its cause.** Nine of the browser tools fail on `main` as
+  they do here (three of them because a Christmas run now begins every visit), and the driver's trouble in
+  Nuremberg was the start, not the change. A second copy of the repository at `main` (`git worktree add`), built
+  and served on another port, answers it in a few minutes.
+- **`tools/first-delivery.mjs` serves the working tree as it is:** editing `src/` while it runs mixes two
+  versions in one measurement. Eight towns take about 25 minutes.
+- **Play counts stay out of this repository** (the owner, 7 December; "Good to know" below). The first draft of
+  `firstDelivery.ts` had the review's counts in its header; they were taken out before it was committed.
+
 ## Handoff from the session "3DA: funiculars, the story's count" (13 December 2026)
 
 Written on the owner's "Yes deploy and then write a handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, the session that

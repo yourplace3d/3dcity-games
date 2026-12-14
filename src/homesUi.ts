@@ -8,7 +8,7 @@ import type { Game } from './game/game';
 import type { World } from './game/world';
 import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, upkeepShare, type Home, type Homes, type Lot } from './game/homes';
 import { drivingLevel } from './game/skill';
-import { FIXER_AFTER, FIXER_MIN, jobLines, loadReno, rentShare, storeReno, UNITS_MAX, UNITS_MIN, wantsJob, WORN, type Reno } from './game/renovation';
+import { FIXER_AFTER, FIXER_MIN, jobLines, loadReno, offerAgainFrom, rentShare, storeReno, UNITS_MAX, UNITS_MIN, wantsJob, WORN, type Reno } from './game/renovation';
 import { homePlate, inPlate, loadSaved, payFrom, storeSaved, type Plate } from './game/bank';
 import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, remindGap, REMIND_ARROW_S, REMIND_GAP_S, storeLesson, type Lesson, type LessonNow } from './game/bankMission';
 import { dayNumber, eventDue, homeKey, loadEvents, renovateLines, renovationCandidates, storeEvents, thanks, type EventNow, type Events, type HomeEvent, type Stage } from './game/events';
@@ -152,6 +152,8 @@ export interface HomesHost {
   track?: (h: Home) => void;
   /** a line over the game; with `tap`, tapping it does that */
   toast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number, tap?: () => void) => void;
+  /** a line that waits its turn: shown once no other line is up (`oneByOne.ts`). Without it, such a line comes a moment after it is said */
+  later?: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void;
   /** keep the cash (and say that something changed, for saving online) */
   save: () => void;
   /** the name of the place being played */
@@ -216,8 +218,11 @@ export class HomesUi {
   private shown = '';
   /** the new player's way to a first home and its building (`game/renovation.ts`); null: not begun */
   private reno: Reno | null = loadReno(this.homes.homes.length > 0);
-  /** the deliveries made when the first flat was last offered: put off ("Later"), it is offered again after the next one */
+  /** the deliveries made when the first flat was last offered: its card is up once for each */
   private offeredAt = -1;
+  /** put off ("Later"): how often on this visit, and the deliveries from which it is offered again (`offerAgainFrom`) */
+  private putOff = 0;
+  private offerFrom = 0;
   /** the notes after the first deliveries, said on this visit */
   private noted = new Set<string>();
   /** where the mission leads: a part of town with worn-down flats, in the square being played */
@@ -542,8 +547,9 @@ export class HomesUi {
   }
 
   private say(text: string, kind: 'good' | 'info' = 'info', ms = 9000): void {
-    // after the line a delivery itself brings
-    setTimeout(() => this.host.toast(text, kind, ms), 2600);
+    // after the line a delivery itself brings: in its turn, once no other line is up
+    if (this.host.later) this.host.later(text, kind, ms);
+    else setTimeout(() => this.host.toast(text, kind, ms), 2600);
   }
 
   private missionTick(): void {
@@ -631,7 +637,7 @@ export class HomesUi {
       this.noted.add('one');
       this.say(T.oneMoreForFlat);
     }
-    if (d < FIXER_AFTER || game.cash < FIXER_MIN || this.offeredAt === d || !this.host.card) return;
+    if (d < FIXER_AFTER || game.cash < FIXER_MIN || this.offeredAt === d || d < this.offerFrom || !this.host.card) return;
     if (!game.run.over) {
       if (!this.noted.has('run')) {
         this.noted.add('run');
@@ -652,7 +658,11 @@ export class HomesUi {
       T.later,
       (yes) => {
         countFirstHome(yes ? 'yes' : 'later');
-        if (!yes) return;
+        if (!yes) {
+          // put off: it comes again after a few more deliveries, and each time after more
+          this.offerFrom = offerAgainFrom(d, ++this.putOff);
+          return;
+        }
         this.setReno({ stage: 'find', price });
         this.missionTick();
       },

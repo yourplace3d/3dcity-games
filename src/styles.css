@@ -230,6 +230,8 @@ body.touch #minimap { left: calc(12px + var(--safe-left)); bottom: auto; top: ca
   #toasts { top: calc(160px + var(--safe-top)); }
   body.touch #minimap, #minimap { top: calc(104px + var(--safe-top)); }
   .job { left: calc(12px + var(--safe-left)); transform: none; max-width: calc(100vw - 140px); white-space: normal; text-align: left; }
+  /* the name of a song sits under the little map (clearOf.ts), where a line of two rows reaches: while a line is up the name steps aside */
+  #toasts:not(:empty) ~ #song-bar { visibility: hidden; }
 }
 @media (max-height: 500px) and (min-width: 641px) {
   body.touch #minimap { top: calc(104px + var(--safe-top)); width: 104px; height: 104px; border-radius: 12px; }

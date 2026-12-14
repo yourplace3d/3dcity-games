@@ -51,6 +51,24 @@ describe('routes and one-way streets', () => {
     expect(out.metres).toBeCloseTo(231);
   });
 
+  it('say whether a way runs against a one-way street', () => {
+    const net = block();
+    // round the block, and the short way with the arrow: neither is against it
+    expect(net.route(net.field(20, 0)!, 100, 50)!.against).toBe(false);
+    expect(net.route(net.field(100, 50)!, 20, 0)!.against).toBe(false);
+    expect(net.route(net.field(80, 0)!, 20, 0)!.against).toBe(false);
+    expect(net.route(net.field(20, 0)!, 80, 0)!.against).toBe(false);
+    // where the map has no other way: on the goal's own stretch, and from a stretch further on
+    const alone = new RoadNet([oneWay([[0, 0], [100, 0]], 1)], 750);
+    expect(alone.route(alone.field(20, 0)!, 80, 0)!.against).toBe(true);
+    expect(alone.route(alone.field(80, 0)!, 20, 0)!.against).toBe(false);
+    const end = new RoadNet([oneWay([[0, 0], [200, 0]], 1), road([[0, -100], [0, 100]]), road([[100, 0], [100, 100]])], 750);
+    expect(end.route(end.field(0, 50)!, 180, 0)!.against).toBe(true);
+    expect(end.route(end.field(180, 0)!, 0, 50)!.against).toBe(false);
+    // a goal a few metres behind the car is in the same junction: no way against anything
+    expect(alone.route(alone.field(50, 0)!, 55, 0)!.against).toBe(false);
+  });
+
   it('still turn at the corner a car has just passed on a one-way street', () => {
     const net = new RoadNet([
       oneWay([[0, 0], [200, 0]], 1),

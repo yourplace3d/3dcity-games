@@ -1,0 +1,53 @@
+/**
+ * How far a new player has come in the first-time tour, from what they have done: the steps are counted
+ * (`linkCount.ts`: tour 1 to 4), so that the owner can see where new players leave.
+ *
+ * 0: a city loaded, the camera down, the first card up ("get in")
+ * 1: in a car ("drive to a ring")
+ * 2: a package on board ("deliver it")
+ * 3: the first delivery made (the last card)
+ *
+ * Before this (written 13 December 2026) only the step whose card was shown was counted. At Christmas the tree is on
+ * the car the player starts beside, so getting in went from the first card straight to the third, and "in a car"
+ * was never counted: from 8 December the counts read as if nobody got into the car. Now every step passed on the
+ * way is counted, in order.
+ */
+
+/** the last step: the first delivery made */
+export const LAST_STEP = 3;
+
+export interface TourFacts {
+  /** in a car now */
+  inCar: boolean;
+  /** a package on board now */
+  job: boolean;
+  /** no delivery made yet in the run being played: a package gone now was lost (its clock ran out), not delivered */
+  first: boolean;
+}
+
+export interface TourMove {
+  /** the step the player is at now */
+  step: number;
+  /** the steps newly reached on the way there, in order */
+  reached: number[];
+  /** the first package was lost before any delivery: back to fetching one */
+  late: boolean;
+}
+
+/** Where the tour goes from `step`, given what the player has done. */
+export function tourMove(step: number, f: TourFacts): TourMove {
+  const done = [f.inCar, f.job, !f.job];
+  const reached: number[] = [];
+  let late = false;
+  while (step >= 0 && step < LAST_STEP && done[step]) {
+    // the package ran out of time: back to fetching one
+    if (step === 2 && f.first) {
+      step = 1;
+      late = true;
+      break;
+    }
+    step++;
+    reached.push(step);
+  }
+  return { step, reached, late };
+}

@@ -74,6 +74,7 @@ export const en = {
   openJobsArrow: 'The arrow points to the nearest. All of them are on the map: tap the little map.',
   gotIt: 'Got it',
   skipTour: 'Skip the tour',
+  skipTourSure: 'Skip? Tap again',
   menuLabel: 'Menu: pause, real estate, trophies',
   soundLabel: 'Sound',
   soundOn: 'Sound is on: turn it off',
@@ -403,6 +404,9 @@ export const en = {
   hintSubway: 'take the subway',
   hintWrecked: 'wrecked',
   caught: 'Caught!',
+  /** under a fine's word ("Caught!", "Wrecked!", "Knocked out!"): what else it cost and where one stands now; `load`: something was on board; `car`: a car to take stands beside the player */
+  afterFine: (load: boolean, car: boolean) =>
+    `${load ? 'Your load is gone, and you are' : 'You are'} on foot a few streets away.${car ? ' Take the car beside you.' : ''}`,
   wrecked: 'Wrecked!',
   splash: 'Splash!',
   delivered: 'Delivered',

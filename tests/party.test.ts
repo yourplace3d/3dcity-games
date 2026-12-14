@@ -421,3 +421,78 @@ describe('the food place of a home', () => {
     expect(plan?.keep).toBeNull();
   });
 });
+
+describe('the door of a home’s party', () => {
+  type Ll = { lon: number; lat: number };
+  /** a roof, as the box it covers */
+  type Box = [number, number, number, number];
+  // a street from west to east and a lane north off it; the home beside the lane, 60 m up it; a restaurant along the street
+  const world = (roofs: Box[]) =>
+    ({
+      half: 750,
+      roads: new RoadNet(
+        [
+          { kind: 'minor', pts: [[-600, 0], [-500, 0], [600, 0]], widthM: 6, bridge: false },
+          { kind: 'service', pts: [[-500, 0], [-500, 120]], widthM: 3.5, bridge: false },
+        ],
+        750,
+      ),
+      proj: { toLocal: (lon: number, lat: number): [number, number] => [lon, lat], toLngLat: (x: number, y: number) => ({ lon: x, lat: y }) },
+      food: [{ x: 300, y: 8, food: 'restaurant' }],
+      free: () => true,
+      solids: { inside: () => false, push: () => null },
+      roofs: {
+        overNear: (x: number, y: number, r: number) => roofs.some(([x0, y0, x1, y1]) => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r),
+      },
+    }) as unknown as World;
+  const HOME = { x: -490, y: 60 };
+  const doorOf = (w: World, places: Record<string, unknown> = {}): Ll | undefined => {
+    const ui = Object.assign(Object.create(PartyUi.prototype), { store: { paid: '', places, best: {}, warned: false } });
+    return (ui as unknown as { plan: (w: World, key: string, lot: { x: number; y: number }) => { door: { ll: Ll } } | null }).plan(w, 'home', HOME)?.door.ll;
+  };
+  const under = (roofs: Box[], d: Ll, r = 2.5) => roofs.some(([x0, y0, x1, y1]) => d.lon > x0 - r && d.lon < x1 + r && d.lat > y0 - r && d.lat < y1 + r);
+
+  it('is on the lane beside the home, where the sky is open over it', () => {
+    const d = doorOf(world([]))!;
+    expect(d.lon).toBeCloseTo(-500, 0);
+    expect(d.lat).toBeCloseTo(60, 0);
+  });
+
+  it('a lane that runs far under a building: the street in front, where the door shows from above', () => {
+    // 90 m of the lane under a block, as the lane from West 43rd Street to West 44th in New York
+    const roofs: Box[] = [[-520, 20, -480, 110]];
+    const d = doorOf(world(roofs))!;
+    expect(d.lat).toBeCloseTo(0, 0);
+    expect(under(roofs, d)).toBe(false);
+    expect(Math.hypot(d.lon - HOME.x, d.lat - HOME.y)).toBeLessThan(200);
+  });
+
+  it('an arch over the lane at the door: a step along the lane, out from under it', () => {
+    const roofs: Box[] = [[-520, 55, -480, 65]];
+    const d = doorOf(world(roofs))!;
+    expect(d.lon).toBeCloseTo(-500, 0);
+    expect(under(roofs, d)).toBe(false);
+    expect(Math.abs(d.lat - 60)).toBeLessThanOrEqual(24);
+  });
+
+  it('the lane and the street in front both under a roof: the street beyond it, the nearest place', () => {
+    // a station's roof over the home's corner of the town
+    const roofs: Box[] = [[-560, -40, -420, 130]];
+    const d = doorOf(world(roofs))!;
+    expect(d.lat).toBeCloseTo(0, 0);
+    expect(under(roofs, d)).toBe(false);
+    expect(Math.hypot(d.lon - HOME.x, d.lat - HOME.y)).toBeLessThan(200);
+  });
+
+  it('a door kept from before, under a roof: the door as it is laid now', () => {
+    const roofs: Box[] = [[-520, 20, -480, 110]];
+    // the home's food place near the edge of the part of town loaded, where the way to it is not looked at again
+    const kept = { food: 'restaurant', invented: false, shop: { lon: 745, lat: 8 }, pick: { lon: 745, lat: 0 }, lane: { walk: 0, corner: false, door: { lon: -500, lat: 60 } } };
+    const d = doorOf(world(roofs), { home: kept })!;
+    expect(under(roofs, d)).toBe(false);
+    expect(d.lat).toBeCloseTo(0, 0);
+    // and one that shows is kept as it is
+    const shown = doorOf(world([]), { home: kept })!;
+    expect(shown).toEqual({ lon: -500, lat: 60 });
+  });
+});

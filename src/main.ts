@@ -40,7 +40,9 @@ import { wireRadio } from './radio';
 import { cornerHost, cornerOn, cornerWay, enterCorner } from './corner/host';
 import type { InCorner } from './corner/inGame';
 import { keepClear, type Box } from './clearOf';
-import { inFromEdge, overRing } from './arrowClear';
+import { OneByOne } from './oneByOne';
+import { LAST_STEP, tourMove } from './tourSteps';
+import { inFromEdge, nameAtEdge, nameOver, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
 import { levelOf, rankOf, type SkillEvent } from './game/skill';
@@ -169,8 +171,9 @@ const JOB_CARDS = {
 /** things done in the game, kept with the day (`trophies.ts`) */
 const trophies = new Trophies();
 trophies.onStored = () => changed();
+// in its turn after the line of what earned it (`later`): a delivery's own line is read first
 trophies.onEarned = (names) =>
-  toast(names.length === 1 ? T.trophy(names[0]) : T.trophiesEarned(names), 'good', 8000, secret ? undefined : () => setPause(true, 'trophies'));
+  later(names.length === 1 ? T.trophy(names[0]) : T.trophiesEarned(names), 'good', 8000, secret ? undefined : () => setPause(true, 'trophies'));
 /** the big map is up and the game waits behind it */
 let mapOpen = false;
 /** the game waits behind the menu (`setPause`) */
@@ -385,6 +388,18 @@ function showEl(el: HTMLElement, ms: number, tap?: () => void, nudge = true): vo
 }
 
 /**
+ * A line that can wait its turn (`oneByOne.ts`): a trophy, a word on what comes next. It is shown once no other
+ * line is up, one at a time, and not while a card lies over the game or the result of a run is about to.
+ */
+const waitingLines = new OneByOne<{ text: string; kind: 'good' | 'bad' | 'info'; ms: number; tap?: () => void }>((l, more) =>
+  // with another waiting behind it, a line makes room sooner
+  toast(l.text, l.kind, more ? Math.min(l.ms, 5000) : l.ms, l.tap),
+);
+function later(text: string, kind: 'good' | 'bad' | 'info' = 'info', ms = 3300, tap?: () => void): void {
+  waitingLines.add({ text, kind, ms, tap });
+}
+
+/**
  * Whether a line, shown now among those at the top, would lie over none of the game's boxes: a panel (the money, a
  * building for sale, a job), the little map, the radio's bar, the coach, a button. Measured in its place, unseen.
  */
@@ -491,13 +506,14 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSkill = skillSaid;
       game.onPop = (text, at) => pop(text, at, 'cash');
       game.turnView = turnView();
-      // let the last delivery's message be read before the result covers it
-      // a run is counted as started when its first package is on board
+      // a run is counted as started when its first package is on board and its clock runs. At Christmas the tree
+      // is on board the moment the player is in the car beside it, and its clock starts as the car first moves
+      // (`Job.wait`): from 8 December 2026 until this was released "started" there meant no more than "got into the car"
       {
         const g = game;
         let counted: unknown = null;
         g.ticks.push(() => {
-          if (BAKED || g.run.over || !g.job || counted === g.run) return;
+          if (BAKED || g.run.over || !g.job || g.job.wait || counted === g.run) return;
           counted = g.run;
           countPlay('start');
         });
@@ -525,6 +541,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         game,
         track: (h) => story?.followTenants(h),
         toast,
+        later,
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
@@ -1200,37 +1217,55 @@ function firstLook(): void {
   city.textContent = first ? T.playIn(city.dataset.first!) : city.dataset.first!;
 }
 
-/** The tour's steps: what to say (keys, touch) and what the player must have done to move on. */
-const TOUR: Array<{ keys: string; touch: string; done: (h: Hud) => boolean }> = [
-  {
-    keys: T.tourGetInKeys,
-    touch: T.tourGetInTouch,
-    done: (h) => h.carHp !== null,
-  },
-  {
-    keys: T.tourDriveKeys,
-    touch: T.tourDriveTouch,
-    done: (h) => h.job !== null,
-  },
-  {
-    keys: T.tourDeliverKeys,
-    touch: T.tourDeliverTouch,
-    done: (h) => h.job === null,
-  },
-  {
-    keys: T.tourPolice(RUN_JOBS),
-    touch: T.tourPolice(RUN_JOBS),
-    done: () => false,
-  },
+/**
+ * The tour's steps: what to say (keys, touch). What the player must have done to move on is in `tourSteps.ts`:
+ * got into a car, a package on board, the first delivery made.
+ */
+const TOUR: Array<{ keys: string; touch: string }> = [
+  { keys: T.tourGetInKeys, touch: T.tourGetInTouch },
+  { keys: T.tourDriveKeys, touch: T.tourDriveTouch },
+  { keys: T.tourDeliverKeys, touch: T.tourDeliverTouch },
+  { keys: T.tourPolice(RUN_JOBS), touch: T.tourPolice(RUN_JOBS) },
 ];
 /** which step of the tour is showing; -1: none */
 let step = -1;
-/** seconds the last step has been up */
+/** seconds since the last step was reached */
 let lastFor = 0;
+/**
+ * The last card comes this long after the first delivery (s): the delivery's own line and the money are read
+ * first. Until 13 December 2026 it came in the same moment, one of five texts within a second.
+ */
+const LAST_AFTER = 3.5;
+/** and stays up this long (s) */
+const LAST_FOR = 14;
 /** seconds with no package anywhere to point at */
 let noTarget = 0;
-/** the tour's steps shown on this page, each counted once (it goes back from 3 to 2 when a package runs out) */
-const toured = new Set<number>();
+/**
+ * What of the tour has been counted on this page, each once: '1' a city loaded, '2' in a car, '3' a package on
+ * board, '4' the first delivery, and 'late', the first package lost to its clock before any delivery (`linkCount.ts`).
+ */
+const toured = new Set<string>();
+function countTour(what: string): void {
+  if (toured.has(what)) return;
+  toured.add(what);
+  if (!BAKED) countPlay('tour', what);
+}
+/**
+ * The step the player is at now, from the one they were at (`tourSteps.ts`), each step passed on the way counted.
+ * At Christmas the tree is on board the moment the player is in the car: both steps are passed at once, and both
+ * are counted (before, only the one whose card showed was: from 8 December 2026 nobody "got into a car").
+ */
+function tourOn(from: number, h: Hud): number {
+  const m = tourMove(from, { inCar: h.carHp !== null, job: h.job !== null, first: h.run?.n === 1 });
+  for (const n of m.reached) countTour(String(n + 1));
+  if (m.late) countTour('late');
+  return m.step;
+}
+/**
+ * The tour was skipped: the step the player was at, counted on from there without cards, up to the first delivery;
+ * -1: nothing to count. Before, nothing was counted after a skip, so how far those players came could not be seen.
+ */
+let afterSkip = -1;
 
 /** The tour's first step is on the screen: the starting car is ringed and the Get in button pulses. */
 function firstStep(on: boolean): void {
@@ -1250,27 +1285,25 @@ function endTour(): void {
 }
 
 function tour(h: Hud, dt: number): void {
-  if (step < 0) return;
-  // a city loaded: counted at the first frame of play, as it always was
-  if (!toured.has(0)) {
-    toured.add(0);
-    if (!BAKED) countPlay('tour', '1');
+  if (step < 0) {
+    if (afterSkip >= 0 && game?.landed) {
+      afterSkip = tourOn(afterSkip, h);
+      if (afterSkip >= LAST_STEP) afterSkip = -1;
+    }
+    return;
   }
+  // a city loaded: counted at the first frame of play, as it always was
+  countTour('1');
   // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
   // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
   if (step === 0 && !game?.landed) {
     $('coach').hidden = true;
     return;
   }
-  while (step < TOUR.length - 1 && TOUR[step].done(h)) {
-    // the package ran out of time: back to fetching one
-    if (step === 2 && h.run?.n === 1) {
-      step = 1;
-      break;
-    }
-    step++;
-  }
-  const last = step === TOUR.length - 1;
+  // on to the step the player is at (a package that ran out of time: back to fetching one), each one counted when
+  // it is reached, as always: the last one with the first delivery, not when its card comes
+  step = tourOn(step, h);
+  const last = step === LAST_STEP;
   // a place with hardly a street to drive on has no deliveries: say so and stop
   noTarget = step === 1 && !h.target && !h.job ? noTarget + dt : 0;
   if (noTarget > 12) {
@@ -1279,13 +1312,14 @@ function tour(h: Hud, dt: number): void {
   }
   if (last) {
     lastFor += dt;
-    if (lastFor > 14) return endTour();
+    if (lastFor > LAST_AFTER + LAST_FOR) return endTour();
+  }
+  if (last && lastFor < LAST_AFTER) {
+    firstStep(false);
+    $('coach').hidden = true;
+    return;
   }
   $('coach').hidden = false;
-  if (!toured.has(step)) {
-    toured.add(step);
-    if (!BAKED) countPlay('tour', String(step + 1));
-  }
   put('coach-n', T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
   firstStep(step === 0);
@@ -1306,12 +1340,30 @@ function tour(h: Hud, dt: number): void {
   const said = xmasStep ?? TOUR[step];
   const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
   put('coach-text', text);
-  put('coach-skip', last ? T.gotIt : T.skipTour);
+  put('coach-skip', last ? T.gotIt : performance.now() < skipAsked ? T.skipTourSure : T.skipTour);
 }
+/**
+ * On a touch screen the tour's card lies where the thumb that steers comes down, and one touch on "Skip the tour"
+ * ended the tour for good. There a first tap only asks ("Skip? Tap again"), and a second within this time skips.
+ * With a mouse it is one click, as it was.
+ */
+const SKIP_ASK_MS = 4000;
+/** until when (`performance.now()`) a second tap skips the tour */
+let skipAsked = 0;
 $('coach-skip').addEventListener('click', () => {
+  const skipping = step >= 0 && step < LAST_STEP;
+  if (skipping && document.body.classList.contains('touch') && performance.now() >= skipAsked) {
+    skipAsked = performance.now() + SKIP_ASK_MS;
+    // said at once, whatever the picture's pace; `tour` puts the link back when the time is up
+    put('coach-skip', T.skipTourSure);
+    return;
+  }
+  skipAsked = 0;
   // the last step's button says "Got it": that is the end of the tour, not a skip
   // (with the step it happened at: 'skip1' before getting in, 'skip2' before a package, 'skip3' before the delivery)
-  if (step >= 0 && step < TOUR.length - 1 && !BAKED) countPlay('tour', `skip${step + 1}`);
+  if (skipping && !BAKED) countPlay('tour', `skip${step + 1}`);
+  // what the player goes on to do is still counted (`afterSkip`)
+  afterSkip = skipping ? step : -1;
   endTour();
 });
 // the page left while the first step's card was up: someone who landed and did not get into the car
@@ -1435,6 +1487,8 @@ function showBoard(run: Score | null): void {
   $('result').hidden = false;
   playing = false;
   controls.enabled = false;
+  // the result of a run on the screen, and below what is pressed on it: whether players go for another run
+  if (run && !BAKED) countPlay('result', 'shown');
 }
 
 /** How to find the open jobs: shown as a run's result is left behind, until it is tapped away or a while has passed. */
@@ -1546,6 +1600,8 @@ $('btn-xmas-wish').addEventListener('click', () => {
   openMaker('xmas', () => ($('result').hidden = false), { here, from: lastName() });
 });
 $('btn-newrun').addEventListener('click', () => {
+  // "New run" on the result of a run (the same button is on the scoreboard opened from the start screen or the menu)
+  if (fresh && !BAKED) countPlay('result', 'again');
   openJobs(false);
   rival = null;
   if (!BAKED) history.replaceState(null, '', withoutChallenge() + location.hash);
@@ -1555,7 +1611,11 @@ $('btn-newrun').addEventListener('click', () => {
   setScreen('play');
   toast(runToast(), 'info');
 });
-$('btn-close').addEventListener('click', closeBoard);
+$('btn-close').addEventListener('click', () => {
+  // the way on from the result of a run: on with the story or the open jobs, no new run
+  if (fresh && !BAKED) countPlay('result', 'on');
+  closeBoard();
+});
 $('btn-scores').addEventListener('click', () => showBoard(null));
 
 // ------------------------------------------------------------------ screen
@@ -1610,9 +1670,13 @@ function paint(h: Hud): void {
   // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
-  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(h.target.metres), h.target.metres) ?? null : null;
+  // how far it is, as shown: by road while driving with the way known (`Hud.target.road`), else a straight line.
+  // Until 13 December 2026 always a straight line, which across a river or a railway read far too short
+  const toGoal = h.target ? h.target.road ?? h.target.metres : 0;
+  const toDoor = h.job ? fmtM(h.job.road ?? h.job.metres) : '';
+  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
-  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(h.target.metres)) ?? null : null;
+  const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
   $('job').hidden = !h.job && !h.find && !storyTask && !bellTask;
   if (bellTask) {
@@ -1630,36 +1694,55 @@ function paint(h: Hud): void {
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
-    if (h.job.gem?.back) put('job', `${T.gemHomeLine} · ${fmtM(h.job.metres)}`);
-    else if (h.job.gem?.what === 'clock') put('job', `${T.gemLine('clock', 0, 0)} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
-    else if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${fmtM(h.job.metres)}`);
-    else if (h.job.care) put('job', `${T.careLine} · ${fmtM(h.job.metres)} · <b>${fmtMoney(h.job.pay)}</b>`);
-    else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)}`);
+    if (h.job.gem?.back) put('job', `${T.gemHomeLine} · ${toDoor}`);
+    else if (h.job.gem?.what === 'clock') put('job', `${T.gemLine('clock', 0, 0)} · <b class="time">${fmtTime(h.job.left)}</b> · ${toDoor}`);
+    else if (h.job.gem) put('job', `${T.gemLine(h.job.gem.what, h.job.gem.got, h.job.gem.need)} · ${toDoor}`);
+    else if (h.job.care) put('job', `${T.careLine} · ${toDoor} · <b>${fmtMoney(h.job.pay)}</b>`);
+    else if (h.job.party) put('job', `${party?.hudLabel() ?? T.party} · <b class="time">${fmtTime(h.job.left)}</b> · ${toDoor}`);
     else {
       // a package for a place says what it is ("Flour"); a station's job keeps the name of its kind
       const what = h.job.kind === 'plain' && h.job.cargo ? h.job.cargo : { plain: T.jobPlain, supply: T.jobSupply, rush: T.jobRush, clean: T.jobClean }[h.job.kind];
       // the money on the line is the cash the job pays, which stops at a job's most: in a run a delivery
       // can be worth more to the score, and the line at the door says both
-      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${fmtM(h.job.metres)} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
+      put('job', `${h.run ? `${what} ${h.run.n}/${h.run.of}` : what} · <b class="time">${fmtTime(h.job.left)}</b> · ${toDoor} · <b>${fmtMoney(jobCash(h.job.pay, game?.payLevel() ?? 1))}</b>`);
     }
   }
   $('hint').hidden = !h.hint;
   if (h.hint) put('hint', `<kbd>E</kbd>${h.hint === 'wrecked' ? T.hintWrecked : h.hint}`);
   touchButtons(h);
 
-  // names over the well-known sights in the picture
+  // names over the well-known sights in the picture, clear of the game's boxes and of the lines at the top
+  // (`arrowClear.ts`): on a phone a name lay across the line of the job, and one near the side ran off the screen
   const box = $('sights');
+  const clear = hudBoxes();
+  const clearOfLines = hudBoxes(true);
   while (box.children.length < h.sights.length) box.append(document.createElement('div'));
   for (let i = 0; i < box.children.length; i++) {
     const el = box.children[i] as HTMLElement;
     // a sight's name would give the city away
     const s = secret ? undefined : h.sights[i];
-    el.hidden = !s;
-    if (!s) continue;
+    if (!s) {
+      el.hidden = true;
+      continue;
+    }
+    const far = s.metres !== null;
     const text = s.metres === null ? s.name : `${s.name} · ${fmtM(s.metres)}`;
-    if (el.textContent !== text) el.textContent = text;
-    el.classList.toggle('far', s.metres !== null);
-    el.style.transform = `translate(${((s.ndcX + 1) / 2) * innerWidth}px, ${((1 - s.ndcY) / 2) * innerHeight}px) translate(-50%, ${s.metres === null ? -100 : -50}%)`;
+    // its size, measured when what it says changes (shown for that: a hidden one has none)
+    let n = names.get(el);
+    if (!n || n.text !== text || n.far !== far || !n.w) {
+      el.hidden = false;
+      el.textContent = text;
+      el.classList.toggle('far', far);
+      n = { text, far, w: el.offsetWidth, h: el.offsetHeight, side: n?.side ?? 0 };
+      names.set(el, n);
+    }
+    const x = ((s.ndcX + 1) / 2) * innerWidth;
+    const y = ((1 - s.ndcY) / 2) * innerHeight;
+    const over = far ? null : nameOver(x, y, n.w, n.h, clearOfLines, innerWidth, n.side);
+    const at = far ? nameAtEdge(x, y, n.w, n.h, clearOfLines, innerWidth, innerHeight) : over;
+    n.side = over ? over.side : at ? 0 : -1;
+    el.hidden = !at;
+    if (at) el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
   }
 
   // the pay over each package's ring (Svrljig Auto Theft has it over each job, 2 December 2026)
@@ -1688,7 +1771,6 @@ function paint(h: Hud): void {
     // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
     if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
     const margin = 46;
-    const clear = hudBoxes();
     if (off < 0.86) {
       // over the ring, pointing down; below or beside it where the boxes and buttons are (`arrowClear.ts`)
       const s = overRing(((ndcX + 1) / 2) * w, ((1 - ndcY) / 2) * hh, clear, w, hh, arrowSide);
@@ -1711,13 +1793,15 @@ function paint(h: Hud): void {
       arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
       arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
       arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
-      put('arrow-m', fmtM(h.target.metres));
+      put('arrow-m', fmtM(h.target.road ?? h.target.metres));
     }
   }
 }
 
 /** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
 let arrowSide = 0;
+/** The names over the sights: what each says, its size on the screen, and the side it was on the frame before (`nameOver`). */
+const names = new WeakMap<Element, { text: string; far: boolean; w: number; h: number; side: number }>();
 
 /**
  * The game's boxes and buttons on the screen, for the arrow to keep clear of (`arrowClear.ts`): the panels
@@ -1725,10 +1809,12 @@ let arrowSide = 0;
  * and the touch buttons. Looked up four times a second, as they seldom move.
  */
 let boxes: Box[] = [];
+/** and with them the lines at the top (a delivery's word, a trophy), which the names of the sights keep clear of too */
+let boxesAndLines: Box[] = [];
 let boxesAt = -Infinity;
-function hudBoxes(): Box[] {
+function hudBoxes(lines = false): Box[] {
   const now = performance.now();
-  if (now - boxesAt < 250) return boxes;
+  if (now - boxesAt < 250) return lines ? boxesAndLines : boxes;
   boxesAt = now;
   boxes = [];
   for (const el of document.querySelectorAll<HTMLElement>('#hud > .panel, #minimap, #touch button')) {
@@ -1737,7 +1823,12 @@ function hudBoxes(): Box[] {
     const r = el.getBoundingClientRect();
     if (r.width && r.height) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
   }
-  return boxes;
+  boxesAndLines = [...boxes];
+  for (const el of $('toasts').children) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) boxesAndLines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+  return lines ? boxesAndLines : boxes;
 }
 
 // ------------------------------------------------------------------ driving skill (game/skill.ts)
@@ -1980,13 +2071,16 @@ function frame(now: number): void {
     const bar = $('song-bar');
     const name = sleigh ? T.sleighSong : carol ? T.carolName : birthday ? party!.songName() : '';
     if (song && bar.textContent !== name) bar.textContent = name;
-    bar.hidden = !song;
+    // only when it changes: the bar is watched, to be kept clear of the little map (`clearOf.ts`)
+    if (bar.hidden !== !song) bar.hidden = !song;
     document.body.classList.toggle('song-on', song);
   }
   if (showFps) fpsReadout(dt);
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  // the lines that wait their turn: the next one, once nothing else is being said
+  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden, resultDue || !$('result').hidden);
   minimap.draw(game);
   cornerIn?.played(now, h, cornerButton);
 }
@@ -2591,4 +2685,4 @@ wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world 
 // a trial (`?try=corner`): the way to the corner page for two phones, for whoever switched it on (corner/host.ts)
 if (!cornerPage && cornerOn()) cornerWay(() => save());
 // its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
-keepClear($('radio-bar'), $('forsale'), $('minimap'));
+keepClear([$('radio-bar'), $('song-bar')], $('forsale'), $('minimap'));

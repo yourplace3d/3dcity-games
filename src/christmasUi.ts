@@ -10,6 +10,7 @@ import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS
 import type { PathState } from './game/roads';
 import { dayOf, doorPoint, type Lot } from './game/homes';
 import { openSpot, ringAlong } from './game/services';
+import { FIRST_FAMILY, FIRST_TREE_WAY, firstFamily, homesAt, placesAhead } from './game/firstDelivery';
 import type { World } from './game/world';
 import type { HomesUi } from './homesUi';
 import { T } from './i18n';
@@ -88,15 +89,46 @@ export class ChristmasUi {
     // a family's, where the player has no home here (or none a run can be laid out to): the tree's way by road as
     // long as a run's first delivery, so the run pays and takes as a run of three does
     const mine = new Set(own.map((o) => o.lot));
-    for (const family of familyLots(w.lots.filter((l) => !mine.has(l)), me, w.half)) tries.push({ home: family, where: T.xmasFamily(family.street), wayMax: car ? FAMILY_WAY_MAX : MAX_WAY });
+    const others = w.lots.filter((l) => !mine.has(l));
+    const done = (laid: { drop: LngLat; tree: LngLat; legs: Course['legs'] }, where: string) => {
+      this.laid = { drop: laid.drop, tree: laid.tree, where };
+      return { course: { start: w.proj.toLngLat(me[0], me[1]), legs: laid.legs }, where };
+    };
+    // a player who has never delivered: a family's home near by, the tree's way about 300 m of road, so the first
+    // "Delivered" comes inside the first minute (`firstDelivery.ts`: which of them, and in what order). Not for a
+    // wish to an address, which has its own way, nor where they have a home here (kept on another device, say)
+    if (car && game.newcomer && !o.home && !own.length) {
+      // the homes along the streets ahead of the car first: on one-way streets a home near by as the crow flies is
+      // often a long way round by road. Then those near by any way: houses, as for any Christmas run, then buildings
+      // of flats. Each of them once
+      const ahead = placesAhead(w.roads, me[0], me[1], car.th, w.half);
+      const flats = others.filter((l) => l.kind !== 'house');
+      const near = new Set([...homesAt(others, ahead, w.half), ...familyLots(others, me, w.half, Math.random, 8, FIRST_FAMILY), ...familyLots(flats, me, w.half, Math.random, 8, FIRST_FAMILY)]);
+      // none whose only way in this square runs against a one-way street (`RoadNet.route`): in the old town of
+      // Lisbon, from one street corner, 10 of 12 such ways did (a home near by whose street is entered from
+      // outside the square), and the arrow sent a newcomer up it against the traffic (13 December 2026)
+      const lay = (family: Home, wayMin: number, wayMax: number) => this.layOut(w, family, me, true, wayMax, wayMin, true);
+      const first = firstFamily(near, (family) => this.treeWay(w, family, me), car.th, lay, MIN_WAY);
+      if (first) return done(first.laid, T.xmasFamily(first.home.street));
+      // no home that near by road (a part of town with none on the map, or each a long way round): a place a short
+      // way on along the street, "a family round the corner", where the tree stands beside the street, rather
+      // than a first delivery of a kilometre or two. The places the usual way on come first (`placesAhead`); one
+      // a shorter way on is no nearer than any Christmas delivery may be
+      for (const [x, y] of ahead) {
+        const laid = lay({ x, y }, MIN_WAY, FIRST_TREE_WAY[1]);
+        if (laid) return done(laid, T.xmasFamily(''));
+      }
+    }
+    for (const family of familyLots(others, me, w.half)) tries.push({ home: family, where: T.xmasFamily(family.street), wayMax: car ? FAMILY_WAY_MAX : MAX_WAY });
     // where no family's home is that near by road (a river, a town wall), the first a way leads to at all, rather
     // than no Christmas
     const again = tries.filter((t) => t.wayMax < MAX_WAY).map((t) => ({ ...t, wayMax: MAX_WAY }));
-    for (const t of [...tries, ...again]) {
-      const laid = this.layOut(w, t.home, me, !!car, t.wayMax);
-      if (!laid) continue;
-      this.laid = { drop: laid.drop, tree: laid.tree, where: t.where };
-      return { course: { start: w.proj.toLngLat(me[0], me[1]), legs: laid.legs }, where: t.where };
+    // a newcomer's, first to one the tree can be driven to without going against a one-way street
+    for (const legal of car && game.newcomer ? [true, false] : [false]) {
+      for (const t of [...tries, ...again]) {
+        const laid = this.layOut(w, t.home, me, !!car, t.wayMax, MIN_WAY, legal);
+        if (laid) return done(laid, t.where);
+      }
     }
     return null;
   }
@@ -133,11 +165,26 @@ export class ChristmasUi {
   }
 
   /**
+   * The way by road from the car with a newcomer's tree (at `me`) to a home's ring, as `layOut` has it; null where
+   * there is none, or only one against a one-way street.
+   */
+  private treeWay(w: World, home: Home, me: Pt): { pts: Pt[]; metres: number } | null {
+    const n = w.roads.nearest(home.x, home.y, DOOR_FAR, 'traffic');
+    const s = n ? ringAlong(w.roads, openSpot(w), n.line, n.s) : null;
+    if (!n || s === null) return null;
+    const street = w.roads.point(n.line, s);
+    const f = w.roads.field(street[0], street[1]);
+    const r = f ? w.roads.route(f, me[0], me[1]) : null;
+    return r && !r.against ? r : null;
+  }
+
+  /**
    * The way to a home: its ring on the street before it, the places to fetch from, and where the tree will stand.
    * `carFirst`: the tree is on the car at `me` (its leg begins there), and only the presents and the sled are
-   * fetched; its way by road from there is `MIN_WAY` to `wayMax`, or there is no way to this home.
+   * fetched; its way by road from there is `wayMin` (`MIN_WAY` unless said) to `wayMax`, or there is no way to
+   * this home. `legal`: nor is one that runs against a one-way street a way (a newcomer's).
    */
-  private layOut(w: World, home: Home, me: Pt, carFirst: boolean, wayMax = MAX_WAY): { drop: LngLat; tree: LngLat; legs: Course['legs'] } | null {
+  private layOut(w: World, home: Home, me: Pt, carFirst: boolean, wayMax = MAX_WAY, wayMin = MIN_WAY, legal = false): { drop: LngLat; tree: LngLat; legs: Course['legs'] } | null {
     const free = openSpot(w);
     const n = w.roads.nearest(home.x, home.y, DOOR_FAR, 'traffic');
     const s = n ? ringAlong(w.roads, free, n.line, n.s) : null;
@@ -145,8 +192,8 @@ export class ChristmasUi {
     const street = w.roads.point(n.line, s);
     if (carFirst) {
       const f = w.roads.field(street[0], street[1]);
-      const way = f ? w.roads.route(f, me[0], me[1])?.metres : undefined;
-      if (way === undefined || way < MIN_WAY || way > wayMax) return null;
+      const r = f ? w.roads.route(f, me[0], me[1]) : null;
+      if (!r || r.metres < wayMin || r.metres > wayMax || (legal && r.against)) return null;
     }
     const plan = planGifts({ half: w.half, roads: w.roads, places: w.places ?? [], free }, street, me, RUN_BANDS, Math.random, carFirst ? GIFTS.slice(1) : GIFTS);
     if (!plan) return null;

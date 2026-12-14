@@ -380,8 +380,13 @@ export class RoadNet {
     return { dist, metres, line: n.line, s: n.s, x: n.x, y: n.y };
   }
 
-  /** The way by road from a point to a field's goal, and its length; null when there is none. */
-  route(f: RouteField, x: number, y: number, maxM = Infinity, under = false): { pts: Pt[]; metres: number } | null {
+  /**
+   * The way by road from a point to a field's goal, and its length; null when there is none. `against`: it runs
+   * against a one-way street somewhere, because the map of this square leaves no way that does not (`wrongWay`):
+   * a street whose way in lies outside the square, say. A place laid out for a first delivery is not put there
+   * (`firstDelivery.ts`).
+   */
+  route(f: RouteField, x: number, y: number, maxM = Infinity, under = false): { pts: Pt[]; metres: number; against: boolean } | null {
     // from a tunnel, along it: not from the street on the hill above
     const n = (under && this.nearest(x, y, 30, 'drive', false, true)) || this.nearest(x, y, 120, 'drive');
     if (!n) return null;
@@ -396,7 +401,8 @@ export class RoadNet {
     const goal = this.around(f.line, f.s);
     if (n.line === f.line && goal[0][0] === p[0] && goal[1][0] === q[0]) {
       const direct = Math.abs(n.s - f.s);
-      if (this.tollNear(n.line, f.s >= n.s ? 1 : -1, direct) <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct };
+      const counts = this.tollNear(n.line, f.s >= n.s ? 1 : -1, direct);
+      if (counts <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct, against: counts > direct + 1 };
     }
     if (!Number.isFinite(count)) return null;
     const metres = f.metres[first[0]] + first[1];
@@ -427,7 +433,8 @@ export class RoadNet {
       u = next;
     }
     if (run < maxM && this.nodeLine[u] === f.line) pts.push(...this.slice(f.line, this.nodeS[u], f.s).slice(1));
-    return { pts, metres };
+    // each stretch against a one-way street counts kilometres more than its metres
+    return { pts, metres, against: count > metres + 1 };
   }
 
   /**

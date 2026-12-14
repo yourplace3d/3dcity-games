@@ -5,9 +5,80 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
+## Version 10: the real game on the lying phone, and the printed case (14 December 2026, 18:00 UTC)
+
+**Read this first.** After a `/clear` the owner wrote: "Read handoff. For the tryout just do as you see
+fit. Wha was step 8 about? Write a short spec what a printed case for the phones should have. It s fixed
+phones get clipped to each other. Write the best seam you can think of". That is their go-ahead for step 1
+of the plan below (the preview), by this session's judgement. **Step 3 (live) is still only on their word.**
+
+**Where it stands.** The owner interrupted the session while the tests ran, then wrote on (see the next
+section's start, when there is one): the case spec goes to a session of its own that makes an STL, and
+the little map and the menu belong on the upper screen. Version 10 was committed and pushed at that point,
+which puts it on the preview. **No codes for version 10 were made or sent, and nothing was seen on
+phones.** Their question "what was step 8" was answered in chat: there is no step 8, most likely version 8
+is meant.
+
+### The printed case
+
+`tools/corner-stand/CASE-SPEC.md` (sent to the owner as a file, with the drawing `seam.svg`, drawn by
+`seam-figure.py`): two cases that click together at a fixed 100°, and a **lap seam**: the lying phone's far
+edge is bare, the standing phone sits lower behind it, so its border and its case wall hide below the
+lying glass. Black seen from the seat: about 1.4 mm instead of about 6.5 mm with ordinary cases. Not known:
+the iPhone 18 Pro's outside measures, the snap fingers' measures, the owner's printer.
+
+### Version 10: what was built (step 1 of the plan)
+
+- `src/corner/view.ts`, new: the drawing through a corner (`CornerView`: `render`, `press`, `patch`,
+  `snapshot`), which needs only a `Game`. `Corner3da` in `engine.ts` extends it (the standing phone and
+  the simple way, unchanged in what they do).
+- `src/corner/host.ts`, new: what the game's page does when it finds itself in the corner page's frame
+  (`window.parent.cornerHost`): `body.corner`, the glass's edges as `--safe-top/right/bottom/left`, the
+  yellow **Hand brake** button of the game's own touch controls (`Controls.addHandbrake` in `input.ts`),
+  "‹ Leave the corner" on the start screen, and in the pause menu "N m of town across this phone", − / +,
+  "Leave the corner". Also the switch: `cornerOn()` (`?try=corner` / `?try=nocorner`, kept as
+  `3da-corner`) and `cornerWay()` (the button "Two phones (corner)" on the start screen and in the menu).
+- `src/corner/inGame.ts`, new, loaded only inside the frame: the game asks the corner page for the glass
+  at every picture and tells it every moment for the standing phone. While the game waits (start screen,
+  map, pause, a run's result) the standing phone stands still and says why.
+- `game.ts`: what is written over the picture goes by the glass's view (`eyeCam()`); a corner's view never
+  turns. `styles.css`: all 67 `env(safe-area-inset-…)` are now `var(--safe-…)`, set from `env()` in
+  `:root`, so outside the corner nothing changes.
+- The corner page (`public/corner/index.html`, `corner-version` 10; `NEWEST = 10` in `check.html`): the
+  button **"Play 3DA: the real game on this phone"** opens the game's page in a frame turned a quarter
+  (`openReal`, `layoutReal`, `frameReal`, `window.cornerHost`); version 9's way stays as **"Play 3DA, the
+  simple way: this phone is the gamepad"**, to compare if a turned frame is slow on iPhones. On
+  `mindmacher.com` the page says only that it is a trial, unless `?try=corner` was opened in that browser.
+- English only while it is a trial.
+
+### How it was tested (the test browser only)
+
+- `tools/corner-test/drivereal.mjs`, new (needs a built game with a baked map in `CORNER_DIST`, as
+  `drive3da.mjs`): passed twice, the second time with an iPhone's screen edges stood in (the game's page
+  then keeps 59 px clear at its left and 34 px at its right). The game draws through the corner; a tap
+  where "Get in" is seen gets you in; the stick goes the way the finger does; the handbrake held with a
+  second finger; ☰ opens the menu with the corner's block; farther gives 120 m on both phones; the saved
+  game is written under the game's own names; Leave the corner and in again; no errors. The two phones'
+  views 0.01 m of town apart on average.
+- `drive3da.mjs` (the simple way) passed, but its car ran into a parked car in that run, so the handbrake
+  was held at 1 m/s only: run it again. `drive.mjs` (the page's own game) passed. `npm test` 794 passed,
+  `tsc` clean, `npm run build` passes.
+- **Not run:** `tools/corner-test/switch.mjs`, new (the switch's buttons on the game's page, and the live
+  gate with `mindmacher.com` stood in by this machine). `turned.mjs` was not run again.
+
+### What is next
+
+1. Run `switch.mjs` and `drive3da.mjs` again; mend what they show.
+2. See that the preview's deployment of this commit finished (as described further down), then make the
+   codes for version 10 and send them with pictures. Only then name `?v=10` to the owner.
+3. Tell the owner plainly: seen in the test browser only; on iPhones a turned frame's speed, touch and
+   sound are not known; on the preview it plays the preview's own copy of the saved game.
+4. Their open questions stay open: how the handbrake drives, whether it runs smoothly, walking to a car or
+   a button that brings one.
+
 ## Version 9, and the plan for the real game (13 December 2026, 23:20 UTC)
 
-**Read this first.** After a `/clear` the owner wrote, as their answer to version 8's questions: "Actually
+After a `/clear` the owner wrote, as their answer to version 8's questions: "Actually
 i need the handbreak. Can we put this live like the radio as a version only i can turn on? So that we can
 try with the real game. That would mean of course as well organization of menu and buttons. The mini map
 for example is completely missing in this version. But it is the right way". They asked for it to be

@@ -33,12 +33,14 @@ export function serve() {
     }).listen(0, '127.0.0.1', () => res({ srv, base: `http://127.0.0.1:${srv.address().port}${PRE}` }));
   });
 }
-export async function pairUp({ dsf = 1, portrait = true, small = false, hashA = 'phone-floor-tab-100-30-15-0-4', hashB = 'phone-back-tab-100-30-15-0-4' } = {}) {
+// `init`: a function run in every page and frame before its own scripts (what a browser already keeps, say)
+export async function pairUp({ dsf = 1, portrait = true, small = false, hashA = 'phone-floor-tab-100-30-15-0-4', hashB = 'phone-back-tab-100-30-15-0-4', init = null } = {}) {
   const { srv, base } = await serve();
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const vp = small ? { width: 150, height: 326 } : portrait ? { width: 402, height: 874 } : { width: 874, height: 402 };
   const mk = async hash => {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: dsf, hasTouch: true, isMobile: true, permissions: ['camera'] });
+    if (init) await ctx.addInitScript(init);
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     await page.goto(base + '#' + hash);

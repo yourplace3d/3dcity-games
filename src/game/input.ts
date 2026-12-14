@@ -27,10 +27,34 @@ export class Controls {
   private stickFrom = { x: 0, y: 0 };
   private stickAt = { x: 0, y: 0 };
   private brakeId: number | null = null;
+  private handId: number | null = null;
+  private handBtn: HTMLElement | null = null;
   /** The pedal is let go (it is hidden once you're out of the car, and the release may never come). */
   releaseBrake(): void {
     this.brakeId = null;
     this.brakeBtn.classList?.remove('held');
+  }
+  /** The handbrake's button is let go (it is hidden once you're out of the car). */
+  releaseHand(): void {
+    this.handId = null;
+    this.handBtn?.classList.remove('held');
+  }
+  /**
+   * A handbrake to hold on a touch screen, for whoever gives one (the corner trial, `corner/host.ts`; the game's
+   * own touch layout has none, a hard turn with the brake slides the car there). Space on a keyboard.
+   */
+  addHandbrake(btn: HTMLElement): void {
+    this.handBtn = btn;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!this.enabled || this.handId !== null) return;
+      this.handId = e.pointerId;
+      btn.setPointerCapture(e.pointerId);
+      btn.classList.add('held');
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) btn.addEventListener(ev, (e) => {
+      if (e.pointerId === this.handId) this.releaseHand();
+    });
   }
   /** called once per press */
   onAction: () => void = () => undefined;
@@ -52,6 +76,7 @@ export class Controls {
     this.stickId = this.brakeId = null;
     this.knob.parentElement!.hidden = true;
     this.brakeBtn.classList?.remove('held');
+    this.releaseHand();
   }
 
   constructor(pad: HTMLElement, private readonly knob: HTMLElement, actionBtn: HTMLElement, private readonly brakeBtn: HTMLElement) {
@@ -150,7 +175,7 @@ export class Controls {
       throttle: ky,
       steer: -kx,
       brake: this.brakeId !== null,
-      handbrake: d.has('handbrake'),
+      handbrake: d.has('handbrake') || this.handId !== null,
     };
   }
 }

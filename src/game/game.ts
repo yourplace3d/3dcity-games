@@ -25,6 +25,7 @@ import {
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
+  type Camera,
 } from 'three';
 import { turnSigns } from './upright';
 import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
@@ -3795,7 +3796,8 @@ export class Game {
       this.ghost.rotation.y = c ? c.th : this.me.th;
     }
     // which way is up the screen: north, or the car's nose when the view turns with it
-    const up = this.turnView && !this.rising ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
+    // (a corner's glasses never turn: north lies away from you there)
+    const up = this.turnView && !this.rising && !this.corner ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
     this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
     turnSigns(this.yaw);
     // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
@@ -4213,7 +4215,7 @@ export class Game {
     }
     if (best) {
       const h = this.world.half;
-      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.camera);
+      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.eyeCam());
       const v = ndc(best.x, best.y);
       // in a car, where the way goes next: only a route to this same goal (it is worked out a moment apart)
       let way: [number, number] | null = null;
@@ -4259,12 +4261,12 @@ export class Game {
         : this.pickups.flatMap((m): Hud['tags'] => {
             if (!m.plan) return [];
             const [x, y] = this.local(m);
-            const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + 14, -y).project(this.camera);
+            const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + 14, -y).project(this.eyeCam());
             if (Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.9 || v.z > 1) return [];
             return [{ pay: m.plan.pay, ndcX: v.x, ndcY: v.y, colour: this.ringNow(m) }];
           }),
       sights: this.world.sights.flatMap((s): Hud['sights'] => {
-        const v = new Vector3(s.x, this.world.groundY(s.x, s.y) + 12, -s.y).project(this.camera);
+        const v = new Vector3(s.x, this.world.groundY(s.x, s.y) + 12, -s.y).project(this.eyeCam());
         if (Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.82) return [{ name: s.name, ndcX: v.x, ndcY: v.y, metres: null }];
         // close by but out of the picture: its name at the edge, on the side it lies
         const [mx, my] = this.pos();
@@ -4289,9 +4291,14 @@ export class Game {
     return { ...input, moveX: input.moveY * c + input.moveX * s, moveY: input.moveY * s - input.moveX * c };
   }
 
+  /** The camera the picture was drawn with: the game's own from above, or the one of a corner's glass. */
+  private eyeCam(): Camera {
+    return this.corner?.camera ?? this.camera;
+  }
+
   /** Where a place on the map is on the screen (-1 … 1 each way). */
   private onScreen(x: number, y: number, up = 0): [number, number] {
-    const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + up, -y).project(this.camera);
+    const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + up, -y).project(this.eyeCam());
     return [v.x, v.y];
   }
 

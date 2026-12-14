@@ -37,6 +37,8 @@ import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
+import { cornerHost, cornerOn, cornerWay, enterCorner } from './corner/host';
+import type { InCorner } from './corner/inGame';
 import { keepClear, type Box } from './clearOf';
 import { inFromEdge, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
@@ -279,6 +281,23 @@ function showMap(open: boolean): void {
 
 const controls = new Controls($('pad'), $('knob'), $('btn-action'), $('btn-brake'));
 
+// The corner trial (`corner/host.ts`): shown in the corner page's frame, on the phone that lies flat, this page
+// draws through that phone's glass instead of from above, and the other phone is told each moment.
+const cornerPage = cornerHost();
+const cornerDress = cornerPage ? enterCorner(cornerPage, controls) : null;
+let cornerIn: InCorner | null = null;
+let cornerSaid = 0;
+/** While the game waits, the other phone stands still and says why. */
+function cornerWaits(now: number): void {
+  if (!cornerPage) return;
+  const why = busy ? 'Loading the streets…' : !$('result').hidden ? 'A run has ended: its result is on the lying phone' : !game?.world || !playing ? 'A place is being chosen on the lying phone' : mapOpen ? 'The map is open on the lying phone' : 'Paused on the lying phone';
+  if (cornerIn) cornerIn.waits(now, why);
+  else if (now - cornerSaid > 250) {
+    cornerSaid = now;
+    cornerPage.tell(null, '', why);
+  }
+}
+
 function load(): { cash: number; delivered: number; at?: LngLat } {
   try {
     return readPlayerSave(localStorage.getItem(SAVE));
@@ -439,7 +458,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   working(dropping ? T.droppingYou : name ? T.loadingPlace(name) : T.loadingStreets);
   try {
     if (!game) {
+      // in the corner page's frame the picture goes through the glass (the drawing is loaded only then)
+      const InC = cornerPage ? (await import('./corner/inGame')).InCorner : null;
       game = new Game(canvas, small);
+      if (InC && cornerPage) cornerIn = new InC(game, cornerPage);
       const saved = load();
       game.cash = saved.cash;
       // test builds only: `?try=rich` (VITE_TESTING=1), or every start (VITE_TESTING=rich), begins with the
@@ -1892,6 +1914,7 @@ function touchButtons(h: Hud): void {
   const brake = $('btn-brake');
   if (!inCar && !brake.classList.contains('off')) controls.releaseBrake();
   brake.classList.toggle('off', !inCar);
+  cornerDress?.inCar(inCar);
   const act = $('btn-action');
   act.classList.toggle('off', !label);
   act.dataset.mode = mode;
@@ -1911,6 +1934,7 @@ function frame(now: number): void {
   if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
     sound.hear(null);
     sound.song(false);
+    cornerWaits(now);
   }
   if (paused || guessing || welcoming) return;
   if (game?.world && playing && !mapOpen) playedS += Math.min(dt, 1);
@@ -1957,6 +1981,7 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   minimap.draw(game);
+  cornerIn?.played(now, h);
 }
 $('fps').hidden = !showFps;
 requestAnimationFrame(frame);
@@ -2556,5 +2581,7 @@ else if (linked) {
 
 // a trial (`?try=radio`): a car radio with stations of the town. Kept a trial on purpose: see radio.ts
 wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car && !party?.songOn(), toast, () => !!secret);
+// a trial (`?try=corner`): the way to the corner page for two phones, for whoever switched it on (corner/host.ts)
+if (!cornerPage && cornerOn()) cornerWay(() => save());
 // its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
 keepClear($('radio-bar'), $('forsale'), $('minimap'));

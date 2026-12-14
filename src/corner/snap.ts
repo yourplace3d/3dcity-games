@@ -3,7 +3,7 @@
  * phone that only shows. Types only: the game imports this file, never the engine.
  */
 
-import type { Scene, WebGLRenderer } from 'three';
+import type { Camera, Scene, WebGLRenderer } from 'three';
 
 /** In place of the picture from above: the town through the glasses of a corner. */
 export interface CornerDraw {
@@ -13,6 +13,8 @@ export interface CornerDraw {
   reach: number;
   /** the view's middle (game metres, and the ground's height there) */
   render(r: WebGLRenderer, scene: Scene, x: number, y: number, gy: number): void;
+  /** the camera the glass was last drawn with, once there is one: what the game puts over the picture (a sight's name, the arrow) goes by it */
+  camera: Camera | null;
 }
 
 /** [id, kind, colour, look, x, y, heading] */

@@ -1,6 +1,6 @@
-# Handoff: the corner page on two iPhones (13 December 2026)
+# Handoff: the corner page on two iPhones (13 and 14 December 2026)
 
-Notes of one day by session_01SDAhzJJZj3zh6AYvmgSuUN, the latest first. Everything is on the
+Notes of two days by session_01SDAhzJJZj3zh6AYvmgSuUN, the latest first. Everything is on the
 branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull request #115** ("Corner page with
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
@@ -70,6 +70,20 @@ How it is built (corner page **version 11**):
 - `drivereal.mjs` (the whole game on the lying phone, now `p-play5`) and `drive3da.mjs` (the simple way;
   this time the handbrake at 8.5 m/s, 34° in 1.2 s) passed again. `npm test` 794 passed, `tsc` clean,
   `npm run build` passes.
+
+### Main was merged into the branch, and the codes went out
+
+- The pull request had come to **conflict with `main`** (other work landed there that afternoon), and
+  GitHub builds no preview while it does: neither version 10 nor 11 reached the preview at first. `main` was
+  merged into the branch (commit `55ce9f2`; two small conflicts, `styles.css` and `figures.ts`). **If a push
+  brings no "Preview build" run, look at the pull request's `mergeable_state` first.**
+- With the merge the other phone is told the rest of what people wear (main's hats, scarves, bags, how tall):
+  `SnapPerson`'s last, optional entry.
+- After the merge: `npm test` 896 passed, `tsc` clean, and `drivesplit.mjs`, `drivereal.mjs`, `drive3da.mjs`
+  and `switch.mjs` passed again.
+- The preview's deployment finished at 18:27 UTC (`site` holds the page of version 11, checked by its hash).
+  **The codes for version 11 were sent as a file**, with two pictures of the test pair (driving, the menu).
+- The owner has not answered yet, and has seen nothing of it on phones.
 
 ### What is next
 

@@ -1,19 +1,33 @@
 /**
- * The corner trial: two phones as one corner, the game played on the one that lies flat (`public/corner/`).
+ * The corner trial: two phones as one corner, one lying flat and one standing behind it (`public/corner/`).
  * Switched on like the radio: `?try=corner` in the address, remembered by that browser until `?try=nocorner`.
  * Without it nothing here shows.
  *
- * On the phone that plays, the corner page shows the game's own page in a frame (turned a quarter when the
- * rotation lock keeps the page upright on a phone lying sideways), and the game draws through the corner
+ * On one of the phones the corner page shows the game's own page in a frame (turned a quarter when the
+ * rotation lock keeps the page upright on a phone held sideways), and the game draws through the corner
  * instead of from above (`inGame.ts`, loaded only then). This file is the little the game's page needs to
  * know of that before any town is loaded: whether it is in such a frame, what the two pages say to each
  * other, and what only shows there (a handbrake to hold, the way out, how much town is seen).
+ *
+ * Which screen shows what is a setting of the corner page, since other pairs of screens may want another one.
+ * For two phones it is an even split (`CornerHost.split`): this page is on the standing phone, with all that
+ * is read and chosen (the little map, the money, the job, the menu), and its own stick and buttons are put
+ * away: what drives the car is on the lying phone, under the thumbs, and comes from there (`CornerHost.pad`).
  * English only while it is a trial.
  */
 
 import type { Controls } from '../game/input';
 import type { Snap } from './snap';
 import type { Frame } from './view';
+
+/** The stick and buttons on the other phone: x right and y away from you, the brake and the handbrake held, and how often the button was pressed. */
+export interface FarPad {
+  x: number;
+  y: number;
+  brake: boolean;
+  hand: boolean;
+  n: number;
+}
 
 /** What the corner page offers the game's page in its frame (`window.cornerHost` there). */
 export interface CornerHost {
@@ -25,8 +39,18 @@ export interface CornerHost {
   area(step?: number): number;
   /** the time on the clock the two phones compare, ms */
   clock(): number;
-  /** this moment for the other phone (null: nothing to draw), the line at its top, and what is said under it */
-  tell(snap: Snap | null, top: string, text: string): void;
+  /**
+   * This moment for the other phone (null: nothing to draw), the line at its top, and what is said under it.
+   * While the game is played also what its button would do now ('' for nothing) and whether you sit in a car,
+   * for the other phone's buttons.
+   */
+  tell(snap: Snap | null, top: string, text: string, button?: [string, boolean]): void;
+  /** whether what drives the car is on the other phone (then `pad` gives it) and this page shows none of it */
+  split?(): boolean;
+  /** the other phone's stick and buttons; null while there are none or they have gone quiet */
+  pad?(): FarPad | null;
+  /** the phone this page is on: 'standing' or 'lying', '' when the two do not form such a corner */
+  where?(): string;
   /** how far the glass's rounded corners, its island and its bars reach in from the frame's top, right, bottom and left, px */
   safe(): [number, number, number, number];
   /** back to the corner page's own town */
@@ -68,12 +92,15 @@ body[data-screen='play'] #corner-leave { display: none; }
 #corner-menu b { margin-right: auto; font-weight: 600; }
 #corner-menu .step { min-width: 46px; font-size: 20px; line-height: 1; }
 body.corner #btn-camera { display: none; }
+body.corner-split #touch { display: none; }
 `;
 
 /** What the game's page asks of its corner dress. */
 export interface CornerDress {
   /** the handbrake is only there in a car */
   inCar(on: boolean): void;
+  /** this phone, in words: where the menu, a card or the map is to be found */
+  here: string;
 }
 
 /**
@@ -83,6 +110,12 @@ export interface CornerDress {
 export function enterCorner(host: CornerHost, controls: Controls): CornerDress {
   const root = document.documentElement;
   document.body.classList.add('corner');
+  const where = host.where?.() ?? '';
+  // the even split: what drives the car is on the other phone, and comes from there
+  if (host.split?.()) {
+    document.body.classList.add('corner-split');
+    controls.far = () => host.pad?.() ?? null;
+  }
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -125,7 +158,7 @@ export function enterCorner(host: CornerHost, controls: Controls): CornerDress {
   const menu = document.createElement('div');
   menu.id = 'corner-menu';
   const said = document.createElement('b');
-  const say = (m: number) => (said.textContent = `${m} m of town across this phone`);
+  const say = (m: number) => (said.textContent = `${m} m of town across ${where === 'standing' ? 'the lying' : 'this'} phone`);
   say(host.area());
   const farther = button('corner-farther', '−', 'Farther: more town');
   const closer = button('corner-closer', '+', 'Closer: less town');
@@ -138,6 +171,7 @@ export function enterCorner(host: CornerHost, controls: Controls): CornerDress {
   document.getElementById('btn-camera')?.before(menu);
 
   return {
+    here: where ? `the ${where} phone` : 'the other phone',
     inCar(on) {
       if (!on && !hand.classList.contains('off')) controls.releaseHand();
       hand.classList.toggle('off', !on);

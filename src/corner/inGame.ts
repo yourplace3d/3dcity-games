@@ -13,6 +13,7 @@ export class InCorner {
   private readonly view: CornerView;
   private last = 0;
   private toldAt = 0;
+  private presses = -1;
 
   constructor(private readonly game: Game, private readonly host: CornerHost) {
     const view = (this.view = new CornerView(game));
@@ -36,8 +37,25 @@ export class InCorner {
     return money(h.cash) + job;
   }
 
-  /** After a step of the game: this moment goes to the other phone, about thirty times a second. `now` is the picture's time. */
-  played(now: number, h: Hud): void {
+  /**
+   * Whether the other phone's button was pressed since the last picture (the even split). Asked at every
+   * picture, also while the game waits, so that a press made then is not kept for later.
+   */
+  pressed(): boolean {
+    const p = this.host.pad?.() ?? null;
+    if (!p) return false;
+    const more = p.n - this.presses;
+    const known = this.presses >= 0;
+    this.presses = p.n;
+    // a count from somewhere else altogether is a pad that began anew, not a press
+    return known && more >= 1 && more <= 3;
+  }
+
+  /**
+   * After a step of the game: this moment goes to the other phone, about thirty times a second. `now` is the
+   * picture's time; `button` is what the game's button would do now and whether you sit in a car.
+   */
+  played(now: number, h: Hud, button: [string, boolean]): void {
     const real = this.last ? (now - this.last) / 1000 : 0;
     this.last = now;
     // the game takes no step longer than a twentieth of a second: on a phone that draws more slowly it runs slow,
@@ -45,7 +63,7 @@ export class InCorner {
     this.view.rate = real > GAME_STEP ? GAME_STEP / real : 1;
     if (now - this.toldAt < 30) return;
     this.toldAt = now;
-    this.host.tell(this.view.snapshot(this.stamp(now)), this.top(h), '');
+    this.host.tell(this.view.snapshot(this.stamp(now)), this.top(h), '', button);
   }
 
   /** While the game waits (the menu, a card, the map, the start screen): the other phone stands still, and says why. */

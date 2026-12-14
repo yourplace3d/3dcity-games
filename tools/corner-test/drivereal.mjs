@@ -1,6 +1,7 @@
 // CORNER_DIST=<built game> node tools/corner-test/drivereal.mjs <folder> [seconds]
-// The real game on the lying phone (corner page version 10): two paired phone pages, the lying one shows the
-// game's own page in a frame turned a quarter, which draws through the corner; the standing one is told.
+// The whole game on the lying phone (corner page version 10, "the whole game on this phone"): two paired phone
+// pages, the lying one shows the game's own page in a frame turned a quarter, which draws through the corner; the
+// standing one is told. For the even split, which is what two phones get since version 11, see drivesplit.mjs.
 // Touches are made where things are seen on the upright page, as a finger on the lying phone makes them.
 // Prints what the game's page sees, how far the two views are apart while the game drives itself, the stick,
 // the button, the handbrake, the menu with its corner block, the little map, what was saved and the way out.
@@ -23,7 +24,7 @@ const state = p => p.evaluate(() => window.__3da.state());
 // a test browser's glass has no rounded corners and no bars: an iPhone's, opened from the Home Screen, stand in
 // (the status bar at the page's top, the home bar at its bottom)
 await A.evaluate(() => { document.getElementById('safe').style.padding = '59px 0px 34px 0px'; });
-await A.evaluate(() => document.getElementById('p-play4').click());
+await A.evaluate(() => document.getElementById('p-play5').click());
 await A.waitForFunction(() => window.__3da.frame(), null, { timeout: 10000 });
 const F = A.frames().find(f => f !== A.mainFrame()) || (await A.waitForEvent('frameattached'));
 await F.waitForSelector('#places button', { timeout: 60000 });
@@ -100,7 +101,7 @@ await A.waitForFunction(() => !window.__3da.state() && !document.getElementById(
 await B.waitForFunction(() => !window.__3da.state(), null, { timeout: 10000 });
 console.log('after Leave the corner: the frame is gone, 3DA off on both, the lying phone\'s menu is', await A.evaluate(() => getComputedStyle(document.getElementById('mon')).display === 'none' ? 'hidden' : 'back'));
 // and in again: the game comes back where it was left
-await A.evaluate(() => document.getElementById('p-play4').click());
+await A.evaluate(() => document.getElementById('p-play5').click());
 await A.waitForFunction(() => window.__3da.frame(), null, { timeout: 10000 });
 const F2 = A.frames().find(f => f !== A.mainFrame()) || (await A.waitForEvent('frameattached'));
 await F2.waitForSelector('#places button', { timeout: 60000 });

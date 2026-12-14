@@ -56,6 +56,11 @@ export class Controls {
       if (e.pointerId === this.handId) this.releaseHand();
     });
   }
+  /**
+   * A stick and buttons somewhere else (the corner trial's other phone, `corner/host.ts`), asked at every read:
+   * x right and y up as the screen is seen, length 0…1. Null while there are none.
+   */
+  far: (() => { x: number; y: number; brake: boolean; hand: boolean } | null) | null = null;
   /** called once per press */
   onAction: () => void = () => undefined;
   onReset: () => void = () => undefined;
@@ -165,7 +170,13 @@ export class Controls {
     const d = this.down;
     const kx = (d.has('right') ? 1 : 0) - (d.has('left') ? 1 : 0);
     const ky = (d.has('up') ? 1 : 0) - (d.has('down') ? 1 : 0);
-    const [sx, sy] = this.stickVector();
+    let [sx, sy] = this.stickVector();
+    const f = this.active ? (this.far?.() ?? null) : null;
+    if (f && sx === 0 && sy === 0 && Math.hypot(f.x, f.y) >= 0.12) {
+      const m = Math.max(1, Math.hypot(f.x, f.y));
+      sx = f.x / m;
+      sy = f.y / m;
+    }
     const stick = sx !== 0 || sy !== 0;
     const km = Math.hypot(kx, ky) || 1;
     return {
@@ -174,8 +185,8 @@ export class Controls {
       stick,
       throttle: ky,
       steer: -kx,
-      brake: this.brakeId !== null,
-      handbrake: d.has('handbrake') || this.handId !== null,
+      brake: this.brakeId !== null || !!f?.brake,
+      handbrake: d.has('handbrake') || this.handId !== null || !!f?.hand,
     };
   }
 }

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="10">
+<meta name="corner-version" content="11">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -188,7 +188,8 @@ body.pad #mon,body.pad #trk{display:none!important}
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
      <button type="button" class="btn ph main" id="p-play">Play: this phone is the gamepad</button>
-     <button type="button" class="btn ph main" id="p-play4">Play 3DA: the real game on this phone</button>
+     <button type="button" class="btn ph main" id="p-play4">Play 3DA: drive on the lying phone, menu and map on the standing phone</button>
+     <button type="button" class="btn ph main" id="p-play5">Play 3DA: the whole game on this phone</button>
      <button type="button" class="btn ph main" id="p-play3">Play 3DA, the simple way: this phone is the gamepad</button>
      <span class="ph"><select id="p-city" aria-label="City for 3DA"></select></span>
      <span class="ph"><input id="p-place" type="search" placeholder="or type any place" aria-label="Any place for 3DA" autocomplete="off" enterkeyhint="done"></span>
@@ -1012,7 +1013,7 @@ function newPeer() {
   const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
   const p = {pc, ch};
   ch.onopen = () => { if (peer === p) paired(); };
-  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3) gameMsg(m); } catch(err) {} };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3 || m.p) gameMsg(m); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
   return p;
 }
@@ -1157,7 +1158,8 @@ window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () =>
 // moves under it; north stays away from you, as in 3DA. The town has no end: it repeats every NB blocks,
 // further than anyone sees. Whatever stands in front of the car lies flat, so that it never hides the car.
 // The other phone is told where the car and the view are, and at what time, and draws the town for now.
-let pad = null;          // on the gamepad: {x, y, boost, id}
+let pad = null;          // on the gamepad: {x, y, boost, id}; `far`: the stick and buttons only, the game is on the other phone
+const plays = () => !!pad && !pad.far;      // this phone runs the game
 let game = null;         // on both phones: the game's state; mirror: true on the phone that is told
 const gameOn = () => !!game && game.kind !== '3da';     // the page's own game: its town is built for it
 const ROUND = 60, VMAX = .26, R_CAR = .013;
@@ -1191,20 +1193,43 @@ function toYou(dx, dy) {
 // ----- the gamepad -----
 function setPad(on, quiet, tda) {
   if (on && !(peer && peer.ch.readyState === 'open')) return;
+  if (pad && pad.far) { if (!on) leaveFar(); return; }
   if (on === !!pad) return;
-  pad = on ? {x: 0, y: 0, boost: false, hand: false, id: null, real: tda === 'real'} : null;
+  // 3DA as it is: 'real' with its own stick and buttons on this phone, 'split' with them on the other phone
+  pad = on ? {x: 0, y: 0, boost: false, hand: false, id: null, real: tda === 'real' || tda === 'split', split: tda === 'split'} : null;
   document.body.classList.toggle('pad', !!pad);
-  $('gpad').hidden = !pad || pad.real;          // the real game brings its own stick and buttons
+  $('gpad').hidden = !pad || pad.real;          // the real game brings its own stick and buttons, or they are on the other phone
   boostBtn.textContent = tda ? 'Brake' : 'Boost';
   handBtn.hidden = !(pad && tda); handBtn.classList.remove('on');        // the handbrake is 3DA's: the page's own game has none
-  if (pad && tda) { setText('gp-sub', ''); sendSure({g: 'on', w: '3da'}, () => !!pad); start3da(false, pad.real); layoutPad(); }
-  else if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, () => !!pad); startGame(false); layoutPad(); }
+  if (pad && tda) { setText('gp-sub', ''); sendSure({g: 'on', w: '3da', far: pad.split ? 1 : 0}, plays); start3da(false, pad.real, pad.split); layoutPad(); }
+  else if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, plays); startGame(false); layoutPad(); }
   else {
     knob(0, 0); boostBtn.classList.remove('on');
     if (!quiet) sendSure({g: 'off'}, () => !pad);
     if (game && !game.mirror) stopGame();
   }
 }
+// The even split: this phone is told and draws, and has the stick and the buttons that drive the car. What they
+// do goes to the phone with the game ({p: …}), which says back what the button would do and whether you sit in a car.
+function farPad(on) {
+  if (plays() || on === !!pad) return;
+  // the count of presses begins somewhere new every time, so that a pad begun anew is not taken for a press
+  pad = on ? {x: 0, y: 0, boost: false, hand: false, id: null, far: true, n: Math.floor(Date.now()/50) % 1e8} : null;
+  document.body.classList.toggle('pad', on);
+  $('gpad').hidden = !on;
+  knob(0, 0); boostBtn.classList.remove('on'); handBtn.classList.remove('on');
+  stick.style.visibility = $('gp-x').style.visibility = '';
+  if (on) { boostBtn.textContent = 'Brake'; handBtn.hidden = false; $('gp-zoom').hidden = true; for (const id of ['gp-sub', 'gp-hud', 'gp-msgt']) setText(id, ''); layoutPad(); }
+}
+// the way out from the phone with the stick: the phone with the game ends it for both; if that one is gone, this one stops alone
+function leaveFar() {
+  const g = game;
+  sendSure({g: 'end'}, () => game === g && !!(pad && pad.far));
+  setTimeout(() => { if (game === g && pad && pad.far) stopGame(); }, 1500);
+}
+// what the far pad does, to the phone with the game: at once when a finger does something, and with every picture
+// anew, each with its time, since the channel may drop one or bring them out of order
+const sendPad = () => { if (pad && pad.far) send({p: [+pad.x.toFixed(3), +pad.y.toFixed(3), (pad.boost ? 1 : 0) | (pad.hand ? 2 : 0), pad.n, Math.round(clk()*10)/10]}); };
 function layoutPad() {
   if (!pad) return;
   uprightLayer($('gp-ly'));
@@ -1219,21 +1244,22 @@ function stickAt(e) {
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
   pad.x = x; pad.y = y;
   // the knob moves in the layer's own frame: x right, y down as you see it
-  knob(x, -y);
+  knob(x, -y); sendPad();
 }
 stick.addEventListener('pointerdown', e => { if (!pad) return; e.preventDefault(); stick.setPointerCapture(e.pointerId); pad.id = e.pointerId; stickAt(e); });
 stick.addEventListener('pointermove', e => { if (pad && e.pointerId === pad.id) stickAt(e); });
-const stickUp = e => { if (pad && e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; knob(0, 0); } };
+const stickUp = e => { if (pad && e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; knob(0, 0); sendPad(); } };
 stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
 const boostBtn = $('gp-boost');
-const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); };
+const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); sendPad(); };
 boostBtn.addEventListener('pointerdown', boost(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEventListener(ev, boost(false));
 // 3DA's handbrake, held: the back wheels lock and the car swings round the way the stick points (Space on a keyboard)
 const handBtn = $('gp-hand');
-const hand = on => e => { if (!pad) return; e.preventDefault(); pad.hand = on; handBtn.classList.toggle('on', on); };
+const hand = on => e => { if (!pad) return; e.preventDefault(); pad.hand = on; handBtn.classList.toggle('on', on); sendPad(); };
 handBtn.addEventListener('pointerdown', hand(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) handBtn.addEventListener(ev, hand(false));
+$('gp-start').addEventListener('pointerdown', e => { if (pad && pad.far) { e.preventDefault(); pad.n++; sendPad(); } });
 $('gp-start').addEventListener('click', () => { if (!game || game.mirror) return; if (game.kind === '3da') { if (game.eng) game.eng.action(); } else newRound(); });
 $('gp-x').addEventListener('click', () => setPad(false));
 $('gpad').addEventListener('contextmenu', e => e.preventDefault());
@@ -1244,6 +1270,20 @@ $('p-play').addEventListener('click', () => {
 });
 function padStep(now) {
   const g = game; if (!g || g.real) return;
+  if (pad.far) {
+    // what is read is on the other phone: here only what drives the car, and only while the game is played
+    const h = g.hud, on = !!h && now - h.at < 2500 && h.button != null, car = on && h.inCar;
+    setText('gp-start', on ? h.button : '');
+    $('gp-start').style.visibility = on && h.button ? '' : 'hidden';
+    boostBtn.style.visibility = handBtn.style.visibility = car ? '' : 'hidden';
+    stick.style.visibility = on ? '' : 'hidden';
+    $('gp-x').style.visibility = on ? 'hidden' : '';        // while it is played the way out is in the game's menu, on the other phone
+    if (!car) { pad.boost = pad.hand = false; boostBtn.classList.remove('on'); handBtn.classList.remove('on'); }
+    // the game waits: the stick is let go, whatever became of the finger on it; it is taken up anew afterwards
+    if (!on && (pad.id !== null || pad.x || pad.y)) { try { stick.releasePointerCapture(pad.id); } catch(e) {} pad.id = null; pad.x = pad.y = 0; knob(0, 0); }
+    sendPad();
+    return;
+  }
   if (g.kind === '3da') {
     setText('gp-hud', g.top); setText('gp-start', g.button); setText('gp-msgt', g.text);
     $('gp-start').style.visibility = g.button ? '' : 'hidden';
@@ -1277,12 +1317,17 @@ function gameMsg(m) {
   }
   // which game the gamepad plays: the page's own town, or 3DA (`w: '3da'`); what is on here gives way to it
   const want = tda => { if (game && (game.kind === '3da') !== tda) stopGame(); if (!game) (tda ? start3da : startGame)(true); };
-  if (m.g === 'on') { if (pad) setPad(false, true); want(m.w === '3da'); }
+  if (m.g === 'on') { if (plays()) setPad(false, true); want(m.w === '3da'); farPad(m.w === '3da' && !!m.far); }
   if (m.g === 'off' && game && game.mirror) stopGame();
-  if (m.s && !pad) { want(false); if (game.mirror && (!game.snap || m.s[0] >= game.snap[0])) game.snap = m.s; }
+  // the even split, asked for on the phone that lies: this one, which stands, shows the game
+  if (m.g === 'host' && !(game && game.split && !game.mirror)) { if (plays()) setPad(false, true); if (game) stopGame(); setPad(true, false, 'split'); }
+  if (m.g === 'end' && realOn()) setPad(false);
+  // the other phone's stick and buttons; an older one that comes late is left out
+  if (m.p && realOn()) { const p = m.p, was = game.padIn; if (!was || p[4] > was.t || p[4] < was.t - 5000) game.padIn = {x: p[0], y: p[1], brake: !!(p[2] & 1), hand: !!(p[2] & 2), n: p[3], t: p[4], at: now}; game.heard = now; }
+  if (m.s && !plays()) { want(false); if (game.mirror && (!game.snap || m.s[0] >= game.snap[0])) game.snap = m.s; }
   if (m.h && game && game.mirror && game.kind !== '3da') game.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], text: m.h[4] || '', at: now};
-  if (m.q && !pad) { want(true); if (game.mirror && (!game.snap || m.q.t >= game.snap.t)) { game.snap = m.q; if (m.a) game.area = m.a; } }
-  if (m.h3 && game && game.mirror && game.kind === '3da') game.hud = {top: m.h3[0], text: m.h3[1], at: now};
+  if (m.q && !plays()) { want(true); if (game.mirror && (!game.snap || m.q.t >= game.snap.t)) { game.snap = m.q; if (m.a) game.area = m.a; } }
+  if (m.h3 && game && game.mirror && game.kind === '3da') game.hud = {top: m.h3[0], text: m.h3[1], button: m.h3[2], inCar: !!m.h3[3], at: now};
 }
 function startGame(mirror) {
   let best = 0; if (!mirror) { try { best = +localStorage.getItem(BKEY) || 0; } catch(e) {} }
@@ -1298,6 +1343,7 @@ function startGame(mirror) {
 }
 function stopGame() {
   clearInterval(game.pinger);
+  if (pad && pad.far) farPad(false);
   const tda = game.kind === '3da';
   if (game.frame) game.frame.remove();
   game = null; document.body.classList.remove('game'); $('ghud').hidden = true; $('c3').hidden = true;
@@ -1561,9 +1607,9 @@ function ownStore() {
 // the file is asked for under this page's version, so that a new page never runs an old copy of it; after a
 // failure under another address, since a browser may remember that an address did not load
 const load3da = () => lib3 ||= (ownStore() ? import('./3da.js?v=' + VERSION + (tries3 ? '&r=' + tries3 : '')) : Promise.reject(new Error('no store of its own'))).then(() => { if (!window.corner3da) throw new Error('no 3DA in this copy'); return window.corner3da; }).catch(e => { lib3 = null; tries3++; throw e; });
-function start3da(mirror, real) {
+function start3da(mirror, real, split) {
   const now = performance.now();
-  const g = game = {kind: '3da', mirror, real: !!real, frame: null, eng: null, state: 'loading', drawn: false, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0,
+  const g = game = {kind: '3da', mirror, real: !!real, split: !!split, padIn: null, frame: null, eng: null, state: 'loading', drawn: false, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0,
     snapAt: 0, hudAt: 0, sentText: null, top: '', text: 'Loading 3DA…', button: '', area: area3, said: '', saidUntil: 0};
   document.body.classList.add('game');
   $('ghud').hidden = !mirror; $('gp-zoom').hidden = false;
@@ -1605,7 +1651,8 @@ function step3da(now) {
   if (g.mirror) {
     uprightLayer($('gh-ly'));
     const h = g.hud, live = h && now - h.at < 2500;
-    let text = live ? h.text : g.snap ? 'The gamepad has gone quiet' : 'Waiting for the gamepad…';
+    const far = !!(pad && pad.far), other = far ? 'other phone' : 'gamepad';
+    let text = live ? h.text : g.snap ? `The ${other} has gone quiet` : `Waiting for the ${other}…`;
     if (e && g.snap) {
       e.frame = frame3da(now);
       // what the gamepad said, carried on to this moment. Both phones count from the start of their picture,
@@ -1615,7 +1662,7 @@ function step3da(now) {
       if (st === 'ok') g.drawn = true;
       else text = st === 'failed' ? 'These streets did not load. Trying again…' : 'Loading the streets…';
     }
-    setText('gh-score', live ? h.top : ''); setText('gh-text', text);
+    setText('gh-score', live && !far ? h.top : ''); setText('gh-text', text);       // with the even split the top line is the game's own, on the other phone
   } else if (e && g.state === 'ready') {
     e.frame = frame3da(now);
     e.play(dt, {x: pad ? pad.x : 0, y: pad ? pad.y : 0, brake: !!(pad && pad.boost), hand: !!(pad && pad.hand)}, real);
@@ -1631,12 +1678,17 @@ function step3da(now) {
   $('c3').hidden = !g.drawn;
 }
 // ----- 3DA as it is: the game's own page in a frame -----
-// On the phone that plays, the game's own page (one folder up) is shown in a frame over the stage: the game with
-// its menu, its little map, its saved game and its own stick and buttons. It finds this page around it
-// (window.cornerHost, src/corner/host.ts of the game) and then draws through this phone's glass instead of from
-// above, asking at every picture where the glass and the eye are, and hands each moment back to be sent on.
-// With the rotation lock the page stays upright on a phone lying sideways, so the frame is turned a quarter and
-// reads upright from the seat; a touch lands where it is seen. The other phone is told as before ({q: …}).
+// On one phone the game's own page (one folder up) is shown in a frame over the stage: the game with its menu,
+// its little map and its saved game. It finds this page around it (window.cornerHost, src/corner/host.ts of the
+// game) and then draws through this phone's glass instead of from above, asking at every picture where the glass
+// and the eye are, and hands each moment back to be sent on. With the rotation lock the page stays upright on a
+// phone held sideways, so the frame is turned a quarter and reads upright from the seat; a touch lands where it is
+// seen. The other phone is told as before ({q: …}).
+// Which screen shows what is a setting, since other pairs of screens may want another one. Two are there:
+//  - the even split ('split', what two phones get): the frame on the phone that stands, with all that is read and
+//    chosen (the little map, the money, the job, the menu); the phone that lies is told, and has the stick and
+//    the buttons that drive the car (farPad), which the game takes from here (cornerHost.pad);
+//  - the whole game on one phone ('real'), with its own stick and buttons; the other phone is only told.
 function openReal(g) {
   const f = g.frame = document.createElement('iframe');
   f.id = 'f3'; f.title = '3DA';
@@ -1670,14 +1722,21 @@ window.cornerHost = {
   area: step => { if (step) zoom3(step); return area3; },
   clock: clk,
   // this moment for the other phone, the line at its top and what is said under it
-  tell(snap, top, text) {
+  // while the game is played also what its button would do now and whether you sit in a car, for the other phone's buttons
+  tell(snap, top, text, button) {
     if (!realOn()) return;
     const g = game, now = performance.now();
     g.area = area3; g.top = top; g.text = text; g.told = (g.told || 0) + 1;
     if (snap) g.moment = [snap.t, ...snap.cam];             // for tests: the last moment told
     if (snap) send({q: snap, a: area3});
-    if (now - g.hudAt > 250 || text !== g.sentText) { g.hudAt = now; g.sentText = text; send({h3: [top, text]}); }
+    const says = text + '|' + (button ? button.join('|') : '');
+    if (now - g.hudAt > 250 || says !== g.sentText) { g.hudAt = now; g.sentText = says; send({h3: [top, text, button ? button[0] : null, !!(button && button[1])]}); }
   },
+  // the even split: what drives the car is on the other phone, and is this
+  split: () => realOn() && game.split,
+  pad: () => { const p = realOn() && game.padIn; return p && performance.now() - p.at < 400 ? p : null; },
+  // the phone this page is on
+  where: () => table() ? (mi() === 1 ? 'standing' : 'lying') : '',
   // how far the glass's corners, island and bars reach in from the frame's top, right, bottom and left: this
   // page's own, turned with the frame
   safe() {
@@ -1694,10 +1753,18 @@ const play3 = (id, way, label) => $(id).addEventListener('click', () => {
   const b = $(id); b.textContent = 'Pair the phones first: tap Pair the phones on both';
   setTimeout(() => b.textContent = label, 5000);
 });
-play3('p-play4', 'real', 'Play 3DA: the real game on this phone');
+// the even split: the game on the phone that stands. Asked for on the one that lies, that one is told to show it
+const SPLIT = 'Play 3DA: drive on the lying phone, menu and map on the standing phone';
+$('p-play4').addEventListener('click', () => {
+  if (!(peer && peer.ch.readyState === 'open')) { const b = $('p-play4'); b.textContent = 'Pair the phones first: tap Pair the phones on both'; return setTimeout(() => b.textContent = SPLIT, 5000); }
+  if (!table()) return setPad(true, false, 'real');          // no phone lies: the whole game here
+  if (mi() === 1) return setPad(true, false, 'split');
+  sendSure({g: 'host'}, () => !game);
+});
+play3('p-play5', 'real', 'Play 3DA: the whole game on this phone');
 play3('p-play3', true, 'Play 3DA, the simple way: this phone is the gamepad');
 // for tests
-window.__3da = {frame: () => game && game.frame, zoom: zoom3, state: () => game && game.kind === '3da' && {mirror: game.mirror, real: game.real, told: game.told || 0, moment: game.moment, state: game.state, area: game.area, drawn: game.drawn, text: game.text, top: game.top, button: game.button, off: game.off, pings: game.pings.length, snap: !!game.snap, hud: game.hud, at: performance.timeOrigin + game.last}, eng: () => eng3};
+window.__3da = {frame: () => game && game.frame, zoom: zoom3, state: () => game && game.kind === '3da' && {mirror: game.mirror, real: game.real, split: game.split, far: !!(pad && pad.far), padIn: game.padIn, told: game.told || 0, moment: game.moment, state: game.state, area: game.area, drawn: game.drawn, text: game.text, top: game.top, button: game.button, off: game.off, pings: game.pings.length, snap: !!game.snap, hud: game.hud, at: performance.timeOrigin + game.last}, eng: () => eng3};
 
 addEventListener('resize', () => setTimeout(layoutPad, 100));
 // for tests

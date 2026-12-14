@@ -281,8 +281,8 @@ function showMap(open: boolean): void {
 
 const controls = new Controls($('pad'), $('knob'), $('btn-action'), $('btn-brake'));
 
-// The corner trial (`corner/host.ts`): shown in the corner page's frame, on the phone that lies flat, this page
-// draws through that phone's glass instead of from above, and the other phone is told each moment.
+// The corner trial (`corner/host.ts`): shown in the corner page's frame on one of two phones, this page draws
+// through that phone's glass instead of from above, and the other phone is told each moment.
 const cornerPage = cornerHost();
 const cornerDress = cornerPage ? enterCorner(cornerPage, controls) : null;
 let cornerIn: InCorner | null = null;
@@ -290,7 +290,8 @@ let cornerSaid = 0;
 /** While the game waits, the other phone stands still and says why. */
 function cornerWaits(now: number): void {
   if (!cornerPage) return;
-  const why = busy ? 'Loading the streets…' : !$('result').hidden ? 'A run has ended: its result is on the lying phone' : !game?.world || !playing ? 'A place is being chosen on the lying phone' : mapOpen ? 'The map is open on the lying phone' : 'Paused on the lying phone';
+  const here = cornerDress?.here ?? 'the other phone';
+  const why = busy ? 'Loading the streets…' : !$('result').hidden ? `A run has ended: its result is on ${here}` : !game?.world || !playing ? `A place is being chosen on ${here}` : mapOpen ? `The map is open on ${here}` : `Paused on ${here}`;
   if (cornerIn) cornerIn.waits(now, why);
   else if (now - cornerSaid > 250) {
     cornerSaid = now;
@@ -1902,12 +1903,15 @@ $('btn-camera').textContent = turnView() ? T.cameraTurns : T.cameraNorth;
  * with nothing in reach it goes away, since a press would do nothing.
  */
 let touchSeen = '';
+/** for the corner trial's other phone: what the button would do now, and whether you sit in a car */
+let cornerButton: [string, boolean] = ['', false];
 function touchButtons(h: Hud): void {
   const inCar = h.carHp !== null;
   // the game's own "wrecked" says why, not what the press does: it gets you out
   const said = h.hint && h.hint !== 'wrecked' ? h.hint : '';
   const label = said ? said[0].toUpperCase() + said.slice(1) : inCar ? T.getOut : '';
   const mode = !label ? 'in' : inCar && !said ? 'out' : [T.hintGetIn, T.hintTakeCar, T.hintTakeBus].includes(said) ? 'in' : 'other';
+  cornerButton = [label, inCar];
   const seen = `${inCar}|${label}|${mode}`;
   if (seen === touchSeen) return;
   touchSeen = seen;
@@ -1931,6 +1935,8 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
+  // the corner trial's other phone: its button, pressed since the last picture
+  const farPress = !!cornerIn?.pressed();
   if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
     sound.hear(null);
     sound.song(false);
@@ -1955,6 +1961,7 @@ function frame(now: number): void {
   // lies in the north
   game.hideTrees = snowState.hidden = !!secret;
   game.tune(dt);
+  if (farPress && controls.enabled) controls.onAction();
   game.update(dt, controls.read());
   if (secret) {
     // a frame that took long (the next streets arriving) is not time spent looking
@@ -1981,7 +1988,7 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   minimap.draw(game);
-  cornerIn?.played(now, h);
+  cornerIn?.played(now, h, cornerButton);
 }
 $('fps').hidden = !showFps;
 requestAnimationFrame(frame);

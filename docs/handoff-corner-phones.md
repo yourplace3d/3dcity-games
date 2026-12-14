@@ -5,19 +5,94 @@ branch `claude/quirky-galileo-31gcyc` of this repository, in **draft pull reques
 eye tracking (preview only, do not merge)"), which must stay open and unmerged: it exists for its preview.
 Nothing was merged and nothing was deployed to mindmacher.com/3da.
 
-## Version 10: the real game on the lying phone, and the printed case (14 December 2026, 18:00 UTC)
+## Version 11: the even split (14 December 2026, 19:00 UTC)
 
-**Read this first.** After a `/clear` the owner wrote: "Read handoff. For the tryout just do as you see
+**Read this first.** The owner stopped the session while version 10's tests ran, then wrote: "Send the case
+spec to its own sonnet session to build a stl from it. The mini map should go like the other buttons on the
+upper screen in the case of the iPhones or iPads (you can leave it in the spec that for different screens
+different settings might be relevant but for now we try to equally split. Buttons driving the car and direct
+interaction lower screen. Menu minimap etc upper screen".
+
+### The case: a session of its own
+
+`session_01SDAhzJU5Tha7HVDhwBhosL` ("Corner case: an STL from the spec", model sonnet), started from this
+branch, pushes to the branch **`claude/corner-case-stl`**, and only inside `tools/corner-stand/`. Asked for:
+`corner-case.scad` with all measures as parameters, three STL files (the lying case, the standing case, a
+30 mm test slice of the seam), a picture, and what was checked. It sends its files to the owner itself.
+It was told what is not known (the iPhone 18 Pro's measures, the buttons' places) and to say so.
+
+### The even split: which screen shows what
+
+The spec is **`docs/corner-screens.md`**: which screen shows what is a setting, since other pairs of
+screens may want another one; two phones get an even split. The lower screen (lying) has what drives the
+car and what the hands do: the stick, the button, Brake, Hand brake. The upper screen (standing) has what
+is read and chosen: the little map, money, the job, speed, home, sound, the menu, the start screen.
+
+How it is built (corner page **version 11**):
+
+- The game's own page now runs in the frame **on the standing phone** (`setPad(true, false, 'split')`,
+  `game.split`). Its own stick and buttons are put away there (`body.corner-split #touch`).
+- The lying phone is told and draws (the mirror, as the standing phone was in version 10), and shows the
+  corner page's own pad over its picture: `farPad()`, `pad.far`. With every picture it sends
+  `{p: [x, y, brake | hand·2, presses, time]}`. The channel may drop or reorder: an older one is left out.
+- The phone with the game keeps it as `game.padIn`; the game asks `cornerHost.pad()` (null after 0.4 s of
+  silence, so the car does not drive on by itself). `Controls.far` in `src/game/input.ts` takes it as its
+  own stick; `InCorner.pressed()` turns the count of presses into the game's action.
+- The game says back what its button would do and whether you sit in a car (`tell(…, button)`, sent on in
+  `{h3: [top, text, button, inCar]}`), so the lying phone's button reads "Get in" / "Get out" and Brake
+  and Hand brake show only in a car. `button` is null while the game waits: then the lying phone hides its
+  stick and buttons, says why ("Paused on the standing phone") and shows **Exit** (`{g: 'end'}`).
+- The play buttons of the corner page, on either phone:
+  1. **"Play 3DA: drive on the lying phone, menu and map on the standing phone"** (`p-play4`): the even
+     split. Pressed on the lying phone it asks the standing one to show the game (`{g: 'host'}`).
+  2. **"Play 3DA: the whole game on this phone"** (`p-play5`): version 10's way, kept to compare (the stick
+     is on the phone with the game, nothing travels before the car answers).
+  3. **"Play 3DA, the simple way: this phone is the gamepad"** (`p-play3`): version 9.
+- The words of the waiting phone name the phone the game is on (`CornerHost.where`).
+
+### How it was tested (the test browser only)
+
+- `tools/corner-test/drivesplit.mjs`, new (needs a built game with a baked map in `CORNER_DIST`, as
+  `drive3da.mjs`), passed three times. Asked for on the lying phone, the frame opens on the standing one
+  (874 × 402, `body.corner-split`, its own stick and buttons put away; with an iPhone's screen edges stood
+  in it keeps 59 px clear at its left and 34 px at its right). The lying phone waits with "A place is being
+  chosen on the standing phone" and Exit. A place tapped on the standing phone: the game plays; the little
+  map, the money and ☰ are there. The lying phone shows the stick and "Get in"; a tap on it and the game
+  is in a car, and Brake and Hand brake show. The two views 0.01 m of town apart on average. A finger on
+  the lying phone's stick, away and to the right, arrives in the game that way; the handbrake held with a
+  second finger and the brake arrive and the car obeys. The lying phone silent for a second: no pad, the
+  throttle 0. ☰ on the standing phone opens the menu ("100 m of town across the lying phone", − / +,
+  Leave the corner), the lying phone says "Paused on the standing phone". Exit on the lying phone ends it
+  on both; asked for again on the standing phone; "Leave the corner" there ends it on both. No errors.
+- `switch.mjs` passed: the game's page shows "Two phones (corner)" only after `?try=corner`, until
+  `?try=nocorner`; the corner page on `mindmacher.com` (stood in by this machine) is shut without the
+  switch and open with it; anywhere else it is open.
+- `drivereal.mjs` (the whole game on the lying phone, now `p-play5`) and `drive3da.mjs` (the simple way;
+  this time the handbrake at 8.5 m/s, 34° in 1.2 s) passed again. `npm test` 794 passed, `tsc` clean,
+  `npm run build` passes.
+
+### What is next
+
+1. On the phones: does the car answer quickly enough when the stick is on one phone and the game on the
+   other (two hops between the phones), does the lying phone's picture run smoothly, do touches and sound
+   work in a turned frame on an iPhone. **None of this is known.**
+2. The standing phone now runs the game's page and looks for the face at the same time: whether it keeps up
+   is not known.
+3. Open in `docs/corner-screens.md`: the arrow to where you are going is on the upper screen.
+4. The owner's older questions stay open: how the handbrake drives, walking to a car or a button that
+   brings one.
+
+## Version 10: the whole game on the lying phone, and the printed case (14 December 2026, 18:00 UTC)
+
+After a `/clear` the owner wrote: "Read handoff. For the tryout just do as you see
 fit. Wha was step 8 about? Write a short spec what a printed case for the phones should have. It s fixed
 phones get clipped to each other. Write the best seam you can think of". That is their go-ahead for step 1
 of the plan below (the preview), by this session's judgement. **Step 3 (live) is still only on their word.**
 
-**Where it stands.** The owner interrupted the session while the tests ran, then wrote on (see the next
-section's start, when there is one): the case spec goes to a session of its own that makes an STL, and
-the little map and the menu belong on the upper screen. Version 10 was committed and pushed at that point,
-which puts it on the preview. **No codes for version 10 were made or sent, and nothing was seen on
-phones.** Their question "what was step 8" was answered in chat: there is no step 8, most likely version 8
-is meant.
+**Where it stood.** The owner interrupted the session while the tests ran, then wrote on (the section
+above). Version 10 was committed and pushed at that point, which put it on the preview. **No codes for
+version 10 were made or sent, and nothing was seen on phones.** Their question "what was step 8" was
+answered in chat: there is no step 8, most likely version 8 is meant.
 
 ### The printed case
 
@@ -45,7 +120,8 @@ the iPhone 18 Pro's outside measures, the snap fingers' measures, the owner's pr
   turns. `styles.css`: all 67 `env(safe-area-inset-…)` are now `var(--safe-…)`, set from `env()` in
   `:root`, so outside the corner nothing changes.
 - The corner page (`public/corner/index.html`, `corner-version` 10; `NEWEST = 10` in `check.html`): the
-  button **"Play 3DA: the real game on this phone"** opens the game's page in a frame turned a quarter
+  button **"Play 3DA: the real game on this phone"** (since version 11 "the whole game on this phone",
+  `p-play5`) opens the game's page in a frame turned a quarter
   (`openReal`, `layoutReal`, `frameReal`, `window.cornerHost`); version 9's way stays as **"Play 3DA, the
   simple way: this phone is the gamepad"**, to compare if a turned frame is slow on iPhones. On
   `mindmacher.com` the page says only that it is a trial, unless `?try=corner` was opened in that browser.
@@ -65,16 +141,6 @@ the iPhone 18 Pro's outside measures, the snap fingers' measures, the owner's pr
   `tsc` clean, `npm run build` passes.
 - **Not run:** `tools/corner-test/switch.mjs`, new (the switch's buttons on the game's page, and the live
   gate with `mindmacher.com` stood in by this machine). `turned.mjs` was not run again.
-
-### What is next
-
-1. Run `switch.mjs` and `drive3da.mjs` again; mend what they show.
-2. See that the preview's deployment of this commit finished (as described further down), then make the
-   codes for version 10 and send them with pictures. Only then name `?v=10` to the owner.
-3. Tell the owner plainly: seen in the test browser only; on iPhones a turned frame's speed, touch and
-   sound are not known; on the preview it plays the preview's own copy of the saved game.
-4. Their open questions stay open: how the handbrake drives, whether it runs smoothly, walking to a car or
-   a button that brings one.
 
 ## Version 9, and the plan for the real game (13 December 2026, 23:20 UTC)
 

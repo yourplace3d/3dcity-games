@@ -360,10 +360,10 @@ the streets, buildings, water and hills come from the same map squares as
   or lane with the open sky over it (`doorsOf` in `src/partyUi.ts`, `skySpot` in `src/game/services.ts`):
   where the lane at the home runs under a building (an arch, a way through a block), it is the nearest spot
   along that lane under the sky, within 24 m, and else the street in front; a door kept from an earlier party
-  or sent in a link that lies under a roof is laid anew. **Built 13 December 2026, not live yet:** in the live
-  game the door can lie in the middle of a lane under a block, where the arrow points at a roof and nothing
-  shows the way in (the owner, 13 December 2026, near Times Square: "i couldn t deliver the pizza in New
-  York"). It pays no cash: the
+  or sent in a link that lies under a roof is laid anew. Since 14 December 2026: until then the door could
+  lie in the middle of a lane under a block, where the arrow points at a roof and nothing shows the way in
+  (the owner, 13 December 2026, near Times Square: "i couldn t deliver the pizza in New York"). It pays no
+  cash: the
   first party of a day pays 2 home points. Each home keeps its food place, so its party run stays the same.
   The party's food has a **pink** ring, as its sign. A station's ring flashes **green** (the colour of homes)
   while its package would go to a home of yours that needs it (`RING` in `src/game/services.ts`). Where to
@@ -505,8 +505,8 @@ the streets, buildings, water and hills come from the same map squares as
   taller or shorter, broader or slighter than the next. While snow lies, half of them have a woolly hat with a
   bobble on, nearly half a scarf, and every other one a coat in a darker colour. You on foot, the police and the
   callers at a door are made of the same parts. Everyone is grown up: people get knocked over in this game.
-  **Built 13 December 2026, not live yet:** in the live game a person is seven plain boxes, a square of hair on
-  a cross of shirt (the owner, 13 December 2026: "We need another enhancement of the people as well").
+  Since 14 December 2026: until then a person was seven plain boxes, a square of hair on a cross of shirt (the
+  owner, 13 December 2026: "We need another enhancement of the people as well").
 - **The little map can be moved:** press it and drag it to any corner; it stays there on that device. A
   short tap still opens the big map. **The big map names the main streets** (the bigger streets and
   avenues, written along them); the street view and the little map stay without names.

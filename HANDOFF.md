@@ -4,14 +4,18 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## A party's door under the open sky; people with faces, hats and bags (13 December 2026, not live)
+## A party's door under the open sky; people with faces, hats and bags (live since 14 December 2026)
 
 Written by session_01SDAhzH2XYMS8Lkoi4EZVeC ("3DA: debugging and optimising"), after the entry below. The owner
 played the live game on an iPad in New York, sent a picture from beside Times Square (the job's line "Pizza ·
 0:48 · 40 m", the arrow over a roof in the middle of a block) and wrote: "The cars look really good. But i
-couldn t deliver the pizza in New York. We need another enhancement of the people as well". Both are built on
-the branch `claude/brave-cori-175uvw`. **Neither is live: `main` and the live game are at `b7910d8`, and merging
-and deploying need the owner's yes.**
+couldn t deliver the pizza in New York. We need another enhancement of the people as well". Both were built on
+the branch `claude/brave-cori-175uvw`. Shown pictures of the people and asked, the owner answered on 14
+December: "Merge them and put them live". **Both are live since 14 December 2026, about 17:35 UTC:** `main` was
+fast-forwarded from `b7910d8` to `435b36d` and "Deploy the game" run by hand. The first run (49348243803) and
+the first attempt of the second (49348498564) failed at "Find the game's folder on the server": the FTP server
+did not answer within 20 s, as on 11 December, and nothing was uploaded. Two minutes later the second run's
+failed job was run again and went through. Anything further needs a new yes.
 
 **Why the pizza could not be delivered**
 
@@ -109,6 +113,16 @@ and 0.9 to 1.12 times as broad as the usual.
   note is still up after the tap), the second in its part 2 (the arrow in a car: a wait of 30 s runs out). Its
   part 1, walking into someone, passes on both. They are among the old tools known to fail; not looked into.
 - Not tried on a real phone or tablet.
+- **Live, 14 December:** https://mindmacher.com/3da/ serves the script files of the build of `435b36d`
+  (`index-BRVblnm8.js`, `events-C4OXzMbX.js`). There, with the counters answered locally: of the 100 homes
+  within 260 m of Times Square none has its party's door under a roof or in a building, and all can be reached
+  by car; the crowd is made of the 16 parts, and with `?try=snow` three of the four people about had a scarf or
+  a woolly hat on.
+- **The first person of a visit can be dressed for summer while it snows** (the fourth of those four wore a cap,
+  which nobody gets with snow): `Game.winter()` reads what `Game.snow()` works out when the picture is drawn,
+  and whoever is put in the street before the first picture is drawn gets a summer look. Put right on the branch
+  in the commit after this one ("The first person of a visit is dressed for the snow too"); **that commit is not
+  on `main` and not live**, and can go with the next deploy the owner asks for.
 
 ## Handoff from the session "3DA: debugging and optimising" (13 December 2026): the first minute
 

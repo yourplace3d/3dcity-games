@@ -1,6 +1,6 @@
 # The printed corner case: what it must have
 
-A spec, written 14 December 2026. **Nothing of it is modelled or printed.** It is for the page's
+A spec, written 14 December 2026. It is modelled in `corner-case.scad` (see [CASE-README.md](CASE-README.md)); **nothing of it is printed.** It is for the page's
 Table layout as it is used now: the iPhone 16 Pro lying, the iPhone 18 Pro standing behind it, both
 sideways with their tops (the cameras) to the left, 100° between the glasses.
 
@@ -69,6 +69,9 @@ What you see of black, from the seat (35° above the table):
 | Two ordinary cases, edge to edge | about 6.5 mm |
 | Two bare phones, edge to edge | about 3.8 mm |
 | This seam | about 1.4 mm |
+
+> Note after modelling: in the model the lying edge does not hide the standing picture's foot from 35°, and the
+> black is about 1.9 mm, not 1.4. See "What does not match the spec" in [CASE-README.md](CASE-README.md).
 
 Less is not to be had with two iPhones: one border always shows, and this is the smaller one seen
 at the flatter angle.

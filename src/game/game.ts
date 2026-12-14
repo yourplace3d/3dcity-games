@@ -3983,15 +3983,25 @@ export class Game {
   /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
   private snowWhere: [World, number] | null = null;
 
-  /** Whether snow lies here just now: the people in the street then come in coats, woolly hats and scarves (`figures.ts`). */
+  /**
+   * Whether snow lies here just now: the people in the street then come in coats, woolly hats and scarves
+   * (`figures.ts`). Asked of the square itself, not of what `snow` worked out for the last picture: the first
+   * people of a visit are put in the street before a picture is drawn.
+   */
   private winter(): boolean {
-    return !!this.snowWhere && snowing(this.snowWhere[1]);
+    const w = this.world;
+    return !!w && snowing(this.snowLat(w));
+  }
+
+  /** the latitude snow is asked for in this square, worked out once for it */
+  private snowLat(w: World): number {
+    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
+    return this.snowWhere[1];
   }
 
   /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
   private snow(dt: number, w: World, s: Shot): void {
-    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
-    const on = snowing(this.snowWhere[1]);
+    const on = snowing(this.snowLat(w));
     SNOW_COVER.value = on ? SNOW_LYING : 0;
     // the ground's white is painted with the square (`World.load`): painted again when the snow comes or goes while
     // it is played, as the roofs' does (a city guessed, its name out; midnight at the end of 26 December)

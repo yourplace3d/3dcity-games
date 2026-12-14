@@ -21,6 +21,18 @@ branch, pushes to the branch **`claude/corner-case-stl`**, and only inside `tool
 30 mm test slice of the seam), a picture, and what was checked. It sends its files to the owner itself.
 It was told what is not known (the iPhone 18 Pro's measures, the buttons' places) and to say so.
 
+- **Its first model is on that branch** (commit `9c0c0d3`, 18:27 UTC): `corner-case.scad`, the three STL
+  files, `corner-case-views.png`, `corner-case-check.py`, `CASE-README.md`. Not merged into this branch.
+- **It found a mistake in the spec's seam**, and it is right: `seam-figure.py` had the sign of `zg` wrong.
+  The line of sight over the lying phone's edge meets the standing glass *below* the lying glass (0.75 mm
+  at 35°), not above. With the standing picture 0 to 0.5 mm below the lying glass, as the spec said, a
+  strip of the standing border shows and the black is about 1.9 mm, not 1.4.
+- **The correction** (sent to that session at 18:35 UTC): the standing picture's lower edge sits **0.75 mm
+  below the lying glass** (0.6 to 0.9), on the line of sight from 35°; then the black is the lying border
+  alone, about 1.4 mm. It was asked to set `SINK = 0.75`, make the files again, and correct
+  `seam-figure.py`, `seam.svg` and `CASE-SPEC.md`. **Until that branch is merged here, this branch's
+  `CASE-SPEC.md` and `seam.svg` still carry the mistake.**
+
 ### The even split: which screen shows what
 
 The spec is **`docs/corner-screens.md`**: which screen shows what is a setting, since other pairs of

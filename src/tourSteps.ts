@@ -1,3 +1,5 @@
+import type { JobOutcome } from './game/game';
+
 /**
  * How far a new player has come in the first-time tour, from what they have done: the steps are counted
  * (`linkCount.ts`: tour 1 to 4), so that the owner can see where new players leave.
@@ -21,8 +23,8 @@ export interface TourFacts {
   inCar: boolean;
   /** a package on board now */
   job: boolean;
-  /** no delivery made yet in the run being played: a package gone now was lost (its clock ran out), not delivered */
-  first: boolean;
+  /** A missing job by itself can also mean a city or mode change. */
+  outcome?: JobOutcome;
 }
 
 export interface TourMove {
@@ -30,7 +32,7 @@ export interface TourMove {
   step: number;
   /** the steps newly reached on the way there, in order */
   reached: number[];
-  /** the first package was lost before any delivery: back to fetching one */
+  /** the first package expired before any delivery */
   late: boolean;
 }
 
@@ -40,10 +42,9 @@ export function tourMove(step: number, f: TourFacts): TourMove {
   const reached: number[] = [];
   let late = false;
   while (step >= 0 && step < LAST_STEP && done[step]) {
-    // the package ran out of time: back to fetching one
-    if (step === 2 && f.first) {
+    if (step === 2 && f.outcome !== 'delivered') {
       step = 1;
-      late = true;
+      late = f.outcome === 'late';
       break;
     }
     step++;

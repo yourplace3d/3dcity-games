@@ -395,3 +395,27 @@ describe('a slide on a touch screen', () => {
     expect(car.controls).toMatchObject({ handbrake: false, throttle: -1 });
   });
 });
+
+describe('first frames of a winter run', () => {
+  it('uses the current square for clothes before the first render', () => {
+    vi.stubGlobal('location', { search: '?try=snow' });
+    const g = game();
+    g.world = world();
+    expect((g as unknown as { winter(): boolean }).winter()).toBe(true);
+  });
+
+  it('waits for movement with a preloaded tree, then counts ordinary travel', () => {
+    const g = game();
+    const clock = g as unknown as { tickRunClock(dt: number): void };
+    Object.assign(g, { waitOn: {} });
+    clock.tickRunClock(1);
+    Object.assign(g, { waitOn: null, job: { wait: true } });
+    vi.spyOn(g, 'speed').mockReturnValueOnce(1).mockReturnValueOnce(1.1);
+    clock.tickRunClock(1);
+    expect(g.run.seconds).toBe(0);
+    clock.tickRunClock(1);
+    g.job = null;
+    clock.tickRunClock(1);
+    expect(g.run.seconds).toBe(2);
+  });
+});

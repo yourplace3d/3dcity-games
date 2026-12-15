@@ -204,7 +204,7 @@ export function countVisit(query: URLSearchParams): void {
  * - "start" waits for the first package's clock to run: at Christmas that is when the car first moves with the tree,
  *   not the moment of getting in.
  * - "result": the result of a run on the screen ("shown"), then "again" ("New run" pressed on it) or "on" (the other
- *   way out of it: on with the story or the open jobs). Of "shown", the rest left the page at the card.
+ *   way out of it: on with the story or the open jobs). An unobserved exit does not prove abandonment.
  */
 export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite' | 'story' | 'result', detail = ''): void {
   send(kind, detail);
@@ -245,23 +245,35 @@ export function timeSpan(seconds: number): string {
   return seconds < 60 ? 'under1' : seconds < 300 ? '1to5' : seconds < 1200 ? '5to20' : 'over20';
 }
 
-/**
- * The time played in this visit, counted once when the page is first hidden or closed (a later
- * return to the same page is not counted again). `seconds` gives the time spent driving or walking.
- */
-export function countTime(seconds: () => number): void {
-  let touched = false;
+/** Each threshold once per touched page, across app switches and bfcache restores.
+ * Only active game frames advance this clock. No session identifier is needed. */
+export const DURATION = ['touched', '1m', '5m', '20m'] as const;
+export function countTime(
+  touch = person,
+  record: (kind: 'time' | 'duration', detail: string) => void = (kind, detail) => send(kind, detail),
+): (dt: number) => void {
+  let seconds = 0;
+  let next = 0;
+  const thresholds = [0, 60, 300, 1200];
+  const advance = () => {
+    while (next < thresholds.length && seconds >= thresholds[next]) record('duration', DURATION[next++]);
+  };
+  void touch.then(advance);
+  // Keep the historical first-hide series compatible with existing dashboards.
   let sent = false;
-  void person.then(() => (touched = true));
   const leave = (): void => {
-    if (sent || !touched) return;
+    if (sent || !next) return;
     sent = true;
-    send('time', timeSpan(seconds()));
+    record('time', timeSpan(seconds));
   };
   if (typeof addEventListener === 'function') {
     addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leave());
   }
+  return (dt) => {
+    seconds += dt;
+    if (next && next < thresholds.length && seconds >= thresholds[next]) advance();
+  };
 }
 
 // ---------------------------------------------------------------- the way to a first home

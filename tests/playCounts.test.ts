@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // the newest change to count_play: whichever file changes it next is read here in its place
-import sql from '../docs/supabase/play_counts_firstminute.sql?raw';
-import live from '../docs/supabase/play_counts_story.sql?raw';
+import sql from '../docs/supabase/play_counts_outcomes.sql?raw';
+import live from '../docs/supabase/play_counts_firstminute.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME } from '../src/linkCount';
+import { FIRST_HOME, DURATION } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -21,16 +21,16 @@ function kindsSent(): Set<string> {
   const kinds = new Set<string>();
   const first = (text: string, call: RegExp) => [...text.matchAll(call)].flatMap((m) => [...m[1].matchAll(/'([a-z0-9]+)'/g)].map((w) => w[1]));
   for (const text of Object.values(sources)) for (const k of first(text, /\b(?:countPlay|countOnce)\(([^,()]*)/g)) kinds.add(k);
-  for (const k of first(sources['../src/linkCount.ts'] ?? '', /\bsend\(([^,()]*)/g)) kinds.add(k);
+  for (const k of first(sources['../src/linkCount.ts'] ?? '', /\b(?:send|record)\(([^,()]*)/g)) kinds.add(k);
   return kinds;
 }
 
-describe('the database knows every word the game sends (docs/supabase/play_counts_firstminute.sql)', () => {
+describe('the database knows every word the game sends (docs/supabase/play_counts_outcomes.sql)', () => {
   it('lists every kind the code sends', () => {
     const known = listed('if count_play.kind not in');
     const sent = kindsSent();
     // the search itself works: these are sent from linkCount.ts, main.ts, homesUi.ts and storyUi.ts
-    for (const k of ['new', 'back', 'start', 'run', 'home', 'rent', 'chapter', 'tour', 'city', 'time', 'discord', 'firsthome', 'story', 'result']) expect(sent).toContain(k);
+    for (const k of ['new', 'back', 'start', 'run', 'home', 'rent', 'chapter', 'tour', 'city', 'time', 'duration', 'discord', 'firsthome', 'story', 'result']) expect(sent).toContain(k);
     // a new kind in the code needs a change to count_play with it, or the server drops it
     for (const k of sent) expect(known, `count_play drops the kind "${k}"`).toContain(k);
   });
@@ -67,7 +67,7 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     expect(main).toContain("countTour('late')");
     expect(main).toContain("countPlay('tour', what)");
     for (let n = 1; n <= LAST_STEP + 1; n++) expect(words, `count_play drops the tour's step ${n}`).toContain(String(n));
-    expect(words).toContain('late');
+    for (const reason of ['late', 'caught', 'offence', 'dropped', 'dented', 'wrecked']) expect(words).toContain(reason);
     // a skip, with the step it happened at: any but the last, whose button says "Got it"
     expect(main).toContain("countPlay('tour', `skip${step + 1}`)");
     for (let n = 1; n <= LAST_STEP; n++) expect(words).toContain(`skip${n}`);
@@ -78,28 +78,21 @@ describe('the database knows every word the game sends (docs/supabase/play_count
   it('lists every word of the result of a run the game sends, and no other: shown, New run, on with something else', () => {
     const words = listed("if count_play.kind = 'result'");
     const sent = [...(sources['../src/main.ts'] ?? '').matchAll(/countPlay\('result', '([a-z]+)'\)/g)].map((m) => m[1]);
-    expect(words.sort()).toEqual([...new Set(sent)].sort());
-    expect(words.sort()).toEqual(['again', 'on', 'shown']);
+    expect(words.sort()).toEqual([...new Set([...sent, 'interrupted', 'closed'])].sort());
+    expect(words.sort()).toEqual(['again', 'closed', 'finished', 'interrupted', 'on', 'shown']);
+  });
+  it('accepts the active time milestones', () => {
+    expect(listed("if count_play.kind = 'duration'")).toEqual(DURATION);
   });
   it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
     const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
-    // what this file changes: the kind 'result' with its words, and the tour's lines, for the word 'late'
-    const drop = (text: string): string[] => {
-      const out: string[] = [];
-      let tour = false;
-      for (const raw of text.split('\n')) {
-        const l = raw.replace(", 'story', 'result')", ", 'story')");
-        if (l.includes('-- the first-time tour:')) tour = true;
-        const ours = tour || l.includes("count_play.kind = 'result'") || l.includes('-- the result of a run of three') || l.includes('-- (again) or the other way out of it');
-        if (l.includes("count_play.kind = 'tour'")) tour = false;
-        if (!ours) out.push(l);
-      }
-      return out;
-    };
-    expect(drop(fn(sql))).toEqual(drop(fn(live)));
-    // the comparison compares the function: all of it but the tour's three lines
-    expect(drop(fn(live)).length).toBe(fn(live).split('\n').length - 3);
-    expect(sql).toContain("is distinct from '9ac8afe3d42144a1c4e178191e3e52db' then");
+    const previous = fn(sql)
+      .replace(", 'duration')", ")")
+      .replace(/^  if count_play.kind = 'duration'.*\n/m, '')
+      .replace(", 'caught', 'offence', 'dropped', 'dented', 'wrecked')", ")")
+      .replace(", 'finished', 'interrupted', 'closed')", ")");
+    expect(previous).toEqual(fn(live));
+    expect(sql).toContain("is distinct from 'e0665b889ee51b719249749ff4851b0c' then");
   });
 });
 

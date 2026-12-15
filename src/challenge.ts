@@ -21,6 +21,12 @@ export interface Challenge {
 
 const E5 = 1e5;
 
+const milliseconds = (s: number) => Math.round(s * 1000);
+
+export function beats(run: Pick<Challenge, 'score' | 'seconds'>, sent: Challenge): boolean {
+  return run.score > sent.score || (run.score === sent.score && milliseconds(run.seconds) < milliseconds(sent.seconds));
+}
+
 /** Where the game lives on the web. */
 export const WEB_HOME = 'https://mindmacher.com/3da/';
 
@@ -42,7 +48,7 @@ export function packChallenge(c: Challenge): string {
   const pts = legs.flatMap((l) => [l.from, l.to]).flatMap((p) => [Math.round(p.lat * E5) - lat0, Math.round(p.lon * E5) - lon0]);
   // one letter per delivery for its kind of job: p plain, s supply, r rush, c clean; at Christmas what it is
   const kinds = legs.map((l) => (l.gift ? GIFT_LETTER[l.gift] : (l.kind ?? 'plain')[0])).join('');
-  const json = JSON.stringify([2, c.name.slice(0, 16), Math.round(c.score), Math.round(c.seconds), c.place.slice(0, 40), lat0, lon0, ...pts, kinds]);
+  const json = JSON.stringify([2, c.name.slice(0, 16), Math.round(c.score), milliseconds(c.seconds) / 1000, c.place.slice(0, 40), lat0, lon0, ...pts, kinds]);
   let bin = '';
   for (const b of new TextEncoder().encode(json)) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -70,7 +76,7 @@ export function readChallenge(text: string): Challenge | null {
     return {
       name: name.trim().slice(0, 16),
       score: Math.max(0, Math.min(1e7, Math.round(score as number))),
-      seconds: Math.max(0, Math.min(86400, Math.round(seconds as number))),
+      seconds: Math.max(0, Math.min(86400, milliseconds(seconds as number) / 1000)),
       place: place.trim().slice(0, 40),
       course: {
         start: { lat: la / E5, lon: lo / E5 },

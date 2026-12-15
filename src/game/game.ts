@@ -291,6 +291,8 @@ export const MAX_CASH = 1_000_000;
 const OPEN_JOBS_GROW = 50;
 /** a load that came on board in a standing car: its clock starts once the player moves faster than this (m/s) */
 export const CLOCK_GO = 1;
+
+export type JobOutcome = 'delivered' | 'late' | 'caught' | 'offence' | 'dropped' | 'dented' | 'wrecked';
 /** the package the arrow leads to is chosen again this often (s) */
 const AIM_EVERY_S = 0.5;
 /** another package takes the arrow only when its way by road is under this share of the chosen one's, and shorter by this many metres */
@@ -586,6 +588,8 @@ export class Game {
   /** where each rear wheel left its last mark, while sliding */
   private skidFrom: Array<[number, number]> | null = null;
   /** The last delivery of a run is in: what it scored and how long it took (s). */
+  /** The tour needs the actual outcome, even outside a scored run. */
+  onJobEnd: (outcome: JobOutcome) => void = () => undefined;
   onRunEnd: (score: number, seconds: number) => void = () => undefined;
   /** The party run being played, if any. */
   party: PartyRun | null = null;
@@ -2382,6 +2386,13 @@ export class Game {
     return { at, mesh, colour };
   }
 
+  private tickRunClock(dt: number): void {
+    // The preloaded tree waits through the walk to the car and the driving instructions.
+    // Once underway the run clock continues even if the package is lost.
+    if (this.run.over || this.waitOn || (this.job?.wait && this.speed() <= CLOCK_GO)) return;
+    this.run.seconds += dt;
+  }
+
   private jobs(dt: number): void {
     const w = this.world;
     const [px, py] = this.pos();
@@ -3278,12 +3289,13 @@ export class Game {
     this.onSave();
   }
 
-  private endJob(done: boolean, why?: 'late' | 'caught' | 'offence' | 'dropped' | 'dented' | 'wrecked'): void {
+  private endJob(done: boolean, why?: Exclude<JobOutcome, 'delivered'>): void {
     this.routeLine.visible = false;
     // the way to the drop-off goes with it; the next is worked out at once
     this.routePts = null;
     this.routeT = 0;
     if (!this.job) return;
+    this.onJobEnd(done ? 'delivered' : why ?? 'dropped');
     const special = !!this.job.special;
     const care = this.job.care;
     const pay = this.job.pay;
@@ -3754,7 +3766,7 @@ export class Game {
     }
     if (live) {
       this.law(dt);
-      if (!this.run.over) this.run.seconds += dt;
+      this.tickRunClock(dt);
       this.jobs(dt);
       // a line on the road to the drop-off, or to the nearest package
       this.routeT -= dt;
@@ -3983,15 +3995,25 @@ export class Game {
   /** whether snow lies in the square loaded, worked out once for it: [the square, its latitude] */
   private snowWhere: [World, number] | null = null;
 
-  /** Whether snow lies here just now: the people in the street then come in coats, woolly hats and scarves (`figures.ts`). */
+  /**
+   * Whether snow lies here just now: the people in the street then come in coats, woolly hats and scarves
+   * (`figures.ts`). Asked of the square itself, not of what `snow` worked out for the last picture: the first
+   * people of a visit are put in the street before a picture is drawn.
+   */
   private winter(): boolean {
-    return !!this.snowWhere && snowing(this.snowWhere[1]);
+    const w = this.world;
+    return !!w && snowing(this.snowLat(w));
+  }
+
+  /** the latitude snow is asked for in this square, worked out once for it */
+  private snowLat(w: World): number {
+    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
+    return this.snowWhere[1];
   }
 
   /** At Christmas in the north: snow lying on the roofs and the trees, and flakes falling over the picture. */
   private snow(dt: number, w: World, s: Shot): void {
-    if (this.snowWhere?.[0] !== w) this.snowWhere = [w, w.proj.toLngLat(0, 0).lat];
-    const on = snowing(this.snowWhere[1]);
+    const on = snowing(this.snowLat(w));
     SNOW_COVER.value = on ? SNOW_LYING : 0;
     // the ground's white is painted with the square (`World.load`): painted again when the snow comes or goes while
     // it is played, as the roofs' does (a city guessed, its name out; midnight at the end of 26 December)

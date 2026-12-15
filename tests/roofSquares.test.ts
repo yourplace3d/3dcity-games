@@ -351,7 +351,8 @@ describe('loading the roof squares', () => {
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
       url.startsWith('/roofs/index.json')
         ? new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('given up'))))
-        : Promise.resolve(new Response(new Blob([rostockFile() as Uint8Array<ArrayBuffer>]))),
+        // With fake timers, avoid waiting on a real Node Blob stream after the mocked timeout.
+        : Promise.resolve(new Response(rostockFile() as Uint8Array<ArrayBuffer>)),
     );
     for (const old of [false, true]) {
       vi.resetModules();

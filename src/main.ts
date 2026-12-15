@@ -6,8 +6,9 @@
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
 
-import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud } from './game/game';
-import { linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
+import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
+import { ResultDelay } from './resultDelay';
+import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
@@ -26,6 +27,7 @@ import { HomesUi, icon as homeSign } from './homesUi';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
+import { BUILT } from './game/story';
 import { StoryUi } from './storyUi';
 import { DoorbellUi } from './doorbellUi';
 import { ChristmasUi } from './christmasUi';
@@ -137,7 +139,12 @@ function startXmas(o: { home?: LngLat } = {}): boolean {
   return true;
 }
 /** a run of three has just ended and its result is about to show: cards and messages wait for it */
-let resultDue = false;
+const results = new ResultDelay((reason) => {
+  if (!BAKED) countPlay('result', reason);
+});
+addEventListener('pagehide', (e) => {
+  if (!e.persisted) results.cancel('closed');
+});
 /** a friend's party from the link the page was opened with, until it starts */
 let linkParty: SentParty | null = null;
 /** the party of the link, for the line under the place's name, for as long as its place is played */
@@ -495,6 +502,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           countPlay('start');
         });
       }
+      game.onJobEnd = (outcome) => {
+        if (step === 2 || afterSkip === 2) tourOutcome = outcome;
+      };
       game.onRunEnd = (score, seconds) => {
         // up over the town while the result is read
         game!.overview();
@@ -525,7 +535,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
         garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
@@ -550,7 +560,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
         budget: () => homes?.budget() ?? game!.cash,
         spend: (amount) => {
           if (homes) return homes.spend(amount);
@@ -575,7 +585,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden || step >= 0,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden || step >= 0,
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
@@ -597,7 +607,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         toast,
         show: (el, ms) => showEl(el, ms, undefined, false),
         cover,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || resultDue || !$('thin').hidden,
+        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
         // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
         quiet: () => storyQuiet() || step >= 0,
         runOver,
@@ -1206,6 +1216,7 @@ const TOUR: Array<{ keys: string; touch: string }> = [
 ];
 /** which step of the tour is showing; -1: none */
 let step = -1;
+let tourOutcome: JobOutcome | undefined;
 /** seconds since the last step was reached */
 let lastFor = 0;
 /**
@@ -1233,7 +1244,10 @@ function countTour(what: string): void {
  * are counted (before, only the one whose card showed was: from 8 December 2026 nobody "got into a car").
  */
 function tourOn(from: number, h: Hud): number {
-  const m = tourMove(from, { inCar: h.carHp !== null, job: h.job !== null, first: h.run?.n === 1 });
+  const outcome = tourOutcome;
+  tourOutcome = undefined;
+  const m = tourMove(from, { inCar: h.carHp !== null, job: h.job !== null, outcome });
+  if (outcome && outcome !== 'delivered' && outcome !== 'late') countTour(outcome);
   for (const n of m.reached) countTour(String(n + 1));
   if (m.late) countTour('late');
   return m.step;
@@ -1409,11 +1423,6 @@ function drawBoard(): void {
   }
 }
 
-/** A run beats the one sent: a higher score, or the same in less time. */
-function beats(run: Score, sent: Challenge): boolean {
-  return run.score > sent.score || (run.score === sent.score && run.seconds < sent.seconds);
-}
-
 /** The first time this run sent has been beaten here: kept, so playing the same link again pays no more skill. */
 function firstWin(code: string): boolean {
   const KEY = '3da-beaten';
@@ -1444,9 +1453,11 @@ function showBoard(run: Score | null): void {
   $('result-run').hidden = !run;
   if (run) {
     $('result-score').textContent = fmtMoney(run.score);
-    $('result-line').textContent = T.runLine(run.jobs ?? RUN_JOBS, fmtTime(run.seconds), run.place);
+    // If scores tie, show the fractions that decide the winner.
+    const clock = rival && run.score === rival.score ? finishTime : fmtTime;
+    $('result-line').textContent = T.runLine(run.jobs ?? RUN_JOBS, clock(run.seconds), run.place);
     $('result-rival').hidden = !rival;
-    if (rival) $('result-rival').textContent = T.runRival(them, fmtMoney(rival.score), fmtTime(rival.seconds));
+    if (rival) $('result-rival').textContent = T.runRival(them, fmtMoney(rival.score), clock(rival.seconds));
     const can = !!freshCourse && freshCourse.legs.length === (run.jobs ?? RUN_JOBS) && !BAKED;
     $('challenge').hidden = !can;
     $('btn-challenge').textContent = rival ? T.runSendBack(rival.name) : T.challenge;
@@ -1457,7 +1468,7 @@ function showBoard(run: Score | null): void {
   }
   $('btn-newrun').hidden = !game?.world;
   // after a run, the story goes on where it is open: the way out of the result says so (not on a friend's run)
-  const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= 8;
+  const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= BUILT;
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
   drawBoard();
@@ -1495,7 +1506,7 @@ function closeBoard(): void {
 function runEnded(score: number, seconds: number): void {
   const ended = game?.run;
   // the run's result comes first: no card or message of the homes or the story before it is shown
-  resultDue = true;
+  if (!BAKED) countPlay('result', 'finished');
   const run: Score = { name: '', score, seconds, place: placeName, at: Date.now(), jobs: game?.run.of ?? RUN_JOBS };
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
@@ -1507,21 +1518,15 @@ function runEnded(score: number, seconds: number): void {
   if (rival && beats(run, rival) && firstWin(packChallenge(rival))) game?.skillBonus('rival');
   // Save the completed run now, but let the final delivery's message be read. A new
   // run or a city/menu change during that delay must not receive the old result.
-  const showResult = (): void => {
-    if (!playing || busy || game?.run !== ended) {
-      resultDue = false;
-      return;
-    }
-    if (paused || mapOpen || guessing || welcoming) {
-      setTimeout(showResult, 100);
-      return;
-    }
-    resultDue = false;
-    freshCourse = course;
-    showBoard(run);
-    homes?.offer($('result-home'));
-  };
-  setTimeout(showResult, 1400);
+  results.schedule(
+    () => playing && !busy && game?.run === ended,
+    () => paused || mapOpen || guessing || welcoming || document.hidden,
+    () => {
+      freshCourse = course;
+      showBoard(run);
+      homes?.offer($('result-home'));
+    },
+  );
 }
 
 $<HTMLFormElement>('result-form').addEventListener('submit', (e) => {
@@ -1599,6 +1604,10 @@ $('btn-scores').addEventListener('click', () => showBoard(null));
 
 const fmtMoney = money;
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+function finishTime(seconds: number): string {
+  const ms = Math.round(seconds * 1000);
+  return fmtTime(Math.floor(ms / 1000)) + '.' + String(ms % 1000).padStart(3, '0');
+}
 const fmtM = metres;
 const last: Record<string, string> = {};
 function put(id: string, html: string): void {
@@ -1994,7 +2003,7 @@ function touchButtons(h: Hud): void {
 
 let before = 0;
 /** time spent playing in this visit (driving or walking, not paused, not on a card), for the counter */
-let playedS = 0;
+const addPlayTime = BAKED ? null : countTime();
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? (now - before) / 1000 : 0;
@@ -2004,7 +2013,7 @@ function frame(now: number): void {
     sound.song(false);
   }
   if (paused || guessing || welcoming) return;
-  if (game?.world && playing && !mapOpen) playedS += Math.min(dt, 1);
+  if (game?.world && playing && !mapOpen && !game.held && !document.hidden) addPlayTime?.(Math.min(dt, 1));
   if (!game?.world || !playing) {
     // behind the result of a run the camera goes on rising
     if (game?.world && fresh && !$('result').hidden) {
@@ -2049,7 +2058,7 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   // the lines that wait their turn: the next one, once nothing else is being said
-  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden, resultDue || !$('result').hidden);
+  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden, results.pending || !$('result').hidden);
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2612,7 +2621,6 @@ const code = BAKED ? null : new URLSearchParams(location.search).get('c');
 const sentRun = code ? readChallenge(code) : null;
 if (!BAKED) cameByVideo(new URLSearchParams(location.search));
 if (!BAKED) countVisit(new URLSearchParams(location.search));
-if (!BAKED) countTime(() => playedS);
 if (sentRun) countOpened(sentRun.course.start);
 // a friend's party: not counted, as the owner asked (23 November): "we do not reward or count the actual played links yet"
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');

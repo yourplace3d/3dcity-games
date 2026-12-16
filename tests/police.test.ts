@@ -168,4 +168,37 @@ describe('caught by the police', () => {
     expect(flashed).toEqual(['Caught!  −$250']);
     expect(said).toContain('You are on foot a few streets away. Take the car beside you.');
   });
+
+  it('keeps the replacement visible through Get in, then restores nearby offers after driving away', async () => {
+    const { g } = await caught(true);
+    expect(g.atRecovery).toBe(true);
+    expect(g.shot()).toMatchObject({ x: g.me.x, y: g.me.y });
+    expect(g.hud().hint).not.toBe(T.hintGetIn);
+    run(g, 2);
+    expect(g.hud().hint).toBe(T.hintGetIn);
+    const ring = (g as unknown as { startMesh: Group }).startMesh;
+    expect(ring.visible).toBe(true);
+    const closer = inside(g).addCar('police', g.me.x, g.me.y, 0);
+    closer.driver = 'cop';
+    g.action();
+    expect(g.car?.kind).toBe('sedan');
+    expect(g.hud().heat).toBe(0);
+    g.remove(closer);
+    run(g, 1);
+    expect(ring.visible).toBe(false);
+    expect(g.atRecovery).toBe(true);
+    run(g, 3, { ...idle, throttle: 1 });
+    expect(g.atRecovery).toBe(false);
+  });
+
+  it('also clears the stop on foot and does not reactivate it when walking back', async () => {
+    const { g } = await caught(false);
+    run(g, 2);
+    const start = g.pos();
+    run(g, 3, { ...idle, moveX: 1 });
+    expect(g.atRecovery).toBe(false);
+    [g.me.x, g.me.y] = start;
+    run(g, .3);
+    expect(g.atRecovery).toBe(false);
+  });
 });

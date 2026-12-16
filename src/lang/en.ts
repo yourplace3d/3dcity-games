@@ -81,6 +81,7 @@ export const en = {
   soundOff: 'Sound is off: turn it on',
   estateLabel: 'Real estate and trophies',
   radioLabel: 'Radio',
+  radioLooking: 'Finding stations…',
   radioNextLabel: 'Next station',
   radioNext: 'Tune',
   radioVolume: 'Radio volume',

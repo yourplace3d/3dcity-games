@@ -580,7 +580,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 - **[3DA Radio](docs/3da-radio.md)** plays original browser-generated music and in-game bulletins.
   Tap FM in a car, then tune between five stations. Local FM follows the map. The tuner is silent
   on a fresh page and remembers track numbers, station, volume and local voice preference on this device.
-  The old stream trial has been removed. The test listening room at `radio.html` lets you audition
+  Live streams are limited to an opt-in comparison on PR 118. The test listening room at `radio.html` lets you audition
   cities and save a WAV. Run `VITE_PREVIEW=radio npm run build` then `npm run preview` to try it.
 - **Hills show and are felt.** The light treats every slope as about three times steeper than it is, so the
   side of a hill away from the sun is clearly darker. Streets that climb more than 1 in 10 carry arrowheads

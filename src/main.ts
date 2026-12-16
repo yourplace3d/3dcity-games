@@ -41,6 +41,7 @@ import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
+import { wireStationTrial } from './radio/stationTrial';
 import { keepClear, type Box } from './clearOf';
 import { OneByOne } from './oneByOne';
 import { LAST_STEP, tourMove } from './tourSteps';
@@ -472,6 +473,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       if (import.meta.env.VITE_TESTING === 'rich' || (import.meta.env.VITE_TESTING && new URLSearchParams(location.search).get('try')?.split(',').includes('rich'))) game.cash = MAX_CASH;
       game.delivered = saved.delivered;
       game.onToast = toast;
+      game.onRecovery = (text) => {
+        const prompt = $('recovery');
+        prompt.textContent = text;
+        prompt.hidden = false;
+      };
       game.onFlash = (t) => flash(t);
       game.onRide = (t) => flash(t, true);
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
@@ -1368,6 +1374,13 @@ function tour(h: Hud, dt: number): void {
   if (step !== before) guidance.reset(before === 1 && step === 2);
   if (step === 2 && before !== 2 && recovering && local) journey.mark('retry');
   const last = step === LAST_STEP;
+  // The replacement car comes first, even during the handoff to the second job.
+  if (game?.atRecovery && !game.car) {
+    firstStep(false);
+    hideDrive();
+    $('coach').hidden = true;
+    return;
+  }
   // a place with hardly a street to drive on has no deliveries: say so and stop
   noTarget = step === 1 && !h.target && !h.job ? noTarget + dt : 0;
   if (noTarget > 12) {
@@ -1740,6 +1753,8 @@ let heatTold = ((): boolean => {
 })();
 
 function paint(h: Hud): void {
+  const prompt = $('recovery');
+  if (!prompt.hidden && (!game?.atRecovery || game.car)) prompt.hidden = true;
   put('cash', fmtMoney(h.cash));
   const heat = $('heat').children;
   for (let i = 0; i < heat.length; i++) heat[i].classList.toggle('on', i < h.heat);
@@ -1818,8 +1833,8 @@ function paint(h: Hud): void {
   const clear = hudBoxes();
   let pointer: Box | undefined;
   const arrow = $('arrow');
-  arrow.hidden = !h.target;
-  if (h.target) {
+  arrow.hidden = !h.target || (!!game?.atRecovery && !game.car);
+  if (h.target && !arrow.hidden) {
     const w = innerWidth;
     const hh = innerHeight;
     const { ndcX, ndcY } = h.target;
@@ -2186,7 +2201,8 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   // the lines that wait their turn: the next one, once nothing else is being said
-  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden, results.pending || !$('result').hidden);
+  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
+    results.pending || !$('result').hidden || (game.atRecovery && !game.car));
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2784,7 +2800,10 @@ else if (linked) {
   void search(linked);
 }
 
-const radio = wireRadio({
+// The live build drops the stream tuner entirely, including the directory endpoints.
+const gameTuner = import.meta.env.VITE_PREVIEW === 'pr-118' && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')
+  ? wireStationTrial : wireRadio;
+const radio = gameTuner({
   power: $<HTMLButtonElement>('btn-radio'),
   bar: $('radio-bar'),
   output: () => sound.radioBus,

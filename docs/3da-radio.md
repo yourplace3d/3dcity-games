@@ -40,6 +40,14 @@ Run `VITE_PREVIEW=radio npm run build` and `npm run preview`. Open `/radio.html`
 
 The playable version uses musical rules, authored text and optional device speech. For a richer catalogue, have an editor commission or generate original stems, station IDs and presenter lines offline. Store rights records, tool and version, permitted territories, voice consent, source project and review status with each master. Review similarity, pronunciation and factual claims before releasing a versioned audio file and regional manifest. Keep provider keys server-side. Cache approved assets with a size cap and retain the procedural fallback. External news would need a separate licensed, attributed feed with freshness and moderation rules. No plan here to rebroadcast real stations or imitate named artists.
 
+## Direct station test
+
+Only the PR 118 build offers an opt-in comparison with the former tuner. The ordinary preview still uses 3DA Radio. In a car on the special test link, tap **FM** to request nearby stations from Radio Browser, **Tune** to change stations and **FM** again to stop. Use the device volume. The selection lasts for this page only.
+
+The directory receives the rounded game map centre. The browser connects to each broadcaster directly over HTTPS. Both services can see the listener's IP address. Station availability, local rights and device support vary. No audio is stored or relayed. This preview is accessible to anyone with the link. Keep streaming out of production pending rights review.
+
+Try a police stop with FM on. Expect silence on foot and a return to the station on re-entry. A failed station advances to the next, with a switch-off notice after up to three consecutive failures. City guessing hides the tuner. Check that the normal production bundle excludes the directory endpoints.
+
 ## Testing automatic switch-off on a tablet
 
 In a preview, add `?radioTest=stall` to the game or listening room address. Tap **FM** in a car or in the listening room. The first request deliberately waits for six seconds without producing audio. FM should switch off with one notice. Tap **FM** again to hear the station. No setting is saved for this simulation. Reloading the special link repeats the test. The normal preview has no simulated delay.

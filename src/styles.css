@@ -351,6 +351,10 @@ html body.touch #minimap[data-corner='br'] { right: calc(150px + env(safe-area-i
 body.touch #btn-radio { font-size: 15px; padding: 13px 13px; right: calc(196px + env(safe-area-inset-right)); }
 #hud #radio-bar { pointer-events: auto; position: absolute; top: calc(118px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); width: min(282px, calc(100vw - 24px)); background: rgba(15, 19, 26, .93); padding: 9px; }
 body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
+/* Leave the car and the first stretch of road visible next to the tuner in a split iPad window. */
+@media (min-width: 500px) {
+  #hud #radio-bar { max-width: calc(50vw - 76px - env(safe-area-inset-right)); }
+}
 @media (max-width: 560px), (max-height: 500px) {
   #hud #radio-bar { font-size: 12px; width: 238px; padding: 6px; }
   #hud #radio-bar button { height: 34px; min-width: 36px; }
@@ -792,6 +796,17 @@ body.touch .keys [data-t='touchTitle'], body.touch .keys [data-t='touchText'] { 
 #touch #btn-action[data-mode='in'] .knob { fill: currentColor; }
 #touch #btn-action:active { background: #325077; color: white; }
 #touch #btn-action.pulse { animation: none; box-shadow: 0 0 0 5px #ffd40044, 0 4px 14px #0005; }
+#hud #recovery {
+  left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom));
+  width: min(390px, calc(100vw - 150px)); font: 600 14px/1.35 system-ui, sans-serif;
+  background: #111d2df5; border-left: 4px solid var(--yellow); pointer-events: none;
+}
+body.touch #hud #recovery {
+  left: calc(12px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom)); transform: none;
+}
+body.touch:has(#minimap[data-corner='bl']) #hud #recovery {
+  bottom: calc(194px + env(safe-area-inset-bottom));
+}
 @media (min-width: 900px) and (min-height: 600px) {
   body.touch #minimap { width: 168px; height: 168px; }
   #hud #job, #hud .toast { max-width: calc(100vw - 460px); }

@@ -493,6 +493,8 @@ export class Game {
   private readonly pace = { t: 0, n: 0, hold: 0, calm: 0, wait: 9, sinceRaise: 1e9, before: 0, useless: 0 };
   /** a line over the game; `ms`: how long it stays, for one that takes longer to read */
   onToast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void = () => undefined;
+  /** Show the way back into a car until the player acts. */
+  onRecovery: (text: string) => void = (text) => this.onToast(text, 'info', 6000);
   onFlash: (text: string) => void = () => undefined;
   onRide: (text: string) => void = () => undefined;
   onSquare: (state: 'loading' | 'ready') => void = () => undefined;
@@ -526,6 +528,11 @@ export class Game {
   private waiting: { at: LngLat; group: Group; ring: Group; people: Group[]; colour: string } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
+  /** After a fine, keep the replacement car in sight until the player leaves this spot. */
+  private recovery: { car: Car; x: number; y: number } | null = null;
+  get atRecovery(): boolean {
+    return !!this.recovery;
+  }
   private readonly startMesh = markerMesh('#ffd400');
   markStart = false;
   /** A stationary recipient outside the traffic simulation, only during the local tour. */
@@ -978,6 +985,7 @@ export class Game {
 
   private clear(): void {
     this.startCar = null;
+    this.recovery = null;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -1026,6 +1034,7 @@ export class Game {
     this.sweep();
     for (let i = this.people.length - 1; i >= 0; i--) if (!near(this.people[i])) this.dropPerson(i);
     for (const o of [this.me, this.cam, ...this.cars, ...this.people]) move(o);
+    if (this.recovery) move(this.recovery);
     const moveShore = ([x, y]: [number, number]): [number, number] => {
       const ll = old.proj.toLngLat(x, y);
       return next.proj.toLocal(ll.lon, ll.lat);
@@ -1914,7 +1923,10 @@ export class Game {
       // trams and trains stay on their rails: you can't take one
       if (c.gone || railsOf(c.kind) || c.under) continue;
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
-      if (d < 2.2 && d < bd && c.speed < 9) {
+      if (d < 2.2 && c.speed < 9) {
+        // Prefer the ringed car to passing traffic, even if a driver pulls up closer.
+        if (c === this.recovery?.car && c.driver === 'none' && c.hp > 0) return c;
+        if (d >= bd) continue;
         bd = d;
         best = c;
       }
@@ -2295,14 +2307,22 @@ export class Game {
     }
     // start again as the game began: on foot, with a parked car to take right beside you
     const p = this.toRoad(120, 320);
+    this.recovery = null;
     if (p) {
       const spot = this.parkedBeside(p);
-      this.addCar('sedan', spot.car[0], spot.car[1], spot.th).driver = 'none';
+      const car = this.addCar('sedan', spot.car[0], spot.car[1], spot.th);
+      car.driver = 'none';
       [this.me.x, this.me.y] = spot.me;
+      this.recovery = { car, x: car.x, y: car.y };
+      // Re-centre during the fine instead of flying through the intervening buildings.
+      this.reveal = null;
+      this.cam.x = this.me.x;
+      this.cam.y = this.me.y;
     }
     // what else it cost, and where one is now: the word in the middle says the fine alone, and a load silently
     // gone and a strange street were left for the player to work out
-    this.onToast(T.afterFine(load, !!p), 'info', 6000);
+    if (p) this.onRecovery(T.afterFine(load, true));
+    else this.onToast(T.afterFine(load, false), 'info', 6000);
     this.onSave();
   }
 
@@ -3577,9 +3597,8 @@ export class Game {
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
     const v = this.visit;
-    // the car to get into, for someone who has never played: a ring that fits round it
-    const sc = this.startCar;
-    this.startMesh.visible = this.markStart && !!sc && !sc.gone && !this.car && this.cars.includes(sc);
+    const sc = this.recovery?.car ?? (this.markStart ? this.startCar : null);
+    this.startMesh.visible = !!sc && !sc.gone && !this.car && this.cars.includes(sc);
     if (sc && this.startMesh.visible) {
       this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
       this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
@@ -3675,6 +3694,12 @@ export class Game {
     if (this.held) {
       if (this.render) this.renderer.render(this.scene, this.camera);
       return;
+    }
+    // Getting in only moves the player a couple of metres. Wait for them to walk or drive away.
+    const recovery = this.recovery;
+    if (recovery) {
+      const [x, y] = this.pos();
+      if (recovery.car.gone || recovery.car.hp <= 0 || Math.hypot(x - recovery.x, y - recovery.y) > 6) this.recovery = null;
     }
     for (const tick of this.ticks) tick(dt);
     const w = this.world;
@@ -3836,7 +3861,7 @@ export class Game {
     }
     this.me.mesh.visible = !this.car && this.insideS <= 0;
     const mine = this.mine;
-    this.mineRing.visible = !this.car && !!mine && !mine.gone && mine.hp > 0;
+    this.mineRing.visible = !this.car && !this.recovery && !!mine && !mine.gone && mine.hp > 0;
     if (mine && this.mineRing.visible) this.mineRing.position.set(mine.x, w.groundY(mine.x, mine.y) + 0.6, -mine.y);
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
@@ -4011,6 +4036,7 @@ export class Game {
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
     let h = (this.car ? 60 + speed * 2.7 : 40) * portrait;
     h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
+    if (this.recovery && this.frozen > 0) this.cam.h = Math.max(this.cam.h, h);
     if (this.rising) {
       // a run has ended: up and away, to see where it led
       this.cam.h += (ARRIVE_M * portrait - this.cam.h) * (1 - Math.exp(-0.8 * dt));
@@ -4308,6 +4334,7 @@ export class Game {
         break;
       }
     }
+    if (this.recovery && this.frozen > 0) hint = '';
     return {
       cash: this.cash,
       heat: Math.ceil(this.heat),

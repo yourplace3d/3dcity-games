@@ -119,6 +119,7 @@ export const pt: Texts = {
   soundOff: 'Som desligado: ligar',
   estateLabel: 'Imóveis e troféus',
   radioLabel: 'Rádio',
+  radioLooking: 'Buscando estações…',
   radioNextLabel: 'Próxima rádio',
   radioNext: 'Trocar',
   radioVolume: 'Volume do rádio',

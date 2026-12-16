@@ -108,6 +108,7 @@ export const de: Texts = {
   soundOff: 'Ton ist aus: einschalten',
   estateLabel: 'Immobilien und Trophäen',
   radioLabel: 'Radio',
+  radioLooking: 'Sendersuche…',
   radioNextLabel: 'Nächster Sender',
   radioNext: 'Sender',
   radioVolume: 'Radiolautstärke',

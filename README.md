@@ -6,6 +6,19 @@ the streets, buildings, water and hills come from the same map squares as
 
 **[Play 3DA →](https://yourplace3d.github.io/3dcity-games/)** · start in a city straight away: [Berlin](https://yourplace3d.github.io/3dcity-games/#Berlin) · [Hamburg](https://yourplace3d.github.io/3dcity-games/#Hamburg) · [New York](https://yourplace3d.github.io/3dcity-games/#New_York) · [Tokyo](https://yourplace3d.github.io/3dcity-games/#Tokyo)
 
+## Design references
+
+Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). When a rule changes, update its reference and link the evidence in the log. [HANDOFF.md](HANDOFF.md) preserves earlier engineering decisions.
+
+| Question | Where to look |
+| --- | --- |
+| What does the player do? | [Game rules](#how-it-plays), [first delivery](src/game/firstDelivery.ts), [first three chapters](docs/arrival.md) |
+| What should it look and sound like? | [Brand](#brand), [HUD colours and type](src/styles.css), [browser audio](src/sound.ts), [radio](docs/3da-radio.md) |
+| How do people speak? | Short, practical lines such as “Meet me in the yellow ring.” Keep the next action clear in [English](src/lang/en.ts), [German](src/lang/de.ts) and [Portuguese](src/lang/pt.ts). |
+| What stays true across cities? | [Story rules](src/game/story.ts), [regional names](src/game/names.ts) and [continuity tests](tests/arrival.test.ts). The [original brainstorm](docs/brainstorm-story.md) records ideas. |
+| Where do assets come from? | [Credits](#credits), [brand files](brand/), [roof data](docs/roof-squares.md), [generated cars](src/game/carBody.ts), [trees](src/game/trees.ts) and [music](src/radio/music.ts) |
+| How does the city adapt to the device? | [Graphics trial, controls, measurements and iPad test](docs/graphics.md) |
+
 ## How it plays
 
 - **Two ways to play, chosen on the start screen** and remembered. *Compare with friends*: a run of three
@@ -88,17 +101,18 @@ the streets, buildings, water and hills come from the same map squares as
   attention (the doorbell, below), the story and the homes announce nothing new. While a home here waits for a
   station's package (its green rings have the arrow) that is not the open chapter's own step, the story says
   nothing new and the open jobs' note after a run is not shown: the chapter's line comes once the package is in.
-- **A story in ten chapters** (chapters 9, A stolen car, and 10, Your own garage, added 3 December 2026: the pump's scene and the garage, as chapters; and since then each chapter opens as soon as the one before is done, on any day, so the story plays through in one sitting. Only rent, the daily home point and the scenes that come round again stay tied to days. Below, where it says "one new chapter on each new day", that is no longer so.) Before that, **a story in eight chapters** (`src/game/story.ts`, `src/storyUi.ts`; the brainstorm is `docs/brainstorm-story.md`). It puts what the game
-  has in order: Arrival, Making rent, A roof over your head (the worn-down flat), Safe money (the bank), The
-  regulars (a job at each kind of station), Housewarming (a party), The whole building, and Landlord (the
-  tenants' dispute). The first visit plays straight through to the first flat; after that,
-  one new chapter on each new day you play, and a missed day loses nothing. What a chapter asks may be done
-  before it opens, except chapter 5: its people say hello on its day, and it asks for one job for each of
-  those who had not written before. A player who is further on starts at the chapter they are on. The game speaks plainly;
-  whoever gives a task writes a message, each on a paper of their own: the pump's attendant on a till
+- **A story in ten chapters.** Since 3 December 2026 each chapter can open as soon as the previous one is
+  complete. Rent, the daily home point and recurring scenes still follow the calendar. The [opening](docs/arrival.md)
+  takes the player through Arrival, Making rent and A roof over your head (the first flat). Next come Safe money
+  (the bank), The regulars (a job at each kind of station), Housewarming (a party), The whole building,
+  Landlord (the tenants' dispute), A stolen car and Your own garage. The [chapter rules](src/game/story.ts)
+  track progress and [the Story tab](src/storyUi.ts) shows the next task. When chapter 5 opens, earlier
+  station jobs count for contacts who have already written. The player still needs a job for each of the others.
+  The opening contacts keep names from the starting region, even after a language change. Later, each
+  person writes on their own kind of paper. The pump's attendant writes on a till
   receipt, the fire station's on a pager, the police officer in a notebook, the neighbour on a card, the
-  friends in text messages, the tenants on a green note stuck to the door. Nobody calls. Their first names come from the region of the first home
-  (`src/game/names.ts`: 34 lists of 20, by rough boxes as for the windows) and are kept. From chapter 4 on
+  friends in text messages, the tenants on a green note stuck to the door. Nobody calls. These later contacts
+  keep names from the region of the first home ([regional lists](src/game/names.ts)). From chapter 4 on
   the story happens in the home town; elsewhere the menu's **Story** tab says where it waits and goes there.
   What happens at a home (a party, the first building, the tenants, a package for it) waits at that home: in
   another part of the home town the tab says "Go to your flat on Lindenstraße" instead of showing a way.
@@ -418,6 +432,10 @@ the streets, buildings, water and hills come from the same map squares as
   the view rises again behind the result, and comes back down when you drive on.
 - **The place is announced** across the screen as the game starts there; for a link with nothing but
   coordinates the game asks the place search which town it is (the point rounded to about 100 m).
+- **City detail trial.** From high above the city, small trees switch to lit cards. At street height the
+  renderer skips groups of buildings outside the view and adds roof slopes to nearby houses. The Arc de
+  Triomphe and Brandenburg Gate have their own stonework and no automatic housing windows. Try both
+  views in `trees.html` in a preview build. [Measurements and controls](docs/graphics.md).
 - **Roofs in the colours of the place.** Where OpenStreetMap records a building's colour or material it gets
   that colour, toned down. A building with nothing recorded takes the colour of one of its nearest recorded
   neighbours (at least 6 within 400 m; common colours spread, odd ones barely; recorded greens and blues are
@@ -732,7 +750,7 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
 - `src/game/cars.ts`: the car: how it moves and collides, its measures (`SPECS`, `LOOK_SPECS`) and paint.
   `src/game/carBody.ts`: how it looks: each car a side outline pushed out to its width, with glass, lamps and
   round wheels, one mesh a car. `src/game/carRegions.ts`: which cars drive where (the regional table).
-- `src/game/trees.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
+- `src/game/trees.ts` and `src/game/treeImpostor.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
   measured and the parked plan for trees from satellite data: `docs/trees.md`.
 - `src/game/game.ts`: you, traffic, people, police, jobs, camera.
 - `src/game/homes.ts`: which buildings are for sale and their prices, what the player owns, and the rent.

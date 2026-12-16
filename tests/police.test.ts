@@ -202,3 +202,58 @@ describe('caught by the police', () => {
     expect(g.atRecovery).toBe(false);
   });
 });
+
+describe('the chase dashboard', () => {
+  it('uses the police sight check and keeps time already earned on a second sighting', async () => {
+    const { g } = await driving(0, -1.5, 0);
+    const cop = inside(g).addCar('police', -40, -1.5, 0);
+    cop.driver = 'cop';
+    const notice = vi.fn();
+    const bonus = vi.fn();
+    g.onPolice = notice;
+    g.onSkill = bonus;
+    Object.assign(g, { copT: 1e6 }); // the test controls the only patrol
+    g.heat = 2;
+    const law = (dt: number) => (g as unknown as { law(dt: number): void }).law(dt);
+    law(.05);
+    expect(g.hud().pursuit).toMatchObject({ phase: 'seen', level: 2, seconds: 0 });
+    cop.x = -80; // out of sight, still near enough to stay on the map
+    law(13.5);
+    expect(g.hud().pursuit).toMatchObject({ phase: 'hidden', level: 1 });
+    expect(g.hud().pursuit?.seconds).toBeCloseTo(12.5);
+    const remaining = g.heat;
+    cop.x = -40;
+    law(.5);
+    expect(g.heat).toBe(remaining);
+    expect(g.hud().pursuit?.phase).toBe('seen');
+    cop.x = -80;
+    law(12);
+    expect(g.hud().pursuit?.seconds).toBeCloseTo(.5);
+    law(.51);
+    expect(g.hud().pursuit).toBeNull();
+    expect(notice).toHaveBeenCalledWith('lostThem');
+    expect(bonus.mock.calls[0][0]).toMatchObject({ what: 'escape', points: 60 });
+  });
+
+  it('shows the remaining stop time only while catching, then clears on the fine', async () => {
+    const { g, car } = await driving(0, -1.5, 0);
+    const cop = inside(g).addCar('police', -7, -1.5, 0);
+    cop.driver = 'cop';
+    g.heat = 1;
+    g.cash = 1000;
+    const law = (dt: number) => (g as unknown as { law(dt: number): void }).law(dt);
+    law(.9);
+    expect(g.hud().pursuit?.phase).toBe('stopping');
+    expect(g.hud().pursuit?.seconds).toBeCloseTo(.4);
+    car.vx = 5;
+    law(.5);
+    expect(g.hud().pursuit?.phase).toBe('seen');
+    car.vx = 0;
+    law(.1);
+    expect(g.hud().pursuit?.seconds).toBeCloseTo(.8);
+    law(.81);
+    expect(g.hud().pursuit).toBeNull();
+    expect(g.atRecovery).toBe(true);
+    expect(g.cash).toBe(750);
+  });
+});

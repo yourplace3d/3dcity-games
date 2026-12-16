@@ -35,9 +35,6 @@ body[data-screen='start'] #hud, body[data-screen='start'] #touch { display: none
 #saved[hidden] { display: none; }
 .stats { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); display: grid; gap: 6px; min-width: 132px; }
 #cash { font-size: 22px; color: var(--green); letter-spacing: 0.01em; }
-#heat { display: flex; gap: 5px; }
-#heat i { width: 16px; height: 16px; border-radius: 4px 4px 8px 8px; background: rgba(255, 255, 255, 0.14); }
-#heat i.on { background: var(--red); box-shadow: 0 0 8px rgba(255, 90, 77, 0.8); }
 .bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 100%; background: var(--green); border-radius: 4px; transition: width 0.15s; }
 .bar.car i { background: #8fb7ff; }
@@ -146,7 +143,6 @@ button { font: inherit; cursor: pointer; }
 body.touch .panel { font-size: 17px; }
 body.touch #cash { font-size: 28px; }
 body.touch .stats { min-width: 170px; gap: 8px; }
-body.touch #heat i { width: 22px; height: 22px; }
 body.touch .bar { height: 10px; }
 body.touch .speed { font-size: 22px; top: calc(70px + env(safe-area-inset-top)); }
 body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
@@ -214,7 +210,6 @@ body.touch #minimap { left: calc(12px + env(safe-area-inset-left)); bottom: auto
   body.touch .panel { font-size: 14px; }
   body.touch #cash { font-size: 20px; }
   body.touch .stats { min-width: 120px; gap: 5px; padding: 6px 10px; }
-  body.touch #heat i { width: 14px; height: 14px; }
   body.touch .bar { height: 6px; }
   body.touch .speed { font-size: 16px; top: calc(58px + env(safe-area-inset-top)); }
   body.touch #btn-menu { font-size: 18px; padding: 9px 12px; }
@@ -577,7 +572,7 @@ body.touch .msg .bell-go { font-size: 16px; padding: 10px 14px 10px 11px; }
 
 /* a narrow phone (360 px): the four buttons at the top a little smaller and closer, so FM stays clear of the
    cash. Last in the sheet, after each button's own rules */
-@media (max-width: 400px) {
+@media (max-width: 440px) {
   body.touch #btn-sound { font-size: 18px; padding: 10px 11px; right: calc(62px + env(safe-area-inset-right)); }
   body.touch #btn-estate { width: 44px; height: 42px; right: calc(110px + env(safe-area-inset-right)); }
   body.touch #btn-estate svg { width: 32px; height: 32px; }
@@ -775,8 +770,6 @@ body.touch .keys [data-t='touchTitle'], body.touch .keys [data-t='touchText'] { 
 #hud .panel { box-shadow: 0 3px 12px #08152526; }
 #hud .stats { border-radius: 16px; gap: 5px; padding: 10px 12px; }
 #hud #cash { font-size: 23px; font-weight: 800; letter-spacing: -.03em; color: #76efb0; }
-#hud #heat i { width: 18px; height: 6px; border-radius: 3px; }
-#hud #heat:not(:has(.on)) { display: none; }
 #hud .bar { height: 6px; }
 #hud #skill-lv { font-size: 12px; color: #f7d893; }
 #hud #skill .meter { height: 3px; }
@@ -899,7 +892,6 @@ body.touch:has(#minimap[data-corner='bl']) #hud #recovery {
   #hud .stats:has(#savings:not([hidden])) { gap: 2px; padding: 5px 8px; }
   #hud .stats:has(#savings:not([hidden])) #skill { display: none; }
   #hud .stats:has(#savings:not([hidden])) #run { padding: 0; border: 0; font-size: 11px; line-height: 12px; }
-  #hud .stats:has(#savings:not([hidden])):has(#heat .on) #run { display: none; }
   #hud .stats:has(#savings:not([hidden])) #cash { font-size: 17px; line-height: 19px; }
   #hud .stats:has(#savings:not([hidden])) .bar { height: 4px; }
   #hud #savings { grid-template-columns: minmax(22px, 1fr) auto; align-items: center; gap: 1px 5px; }
@@ -910,4 +902,78 @@ body.touch:has(#minimap[data-corner='bl']) #hud #recovery {
 @media (max-width: 640px) {
   #hud #job { text-wrap: balance; }
   #hud #job:not([hidden]) ~ #toasts { top: calc(178px + env(safe-area-inset-top)); }
+}
+
+/* The police readout shares the dashboard's footprint. Keep cash, condition and the job clock. */
+#heat {
+  --signal: #ff7972;
+  order: -1; display: grid; gap: 5px;
+  font: 650 14px/1.2 system-ui, sans-serif;
+  color: #fff; padding-bottom: 3px;
+}
+#heat[data-phase="hidden"] { --signal: #66e4ff; }
+#heat:is([data-phase="wrong"],[data-phase="warning"]) { --signal: #ffce5c; }
+#heat:is([data-phase="escaped"],[data-phase="clear"]) { --signal: #73f2b1; }
+#heat .pursuit-top, #heat .pursuit-bottom { display: flex; align-items: center; gap: 5px; }
+#heat .pursuit-top { color: var(--signal); }
+#heat strong { text-transform: uppercase; font-size: 13px; font-weight: 850; letter-spacing: .04em; }
+#heat svg { flex: none; width: 18px; height: 18px; }
+#heat .check, #heat:is([data-phase="escaped"],[data-phase="clear"]) .beacon { display: none; }
+#heat:is([data-phase="escaped"],[data-phase="clear"]) .check { display: block; }
+#heat .stars { display: flex; gap: 2px; margin-left: auto; }
+#heat .stars i {
+  width: 14px; height: 14px; background: #ffffff3d;
+  clip-path: polygon(50% 0,64% 33%,100% 37%,73% 61%,81% 98%,50% 79%,19% 98%,27% 61%,0 37%,36% 33%);
+}
+#heat .stars .on { background: currentColor; }
+#heat small { font-size: inherit; }
+#heat time { margin-left: auto; color: var(--signal); font-variant-numeric: tabular-nums; }
+#heat time:empty { display: none; }
+#heat .pursuit-meter { height: 5px; border-radius: 5px; overflow: hidden; background: #ffffff27; }
+#heat .pursuit-meter i { display: block; height: 100%; background: var(--signal); transform-origin: left center; }
+#heat[data-phase="stopping"] .pursuit-top {
+  background: #ff655b; color: #170e15; border-radius: 6px; margin: -2px -4px; padding: 2px 4px;
+}
+#heat[data-phase="stopping"] .stars i:not(.on) { background: #170e1552; }
+#hud .stats:has(#heat:not([hidden])) {
+  background: #0e1929f5; min-width: 190px; border-color: #ffffff42; gap: 4px;
+}
+#hud .stats:has(#heat:not([hidden])) :is(#savings,#skill) { display: none; }
+#test-chase {
+  pointer-events: auto; color: #fff; background: #31425a; border: 1px solid #ffffff3d;
+  border-radius: 9px; min-height: 42px; padding: 4px 7px; cursor: pointer; touch-action: manipulation;
+  font: 700 14px/1.1 system-ui, sans-serif;
+}
+#test-chase:active { background: #68435a; }
+@media (max-width: 899px), (max-height: 580px) {
+  #hud .stats:has(:is(#heat,#test-chase):not([hidden])) { min-width: 162px; gap: 2px; padding: 5px 8px; }
+  #hud .stats:has(:is(#heat,#test-chase):not([hidden])) :is(#savings,#skill,#run,#saved) { display: none; }
+  #hud .stats:has(:is(#heat,#test-chase):not([hidden])) #cash { font-size: 17px; line-height: 18px; }
+  #hud .stats:has(:is(#heat,#test-chase):not([hidden])) .bar { height: 4px; }
+  #heat { gap: 3px; font-size: 13px; }
+  #heat strong { font-size: 12px; }
+  #heat .stars i { width: 12px; height: 12px; }
+  #heat svg { width: 15px; height: 15px; }
+  #heat .pursuit-meter { height: 4px; }
+}
+@media (min-width: 641px) {
+  body.touch #hud:has(#btn-radio:not([hidden])) #job {
+    left: calc(50% - 25px); max-width: calc(100vw - 470px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+@media (max-width: 440px) {
+  #hud .stats:has(:is(#heat,#test-chase):not([hidden])) { min-width: 0; width: clamp(100px, 100vw - 221px, 154px); padding-inline: 6px; }
+  #heat { font-size: 12px; }
+  #heat strong { font-size: 11px; letter-spacing: 0; }
+  #heat .stars { gap: 1px; }
+  #heat .stars i { width: 11px; height: 11px; }
+  #heat:has(.stars:not([hidden])) svg { display: none; }
+}
+@media (max-width: 355px) {
+  #heat { font-size: 11px; gap: 2px; }
+  #heat .pursuit-top { flex-wrap: wrap; gap: 2px; }
+  #heat .stars { margin-left: 0; }
+  #heat .stars i { width: 9px; height: 9px; }
+  #heat svg { display: none; }
+  #heat .pursuit-bottom { gap: 2px; }
 }

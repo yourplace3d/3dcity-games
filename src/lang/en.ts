@@ -406,7 +406,12 @@ export const en = {
   letGo: 'The police let it go',
   lostThem: 'You lost them',
   warning: 'The police let you off with a warning: no fine for the wrong way',
-  heatFirst: 'Stay out of their sight to cool off; stop next to a patrol car and you pay a fine.',
+  testChase: 'Start chase',
+  pursuit: {
+    seen: ['Wanted', 'Get out of sight'], hidden: ['Hidden', 'Escape in'], stopping: ['Move now', 'Caught in'],
+    wrong: ['Wrong way', 'Turn or stop'], warning: ['Warning', 'No fine'], clear: ['All clear', 'No fine'],
+    escaped: 'Escaped', bonus: (n: number) => `+${n} driving skill`,
+  },
   tooLate: 'Too late: the job is gone',
   stopForJob: 'Stop at the ring to see the job',
   noDropOff: 'No drop-off for this job from here: try another station',

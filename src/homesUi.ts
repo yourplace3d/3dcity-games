@@ -2069,7 +2069,7 @@ export class HomesUi {
       bank = this.banks.some((b) => Math.hypot(b.rx - px, b.ry - py) < BANK_ROAD_M || Math.hypot(b.x - px, b.y - py) < BANK_M);
       let best = BESIDE_M;
       // on a job, only the job: nothing to buy until it is done (the owner, 23 November); a party alike
-      if (!game.job && !game.party && !game.find) for (const lot of world.lots) {
+      if (!game.job && !game.party && !game.find && !game.heat) for (const lot of world.lots) {
         if (Math.abs(lot.x - px) > 120 || Math.abs(lot.y - py) > 120) continue;
         const d = distanceTo(lot, px, py);
         if (d < best) {

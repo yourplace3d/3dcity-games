@@ -78,7 +78,18 @@
         <b id="cash">$0</b>
         <div id="skill" title="Driving skill" data-ta="title:skillLabel"><small id="skill-lv"></small><span class="meter"><i class="pend"></i><i class="fill"></i></span></div>
         <small id="saved" role="button" tabindex="0" data-ta="title:savedTitle" title="Money in the bank, safe from fines. Click for the way to the nearest bank." hidden></small>
-        <span id="heat" aria-label="Police heat" data-ta="aria-label:heatLabel"><i></i><i></i><i></i><i></i></span>
+        <div id="heat" role="status" aria-live="polite" aria-atomic="true" hidden>
+          <div class="pursuit-top" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <g class="beacon"><path d="M5 18l1-6a6 6 0 0 1 12 0l1 6z" fill="currentColor" fill-opacity=".26"/><path d="M3 21h18M10 14v-2l1-1M12 1v1M2 5l1.5 1M22 5l-1.5 1"/></g>
+              <path class="check" d="M3 12l6 6L21 5" stroke-width="3.5"/>
+            </svg>
+            <strong></strong>
+            <span class="stars"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="pursuit-bottom" aria-hidden="true"><small></small><time></time></div>
+          <div class="pursuit-meter" aria-hidden="true"><i></i></div>
+        </div>
         <span class="bar" title="You" data-ta="title:barYou"><i id="health"></i></span>
         <span class="bar car" id="carbar" title="Car" data-ta="title:barCar" hidden><i id="carhp"></i></span>
         <small id="run" hidden></small>

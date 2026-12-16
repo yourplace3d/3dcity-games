@@ -50,6 +50,7 @@ import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads
 import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { COOL_SECONDS, MAX_HEAT, STOP_SECONDS, pursuit, type Pursuit } from './pursuit';
 import { besideCar, startSpot } from './startSpot';
 import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
 
@@ -68,7 +69,6 @@ const WALK_SPEED = 6.2;
 /** how much room someone on foot takes (m): the player, and the people in the street */
 const ME_R = 0.4;
 const PERSON_R = 0.35;
-const MAX_HEAT = 4;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
 const FOLLOW_STOP_M = 30;
@@ -227,6 +227,7 @@ export interface Hud {
   heat: number;
   /** the heat is for the wrong way down a one-way street only: the police follow and never fine (`soft`) */
   soft: boolean;
+  pursuit: Pursuit | null;
   health: number;
   carHp: number | null;
   kmh: number;
@@ -419,6 +420,10 @@ export class Game {
   private spawnT = 0;
   private copT = 0;
   private caughtT = 0;
+  private pursuit: Pursuit | null = null;
+  /** A game without the chase HUD still receives the original police announcements. */
+  onPolice: (notice: 'wrongWay' | 'letGo' | 'warning' | 'lostThem') => void =
+    (notice) => this.onToast(T[notice], notice === 'wrongWay' ? 'bad' : 'good');
   /**
    * The heat is for the wrong way down a one-way street and nothing else: the police follow, at a distance,
    * and never catch for it (the owner, 27 November: "catching after only seeing wrong direction is too
@@ -1006,6 +1011,9 @@ export class Game {
     this.blown = null;
     this.frozen = 0;
     this.caughtT = 0;
+    this.soft = false;
+    this.heatTop = 0;
+    this.pursuit = null;
     this.copT = 0;
     this.spawnT = 0;
     this.noWay = 0;
@@ -2170,15 +2178,17 @@ export class Game {
 
   // ------------------------------------------------------------------ the law
 
-  private offence(points: number, text: string): void {
+  private offence(points: number, text: string, wrongWayOnly = false): void {
     // one crash is one offence, however many things it hit
     if (this.clock < this.offenceAt) return;
     this.offenceAt = this.clock + 1.2;
-    // whatever it is, it is more than the wrong way (`wrongWay` says so itself when that is all)
-    this.soft = false;
+    this.soft = wrongWayOnly;
     const before = Math.ceil(this.heat);
     this.heat = Math.min(MAX_HEAT, this.heat + points);
-    if (Math.ceil(this.heat) > before) this.onToast(text, 'bad');
+    if (Math.ceil(this.heat) > before) {
+      if (wrongWayOnly) this.onPolice('wrongWay');
+      else this.onToast(text, 'bad');
+    }
     if (this.job?.kind === 'clean') {
       this.onToast(T.cleanGone, 'bad');
       this.onSound('late');
@@ -2210,15 +2220,14 @@ export class Game {
     if (!c || this.heat > 0 || !this.againstOneWay()) return;
     const w = this.world;
     if (!cops.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 75 && o.under === c.under && !w.solids.blocked(o.x, o.y, c.x, c.y))) return;
-    this.offence(1, T.wrongWay);
-    // only if it counted (one offence a moment): from no heat, this is all there is
-    if (this.heat > 0) this.soft = true;
+    this.offence(1, T.wrongWay, true);
   }
 
   private law(dt: number): void {
     const w = this.world;
     const [px, py] = this.pos();
     const cops = this.cars.filter((c) => c.driver === 'cop' && !c.gone);
+    this.pursuit = null;
     this.wrongWay(cops);
     if (this.heat <= 0) {
       this.caughtT = 0;
@@ -2240,19 +2249,20 @@ export class Game {
       // one that only follows keeps its distance: stopping in its sight is stopping for it
       if (this.soft ? clear && d < FOLLOW_STOP_M : d < 8.5) close = true;
     }
+    const wrong = this.soft && this.againstOneWay();
     if (this.soft) {
       // only the wrong way: the right way again for a moment, or out of their sight, and they let it go
-      if (!this.againstOneWay()) this.heat -= dt / FOLLOW_COOL_S;
-      if (!seen) this.heat -= dt / 13;
+      if (!wrong) this.heat -= dt / FOLLOW_COOL_S;
+      if (!seen) this.heat -= dt / COOL_SECONDS;
       if (this.heat <= 0) {
-        this.letGo(T.letGo);
+        this.letGo('letGo');
         return;
       }
     } else if (!seen) {
-      this.heat -= dt / 13;
+      this.heat -= dt / COOL_SECONDS;
       if (this.heat <= 0) {
         this.heat = 0;
-        this.onToast(T.lostThem, 'good');
+        this.onPolice('lostThem');
         this.emit({ kind: 'lost' });
         // shaking off the police is driving skill too (the owner, 28 November)
         this.skillBonus('escape', this.heatTop);
@@ -2265,22 +2275,26 @@ export class Game {
       this.copT = 1.5;
       this.spawnTraffic('police', this.viewR + 25, this.viewR + 150);
     }
-    if (close && this.speed() < 2.2) {
+    const stopping = close && this.speed() < 2.2;
+    if (stopping) {
       this.caughtT += dt;
       // stopped for the police: caught and fined in a chase; for the wrong way alone, a warning
-      if (this.caughtT > 1.3) {
-        if (this.soft) this.letGo(T.warning);
+      if (this.caughtT > STOP_SECONDS) {
+        if (this.soft) this.letGo('warning');
         else this.fine(T.caught, 0.25);
       }
     } else this.caughtT = Math.max(0, this.caughtT - dt);
+    if (this.heat > 0) this.pursuit = pursuit({
+      heat: this.heat, peak: this.heatTop, soft: this.soft, wrong, seen, stopping, stopped: this.caughtT,
+    });
   }
 
   /** The police who followed for the wrong way alone give it up: nothing is paid, nothing on board is lost. */
-  private letGo(text: string): void {
+  private letGo(notice: 'letGo' | 'warning'): void {
     this.heat = 0;
     this.caughtT = 0;
     this.soft = false;
-    this.onToast(text, 'good');
+    this.onPolice(notice);
   }
 
   /** Stopped by the police or knocked out: pay up and start again a few streets away. */
@@ -2290,6 +2304,7 @@ export class Game {
     if (!this.run.over) this.run.score = Math.max(0, this.run.score - cost);
     this.finedIn = this.run;
     this.emit({ kind: 'fined' });
+    this.pursuit = null;
     this.heat = 0;
     this.caughtT = 0;
     this.soft = false;
@@ -4339,6 +4354,7 @@ export class Game {
       cash: this.cash,
       heat: Math.ceil(this.heat),
       soft: this.soft,
+      pursuit: this.pursuit,
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,

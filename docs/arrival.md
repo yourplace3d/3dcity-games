@@ -8,6 +8,8 @@ For an ordinary local first run, one timed-out parcel can be collected again at 
 
 On a PR preview, append `?first5&try=nochristmas` for a parcel or `?first5&try=christmas` for the tree. Each page load starts with empty progress in memory. The language choice lasts within the tab. Open the preview without `first5` for its usual saved progress.
 
+On PR 118 only, add `,chase` to that list to get **Start chase** in the top left once in the car. It starts a one-star pursuit with a nearby patrol when the road allows. Try escaping, then start again and let the police catch you. Tour tips and property or garage offers wait during a pursuit. The job clock keeps running. Add `,radio` for the [optional live station test](3da-radio.md#direct-station-test) and tap **FM** to tune in.
+
 The example drag follows the route on screen and yields to the real stick on touch. It returns after eight seconds stationary. The white marker follows the car's nose. Near a ring the prompt switches from following the route to driving through the ring. Skipping ends the guidance. Existing challenges keep their own rules and the map line still respects the player's choice.
 
 ## Measuring the opening

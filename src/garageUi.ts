@@ -374,7 +374,7 @@ export class GarageUi {
    */
   private spotHere(): Spot | null {
     const { game } = this.host;
-    if (!this.world || this.host.quiet?.() || game.held || game.atRecovery || game.speed() >= 1.2 || game.job || game.party || game.find) return null;
+    if (!this.world || this.host.quiet?.() || game.held || game.atRecovery || game.heat > 0 || game.speed() >= 1.2 || game.job || game.party || game.find) return null;
     const [px, py] = game.pos();
     const spot = this.spots.find((b) => Math.hypot(b.rx - px, b.ry - py) < ROAD_M || Math.hypot(b.x - px, b.y - py) < NEAR_M) ?? null;
     if (!spot) return null;

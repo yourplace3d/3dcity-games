@@ -436,7 +436,12 @@ export const pt: Texts = {
   letGo: 'A polícia deixou pra lá',
   lostThem: 'Você despistou a polícia',
   warning: 'A polícia te liberou com uma advertência: sem multa pela contramão',
-  heatFirst: 'Fique fora da vista deles pra esfriar; pare do lado de uma viatura e você paga uma multa.',
+  testChase: 'Iniciar fuga',
+  pursuit: {
+    seen: ['Na mira', 'Saia de vista'], hidden: ['Oculto', 'Fuga em'], stopping: ['Acelere', 'Pego em'],
+    wrong: ['Contramão', 'Vire ou pare'], warning: ['Aviso', 'Sem multa'], clear: ['Liberado', 'Sem multa'],
+    escaped: 'Escapou', bonus: (n) => `+${n} de habilidade`,
+  },
   tooLate: 'Tarde demais: perdeu o serviço',
   stopForJob: 'Pare no anel pra ver o serviço',
   noDropOff: 'Sem destino pra este serviço daqui: tente outro posto',

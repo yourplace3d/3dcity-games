@@ -376,7 +376,7 @@ export class Game {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(FOV, 1, 2, 4000);
-  private readonly sun = new DirectionalLight('#fff4e0', 2.5);
+  private readonly sun = new DirectionalLight('#ffe3bd', 2.7);
   world!: World;
   readonly cars: Car[] = [];
   readonly people: Person[] = [];
@@ -806,10 +806,10 @@ export class Game {
     drawnOverGround(this.routeLine.material);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 2;
+    this.sun.shadow.radius = 2.6;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.25;
-    this.scene.add(new HemisphereLight('#ffffff', '#c9c0b0', 1.3), this.sun, this.sun.target, this.me.mesh, this.crowd.group, this.routeLine, this.mineRing, this.ghost);
+    this.scene.add(new HemisphereLight('#dceaff', '#c8b29a', 1.4), this.sun, this.sun.target, this.me.mesh, this.crowd.group, this.routeLine, this.mineRing, this.ghost);
     this.ghost.renderOrder = 20;
     this.ghost.visible = false;
     this.mineRing.rotation.x = -Math.PI / 2;
@@ -3971,7 +3971,7 @@ export class Game {
 
     const reach = Math.max(120, this.viewR * 1.15);
     this.sun.target.position.set(s.x, gy, -s.y);
-    this.sun.position.set(s.x - 0.55 * 500, gy + 0.78 * 500, -s.y - 0.55 * 500);
+    this.sun.position.set(s.x - 0.55 * 500, gy + 0.70 * 500, -s.y - 0.55 * 500);
     const sc = this.sun.shadow.camera;
     if (sc.right !== reach) {
       sc.left = -reach;

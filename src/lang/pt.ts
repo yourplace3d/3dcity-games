@@ -123,8 +123,8 @@ export const pt: Texts = {
   radioNext: 'próxima ›',
   brake: 'Freio',
   tagline: 'Dirija por qualquer cidade.',
-  startIntro:
-    'As ruas e os prédios de verdade de qualquer lugar da Terra, vistos de cima. Chegue num carro e pegue pra você, faça entregas contra o relógio por dinheiro (três fazem uma corrida, pro placar ou pra desafiar alguém) e despiste a polícia quando vacilar.',
+  guideTitle: 'Controles e símbolos do mapa',
+  startIntro: 'Escolha uma cidade, entre no carro e faça sua primeira entrega.',
   modesLabel: 'O que jogar',
   modesMore: 'Outros jeitos de jogar',
   modeRun: 'Desafiar amigos',
@@ -263,7 +263,7 @@ export const pt: Texts = {
   tourDriveKeys: 'Dirija com as mesmas teclas, <kbd>Espaço</kbd> é o freio de mão. Siga a seta até um <b class="c">anel turquesa</b> e passe por ele pra pegar um pacote.',
   tourDriveTouch: 'Arraste pra virar e dirigir, segure o pedal vermelho de <b>Freio</b> pra parar. Siga a seta até um <b class="c">anel turquesa</b> e passe por ele pra pegar um pacote.',
   tourDeliverKeys: 'Agora leve até o <b class="y">anel amarelo</b> antes que o relógio lá em cima acabe. O tempo que sobrar paga um bônus. <kbd>G</kbd> desenha o caminho na rua.',
-  tourDeliverTouch: 'Agora leve até o <b class="y">anel amarelo</b> antes que o relógio lá em cima acabe. O tempo que sobrar paga um bônus. Toque no mapinha pra ver um grande.',
+  tourDeliverTouch: 'Siga a seta até o <b class="y">anel amarelo</b>. Toque no mapa para ver o caminho.',
   tourPolice: (n) =>
     `${cap(deliveries(n))} ${n === 1 ? 'faz' : 'fazem'} uma corrida pro placar, e dá pra mandar uma corrida pra alguém tentar bater. Cuidado com a polícia: atropelar gente ou dar trombada traz viaturas.`,
   tourNoDeliveries: 'Não tem entregas por aqui: ruas de menos. Tente outro lugar pelo menu.',
@@ -329,8 +329,7 @@ export const pt: Texts = {
   tourXmasDriveTouch: 'Arraste pra virar e dirigir, segure o pedal vermelho de <b>Freio</b> pra parar. Siga a seta até o <b class="c">anel turquesa</b> e passe por ele pra pegar a árvore de Natal.',
   tourXmasDeliverKeys:
     'A árvore está em cima do carro. Leve até o <b class="y">anel amarelo</b> antes que o relógio lá em cima acabe; depois vêm os presentes e o trenó do Papai Noel. <kbd>G</kbd> desenha o caminho na rua.',
-  tourXmasDeliverTouch:
-    'A árvore está em cima do carro. Leve até o <b class="y">anel amarelo</b> antes que o relógio lá em cima acabe; depois vêm os presentes e o trenó do Papai Noel. Toque no mapinha pra ver um grande.',
+  tourXmasDeliverTouch: 'A árvore está no teto. Leve até o <b class="y">anel amarelo</b>. Arraste à esquerda para dirigir.',
   hudRun: (n, of, score) => `Corrida ${n}/${of} · ${score}`,
   hudToBeat: (score) => `pra bater ${score}`,
   getOut: 'Sair',

@@ -197,7 +197,7 @@ export class Minimap {
     }
     // the loaded square: its painted picture at its own size, else its streets as lines
     if (Math.abs(this.zoom - 1) > 0.01) {
-      ctx.fillStyle = '#2a2f37';
+      ctx.fillStyle = '#1b2838';
       ctx.fillRect(W / 2 - (cx + h) * m, W / 2 - (h - cy) * m, h * 2 * m, h * 2 * m);
       this.strokeLines(ctx, world.roads.lines, cx, cy, m, W, ['#7f8792', '#d5d9df'], px);
     } else {
@@ -230,13 +230,13 @@ export class Minimap {
     const size = world.half * 2;
     const s = BASE_PX / size;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#2a2f37';
+    ctx.fillStyle = '#1b2838';
     ctx.fillRect(0, 0, BASE_PX, BASE_PX);
     ctx.setTransform(s, 0, 0, -s, world.half * s, world.half * s);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const major of [false, true]) {
-      ctx.strokeStyle = major ? '#d5d9df' : '#7f8792';
+      ctx.strokeStyle = major ? '#d6e0ea' : '#879db3';
       ctx.lineWidth = (major ? 3.4 : 1.7) / s;
       ctx.beginPath();
       for (const l of world.roads.lines) {
@@ -313,7 +313,7 @@ export class Minimap {
     if (view.route && view.route.length > 1) {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      for (const [width, colour] of [[5, 'rgba(0,0,0,0.55)'], [3, view.routeColour]] as Array<[number, string]>) {
+      for (const [width, colour] of [[6, 'rgba(5,12,24,0.85)'], [3.5, view.routeColour]] as Array<[number, string]>) {
         ctx.lineWidth = width * dpr * big;
         ctx.strokeStyle = colour;
         ctx.beginPath();
@@ -375,7 +375,7 @@ export class Minimap {
       const r = (this.whole ? 9 : 7) * dpr;
       ctx.drawImage(s.icon, sx - r, sy - r, r * 2, r * 2);
     }
-    // well-known sights: a gold star, and on the big map the name beside it
+    // well-known sights: a pale blue star, and on the big map the name beside it
     for (const s of world.sights) {
       const [sx, sy] = at(s.x, s.y);
       if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
@@ -387,7 +387,7 @@ export class Minimap {
         ctx.lineTo(sx + Math.cos(a) * q, sy + Math.sin(a) * q);
       }
       ctx.closePath();
-      ctx.fillStyle = '#ffd400';
+      ctx.fillStyle = '#b7ddff';
       ctx.fill();
       ctx.lineWidth = 1.2 * dpr;
       ctx.strokeStyle = '#2a2400';
@@ -401,7 +401,7 @@ export class Minimap {
         ctx.lineWidth = 3 * dpr;
         ctx.strokeStyle = 'rgba(16,18,22,0.9)';
         ctx.strokeText(s.name, tx, sy);
-        ctx.fillStyle = '#ffe680';
+        ctx.fillStyle = '#d7edff';
         ctx.fillText(s.name, tx, sy);
       }
     }
@@ -429,7 +429,8 @@ export class Minimap {
     }
     if (view.drop) {
       const [sx, sy] = pinned(view.drop[0], view.drop[1]);
-      dot(sx, sy, 5.5, '#ffd400', '#2a2400');
+      dot(sx, sy, 7, '#ffd400', '#172331');
+      dot(sx, sy, 3, '#172331');
     }
     if (view.cops.length && Math.floor(performance.now() / 300) % 2 === 0) {
       for (const [x, y] of view.cops) {

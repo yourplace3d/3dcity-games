@@ -42,7 +42,7 @@ import { wireRadio } from './radio';
 import { keepClear, type Box } from './clearOf';
 import { OneByOne } from './oneByOne';
 import { LAST_STEP, tourMove } from './tourSteps';
-import { inFromEdge, nameAtEdge, nameOver, overRing } from './arrowClear';
+import { arrowBox, edgeBox, inFromEdge, nameAtEdge, nameOver, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
 import { levelOf, rankOf, type SkillEvent } from './game/skill';
@@ -210,11 +210,12 @@ function setMode(m: 'run' | 'jobs' | 'guess'): void {
 }
 const ROUTE = 'drive-it-3d-route';
 
-/** The line on the road to the next ring: off unless the player turns it on, and remembered. */
+/** New players get the road line until coached. Always respect an explicit choice. */
 function routeLine(on?: boolean): boolean {
   try {
     if (on !== undefined) localStorage.setItem(ROUTE, on ? '1' : '0');
-    return localStorage.getItem(ROUTE) === '1';
+    const choice = localStorage.getItem(ROUTE);
+    return choice === null ? !coached() : choice === '1';
   } catch {
     return !!on;
   }
@@ -1664,7 +1665,11 @@ function paint(h: Hud): void {
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
-  $('job').hidden = !h.job && !h.find && !storyTask && !bellTask;
+  const hideJob = !h.job && !h.find && !storyTask && !bellTask;
+  if ($('job').hidden !== hideJob) {
+    $('job').hidden = hideJob;
+    invalidateBoxes();
+  }
   if (bellTask) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'bell';
@@ -1697,11 +1702,52 @@ function paint(h: Hud): void {
   if (h.hint) put('hint', `<kbd>E</kbd>${h.hint === 'wrecked' ? T.hintWrecked : h.hint}`);
   touchButtons(h);
 
+  // the arrow: on the ring while it's in view, else at the edge of the screen pointing to it
+  const clear = hudBoxes();
+  let pointer: Box | undefined;
+  const arrow = $('arrow');
+  arrow.hidden = !h.target;
+  if (h.target) {
+    const w = innerWidth;
+    const hh = innerHeight;
+    const { ndcX, ndcY } = h.target;
+    const off = Math.max(Math.abs(ndcX), Math.abs(ndcY));
+    // always the same steady yellow, whatever it points to (the owner, 2 December 2026: "the blinking arrow,
+    // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
+    if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
+    const margin = 46;
+    if (off < 0.86) {
+      // over the ring, pointing down; below or beside it where the boxes and buttons are (`arrowClear.ts`)
+      const s = overRing(((ndcX + 1) / 2) * w, ((1 - ndcY) / 2) * hh, clear, w, hh, arrowSide);
+      pointer = arrowBox(s.x, s.y);
+      arrowSide = s.side;
+      arrow.style.transform = `translate(${s.x}px, ${s.y}px)`;
+      arrow.style.setProperty('--rot', `${s.rot}deg`);
+      arrow.style.setProperty('--ly', '-34px');
+      put('arrow-m', '');
+    } else {
+      arrowSide = 0;
+      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
+      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
+      let x = w / 2 + dx * k;
+      const y = hh / 2 - dy * k;
+      // keep clear of the touch buttons in the bottom right corner
+      if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
+      // and of every box and button: in along its own line until clear (`arrowClear.ts`)
+      const p = inFromEdge(x, y, clear, w, hh);
+      pointer = edgeBox(p.x, p.y, hh);
+      arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
+      arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
+      arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
+      put('arrow-m', fmtM(h.target.road ?? h.target.metres));
+    }
+  }
+
   // names over the well-known sights in the picture, clear of the game's boxes and of the lines at the top
   // (`arrowClear.ts`): on a phone a name lay across the line of the job, and one near the side ran off the screen
   const box = $('sights');
-  const clear = hudBoxes();
-  const clearOfLines = hudBoxes(true);
+  const clearOfLines = pointer ? [...clear, pointer] : clear;
   while (box.children.length < h.sights.length) box.append(document.createElement('div'));
   for (let i = 0; i < box.children.length; i++) {
     const el = box.children[i] as HTMLElement;
@@ -1744,44 +1790,6 @@ function paint(h: Hud): void {
     el.style.borderColor = t.colour;
     el.style.transform = `translate(${((t.ndcX + 1) / 2) * innerWidth}px, ${((1 - t.ndcY) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
-
-  // the arrow: on the ring while it's in view, else at the edge of the screen pointing to it
-  const arrow = $('arrow');
-  arrow.hidden = !h.target;
-  if (h.target) {
-    const w = innerWidth;
-    const hh = innerHeight;
-    const { ndcX, ndcY } = h.target;
-    const off = Math.max(Math.abs(ndcX), Math.abs(ndcY));
-    // always the same steady yellow, whatever it points to (the owner, 2 December 2026: "the blinking arrow,
-    // we should avoid that. It can stay yellow"): the rings themselves carry the colours and the flashing
-    if (arrow.className !== h.target.kind) arrow.className = h.target.kind;
-    const margin = 46;
-    if (off < 0.86) {
-      // over the ring, pointing down; below or beside it where the boxes and buttons are (`arrowClear.ts`)
-      const s = overRing(((ndcX + 1) / 2) * w, ((1 - ndcY) / 2) * hh, clear, w, hh, arrowSide);
-      arrowSide = s.side;
-      arrow.style.transform = `translate(${s.x}px, ${s.y}px)`;
-      arrow.style.setProperty('--rot', `${s.rot}deg`);
-      arrow.style.setProperty('--ly', '-34px');
-      put('arrow-m', '');
-    } else {
-      arrowSide = 0;
-      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
-      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
-      const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
-      let x = w / 2 + dx * k;
-      const y = hh / 2 - dy * k;
-      // keep clear of the touch buttons in the bottom right corner
-      if (document.body.classList.contains('touch') && y > hh - 260) x = Math.min(x, w - 150);
-      // and of every box and button: in along its own line until clear (`arrowClear.ts`)
-      const p = inFromEdge(x, y, clear, w, hh);
-      arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
-      arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
-      arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
-      put('arrow-m', fmtM(h.target.road ?? h.target.metres));
-    }
-  }
 }
 
 /** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
@@ -1795,12 +1803,18 @@ const names = new WeakMap<Element, { text: string; far: boolean; w: number; h: n
  * and the touch buttons. Looked up four times a second, as they seldom move.
  */
 let boxes: Box[] = [];
-/** and with them the lines at the top (a delivery's word, a trophy), which the names of the sights keep clear of too */
-let boxesAndLines: Box[] = [];
 let boxesAt = -Infinity;
-function hudBoxes(lines = false): Box[] {
+const invalidateBoxes = () => { boxesAt = -Infinity; };
+window.addEventListener('resize', invalidateBoxes);
+const watchPanels = new ResizeObserver(invalidateBoxes);
+for (const el of document.querySelectorAll('#hud > .panel, #minimap, #toasts')) watchPanels.observe(el);
+// Invalidate before the next layout when a package or a notification appears.
+const hudChanges = new MutationObserver(invalidateBoxes);
+hudChanges.observe($('toasts'), { childList: true });
+
+function hudBoxes(): Box[] {
   const now = performance.now();
-  if (now - boxesAt < 250) return lines ? boxesAndLines : boxes;
+  if (now - boxesAt < 250) return boxes;
   boxesAt = now;
   boxes = [];
   for (const el of document.querySelectorAll<HTMLElement>('#hud > .panel, #minimap, #touch button')) {
@@ -1809,12 +1823,12 @@ function hudBoxes(lines = false): Box[] {
     const r = el.getBoundingClientRect();
     if (r.width && r.height) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
   }
-  boxesAndLines = [...boxes];
+
   for (const el of $('toasts').children) {
     const r = el.getBoundingClientRect();
-    if (r.width && r.height) boxesAndLines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    if (r.width && r.height) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
   }
-  return lines ? boxesAndLines : boxes;
+  return boxes;
 }
 
 // ------------------------------------------------------------------ driving skill (game/skill.ts)

@@ -139,6 +139,8 @@ try {
     if (!s.landed) assert.equal(s.card, false, 'no card while the camera comes down');
     await page.waitForFunction(() => window.game.landed);
     await cardSays(page, de ? 'Einsteigen' : 'Get in');
+    // The first card sets markStart after drawing. Inspect the ring on the next frame.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     s = await look(page);
     await shot('1-get-in');
     assert.deepEqual(tours(), ['1'], 'a city loaded is counted, nothing more yet');

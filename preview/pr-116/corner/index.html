@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Corner 3D">
+<meta name="theme-color" content="#00463c">
+<meta name="corner-version" content="12">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Corner screen 3D</title>
+<meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--bg:light-dark(#fff,#0b1412);--ink:light-dark(#10201c,#e8f0ec);--mut:light-dark(#4b5c56,#a7b7b1);--line:light-dark(#dce5e1,#20302c);--card:light-dark(#f2f6f4,#121e1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:14px}h3{font-size:19px;margin-bottom:6px;line-height:1.2}
+pre{overflow-x:auto}code{overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
+header{background:var(--g);color:#fff;padding:calc(30px + env(safe-area-inset-top)) 0 34px}
+header p{color:var(--lime);max-width:70ch;margin:12px 0 22px;font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;background:#132420;border-radius:10px;overflow:hidden;height:min(64vh,620px);min-height:340px}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#c3{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}#c3[hidden]{display:none}
+/* 3DA as it is: the game's own page in a frame, turned to read upright from the seat (uprightLayer) */
+#f3{position:absolute;left:50%;top:50%;border:0;z-index:5;background:#14181d}
+#safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#shut{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center;background:var(--g);color:#fff}#shut p{max-width:34ch;font-size:18px;margin:0}
+#c:active{cursor:grabbing}
+.tabs{position:absolute;top:10px;left:10px;display:flex;gap:6px;z-index:2;flex-wrap:wrap}
+.tabs button,.btn{font:600 14px Inter,sans-serif;border:0;border-radius:999px;padding:0 16px;min-height:40px;cursor:pointer;background:rgba(255,255,255,.12);color:#fff}
+.tabs button[aria-pressed=true]{background:var(--lime);color:var(--g)}
+#status{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;color:#fff;font-size:14px;background:rgba(8,20,17,.72);padding:8px 12px;border-radius:8px;pointer-events:none}
+#status b{color:var(--lime)}#status b.off{color:var(--coral)}
+.lab{position:absolute;color:var(--lime);font-size:13px;font-weight:600;display:none;pointer-events:none}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--lime);padding:20px;text-align:center}
+.panel{display:grid;gap:14px;align-content:start;color:#fff;font-size:14px}
+.panel fieldset{border:0;padding:0;margin:0}
+.panel legend{font-weight:600;margin-bottom:6px;color:var(--lime)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:grid;place-items:center;text-align:center;min-height:44px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.1);cursor:pointer;line-height:1.2}
+.seg input:checked+span{background:var(--lime);color:var(--g);font-weight:600}
+.seg input:focus-visible+span,.panel input:focus-visible,.panel select:focus-visible,button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.rng{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.rng input{grid-column:1/-1;width:100%;accent-color:var(--lime);height:28px}
+.rng output{color:var(--lime);font-variant-numeric:tabular-nums}
+select{font:16px Inter,sans-serif;width:100%;min-height:44px;border-radius:8px;border:0;padding:0 10px;background:#fff;color:var(--g)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--coral)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn.main{background:var(--coral);color:#fff}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.35)}
+section{padding:46px 0;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+.lead{color:var(--mut);max-width:70ch;margin:0 0 22px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.card{background:var(--card);border-radius:10px;padding:18px}
+.card p{margin:0;color:var(--mut)}
+.card svg{display:block;width:100%;height:auto;margin-bottom:12px}
+ol.steps{padding-left:22px;max-width:75ch}ol.steps li{margin-bottom:10px}
+.codebox{position:relative;background:#0f1c19;color:#dff0e6;border-radius:10px;padding:16px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.codebox pre{margin:0}
+.codebox .btn{position:absolute;top:10px;right:10px;min-height:36px;background:var(--lime);color:var(--g)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;align-items:start}
+ul.tight{padding-left:20px;margin:0}ul.tight li{margin-bottom:8px}
+.note{font-size:13px;color:var(--mut)}
+.ph{display:none}body.phone .ph{display:inline-flex}body.phone #m-full{display:none}
+#mon .nud{align-items:center;gap:4px}
+#mon .nud button{min-width:44px;min-height:40px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;cursor:pointer}
+#mon select{width:auto;min-height:40px}
+#mon output{min-width:4.2em;text-align:center;color:var(--lime);font-variant-numeric:tabular-nums}
+body.phone #mon{border-radius:14px;width:calc(100% - 20px);max-width:520px;top:calc(10px + env(safe-area-inset-top));padding:10px}
+#p-eye[aria-pressed=true]{background:var(--lime);color:var(--g)}
+.trk-only{display:none!important}body.trk .trk-only{display:inline-flex!important}
+#trk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:3;display:none;align-items:center;gap:6px;font-size:12px;color:#fff;background:rgba(8,20,17,.6);padding:3px 10px;border-radius:999px;pointer-events:none}
+body.trk #trk{display:flex}
+#trk i{width:8px;height:8px;border-radius:50%;background:#8a958f}#trk.on i{background:#7be07b}
+#camv{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#p-grid[aria-pressed=true]{background:var(--coral)}
+.qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px}
+.qcard{background:var(--card);border-radius:10px;padding:16px;display:grid;gap:10px;justify-items:start}
+.qr{background:#fff;padding:10px;border-radius:8px}.qr img,.qr canvas{display:block;width:160px;height:160px}
+.qcard code{font-size:12px;color:var(--mut)}
+footer{padding:26px 0 40px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+/* one screen full window */
+body.mon{overflow:hidden}
+body.mon #stage{position:fixed;inset:0;height:auto;border-radius:0;z-index:50;background:#000}
+body.mon .tabs,body.mon #status{display:none}
+#mon{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:3;display:none;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,20,17,.82);color:#fff;padding:8px 10px 8px 16px;border-radius:999px;font-size:14px;transition:opacity .6s}
+body.mon #mon{display:flex}
+#mon.hide{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#mon{transition:none}}
+.seg label.wide{grid-column:1/-1}
+.rot-only{display:none!important}body.rotq .rot-only{display:inline-flex!important}
+body.home .fs-only{display:none!important}
+body.paired #trk{display:flex}
+#p-pair[aria-pressed=true]{background:var(--lime);color:var(--g)}
+#pair{position:absolute;inset:0;z-index:6;background:#fff;color:#10201c;display:flex;align-items:center;justify-content:center;gap:14px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));text-align:center;flex-direction:column}
+#pair[hidden]{display:none}
+@media(orientation:landscape){#pair{flex-direction:row;text-align:left}}
+#pair-qr{background:#fff;line-height:0}#pair-qr img,#pair-qr canvas{display:block}
+#pair-side{display:grid;gap:10px;justify-items:center;max-width:330px}
+@media(orientation:landscape){#pair-side{justify-items:start}}
+#pair-t{margin:0;font-size:16px;line-height:1.35;color:#10201c}
+#pair-v{width:110px;height:82px;object-fit:cover;border-radius:8px;transform:scaleX(-1);background:#ddd}
+#pair .btn{background:#10201c;color:#fff}
+/* the game: one phone is the gamepad, the town moves under the car */
+.pair-only{display:none!important}body.paired .pair-only{display:inline-flex!important}
+body.pad #mon,body.pad #trk{display:none!important}
+.uly{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#gpad{position:absolute;inset:0;z-index:5;color:#fff;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#gpad[hidden],#ghud[hidden]{display:none}
+#gpad .uly{pointer-events:none}
+#gpad button,#gp-stick{pointer-events:auto;touch-action:none}
+#gp-top{position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:10px;pointer-events:none}
+#gp-top span{background:rgba(8,20,17,.6);padding:3px 12px;border-radius:999px;font:700 16px Inter,sans-serif;font-variant-numeric:tabular-nums}
+#gp-top small{font:500 12px Inter,sans-serif;color:#dfe8e4;background:rgba(8,20,17,.5);padding:2px 8px;border-radius:999px}
+#gp-top small:empty{display:none}
+#gp-x{position:absolute;top:8px;left:66px;min-height:32px;padding:0 12px;font-size:13px;background:rgba(8,20,17,.55)}
+#gp-zoom{position:absolute;top:8px;right:66px;display:flex;gap:6px}#gp-zoom[hidden]{display:none}
+#gp-zoom .btn{min-height:32px;min-width:38px;padding:0;font-size:18px;background:rgba(8,20,17,.55)}
+#gp-stick{position:absolute;left:12px;top:50%;margin-top:calc(var(--s)/-2);width:var(--s);height:var(--s);border-radius:50%;background:rgba(8,20,17,.28);border:2px solid rgba(255,255,255,.45)}
+#gp-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(230,245,200,.85);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
+#gp-right{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:auto auto;gap:10px;justify-items:center;align-items:end}
+#gp-boost{width:calc(var(--s)*.6);height:calc(var(--s)*.6);border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,111,89,.7);color:#fff;font:700 15px Inter,sans-serif}
+#gp-boost.on{background:rgba(255,111,89,.95);transform:scale(.95)}
+#gp-hand{width:calc(var(--s)*.5);height:calc(var(--s)*.5);border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,212,0,.7);color:#1c1f24;font:700 13px/1.1 Inter,sans-serif;padding:0}
+#gp-hand.on{background:rgba(255,212,0,.97);transform:scale(.95)}#gp-hand[hidden]{display:none}
+#gp-start{grid-column:1/-1;min-height:36px;padding:0 14px;font-size:14px;background:rgba(230,245,200,.85);color:var(--g)}
+#gp-boost{grid-column:2}
+#gp-msg{position:absolute;left:0;right:0;bottom:8px;text-align:center;margin:0;pointer-events:none}
+#gp-msg span{background:rgba(8,20,17,.65);padding:4px 12px;border-radius:10px;font:600 13px Inter,sans-serif}
+#gp-msg span:empty{display:none}
+#ghud{position:absolute;inset:0;z-index:4;pointer-events:none;color:#fff}
+#gh-top{position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center}
+#gh-top span{background:rgba(8,20,17,.72);padding:4px 14px;border-radius:999px;font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums}
+#gh-msg{position:absolute;left:0;right:0;bottom:12px;text-align:center}
+#gh-msg span{background:rgba(8,20,17,.72);padding:6px 14px;border-radius:10px;font:600 14px Inter,sans-serif}
+#gh-msg span:empty,#gh-top span:empty,#gp-top span:empty{display:none}
+#mon input{min-height:40px;width:11em;border:0;border-radius:8px;padding:0 10px;font:inherit}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Two screens at a corner make one 3D window</h1>
+  <p>Join two flat screens at an angle and draw on each what your eye would see through it. From the right spot the corner disappears and the city stands in real depth, inside the box or behind the glass. Drag to walk around the desk, then stand at the sweet spot.</p>
+  <div class="top">
+   <div id="stage">
+    <canvas id="c" aria-label="3D view of two screens at a corner showing a city block"></canvas>
+    <canvas id="c3" hidden aria-label="3DA: the real map through this screen"></canvas>
+    <div id="msg">Loading the 3D view…</div>
+    <div id="safe"></div>
+    <div class="tabs" role="group" aria-label="View">
+     <button type="button" id="t-room" aria-pressed="true">The desk</button>
+     <button type="button" id="t-scr" aria-pressed="false">What each screen shows</button>
+    </div>
+    <div class="lab" id="lab0">Left screen</div><div class="lab" id="lab1">Right screen</div>
+    <div id="status"></div>
+    <div id="trk"><i></i><span id="trk-t">Looking for your face</span></div>
+    <div id="pair" hidden><div id="pair-qr"></div><div id="pair-side"><video id="pair-v" playsinline muted></video><p id="pair-t"></p><button type="button" class="btn" id="pair-x">Cancel</button></div></div>
+    <div id="gpad" hidden><div class="uly" id="gp-ly">
+     <div id="gp-top"><span id="gp-hud">★ 0</span><small id="gp-sub"></small></div>
+     <button type="button" class="btn" id="gp-x">Exit</button>
+     <div id="gp-zoom" hidden><button type="button" class="btn" id="gp-zo" aria-label="See more of the town">&minus;</button><button type="button" class="btn" id="gp-zi" aria-label="See the town closer">+</button></div>
+     <div id="gp-stick" aria-label="Steering: push the way the car should go"><div id="gp-knob"></div></div>
+     <div id="gp-right"><button type="button" class="btn" id="gp-start">Start</button><button type="button" id="gp-hand" hidden>Hand<br>brake</button><button type="button" id="gp-boost">Boost</button></div>
+     <p id="gp-msg"><span id="gp-msgt"></span></p>
+    </div></div>
+    <div id="ghud" hidden><div class="uly" id="gh-ly"><div id="gh-top"><span id="gh-score">★ 0</span></div><div id="gh-msg"><span id="gh-text"></span></div></div></div>
+    <div id="mon"><span id="mon-t">Left screen</span><span class="ph" id="p-ver" style="font-size:12px;color:#a7b7b1"></span>
+     <span class="ph"><select id="p-model" aria-label="Phone model"></select></span>
+     <span class="ph" id="p-size"></span>
+     <span class="ph nud">Height <button type="button" id="p-dn" aria-label="Lower">&#9660;</button><output id="p-up"></output><button type="button" id="p-ub" aria-label="Higher">&#9650;</button></span>
+     <span class="ph nud">Seam gap <button type="button" id="p-gl" aria-label="Smaller gap">&#9664;</button><output id="p-gap"></output><button type="button" id="p-gr" aria-label="Bigger gap">&#9654;</button></span>
+     <span class="ph nud">Angle <button type="button" id="p-al" aria-label="Smaller angle">&#9664;</button><output id="p-ang"></output><button type="button" id="p-ar" aria-label="Bigger angle">&#9654;</button></span>
+     <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
+     <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
+     <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
+     <button type="button" class="btn ph main" id="p-play">Play: this phone is the gamepad</button>
+     <button type="button" class="btn ph main" id="p-play4">Play 3DA · Chase camera · Drive below, map above</button>
+     <button type="button" class="btn ph main" id="p-play5">Play 3DA: the whole game on this phone</button>
+     <button type="button" class="btn ph main" id="p-play3">Play 3DA, the simple way: this phone is the gamepad</button>
+     <span class="ph"><select id="p-city" aria-label="City for 3DA"></select></span>
+     <span class="ph"><input id="p-place" type="search" placeholder="or type any place" aria-label="Any place for 3DA" autocomplete="off" enterkeyhint="done"></span>
+     <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
+     <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
+     <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
+     <button type="button" class="btn ph rot-only" id="p-rot">Picture upside down? Turn</button>
+     <button type="button" class="btn ph fs-only" id="p-fs">Full screen</button>
+     <button type="button" class="btn ph" id="p-wake">Keep screen on</button><button type="button" class="btn" id="m-full">Full screen</button><button type="button" class="btn ghost" id="m-back">Back to setup</button></div>
+   </div>
+   <form class="panel" id="f">
+    <fieldset class="seg"><legend>Corner</legend>
+     <label><input type="radio" name="mode" value="inside"><span>Inside: screens face you</span></label>
+     <label><input type="radio" name="mode" value="outside"><span>Outside: like a billboard</span></label>
+     <label class="wide"><input type="radio" name="mode" value="table"><span>Table: one lies flat, one stands behind it</span></label>
+    </fieldset>
+    <label class="rng">Angle between the screens <output id="o-angle"></output><input type="range" id="angle" min="70" max="180" step="1"></label>
+    <label>Screens<select id="size">
+     <option value="24">24 inch monitors</option><option value="27">27 inch monitors</option><option value="32">32 inch monitors</option><option value="55">55 inch TVs</option><option value="phone">Two iPhones</option>
+    </select></label>
+    <label class="rng">Bezel at the seam <output id="o-bezel"></output><input type="range" id="bezel" min="0" max="30" step="1"></label>
+    <fieldset><legend>Your eyes</legend>
+     <div style="display:grid;gap:10px">
+      <label class="rng">Distance from the corner <output id="o-dist"></output><input type="range" id="dist" min="15" max="300" step="1"></label>
+      <label class="rng">Above the screen middle <output id="o-up"></output><input type="range" id="up" min="-40" max="60" step="1"></label>
+      <label class="rng">To the side <output id="o-side"></output><input type="range" id="side" min="-100" max="100" step="1"></label>
+     </div>
+    </fieldset>
+    <label class="chk"><input type="checkbox" id="follow">Screens follow your head (head tracking)</label>
+    <div class="btns"><button type="button" class="btn main" id="b-sweet">Stand at the sweet spot</button><button type="button" class="btn ghost" id="b-back">Step back</button></div>
+   </form>
+  </div>
+ </div>
+</header>
+
+<main>
+<section><div class="wrap">
+ <h2>Each screen is a window, drawn from your eye</h2>
+ <p class="lead">A normal 3D view assumes you look straight at the middle of one screen. Here every screen gets its own camera, placed at your eye and aimed through that screen's four corners (an off-axis projection). The two pictures then meet exactly at the seam.</p>
+ <div class="grid3">
+  <div class="card">
+   <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M100 18 L40 62 M100 18 L160 62" stroke="#00463c" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="98" r="7" fill="#ff6f59"/><path d="M100 98 L40 62 M100 98 L100 18 M100 98 L160 62" stroke="#ff6f59" stroke-width="1.5" stroke-dasharray="4 4"/></svg>
+   <h3>Find the eye</h3><p>Measure where the viewer's eyes are relative to the two screens: distance, height and side.</p></div>
+  <div class="card">
+   <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M100 18 L40 62" stroke="#00463c" stroke-width="6" stroke-linecap="round"/><path d="M100 98 L40 62 L18 36 M100 98 L100 18 L84 4" stroke="#ff6f59" stroke-width="1.5"/><path d="M40 62 L18 36 L84 4 L100 18Z" fill="#ff6f59" opacity=".18"/></svg>
+   <h3>Look through each screen</h3><p>Each screen's camera sees the city through that screen's own frame, at a slant, never straight on.</p></div>
+  <div class="card">
+   <svg viewBox="0 0 200 110" aria-hidden="true"><path d="M100 18 L40 62 M100 18 L160 62" stroke="#00463c" stroke-width="6" stroke-linecap="round"/><rect x="82" y="-10" width="36" height="36" transform="rotate(45 100 8)" fill="#e2cdb0" stroke="#00463c" stroke-width="2"/><rect x="92" y="-2" width="16" height="16" transform="rotate(45 100 6)" fill="#ff6f59"/></svg>
+   <h3>Join the two at the seam</h3><p>A building that crosses the corner is half on each screen, and from the sweet spot it reads as one solid object.</p></div>
+ </div>
+</div></section>
+
+<section><div class="wrap two">
+ <div>
+  <h2>Try it on two real monitors</h2>
+  <ol class="steps">
+   <li>Set the corner, angle, screen size and bezel above to match your desk. Measure from your eyes to the seam for the distance.</li>
+   <li>Open this page in two windows. Show the left image in one and the right image in the other with these buttons (or add <code>#left</code> and <code>#right</code> to the page address).</li>
+   <li>Drag each window onto its monitor and make it full screen. The traffic runs on the clock, so both screens stay in step.</li>
+   <li>Sit with your eyes at the spot you set. Close one eye: with both open your eyes can tell the screens are flat; with one the city takes over.</li>
+  </ol>
+  <div class="btns"><button type="button" class="btn main" id="go-l">Show the left screen here</button><button type="button" class="btn main" id="go-r">Show the right screen here</button></div>
+  <p class="note">The setup is kept in this browser, so both windows use the same numbers.</p>
+ </div>
+ <div>
+  <h2>What to expect</h2>
+  <ul class="tight">
+   <li><b>One viewer at a time.</b> The picture is exact for one eye position. The farther away the sweet spot, the more forgiving it is, which is why street billboards work for a whole crowd.</li>
+   <li><b>Head tracking frees the viewer.</b> Tick the box above and walk around: the screens redraw for wherever you stand. On a real desk this needs a webcam and face tracking in the app itself (this page can't use the camera).</li>
+   <li><b>No glasses, no true stereo.</b> Depth comes from perspective and from parallax as you move. Stereo would need a 3D screen or glasses.</li>
+   <li><b>Bezels</b> cut a strip out of the picture; set their width so streets line up across the seam. Wide-angle panels (IPS, OLED) keep colours even when seen at a slant.</li>
+  </ul>
+ </div>
+</div></section>
+
+<section id="phones"><div class="wrap two">
+ <div>
+  <h2>Two iPhones work too, even different models</h2>
+  <ol class="steps">
+   <li>Pick <b>Two iPhones</b> under Screens above, then set the corner, the angle and your eyes. About 30 cm away is good.</li>
+   <li>Scan the left code with the left phone and the right code with the right phone (Table: the lying and the standing one). The codes open this page at its own address, where the camera works.</li>
+   <li>Stand the phones upright on a table, inner edges touching, at the angle you set. Two books or a stand help. Take thick cases off.</li>
+   <li>Tap a screen for its controls. Turn on the grid and nudge <b>Height</b> until the red lines meet across the seam, then <b>Seam gap</b> until the streets join. Grid off, close one eye, look.</li>
+   <li><b>Full screen:</b> on each phone, opened from its code, tap Share, then <b>Add to Home Screen</b>, and start it from the new icon: no browser bars at all. Pair them again after.</li>
+   <li><b>Screens that stay put:</b> turn on the rotation lock (Control Centre) so a phone laid flat or tilted never turns the picture. Table works either way: with the lock on, lay both phones sideways with their cameras on the left; if a picture is upside down, tap <b>Turn</b> on that phone.</li>
+   <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
+   <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
+   <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
+   <li><b>Play:</b> with the phones paired in Table, tap the lying phone for its controls, then <b>Play: this phone is the gamepad</b>. The town stays on both phones; a see-through stick appears at the left of the lying one, <b>Boost</b> and <b>Start</b> at its right. Push the stick the way the car should go, as you see it: up drives away from you. The car keeps its place on the lying phone and the town moves under it, on and on; whatever stands in front of the car lies flat, so that it never hides the car, and rises as you come level with it. A small arrow at the car points to the nearest star. Collect the stars in 60 seconds; bumping into a car costs 2 seconds, and there is room to pass one on the other side of the street. <b>Exit</b> takes the controls away.</li>
+   <li><b>Play 3DA:</b> the same, with the real map and the real game. Choose a city (or type any place), then tap <b>Play 3DA: this phone is the gamepad</b>. The streets load on both phones, you sit in a car, and the town moves under it. The stick drives as in 3DA; the round button is the <b>Brake</b>, the other one gets you <b>out of the car and into one</b>. Drive into the rings to take a package and to bring it. Houses in front of the car are pressed down, so they never hide it.</li>
+  </ol>
+  <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
+ </div>
+ <div class="qrs">
+  <div class="qcard"><div class="qr" id="qr-l"></div><b id="nm-l">Left phone</b><code id="ln-l"></code><div class="btns"><button type="button" class="btn main" id="cp-l">Copy link</button><button type="button" class="btn main" id="me-l">This phone is the left one</button></div></div>
+  <div class="qcard"><div class="qr" id="qr-r"></div><b id="nm-r">Right phone</b><code id="ln-r"></code><div class="btns"><button type="button" class="btn main" id="cp-r">Copy link</button><button type="button" class="btn main" id="me-r">This phone is the right one</button></div></div>
+ </div>
+</div></section>
+
+<section><div class="wrap two">
+ <div>
+  <h2>Bringing it into 3DA and Your Place</h2>
+  <p class="lead">Both already draw the map with three.js and one camera. The corner needs one camera per screen with this projection; the map, roads and buildings stay as they are. The sample city here stands in for the real map squares.</p>
+  <ul class="tight">
+   <li>One window or canvas per screen, each rendering the same scene with its own camera.</li>
+   <li>Screen corners in metres, measured once (or picked from presets like the ones above).</li>
+   <li>The eye point from the setup, or every frame from face tracking.</li>
+   <li>Scale the city so a block fits the box: a 60 cm screen showing 300 m of town is a 1:500 model.</li>
+  </ul>
+ </div>
+ <div class="codebox"><button type="button" class="btn" id="copy">Copy</button><pre id="code">// pa, pb, pc: the screen's lower-left, lower-right and
+// upper-left corners; pe: the eye. All THREE.Vector3, metres.
+function offAxis(cam, pa, pb, pc, pe, near = 0.02, far = 100) {
+  const vr = pb.clone().sub(pa).normalize();   // screen right
+  const vu = pc.clone().sub(pa).normalize();   // screen up
+  const vn = new THREE.Vector3().crossVectors(vr, vu).normalize();
+  const va = pa.clone().sub(pe), vb = pb.clone().sub(pe),
+        vc = pc.clone().sub(pe);
+  const d = -va.dot(vn);            // eye to screen plane
+  if (d &lt;= 0) return false;         // eye is behind this screen
+  const k = near / d;
+  cam.projectionMatrix.makePerspective(
+    vr.dot(va) * k, vr.dot(vb) * k,  // left, right
+    vu.dot(vc) * k, vu.dot(va) * k,  // top, bottom
+    near, far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cam.position.copy(pe);
+  cam.quaternion.setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(vr, vu, vn));
+  return true;  // never call cam.updateProjectionMatrix() after this
+}</pre></div>
+</div></section>
+</main>
+<footer><div class="wrap">The city block is a made-up sample, not map data. Projection after Robert Kooima, "Generalized Perspective Projection" (2008). Drawn with three.js 0.170.</div></footer>
+
+<script>
+setTimeout(()=>{ if(!window.__c3d){ const m=document.getElementById('msg'); if(m) m.textContent='The 3D view could not load. Reload the page; if it stays blank, a content blocker may be stopping its script.'; } },12000);
+</script>
+<script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+page: {
+// On the live game's address this page is a trial, for whoever switched it on in that browser: "?try=corner" in
+// the address, of the game or of this page, as the game's radio is switched on; kept until "?try=nocorner".
+// Anywhere else (a preview, a copy of the page) it is open.
+const TRIAL = (() => { try {
+  const t = (new URLSearchParams(location.search).get('try') || '').split(',');
+  if (t.includes('corner')) localStorage.setItem('3da-corner', '1');
+  if (t.includes('nocorner')) localStorage.removeItem('3da-corner');
+  return localStorage.getItem('3da-corner') === '1';
+} catch(e) { return false; } })();
+if (/(^|\.)mindmacher\.com$/.test(location.hostname) && !TRIAL) {
+  document.body.innerHTML = '<div id="shut"><p>Corner 3D for two phones is a trial and not open yet.</p></div>';
+  break page;
+}
+window.__c3d = true;
+const $ = s => document.getElementById(s);
+const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+const SIZES = {'24':[53.1,29.9],'27':[59.8,33.6],'32':[70.8,39.8],'55':[121.8,68.5]};
+const DEF = {mode:'inside',angle:90,size:'27',bezel:8,dist:75,up:0,side:0,follow:false};
+const KEY = 'corner-v12-setup';
+const load = () => { try { return {...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch(e) { return {...DEF}; } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
+const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
+const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
+const BASE = location.href.split('#')[0];
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S = load();
+let G = null;            // layout in metres
+let view = 'room';       // room | screens
+let mon = null;          // left | right | null
+let phone = false;       // this window is one phone of a pair
+
+const canvas = $('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+} catch(e) { $('msg').textContent = 'This browser could not start WebGL, so the 3D view cannot show.'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('msg').remove();
+
+/* ---------- layout ---------- */
+const PHONE = {W:.068, H:.142, yb:.012};   // a typical iPhone picture, standing upright
+const PHONE_FLAT = {W:.142, H:.066, yb:.004, yF:.008};   // the same, turned sideways (Table)
+let own = null;          // on a phone: its own picture, measured
+const table = () => S.mode === 'table';
+const mi = () => (mon === 'left' || mon === 'floor') ? 0 : 1;   // which screen this window shows
+function layout() {
+  const ph = S.size === 'phone', m = SIZES[S.size] || SIZES['27'];
+  if (table()) return layoutTable(ph, m);
+  const sz = ph ? PHONE : {W:m[0]/100, H:m[1]/100, yb:0};
+  const {W,H,yb} = sz, b = S.bezel/1000, Lb = W + b;
+  const th = S.angle*Math.PI/360, s = Math.sin(th), c = Math.cos(th);
+  const sg = S.mode === 'inside' ? 1 : -1;
+  const dL = V(-s,0,sg*c), dR = V(s,0,sg*c);
+  const o = own || {W,H,yb,b};
+  const at = (d,t) => d.clone().multiplyScalar(t).setY(o.yb);
+  const scr = [{pa:at(dL,o.b+o.W), pb:at(dL,o.b)}, {pa:at(dR,o.b), pb:at(dR,o.b+o.W)}];
+  for (const q of scr) {
+    q.W = o.W; q.H = o.H; q.camY = o.camY ?? o.yb + o.H;
+    q.pc = q.pa.clone().setY(o.yb + o.H);
+    q.vr = q.pb.clone().sub(q.pa).normalize();
+    q.vu = V(0,1,0);
+    q.vn = V().crossVectors(q.vr, q.vu).normalize();
+    q.mid = q.pa.clone().add(q.pb).multiplyScalar(.5).setY(o.yb + o.H/2);
+    q.cam = q.mid.clone().setY(q.camY);
+    q.ex = q.vr; q.ey = q.vu;                // the glass's own right and up (the same here)
+    q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
+  }
+  const k = S.mode === 'inside' ? 1.5 : 1;
+  G = {W,H,yb,b,Lb,s,c,sg,dL,dR,scr,k,ph,zc:-Lb*Math.max(c,.55)*k,y0:yb+.06*H,eye:V(),tgt:V(0, yb + H/2, 0)};
+  setEye();
+}
+// Table: screen 0 lies flat in front, its far edge at the seam; screen 1 stands behind it, leaning
+// back by (angle - 90)°. Both sideways. The seam runs left to right along x, at z = 0.
+function layoutTable(ph, m) {
+  const sz = ph ? PHONE_FLAT : {W:m[0]/100, H:m[1]/100, yb:0, yF:.03};
+  const o = own ? {...sz, ...own} : {...sz, b:S.bezel/1000};
+  const {W,H} = sz, b = S.bezel/1000, Lb = W + b;
+  const lean = (S.angle - 90)*Math.PI/180;
+  const up = V(0, Math.cos(lean), -Math.sin(lean));
+  const yF = o.yF ?? sz.yF;
+  // the glass, its long side along the seam (Lp) and its short side across (Sp)
+  const tall = !!(own && own.portrait);
+  const Lp = tall ? o.H : o.W, Sp = tall ? o.W : o.H;
+  const ex = V(1,0,0);
+  const scr = [{ey:V(0,0,-1), c:V(0, yF, o.b + Sp/2)}, {ey:up, c:up.clone().multiplyScalar(o.yb + Sp/2)}];
+  for (const q of scr) {
+    q.ex = ex;
+    // The page's own right and up on the glass. Turned sideways the page lies along the seam. With the
+    // rotation lock on, the page stays upright on a phone lying sideways: its up points to the phone's
+    // top, to the left (rot 1) or to the right (rot -1).
+    const rot = o.rot || 1, w = tall ? Sp : Lp, h = tall ? Lp : Sp;
+    q.vr = tall ? q.ey.clone().multiplyScalar(rot) : ex.clone();
+    q.vu = tall ? ex.clone().multiplyScalar(-rot) : q.ey.clone();
+    q.pa = q.c.clone().addScaledVector(q.vr, -w/2).addScaledVector(q.vu, -h/2);
+    q.pb = q.pa.clone().addScaledVector(q.vr, w);
+    q.pc = q.pa.clone().addScaledVector(q.vu, h);
+    q.W = w; q.H = h;
+    q.vn = V().crossVectors(q.vr, q.vu).normalize();
+    q.mid = q.c.clone();
+    // front camera, in the page's own right and up
+    q.cam = q.mid.clone().addScaledVector(q.vr, o.camU ?? 0).addScaledVector(q.vu, o.camV ?? 0);
+    q.quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(q.vr,q.vu,q.vn));
+  }
+  const L = Lb*1.9;
+  G = {W,H,yb:o.yb,yF,b,Lb,s:1,c:0,sg:1,dL:V(-1,0,0),dR:V(1,0,0),scr,k:1,ph,L,zc:b + H + .02*Lb - L/2,y0:yF - .003,eye:V(),tgt:V(0, H*.3, H*.4)};
+  setEye();
+}
+function setEye() { G.eye.set(S.side/100, G.yb + G.H/2 + S.up/100, S.dist/100); }
+const target = () => G.tgt.clone();
+// how far an eye is from the seam
+const seamDist = e => table() ? Math.hypot(e.y, e.z) : Math.hypot(e.x, e.z);
+
+/* ---------- off-axis cameras ---------- */
+const cams = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera()];
+const mB = new THREE.Matrix4();
+function offAxis(cam, q, pe, near=.01, far=60) {
+  const va = q.pa.clone().sub(pe), vb = q.pb.clone().sub(pe), vc = q.pc.clone().sub(pe);
+  const d = -va.dot(q.vn);
+  if (d <= .005) return false;
+  const k = near/d;
+  cam.projectionMatrix.makePerspective(q.vr.dot(va)*k, q.vr.dot(vb)*k, q.vu.dot(vc)*k, q.vu.dot(va)*k, near, far);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cam.position.copy(pe);
+  cam.quaternion.setFromRotationMatrix(mB.makeBasis(q.vr, q.vu, q.vn));
+  cam.updateMatrixWorld(true);
+  return true;
+}
+
+/* ---------- the city (what the screens show) ---------- */
+const city = new THREE.Scene();
+const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x5b4c3c, 1.3);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .002;
+city.add(hemi, sun, sun.target);
+let world = null, movers = [], drone = null, gridBox = null, gridOn = false, town = null, traffic = [];
+const PAL = ['#efe6d6','#e2cdb0','#d3dde3','#ecc4ab','#f5f2ea','#cbd8c6','#e9d8bd','#d9c9d6'];
+const CARS = ['#e63b2e','#f2c230','#2f6fd1','#ffffff','#2a2f33','#ff6f59'];
+function rng(seed) { let s = seed; return () => (s = s*16807 % 2147483647) / 2147483647; }
+function dispose(o) { o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) [].concat(m.material).forEach(x => x.dispose()); }); }
+
+function buildCity() {
+  if (world) { city.remove(world); dispose(world); }
+  world = new THREE.Group(); city.add(world); movers = []; traffic = [];
+  const {W,H,Lb,zc,y0,sg,dL,dR,b} = G;
+  const R = rng(11);
+  const L = G.L || Lb*.94*G.k, hU = H/L;
+  const mats = {};
+  const mat = (c, o={}) => mats[c+JSON.stringify(o)] ||= new THREE.MeshStandardMaterial({color:c, roughness:.85, ...o});
+  const box = new THREE.BoxGeometry(1,1,1); box.translate(0,.5,0);
+  const cyl = new THREE.CylinderGeometry(1,1,1,20); cyl.translate(0,.5,0);
+  const ball = new THREE.SphereGeometry(1,20,14);
+  const add = (p,g,m,x,y,z,sx,sy,sz) => { const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+
+  const d = new THREE.Group();
+  // in the game the car keeps one place, the middle of the lying phone, and the town moves under it
+  const follow = gameOn(), spotZ = follow && table() ? b + H/2 : zc;
+  d.position.set(0,y0,spotZ); d.rotation.y = table() || follow ? 0 : Math.PI/4; d.scale.setScalar(L);
+  world.add(d); town = d;
+  if (follow) followTown(d, hU, add, box, cyl, mat);
+  else {
+  add(d, box, mat('#33413c'), 0,-.054,0, 1.04,.05,1.04);
+  add(d, box, mat('#8e9497'), 0,-.004,0, 1,.004,1);
+  // lane marks
+  const STREETS = [-.475,-.16,.16,.475];
+  for (const s of [-.16,.16]) { add(d, box, mat('#e8e6dc'), s,0,0, .003,.0006,.98); add(d, box, mat('#e8e6dc'), 0,0,s, .98,.0006,.003); }
+  const tree = (x,z,r) => { add(d, cyl, mat('#6b4f36'), x,.008,z, .004,.03*r,.004); add(d, ball, mat('#4f8d4a'), x,.008+.045*r,z, .022*r,.024*r,.022*r); };
+  for (let i=0;i<3;i++) for (let j=0;j<3;j++) {
+    const cx = -.32+i*.32, cz = -.32+j*.32;
+    const type = i===2&&j===2 ? 'tower' : i===0&&j===2 ? 'park' : i===2&&j===0 ? 'water' : 'houses';
+    if (type === 'water') {
+      add(d, box, mat('#c9c2b4'), cx,0,cz, .26,.008,.26);
+      add(d, box, mat('#4f93c9',{roughness:.25,metalness:.1}), cx,.0,cz, .22,.0085,.22);
+      const boat = add(d, box, mat('#ffffff'), cx,.008,cz, .05,.012,.02);
+      movers.push(t => { boat.position.x = cx + .06*Math.sin(t*.4); boat.rotation.y = Math.cos(t*.4) > 0 ? 0 : Math.PI; });
+      continue;
+    }
+    add(d, box, mat(type==='park' ? '#7fae6a' : type==='tower' ? '#ddd6c6' : '#c9c2b4'), cx,0,cz, .26,.008,.26);
+    if (type === 'park') { for (let k=0;k<8;k++) tree(cx-.1+R()*.2, cz-.1+R()*.2, .8+R()*.5); continue; }
+    if (type === 'tower') {
+      const h = hU;
+      add(d, cyl, mat('#eef0f2'), cx,.008,cz, .016,.66*h,.016);
+      add(d, ball, mat('#c6cdd5',{metalness:.3,roughness:.4}), cx,.008+.68*h,cz, .045,.045,.045);
+      add(d, cyl, mat('#eef0f2'), cx,.008+.7*h,cz, .005,.22*h,.005);
+      add(d, cyl, mat('#ff6f59',{emissive:'#ff3b20',emissiveIntensity:.8}), cx,.008+.92*h,cz, .006,.03*h,.006);
+      for (const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) add(d, box, mat(PAL[(a+b+4)%PAL.length]), cx+a*.085,.008,cz+b*.085, .06,.12*h,.06);
+      continue;
+    }
+    for (let a=0;a<3;a++) for (let b=0;b<3;b++) {
+      const x = cx-.085+a*.085, z = cz-.085+b*.085;
+      const near = 1 - .5*Math.hypot(cx,cz);
+      const h = hU*(.1 + R()*.42*near);
+      const c = PAL[Math.floor(R()*PAL.length)];
+      add(d, box, mat(c), x,.008,z, .072,h,.072);
+      if (R() < .45) add(d, box, mat('#8d918e'), x+(R()-.5)*.03,.008+h,z+(R()-.5)*.03, .022,.012,.03);
+    }
+  }
+  for (const s of [-.475,.475]) for (let k=0;k<5;k++) tree(s*1.0,-.4+k*.2,.55);
+  // cars
+  for (let k=0;k<14;k++) {
+    const g = new THREE.Group();
+    add(g, box, mat(CARS[k%CARS.length]), 0,0,0, .034,.011,.017);
+    add(g, box, mat('#dfe8ee',{roughness:.3}), -.002,.011,0, .018,.008,.015);
+    d.add(g); traffic.push(g);
+    const alongX = k%2===0, s = STREETS[Math.floor(R()*4)], dir = R()<.5 ? 1 : -1;
+    const lane = s + dir*.012*(alongX?1:-1), sp = .03+R()*.03, off = R();
+    movers.push(t => {
+      const u = ((t*sp + off) % 1)*.98 - .49, p = dir*u;
+      if (alongX) { g.position.set(p,0,lane); g.rotation.y = dir>0 ? 0 : Math.PI; }
+      else { g.position.set(lane,0,p); g.rotation.y = dir>0 ? -Math.PI/2 : Math.PI/2; }
+      g.position.y = .0;
+    });
+  }
+  }
+  // drone: flies around the block and out in front of the corner
+  drone = new THREE.Group();
+  const body = new THREE.Group(); drone.add(body);
+  const dm = mat('#ff6f59'), dk = mat('#26302d');
+  add(body, box, dm, 0,-.06,0, .34,.12,.42);
+  for (const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+    const arm = add(body, box, dk, a*.2,-.02,b*.2, .36,.03,.05); arm.rotation.y = a*b>0 ? -Math.PI/4 : Math.PI/4; arm.position.set(a*.16,-.02,b*.16);
+    add(body, cyl, mat('#cfd8d4',{transparent:true,opacity:.55}), a*.3,.02,b*.3, .15,.01,.15);
+  }
+  add(body, ball, mat('#e6f5c8',{emissive:'#e6f5c8',emissiveIntensity:1}), 0,-.06,.22, .04,.04,.04);
+  drone.scale.setScalar(Lb*.13);
+  world.add(drone); drone.visible = !follow;
+  const path = u => V(.42*Lb*Math.sin(u), y0 + H*(.52 + .12*Math.sin(2*u)), zc + .5*Lb*Math.cos(u) + (-zc - .25*Lb)*Math.max(0,Math.cos(u))**2);
+  movers.push(t => {
+    const u = t*.32, p = path(u), q = path(u+.02);
+    drone.position.copy(p); drone.lookAt(q); body.rotation.x = .18;
+  });
+  // the room behind the screens
+  if (S.mode === 'outside') {
+    city.background = new THREE.Color('#0d1a17'); city.fog = null;
+    const A = dL.clone().multiplyScalar(Lb), B = dR.clone().multiplyScalar(Lb), F = A.clone().add(B);
+    const wm = new THREE.MeshStandardMaterial({color:'#24352f', roughness:1, side:THREE.DoubleSide});
+    for (const [p,q] of [[A,F],[B,F]]) {
+      const along = q.clone().sub(p), len = along.length(); along.normalize();
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(len, H*1.6), wm);
+      w.position.copy(p.clone().add(q).multiplyScalar(.5)).setY(G.yb + H*.75);
+      w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, V(0,1,0), V().crossVectors(along, V(0,1,0))));
+      w.receiveShadow = true; world.add(w);
+    }
+    const fg = new THREE.BufferGeometry().setFromPoints([V(), A, F, V(), F, B].map(v => v.clone().setY(y0 - .054*L)));
+    fg.computeVertexNormals();
+    const fl = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({color:'#1b2925', side:THREE.DoubleSide}));
+    fl.receiveShadow = true; world.add(fl);
+  } else {
+    const sky = new THREE.Color('#cfe2ea');
+    city.background = sky; city.fog = new THREE.Fog(sky, 4*Lb, 14*Lb);
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(20*Lb, 48), new THREE.MeshStandardMaterial({color:'#d8d1c3', roughness:1}));
+    gr.rotation.x = -Math.PI/2; gr.position.set(0, y0 - .055*L, zc); gr.receiveShadow = true; world.add(gr);
+  }
+  gridBox = new THREE.Group(); world.add(gridBox);
+  const gm = new THREE.LineBasicMaterial({color:'#ff3b20', depthTest:false, transparent:true});
+  const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1));
+  for (const fr of [1,.5]) { const e = new THREE.LineSegments(eg, gm); e.scale.set(L, H*fr, L); e.position.set(0, y0 + H*fr/2, zc); e.rotation.y = table() ? 0 : Math.PI/4; e.renderOrder = 9; gridBox.add(e); }
+  if (table()) {
+    // lines on the ground across the seam, and posts standing on it, to line the two phones up
+    const pts = [], z1 = zc - L/2, z2 = b + H + .01;
+    for (const x of [-.36, -.12, .12, .36]) pts.push(V(x*W, y0 + .0005, z1), V(x*W, y0 + .0005, z2));
+    for (const z of [.5, -.25, -1]) pts.push(V(-.6*W, y0 + .0005, z*H), V(.6*W, y0 + .0005, z*H));
+    for (const x of [-.36, .36]) pts.push(V(x*W, y0, -.15*H), V(x*W, y0 + .7*H, -.15*H));
+    const lg = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), gm); lg.renderOrder = 9; gridBox.add(lg);
+  }
+  gridBox.visible = gridOn;
+  const ctr = V(0,y0,zc);
+  sun.position.copy(ctr).add(V(-.7*L, 1.6*L, .9*L));
+  sun.target.position.copy(ctr);
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -.8*L; sc.right = sc.top = .8*L; sc.near = .01; sc.far = 5*L;
+  if (follow) {
+    // the light stays with the car's place, and reaches as far back as the town is drawn
+    const c2 = V(0, y0, spotZ - .6*L);
+    sun.position.copy(c2).add(V(-.7*L, 1.6*L, .9*L)); sun.target.position.copy(c2);
+    sc.left = sc.bottom = -1.15*L; sc.right = sc.top = 1.15*L;
+  }
+  sc.updateProjectionMatrix();
+}
+
+/* ---------- the desk (seen from outside) ---------- */
+const room = new THREE.Scene();
+room.background = new THREE.Color('#132420');
+room.add(new THREE.HemisphereLight(0xffffff, 0x2a3a35, 1.4));
+const rl = new THREE.DirectionalLight(0xffffff, 1.6); rl.position.set(-1,3,2); room.add(rl);
+let deskGroup = null, rts = [], eyeMark, eyeLines;
+{
+  eyeMark = new THREE.Mesh(new THREE.SphereGeometry(1,20,14), new THREE.MeshBasicMaterial({color:'#ff6f59'}));
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16*3), 3));
+  eyeLines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color:'#ff6f59', transparent:true, opacity:.5}));
+  room.add(eyeMark, eyeLines);
+}
+function buildDesk() {
+  if (deskGroup) { room.remove(deskGroup); dispose(deskGroup); }
+  rts.forEach(r => r.dispose());
+  const {W,H,b,Lb,scr,ph} = G;
+  const rs = 1280/Math.max(W,H), rw = Math.round(W*rs), rh = Math.round(H*rs);
+  rts = scr.map(() => new THREE.WebGLRenderTarget(rw, rh, {samples:4, type:THREE.HalfFloatType}));
+  deskGroup = new THREE.Group(); room.add(deskGroup);
+  const deskY = ph ? 0 : -b - .1;
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(3.6*Lb, .04, 2.8*Lb), new THREE.MeshStandardMaterial({color:'#7a634c', roughness:.8}));
+  desk.position.set(0, deskY-.02, -.5*Lb); deskGroup.add(desk);
+  const dark = new THREE.MeshStandardMaterial({color:'#1d2322', roughness:.6});
+  scr.forEach((q,i) => {
+    const fd = ph ? .008 : .022;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W+2*b+(ph && table() ? .014 : 0), H+2*b+(ph && !table() ? .014 : 0), fd), dark);
+    frame.position.copy(q.mid).addScaledVector(q.vn, -fd/2 - .0005); frame.quaternion.copy(q.quat); deskGroup.add(frame);
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(W,H), new THREE.MeshBasicMaterial({map:rts[i].texture, toneMapped:false}));
+    sm.position.copy(q.mid).addScaledVector(q.vn, .0006); sm.quaternion.copy(q.quat); deskGroup.add(sm);
+    if (ph || table()) return;
+    const neckH = H/2 - deskY;
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(.05, neckH, .025), dark);
+    neck.position.copy(q.mid).addScaledVector(q.vn, -.045).setY(deskY + neckH/2); neck.quaternion.copy(q.quat); deskGroup.add(neck);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(.2, .012, .16), dark);
+    foot.position.copy(q.mid).addScaledVector(q.vn, -.05).setY(deskY + .006); foot.quaternion.copy(q.quat); deskGroup.add(foot);
+  });
+  eyeMark.scale.setScalar(Math.max(.005, .018*Lb/.6));
+}
+
+/* ---------- observer (you, walking round the desk) ---------- */
+const obs = new THREE.PerspectiveCamera(45, 1, .01, 80);
+let O = {r:2, yaw:.8, pitch:.4}, anim = null;
+const overview = () => ({r: G.Lb*2.3 + S.dist/100, yaw: .5, pitch: .5});
+function sweetSph() { const v = G.eye.clone().sub(target()), r = v.length(); return {r, yaw: Math.atan2(v.x, v.z), pitch: Math.asin(v.y/r)}; }
+function obsPos(o=O) { const t = target(); return V(t.x + o.r*Math.sin(o.yaw)*Math.cos(o.pitch), t.y + o.r*Math.sin(o.pitch), t.z + o.r*Math.cos(o.yaw)*Math.cos(o.pitch)); }
+function goTo(g) {
+  if (still) { O = {...g}; anim = null; return; }
+  let dy = g.yaw - O.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  anim = {from:{...O}, to:{...g, yaw:O.yaw+dy}, t0:performance.now(), d:1000};
+}
+const atEye = () => obsPos().distanceTo(G.eye) < .012;
+
+/* ---------- controls ---------- */
+const f = $('f');
+const RANGES = {angle:v=>v+'°', bezel:v=>v+' mm', dist:v=>v+' cm', up:v=>(v>0?'+':'')+v+' cm', side:v=>(v>0?'+':'')+v+' cm'};
+function syncForm() {
+  for (const r of f.querySelectorAll('input[name=mode]')) r.checked = r.value === S.mode;
+  for (const k in RANGES) { $(k).value = S[k]; $('o-'+k).textContent = RANGES[k](S[k]); }
+  $('size').value = S.size; $('follow').checked = !!S.follow;
+}
+function rebuild() { layout(); buildCity(); buildDesk(); }
+f.addEventListener('input', e => {
+  const el = e.target, wasAt = atEye();
+  if (el.name === 'mode') {
+    const was = table(); S.mode = el.value;
+    if (was !== table()) { Object.assign(S, table() ? {angle:100, up:S.size === 'phone' ? 15 : 40, side:0} : {angle:90, up:0, side:0}); syncForm(); }
+  }
+  else if (el.id === 'size') {
+    const was = S.size === 'phone'; S.size = el.value;
+    if (was !== (S.size === 'phone')) { Object.assign(S, S.size === 'phone' ? {dist:30, bezel:4} : {dist:75, bezel:8}, {up:table() ? (S.size === 'phone' ? 15 : 40) : 0, side:0}); syncForm(); }
+  }
+  else if (el.id === 'follow') S.follow = el.checked;
+  else if (el.id in RANGES) { S[el.id] = +el.value; $('o-'+el.id).textContent = RANGES[el.id](S[el.id]); }
+  save();
+  if (['mode','size','angle','bezel'].includes(el.name || el.id)) rebuild(); else setEye();
+  if (wasAt && !anim) O = sweetSph();
+  updLinks();
+});
+f.addEventListener('submit', e => e.preventDefault());
+$('b-sweet').addEventListener('click', () => { setView('room'); goTo(sweetSph()); });
+$('b-back').addEventListener('click', () => { setView('room'); goTo(overview()); });
+function setView(v) { view = v; $('t-room').setAttribute('aria-pressed', v==='room'); $('t-scr').setAttribute('aria-pressed', v==='screens'); for (const l of [$('lab0'),$('lab1')]) l.style.display = v==='screens' ? 'block' : 'none'; canvas.style.cursor = v==='room' ? '' : 'default'; }
+$('t-room').addEventListener('click', () => setView('room'));
+$('t-scr').addEventListener('click', () => setView('screens'));
+addEventListener('storage', e => { if (e.key === KEY && !phone) { S = load(); syncForm(); rebuild(); } });
+
+const ptrs = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { if (mon) { pokeMon(); return; } if (view!=='room') return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); anim = null; });
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 1) {
+    O.yaw -= (e.clientX - p.x)*.006;
+    O.pitch = Math.min(1.35, Math.max(-.25, O.pitch + (e.clientY - p.y)*.005));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2) {
+    const [a,b] = [...ptrs.values()], dd = Math.hypot(a.x-b.x, a.y-b.y);
+    if (pinch) O.r = clampR(O.r*pinch/dd);
+    pinch = dd;
+  }
+});
+const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+const clampR = r => Math.min(12*G.Lb + 3, Math.max(.12, r));
+canvas.addEventListener('wheel', e => { if (view!=='room' || mon) return; e.preventDefault(); anim = null; O.r = clampR(O.r*Math.exp(e.deltaY*.0012)); }, {passive:false});
+
+/* ---------- one screen per window (#left / #right) ---------- */
+let monTimer = 0;
+function route() {
+  const h = location.hash.slice(1);
+  const pm = h.match(/^phone-(left|right|floor|back)(?:-(in|out|tab)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
+  const wasPhone = phone;
+  phone = !!pm;
+  mon = pm ? pm[1] : h === 'left' || h === 'right' ? h : null;
+  document.body.classList.toggle('mon', !!mon);
+  document.body.classList.toggle('phone', phone);
+  if (phone) {
+    const flat = pm[1] === 'floor' || pm[1] === 'back';
+    S = {...DEF, size:'phone', dist:30, bezel:4, ...(flat ? {mode:'table', angle:100, up:15} : {})};
+    if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : pm[2] === 'tab' ? 'table' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
+    try { localStorage.setItem('corner-v12-last', h); } catch(e) {}
+    own = phoneOwn(); rebuild(); phoneUi(true);
+  } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); }
+  if (mon) { $('mon-t').textContent = {left:'Left ', right:'Right ', floor:'Lying ', back:'Standing '}[mon] + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
+}
+function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
+$('mon').addEventListener('pointerdown', pokeMon);
+addEventListener('hashchange', route);
+addEventListener('pointermove', () => { if (mon && !pad) pokeMon(); });
+const full = () => { const p = $('stage').requestFullscreen?.(); if (p) p.catch(() => {}); };
+$('m-full').addEventListener('click', full);
+$('m-back').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); location.hash = phone ? 'phones' : 'setup'; });
+
+/* ---------- a pair of phones (#phone-left-… / #phone-right-…) ---------- */
+// [id, name, screen width and height in points (portrait), points per inch]
+const MODELS = [
+  ['se','iPhone SE, 6 to 8',375,667,163], ['plus','iPhone 6 to 8 Plus',414,736,153.6],
+  ['x','iPhone X, XS, 11 Pro',375,812,152.7], ['mini','iPhone 12 mini, 13 mini',375,812,158.7],
+  ['xr','iPhone XR, 11',414,896,163], ['xsmax','iPhone XS Max, 11 Pro Max',414,896,152.7],
+  ['i12','iPhone 12 to 14, 16e',390,844,153.3], ['i12max','iPhone 12 and 13 Pro Max, 14 Plus',428,926,152.7],
+  ['i15','iPhone 14 Pro, 15, 15 Pro, 16',393,852,153.3], ['i15max','iPhone 14 Pro Max, 15 Plus and Pro Max, 16 Plus',430,932,153.3],
+  ['i16pro','iPhone 16 Pro, 17, 17 Pro, 18 Pro',402,874,153.3], ['air','iPhone Air',420,912,153.3],
+  ['i16max','iPhone 16 Pro Max, 17 Pro Max, 18 Pro Max',440,956,153.3], ['other','Another phone',0,0,160]
+];
+const PKEY = 'corner-v12-phone';
+let PC = {up:0, gap:0, model:null, f:1, flip:false, which:'both'};
+try { PC = {...PC, ...JSON.parse(localStorage.getItem(PKEY) || localStorage.getItem('corner3d-phone') || '{}')}; } catch(e) {}
+const savePC = () => { try { localStorage.setItem(PKEY, JSON.stringify(PC)); } catch(e) {} };
+function guessModel() {
+  const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
+  if (w === 414 && h === 896) return devicePixelRatio >= 3 ? 'xsmax' : 'xr';
+  const m = MODELS.find(x => x[2] === w && x[3] === h);
+  return m ? m[0] : 'other';
+}
+function phoneOwn() {
+  const id = PC.model || guessModel(), M = MODELS.find(x => x[0] === id) || MODELS[MODELS.length-1];
+  const ppm = M[4]/25.4, r = canvas.getBoundingClientRect();
+  const portrait = innerHeight >= innerWidth;
+  const sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const fullGlass = r.height >= sh - 2;                 // started from the home screen
+  const glassBottom = .004;                             // phone edge to glass, standing on the table
+  const yb = (fullGlass ? 4 : 12)/1000 + PC.up/1000;
+  // front camera: centred, about 6 mm below the top of the glass (above it on phones with a home button)
+  const camY = glassBottom + sh/ppm/1000 + (id === 'se' || id === 'plus' ? .009 : -.006);
+  const o = {W: r.width/ppm/1000, H: r.height/ppm/1000, yb, b: (S.bezel + PC.gap)/1000, camY, portrait};
+  if (table()) {
+    // the lying phone's Height moves its glass up (a case, a stand); the standing one's its picture
+    Object.assign(o, {yF: PHONE_FLAT.yF + (mon === 'floor' ? PC.up/1000 : 0), yb: PHONE_FLAT.yb + (mon === 'back' ? PC.up/1000 : 0)});
+    if (portrait) {
+      // rotation lock on: the page stays upright, the camera at its top
+      Object.assign(o, {rot: PC.rot || 1, camU: 0, camV: camY - ((fullGlass ? 4 : 12)/1000 + o.H/2)});
+    } else {
+      // turned sideways: the camera sits in the middle of the left or the right end of the glass
+      const long = Math.max(screen.width, screen.height)/ppm/1000, short = Math.min(screen.width, screen.height)/ppm/1000;
+      const ang = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
+      const side = ang === 90 ? -1 : 1;                    // turned with its top to the left: camera on the left
+      const inset = id === 'se' || id === 'plus' ? -.009 : .006;
+      Object.assign(o, {camU: side*(long/2 - inset), camV: (short - o.H)/2});
+    }
+  }
+  return o;
+}
+const mm = v => (v > 0 ? '+' : '') + v + ' mm';
+function phoneUi(full) {
+  if (full) {
+    const g = guessModel();
+    $('p-model').innerHTML = MODELS.map(x => `<option value="${x[0]}">${x[1]}${x[0] === g ? ' (detected)' : ''}</option>`).join('');
+    $('p-model').value = PC.model || g;
+  }
+  $('p-up').textContent = mm(PC.up); $('p-gap').textContent = mm(PC.gap); $('p-ang').textContent = S.angle + '°';
+  // a phone lying sideways with the rotation lock on can show the picture upside down: offer a turn
+  document.body.classList.toggle('rotq', !!(table() && own && own.portrait));
+  document.body.classList.toggle('home', standalone);
+  if (own) $('p-size').textContent = `${(own.W*100).toFixed(1)} × ${(own.H*100).toFixed(1)} cm`;
+}
+function remeasure() { own = phoneOwn(); layout(); phoneUi(false); }
+$('p-rot').addEventListener('click', () => { PC.rot = -(PC.rot || 1); savePC(); remeasure(); });
+$('p-fs').addEventListener('click', () => {
+  $('p-fs').textContent = 'Share › Add to Home Screen, then start Corner 3D from its icon';
+  setTimeout(() => $('p-fs').textContent = 'Full screen', 8000);
+});
+const nudge = (k, d) => { PC[k] += d; savePC(); remeasure(); };
+$('p-dn').addEventListener('click', () => nudge('up', -1));
+$('p-ub').addEventListener('click', () => nudge('up', 1));
+$('p-gl').addEventListener('click', () => nudge('gap', -1));
+$('p-gr').addEventListener('click', () => nudge('gap', 1));
+// the angle between the screens, in the stand's 5° steps; a paired phone is told too
+function setAngle(a, tell) {
+  a = Math.max(70, Math.min(180, Math.round(a)));
+  if (a === S.angle) return;
+  S.angle = a; rebuild(); remeasure();
+  // keep it in the address, so the phone starts with it next time (from the home screen too)
+  const h = location.hash.replace(/^(#phone-[a-z]+-[a-z]+-)(\d+)/, '$1' + a);
+  if (h !== location.hash) { history.replaceState(null, '', h); try { localStorage.setItem('corner-v12-last', h.slice(1)); } catch(e) {} }
+  if (tell && peer && peer.ch.readyState === 'open') for (const ms of [0, 150, 400, 900]) setTimeout(() => { try { peer.ch.send(JSON.stringify({angle: a})); } catch(e) {} }, ms);
+}
+$('p-al').addEventListener('click', () => setAngle(S.angle - 5, true));
+$('p-ar').addEventListener('click', () => setAngle(S.angle + 5, true));
+$('p-model').addEventListener('change', e => { PC.model = e.target.value; savePC(); remeasure(); });
+$('p-grid').addEventListener('click', () => { gridOn = !gridOn; if (gridBox) gridBox.visible = gridOn; $('p-grid').setAttribute('aria-pressed', gridOn); });
+$('p-wake').addEventListener('click', async () => {
+  try { await navigator.wakeLock.request('screen'); $('p-wake').textContent = 'Screen stays on'; }
+  catch(e) { $('p-wake').textContent = 'Set Auto-Lock to Never in Settings'; }
+});
+/* ---------- eye tracking with the front camera ---------- */
+let trk = null;
+const IRIS = .0117;                 // an adult iris is about 11.7 mm across
+const HFOV = 74*Math.PI/180;        // front camera, across the long side of its picture
+function camMsg(e) {
+  if (onClaude) return 'Camera blocked on claude.ai: open the phone links';
+  if (e && e.name === 'NotAllowedError') return 'Camera not allowed: Settings › Safari › Camera';
+  return 'Eye tracking could not start';
+}
+async function startTracking() {
+  const b = $('p-eye');
+  if (trk) { stopTracking(); return; }
+  b.textContent = 'Starting camera…';
+  let stream;
+  try {
+    if (!own || (!table() && !own.portrait)) throw Object.assign(new Error('turn'), {name:'Turn'});
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false});
+    const video = document.createElement('video');
+    video.id = 'camv'; video.playsInline = true; video.muted = true; video.setAttribute('playsinline', '');
+    video.srcObject = stream; $('stage').appendChild(video);
+    await video.play();
+    b.textContent = 'Loading face tracking…';
+    const mp = await import('./lib/mp/vision.js');
+    const files = await mp.FilesetResolver.forVisionTasks(new URL('lib/mp/wasm', location.href).href);
+    const opts = d => ({baseOptions:{modelAssetPath:new URL('lib/mp/face_landmarker.task', location.href).href, delegate:d}, runningMode:'VIDEO', numFaces:1});
+    let lm;
+    try { lm = await mp.FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    catch(e) { lm = await mp.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    // a phone lying sideways with the rotation lock on starts with the picture turned a quarter
+    trk = {video, stream, lm, eye:G.eye.clone(), raw:null, seen:0, last:-1, n:0, miss:0, rot: table() && own.portrait ? (own.rot === -1 ? 3 : 1) : 0};
+    document.body.classList.add('trk');
+    b.textContent = 'Eye tracking on'; b.setAttribute('aria-pressed', 'true');
+    $('p-cal').textContent = `Calibrate at ${calCm()} cm`;
+  } catch(e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    document.getElementById('camv')?.remove();
+    b.textContent = e && e.name === 'Turn' ? (table() ? 'Turn the phone sideways first' : 'Stand the phone upright first') : camMsg(e);
+  }
+}
+function stopTracking() {
+  if (!trk) return;
+  trk.stream.getTracks().forEach(t => t.stop()); trk.video.remove();
+  try { trk.lm.close(); } catch(e) {}
+  trk = null; document.body.classList.remove('trk');
+  $('p-eye').textContent = 'Eye tracking'; $('p-eye').setAttribute('aria-pressed', 'false');
+}
+// one camera reading -> eye position in the corner's world, for a given focal scale
+const calCm = () => Math.round(seamDist(G.eye)*100);
+function eyeFrom(raw, fs) {
+  const q = G.scr[mi()];
+  const f = Math.max(raw.w, raw.h)/2/Math.tan(HFOV/2)*fs;
+  const z = f*IRIS/raw.d;                                   // metres from the camera
+  const xc = raw.du/f*z, yc = raw.dv/f*z;
+  return q.cam.clone().addScaledVector(q.ex, PC.flip ? xc : -xc).addScaledVector(q.ey, -yc).addScaledVector(q.vn, z);
+}
+// The picture may come turned (a phone lying sideways): turn offsets by quarter turns until the face
+// stands upright in it, forehead above chin, which is the way the screen's up points.
+function upright(f, w, h) {
+  const fx = f[10].x*w - f[152].x*w, fy = f[10].y*h - f[152].y*h;
+  let best = 0, bv = -Infinity;
+  for (let k=0;k<4;k++) { const [x,y] = turn(fx, fy, k); if (-y > bv) { bv = -y; best = k; } }
+  return best;
+}
+const turn = (x, y, k) => k === 0 ? [x, y] : k === 1 ? [-y, x] : k === 2 ? [-x, -y] : [y, -x];
+function trackStep(now) {
+  const v = trk.video;
+  if (v.readyState < 2 || v.currentTime === trk.last) return;
+  trk.last = v.currentTime;
+  // The face finder only finds faces standing roughly upright. With the rotation lock on, a phone lying
+  // sideways sees you turned a quarter, so the picture is turned first: 0, a quarter clockwise (1) or
+  // anticlockwise (3). While no face is found it tries each in turn and keeps the one that works.
+  let src = v, w = v.videoWidth, h = v.videoHeight;
+  if (trk.rot) {
+    const c = trk.cv ||= document.createElement('canvas');
+    if (c.width !== h || c.height !== w) { c.width = h; c.height = w; }
+    const cx = c.getContext('2d');
+    if (trk.rot === 1) cx.setTransform(0, 1, -1, 0, h, 0); else cx.setTransform(0, -1, 1, 0, 0, w);
+    cx.drawImage(v, 0, 0);
+    src = c; [w, h] = [h, w];
+  }
+  let res;
+  try { res = trk.lm.detectForVideo(src, now); } catch(e) { return; }
+  const f = res.faceLandmarks && res.faceLandmarks[0];
+  const tag = $('trk'), txt = $('trk-t');
+  if (!f) {
+    if (now - trk.seen > 1200) trk.eye.lerp(G.eye, .04);
+    if (now - trk.seen > 600 && ++trk.miss % 6 === 0) trk.rot = trk.rot === 0 ? 1 : trk.rot === 1 ? 3 : 0;
+    tag.classList.remove('on'); txt.textContent = 'Looking for your face';
+    return;
+  }
+  trk.miss = 0;
+  const P = i => [f[i].x*w, f[i].y*h];
+  const iris = (c, a, b) => { const p = P(c), A = P(a), B = P(b); return {u:p[0], v:p[1], d:Math.hypot(A[0]-B[0], A[1]-B[1])}; };
+  const e1 = iris(468, 469, 471), e2 = iris(473, 474, 476);
+  // the person's right eye is on the left of an unmirrored front-camera picture
+  const [rEye, lEye] = (e1.u < e2.u) !== PC.flip ? [e1, e2] : [e2, e1];
+  const pick = PC.which === 'left' ? lEye : PC.which === 'right' ? rEye : {u:(e1.u+e2.u)/2, v:(e1.v+e2.v)/2};
+  const [du, dv] = turn(pick.u - w/2, pick.v - h/2, upright(f, w, h));
+  const raw = {du, dv, d:Math.max(e1.d, e2.d), w, h};
+  const e = eyeFrom(raw, PC.f);
+  if (!(e.z > .08 && e.z < 3)) return;
+  trk.raw = raw; trk.seen = now;
+  trk.eye.lerp(e, trk.n++ < 3 ? 1 : .45);
+  if (window.__debugEye) window.__debugEye(trk.eye.toArray());
+  sendEye(trk.eye);
+  tag.classList.add('on');
+  txt.textContent = `${Math.round(seamDist(trk.eye)*100)} cm from the seam`;
+}
+$('p-eye').addEventListener('click', startTracking);
+$('p-cal').addEventListener('click', () => {
+  if (!trk || !trk.raw) { $('p-cal').textContent = 'No face yet: look at the phones'; return; }
+  // find the focal scale that puts your eyes at the set distance from the seam
+  const want = calCm()/100; let lo = .25, hi = 4;
+  for (let k=0;k<40;k++) { const m = (lo+hi)/2, e = eyeFrom(trk.raw, m); if (seamDist(e) < want) lo = m; else hi = m; }
+  PC.f = (lo+hi)/2; savePC(); trk.n = 0;
+  $('p-cal').textContent = 'Calibrated ✓';
+  setTimeout(() => $('p-cal').textContent = `Calibrate at ${calCm()} cm`, 2000);
+});
+const WHICH = {both:'Both eyes', left:'Left eye open', right:'Right eye open'};
+$('p-which').textContent = WHICH[PC.which] || WHICH.both;
+$('p-which').addEventListener('click', () => {
+  PC.which = PC.which === 'both' ? 'left' : PC.which === 'left' ? 'right' : 'both'; savePC();
+  $('p-which').textContent = WHICH[PC.which];
+});
+$('p-flip').addEventListener('click', () => { PC.flip = !PC.flip; savePC(); trk && (trk.n = 0); $('p-flip').textContent = PC.flip ? 'Flipped: tap to undo' : 'Moves the wrong way? Flip'; });
+addEventListener('pagehide', () => { stopTracking(); unpair(); });
+
+/* ---------- two phones paired directly (WebRTC; the codes are shown screen to screen) ---------- */
+// The first phone (left or lying) offers, the second answers. Each code is a QR the other phone reads
+// with its front camera; after that they talk over the Wi-Fi with no server in between. The phone that
+// sees your face sends where your eyes are; the other draws for that eye when it can't see you itself.
+let peer = null;         // {pc, ch}
+let remote = null;       // the other phone's eye: {eye, at}
+let pairing = null;      // while the codes are being shown and read
+const shown = V();       // the eye this phone draws for, eased
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const toB64 = a => { let s = '', v = 0, n = 0; for (const x of a) { v = v << 8 | x; n += 8; while (n >= 6) { n -= 6; s += B64[v >> n & 63]; } } if (n) s += B64[v << (6 - n) & 63]; return s; };
+const fromB64 = s => { const out = []; let v = 0, n = 0; for (const ch of s) { const i = B64.indexOf(ch); if (i < 0) throw new Error('code'); v = v << 6 | i; n += 6; if (n >= 8) { n -= 8; out.push(v >> n & 255); } } return out; };
+const UUID = /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\.local$/i;
+// A session description cut down to what changes between phones: about 150 letters, a small QR.
+function pack(sdp, kind) {
+  const g = re => (sdp.match(re) || [])[1];
+  const uf = g(/a=ice-ufrag:(\S+)/), pw = g(/a=ice-pwd:(\S+)/), fp = g(/a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/), st = g(/a=setup:(\w+)/);
+  if (!uf || !pw || !fp) throw new Error('sdp');
+  const cs = [];
+  for (const m of sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)) {
+    const u = m[1].match(UUID), a = u ? 'm' + toB64((u.slice(1).join('').match(/../g)).map(h => parseInt(h, 16))) : m[1];
+    const c = a + ',' + m[2];
+    if (!cs.includes(c) && cs.length < 4) cs.push(c);
+  }
+  if (!cs.length) throw Object.assign(new Error('no address'), {name:'NoAddress'});
+  return ['C1', kind, uf, pw, toB64(fp.split(':').map(h => parseInt(h, 16))), st === 'passive' ? 'p' : 'a', ...cs].join('!');
+}
+function unpack(code) {
+  const f = code.split('!');
+  if (f[0] !== 'C1' || f.length < 7) return null;
+  const c = f.slice(6).map(x => { const [a, port] = x.split(','); const addr = a[0] === 'm' ? fromB64(a.slice(1)).map(b => b.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') + '.local' : a; return {addr, port}; });
+  return {kind:f[1], uf:f[2], pw:f[3], fp:fromB64(f[4]).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(':'), setup:f[5] === 'p' ? 'passive' : 'active', c};
+}
+function sdpFrom(p, type) {
+  const L = ['v=0', `o=- ${Date.now()} 2 IN IP4 127.0.0.1`, 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+    `a=ice-ufrag:${p.uf}`, `a=ice-pwd:${p.pw}`, 'a=ice-options:trickle', `a=fingerprint:sha-256 ${p.fp}`,
+    `a=setup:${type === 'offer' ? 'actpass' : p.setup}`, 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144'];
+  p.c.forEach((c, i) => L.push(`a=candidate:${i + 1} 1 udp ${2122260223 - i} ${c.addr} ${c.port} typ host generation 0`));
+  L.push('a=end-of-candidates');
+  return L.join('\r\n') + '\r\n';
+}
+function newPeer() {
+  const pc = new RTCPeerConnection({iceServers: []});
+  const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
+  const p = {pc, ch};
+  ch.onopen = () => { if (peer === p) paired(); };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3 || m.p) gameMsg(m); } catch(err) {} };
+  pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
+  return p;
+}
+const gathered = pc => pc.iceGatheringState === 'complete' ? Promise.resolve() : new Promise(r => {
+  const t = setTimeout(r, 3000);
+  pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
+});
+let lastSent = 0;
+function sendEye(e) {
+  const now = performance.now();
+  if (!peer || peer.ch.readyState !== 'open' || now - lastSent < 30) return;
+  lastSent = now;
+  try { peer.ch.send(JSON.stringify({e: e.toArray().map(v => Math.round(v*1e4)/1e4)})); } catch(err) {}
+}
+// the eye to draw for: your face as this phone sees it, else as the other phone sees it
+function phoneEye(now) {
+  const mine = trk && now - trk.seen < 400, theirs = remote && now - remote.at < 700;
+  const want = mine ? trk.eye : theirs ? remote.eye : trk ? trk.eye : G.eye;
+  if (!shown.lengthSq() || still) shown.copy(want); else shown.lerp(want, .5);
+  if (peer && !mine) {
+    const tag = $('trk'), txt = $('trk-t');
+    tag.classList.toggle('on', !!theirs);
+    txt.textContent = theirs ? `Eyes from the other phone: ${Math.round(seamDist(remote.eye)*100)} cm` : trk ? 'Looking for your face' : 'Paired: the other phone looks for your face';
+  }
+  return shown;
+}
+function setPairText(s) { $('pair-t').textContent = s; }
+function showCode(code) {
+  const box = $('pair-qr'); box.innerHTML = '';
+  const st = $('stage').getBoundingClientRect(), land = st.width > st.height;
+  const size = Math.floor(Math.min(land ? st.height - 24 : st.width - 24, land ? st.width*.6 : st.height*.6));
+  box.style.padding = Math.round(size*.06) + 'px';
+  new QRCode(box, {text: code, width: size, height: size, correctLevel: QRCode.CorrectLevel.L});
+  pairing.code = code;
+}
+async function startPairing() {
+  if (pairing) return stopPairing();
+  if (peer) { unpair(); return; }
+  if (onClaude) { $('p-pair').textContent = camMsg(); return; }
+  if (!window.RTCPeerConnection || !window.jsQR) { $('p-pair').textContent = 'This browser cannot pair'; return; }
+  const resume = !!trk; stopTracking();
+  const offer = mi() === 0;
+  pairing = {resume, offer, code: null, read: false, timer: 0, stream: null};
+  $('pair').hidden = false; $('pair-qr').innerHTML = ''; $('pair-qr').style.padding = '0';
+  setPairText('Starting the camera…');
+  try {
+    // the camera first: while it runs, Safari lets the page see the phone's own Wi-Fi address
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    if (!pairing) { stream.getTracks().forEach(t => t.stop()); return; }
+    pairing.stream = stream;
+    const v = $('pair-v'); v.srcObject = pairing.stream; await v.play();
+    const p = newPeer(); peer = p; pairing.peer = p;
+    if (offer) {
+      await p.pc.setLocalDescription(await p.pc.createOffer());
+      await gathered(p.pc);
+      if (!pairing) return;
+      showCode(pack(p.pc.localDescription.sdp, 'o'));
+      setPairText('Hold the two phones screen to screen, about 20 cm apart. The other phone reads this code, then this one reads its answer.');
+    } else setPairText('Hold this phone screen to screen with the other one, about 20 cm apart, so its camera (top of the glass) sees the other phone\'s code.');
+    scanLoop();
+  } catch(e) {
+    const msg = e && e.name === 'NoAddress' ? 'No Wi-Fi address found. Turn on Wi-Fi on both phones (the same network) and try again.' : onClaude ? 'The camera is blocked on this page.' : e && e.name === 'NotAllowedError' ? 'Camera not allowed: Settings › Safari › Camera.' : 'Pairing could not start: ' + (e && e.message || e);
+    setPairText(msg); $('pair-qr').innerHTML = '';
+    if (peer) { try { peer.pc.close(); } catch(err) {} peer = null; }
+  }
+}
+const scanCv = document.createElement('canvas');
+function scanLoop() {
+  if (!pairing) return;
+  pairing.timer = setTimeout(scanLoop, 120);
+  const v = $('pair-v');
+  if (v.readyState < 2 || !v.videoWidth) return;
+  const k = Math.min(1, 960/Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth*k), h = Math.round(v.videoHeight*k);
+  scanCv.width = w; scanCv.height = h;
+  const cx = scanCv.getContext('2d', {willReadFrequently:true});
+  pairing.mirror = !pairing.mirror;
+  cx.setTransform(pairing.mirror ? -1 : 1, 0, 0, 1, pairing.mirror ? w : 0, 0);
+  cx.drawImage(v, 0, 0, w, h);
+  const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts:'dontInvert'});
+  if (r && r.data) gotCode(r.data);
+}
+async function gotCode(code) {
+  if (!pairing || pairing.read) return;
+  const p = unpack(code);
+  if (!p) return;
+  const pc = pairing.peer.pc;
+  try {
+    if (pairing.offer && p.kind === 'a') {
+      pairing.read = true;
+      await pc.setRemoteDescription({type:'answer', sdp: sdpFrom(p, 'answer')});
+      setPairText('Got the answer. Connecting…');
+    } else if (!pairing.offer && p.kind === 'o') {
+      pairing.read = true;
+      await pc.setRemoteDescription({type:'offer', sdp: sdpFrom(p, 'offer')});
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc);
+      if (!pairing) return;
+      showCode(pack(pc.localDescription.sdp, 'a'));
+      setPairText('Got it. Keep holding: now the other phone reads this code.');
+    } else return;
+    const me = pairing;
+    setTimeout(() => { if (pairing === me && !(peer && peer.ch.readyState === 'open')) setPairText('They could not connect. Both phones must be on the same Wi-Fi (a guest Wi-Fi can keep phones apart; a personal hotspot from one of them works). Cancel and try again.'); }, 15000);
+  } catch(e) { pairing.read = false; setPairText('That code did not work: ' + (e && e.message || e)); }
+}
+function stopPairing(keep) {
+  if (!pairing) return;
+  const pr = pairing; pairing = null;
+  clearTimeout(pr.timer);
+  if (pr.stream) pr.stream.getTracks().forEach(t => t.stop());
+  $('pair-v').srcObject = null; $('pair').hidden = true; $('pair-qr').innerHTML = '';
+  if (!keep && peer === pr.peer) { try { peer.pc.close(); } catch(e) {} peer = null; }
+  if (pr.resume) startTracking();
+}
+function paired() {
+  stopPairing(true);
+  document.body.classList.add('paired');
+  $('p-pair').textContent = 'Paired ✓ (tap to unpair)'; $('p-pair').setAttribute('aria-pressed', 'true');
+}
+function lost() {
+  if (pad) $('gp-sub').textContent = 'Connection lost: Exit and pair again';
+  peer = null; remote = null; document.body.classList.remove('paired');
+  $('p-pair').textContent = 'Connection lost: pair again'; $('p-pair').setAttribute('aria-pressed', 'false');
+}
+function unpair() {
+  if (pad) setPad(false);
+  if (game) stopGame();
+  stopPairing();
+  if (peer) { try { peer.pc.close(); } catch(e) {} }
+  peer = null; remote = null; document.body.classList.remove('paired');
+  $('p-pair').textContent = 'Pair the phones'; $('p-pair').setAttribute('aria-pressed', 'false');
+}
+$('p-pair').addEventListener('click', startPairing);
+$('pair-x').addEventListener('click', () => stopPairing());
+// for tests: the code on show, and reading a code as if the camera had seen it
+window.__trk = () => trk && {rot: trk.rot, miss: trk.miss};
+window.__angle = () => S.angle;
+window.__pair = {code: () => pairing && pairing.code, read: gotCode, open: () => !!(peer && peer.ch.readyState === 'open'), remote: () => remote && remote.eye.toArray(), send: a => sendEye(V(...a)), eye: () => shown.toArray()};
+
+/* ---------- the game: one phone is the gamepad, and the town moves under the car ---------- */
+// Paired phones only. "Play" on one phone makes it the gamepad, and that phone runs the game, so the car
+// answers the stick at once, where the finger is. The car keeps its place on the lying phone and the town
+// moves under it; north stays away from you, as in 3DA. The town has no end: it repeats every NB blocks,
+// further than anyone sees. Whatever stands in front of the car lies flat, so that it never hides the car.
+// The other phone is told where the car and the view are, and at what time, and draws the town for now.
+let pad = null;          // on the gamepad: {x, y, boost, id}; `far`: the stick and buttons only, the game is on the other phone
+const plays = () => !!pad && !pad.far;      // this phone runs the game
+let game = null;         // on both phones: the game's state; mirror: true on the phone that is told
+const gameOn = () => !!game && game.kind !== '3da';     // the page's own game: its town is built for it
+const ROUND = 60, VMAX = .26, R_CAR = .013;
+const CELL = .32, NB = 6, P = CELL*NB;       // a block with its street; the town comes round again after NB blocks
+const HALF = .03, FRONT = .3;                // half a street's width; how far in front of the view the town is drawn
+const AX = .11, AZF = .075, AZB = .05;       // the view runs ahead of the car: sideways, towards you, away from you
+const wrapP = v => v - P*Math.round(v/P);                 // the shortest way round, -P/2 … P/2
+const wrapZ = z => z - P*Math.ceil((z - FRONT)/P);        // from FRONT back into the distance
+const cellOff = v => v - CELL*Math.round(v/CELL);         // from the middle of the nearest street
+// how far a house has risen: flat while its far wall is still in front of the car, up once the car is level with it
+const rise = r => { const t = Math.min(1, Math.max(0, (r + .045)/.057)); return 1 - t*t*(3 - 2*t); };
+const clk = () => performance.timeOrigin + performance.now();
+function send(m) { if (peer && peer.ch.readyState === 'open') { try { peer.ch.send(JSON.stringify(m)); } catch(e) {} } }
+// the channel may drop a message: say it four times, as long as it still holds
+const sendSure = (m, ok = () => true) => { for (const ms of [0, 120, 350, 800]) setTimeout(() => { if (ok()) send(m); }, ms); };
+function setText(id, s) { const el = $(id); if (el.textContent !== s) el.textContent = s; }
+// the page turned so that it reads upright from where you sit, when the rotation lock keeps it upright on a phone lying sideways
+function uprightLayer(el) {
+  const st = $('stage').getBoundingClientRect();
+  const r = table() && own && own.portrait ? 90*(own.rot || 1) : 0;
+  el.style.width = (r ? st.height : st.width) + 'px'; el.style.height = (r ? st.width : st.height) + 'px';
+  el.style.transform = `translate(-50%,-50%) rotate(${r}deg)`;
+  return r;
+}
+// from the page's own x and y (y down) to yours (x right, y away from you)
+function toYou(dx, dy) {
+  const r = table() && own && own.portrait ? (own.rot || 1) : 0;
+  return r === 1 ? [dy, dx] : r === -1 ? [-dy, -dx] : [dx, -dy];
+}
+
+// ----- the gamepad -----
+function setPad(on, quiet, tda) {
+  if (on && !(peer && peer.ch.readyState === 'open')) return;
+  if (pad && pad.far) { if (!on) leaveFar(); return; }
+  if (on === !!pad) return;
+  // 3DA as it is: 'real' with its own stick and buttons on this phone, 'split' with them on the other phone
+  pad = on ? {x: 0, y: 0, boost: false, hand: false, id: null, real: tda === 'real' || tda === 'split', split: tda === 'split'} : null;
+  document.body.classList.toggle('pad', !!pad);
+  $('gpad').hidden = !pad || pad.real;          // the real game brings its own stick and buttons, or they are on the other phone
+  boostBtn.textContent = tda ? 'Brake' : 'Boost';
+  handBtn.hidden = !(pad && tda); handBtn.classList.remove('on');        // the handbrake is 3DA's: the page's own game has none
+  if (pad && tda) { setText('gp-sub', ''); sendSure({g: 'on', w: '3da', far: pad.split ? 1 : 0}, plays); start3da(false, pad.real, pad.split); layoutPad(); }
+  else if (pad) { setText('gp-sub', ''); sendSure({g: 'on'}, plays); startGame(false); layoutPad(); }
+  else {
+    knob(0, 0); boostBtn.classList.remove('on');
+    if (!quiet) sendSure({g: 'off'}, () => !pad);
+    if (game && !game.mirror) stopGame();
+  }
+}
+// The even split: this phone is told and draws, and has the stick and the buttons that drive the car. What they
+// do goes to the phone with the game ({p: …}), which says back what the button would do and whether you sit in a car.
+function farPad(on) {
+  if (plays() || on === !!pad) return;
+  // the count of presses begins somewhere new every time, so that a pad begun anew is not taken for a press
+  pad = on ? {x: 0, y: 0, boost: false, hand: false, id: null, far: true, n: Math.floor(Date.now()/50) % 1e8} : null;
+  document.body.classList.toggle('pad', on);
+  $('gpad').hidden = !on;
+  knob(0, 0); boostBtn.classList.remove('on'); handBtn.classList.remove('on');
+  stick.style.visibility = $('gp-x').style.visibility = '';
+  if (on) { boostBtn.textContent = 'Brake'; handBtn.hidden = false; $('gp-zoom').hidden = true; for (const id of ['gp-sub', 'gp-hud', 'gp-msgt']) setText(id, ''); layoutPad(); }
+}
+// the way out from the phone with the stick: the phone with the game ends it for both; if that one is gone, this one stops alone
+function leaveFar() {
+  const g = game;
+  sendSure({g: 'end'}, () => game === g && !!(pad && pad.far));
+  setTimeout(() => { if (game === g && pad && pad.far) stopGame(); }, 1500);
+}
+// what the far pad does, to the phone with the game: at once when a finger does something, and with every picture
+// anew, each with its time, since the channel may drop one or bring them out of order
+const sendPad = () => { if (pad && pad.far) send({p: [+pad.x.toFixed(3), +pad.y.toFixed(3), (pad.boost ? 1 : 0) | (pad.hand ? 2 : 0), pad.n, Math.round(clk()*10)/10]}); };
+function layoutPad() {
+  if (!pad) return;
+  uprightLayer($('gp-ly'));
+  const ly = $('gp-ly'), s = Math.min(parseFloat(ly.style.height)*.5, parseFloat(ly.style.width)*.24, 170);
+  ly.style.setProperty('--s', Math.round(s) + 'px');
+}
+function knob(x, y) { $('gp-knob').style.transform = `translate(${x*70}%, ${y*70}%)`; }
+const stick = $('gp-stick');
+function stickAt(e) {
+  const r = stick.getBoundingClientRect(), rad = r.width/2;     // a circle: its box is the same however it is turned
+  let [x, y] = toYou((e.clientX - r.left - rad)/rad, (e.clientY - r.top - rad)/rad);
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  pad.x = x; pad.y = y;
+  // the knob moves in the layer's own frame: x right, y down as you see it
+  knob(x, -y); sendPad();
+}
+stick.addEventListener('pointerdown', e => { if (!pad) return; e.preventDefault(); stick.setPointerCapture(e.pointerId); pad.id = e.pointerId; stickAt(e); });
+stick.addEventListener('pointermove', e => { if (pad && e.pointerId === pad.id) stickAt(e); });
+const stickUp = e => { if (pad && e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; knob(0, 0); sendPad(); } };
+stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
+const boostBtn = $('gp-boost');
+const boost = on => e => { if (!pad) return; e.preventDefault(); pad.boost = on; boostBtn.classList.toggle('on', on); sendPad(); };
+boostBtn.addEventListener('pointerdown', boost(true));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) boostBtn.addEventListener(ev, boost(false));
+// 3DA's handbrake, held: the back wheels lock and the car swings round the way the stick points (Space on a keyboard)
+const handBtn = $('gp-hand');
+const hand = on => e => { if (!pad) return; e.preventDefault(); pad.hand = on; handBtn.classList.toggle('on', on); sendPad(); };
+handBtn.addEventListener('pointerdown', hand(true));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) handBtn.addEventListener(ev, hand(false));
+$('gp-start').addEventListener('pointerdown', e => { if (pad && pad.far) { e.preventDefault(); pad.n++; sendPad(); } });
+$('gp-start').addEventListener('click', () => { if (!game || game.mirror) return; if (game.kind === '3da') { if (game.eng) game.eng.action(); } else newRound(); });
+$('gp-x').addEventListener('click', () => setPad(false));
+$('gpad').addEventListener('contextmenu', e => e.preventDefault());
+$('p-play').addEventListener('click', () => {
+  if (peer && peer.ch.readyState === 'open') return setPad(true);
+  const b = $('p-play'); b.textContent = 'Pair the phones first: tap Pair the phones on both';
+  setTimeout(() => b.textContent = 'Play: this phone is the gamepad', 5000);
+});
+function padStep(now) {
+  const g = game; if (!g || g.real) return;
+  if (pad.far) {
+    // what is read is on the other phone: here only what drives the car, and only while the game is played
+    const h = g.hud, on = !!h && now - h.at < 2500 && h.button != null, car = on && h.inCar;
+    setText('gp-start', on ? h.button : '');
+    $('gp-start').style.visibility = on && h.button ? '' : 'hidden';
+    boostBtn.style.visibility = handBtn.style.visibility = car ? '' : 'hidden';
+    stick.style.visibility = on ? '' : 'hidden';
+    $('gp-x').style.visibility = on ? 'hidden' : '';        // while it is played the way out is in the game's menu, on the other phone
+    if (!car) { pad.boost = pad.hand = false; boostBtn.classList.remove('on'); handBtn.classList.remove('on'); }
+    // the game waits: the stick is let go, whatever became of the finger on it; it is taken up anew afterwards
+    if (!on && (pad.id !== null || pad.x || pad.y)) { try { stick.releasePointerCapture(pad.id); } catch(e) {} pad.id = null; pad.x = pad.y = 0; knob(0, 0); }
+    sendPad();
+    return;
+  }
+  if (g.kind === '3da') {
+    setText('gp-hud', g.top); setText('gp-start', g.button); setText('gp-msgt', g.text);
+    $('gp-start').style.visibility = g.button ? '' : 'hidden';
+    boostBtn.style.visibility = handBtn.style.visibility = g.onFoot ? 'hidden' : '';        // on foot there is nothing to brake
+    if (g.onFoot && pad && pad.hand) { pad.hand = false; handBtn.classList.remove('on'); }
+    if (peer) setText('gp-sub', now - g.heard < 3000 ? '' : 'Waiting for the other phone…');
+    return;
+  }
+  $('gp-start').style.visibility = ''; boostBtn.style.visibility = '';
+  setText('gp-hud', `★ ${g.score}` + (g.state === 'run' ? `   ${clock(g.left)}` : ''));
+  setText('gp-start', g.state === 'run' ? 'Restart' : g.state === 'over' ? 'Play again' : 'Start');
+  setText('gp-msgt', hint(now));
+  if (peer) setText('gp-sub', now - g.heard < 3000 ? '' : 'Waiting for the other phone…');
+}
+const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0'); };
+const hint = now => now < game.msgUntil ? game.msg : game.state === 'ready' ? 'Press Start, then drive to the stars' : '';
+
+// ----- the game: started and stopped on both phones -----
+const BKEY = 'corner-v12-best';
+function gameMsg(m) {
+  const now = performance.now();
+  if (m.k) {
+    // the two clocks: the phone that is told asks, the gamepad answers with its own time
+    if (m.k.length === 1) { if (game && !game.mirror) { game.heard = now; send({k: [m.k[0], clk()]}); } }
+    else if (game && game.mirror) {
+      const t = clk(); game.pings.push([t - m.k[0], m.k[1] - (m.k[0] + t)/2]);
+      if (game.pings.length > 20) game.pings.shift();
+      game.off = game.pings.reduce((a, b) => b[0] < a[0] ? b : a)[1];     // the answer that came back quickest is the truest
+    }
+    return;
+  }
+  // which game the gamepad plays: the page's own town, or 3DA (`w: '3da'`); what is on here gives way to it
+  const want = tda => { if (game && (game.kind === '3da') !== tda) stopGame(); if (!game) (tda ? start3da : startGame)(true); };
+  if (m.g === 'on') { if (plays()) setPad(false, true); want(m.w === '3da'); farPad(m.w === '3da' && !!m.far); }
+  if (m.g === 'off' && game && game.mirror) stopGame();
+  // the even split, asked for on the phone that lies: this one, which stands, shows the game
+  if (m.g === 'host' && !(game && game.split && !game.mirror)) { if (plays()) setPad(false, true); if (game) stopGame(); setPad(true, false, 'split'); }
+  if (m.g === 'end' && realOn()) setPad(false);
+  // the other phone's stick and buttons; an older one that comes late is left out
+  if (m.p && realOn()) { const p = m.p, was = game.padIn; if (!was || p[4] > was.t || p[4] < was.t - 5000) game.padIn = {x: p[0], y: p[1], brake: !!(p[2] & 1), hand: !!(p[2] & 2), n: p[3], t: p[4], at: now}; game.heard = now; }
+  if (m.s && !plays()) { want(false); if (game.mirror && (!game.snap || m.s[0] >= game.snap[0])) game.snap = m.s; }
+  if (m.h && game && game.mirror && game.kind !== '3da') game.hud = {score: m.h[0], left: m.h[1], state: m.h[2], best: m.h[3], text: m.h[4] || '', at: now};
+  if (m.q && !plays()) { want(true); if (game.mirror && (!game.snap || m.q.t >= game.snap.t)) { game.snap = m.q; if (m.a) game.area = m.a; } }
+  if (m.h3 && game && game.mirror && game.kind === '3da') game.hud = {top: m.h3[0], text: m.h3[1], button: m.h3[2], inCar: !!m.h3[3], at: now};
+}
+function startGame(mirror) {
+  let best = 0; if (!mirror) { try { best = +localStorage.getItem(BKEY) || 0; } catch(e) {} }
+  const now = performance.now();
+  game = {mirror, state: 'ready', score: 0, left: ROUND, best, car: {x: 0, z: 0, a: Math.PI/2, v: 0, vx: 0, vz: 0}, look: {x: 0, z: 0}, view: {x: 0, z: 0, vx: 0, vz: 0},
+    stars: [], tr: [], fol: null, stall: 0, bumpAt: 0, hudAt: 0, snapAt: 0, sentText: null, msg: '', msgUntil: 0, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0};
+  document.body.classList.add('game');
+  $('ghud').hidden = !mirror;
+  layout(); buildCity(); remeasure();
+  if (!mirror) for (const s of game.stars) placeStar(s);
+  // the two clocks are compared again and again, apart from the pictures' rhythm, so that some answers come back unhindered
+  else { const g = game; g.pinger = setInterval(() => { if (game === g) send({k: [clk()]}); else clearInterval(g.pinger); }, 190); send({k: [clk()]}); }
+}
+function stopGame() {
+  clearInterval(game.pinger);
+  if (pad && pad.far) farPad(false);
+  const tda = game.kind === '3da';
+  if (game.frame) game.frame.remove();
+  game = null; document.body.classList.remove('game'); $('ghud').hidden = true; $('c3').hidden = true;
+  $('gp-start').style.visibility = ''; boostBtn.style.visibility = handBtn.style.visibility = ''; $('gp-zoom').hidden = true;
+  if (tda) return;             // 3DA drew on a canvas of its own: the page's town is as it was
+  layout(); buildCity(); remeasure();
+}
+function newRound() {
+  Object.assign(game, {state: 'run', score: 0, left: ROUND, stall: 0});
+  for (const s of game.stars) placeStar(s);
+  say('Go!', 1200);
+}
+function say(t, ms) { game.msg = t; game.msgUntil = ms ? performance.now() + ms : Infinity; }
+
+// ----- the town of the game -----
+// Built with the town (it is rebuilt when the layout changes). Every house, tree and street mark is one
+// entry of three shapes drawn many times over (box, cylinder, ball), put anew for every picture: where it
+// lies from the view, the short way round, and how far it has risen. `d` is the town's own measure, the
+// view's middle at its origin.
+function followTown(d, hU, add, box, cyl, mat) {
+  const R = rng(23), items = [];
+  // back: how far behind its own middle the thing it belongs to ends (null: it never lies down)
+  const put = (g, c, x, y, z, sx, sy, sz, back = null, lift = 0) => items.push({g, c, x, y, z, sx, sy, sz, back, lift});
+  const tree = (x, z, r) => { put(1, '#6b4f36', x, .008, z, .004, .03*r, .004, .022*r); put(2, '#4f8d4a', x, .008, z, .022*r, .024*r, .022*r, .022*r, .045*r); };
+  // what each block is: one tower, parks, water, big houses, and the rest small houses
+  const kinds = Array.from({length: NB*NB}, (_, k) => k === 0 ? 'tower' : k < 5 ? 'park' : k < 7 ? 'water' : k < 14 ? 'big' : 'houses');
+  for (let k = kinds.length - 1; k > 0; k--) { const j = Math.floor(R()*(k + 1)); [kinds[k], kinds[j]] = [kinds[j], kinds[k]]; }
+  for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
+    const cx = (i + .5 - NB/2)*CELL, cz = (j + .5 - NB/2)*CELL, type = kinds[i*NB + j];
+    // the marks down the middle of the two streets this block brings along
+    for (const u of [-.08, 0, .08]) { put(0, '#e8e6dc', cx + u, 0, cz - CELL/2, .04, .0006, .003); put(0, '#e8e6dc', cx - CELL/2, 0, cz + u, .003, .0006, .04); }
+    if (type === 'water') {
+      put(0, '#c9c2b4', cx, 0, cz, .26, .008, .26); put(0, '#4f93c9', cx, 0, cz, .22, .0085, .22);
+      put(0, '#ffffff', cx + .04, .008, cz - .03, .05, .012, .02, .01);
+      continue;
+    }
+    put(0, type === 'park' ? '#7fae6a' : type === 'tower' ? '#ddd6c6' : '#c9c2b4', cx, 0, cz, .26, .008, .26);
+    if (type === 'park') { for (let k = 0; k < 8; k++) tree(cx - .1 + R()*.2, cz - .1 + R()*.2, .8 + R()*.5); continue; }
+    if (type === 'tower') {
+      put(1, '#eef0f2', cx, .008, cz, .016, .66*hU, .016, .045);
+      put(2, '#c6cdd5', cx, .008, cz, .045, .045, .045, .045, .68*hU);
+      put(1, '#eef0f2', cx, .008, cz, .005, .22*hU, .005, .045, .7*hU);
+      put(1, '#ff6f59', cx, .008, cz, .006, .03*hU, .006, .045, .92*hU);
+      for (const [a, b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) put(0, PAL[(a + b + 4) % PAL.length], cx + a*.085, .008, cz + b*.085, .06, .12*hU, .06, .03);
+      continue;
+    }
+    const big = type === 'big', n = big ? 2 : 3, step = big ? .125 : .085, size = big ? .11 : .072, tall = big ? .75 + R()*.25 : .3 + R()*.6;
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      const x = cx + (a - (n - 1)/2)*step, z = cz + (b - (n - 1)/2)*step;
+      const h = hU*(.1 + R()*.42*tall), c = PAL[Math.floor(R()*PAL.length)];
+      put(0, c, x, .008, z, size, h, size, size/2);
+      if (R() < .45) { const ox = (R() - .5)*.03, oz = (R() - .5)*.03; put(0, '#8d918e', x + ox, .008, z + oz, .022, .012, .03, size/2 + oz, h); }
+    }
+  }
+  // the town's cars: each keeps to a street and to one side of it, round and round
+  const tr = [];
+  for (let k = 0; k < 30; k++) {
+    const alongX = k % 2 === 0, line = (Math.floor(R()*NB) - NB/2)*CELL, dir = R() < .5 ? 1 : -1;
+    tr.push({alongX, dir, lane: line + dir*.012*(alongX ? 1 : -1), sp: (.03 + R()*.03)/P, off: R(), c: CARS[k % CARS.length]});
+  }
+  const count = [0, 0, 0];
+  for (const it of items) it.slot = count[it.g]++;
+  for (const t of tr) { t.slot = count[0]; count[0] += 2; }
+  const col = new THREE.Color();
+  const im = [box, cyl, new THREE.SphereGeometry(1, 14, 10)].map((geo, i) => {
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({roughness: .85}), count[i]);
+    m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const a = m.instanceMatrix.array; a.fill(0); for (let k = 0; k < count[i]; k++) a[k*16 + 15] = 1;
+    d.add(m); return m;
+  });
+  for (const it of items) im[it.g].setColorAt(it.slot, col.set(it.c));
+  for (const t of tr) { im[0].setColorAt(t.slot, col.set(t.c)); im[0].setColorAt(t.slot + 1, col.set('#dfe8ee')); }
+  // the road under all of it: one grey sheet that stays with the view
+  add(d, box, mat('#8e9497'), 0, -.004, FRONT - P/2 - .1, 3*P, .004, P + .4);
+  // your car
+  const car = new THREE.Group();
+  add(car, box, mat('#b8f04a'), 0, 0, 0, .042, .013, .021);
+  add(car, box, mat('#1d2a26', {roughness: .3}), -.003, .013, 0, .02, .009, .018);
+  add(car, box, mat('#fff7c2', {emissive: '#fff3a0', emissiveIntensity: 1}), .021, .004, .006, .002, .004, .005);
+  add(car, box, mat('#fff7c2', {emissive: '#fff3a0', emissiveIntensity: 1}), .021, .004, -.006, .002, .004, .005);
+  add(car, cyl, mat('#26302d'), -.012, .022, 0, .0012, .03, .0012);
+  add(car, box, mat('#ff6f59', {emissive: '#ff3b20', emissiveIntensity: .5}), -.006, .044, 0, .012, .008, .001);
+  d.add(car);
+  // the stars, and an arrow on the road towards the nearest one
+  const old = game.stars; game.stars = [];
+  const sg = new THREE.OctahedronGeometry(1, 0);
+  const sm = mat('#ffcf33', {emissive: '#ffb000', emissiveIntensity: .7, metalness: .2, roughness: .35});
+  for (let k = 0; k < 3; k++) {
+    const m = new THREE.Mesh(sg, sm); m.scale.set(.014, .02, .014); m.castShadow = true; d.add(m);
+    game.stars.push({mesh: m, x: old[k] ? old[k].x : 0, z: old[k] ? old[k].z : 0});
+  }
+  const ag = new THREE.BufferGeometry().setFromPoints([V(.013, 0, 0), V(-.006, 0, -.008), V(-.006, 0, .008)]); ag.computeVertexNormals();
+  const arrow = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({color: '#ffcf33', side: THREE.DoubleSide})); d.add(arrow);
+  game.fol = {items, tr, im, car, arrow};
+  game.tr = tr.map(() => ({x: 9, z: 9}));
+}
+// a block is solid; the streets between run on for ever
+const inBlock = (x, z, r) => Math.abs(cellOff(x)) > HALF - r && Math.abs(cellOff(z)) > HALF - r;
+const free = (x, z, r = R_CAR) => !inBlock(x, z, r);
+const apart = (ax, az, bx, bz) => Math.hypot(wrapP(ax - bx), wrapP(az - bz));
+// a star goes onto a street not far from the car, and not where one already is
+function placeStar(s) {
+  const c = game.car;
+  for (let i = 0; i < 80; i++) {
+    const w = Math.random()*Math.PI*2, r = .28 + Math.random()*.5;
+    let x = c.x + Math.cos(w)*r, z = c.z + Math.sin(w)*r;
+    if (Math.random() < .5) x = Math.round(x/CELL)*CELL + (Math.random() - .5)*.02; else z = Math.round(z/CELL)*CELL + (Math.random() - .5)*.02;
+    x = wrapP(x); z = wrapP(z);
+    if (!free(x, z, .016) || apart(x, z, c.x, c.z) < .22 || game.stars.some(o => o !== s && apart(o.x, o.z, x, z) < .2)) continue;
+    s.x = x; s.z = z; return;
+  }
+  s.x = wrapP(Math.round(c.x/CELL)*CELL + CELL); s.z = wrapP(Math.round(c.z/CELL)*CELL);
+}
+// put the town, the cars, the stars and your car where they are seen from the view, at the time T
+function place(T, now) {
+  const g = game, F = g.fol, c = g.car, v = g.view;
+  g.at = T;
+  const cx = wrapP(c.x - v.x), cz = wrapP(c.z - v.z);
+  const A = F.im.map(m => m.instanceMatrix.array);
+  for (const it of F.items) {
+    const z = wrapZ(it.z - v.z), a = A[it.g], o = it.slot*16;
+    let y = it.y, sy = it.sy;
+    if (it.back !== null) { const f = rise(z - it.back - cz); sy = sy*f + .0015*(1 - f); y += it.lift*f; }
+    a[o] = it.sx; a[o + 5] = sy; a[o + 10] = it.sz; a[o + 12] = wrapP(it.x - v.x); a[o + 13] = y; a[o + 14] = z;
+  }
+  const tt = (T % 1e7)/1000, a0 = A[0];
+  for (let k = 0; k < F.tr.length; k++) {
+    const t = F.tr[k], u = t.dir*(((tt*t.sp + t.off) % 1)*P - P/2), ax = t.alongX, x = ax ? u : t.lane, z = ax ? t.lane : u;
+    g.tr[k].x = x; g.tr[k].z = z;
+    const dx = wrapP(x - v.x), dz = wrapZ(z - v.z), o = t.slot*16;
+    a0[o] = ax ? .034 : .017; a0[o + 5] = .011; a0[o + 10] = ax ? .017 : .034; a0[o + 12] = dx; a0[o + 13] = 0; a0[o + 14] = dz;
+    a0[o + 16] = ax ? .018 : .015; a0[o + 21] = .008; a0[o + 26] = ax ? .015 : .018; a0[o + 28] = dx - (ax ? .002*t.dir : 0); a0[o + 29] = .011; a0[o + 30] = dz - (ax ? 0 : .002*t.dir);
+  }
+  for (const m of F.im) m.instanceMatrix.needsUpdate = true;
+  F.car.position.set(cx, 0, cz); F.car.rotation.set(0, c.a, now < g.stall ? Math.sin(now/40)*.08 : 0);
+  const known = !g.mirror || !!g.snap;
+  let near = null, nd = 9;
+  for (const s of g.stars) {
+    s.mesh.visible = known;
+    s.mesh.position.set(wrapP(s.x - v.x), .022 + .004*Math.sin(tt*3.3 + s.x*9), wrapZ(s.z - v.z)); s.mesh.rotation.y = tt*2.5;
+    const ex = wrapP(s.x - c.x), ez = wrapP(s.z - c.z), dd = Math.hypot(ex, ez);
+    if (dd < nd) { nd = dd; near = [ex, ez]; }
+  }
+  F.arrow.visible = known && !!near && nd > .07;
+  if (F.arrow.visible) { F.arrow.position.set(cx + near[0]/nd*.038, .003, cz + near[1]/nd*.038); F.arrow.rotation.y = Math.atan2(-near[1], near[0]); }
+  // the far end of the town goes into the sky, on the phone that looks into the distance
+  if (city.fog && mon) {
+    const q = G.scr[mi()], e = shown.lengthSq() ? shown : G.eye, deep = z => -(town.position.z + z*town.scale.x - e.z)*q.vn.z - (town.position.y - e.y)*q.vn.y + e.x*q.vn.x;
+    if (table() && mi() === 0) { city.fog.near = 1e3; city.fog.far = 1e3 + 1; }
+    else { const n = deep(-.9); city.fog.near = n; city.fog.far = Math.max(deep(-1.5), n + .05); }
+  }
+}
+// ----- on the gamepad: the game itself -----
+function gameStep(now) {
+  const g = game, dt = Math.min(.05, (now - g.last)/1000); g.last = now;
+  if (!g.fol) return;
+  const T = clk(), c = g.car, inp = pad || {x: 0, y: 0, boost: false};
+  // the stick says where to go, as seen from where you sit: up is away from you, into the town
+  const mag = Math.min(1, Math.hypot(inp.x, inp.y));
+  let want = 0;
+  if (now > g.stall && mag > .18) {
+    const ta = Math.atan2(inp.y, inp.x);              // heading: 0 along +x, turning towards -z
+    let da = ((ta - c.a + Math.PI*3) % (Math.PI*2)) - Math.PI;
+    const back = Math.abs(da) > 2.4 && c.v < .05;     // pulled right back: reverse instead of turning round
+    if (back) da = ((ta + Math.PI - c.a + Math.PI*3) % (Math.PI*2)) - Math.PI;
+    c.a += Math.max(-1, Math.min(1, da/(5*dt + 1e-6)))*5*dt*Math.min(1, .4 + Math.abs(c.v)/VMAX);
+    want = (back ? -.45 : 1)*mag*VMAX*(inp.boost ? 1.6 : 1)*Math.max(.25, Math.cos(Math.min(Math.abs(da), 1.4)));
+  }
+  c.v += (want - c.v)*Math.min(1, dt*(want ? 3 : 4));
+  const fx = Math.cos(c.a), fz = -Math.sin(c.a), x0 = c.x, z0 = c.z, nx = c.x + fx*c.v*dt, nz = c.z + fz*c.v*dt;
+  if (free(nx, nz)) { c.x = nx; c.z = nz; }
+  else if (free(nx, c.z)) { c.x = nx; c.v *= .9; }
+  else if (free(c.x, nz)) { c.z = nz; c.v *= .9; }
+  else c.v *= .3;
+  c.vx = dt ? (c.x - x0)/dt : 0; c.vz = dt ? (c.z - z0)/dt : 0;
+  // the traffic: a bump stops you for a moment and costs 2 seconds
+  // (a town car is long and narrow: there is room to pass it on the other side of the street)
+  for (let k = 0; k < g.tr.length; k++) {
+    const t = g.tr[k], dx = wrapP(c.x - t.x), dz = wrapP(c.z - t.z), dd = Math.hypot(dx, dz), ax = g.fol.tr[k].alongX;
+    if (Math.abs(ax ? dx : dz) < .034 && Math.abs(ax ? dz : dx) < .0165 && now - g.bumpAt > 900) {
+      g.bumpAt = now; g.stall = now + 500; c.v = -.4*c.v;
+      const px = c.x + dx/(dd || 1)*.02, pz = c.z + dz/(dd || 1)*.02;
+      if (free(px, pz)) { c.x = px; c.z = pz; }
+      if (g.state === 'run') { g.left -= 2; say('Bump! −2 s', 900); } else say('Bump!', 700);
+    }
+  }
+  c.x = wrapP(c.x); c.z = wrapP(c.z);
+  // the stars: one that was left far behind comes back near the car
+  for (const s of g.stars) {
+    const ds = apart(c.x, c.z, s.x, s.z);
+    if (ds < .034) { if (g.state === 'run') { g.score++; say('★ +1', 600); } placeStar(s); }
+    else if (ds > .95) placeStar(s);
+  }
+  if (g.state === 'run') {
+    g.left -= dt;
+    if (g.left <= 0) {
+      g.left = 0; g.state = 'over';
+      const rec = g.score > g.best; if (rec) { g.best = g.score; try { localStorage.setItem(BKEY, g.best); } catch(e) {} }
+      say(rec && g.score ? `Time! ${g.score} stars: a new best` : `Time! ${g.score} ${g.score === 1 ? 'star' : 'stars'} (best ${g.best})`, 0);
+    }
+  }
+  // the view goes with the car and a little ahead of it, so that you see where you are driving
+  const sp = Math.max(-1.2, Math.min(1.2, c.v/VMAX)), k = 1 - Math.exp(-dt/.45), vx0 = g.view.x, vz0 = g.view.z;
+  g.look.x += (AX*fx*sp - g.look.x)*k; g.look.z += (fz*sp*(fz*sp > 0 ? AZF : AZB) - g.look.z)*k;
+  g.view.x = wrapP(c.x + g.look.x); g.view.z = wrapP(c.z + g.look.z);
+  g.view.vx = dt ? wrapP(g.view.x - vx0)/dt : 0; g.view.vz = dt ? wrapP(g.view.z - vz0)/dt : 0;
+  place(T, now);
+  // tell the other phone: the time, the car and how it moves, the view and how it moves, the stars
+  const r4 = n => Math.round(n*1e4)/1e4;
+  if (now - g.snapAt > 14) { g.snapAt = now; send({s: [Math.round(T), r4(c.x), r4(c.z), r4(c.a), r4(c.vx), r4(c.vz), r4(g.view.x), r4(g.view.z), r4(g.view.vx), r4(g.view.vz), now < g.stall ? 1 : 0, ...g.stars.flatMap(s => [r4(s.x), r4(s.z)])]}); }
+  const text = hint(now);
+  if (now - g.hudAt > 200 || text !== g.sentText) { g.hudAt = now; g.sentText = text; send({h: [g.score, Math.round(g.left*10)/10, g.state, g.best, text]}); }
+}
+// ----- on the other phone: the same town, for the same moment -----
+function mirrorStep(now) {
+  const g = game;
+  uprightLayer($('gh-ly'));
+  const h = g.hud, live = h && now - h.at < 1500;
+  setText('gh-score', live ? `★ ${h.score}` + (h.state === 'run' ? `   ${clock(h.left)}` : '') : '★ 0');
+  setText('gh-text', live ? h.text : 'Waiting for the gamepad: tap Play on the other phone');
+  if (!g.fol) return;
+  const T = clk() + g.off, sn = g.snap;
+  if (sn) {
+    // what the gamepad said, carried on to this moment by how it was moving
+    const dt = g.pings.length ? Math.max(0, Math.min(.25, (T - sn[0])/1000)) : 0, c = g.car;
+    c.x = sn[1] + sn[4]*dt; c.z = sn[2] + sn[5]*dt; c.a = sn[3];
+    g.view.x = sn[6] + sn[8]*dt; g.view.z = sn[7] + sn[9]*dt;
+    g.stall = sn[10] ? now + 100 : 0;
+    g.stars.forEach((s, i) => { if (sn[12 + 2*i] !== undefined) { s.x = sn[11 + 2*i]; s.z = sn[12 + 2*i]; } });
+  }
+  place(T, now);
+}
+/* ---------- 3DA: the real map and the real game ---------- */
+// The game itself, built into a file beside this page (3da.js, from src/corner/engine.ts of the game) and loaded
+// only when asked for. This page stays what it is: it knows the glasses, the eye, the pairing and the pad, and
+// tells 3DA for every picture where this phone's glass is and where the eye is. The phone that is the gamepad
+// plays; the other is told each moment ({q: …}) and draws it for now, as in the page's own game.
+const AKEY = 'corner-v12-area';
+const areas = () => table() ? [20, 25, 30, 35, 40] : [60, 80, 100, 120, 150, 200];
+let down = 12;   // metres of town across the lying phone: − and + on the pad
+let area3 = 25;
+const zoom3 = d => { if (!game || game.kind !== '3da' || game.mirror) return; const AREAS = areas(); area3 = AREAS[Math.max(0, Math.min(AREAS.length - 1, AREAS.indexOf(area3) + d))]; try { localStorage.setItem(AKEY + S.mode, area3); } catch(e) {} game.said = `${area3} m of town across this phone`; game.saidUntil = performance.now() + 1500; };
+$('gp-zo').addEventListener('click', () => zoom3(1)); $('gp-zi').addEventListener('click', () => zoom3(-1));
+const CITIES3 = [['Hamburg',53.5503,9.993],['Berlin',52.517,13.3889],['Munich',48.1372,11.5755],['Cologne',50.9384,6.9599],['Vienna',48.2083,16.3731],['Zurich',47.3769,8.5417],['Paris',48.8566,2.3522],['London',51.5074,-.1278],['Amsterdam',52.3731,4.8926],['Rome',41.8986,12.4769],['New York',40.758,-73.9855],['San Francisco',37.7879,-122.4075],['Tokyo',35.6595,139.7005]];
+const CKEY = 'corner-v12-city';
+$('p-city').innerHTML = CITIES3.map((c, i) => `<option value="${i}">${c[0]}</option>`).join('');
+try { const k = JSON.parse(localStorage.getItem(CKEY) || '{}'); if (CITIES3[k.city]) $('p-city').value = k.city; if (k.place) $('p-place').value = k.place; } catch(e) {}
+let eng3 = null, lib3 = null, tries3 = 0;
+// 3DA keeps things in the browser's store under names that begin with "3da-" (the skill, the garage, the story,
+// Christmas…), and this page lies on the same address as the game. So before 3DA is loaded those names are sent
+// to a place of their own: playing here never reads or writes a saved game. This page's own names stay as they are.
+function ownStore() {
+  let real; try { real = window.localStorage; } catch(e) { return true; }     // no store at all: nothing can be written
+  if (!real || real.corner3da) return true;
+  const at = k => /^(3da-|drive-it-3d$)/.test(k = String(k)) ? 'corner-v12-3da/' + k : k;
+  const store = {corner3da: true, getItem: k => real.getItem(at(k)), setItem: (k, v) => real.setItem(at(k), String(v)), removeItem: k => real.removeItem(at(k)),
+    key: i => real.key(i), clear() {}, get length() { return real.length; }};
+  try { Object.defineProperty(window, 'localStorage', {value: store, configurable: true}); } catch(e) {}
+  let got; try { got = window.localStorage; } catch(e) {}
+  return got === store;
+}
+// the file is asked for under this page's version, so that a new page never runs an old copy of it; after a
+// failure under another address, since a browser may remember that an address did not load
+const load3da = () => lib3 ||= (ownStore() ? import('./3da.js?v=' + VERSION + (tries3 ? '&r=' + tries3 : '')) : Promise.reject(new Error('no store of its own'))).then(() => { if (!window.corner3da) throw new Error('no 3DA in this copy'); return window.corner3da; }).catch(e => { lib3 = null; tries3++; throw e; });
+function start3da(mirror, real, split) {
+  area3 = table() ? 25 : 100;
+  try {
+    const saved = +localStorage.getItem(AKEY + S.mode);
+    if (areas().includes(saved)) area3 = saved;
+  } catch {}
+  const now = performance.now();
+  const g = game = {kind: '3da', mirror, real: !!real, split: !!split, padIn: null, frame: null, eng: null, state: 'loading', drawn: false, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0,
+    snapAt: 0, hudAt: 0, sentText: null, top: '', text: 'Loading 3DA…', button: '', area: area3, said: '', saidUntil: 0};
+  document.body.classList.add('game');
+  $('ghud').hidden = !mirror; $('gp-zoom').hidden = false;
+  if (mirror) { g.pinger = setInterval(() => { if (game === g) send({k: [clk()]}); else clearInterval(g.pinger); }, 190); send({k: [clk()]}); }
+  if (real) return openReal(g);
+  const typed = mirror ? '' : $('p-place').value.trim(), c = CITIES3[+$('p-city').value] || CITIES3[0];
+  if (!mirror) { try { localStorage.setItem(CKEY, JSON.stringify({city: +$('p-city').value, place: typed})); } catch(e) {} }
+  load3da().then(async E => {
+    if (game !== g) return;
+    g.eng = eng3 ||= E.open($('c3'), phone);
+    if (mirror) { g.state = 'ready'; return; }         // it loads the streets the gamepad is in, once told
+    let at = {lat: c[1], lon: c[2]};
+    if (E.BAKED_AT) { const [lat, lon] = E.BAKED_AT.split(',').map(Number); at = {lat, lon}; }
+    else if (typed) {
+      g.text = `Looking for ${typed}…`;
+      const f = await E.placeNamed(typed);
+      if (game !== g) return;
+      if (!f) { g.state = 'failed'; g.text = `"${typed}" was not found: Exit, and try another name`; return; }
+      at = f.at;
+    }
+    g.text = 'Loading the streets…';
+    await g.eng.start(at);
+    if (game === g) { g.state = 'ready'; g.text = ''; }
+  }).catch(e => { if (game === g) { g.state = 'failed'; g.text = g.eng ? 'These streets did not load: Exit, and try again' : '3DA did not load: Exit, and try again'; } });
+}
+// where this phone's glass is and where the eye is, for 3DA
+const arr = v => [v.x, v.y, v.z];
+// Both glasses use one plane of ground. Calculate pitch from the fixed seat, never from head motion.
+function desk(now, area) {
+  const eye = arr(phoneEye(now));
+  if (!table()) return {eye, anchor:[0, G.yb, G.zc], scale:area/G.W, open:false};
+  const anchor = [0, G.y0, G.b + G.H/2];
+  const seat = Math.atan2(G.eye.y - anchor[1], Math.hypot(G.eye.x, G.eye.z - anchor[2]));
+  return {eye, anchor, scale:area/G.W, open:true, tilt:seat - down*Math.PI/180};
+}
+function frame3da(now) {
+  const q = G.scr[mi()];
+  const pose = game.mirror && game.snap?.desk || desk(now, game.area);
+  return {glass: [{pa: arr(q.pa), pb: arr(q.pb), pc: arr(q.pc)}], ...pose};
+}
+function step3da(now) {
+  const g = game, e = g.eng, real = (now - g.last)/1000, dt = Math.min(.1, real); g.last = now;
+  if (g.real) { if (now - g.laidAt > 500) layoutReal(); return; }      // the game's own page draws, in its frame
+  if (!g.mirror) g.area = area3;            // the gamepad chooses how much town is seen, and says so with every moment
+  if (e) { e.viewR = table() ? 130 : g.area*1.3; e.reach = table() ? 160 : g.area*1.6; }
+  if (g.mirror) {
+    uprightLayer($('gh-ly'));
+    const h = g.hud, live = h && now - h.at < 2500;
+    const far = !!(pad && pad.far), other = far ? 'other phone' : 'gamepad';
+    let text = live ? h.text : g.snap ? `The ${other} has gone quiet` : `Waiting for the ${other}…`;
+    if (e && g.snap) {
+      e.frame = frame3da(now);
+      // what the gamepad said, carried on to this moment. Both phones count from the start of their picture,
+      // not from when they get round to it, so a phone that draws slowly is not also behind by its drawing
+      const age = g.pings.length ? Math.max(0, Math.min(.25, (performance.timeOrigin + now + g.off - g.snap.t)/1000)) : 0;
+      const st = e.show(g.snap, dt, age);
+      if (st === 'ok') g.drawn = true;
+      else text = st === 'failed' ? 'These streets did not load. Trying again…' : 'Loading the streets…';
+    }
+    setText('gh-score', live && !far ? h.top : ''); setText('gh-text', text);       // with the even split the top line is the game's own, on the other phone
+  } else if (e && g.state === 'ready') {
+    e.frame = frame3da(now);
+    e.play(dt, {x: pad ? pad.x : 0, y: pad ? pad.y : 0, brake: !!(pad && pad.boost), hand: !!(pad && pad.hand)}, real);
+    g.drawn = true;
+    if (now - g.snapAt > 30) { g.snapAt = now; send({q: e.snapshot(Math.round(performance.timeOrigin + now)), a: g.area}); }
+    const h = e.hud(); g.top = h.top; g.text = now < g.saidUntil ? g.said : h.text;
+    g.button = h.inCar ? 'Get out' : h.button ? h.button[0].toUpperCase() + h.button.slice(1) : '';
+    g.onFoot = !h.inCar;
+    // on foot with no car in reach the pad has one thing left, the stick: say what it is for
+    if (g.onFoot && !g.button && !g.text) g.text = 'On foot: walk up to a car to get in';
+    if (now - g.hudAt > 250 || g.text !== g.sentText) { g.hudAt = now; g.sentText = g.text; send({h3: [h.top, g.text]}); }
+  }
+  $('c3').hidden = !g.drawn;
+}
+// ----- 3DA as it is: the game's own page in a frame -----
+// On one phone the game's own page (one folder up) is shown in a frame over the stage: the game with its menu,
+// its little map and its saved game. It finds this page around it (window.cornerHost, src/corner/host.ts of the
+// game) and then draws through this phone's glass instead of from above, asking at every picture where the glass
+// and the eye are, and hands each moment back to be sent on. With the rotation lock the page stays upright on a
+// phone held sideways, so the frame is turned a quarter and reads upright from the seat; a touch lands where it is
+// seen. The other phone is told as before ({q: …}).
+// Which screen shows what is a setting, since other pairs of screens may want another one. Two are there:
+//  - the even split ('split', what two phones get): the frame on the phone that stands, with all that is read and
+//    chosen (the little map, the money, the job, the menu); the phone that lies is told, and has the stick and
+//    the buttons that drive the car (farPad), which the game takes from here (cornerHost.pad);
+//  - the whole game on one phone ('real'), with its own stick and buttons; the other phone is only told.
+function openReal(g) {
+  const f = g.frame = document.createElement('iframe');
+  f.id = 'f3'; f.title = '3DA';
+  // asked for afresh every time: an old copy of the game's page would name files that are gone
+  f.src = '../?corner=' + VERSION + '&t=' + Date.now();
+  g.state = 'ready'; g.text = ''; g.drawn = true; g.laidAt = 0;
+  $('stage').appendChild(f);
+  layoutReal();
+}
+function layoutReal() {
+  const g = game, f = g && g.frame; if (!f) return;
+  g.laidAt = performance.now();
+  const was = f.style.cssText, r = uprightLayer(f);
+  // turned or resized: the game's page asks again where the glass's corners and bars are
+  if (f.style.cssText !== was || f.dataset.r !== String(r)) { f.dataset.r = r; try { f.contentWindow.dispatchEvent(new Event('resize')); } catch(e) {} }
+}
+// this phone's glass as the frame lies on it: its right along the seam to your right, its up away from the seam
+function frameReal(now) {
+  const q = G.scr[mi()], tb = table(), tall = tb && own && own.portrait;
+  const L = tall ? q.H : q.W, Sh = tall ? q.W : q.H;
+  const pa = tb ? q.mid.clone().addScaledVector(q.ex, -L/2).addScaledVector(q.ey, -Sh/2) : q.pa;
+  const pb = tb ? pa.clone().addScaledVector(q.ex, L) : q.pb, pc = tb ? pa.clone().addScaledVector(q.ey, Sh) : q.pc;
+  return {glass: [{pa: arr(pa), pb: arr(pb), pc: arr(pc)}], ...desk(now, area3)};
+}
+const realOn = () => !!(game && game.real && !game.mirror);
+window.cornerHost = {
+  get version() { return VERSION; },
+  frame: () => realOn() ? frameReal(performance.now()) : null,
+  // metres of town across the lying phone; with a step, the next one first
+  pitch: value => {
+    if (!table()) return null;
+    if (Number.isFinite(value)) down = Math.max(8, Math.min(20, value));
+    return down;
+  },
+  area: step => { if (step) zoom3(step); return area3; },
+  clock: clk,
+  // this moment for the other phone, the line at its top and what is said under it
+  // while the game is played also what its button would do now and whether you sit in a car, for the other phone's buttons
+  tell(snap, top, text, button) {
+    if (!realOn()) return;
+    const g = game, now = performance.now();
+    g.area = area3; g.top = top; g.text = text; g.told = (g.told || 0) + 1;
+    if (snap) g.moment = [snap.t, ...snap.cam];             // for tests: the last moment told
+    if (snap) send({q: snap, a: area3});
+    const says = text + '|' + (button ? button.join('|') : '');
+    if (now - g.hudAt > 250 || says !== g.sentText) { g.hudAt = now; g.sentText = says; send({h3: [top, text, button ? button[0] : null, !!(button && button[1])]}); }
+  },
+  // the even split: what drives the car is on the other phone, and is this
+  split: () => realOn() && game.split,
+  pad: () => { const p = realOn() && game.padIn; return p && performance.now() - p.at < 400 ? p : null; },
+  // the phone this page is on
+  where: () => table() ? (mi() === 1 ? 'standing' : 'lying') : '',
+  // how far the glass's corners, island and bars reach in from the frame's top, right, bottom and left: this
+  // page's own, turned with the frame
+  safe() {
+    const cs = getComputedStyle($('safe')), px = k => parseFloat(cs[k]) || 0;
+    const t = px('paddingTop'), r = px('paddingRight'), b = px('paddingBottom'), l = px('paddingLeft');
+    const rot = table() && own && own.portrait ? (own.rot || 1) : 0;
+    return rot === 1 ? [r, b, l, t] : rot === -1 ? [l, t, r, b] : [t, r, b, l];
+  },
+  // back to this page's own town; a moment later, since the one who asks is the page in the frame that goes
+  leave: () => setTimeout(() => { if (realOn()) setPad(false); }, 0),
+};
+const play3 = (id, way, label) => $(id).addEventListener('click', () => {
+  if (peer && peer.ch.readyState === 'open') return setPad(true, false, way);
+  const b = $(id); b.textContent = 'Pair the phones first: tap Pair the phones on both';
+  setTimeout(() => b.textContent = label, 5000);
+});
+// the even split: the game on the phone that stands. Asked for on the one that lies, that one is told to show it
+const SPLIT = 'Play 3DA · Chase camera · Drive below, map above';
+$('p-play4').addEventListener('click', () => {
+  if (!(peer && peer.ch.readyState === 'open')) { const b = $('p-play4'); b.textContent = 'Pair the phones first: tap Pair the phones on both'; return setTimeout(() => b.textContent = SPLIT, 5000); }
+  if (!table()) return setPad(true, false, 'real');          // no phone lies: the whole game here
+  if (mi() === 1) return setPad(true, false, 'split');
+  sendSure({g: 'host'}, () => !game);
+});
+play3('p-play5', 'real', 'Play 3DA: the whole game on this phone');
+play3('p-play3', true, 'Play 3DA, the simple way: this phone is the gamepad');
+// for tests
+window.__3da = {frame: () => game && game.frame, zoom: zoom3, state: () => game && game.kind === '3da' && {mirror: game.mirror, real: game.real, split: game.split, far: !!(pad && pad.far), padIn: game.padIn, told: game.told || 0, moment: game.moment, state: game.state, area: game.area, drawn: game.drawn, text: game.text, top: game.top, button: game.button, off: game.off, pings: game.pings.length, snap: !!game.snap, hud: game.hud, at: performance.timeOrigin + game.last}, eng: () => eng3};
+
+addEventListener('resize', () => setTimeout(layoutPad, 100));
+// for tests
+window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost, hand: pad.hand}, stick: (x, y, b, h) => { if (pad) { pad.x = x; pad.y = y; pad.boost = !!b; pad.hand = !!h; } },
+  state: () => game && {mirror: game.mirror, state: game.state, score: game.score, left: game.left, car: {...game.car}, view: {...game.view}, at: game.at, stars: game.stars.map(s => [s.x, s.z]), off: game.off, pings: game.pings.length, hud: game.hud},
+  msg: m => gameMsg(m), free, cost: (n = 200) => { const t = performance.now(); for (let i = 0; i < n; i++) place(game.at, t); return (performance.now() - t)/n; }};
+
+const qrs = {};
+const ROLES = () => table() ? ['floor','back'] : ['left','right'];
+function phoneLink(role) {
+  const q = S.size === 'phone' ? S : {...S, dist:30, up:table() ? 15 : 0, side:0, bezel:4};
+  role = ROLES()[role === 'left' ? 0 : 1];
+  return `${BASE}#phone-${role}-${q.mode === 'inside' ? 'in' : q.mode === 'table' ? 'tab' : 'out'}-${q.angle}-${q.dist}-${enc(q.up)}-${enc(q.side)}-${q.bezel}`;
+}
+function updLinks() {
+  if (phone) return;
+  $('nm-l').textContent = table() ? 'Lying phone' : 'Left phone'; $('nm-r').textContent = table() ? 'Standing phone' : 'Right phone';
+  $('me-l').textContent = table() ? 'This phone lies flat' : 'This phone is the left one';
+  $('me-r').textContent = table() ? 'This phone stands' : 'This phone is the right one';
+  for (const [r,k] of [['left','l'],['right','r']]) {
+    const u = phoneLink(r);
+    $('ln-'+k).textContent = u;
+    if (!window.QRCode) { $('qr-'+k).style.display = 'none'; continue; }
+    try { if (!qrs[k]) qrs[k] = new QRCode($('qr-'+k), {text:u, width:160, height:160, correctLevel:QRCode.CorrectLevel.M}); else { qrs[k].clear(); qrs[k].makeCode(u); } }
+    catch(e) { $('qr-'+k).style.display = 'none'; }
+  }
+}
+for (const k of ['l','r']) $('cp-'+k).addEventListener('click', async () => {
+  const b = $('cp-'+k);
+  try { await navigator.clipboard.writeText($('ln-'+k).textContent); b.textContent = 'Copied'; }
+  catch(e) { getSelection().selectAllChildren($('ln-'+k)); b.textContent = 'Selected: copy it'; }
+  setTimeout(() => b.textContent = 'Copy link', 2200);
+});
+$('me-l').addEventListener('click', () => { location.hash = phoneLink('left').split('#')[1]; scrollTo(0,0); });
+$('me-r').addEventListener('click', () => { location.hash = phoneLink('right').split('#')[1]; scrollTo(0,0); });
+$('go-l').addEventListener('click', () => { location.hash = 'left'; scrollTo(0,0); });
+$('go-r').addEventListener('click', () => { location.hash = 'right'; scrollTo(0,0); });
+addEventListener('keydown', e => { if (mon && (e.key === 'f' || e.key === 'F')) full(); });
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
+  catch(e) { getSelection().selectAllChildren($('code')); $('copy').textContent = 'Selected: press Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'Copy', 2200);
+});
+
+/* ---------- status ---------- */
+let lastStatus = '';
+function status(eye, ok) {
+  let s;
+  if (view === 'screens') s = 'These two pictures go on the two screens. Each is drawn at a slant, for your eye, so neither looks right on its own.';
+  else if (S.follow) s = ok ? '<b>Head tracking on:</b> the screens redraw for wherever you stand. Drag to walk around.' : '<b class="off">You are behind a screen.</b> Walk back round to the front.';
+  else {
+    const cm = Math.round(obsPos().distanceTo(G.eye)*100);
+    s = cm < 2 ? '<b>You are at the sweet spot.</b> The seam disappears and the city stands in depth. Drag to step away.'
+      : `<b class="off">${cm} cm from the sweet spot:</b> the city bends at the corner. The orange dot is where the pictures are drawn for.`;
+  }
+  if (s !== lastStatus) { $('status').innerHTML = s; lastStatus = s; }
+}
+
+/* ---------- loop ---------- */
+let cw = 0, ch = 0;
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (w && h && (w !== cw || h !== ch)) { cw = w; ch = h; renderer.setSize(w, h, false); obs.aspect = w/h; obs.updateProjectionMatrix(); if (phone) remeasure(); }
+}
+function placeLab(el, x, y) { el.style.left = x + 'px'; el.style.top = y + 'px'; }
+function frame(now) {
+  requestAnimationFrame(frame);
+  resize(); if (!cw) return;
+  const t = still ? 3 : (Date.now() % 1e7)/1000;
+  for (const m of movers) m(t);
+  if (anim) {
+    const k = Math.min(1, (now - anim.t0)/anim.d), e = k < .5 ? 2*k*k : 1 - (-2*k+2)**2/2;
+    for (const p of ['r','yaw','pitch']) O[p] = anim.from[p] + (anim.to[p] - anim.from[p])*e;
+    if (k === 1) anim = null;
+  }
+  renderer.setScissorTest(false);
+  if (mon) {
+    const i = mi();
+    if (trk) trackStep(now);
+    if (pad) padStep(now);
+    if (game) (game.kind === '3da' ? step3da : game.mirror ? mirrorStep : gameStep)(now);
+    if (game && game.kind === '3da' && game.drawn) return;       // 3DA has drawn this glass on its own canvas
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
+    if (offAxis(cams[i], G.scr[i], phoneEye(now))) renderer.render(city, cams[i]);
+    else { renderer.setClearColor(0x000000); renderer.clear(); }
+    return;
+  }
+  if (view === 'screens') {
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0x132420); renderer.setViewport(0, 0, cw, ch); renderer.clear();
+    const a = G.W/G.H, gap = 14, top = 64, bot = 64;
+    const iw = Math.min((cw - 3*gap)/2, (ch - top - bot)*a), ih = iw/a;
+    const x0 = (cw - 2*iw - gap)/2, y0 = top + (ch - top - bot - ih)/2;
+    renderer.setScissorTest(true);
+    for (let i=0;i<2;i++) {
+      const x = x0 + i*(iw + gap);
+      renderer.setViewport(x, ch - y0 - ih, iw, ih); renderer.setScissor(x, ch - y0 - ih, iw, ih);
+      if (offAxis(cams[i], G.scr[i], G.eye)) renderer.render(city, cams[i]);
+      else { renderer.setClearColor(0x000000); renderer.clear(); }
+      placeLab($('lab'+i), x, y0 + ih + 6);
+    }
+    renderer.setScissorTest(false);
+    status(G.eye, true);
+    return;
+  }
+  const me = obsPos();
+  const eye = S.follow ? me : G.eye;
+  let ok = true;
+  for (let i=0;i<2;i++) {
+    renderer.setRenderTarget(rts[i]);
+    if (offAxis(cams[i], G.scr[i], eye)) renderer.render(city, cams[i]);
+    else { ok = false; renderer.setClearColor(0x000000); renderer.clear(); }
+  }
+  renderer.setRenderTarget(null); renderer.setViewport(0, 0, cw, ch);
+  // the eye marker and its sight lines
+  const show = !S.follow && me.distanceTo(G.eye) > .02;
+  eyeMark.visible = eyeLines.visible = show;
+  if (show) {
+    eyeMark.position.copy(G.eye);
+    const a = eyeLines.geometry.attributes.position; let n = 0;
+    for (const q of G.scr) for (const p of [q.pa, q.pb, q.pc, q.pc.clone().add(q.pb).sub(q.pa)]) { a.setXYZ(n++, G.eye.x, G.eye.y, G.eye.z); a.setXYZ(n++, p.x, p.y, p.z); }
+    a.needsUpdate = true;
+  }
+  obs.position.copy(me); obs.lookAt(target());
+  renderer.render(room, obs);
+  status(eye, ok);
+}
+
+if (standalone && !location.hash) { try { const last = localStorage.getItem('corner-v12-last'); if (last) history.replaceState(null, '', '#' + last); } catch(e) {} }
+/* ---------- new versions ---------- */
+// A Home Screen icon keeps opening the address it was made from, and the phone (and the host's cache, per
+// address) can hold on to an old copy of the page. So the page asks for itself afresh, under an address
+// nothing can have kept, and if that copy is newer it moves to "?v=<number>", which the phone has never
+// loaded. The number is the corner-version meta tag at the top: raise it with every change to the page.
+const VERSION = +(document.querySelector('meta[name="corner-version"]')?.content || 0);
+let newer = 0, lastCheck = 0;
+$('p-ver').textContent = 'Version ' + VERSION;
+const update = () => location.replace(location.pathname + '?v=' + newer + location.hash);
+async function checkVersion() {
+  if (onClaude || !/^https?:$/.test(location.protocol) || Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(location.pathname + '?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const m = (await r.text()).match(/<meta name="corner-version" content="(\d+)">/);
+    if (!m || +m[1] <= VERSION) return;
+    newer = +m[1];
+    // already at the newer one's address and still old: leave it, rather than go round and round
+    if (new URLSearchParams(location.search).get('v') === String(newer)) return;
+    // paired, pairing or playing: a reload would drop the other phone, so only offer it
+    if (peer || pairing || pad || game) { $('p-ver').textContent = `Version ${VERSION} · tap for version ${newer}`; $('p-ver').style.color = '#e6f5c8'; return; }
+    update();
+  } catch(e) {}
+}
+$('p-ver').addEventListener('click', () => { if (newer > VERSION) update(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+window.__version = {own: VERSION, newer: () => newer, check: () => { lastCheck = 0; return checkVersion(); }};
+
+syncForm(); rebuild(); O = overview(); route(); updLinks();
+if (!mon && !['#setup','#phones'].includes(location.hash)) setTimeout(() => goTo(sweetSph()), still ? 0 : 1600);
+requestAnimationFrame(frame);
+checkVersion();
+}
+</script>
+</body>
+</html>

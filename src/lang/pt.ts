@@ -127,6 +127,7 @@ export const pt: Texts = {
   radioCaptions: 'Sem voz local neste idioma. As legendas estão ativadas.',
   radioMuted: 'Ative o som do jogo com ♪ para ouvir o rádio.',
   radioFailed: 'Rádio indisponível. Toque em FM para tentar de novo.',
+  radioSwitchedOff: 'Rádio desligado. Continue dirigindo ou toque em FM para tentar de novo.',
   broadcast: {
     ident: (city, station) => city ? `Olá, ${city}! Você está ouvindo ${station}.` : `Na estrada com ${station}.`,
     delivered: 'Mais uma encomenda chegou na hora. Parabéns a quem fez a entrega!',

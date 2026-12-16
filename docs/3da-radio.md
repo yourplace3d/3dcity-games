@@ -40,6 +40,12 @@ Run `VITE_PREVIEW=radio npm run build` and `npm run preview`. Open `/radio.html`
 
 The playable version uses musical rules, authored text and optional device speech. For a richer catalogue, have an editor commission or generate original stems, station IDs and presenter lines offline. Store rights records, tool and version, permitted territories, voice consent, source project and review status with each master. Review similarity, pronunciation and factual claims before releasing a versioned audio file and regional manifest. Keep provider keys server-side. Cache approved assets with a size cap and retain the procedural fallback. External news would need a separate licensed, attributed feed with freshness and moderation rules. No plan here to rebroadcast real stations or imitate named artists.
 
+## Testing automatic switch-off on a tablet
+
+In a preview, add `?radioTest=stall` to the game or listening room address. Tap **FM** in a car or in the listening room. The first request deliberately waits for six seconds without producing audio. FM should switch off with one notice. Tap **FM** again to hear the station. No setting is saved for this simulation. Reloading the special link repeats the test. The normal preview has no simulated delay.
+
+If speech access is blocked, the game still starts. Music and captions work without narration. The timer only runs while a music section is being generated. A manual stop, leaving the car, or pausing cancels the timer.
+
 ## Test gate before release
 
 Check seed repeatability, distinct arrangements, sample levels, track transitions, event freshness, all three languages, local-only voice selection, unavailable audio, storage denial, mute, car exit, hidden tabs, secret mode and quick retuning. Check the preview and WAV export at tablet size. On a physical iPad, check Safari audio after locking and unlocking, voice availability, frame rate on a dense street, and whether navigation remains readable. Listen through several tracks in each city and collect regional feedback before considering a live rollout.

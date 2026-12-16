@@ -78,7 +78,15 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
     voice.classList.toggle('absent', !available);
     label(voice, available ? T.radioVoice : T.radioCaptions);
   }
-  window.speechSynthesis?.addEventListener?.('voiceschanged', updateVoice);
+  // Some browser privacy settings can throw on access. Never ask for speech at game startup.
+  let listening = false;
+  function watchVoices() {
+    if (listening) return;
+    listening = true;
+    try {
+      window.speechSynthesis?.addEventListener?.('voiceschanged', updateVoice);
+    } catch { /* captions only */ }
+  }
   function show(track: Track) {
     playing = track;
     name.textContent = track.station;
@@ -104,7 +112,7 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
   }
   function failed() {
     disable();
-    message(T.radioFailed);
+    message(T.radioSwitchedOff);
   }
   function checkNews(now: number) {
     if (!playing) return;
@@ -135,6 +143,7 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
       return;
     }
     duck(false);
+    watchVoices();
     updateVoice();
     show(track);
     bar.hidden = false;

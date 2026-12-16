@@ -63,7 +63,7 @@ export class Announcer {
     if (!this.active) return;
     this.active = undefined;
     window.clearTimeout(this.timeout);
-    window.speechSynthesis.cancel();
+    try { window.speechSynthesis.cancel(); } catch { /* speech permission may have changed */ }
   }
 
   say(text: string, volume: number, duck: (speaking: boolean) => void): void {

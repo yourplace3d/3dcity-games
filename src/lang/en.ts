@@ -89,6 +89,7 @@ export const en = {
   radioCaptions: 'No local voice for this language. Captions are on.',
   radioMuted: 'Turn on game sound with ♪ to hear the radio.',
   radioFailed: 'Radio unavailable. Tap FM to try again.',
+  radioSwitchedOff: 'FM switched off. You can keep driving or tap FM to retry.',
   broadcast: {
     ident: (city: string | null, station: string) => city ? `Hello, ${city}! You’re listening to ${station}.` : `On the road with ${station}.`,
     delivered: 'Another delivery made it on time. A tip of the hat to our driver!',

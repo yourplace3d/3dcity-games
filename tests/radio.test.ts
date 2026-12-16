@@ -146,7 +146,7 @@ class RenderWorker {
   respond() { this.onmessage({ data: new ArrayBuffer(16) }); }
 }
 
-function setup() {
+function setup(denySpeech = false) {
   vi.useFakeTimers();
   const work: RenderWorker[] = [];
   vi.stubGlobal('Worker', class extends RenderWorker { constructor() { super(); work.push(this); } });
@@ -159,6 +159,9 @@ function setup() {
   } });
   const doc = Object.assign(new EventTarget(), { body: new Element(), hidden: false });
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  if (denySpeech) Object.defineProperty(window, 'speechSynthesis', {
+    configurable: true, get() { throw new DOMException('Speech unavailable', 'NotAllowedError'); },
+  });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('fetch', vi.fn());
   vi.stubGlobal('location', { search: '?try=radio' });
@@ -267,6 +270,60 @@ describe('car radio lifecycle', () => {
     radio.update(rio, true);
     expect(fields.get('.bulletin')!.textContent).toContain('Rio de Janeiro');
     expect(fields.get('.bulletin')!.textContent).not.toContain('home');
+  });
+
+  it('keeps the game and captioned FM usable even when reading the speech API throws', () => {
+    const { radio, button, fields, work } = setup(true);
+    vi.stubGlobal('SpeechSynthesisUtterance', class {});
+    radio.update(berlin, true);
+    button.click();
+    work[0].respond();
+    expect(radio.active()).toBe(true);
+    expect(fields.get('.bulletin')!.textContent).toContain('Berlin');
+    fields.get('.announce')!.click();
+    expect(radio.active()).toBe(true);
+  });
+
+  it('switches off a stalled station once, then allows a manual retry', () => {
+    const { button, work, radio, message } = setup();
+    radio.update(berlin, true);
+    button.click();
+    vi.advanceTimersByTime(6200);
+    expect(work[0].terminate).toHaveBeenCalledOnce();
+    expect(radio.active()).toBe(false);
+    radio.update(berlin, true);
+    vi.advanceTimersByTime(10000);
+    expect(work).toHaveLength(1);
+    expect(message).toHaveBeenCalledOnce();
+    expect(message).toHaveBeenCalledWith('FM switched off. You can keep driving or tap FM to retry.');
+    button.click();
+    work[1].respond();
+    work[1].respond();
+    vi.advanceTimersByTime(12000);
+    expect(radio.active()).toBe(true);
+    expect(message).toHaveBeenCalledOnce();
+  });
+
+  it('cancels the stall timer on manual power-off without showing an automatic notice', () => {
+    const { button, radio, message } = setup();
+    radio.update(berlin, true);
+    button.click();
+    button.click();
+    vi.advanceTimersByTime(8000);
+    expect(message).not.toHaveBeenCalled();
+    expect(radio.active()).toBe(false);
+  });
+
+  it('stops cleanly if a later section never arrives', () => {
+    const { button, work, radio, message, sources } = setup();
+    radio.update(berlin, true);
+    button.click();
+    work[0].respond();
+    work[0].respond();
+    sources[0].onended!();
+    vi.advanceTimersByTime(6200);
+    expect(radio.active()).toBe(false);
+    expect(message).toHaveBeenCalledOnce();
   });
 
   it('releases audio on worker failure or blocked start and allows retry', () => {

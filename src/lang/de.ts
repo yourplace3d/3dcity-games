@@ -116,6 +116,7 @@ export const de: Texts = {
   radioCaptions: 'Keine lokale Stimme für diese Sprache. Untertitel sind aktiv.',
   radioMuted: 'Schalte den Spielton mit ♪ ein, um Radio zu hören.',
   radioFailed: 'Radio nicht verfügbar. Tippe zum Wiederholen auf FM.',
+  radioSwitchedOff: 'Radio ausgeschaltet. Fahr weiter oder tippe erneut auf FM.',
   broadcast: {
     ident: (city, station) => city ? `Hallo, ${city}! Ihr hört ${station}.` : `Unterwegs mit ${station}.`,
     delivered: 'Wieder ein Paket pünktlich am Ziel. Hut ab vor dem Kurierdienst!',

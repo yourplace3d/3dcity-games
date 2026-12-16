@@ -25,6 +25,7 @@ import {
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
+  type Camera,
 } from 'three';
 import { turnSigns } from './upright';
 import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
@@ -49,6 +50,7 @@ import type { Gift } from './christmas';
 import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
 import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
+import type { CornerDraw, Snap, SnapCar, SnapPerson, SnapRing } from '../corner/snap';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
 import { besideCar, startSpot } from './startSpot';
 import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
@@ -482,6 +484,26 @@ export class Game {
   private noSmoke = false;
   /** off in tests that only step the game */
   render = true;
+  /** corner mode (`corner/engine.ts`): the picture goes through the glasses of a corner instead of from above */
+  corner: CornerDraw | null = null;
+  /** corner mode, on the phone that only shows: where the phone that plays says the view's middle is */
+  private camLock: [number, number] | null = null;
+  /** how the view's middle moves, metres a second, for the phone that only shows to carry it on */
+  private camV: [number, number] = [0, 0];
+  private readonly snapIds = new WeakMap<object, number>();
+  private snapNext = 0;
+  private readonly puppets = new Map<number, Car>();
+  private readonly puppetPeople = new Map<number, { fig: number; x: number; y: number; th: number; pose: Pose; down: boolean }>();
+  private readonly puppetRings: Group[] = [];
+  /** the line on the road: a number that changes with it, and what the other phone was last sent */
+  private wayN = 0;
+  private waySent = -1;
+  private waySentAt = 0;
+  private wayShown = -1;
+  /** the square being loaded to move on to, told to the other phone so that it loads it too */
+  private nextAt: LngLat | null = null;
+  /** on the phone that only shows: a square loaded ahead, for when the phone that plays moves on to it */
+  private pre: { key: string; world: Promise<World> } | null = null;
   /**
    * Draw at a lower resolution when frames come slowly, and at full again when there is room. Off
    * when a script drives the page: filming steps the game at its own pace, which says nothing
@@ -969,6 +991,12 @@ export class Game {
 
   private clear(): void {
     this.startCar = null;
+    // nothing is left of what another phone told (corner mode): its cars go with all the cars below
+    this.camLock = null;
+    this.puppets.clear();
+    this.puppetPeople.clear();
+    for (const g of this.puppetRings) g.visible = false;
+    this.wayShown = -1;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -1055,6 +1083,7 @@ export class Game {
     const next = this.world.needsRecentre(x, y);
     if (!next) return;
     this.loading = true;
+    this.nextAt = next;
     const version = this.loadVersion;
     this.onSquare('loading');
     World.load(next, this.texturePx)
@@ -1074,6 +1103,7 @@ export class Game {
       })
       .finally(() => {
         if (version === this.loadVersion) this.loading = false;
+        this.nextAt = null;
       });
   }
 
@@ -2981,6 +3011,7 @@ export class Game {
     const r = f ? this.world.roads.route(f, px, py, 600, this.under) : null;
     // the little map always shows the way; the line on the road is a choice
     this.routePts = r && r.pts.length > 1 ? r.pts : null;
+    this.wayN++;
     this.routeAt = to && this.routePts ? this.local(to) : null;
     this.routeM = r && this.routePts ? r.metres : null;
     this.routeLine.visible = this.showRoute && !!this.routePts;
@@ -3628,7 +3659,7 @@ export class Game {
     this.slowT = Math.max(0, this.slowT - real);
     const input = this.turned(input0);
     if (this.held) {
-      if (this.render) this.renderer.render(this.scene, this.camera);
+      this.present();
       return;
     }
     for (const tick of this.ticks) tick(dt);
@@ -3927,8 +3958,13 @@ export class Game {
     // the camera: straight down, north up, higher the faster you go, and above the roofs
     const k = 1 - Math.exp(-4 * dt);
     const lead = this.car ? 0.5 : 0;
-    this.cam.x += (px + vx * lead - this.cam.x) * k;
-    this.cam.y += (py + vy * lead - this.cam.y) * k;
+    const [cx0, cy0] = [this.cam.x, this.cam.y];
+    if (this.camLock) [this.cam.x, this.cam.y] = this.camLock;
+    else {
+      this.cam.x += (px + vx * lead - this.cam.x) * k;
+      this.cam.y += (py + vy * lead - this.cam.y) * k;
+    }
+    this.camV = dt > 0 ? [(this.cam.x - cx0) / dt, (this.cam.y - cy0) / dt] : [0, 0];
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
     let h = (this.car ? 60 + speed * 2.7 : 40) * portrait;
     h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
@@ -3954,7 +3990,8 @@ export class Game {
       this.ghost.rotation.y = c ? c.th : this.me.th;
     }
     // which way is up the screen: north, or the car's nose when the view turns with it
-    const up = this.turnView && !this.rising ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
+    // (a corner's glasses never turn: north lies away from you there)
+    const up = this.turnView && !this.rising && !this.corner ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
     this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
     turnSigns(this.yaw);
     // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
@@ -3968,8 +4005,10 @@ export class Game {
     this.camera.lookAt(s.x, gy, -s.y);
     const halfH = s.h * Math.tan((FOV * Math.PI) / 360);
     this.viewR = Math.hypot(halfH, halfH * this.camera.aspect) * (1 + 2 * Math.sin(s.tilt));
+    // through a corner's glasses the eye looks along the ground: traffic and people come and go farther out
+    if (this.corner) this.viewR = this.corner.viewR;
 
-    const reach = Math.max(120, this.viewR * 1.15);
+    const reach = this.corner ? this.corner.reach : Math.max(120, this.viewR * 1.15);
     this.sun.target.position.set(s.x, gy, -s.y);
     this.sun.position.set(s.x - 0.55 * 500, gy + 0.70 * 500, -s.y - 0.55 * 500);
     const sc = this.sun.shadow.camera;
@@ -3987,7 +4026,7 @@ export class Game {
       sc.updateProjectionMatrix();
     }
     this.snow(dt, w, s);
-    if (this.render) this.renderer.render(this.scene, this.camera);
+    this.present(s.x, s.y, gy);
   }
 
   /** the snowfall, made the first time it snows (`snow.ts`) */
@@ -4077,6 +4116,240 @@ export class Game {
       }
     }
     for (let i = k; i < this.shadows.length; i++) this.shadows[i].visible = false;
+  }
+
+  // ------------------------------------------------------------------ corner mode (`corner/engine.ts`)
+
+  /** Draw the picture: from above, or through the corner's glasses. */
+  private present(x = this.cam.x, y = this.cam.y, gy = this.world.groundY(x, y)): void {
+    if (!this.render) return;
+    if (this.corner) this.corner.render(this.renderer, this.scene, x, y, gy);
+    else this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Sit in the car you start beside, without walking to it: the corner's pad has no room for a first walk. */
+  boardStart(): boolean {
+    const c = this.startCar ?? this.carInReach();
+    if (!c || c.gone) return false;
+    c.driver = 'player';
+    c.path = null;
+    this.car = c;
+    this.mine = c;
+    this.descent = 0;
+    return true;
+  }
+
+  /**
+   * What a phone that only shows needs to draw this moment: everything that moves near the view's middle, and
+   * where that middle is. `t` is the time on this phone's clock, `far` how far out things are told (metres).
+   */
+  snapshot(t: number, far: number): Snap {
+    const id = (o: object) => {
+      let n = this.snapIds.get(o);
+      if (n === undefined) this.snapIds.set(o, (n = ++this.snapNext));
+      return n;
+    };
+    const r = (v: number) => Math.round(v * 100) / 100;
+    const near = (x: number, y: number) => Math.hypot(x - this.cam.x, y - this.cam.y) < far;
+    const rings: SnapRing[] = [];
+    const ring = (g: Group) => {
+      const first = g.children[0] as Mesh | undefined;
+      if (!first || !g.visible || !g.parent) return;
+      rings.push(['#' + (first.material as MeshBasicMaterial).color.getHexString(), r(g.position.x), r(g.position.y), r(g.position.z), r(g.scale.x)]);
+    };
+    for (const m of [...this.pickups, ...(this.job ? [this.job.to] : []), ...(this.findRing ? [this.findRing] : []), ...(this.findDrop ? [this.findDrop] : [])]) ring(m.mesh);
+    ring(this.visitMesh);
+    ring(this.startMesh);
+    const people: SnapPerson[] = [];
+    for (const p of this.people) {
+      const l = this.crowd.looks[p.fig];
+      if (!l || !near(p.x, p.y)) continue;
+      // what they wear beyond the four colours, written out once for each of them
+      let more = this.lookMore.get(l);
+      if (more === undefined) {
+        const rest: Record<string, unknown> = { ...l };
+        for (const k of ['shirt', 'trousers', 'skin', 'hair']) delete rest[k];
+        more = Object.keys(rest).length ? JSON.stringify(rest) : '';
+        this.lookMore.set(l, more);
+      }
+      const one: SnapPerson = [id(p), l.shirt, l.trousers, l.skin, l.hair, r(p.x), r(p.y), r(p.th), r(p.pose.phase), r(p.pose.swing), p.state === 'down' ? 1 : 0];
+      if (more) one.push(more);
+      people.push(one);
+    }
+    let way: Snap['way'] = null;
+    if (this.routeLine.visible && this.routePts) {
+      // the points go along when the line has changed, and now and then after, in case that message was lost
+      const full = this.waySent !== this.wayN || t - this.waySentAt > 900;
+      if (full) {
+        this.waySent = this.wayN;
+        this.waySentAt = t;
+      }
+      way = [this.wayN, '#' + this.routeLine.material.color.getHexString(), full ? this.routePts.flatMap(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]) : null];
+    }
+    const c = this.world.proj.center;
+    const [vx, vy] = this.vel();
+    return {
+      v: 2,
+      t,
+      o: [c.lon, c.lat],
+      cam: [r(this.cam.x), r(this.cam.y), r(this.camV[0]), r(this.camV[1])],
+      me: [r(this.me.x), r(this.me.y), r(this.me.th)],
+      car: this.car ? id(this.car) : -1,
+      pv: [r(vx), r(vy)],
+      cars: this.cars.filter((o) => !o.gone && (o === this.car || (!o.under && near(o.x, o.y)))).map((o): SnapCar => [id(o), o.kind, o.colour, o.look, r(o.x), r(o.y), Math.round(o.th * 1000) / 1000]),
+      people,
+      rings,
+      way,
+      press: null,
+      nx: this.nextAt ? [this.nextAt.lon, this.nextAt.lat] : null,
+    };
+  }
+
+  /** The square a snapshot was taken in is the one loaded here. */
+  sameSquare(s: Snap): boolean {
+    const c = this.world?.proj.center;
+    return !!c && Math.abs(c.lon - s.o[0]) < 1e-7 && Math.abs(c.lat - s.o[1]) < 1e-7;
+  }
+
+  /** Load a square ahead of time: the phone that plays is about to move on to it. */
+  prefetchSquare(centre: LngLat): void {
+    const key = `${centre.lon},${centre.lat}`;
+    if (this.pre?.key === key) return;
+    // one loaded ahead and never used is given back
+    this.pre?.world.then((w) => w.dispose(), () => undefined);
+    const world = World.load(centre, this.texturePx);
+    world.catch(() => undefined);
+    this.pre = { key, world };
+  }
+
+  /** Load the square another phone plays in, with nobody in it yet. */
+  async followSquare(centre: LngLat): Promise<void> {
+    const ahead = this.pre?.key === `${centre.lon},${centre.lat}` ? this.pre : null;
+    if (ahead) this.pre = null;
+    const world = await (ahead ? ahead.world : World.load(centre, this.texturePx));
+    this.loadVersion++;
+    this.loading = false;
+    this.clear();
+    this.clearSkids();
+    this.world = world;
+    this.scene.add(world.model.group);
+    this.car = null;
+    this.descent = 0;
+    this.rising = false;
+  }
+
+  /**
+   * Draw what the phone that plays sent, without playing: the cars, people and rings go where it says. `age` is
+   * how long ago it was true (seconds): you and the view's middle are carried on by how they were moving, so that
+   * the streets meet at the seam while the town moves.
+   */
+  follow(s: Snap, dtRaw: number, age: number): void {
+    const dt = clamp(dtRaw, 0, 0.1);
+    const w = this.world;
+    const k = 1 - Math.exp(-18 * dt);
+    const ease = (o: { x: number; y: number; th: number }, x: number, y: number, th: number) => {
+      if (Math.hypot(o.x - x, o.y - y) > 25) {
+        o.x = x;
+        o.y = y;
+        o.th = th;
+        return;
+      }
+      o.x += (x - o.x) * k;
+      o.y += (y - o.y) * k;
+      o.th += wrap(th - o.th) * k;
+    };
+    const seen = new Set<number>();
+    for (const [n, kind, colour, look, x, y, th] of s.cars) {
+      seen.add(n);
+      const c = this.puppets.get(n);
+      if (!c) {
+        const made = new Car(kind as CarKind, colour, undefined, look as CarLook);
+        made.driver = 'none';
+        made.x = x;
+        made.y = y;
+        made.th = th;
+        this.cars.push(made);
+        this.scene.add(made.mesh);
+        this.puppets.set(n, made);
+      } else if (n === s.car) {
+        // the car you drive: exactly where it is by now
+        c.x = x + s.pv[0] * age;
+        c.y = y + s.pv[1] * age;
+        c.th += wrap(th - c.th) * Math.min(1, k * 2);
+      } else ease(c, x, y, th);
+    }
+    for (const [n, c] of this.puppets) {
+      if (seen.has(n)) continue;
+      this.scene.remove(c.mesh);
+      const i = this.cars.indexOf(c);
+      if (i >= 0) this.cars.splice(i, 1);
+      this.puppets.delete(n);
+    }
+    this.car = s.car >= 0 ? (this.puppets.get(s.car) ?? null) : null;
+    seen.clear();
+    for (const [n, shirt, trousers, skin, hair, x, y, th, phase, swing, down, more] of s.people) {
+      let p = this.puppetPeople.get(n);
+      if (!p) {
+        let rest: Partial<Look> = {};
+        if (more) {
+          try {
+            rest = JSON.parse(more) as Partial<Look>;
+          } catch {
+            // told badly: they come in the four colours alone
+          }
+        }
+        const fig = this.crowd.add({ ...rest, shirt, trousers, skin, hair });
+        if (fig < 0) continue;
+        p = { fig, x, y, th, pose: { phase, swing }, down: !!down };
+        this.puppetPeople.set(n, p);
+      } else {
+        ease(p, x, y, th);
+        p.pose.phase = phase;
+        p.pose.swing = swing;
+        p.down = !!down;
+      }
+      seen.add(n);
+      this.crowd.place(p.fig, p.x, w.groundY(p.x, p.y), -p.y, p.th, p.pose, p.down);
+    }
+    for (const [n, p] of this.puppetPeople) {
+      if (seen.has(n)) continue;
+      this.crowd.remove(p.fig);
+      this.puppetPeople.delete(n);
+    }
+    s.rings.forEach(([colour, x, y, z, size], i) => {
+      let g = this.puppetRings[i];
+      if (!g) {
+        g = this.puppetRings[i] = markerMesh(colour);
+        g.userData.colour = colour;
+        this.scene.add(g);
+      } else if (g.userData.colour !== colour) {
+        tintMarker(g, colour);
+        g.userData.colour = colour;
+      }
+      g.visible = true;
+      g.position.set(x, y, z);
+      g.scale.set(size, 1, size);
+    });
+    for (let i = s.rings.length; i < this.puppetRings.length; i++) this.puppetRings[i].visible = false;
+    if (s.car < 0) ease(this.me, s.me[0] + s.pv[0] * age, s.me[1] + s.pv[1] * age, s.me[2]);
+    else [this.me.x, this.me.y, this.me.th] = s.me;
+    if (s.way) {
+      const [n, colour, pts] = s.way;
+      if (pts && n !== this.wayShown && pts.length >= 4) {
+        const line: Pt[] = [];
+        for (let i = 0; i + 1 < pts.length; i += 2) line.push([pts[i], pts[i + 1]]);
+        const strip = new Strip();
+        strip.add(line, 1.7, 0.4, (x, y) => w.groundY(x, y));
+        this.routeLine.geometry.dispose();
+        this.routeLine.geometry = strip.geometry();
+        this.wayShown = n;
+      }
+      this.routeLine.material.color.set(colour);
+      this.routeLine.visible = n === this.wayShown;
+    } else this.routeLine.visible = false;
+    this.camLock = [s.cam[0] + s.cam[2] * age, s.cam[1] + s.cam[3] * age];
+    this.clock += dt;
+    this.draw(dt);
   }
 
   /** One puff of smoke or spray that rises and fades; false when all of them are in the air. */
@@ -4183,7 +4456,7 @@ export class Game {
     }
     if (best) {
       const h = this.world.half;
-      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.camera);
+      const ndc = (x: number, y: number) => new Vector3(x, this.world.groundY(clamp(x, -h, h), clamp(y, -h, h)), -y).project(this.eyeCam());
       const v = ndc(best.x, best.y);
       // in a car, where the way goes next: only a route to this same goal (it is worked out a moment apart)
       let way: [number, number] | null = null;
@@ -4229,12 +4502,12 @@ export class Game {
         : this.pickups.flatMap((m): Hud['tags'] => {
             if (!m.plan) return [];
             const [x, y] = this.local(m);
-            const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + 14, -y).project(this.camera);
+            const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + 14, -y).project(this.eyeCam());
             if (Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.9 || v.z > 1) return [];
             return [{ pay: m.plan.pay, ndcX: v.x, ndcY: v.y, colour: this.ringNow(m) }];
           }),
       sights: this.world.sights.flatMap((s): Hud['sights'] => {
-        const v = new Vector3(s.x, this.world.groundY(s.x, s.y) + 12, -s.y).project(this.camera);
+        const v = new Vector3(s.x, this.world.groundY(s.x, s.y) + 12, -s.y).project(this.eyeCam());
         if (Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.82) return [{ name: s.name, ndcX: v.x, ndcY: v.y, metres: null }];
         // close by but out of the picture: its name at the edge, on the side it lies
         const [mx, my] = this.pos();
@@ -4259,9 +4532,16 @@ export class Game {
     return { ...input, moveX: input.moveY * c + input.moveX * s, moveY: input.moveY * s - input.moveX * c };
   }
 
+  /** The camera the picture was drawn with: the game's own from above, or the one of a corner's glass. */
+  /** for the corner's other phone: what each look has beyond its four colours, as text */
+  private readonly lookMore = new WeakMap<Look, string>();
+  private eyeCam(): Camera {
+    return this.corner?.camera ?? this.camera;
+  }
+
   /** Where a place on the map is on the screen (-1 … 1 each way). */
   private onScreen(x: number, y: number, up = 0): [number, number] {
-    const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + up, -y).project(this.camera);
+    const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + up, -y).project(this.eyeCam());
     return [v.x, v.y];
   }
 

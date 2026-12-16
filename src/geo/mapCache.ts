@@ -8,6 +8,12 @@
 /** A build with the map of one district shipped beside the page, for hosts that allow no outside requests. */
 export const BAKED = import.meta.env.VITE_BAKED_AT ? String(import.meta.env.VITE_BAKED_AT) : '';
 
+/** where a baked map lies: beside the page, unless the page says otherwise (the corner page's test build) */
+let bakedAt = './map/';
+export function setBakedFolder(f: string): void {
+  bakedAt = f.endsWith('/') ? f : f + '/';
+}
+
 export const MAP_CACHE = 'drive-it-3d-map-v1';
 
 /** The bit of the Cache interface used here. */
@@ -89,9 +95,9 @@ export async function mapFetch(url: string, init: RequestInit = {}): Promise<Res
   if (BAKED) {
     const m = url.match(/(\d+)\/(\d+)\/(\d+)\.(png|pbf)$/);
     const name = `${m?.[1]}-${m?.[2]}-${m?.[3]}`;
-    if (m?.[4] === 'png') return fetch(`./map/t-${name}.png`, { signal: init.signal });
+    if (m?.[4] === 'png') return fetch(`${bakedAt}t-${name}.png`, { signal: init.signal });
     // vector tiles ship as base64 text: hosts of static pages serve few binary types
-    const res = await fetch(`./map/v-${name}.txt`, { signal: init.signal });
+    const res = await fetch(`${bakedAt}v-${name}.txt`, { signal: init.signal });
     if (!res.ok) return res;
     return new Response(Uint8Array.from(atob((await res.text()).trim()), (c) => c.charCodeAt(0)));
   }

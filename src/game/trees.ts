@@ -24,6 +24,7 @@ import type { LngLat, Projector } from '../geo/projection';
 import { decodePng } from '../geo/png';
 import { snowOn } from '../scene/snowCover';
 import { tilesForSquare } from '../geo/tiles';
+import { assetBase } from '../base';
 
 export function treesWanted(): boolean {
   try {
@@ -54,7 +55,7 @@ export async function loadLandCover(centre: LngLat, sizeM: number): Promise<Land
   const tiles = await Promise.all(
     refs.map(async (r) => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}landcover/${r.z}/${r.x}/${r.y}.png`);
+        const res = await fetch(`${assetBase()}landcover/${r.z}/${r.x}/${r.y}.png`);
         // a dev server answers a missing file with the page itself
         if (!res.ok || !(res.headers.get('content-type') ?? '').includes('png')) return null;
         const png = await decodePng(new Uint8Array(await res.arrayBuffer()));

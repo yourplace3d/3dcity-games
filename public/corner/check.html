@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Corner 3D: which version does this device get?</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1412);--ink:light-dark(#10201c,#e8f0ec);--mut:light-dark(#4b5c56,#a7b7b1);--line:light-dark(#dce5e1,#20302c);--card:light-dark(#f2f6f4,#121e1b);--ok:light-dark(#0b6b3a,#7be07b);--bad:light-dark(#b3261e,#ff8a75)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+main{max-width:860px;margin:0 auto}
+h1{font-size:24px;line-height:1.15;margin:0 0 10px}
+#sum{font-size:18px;font-weight:600;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--card)}
+#sum.ok{color:var(--ok)}#sum.bad{color:var(--bad)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.btns a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:999px;background:#00463c;color:#fff;font-weight:600;text-decoration:none}
+.row{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.row b{font-weight:600}
+.row .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .v.ok{color:var(--ok)}.row .v.bad{color:var(--bad)}
+.row small{grid-column:1/-1;color:var(--mut);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.note{color:var(--mut);font-size:13px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>Which version of the corner page does this device get?</h1>
+<p id="sum">Checking…</p>
+<div class="btns" id="btns" hidden>
+ <a id="go-floor">Open as the lying phone</a>
+ <a id="go-back">Open as the standing phone</a>
+</div>
+<div id="rows"></div>
+<p class="note" id="about"></p>
+<p class="note">Nothing here is sent anywhere. This page only asks this site for its own corner page, a few ways, and shows which version came back each time. "As this device opens it" may come from the copy the device has kept; "asked again from the server" skips that copy.</p>
+</main>
+<script>
+// The newest version of the corner page (the corner-version meta tag in index.html) when this check was written.
+var NEWEST = 11;
+var R = Math.random().toString(36).slice(2, 8);
+var TESTS = [
+  ['The plain address, as this device opens it', './', 'default'],
+  ['The plain address, asked again from the server', './', 'reload'],
+  ['The ?v=2 address (the first codes), as this device opens it', './?v=2', 'default'],
+  ['The ?v=2 address, asked again from the server', './?v=2', 'reload'],
+  ['The ?v=5 address (the codes of 13 December), as this device opens it', './?v=5', 'default'],
+  ['The ?v=5 address, asked again from the server', './?v=5', 'reload'],
+  ['The ?v=11 address (the newest codes), as this device opens it', './?v=11', 'default'],
+  ['The ?v=11 address, asked again from the server', './?v=11', 'reload'],
+  ['An address never used before', './?t=' + R, 'no-store']
+];
+function versionOf(html) {
+  var m = html.match(/<meta name="corner-version" content="(\d+)">/); if (m) return +m[1];
+  m = html.match(/id="p-ver"[^>]*>Version (\d+)/); if (m) return +m[1];
+  return /id="p-play"/.test(html) ? 1 : 0;     // 1: the first game page, before it showed a number; 0: before the game
+}
+var versionName = function (v) { return v === 0 ? 'before the game' : v === 1 ? 'version 1' : 'version ' + v; };
+var $ = function (id) { return document.getElementById(id); };
+var out = [];
+function row(label, text, cls, detail) {
+  var d = document.createElement('div'); d.className = 'row';
+  var b = document.createElement('b'); b.textContent = label; d.appendChild(b);
+  var v = document.createElement('span'); v.className = 'v ' + cls; v.textContent = text; d.appendChild(v);
+  var s = document.createElement('small'); s.textContent = detail; d.appendChild(s);
+  $('rows').appendChild(d);
+}
+function run(i) {
+  if (i >= TESTS.length) return done();
+  var t = TESTS[i], t0 = Date.now();
+  fetch(t[1], {cache: t[2]}).then(function (r) {
+    return r.text().then(function (html) {
+      var h = function (k) { return r.headers.get(k); };
+      var v = r.ok ? versionOf(html) : -1;
+      out.push({mode: t[2], v: v});
+      var bits = [t[1], 'status ' + r.status, (Date.now() - t0) + ' ms'];
+      ['age', 'x-cache', 'x-cache-hits', 'x-served-by', 'cache-control', 'last-modified', 'date'].forEach(function (k) { if (h(k) !== null) bits.push(k + ': ' + h(k)); });
+      row(t[0], r.ok ? versionName(v) : 'not found (' + r.status + ')', v === NEWEST ? 'ok' : 'bad', bits.join(' · '));
+    });
+  }).catch(function (e) {
+    out.push({mode: t[2], v: -1});
+    row(t[0], 'failed', 'bad', t[1] + ' · ' + e);
+  }).then(function () { run(i + 1); });
+}
+function done() {
+  var server = out[out.length - 1].v;
+  var kept = out.filter(function (o) { return o.mode === 'default' && o.v !== server; }).length;
+  var again = out.filter(function (o) { return o.mode === 'reload' && o.v !== server; }).length;
+  var s, ok = false;
+  if (server < 0) s = 'The corner page could not be read at all from here.';
+  else if (server !== NEWEST) s = 'The server sends ' + versionName(server) + ', not version ' + NEWEST + ', even for an address never used before.';
+  else if (again) s = 'The server has version ' + NEWEST + ', but for some addresses it still sends an older page (see below).';
+  else if (kept) s = 'The server sends version ' + NEWEST + '. This device had kept older copies; they have just been replaced.';
+  else { s = 'This device gets version ' + NEWEST + ' everywhere. A screen that still says an older version is an old tab or icon: close it and open it again.'; ok = true; }
+  $('sum').textContent = s; $('sum').className = ok ? 'ok' : 'bad';
+  if (server >= 0) {
+    $('go-floor').href = './?v=' + server + '&r=' + R + '#phone-floor-tab-100-30-15-0-4';
+    $('go-back').href = './?v=' + server + '&r=' + R + '#phone-back-tab-100-30-15-0-4';
+    $('btns').hidden = false;
+  }
+}
+var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+$('about').textContent = 'Checked ' + new Date().toLocaleTimeString() + (standalone ? ', from a Home Screen icon' : ', in a browser') + '. ' + navigator.userAgent;
+run(0);
+</script>
+</body>
+</html>

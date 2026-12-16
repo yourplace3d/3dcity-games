@@ -27,11 +27,40 @@ export class Controls {
   private stickFrom = { x: 0, y: 0 };
   private stickAt = { x: 0, y: 0 };
   private brakeId: number | null = null;
+  private handId: number | null = null;
+  private handBtn: HTMLElement | null = null;
   /** The pedal is let go (it is hidden once you're out of the car, and the release may never come). */
   releaseBrake(): void {
     this.brakeId = null;
     this.brakeBtn.classList?.remove('held');
   }
+  /** The handbrake's button is let go (it is hidden once you're out of the car). */
+  releaseHand(): void {
+    this.handId = null;
+    this.handBtn?.classList.remove('held');
+  }
+  /**
+   * A handbrake to hold on a touch screen, for whoever gives one (the corner trial, `corner/host.ts`; the game's
+   * own touch layout has none, a hard turn with the brake slides the car there). Space on a keyboard.
+   */
+  addHandbrake(btn: HTMLElement): void {
+    this.handBtn = btn;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!this.enabled || this.handId !== null) return;
+      this.handId = e.pointerId;
+      btn.setPointerCapture(e.pointerId);
+      btn.classList.add('held');
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) btn.addEventListener(ev, (e) => {
+      if (e.pointerId === this.handId) this.releaseHand();
+    });
+  }
+  /**
+   * A stick and buttons somewhere else (the corner trial's other phone, `corner/host.ts`), asked at every read:
+   * x right and y up as the screen is seen, length 0…1. Null while there are none.
+   */
+  far: (() => { x: number; y: number; brake: boolean; hand: boolean } | null) | null = null;
   /** called once per press */
   onAction: () => void = () => undefined;
   onReset: () => void = () => undefined;
@@ -52,6 +81,7 @@ export class Controls {
     this.stickId = this.brakeId = null;
     this.knob.parentElement!.hidden = true;
     this.brakeBtn.classList?.remove('held');
+    this.releaseHand();
   }
 
   constructor(pad: HTMLElement, private readonly knob: HTMLElement, actionBtn: HTMLElement, private readonly brakeBtn: HTMLElement) {
@@ -140,7 +170,13 @@ export class Controls {
     const d = this.down;
     const kx = (d.has('right') ? 1 : 0) - (d.has('left') ? 1 : 0);
     const ky = (d.has('up') ? 1 : 0) - (d.has('down') ? 1 : 0);
-    const [sx, sy] = this.stickVector();
+    let [sx, sy] = this.stickVector();
+    const f = this.active ? (this.far?.() ?? null) : null;
+    if (f && sx === 0 && sy === 0 && Math.hypot(f.x, f.y) >= 0.12) {
+      const m = Math.max(1, Math.hypot(f.x, f.y));
+      sx = f.x / m;
+      sy = f.y / m;
+    }
     const stick = sx !== 0 || sy !== 0;
     const km = Math.hypot(kx, ky) || 1;
     return {
@@ -149,8 +185,8 @@ export class Controls {
       stick,
       throttle: ky,
       steer: -kx,
-      brake: this.brakeId !== null,
-      handbrake: d.has('handbrake'),
+      brake: this.brakeId !== null || !!f?.brake,
+      handbrake: d.has('handbrake') || this.handId !== null || !!f?.hand,
     };
   }
 }

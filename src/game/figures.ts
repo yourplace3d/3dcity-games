@@ -332,6 +332,8 @@ export class Crowd {
   readonly group = new Group();
   private readonly meshes: InstancedMesh[];
   private readonly used: boolean[];
+  /** what the figure in each slot wears (corner mode tells the other phone) */
+  readonly looks: Array<Look | null> = [];
   /** for each slot, which parts its figure has, and how big it is drawn */
   private readonly worn: boolean[][];
   private readonly size: Vector3[];
@@ -365,6 +367,7 @@ export class Crowd {
     const i = this.used.indexOf(false);
     if (i < 0) return -1;
     this.used[i] = true;
+    this.looks[i] = look;
     sizeOf(look, this.size[i]);
     this.meshes.forEach((m, k) => {
       const colour = PARTS[k].colour(look);

@@ -349,14 +349,13 @@ html body.touch #minimap[data-corner='br'] { right: calc(150px + env(safe-area-i
 #btn-radio { pointer-events: auto; position: absolute; top: calc(12px + env(safe-area-inset-top)); right: calc(166px + env(safe-area-inset-right)); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 1.5; padding: 9px 10px; cursor: pointer; letter-spacing: 1px; }
 #btn-radio.on { color: #ffd400; border-color: #ffd400; }
 body.touch #btn-radio { font-size: 15px; padding: 13px 13px; right: calc(196px + env(safe-area-inset-right)); }
-#radio-bar { pointer-events: auto; position: absolute; top: calc(118px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); display: flex; align-items: center; gap: 10px; max-width: min(320px, calc(100vw - 24px)); font-size: 13px; }
-#radio-bar[hidden] { display: none; }
-#radio-bar .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#radio-bar .next { font: inherit; font-weight: 700; color: #1c1f24; background: #ffd400; border: 0; border-radius: 8px; padding: 5px 9px; cursor: pointer; flex: none; }
-body.touch #radio-bar { top: calc(132px + env(safe-area-inset-top)); font-size: 15px; }
-/* the little map, if it lives top right, makes room for the bar while the radio plays */
-html body.radio-on #minimap[data-corner='tr'] { top: calc(168px + env(safe-area-inset-top)); }
-html body.touch.radio-on #minimap[data-corner='tr'] { top: calc(184px + env(safe-area-inset-top)); }
+#hud #radio-bar { pointer-events: auto; position: absolute; top: calc(118px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); width: min(282px, calc(100vw - 24px)); background: rgba(15, 19, 26, .93); padding: 9px; }
+body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
+@media (max-width: 560px), (max-height: 500px) {
+  #hud #radio-bar { font-size: 12px; width: 238px; padding: 6px; }
+  #hud #radio-bar button { height: 34px; min-width: 36px; }
+  #hud #radio-bar .mix { margin-top: 2px; }
+}
 #account { margin: 12px 0 2px; }
 #account[hidden] { display: none; }
 #cloud-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }

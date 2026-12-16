@@ -60,6 +60,11 @@ export class Sound {
     return this.on && this.ctx?.state === 'running';
   }
 
+  /** Share the player-activated context, master volume and limiter with the tuner. */
+  get radioBus(): GainNode | null {
+    return this.on ? this.out : null;
+  }
+
   constructor() {
     try {
       this.on = localStorage.getItem(KEY) !== '0';

@@ -29,6 +29,11 @@ export default defineConfig({
   // relative base: the build works from any static host path
   base: './',
   plugins: [previewStorage()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 900,
+    // The stand-alone listening room ships only in test builds.
+    ...(process.env.VITE_PREVIEW ? { rolldownOptions: { input: ['index.html', 'radio.html'] } } : {}),
+  },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 } as Parameters<typeof defineConfig>[0]);

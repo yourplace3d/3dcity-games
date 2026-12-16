@@ -1,161 +1,286 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { radioOn, wireRadio } from '../src/radio';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { locationFor, wireRadio } from '../src/radio';
+import { format, rate, score, stations, type Track } from '../src/radio/music';
+import { render } from '../src/radio/render';
+import { wav } from '../src/radio/wav';
+import { Announcer, localVoice, News } from '../src/radio/news';
+import { dialKey, readDial, saveDial } from '../src/radio/preferences';
+import { nextNumber } from '../src/radio/player';
+
+const berlin = { lat: 52.52, lon: 13.405 };
+const rio = { lat: -22.9068, lon: -43.1729 };
+const tokyo = { lat: 35.6812, lon: 139.7671 };
+const track: Track = { station: 'Local FM', number: 1, ...locationFor(berlin) };
+const conditions = () => ({ snow: true, traffic: 14 });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('regional music', () => {
+  it('uses the game map for the sound, even in an English game', () => {
+    expect(track).toMatchObject({ city: 'Berlin', region: 'german' });
+    expect(format(track)).toBe('club');
+    expect(format({ ...track, ...locationFor(rio) })).toBe('coast');
+    expect(format({ ...track, ...locationFor(tokyo) })).toBe('pop');
+    expect(locationFor({ lat: 0, lon: 0 })).toEqual({ city: null, region: 'shared' });
+    expect(format({ ...track, ...locationFor({ lat: 0, lon: 0 }) })).toBe('night');
+  });
+
+  it('reproduces a saved track while varying the next song and its sections', () => {
+    const song = render(track, 0);
+    const same = (other: Float32Array) => song.length === other.length && song.every((v, i) => v === other[i]);
+    expect(same(render(track, 0))).toBe(true);
+    expect(same(render(track, 1))).toBe(false);
+    expect(score(track).motif).not.toEqual(score({ ...track, number: 2 }).motif);
+    expect(nextNumber(9999)).toBe(1);
+  });
+
+  it.each(stations)('renders %s with audible bounded samples, clean edges and eight bars', (station) => {
+    const recipe = { ...track, station };
+    const part = render(recipe, 1);
+    expect(part.length).toBe(Math.round(32 * 60 / score(recipe).bpm * rate));
+    let peak = 0;
+    let sum = 0;
+    for (const v of part) {
+      peak = Math.max(peak, Math.abs(v));
+      sum += v * v;
+    }
+    expect(peak).toBeLessThan(1);
+    expect(Math.sqrt(sum / part.length)).toBeGreaterThan(.03);
+    expect(Math.abs(part[0]) + Math.abs(part[part.length - 1])).toBe(0);
+  });
+
+  it('exports complete sections in order as mono signed PCM', () => {
+    const bytes = wav([new Float32Array([0, .5]), new Float32Array([-1, 1])]);
+    const view = new DataView(bytes);
+    expect(new TextDecoder().decode(bytes.slice(0, 4))).toBe('RIFF');
+    expect(view.getUint32(4, true)).toBe(bytes.byteLength - 8);
+    expect(view.getUint32(24, true)).toBe(rate);
+    expect(view.getUint32(40, true)).toBe(8);
+    expect(view.getInt16(48, true)).toBe(-32767);
+  });
+});
+
+describe('on-device programming', () => {
+  it('prioritizes the home story, merges repeat deliveries, expires old news and spaces captions', () => {
+    const news = new News();
+    expect(news.next(0, track, conditions)).toContain('Berlin');
+    news.report('delivered', 100);
+    news.report('delivered', 200);
+    news.report('home', 300);
+    expect(news.next(1000, track, conditions)).toBeNull();
+    expect(news.next(12000, track, conditions)).toContain('first home');
+    expect(news.next(24000, track, conditions)).toContain('delivery');
+    expect(news.next(36000, track, conditions)).toBeNull();
+    news.report('late', 37000);
+    expect(news.next(130000, track, conditions)).toContain('Snow');
+  });
+  it('programs game conditions more often on the news channel', () => {
+    const news = new News();
+    const wire = { ...track, station: '3DA News' as const };
+    news.next(0, wire, conditions);
+    expect(news.next(19999, wire, conditions)).toBeNull();
+    expect(news.next(20000, wire, conditions)).toContain('Snow');
+    expect(news.next(40000, wire, conditions)).toContain('14 moving');
+    news.report('tree', 41000);
+    expect(news.next(52000, wire, conditions)).toContain('Christmas tree');
+  });
+  it('keeps captions alone if a matching installed voice is unavailable', () => {
+    const voices = [{ lang: 'de', localService: true }, { lang: 'en-US', localService: false }] as SpeechSynthesisVoice[];
+    expect(localVoice(voices)).toBeUndefined();
+    const voice = { lang: 'en-GB', localService: true } as SpeechSynthesisVoice;
+    expect(localVoice([...voices, voice])).toBe(voice);
+  });
+  it('ducks music only during speech and recovers even if the device omits the end event', () => {
+    vi.useFakeTimers();
+    const speak = vi.fn();
+    const cancel = vi.fn();
+    const voice = { lang: 'en-US', localService: true };
+    vi.stubGlobal('SpeechSynthesisUtterance', class {});
+    vi.stubGlobal('window', { speechSynthesis: { getVoices: () => [voice], speak, cancel }, setTimeout, clearTimeout });
+    const announcer = new Announcer();
+    const duck = vi.fn();
+    announcer.say('News', 0, duck);
+    expect(speak).not.toHaveBeenCalled();
+    announcer.say('News', 70, duck);
+    const phrase = speak.mock.calls[0][0];
+    expect(phrase.voice).toBe(voice);
+    phrase.onstart();
+    expect(duck).toHaveBeenLastCalledWith(true);
+    vi.advanceTimersByTime(11000);
+    expect(duck).toHaveBeenLastCalledWith(false);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+  it('saves only the dial and validates malformed or unavailable storage', () => {
+    let saved = '{';
+    vi.stubGlobal('localStorage', { getItem: () => saved, setItem: (key: string, value: string) => {
+      expect(key).toBe(dialKey);
+      expect(key.startsWith('3da-')).toBe(false);
+      saved = value;
+    } });
+    expect(readDial().station).toBe('Local FM');
+    saved = JSON.stringify({ station: 'Retro Drive', volume: -4, voice: true, numbers: [5,0,1.5,99999], city: 'Rio' });
+    const dial = readDial();
+    saveDial(dial);
+    expect(JSON.parse(saved)).toEqual({ station: 'Retro Drive', volume: 65, voice: true, numbers: [5,1,1,1,1] });
+    vi.stubGlobal('localStorage', undefined);
+    expect(() => saveDial(dial)).not.toThrow();
+    expect(readDial().voice).toBe(false);
+  });
+});
 
 class Element extends EventTarget {
-  hidden = false;
+  hidden = true;
   textContent = '';
-  classList = { toggle: vi.fn() };
+  classList = { add: vi.fn(), remove: vi.fn(), toggle: vi.fn() };
+  setAttribute = vi.fn();
   blur = vi.fn();
+  click() { this.dispatchEvent(new Event('click')); }
 }
-class AudioStub extends EventTarget {
-  preload = '';
-  src = '';
-  get currentSrc(): string { return this.src; }
-  play = vi.fn(() => Promise.resolve());
-  pause = vi.fn();
-  load = vi.fn();
-  removeAttribute(): void { this.src = ''; }
+class RenderWorker {
+  postMessage = vi.fn();
+  terminate = vi.fn();
+  onmessage!: (e: { data: ArrayBuffer }) => void;
+  onerror!: () => void;
+  respond() { this.onmessage({ data: new ArrayBuffer(16) }); }
 }
-let audio: AudioStub;
-let button: Element;
-let nextButton: Element;
-let doc: EventTarget & { hidden: boolean };
-let inCar: boolean;
-let say = vi.fn<(text: string, kind?: 'good' | 'bad' | 'info') => void>();
-let fetchMock: ReturnType<typeof vi.fn>;
-const stations = (tag: string) => [1, 2, 3].map((i) => ({ name: `${tag} ${i}`, url_resolved: `https://radio.test/${tag}/${i}` }));
-const reply = (tag: string) => new Response(JSON.stringify(stations(tag)));
-const deferred = () => {
-  let resolve!: (res: Response) => void;
-  const promise = new Promise<Response>((done) => { resolve = done; });
-  return { promise, resolve };
-};
-async function settle(): Promise<void> { await vi.advanceTimersByTimeAsync(0); }
-function click(): void { button.dispatchEvent(new Event('click')); }
 
-beforeEach(() => {
+function setup() {
   vi.useFakeTimers();
-  audio = new AudioStub();
-  // hidden in the page until the radio shows it
-  button = Object.assign(new Element(), { hidden: true });
-  const name = new Element();
-  const next = new Element();
-  nextButton = next;
-  const bar = Object.assign(new Element(), { querySelector: (selector: string) => selector === '.name' ? name : next });
-  doc = Object.assign(new EventTarget(), { hidden: false, body: new Element(), createElement: () => ({ canPlayType: () => '' }) });
-  // the trial on in this browser
-  const data = new Map([['3da-radio', '1']]);
+  const work: RenderWorker[] = [];
+  vi.stubGlobal('Worker', class extends RenderWorker { constructor() { super(); work.push(this); } });
+  const button = new Element();
+  const fields = new Map<string, Element>();
+  const bar = Object.assign(new Element(), { querySelector: (key: string) => {
+    const el = new Element();
+    fields.set(key, el);
+    return el;
+  } });
+  const doc = Object.assign(new EventTarget(), { body: new Element(), hidden: false });
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
   vi.stubGlobal('document', doc);
-  vi.stubGlobal('location', { search: '' });
-  vi.stubGlobal('window', { setTimeout });
-  vi.stubGlobal('localStorage', { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value), removeItem: (key: string) => data.delete(key) });
-  vi.stubGlobal('Audio', class { constructor() { return audio; } });
-  fetchMock = vi.fn();
-  vi.stubGlobal('fetch', fetchMock);
-  say = vi.fn();
-  inCar = true;
-  wireRadio(button as unknown as HTMLButtonElement, bar as unknown as HTMLElement, () => ({ lat: 52, lon: 13 }), () => inCar, say);
-});
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-
-describe('the radio’s button', () => {
-  const storage = (data: Map<string, string>) => ({ getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => data.set(key, value), removeItem: (key: string) => data.delete(key) });
-
-  it('shows where the trial is on, and nothing is asked of anyone until it is tapped', async () => {
-    expect(button.hidden).toBe(false);
-    await settle();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(audio.play).not.toHaveBeenCalled();
-  });
-
-  it('is a trial: off unless ?try=radio switched it on in this browser, and off again with ?try=noradio', () => {
-    const data = new Map<string, string>();
-    vi.stubGlobal('localStorage', storage(data));
-    vi.stubGlobal('location', { search: '' });
-    expect(radioOn()).toBe(false);
-    vi.stubGlobal('location', { search: '?try=radio' });
-    expect(radioOn()).toBe(true);
-    vi.stubGlobal('location', { search: '' });
-    expect(radioOn()).toBe(true);
-    vi.stubGlobal('location', { search: '?try=noradio' });
-    expect(radioOn()).toBe(false);
-    vi.stubGlobal('location', { search: '' });
-    expect(radioOn()).toBe(false);
-  });
-
-  it('is off where there is no storage, as in a private window', () => {
-    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); }, removeItem: () => { throw new Error('denied'); } });
-    vi.stubGlobal('location', { search: '?try=radio' });
-    expect(radioOn()).toBe(false);
-  });
-});
-
+  vi.stubGlobal('fetch', vi.fn());
+  vi.stubGlobal('location', { search: '?try=radio' });
+  const sources: { onended?: () => void; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = [];
+  const bus = { context: {
+    state: 'running', currentTime: 5,
+    createGain: () => ({ connect: vi.fn(), disconnect: vi.fn(), gain: { setTargetAtTime: vi.fn() } }),
+    createBuffer: () => ({ duration: 15, copyToChannel: vi.fn() }),
+    createBufferSource: () => {
+      const source = { start: vi.fn(), stop: vi.fn(), connect: vi.fn() };
+      sources.push(source);
+      return source;
+    },
+  } };
+  const changed = vi.fn();
+  const message = vi.fn();
+  const radio = wireRadio({ power: button as unknown as HTMLButtonElement, bar: bar as unknown as HTMLElement,
+    output: () => bus as unknown as GainNode, message, conditions, changed });
+  return { button, bar, radio, fields, sources, doc, bus, work, changed, message };
+}
 describe('car radio lifecycle', () => {
-  it('does not start a station after the player exits during the directory request', async () => {
-    const pending = deferred();
-    fetchMock.mockReturnValue(pending.promise);
-    click();
-    inCar = false;
-    await vi.advanceTimersByTimeAsync(400);
-    pending.resolve(reply('old'));
-    await settle();
-    expect(audio.src).not.toMatch(/^https:/);
-    inCar = true;
-    await vi.advanceTimersByTimeAsync(400);
-    expect(audio.src).toBe('https://radio.test/old/1');
+  it('requires a gesture, drops late render replies and never contacts the old directory', () => {
+    const { radio, button, bar, fields, work, sources, message } = setup();
+    radio.update(berlin, true);
+    expect(work).toHaveLength(0);
+    button.click();
+    expect(bar.hidden).toBe(false);
+    fields.get('.next')!.click();
+    expect(work[0].terminate).toHaveBeenCalled();
+    work[0].respond();
+    work[0].onerror();
+    expect(message).not.toHaveBeenCalled();
+    expect(sources).toHaveLength(0);
+    work[1].respond();
+    expect(sources).toHaveLength(1);
+    button.click();
+    expect(sources[0].stop).toHaveBeenCalled();
+    expect(bar.hidden).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('offers next › only while a station plays: not while it looks for stations or waits for a car', async () => {
-    const pending = deferred();
-    fetchMock.mockReturnValueOnce(pending.promise);
-    click();
-    expect(nextButton.hidden).toBe(true);
-    pending.resolve(reply('town'));
-    await settle();
-    expect(nextButton.hidden).toBe(false);
-    inCar = false;
-    await vi.advanceTimersByTimeAsync(400);
-    expect(nextButton.hidden).toBe(true);
+  it('can replay a specific recipe on the current station without accepting invalid track numbers', () => {
+    const { radio, button, changed } = setup();
+    radio.update(berlin, true);
+    button.click();
+    radio.replay(83);
+    expect(changed).toHaveBeenLastCalledWith({ ...track, number: 83 });
+    radio.replay(0);
+    radio.replay(10000);
+    radio.replay(5.5);
+    expect(changed).toHaveBeenLastCalledWith({ ...track, number: 83 });
   });
 
-  it('ignores the old station list after switching off and on again', async () => {
-    const old = deferred();
-    fetchMock.mockReturnValueOnce(old.promise).mockResolvedValueOnce(reply('new'));
-    click();
-    click();
-    click();
-    await settle();
-    expect(audio.src).toBe('https://radio.test/new/1');
-    old.resolve(reply('old'));
-    await settle();
-    expect(audio.src).toBe('https://radio.test/new/1');
+  it('holds one section ahead and advances the number exactly at the track boundary', () => {
+    const { radio, button, work, sources, changed } = setup();
+    radio.update(berlin, true);
+    button.click();
+    work[0].respond();
+    work[0].respond();
+    expect(sources[1].start).toHaveBeenCalledWith(20, 0);
+    for (let i = 0; i < 3; i++) {
+      sources[i].onended!();
+      work[0].respond();
+      expect(changed).toHaveBeenCalledTimes(1);
+    }
+    expect(work[0].postMessage.mock.calls[4][0]).toMatchObject({ section: 0, track: { number: 2 } });
+    sources[3].onended!();
+    expect(changed).toHaveBeenLastCalledWith({ ...track, number: 2 });
   });
 
-  it('does not switch a newer radio session off when an older directory request fails', async () => {
-    const old = deferred();
-    fetchMock.mockReturnValueOnce(old.promise).mockResolvedValueOnce(reply('new')).mockResolvedValue(new Response('', { status: 503 }));
-    click(); click(); click();
-    await settle();
-    old.resolve(new Response('', { status: 503 }));
-    await settle();
-    expect(say).not.toHaveBeenCalled();
-    expect(audio.src).toBe('https://radio.test/new/1');
+  it('resumes within a track after a pause and starts from zero on a new station', () => {
+    const { radio, button, work, sources, bus } = setup();
+    radio.update(berlin, true);
+    button.click();
+    work[0].respond();
+    bus.context.currentTime = 12;
+    radio.update(berlin, false);
+    bus.context.currentTime = 51;
+    radio.update(berlin, true);
+    work[1].respond();
+    work[1].respond();
+    expect(sources[1].start).toHaveBeenCalledWith(51, 7);
+    expect(sources[2].start).toHaveBeenCalledWith(59, 0);
+    radio.tune('3DA News');
+    work[2].respond();
+    expect(sources[3].start).toHaveBeenCalledWith(51, 0);
   });
 
-  it('stays silent when the directory resolves while hidden and resumes when visible', async () => {
-    const pending = deferred();
-    fetchMock.mockReturnValue(pending.promise);
-    click();
+  it('pauses outside the car or tab, hides a secret map and discards the previous town’s news', () => {
+    const { radio, button, bar, fields, doc } = setup();
+    radio.update(berlin, false);
+    expect(button.hidden).toBe(true);
+    radio.update(berlin, true);
+    button.click();
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
-    const calls = audio.play.mock.calls.length;
-    pending.resolve(reply('town'));
-    await vi.advanceTimersByTimeAsync(20000);
-    expect(audio.play).toHaveBeenCalledTimes(calls);
+    expect(bar.hidden).toBe(true);
     doc.hidden = false;
     doc.dispatchEvent(new Event('visibilitychange'));
-    await settle();
-    expect(audio.src).toBe('https://radio.test/town/1');
-    expect(audio.play).toHaveBeenCalledTimes(calls + 1);
+    expect(radio.active()).toBe(true);
+    radio.report('home');
+    radio.update(berlin, false);
+    expect(radio.active()).toBe(false);
+    radio.update(null, true);
+    expect(button.hidden).toBe(true);
+    radio.update(rio, true);
+    expect(fields.get('.bulletin')!.textContent).toContain('Rio de Janeiro');
+    expect(fields.get('.bulletin')!.textContent).not.toContain('home');
+  });
+
+  it('releases audio on worker failure or blocked start and allows retry', () => {
+    const { radio, button, bus, work, message } = setup();
+    radio.update(berlin, true);
+    button.click();
+    work[0].onerror();
+    expect(radio.active()).toBe(false);
+    bus.context.state = 'suspended';
+    button.click();
+    vi.advanceTimersByTime(3200);
+    expect(message).toHaveBeenCalledTimes(2);
+    bus.context.state = 'running';
+    button.click();
+    expect(radio.active()).toBe(true);
   });
 });

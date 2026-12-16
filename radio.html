@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#11131a">
+    <title>3DA Radio · Studio</title>
+  </head>
+  <body>
+    <main>
+      <header><span>3DA <i>RADIO</i></span><a href="./?dev=off" id="game"></a></header>
+      <div class="deck">
+        <div class="art" aria-hidden="true">
+          <div class="vinyl"><div class="label"><strong>3DA</strong><em></em><small>RADIO</small></div></div>
+          <div id="catalogue"></div>
+        </div>
+        <section>
+          <div class="subtitle" id="subtitle"></div>
+          <div class="cities"><select id="city"></select><button id="power" hidden>FM</button></div>
+          <div id="standby"></div>
+          <div id="radio-bar" hidden></div>
+        </section>
+      </div>
+      <nav id="stations"></nav>
+      <footer>
+        <div><h2 id="test"></h2><button id="delivery"></button><button id="home"></button></div>
+        <form id="replay">
+          <h2><label for="track" id="number"></label></h2>
+          <input id="track" type="number" required min="1" max="9999" step="1" value="1" inputmode="numeric">
+          <button type="submit" id="go"></button>
+        </form>
+        <div><h2 id="save"></h2><button id="export" disabled></button><a id="download" hidden></a></div>
+      </footer>
+      <p role="status" id="message"></p>
+    </main>
+    <script type="module" src="/src/radio/studio.ts"></script>
+  </body>
+</html>

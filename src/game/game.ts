@@ -69,6 +69,8 @@ const WALK_SPEED = 6.2;
 /** how much room someone on foot takes (m): the player, and the people in the street */
 const ME_R = 0.4;
 const PERSON_R = 0.35;
+/** Distance from a parked starting car before nearby offers can open again. */
+const ARRIVAL_M = 6;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
 const FOLLOW_STOP_M = 30;
@@ -533,10 +535,19 @@ export class Game {
   private waiting: { at: LngLat; group: Group; ring: Group; people: Group[]; colour: string } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
-  /** After a fine, keep the replacement car in sight until the player leaves this spot. */
-  private recovery: { car: Car; x: number; y: number } | null = null;
+  /** Keep the car clear of nearby offers until the player leaves the starting spot, even after getting in. */
+  private arrival: { car: Car; x: number; y: number; afterFine: boolean } | null = null;
+  private arriveBeside(car: Car, afterFine = false): void {
+    this.arrival = { car, x: car.x, y: car.y, afterFine };
+  }
+  get atArrival(): boolean {
+    return !!this.arrival;
+  }
   get atRecovery(): boolean {
-    return !!this.recovery;
+    return this.arrival?.afterFine === true;
+  }
+  private get ringedCar(): Car | null {
+    return this.arrival?.afterFine ? this.arrival.car : this.markStart ? this.startCar : null;
   }
   private readonly startMesh = markerMesh('#ffd400');
   markStart = false;
@@ -965,6 +976,7 @@ export class Game {
     const car = this.addCar('sedan', parked.car[0], parked.car[1], parked.th);
     car.driver = 'none';
     this.startCar = car;
+    this.arriveBeside(car);
     const [px, py] = parked.me;
     this.me.x = px;
     this.me.y = py;
@@ -990,7 +1002,7 @@ export class Game {
 
   private clear(): void {
     this.startCar = null;
-    this.recovery = null;
+    this.arrival = null;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -1042,7 +1054,7 @@ export class Game {
     this.sweep();
     for (let i = this.people.length - 1; i >= 0; i--) if (!near(this.people[i])) this.dropPerson(i);
     for (const o of [this.me, this.cam, ...this.cars, ...this.people]) move(o);
-    if (this.recovery) move(this.recovery);
+    if (this.arrival) move(this.arrival);
     const moveShore = ([x, y]: [number, number]): [number, number] => {
       const ll = old.proj.toLngLat(x, y);
       return next.proj.toLocal(ll.lon, ll.lat);
@@ -1933,7 +1945,7 @@ export class Game {
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
       if (d < 2.2 && c.speed < 9) {
         // Prefer the ringed car to passing traffic, even if a driver pulls up closer.
-        if (c === this.recovery?.car && c.driver === 'none' && c.hp > 0) return c;
+        if (c === this.ringedCar && c.driver === 'none' && c.hp > 0) return c;
         if (d >= bd) continue;
         bd = d;
         best = c;
@@ -2061,7 +2073,10 @@ export class Game {
     if (!w || this.car) return;
     const spot = this.parkedBeside(place);
     const c = this.startCar;
-    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: spot.car[0], y: spot.car[1], th: spot.th, vx: 0, vy: 0 });
+    if (c && !c.gone && c.driver === 'none') {
+      Object.assign(c, { x: spot.car[0], y: spot.car[1], th: spot.th, vx: 0, vy: 0 });
+      this.arriveBeside(c);
+    }
     const [px, py] = spot.me;
     this.me.x = px;
     this.me.y = py;
@@ -2322,13 +2337,13 @@ export class Game {
     }
     // start again as the game began: on foot, with a parked car to take right beside you
     const p = this.toRoad(120, 320);
-    this.recovery = null;
+    this.arrival = null;
     if (p) {
       const spot = this.parkedBeside(p);
       const car = this.addCar('sedan', spot.car[0], spot.car[1], spot.th);
       car.driver = 'none';
       [this.me.x, this.me.y] = spot.me;
-      this.recovery = { car, x: car.x, y: car.y };
+      this.arriveBeside(car, true);
       // Re-centre during the fine instead of flying through the intervening buildings.
       this.reveal = null;
       this.cam.x = this.me.x;
@@ -3612,7 +3627,7 @@ export class Game {
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
     const v = this.visit;
-    const sc = this.recovery?.car ?? (this.markStart ? this.startCar : null);
+    const sc = this.ringedCar;
     this.startMesh.visible = !!sc && !sc.gone && !this.car && this.cars.includes(sc);
     if (sc && this.startMesh.visible) {
       this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
@@ -3710,11 +3725,13 @@ export class Game {
       if (this.render) this.renderer.render(this.scene, this.camera);
       return;
     }
+    // Keep the walk-back instruction clear until the player gets in or skips the lesson.
     // Getting in only moves the player a couple of metres. Wait for them to walk or drive away.
-    const recovery = this.recovery;
-    if (recovery) {
+    const arrival = this.arrival;
+    if (arrival) {
       const [x, y] = this.pos();
-      if (recovery.car.gone || recovery.car.hp <= 0 || Math.hypot(x - recovery.x, y - recovery.y) > 6) this.recovery = null;
+      const guiding = this.markStart && !arrival.afterFine && !this.car;
+      if (arrival.car.gone || arrival.car.hp <= 0 || (!guiding && Math.hypot(x - arrival.x, y - arrival.y) > ARRIVAL_M)) this.arrival = null;
     }
     for (const tick of this.ticks) tick(dt);
     const w = this.world;
@@ -3876,7 +3893,7 @@ export class Game {
     }
     this.me.mesh.visible = !this.car && this.insideS <= 0;
     const mine = this.mine;
-    this.mineRing.visible = !this.car && !this.recovery && !!mine && !mine.gone && mine.hp > 0;
+    this.mineRing.visible = !this.car && !this.atRecovery && !!mine && !mine.gone && mine.hp > 0;
     if (mine && this.mineRing.visible) this.mineRing.position.set(mine.x, w.groundY(mine.x, mine.y) + 0.6, -mine.y);
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
@@ -4051,7 +4068,7 @@ export class Game {
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
     let h = (this.car ? 60 + speed * 2.7 : 40) * portrait;
     h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
-    if (this.recovery && this.frozen > 0) this.cam.h = Math.max(this.cam.h, h);
+    if (this.atRecovery && this.frozen > 0) this.cam.h = Math.max(this.cam.h, h);
     if (this.rising) {
       // a run has ended: up and away, to see where it led
       this.cam.h += (ARRIVE_M * portrait - this.cam.h) * (1 - Math.exp(-0.8 * dt));
@@ -4349,7 +4366,7 @@ export class Game {
         break;
       }
     }
-    if (this.recovery && this.frozen > 0) hint = '';
+    if (this.atRecovery && this.frozen > 0) hint = '';
     return {
       cash: this.cash,
       heat: Math.ceil(this.heat),

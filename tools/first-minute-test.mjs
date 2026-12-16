@@ -238,6 +238,26 @@ try {
     await ctx.close();
   }
 
+  if (!only || only.includes(-2)) {
+    // On Filbert Street a property offer covered the starting car before and after Get in.
+    const { ctx, page, errors } = await open({ viewport: { width: 613, height: 551 }, touch: true, lang: 'en' });
+    await page.locator('#places button').filter({ hasText: 'San Francisco' }).tap();
+    await cardSays(page, 'Get in');
+    await until(page, 'false', 0.5);
+    const first = await look(page);
+    assert.ok(first.ring && first.act && !first.inCar);
+    assert.ok(await page.locator('#forsale').isHidden());
+    assert.ok(await page.locator('#arrow').isHidden());
+    await page.locator('#btn-action').tap();
+    await cardSays(page, 'Pick up');
+    await until(page, 'false', 0.5);
+    assert.ok(await page.evaluate(() => game.car === game.startCar));
+    assert.ok(await page.locator('#forsale').isHidden());
+    await page.locator('#arrow').waitFor({ state: 'visible' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
   if (!only || only.includes(-1)) {
     console.log('skipped at the first step, and left at the first step');
     for (const how of ['skip', 'leave']) {

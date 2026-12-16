@@ -2064,7 +2064,7 @@ export class HomesUi {
     const world = this.world;
     let found: Lot | null = null;
     let bank = false;
-    if (world && game.speed() < 1.2 && !game.held && !game.atRecovery) {
+    if (world && game.speed() < 1.2 && !game.held && !game.atArrival) {
       const [px, py] = game.pos();
       bank = this.banks.some((b) => Math.hypot(b.rx - px, b.ry - py) < BANK_ROAD_M || Math.hypot(b.x - px, b.y - py) < BANK_M);
       let best = BESIDE_M;

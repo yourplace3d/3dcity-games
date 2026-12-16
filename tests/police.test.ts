@@ -50,15 +50,20 @@ interface Inside {
 }
 const inside = (g: Game): Inside => g as unknown as Inside;
 
-/** The game on that street with nobody else about: the player in a car at (x, y) heading east at `v` m/s. */
-async function driving(x: number, y: number, v: number): Promise<{ g: Game; car: Car; said: string[] }> {
+async function onFoot(x: number, y: number): Promise<Game> {
   vi.spyOn(World, 'load').mockResolvedValue(street());
   const g = new Game({ clientWidth: 1280, clientHeight: 800 } as HTMLCanvasElement, false);
   inside(g).parkCars = () => undefined;
   g.render = false;
   await g.start({ lon: x, lat: y });
-  for (const c of g.cars.splice(0)) c.gone = true;
   Object.assign(inside(g), { spawnTraffic: () => null, spawnPerson: () => undefined, descent: 0 });
+  return g;
+}
+
+/** The game on that street with nobody else about: the player in a car at (x, y) heading east at `v` m/s. */
+async function driving(x: number, y: number, v: number): Promise<{ g: Game; car: Car; said: string[] }> {
+  const g = await onFoot(x, y);
+  for (const c of g.cars.splice(0)) c.gone = true;
   const said: string[] = [];
   g.onToast = (t) => said.push(t);
   const car = inside(g).addCar('sedan', x, y, 0);
@@ -84,6 +89,44 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('the starting car', () => {
+  it('keeps offers away through the walk back and Get in, then releases them once', async () => {
+    const g = await onFoot(0, 0);
+    g.markStart = true;
+    const start = g.pos();
+    const parked = g.cars[0];
+    expect(g.atArrival).toBe(true);
+    expect(g.atRecovery).toBe(false);
+    g.me.x += 11;
+    run(g, .3);
+    expect(g.atArrival).toBe(true);
+    [g.me.x, g.me.y] = start;
+    const closer = inside(g).addCar('police', ...start, 0);
+    closer.driver = 'cop';
+    g.action();
+    expect(g.car).toBe(parked);
+    expect(g.heat).toBe(0);
+    g.markStart = false;
+    g.remove(closer);
+    run(g, 1);
+    expect(g.atArrival).toBe(true);
+    run(g, 3, { ...idle, throttle: 1 });
+    expect(g.atArrival).toBe(false);
+    [parked.x, parked.y] = start;
+    run(g, .1);
+    expect(g.atArrival).toBe(false);
+  });
+
+  it('follows a relocated starting car and lets an unguided player walk away', async () => {
+    const g = await onFoot(0, 0);
+    g.moveStart({ line: 0, s: 910, dir: 1 });
+    run(g, .3);
+    expect(g.atArrival).toBe(true);
+    run(g, 3, { ...idle, moveX: 1 });
+    expect(g.atArrival).toBe(false);
+  });
 });
 
 describe('who rammed whom', () => {

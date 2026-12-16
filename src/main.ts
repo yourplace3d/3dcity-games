@@ -1822,7 +1822,8 @@ function paint(h: Hud): void {
   const clear = hudBoxes();
   let pointer: Box | undefined;
   const arrow = $('arrow');
-  arrow.hidden = !h.target || (!!game?.atRecovery && !game.car);
+  // The yellow ring is the first target. Show the route as soon as the player is in the car.
+  arrow.hidden = !h.target || (h.carHp === null && (step === 0 || !!game?.atArrival));
   if (h.target && !arrow.hidden) {
     const w = innerWidth;
     const hh = innerHeight;

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="12">
+<meta name="corner-version" content="12.1">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -40,7 +40,7 @@ header p{color:var(--lime);max-width:70ch;margin:12px 0 22px;font-size:17px}
 .tabs button[aria-pressed=true]{background:var(--lime);color:var(--g)}
 #status{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;color:#fff;font-size:14px;background:rgba(8,20,17,.72);padding:8px 12px;border-radius:8px;pointer-events:none}
 #status b{color:var(--lime)}#status b.off{color:var(--coral)}
-.lab{position:absolute;color:var(--lime);font-size:13px;font-weight:600;display:none;pointer-events:none}
+.lab{background:#081411cf;padding:2px 6px;border-radius:4px;position:absolute;color:var(--lime);font-size:13px;font-weight:600;display:none;pointer-events:none}
 #msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--lime);padding:20px;text-align:center}
 .panel{display:grid;gap:14px;align-content:start;color:#fff;font-size:14px}
 .panel fieldset{border:0;padding:0;margin:0}
@@ -148,13 +148,32 @@ body.pad #mon,body.pad #trk{display:none!important}
 #gh-msg span{background:rgba(8,20,17,.72);padding:6px 14px;border-radius:10px;font:600 14px Inter,sans-serif}
 #gh-msg span:empty,#gh-top span:empty,#gp-top span:empty{display:none}
 #mon input{min-height:40px;width:11em;border:0;border-radius:8px;padding:0 10px;font:inherit}
+#roles{margin:0 0 18px}
+#roles a{display:inline-flex;align-items:center;text-decoration:none}
+body.mon #roles{display:none}
+body.phone #mon{max-height:calc(100dvh - 24px - env(safe-area-inset-top));overflow-y:auto}
+body.phone.table #p-pair,body.phone.table #p-play4{order:-1}
+body.phone.table #mon-t,body.phone.table #p-ver{order:-2}
+body.phone.table #mon-t{color:var(--lime);font-weight:700}
+body.phone.table #p-play4{width:100%;justify-content:center;align-items:center}
+body.phone #mon .btn{align-items:center;justify-content:center}
+body.phone.table #mon .alternate{background:transparent;border:1px solid #ffffff50}
+body.phone.table #mon:not(.other-modes) .alternate{display:none}
+#mon #more-modes{display:none}
+body.phone.table #mon #more-modes{display:inline-flex}
 </style>
 </head>
 <body>
 <header>
  <div class="wrap">
-  <h1>Two screens at a corner make one 3D window</h1>
-  <p>Join two flat screens at an angle and draw on each what your eye would see through it. From the right spot the corner disappears and the city stands in real depth, inside the box or behind the glass. Drag to walk around the desk, then stand at the sweet spot.</p>
+  <h1>3DA · Two iPhones</h1>
+  <p>Lay the gamepad flat. Stand the map behind it. Turn both phones sideways with their long edges touching.</p>
+  <div class="btns" id="roles">
+   <button type="button" class="btn main" id="floor-role">Flat phone · Gamepad</button>
+   <button type="button" class="btn main" id="back-role">Standing phone · Map</button>
+   <a class="btn ghost" href="#phones">Show QR codes</a>
+  </div>
+
   <div class="top">
    <div id="stage">
     <canvas id="c" aria-label="3D view of two screens at a corner showing a city block"></canvas>
@@ -187,12 +206,13 @@ body.pad #mon,body.pad #trk{display:none!important}
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
-     <button type="button" class="btn ph main" id="p-play">Play: this phone is the gamepad</button>
-     <button type="button" class="btn ph main" id="p-play4">Play 3DA · Chase camera · Drive below, map above</button>
-     <button type="button" class="btn ph main" id="p-play5">Play 3DA: the whole game on this phone</button>
-     <button type="button" class="btn ph main" id="p-play3">Play 3DA, the simple way: this phone is the gamepad</button>
-     <span class="ph"><select id="p-city" aria-label="City for 3DA"></select></span>
-     <span class="ph"><input id="p-place" type="search" placeholder="or type any place" aria-label="Any place for 3DA" autocomplete="off" enterkeyhint="done"></span>
+     <button type="button" class="btn ph" id="more-modes" aria-expanded="false">Other game modes</button>
+     <button type="button" class="btn ph main alternate" id="p-play">Play: this phone is the gamepad</button>
+     <button type="button" class="btn ph main" id="p-play4">Play 3DA · Flat gamepad + standing map</button>
+     <button type="button" class="btn ph main alternate" id="p-play5">Play 3DA: the whole game on this phone</button>
+     <button type="button" class="btn ph main alternate" id="p-play3">Play 3DA, the simple way: this phone is the gamepad</button>
+     <span class="ph alternate"><select id="p-city" aria-label="City for 3DA"></select></span>
+     <span class="ph alternate"><input id="p-place" type="search" placeholder="or type any place" aria-label="Any place for 3DA" autocomplete="off" enterkeyhint="done"></span>
      <button type="button" class="btn ph trk-only" id="p-cal">Calibrate at 30 cm</button>
      <button type="button" class="btn ph trk-only" id="p-which">Both eyes</button>
      <button type="button" class="btn ph trk-only" id="p-flip">Moves the wrong way? Flip</button>
@@ -267,19 +287,17 @@ body.pad #mon,body.pad #trk{display:none!important}
 
 <section id="phones"><div class="wrap two">
  <div>
-  <h2>Two iPhones work too, even different models</h2>
+  <h2>Set up both phones</h2>
   <ol class="steps">
-   <li>Pick <b>Two iPhones</b> under Screens above, then set the corner, the angle and your eyes. About 30 cm away is good.</li>
-   <li>Scan the left code with the left phone and the right code with the right phone (Table: the lying and the standing one). The codes open this page at its own address, where the camera works.</li>
-   <li>Stand the phones upright on a table, inner edges touching, at the angle you set. Two books or a stand help. Take thick cases off.</li>
+   <li>For the chase camera, choose <b>Table</b> and <b>Two iPhones</b>. Scan each phone’s code or tap the corresponding button on that phone.</li>
+   <li>Use the flat phone for steering and brakes. The upright phone shows the menu, map and road ahead.</li>
    <li>Tap a screen for its controls. Turn on the grid and nudge <b>Height</b> until the red lines meet across the seam, then <b>Seam gap</b> until the streets join. Grid off, close one eye, look.</li>
    <li><b>Full screen:</b> on each phone, opened from its code, tap Share, then <b>Add to Home Screen</b>, and start it from the new icon: no browser bars at all. Pair them again after.</li>
    <li><b>Screens that stay put:</b> turn on the rotation lock (Control Centre) so a phone laid flat or tilted never turns the picture. Table works either way: with the lock on, lay both phones sideways with their cameras on the left; if a picture is upside down, tap <b>Turn</b> on that phone.</li>
    <li><b>Eye tracking:</b> tap <b>Eye tracking</b> on each phone and allow the camera. Sit with your eyes at the distance you set and tap <b>Calibrate</b>. Now move your head: the city follows. The video stays on the phone.</li>
    <li><b>Pair the phones</b> so one camera is enough: tap <b>Pair the phones</b> on both and hold them screen to screen, about 20 cm apart. Each reads the other's code with its front camera; then the phone that sees your face tells the other where your eyes are. Both must be on the same Wi-Fi (or one on the other's hotspot). Nothing goes through a server.</li>
    <li><b>Table:</b> one phone lies flat, the other stands behind it, both turned sideways, the long edges meeting. The angle is between the two screens: 90° upright, more to lean the standing one back. The standing phone's camera sees you best, so pair them.</li>
-   <li><b>Play:</b> with the phones paired in Table, tap the lying phone for its controls, then <b>Play: this phone is the gamepad</b>. The town stays on both phones; a see-through stick appears at the left of the lying one, <b>Boost</b> and <b>Start</b> at its right. Push the stick the way the car should go, as you see it: up drives away from you. The car keeps its place on the lying phone and the town moves under it, on and on; whatever stands in front of the car lies flat, so that it never hides the car, and rises as you come level with it. A small arrow at the car points to the nearest star. Collect the stars in 60 seconds; bumping into a car costs 2 seconds, and there is room to pass one on the other side of the street. <b>Exit</b> takes the controls away.</li>
-   <li><b>Play 3DA:</b> the same, with the real map and the real game. Choose a city (or type any place), then tap <b>Play 3DA: this phone is the gamepad</b>. The streets load on both phones, you sit in a car, and the town moves under it. The stick drives as in 3DA; the round button is the <b>Brake</b>, the other one gets you <b>out of the car and into one</b>. Drive into the rings to take a package and to bring it. Houses in front of the car are pressed down, so they never hide it.</li>
+   <li>Tap <b>Play 3DA · Flat gamepad + standing map</b> on either phone. Choose the city on the standing phone. Use <b>Get in</b> on the flat phone to start driving.</li>
   </ol>
   <p class="note">Each phone measures its own screen from its model, so an iPhone 13 mini and a 16 Pro Max can be paired. Each one runs the traffic on its own clock, and iPhones keep their clocks in step to a fraction of a second. In Safari the picture uses the space between the browser bars; started from the home screen it fills the whole glass.</p>
  </div>
@@ -351,13 +369,15 @@ const $ = s => document.getElementById(s);
 const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
 const SIZES = {'24':[53.1,29.9],'27':[59.8,33.6],'32':[70.8,39.8],'55':[121.8,68.5]};
 const DEF = {mode:'inside',angle:90,size:'27',bezel:8,dist:75,up:0,side:0,follow:false};
-const KEY = 'corner-v12-setup';
-const load = () => { try { return {...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch(e) { return {...DEF}; } };
+// The old V12 key may contain the monitor default even on an iPhone.
+const TABLE = {...DEF, mode:'table', size:'phone', angle:100, bezel:4, dist:30, up:15};
+const KEY = 'corner-v12-table-setup';
+const load = () => { try { return {...TABLE, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch(e) { return {...TABLE}; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
 const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
 const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
-const BASE = location.href.split('#')[0];
+const BASE = new URL(location.pathname + '?v=12.1', location.href).href;
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = load();
@@ -675,7 +695,14 @@ function syncForm() {
   for (const k in RANGES) { $(k).value = S[k]; $('o-'+k).textContent = RANGES[k](S[k]); }
   $('size').value = S.size; $('follow').checked = !!S.follow;
 }
-function rebuild() { layout(); buildCity(); buildDesk(); }
+function rebuild() {
+  layout(); buildCity(); buildDesk();
+  document.body.classList.toggle('table', table());
+  $('lab0').textContent = table() ? 'Lower · Gamepad' : 'Left screen';
+  $('lab1').textContent = table() ? 'Upper · Map' : 'Right screen';
+  $('go-l').textContent = table() ? 'Show the lower screen here' : 'Show the left screen here';
+  $('go-r').textContent = table() ? 'Show the upper screen here' : 'Show the right screen here';
+}
 f.addEventListener('input', e => {
   const el = e.target, wasAt = atEye();
   if (el.name === 'mode') {
@@ -699,7 +726,7 @@ $('b-back').addEventListener('click', () => { setView('room'); goTo(overview());
 function setView(v) { view = v; $('t-room').setAttribute('aria-pressed', v==='room'); $('t-scr').setAttribute('aria-pressed', v==='screens'); for (const l of [$('lab0'),$('lab1')]) l.style.display = v==='screens' ? 'block' : 'none'; canvas.style.cursor = v==='room' ? '' : 'default'; }
 $('t-room').addEventListener('click', () => setView('room'));
 $('t-scr').addEventListener('click', () => setView('screens'));
-addEventListener('storage', e => { if (e.key === KEY && !phone) { S = load(); syncForm(); rebuild(); } });
+addEventListener('storage', e => { if (e.key === KEY && !phone) { S = load(); syncForm(); rebuild(); updLinks(); } });
 
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { if (mon) { pokeMon(); return; } if (view!=='room') return; canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); anim = null; });
@@ -724,7 +751,12 @@ canvas.addEventListener('wheel', e => { if (view!=='room' || mon) return; e.prev
 /* ---------- one screen per window (#left / #right) ---------- */
 let monTimer = 0;
 function route() {
-  const h = location.hash.slice(1);
+  let h = location.hash.slice(1);
+  // Repair links saved from the original side-by-side default. Explicit monitor routes stay available.
+  if (/^phone-(left|right)-in-90-30-0-0-4$/.test(h) && new URLSearchParams(location.search).get('v') !== '12.1') {
+    h = h.startsWith('phone-left') ? 'phone-floor-tab-100-30-15-0-4' : 'phone-back-tab-100-30-15-0-4';
+    history.replaceState(null, '', '#' + h);
+  }
   const pm = h.match(/^phone-(left|right|floor|back)(?:-(in|out|tab)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
   const wasPhone = phone;
   phone = !!pm;
@@ -737,8 +769,8 @@ function route() {
     if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : pm[2] === 'tab' ? 'table' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
     try { localStorage.setItem('corner-v12-last', h); } catch(e) {}
     own = phoneOwn(); rebuild(); phoneUi(true);
-  } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); }
-  if (mon) { $('mon-t').textContent = {left:'Left ', right:'Right ', floor:'Lying ', back:'Standing '}[mon] + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
+  } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); updLinks(); }
+  if (mon) { $('mon-t').textContent = table() ? (mi() === 0 ? 'Flat · Gamepad' : 'Standing · Map') : (mi() === 0 ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
 }
 function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
 $('mon').addEventListener('pointerdown', pokeMon);
@@ -799,6 +831,7 @@ function phoneOwn() {
 }
 const mm = v => (v > 0 ? '+' : '') + v + ' mm';
 function phoneUi(full) {
+  $('p-play4').style.display = table() ? '' : 'none';
   if (full) {
     const g = guessModel();
     $('p-model').innerHTML = MODELS.map(x => `<option value="${x[0]}">${x[1]}${x[0] === g ? ' (detected)' : ''}</option>`).join('');
@@ -1771,10 +1804,14 @@ const play3 = (id, way, label) => $(id).addEventListener('click', () => {
   setTimeout(() => b.textContent = label, 5000);
 });
 // the even split: the game on the phone that stands. Asked for on the one that lies, that one is told to show it
-const SPLIT = 'Play 3DA · Chase camera · Drive below, map above';
+$('more-modes').onclick = () => {
+  const open = $('mon').classList.toggle('other-modes');
+  $('more-modes').setAttribute('aria-expanded', String(open));
+};
+const SPLIT = 'Play 3DA · Flat gamepad + standing map';
 $('p-play4').addEventListener('click', () => {
   if (!(peer && peer.ch.readyState === 'open')) { const b = $('p-play4'); b.textContent = 'Pair the phones first: tap Pair the phones on both'; return setTimeout(() => b.textContent = SPLIT, 5000); }
-  if (!table()) return setPad(true, false, 'real');          // no phone lies: the whole game here
+  if (!table()) return; // split play requires Table
   if (mi() === 1) return setPad(true, false, 'split');
   sendSure({g: 'host'}, () => !game);
 });
@@ -1789,6 +1826,14 @@ window.__game = {pad: () => pad && {x: pad.x, y: pad.y, boost: pad.boost, hand: 
   state: () => game && {mirror: game.mirror, state: game.state, score: game.score, left: game.left, car: {...game.car}, view: {...game.view}, at: game.at, stars: game.stars.map(s => [s.x, s.z]), off: game.off, pings: game.pings.length, hud: game.hud},
   msg: m => gameMsg(m), free, cost: (n = 200) => { const t = performance.now(); for (let i = 0; i < n; i++) place(game.at, t); return (performance.now() - t)/n; }};
 
+// These shortcuts always start a Table pair, even after experimenting with monitor settings.
+function openTable(role) {
+  const q = table() && S.size === 'phone' ? S : TABLE;
+  location.hash = 'phone-' + role + '-tab-' + [q.angle,q.dist,enc(q.up),enc(q.side),q.bezel].join('-');
+  scrollTo(0,0);
+}
+$('floor-role').onclick = () => openTable('floor');
+$('back-role').onclick = () => openTable('back');
 const qrs = {};
 const ROLES = () => table() ? ['floor','back'] : ['left','right'];
 function phoneLink(role) {
@@ -1798,9 +1843,9 @@ function phoneLink(role) {
 }
 function updLinks() {
   if (phone) return;
-  $('nm-l').textContent = table() ? 'Lying phone' : 'Left phone'; $('nm-r').textContent = table() ? 'Standing phone' : 'Right phone';
-  $('me-l').textContent = table() ? 'This phone lies flat' : 'This phone is the left one';
-  $('me-r').textContent = table() ? 'This phone stands' : 'This phone is the right one';
+  $('nm-l').textContent = table() ? 'Flat phone · Gamepad' : 'Left phone'; $('nm-r').textContent = table() ? 'Standing phone · Map' : 'Right phone';
+  $('me-l').textContent = table() ? 'Flat phone · Gamepad' : 'This phone is the left one';
+  $('me-r').textContent = table() ? 'Standing phone · Map' : 'This phone is the right one';
   for (const [r,k] of [['left','l'],['right','r']]) {
     const u = phoneLink(r);
     $('ln-'+k).textContent = u;
@@ -1830,7 +1875,7 @@ $('copy').addEventListener('click', async () => {
 let lastStatus = '';
 function status(eye, ok) {
   let s;
-  if (view === 'screens') s = 'These two pictures go on the two screens. Each is drawn at a slant, for your eye, so neither looks right on its own.';
+  if (view === 'screens') s = table() ? 'Standing phone above · Flat gamepad below' : 'Each picture is drawn for your viewing position.';
   else if (S.follow) s = ok ? '<b>Head tracking on:</b> the screens redraw for wherever you stand. Drag to walk around.' : '<b class="off">You are behind a screen.</b> Walk back round to the front.';
   else {
     const cm = Math.round(obsPos().distanceTo(G.eye)*100);
@@ -1873,15 +1918,19 @@ function frame(now) {
     renderer.setRenderTarget(null);
     renderer.setClearColor(0x132420); renderer.setViewport(0, 0, cw, ch); renderer.clear();
     const a = G.W/G.H, gap = 14, top = 64, bot = 64;
-    const iw = Math.min((cw - 3*gap)/2, (ch - top - bot)*a), ih = iw/a;
-    const x0 = (cw - 2*iw - gap)/2, y0 = top + (ch - top - bot - ih)/2;
+    const stack = table(), space = ch - top - bot;
+    const iw = stack ? Math.min(cw - 2*gap, (space - gap)*a/2) : Math.min((cw - 3*gap)/2, space*a);
+    const ih = iw/a;
+    const x0 = (cw - (stack ? iw : 2*iw + gap))/2;
+    const y0 = top + (space - (stack ? 2*ih + gap : ih))/2;
     renderer.setScissorTest(true);
     for (let i=0;i<2;i++) {
-      const x = x0 + i*(iw + gap);
-      renderer.setViewport(x, ch - y0 - ih, iw, ih); renderer.setScissor(x, ch - y0 - ih, iw, ih);
+      const x = stack ? x0 : x0 + i*(iw + gap);
+      const y = stack ? y0 + (1-i)*(ih + gap) : y0;
+      renderer.setViewport(x, ch - y - ih, iw, ih); renderer.setScissor(x, ch - y - ih, iw, ih);
       if (offAxis(cams[i], G.scr[i], G.eye)) renderer.render(city, cams[i]);
       else { renderer.setClearColor(0x000000); renderer.clear(); }
-      placeLab($('lab'+i), x, y0 + ih + 6);
+      placeLab($('lab'+i), x + 5, y + 4);
     }
     renderer.setScissorTest(false);
     status(G.eye, true);
@@ -1926,7 +1975,7 @@ async function checkVersion() {
   try {
     const r = await fetch(location.pathname + '?t=' + Date.now(), {cache: 'no-store'});
     if (!r.ok) return;
-    const m = (await r.text()).match(/<meta name="corner-version" content="(\d+)">/);
+    const m = (await r.text()).match(/<meta name="corner-version" content="(\d+(?:\.\d+)?)">/);
     if (!m || +m[1] <= VERSION) return;
     newer = +m[1];
     // already at the newer one's address and still old: leave it, rather than go round and round

@@ -1,8 +1,11 @@
-<!doctype html><html><body style="margin:0"><canvas id="c" width="800" height="600"></canvas>
+<!doctype html><html><head><link rel="icon" href="data:,"></head><body style="margin:0"><canvas id="c" width="800" height="600"></canvas>
 <!-- Worst case for the trees: a square of wood under the game's camera. npx vite, then open /tools/trees-bench.html; window.result holds ms per frame with and without them. -->
 <script type="module">
 import * as THREE from 'three';
 import { treeMesh } from '../src/game/trees.ts';
+import { SNOW_COVER } from '../src/scene/snowCover.ts';
+const flags = new URLSearchParams(location.search);
+if (flags.has('snow')) SNOW_COVER.value = 0.85;
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(800, 600, false);
@@ -23,10 +26,19 @@ const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
 for (let y = -470; y < 470; y += 4) for (let x = -470; x < 470; x += 4) if (rnd() < (location.hash.includes("park") ? 0.08 : 0.2)) trees.push({ x: x + rnd() * 3, y: y + rnd() * 3, r1: rnd(), r2: rnd(), fir: rnd() < 0.3, shade: 9 });
 const cap = trees.filter((t) => t.r2 < 9000 / trees.length);
 const g = treeMesh(cap, () => 0); scene.add(g); if (location.hash === "#noshadow") g.traverse((o) => (o.castShadow = false));
+const tilt = flags.has('tilt');
+if (tilt) { camera.position.z = camera.position.y * 0.35; camera.lookAt(0,0,0); }
+g.updateDetail(camera.position.y, 300 / Math.tan(42 * Math.PI / 360), tilt, !flags.has('original'));
 const gl = renderer.getContext(); const px = new Uint8Array(4);
 function time(n) { for (let i = 0; i < 3; i++) renderer.render(scene, camera); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
   const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); } return (performance.now() - t0) / n; }
-g.visible = false; const without = time(20);
-g.visible = true; const withT = time(20); const info = { ...renderer.info.render };
-window.result = { trees: cap.length, without, with: withT, calls: info.calls, triangles: info.triangles };
+function measure() {
+  if (!flags.has('quick')) return time(20);
+  renderer.render(scene, camera);
+  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+  return null;
+}
+g.visible = false; const without = measure();
+g.visible = true; const withT = measure(); const info = { ...renderer.info.render };
+window.result = { trees: cap.length, patches: g.distantPatches, without, with: withT, calls: info.calls, triangles: info.triangles };
 </script></body></html>

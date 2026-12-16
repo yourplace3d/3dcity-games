@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { Color, DodecahedronGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial } from 'three';
+import { makeProjector } from '../src/geo/projection';
+import { distantTrees, projectCrown } from '../src/game/treeImpostor';
+import { treeMesh } from '../src/game/trees';
+import { monumentAt, monumentDetail, monumentsIn } from '../src/game/monuments';
+import { BuildingDetail } from '../src/game/buildingDetail';
+import { buildBuildings, type BuildingSpec } from '../src/scene/buildingsMesh';
+import type { CityModel } from '../src/scene/cityModel';
+import type { Polygon } from '../src/geo/polygon';
+import type { MapRoofs } from '../src/game/roofShapes';
+
+const house = (x: number, y: number): Polygon => ({
+  outer: [[x-7,y-5], [x+7,y-5], [x+7,y+5], [x-7,y+5]], holes: [],
+});
+
+describe('lit aerial trees', () => {
+  it('uses the projected size and clearance with hysteresis and a tilt veto', () => {
+    expect(distantTrees(false, 301, 15, false)).toBe(true);
+    expect(distantTrees(false, 300, 10, false)).toBe(false);
+    expect(distantTrees(false, 600, 16, false)).toBe(false);
+    expect(distantTrees(true, 251, 19, false)).toBe(true);
+    expect(distantTrees(true, 250, 12, false)).toBe(false);
+    expect(distantTrees(true, 500, 20, false)).toBe(false);
+    expect(distantTrees(true, 500, 10, true)).toBe(false);
+  });
+  it('produces alpha, snow and upward normals from the round geometry', () => {
+    const { mask, normals } = projectCrown(new DodecahedronGeometry(1, 0), false);
+    const data = mask.image.data!;
+    expect(data.length).toBe(4096);
+    expect(data[3]).toBe(0);
+    const mid = 4 * (16 * 32 + 16);
+    expect(data[mid+3]).toBe(255);
+    expect(data[mid]).toBeGreaterThan(0);
+    expect(normals.image.data![mid+2]).toBeGreaterThan(180);
+    expect(mask.generateMipmaps).toBe(true);
+  });
+  it('shares all cards between patches and restores geometry and instance data', () => {
+    const group = treeMesh([10, 160].flatMap(x => [true, false].map(fir =>
+      ({ x, y: 1, r1: 0.3, r2: 0.6, fir, shade: 10 }))), () => 1)!;
+    const meshes = group.children as InstancedMesh[];
+    const originals = meshes.map(m => [m.geometry, m.material, m.instanceMatrix, m.instanceColor]);
+    group.updateDetail(1100, 660, false, true);
+    expect(group.distantPatches).toBe(2);
+    const visible = meshes.filter(m => m.visible);
+    expect(visible).toHaveLength(6);
+    expect(visible.reduce((n,m) => n + m.geometry.index!.count / 3 * m.count, 0)).toBe(16);
+    for (let i=0; i<3; i++) {
+      expect(visible[i].geometry).toBe(visible[i+3].geometry);
+      expect(visible[i].material).toBe(visible[i+3].material);
+    }
+    group.updateDetail(1100, 660, true, true);
+    expect(group.distantPatches).toBe(0);
+    group.updateDetail(1100, 660, false, true);
+    group.updateDetail(90, 660, false, true);
+    meshes.forEach((m, i) => {
+      expect(m.visible).toBe(true);
+      [m.geometry, m.material, m.instanceMatrix, m.instanceColor].forEach((a,k) => expect(a).toBe(originals[i][k]));
+    });
+    group.updateDetail(1100, 660, false, false);
+    expect(group.distantPatches).toBe(0);
+  });
+});
+
+describe('sight exceptions', () => {
+  for (const [name, x, y] of [['Arc de Triomphe', 0, 17], ['Brandenburg Gate', 14, 23]] as const) {
+    it('includes the outer pieces and leaves neighbours alone at ' + name, () => {
+      const sites = monumentsIn([{ name, x: 0, y: 0 }]);
+      expect(monumentAt(house(x,y), sites)).toBe(sites[0]);
+      expect(monumentAt(house(0,0), sites)).toBe(sites[0]);
+      expect(monumentAt(house(12,46), sites)).toBeUndefined();
+      const mesh = monumentDetail(sites[0], 10);
+      expect(mesh.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
+      expect(mesh.geometry.attributes.position.count).toBeLessThan(60000);
+      expect(mesh.children).toHaveLength(0);
+    });
+  }
+  it('keeps ordinary buildings near other labels', () => {
+    expect(monumentsIn([{ name: 'Berlin City Hall', x: 0, y: 0 }])).toEqual([]);
+  });
+});
+
+const mapped: MapRoofs = {
+  within: (w,s,e,n) => [{ lon: (e+w)/2, lat: (n+s)/2, shape: 'gabled' }],
+  square: () => null,
+};
+function fixture(count = 2) {
+  const specs: BuildingSpec[] = Array.from({ length: count }, (_,i) => ({
+    poly: house(i < 1 ? 12 : 300 + 24 * i, 12), height: 10, minHeight: 0, estimated: false,
+  }));
+  const build = buildBuildings(specs, () => 4, 0, 1);
+  const mesh = new Mesh(build.geometry, new MeshStandardMaterial());
+  const group = new Group();
+  const paint = new Map<Polygon, Color>();
+  const model = { group, grid: { min: 0 }, buildingPaint: (p: Polygon) => paint.get(p) } as unknown as CityModel;
+  const detail = new BuildingDetail(model, { mesh, build, specs }, {
+    input: { proj: makeProjector({ lat: 52.51, lon: 13.41 }), mapped },
+    monuments: [], tint: () => new Color('white'),
+  });
+  const cells = group.children[0] as Group;
+  return { detail, group, cells, mesh, build, paint, specs };
+}
+
+describe('building detail while driving', () => {
+  it('shares vertex attributes, preserves all base indices and never builds during loading', () => {
+    const { detail, cells, mesh, build, specs } = fixture();
+    detail.update(0, 0, 90, 1, true, true, true);
+    expect(detail.batched).toBe(true);
+    expect(mesh.visible).toBe(false);
+    expect(detail.details).toBe(0);
+    const parts = cells.children as Mesh[];
+    expect(parts).toHaveLength(2);
+    for (const part of parts) expect(part.geometry.attributes.position).toBe(build.geometry.attributes.position);
+    expect(parts.flatMap(p => Array.from(p.geometry.index!.array))).toEqual(Array.from(build.geometry.index!.array));
+    detail.update(0, 0, 90, 1, true, true);
+    expect(detail.details).toBe(1);
+    expect(parts[0].visible).toBe(false);
+    expect(parts[1].visible).toBe(true);
+    expect(specs[0].roof).toBeUndefined();
+    expect(detail.bytes).toBeGreaterThan(0);
+    detail.update(0, 0, 400, 1, true, true);
+    expect(detail.batched).toBe(true);
+    expect(detail.bytes).toBe(0);
+    expect(parts.every(p => p.visible)).toBe(true);
+    detail.update(0, 0, 445, 1, true, true);
+    expect(mesh.visible).toBe(true);
+    expect(detail.batched).toBe(false);
+    detail.update(0, 0, 400, 1, true, true);
+    expect(detail.batched).toBe(false);
+  });
+  it('repaints owned homes, evicts distant jobs and frees the local buffers', () => {
+    const { detail, group, cells, mesh, build, paint, specs } = fixture();
+    detail.update(0, 0, 90, 1, true, true);
+    const rebuilt = cells.children[2] as Mesh;
+    paint.set(specs[0].poly, new Color('red'));
+    build.geometry.attributes.color.needsUpdate = true;
+    detail.update(0, 0, 90, 1, true, true);
+    expect(rebuilt.geometry.attributes.color.getY(0)).toBe(0);
+    let freed = false;
+    rebuilt.geometry.addEventListener('dispose', () => { freed = true; });
+    detail.update(600, 0, 90, 1, true, true);
+    expect(freed).toBe(true);
+    expect(detail.details).toBe(0);
+    detail.dispose();
+    expect(group.children).toHaveLength(0);
+    expect(mesh.visible).toBe(true);
+    expect(mesh.geometry.attributes.color.count).toBeGreaterThan(0);
+  });
+  it('limits near jobs even when moving at lower resolution and restores the original mode', () => {
+    const { detail, mesh } = fixture(60);
+    for (let x = 340; x < 1500; x += 8) {
+      detail.update(x, 0, 90, 0.5, true, true);
+      expect(detail.details).toBeLessThanOrEqual(4);
+      expect(detail.bytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+    }
+    expect(detail.details).toBeGreaterThan(0);
+    detail.update(1400, 0, 90, 1, false, false);
+    expect(detail.details).toBe(0);
+    expect(mesh.visible).toBe(true);
+  });
+});

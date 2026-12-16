@@ -1,7 +1,7 @@
 // The first minute of a first visit, in a fresh browser on real map tiles (Berlin): from the start screen's
 // "Play in Berlin" to the first delivery, on a phone upright (390×844, 360×740) and on its side by touch and
 // on a desktop with keys, in English and in German. At each step of the tour: the card is up only once the
-// camera has landed, it covers no button, the Get in button is there and pulses and the starting car is
+// camera has landed, it covers no button, the Get in button is there and highlighted and the starting car is
 // ringed; and what is counted (`tour`: 1, 2, 3, 4, late, skip1, left1) is what the page sends. A newcomer's
 // first delivery is a short one (`src/game/firstDelivery.ts`): one ring a short way on, its drop-off a short
 // way on from there, and the seconds of play it took the game's own driver are printed. These eight set-ups are
@@ -41,6 +41,7 @@ const base = `http://${HOST}:${port}/`;
 let browser;
 try {
   browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
     ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: `127.0.0.1,localhost,${HOST}` } } : {}),
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--host-resolver-rules=MAP ${HOST} 127.0.0.1`],
   });
@@ -86,7 +87,7 @@ try {
     return {
       card: shown(coach), n: document.getElementById('coach-n').textContent, text: document.getElementById('coach-text').textContent, over,
       inView: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight,
-      act: shown(act), actLabel: act.textContent.trim(), pulse: act.classList.contains('pulse') && getComputedStyle(act).animationName !== 'none',
+      act: shown(act), actLabel: act.textContent.trim(), highlight: act.classList.contains('pulse') && (getComputedStyle(act).animationName !== 'none' || getComputedStyle(act).boxShadow.includes('0px 0px 0px 5px')),
       ring: g.startMesh.visible, landed: g.landed, inCar: !!g.car, touch: document.body.classList.contains('touch'),
     };
   });
@@ -115,7 +116,7 @@ try {
     const r = f && c && g.world.roads.route(f, c.x, c.y);
     return r ? Math.round(r.metres) : null;
   }, what);
-  const cardSays = (page, n) => page.waitForFunction((n) => !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.startsWith(n), n);
+  const cardSays = (page, n) => page.waitForFunction((n) => !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.split(' · ').pop().startsWith(n), n);
 
   for (const [i, setup] of SETUPS.entries()) {
     if (only && !only.includes(i)) continue;
@@ -141,14 +142,14 @@ try {
     await shot('1-get-in');
     assert.deepEqual(tours(), ['1'], 'a city loaded is counted, nothing more yet');
     assert.equal(s.touch, setup.touch);
-    assert.match(s.n, de ? /^1 von 4/ : /^1 of 4/);
+    assert.match(s.n, de ? /(?:^| · )1 von 4$/ : /(?:^| · )1 of 4$/);
     if (setup.xmas) assert.match(s.text, /^The car beside you has a Christmas tree on its roof: tap Get in/);
     else assert.match(s.text, setup.touch ? (de ? /^Tipp auf Einsteigen/ : /^Tap Get in/) : de ? /^Drück E, um ins Auto/ : /^Press E to get into/);
     assert.ok(s.ring, 'the starting car is ringed');
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView, 'the card is on the screen');
     if (setup.touch) {
-      assert.ok(s.act && s.pulse, 'the Get in button is there and pulses');
+      assert.ok(s.act && s.highlight, 'the Get in button is there and highlighted');
       assert.equal(s.actLabel, de ? 'Einsteigen' : 'Get in');
     } else assert.match(await page.locator('#hint').textContent(), de ? /einsteigen/ : /get in/);
 
@@ -173,9 +174,9 @@ try {
       await cardSays(page, '3 ');
       s = await look(page);
       await shot('3-deliver');
-      assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
+      assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
       assert.deepEqual(tours(), ['1', '2', '3']);
-      assert.match(s.text, /^The tree is on the roof\. Bring it to the yellow ring/);
+      assert.match(s.text, /^(My tree's on the roof! Meet me in the yellow ring|The tree is on the roof\. Bring it to the yellow ring)/);
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
       // its clock waits till the car moves
@@ -192,9 +193,12 @@ try {
       await cardSays(page, '2 ');
       s = await look(page);
       await shot('2-drive');
-      assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
+      assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
       assert.deepEqual(tours(), ['1', '2']);
-      assert.match(s.text, setup.touch ? (de ? /^Zieh zum Lenken/ : /^Drag to steer/) : de ? /^Fahr mit/ : /^Drive with/);
+      if (s.n.includes(' · ')) {
+        assert.match(s.text, de ? /^Folge dem Pfeil und hol mein Paket im türkisen Ring/ : /^Follow the arrow to pick up my parcel at the turquoise ring/);
+        assert.match(s.text, setup.touch ? (de ? /Zieh links/ : /Drag on the left/) : de ? /Fahr mit den Pfeiltasten/ : /Use the arrow keys/);
+      } else assert.match(s.text, setup.touch ? (de ? /^Zieh zum Lenken/ : /^Drag to steer/) : de ? /^Fahr mit/ : /^Drive with/);
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
       // a newcomer's first package waits in one ring, a short way on
@@ -257,7 +261,7 @@ try {
       assert.deepEqual(tours(), ['1', how === 'skip' ? 'skip1' : 'left1']);
       if (how === 'skip') {
         const s = await look(page);
-        assert.ok(!s.card && !s.ring && !s.pulse, 'skipped: the card, the ring and the pulse go');
+        assert.ok(!s.card && !s.ring && !s.highlight, 'skipped: the card, the ring and the highlight go');
         // the steps after a skip go on being counted, with no card: where those who skip leave can be read too
         await page.locator('#btn-action').tap({ force: true });
         await page.waitForFunction(() => !!window.game.car);
@@ -277,7 +281,7 @@ try {
       await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play');
       await page.waitForFunction(() => window.game.landed);
       const s = await look(page);
-      assert.ok(!s.card && !s.ring && !s.pulse && !s.inCar, 'on foot beside the car, no card, no ring, no pulse');
+      assert.ok(!s.card && !s.ring && !s.highlight && !s.inCar, 'on foot beside the car, no card, no ring, no highlight');
       if (setup.touch) assert.ok(s.act, 'the Get in button is there');
       assert.deepEqual(tours(), []);
       assert.deepEqual(errors, []);

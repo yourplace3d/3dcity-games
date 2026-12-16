@@ -4066,7 +4066,11 @@ export class Game {
       sc.updateProjectionMatrix();
     }
     this.snow(dt, w, s);
-    if (this.render) this.renderer.render(this.scene, this.camera);
+    if (this.render) {
+      w.updateGraphics?.(s.x, s.y, s.h, this.camera.position.y, this.canvas.height * s.h / (2 * halfH),
+        s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading);
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   /** the snowfall, made the first time it snows (`snow.ts`) */

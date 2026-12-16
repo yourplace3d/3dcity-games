@@ -92,6 +92,11 @@
       <div class="panel hint" id="hint" hidden></div>
       <div class="panel" id="fps" hidden></div>
       <div class="panel loading" id="next" hidden data-t="loadingNext">Loading the next streets…</div>
+      <div id="drive-car" hidden aria-hidden="true">
+        <svg viewBox="-36 -36 72 72"><defs><path id="drive-arcs" vector-effect="non-scaling-stroke" d="M-14 -23 A27 27 0 0 0 -14 23 M0 -27 A27 27 0 0 1 19 -19 M0 27 A27 27 0 0 0 19 19"/></defs>
+          <use href="#drive-arcs" stroke="#122136" stroke-width="4"/><use href="#drive-arcs" stroke="white" stroke-width="2.5"/>
+          <path class="nose" d="M23 -7 L34 0 23 7 25 0Z"/></svg>
+      </div>
       <div id="arrow" hidden><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0,-10 L8,8 L0,3 L-8,8 Z" /></svg><span id="arrow-m"></span></div>
       <canvas id="minimap" data-ta="title:minimapTitle" title="Map. Click to open the big map. Drag it to another corner."></canvas>
       <div id="sights"></div>
@@ -121,7 +126,12 @@
     </div>
 
     <div id="touch">
-      <div id="pad"></div>
+      <div id="pad">
+        <div id="drive-demo" hidden aria-hidden="true">
+          <svg viewBox="0 0 100 100"><path d="M14 50H85 M72 37L85 50 72 63"/></svg>
+          <i></i>
+        </div>
+      </div>
       <div id="stick" hidden><div id="knob"></div></div>
       <button id="btn-brake" class="off" aria-label="Brake" data-ta="aria-label:brake"><i class="ribs"></i><b data-t="brake">Brake</b></button>
       <button id="btn-action" class="off" data-mode="in"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="door" d="M13 3.5h6.5v17H13"/><circle class="knob" cx="15.6" cy="12.6" r="1.1"/><path class="go-in" d="M2.5 12h9M8 8.2l3.8 3.8L8 15.8"/><path class="go-out" d="M11 12H2.5M6.3 8.2L2.5 12l3.8 3.8"/></svg><span id="action-label" data-t="actGetIn">Get in</span></button>

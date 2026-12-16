@@ -4236,6 +4236,23 @@ export class Game {
     return Math.max(air, this.routeM);
   }
 
+  /** Position and heading of the car on the actual camera, including the lead
+   * at speed, slopes and the optional rotating view. Only the local tour uses it. */
+  firstDriveCar(width: number, height: number) {
+    const c = this.car;
+    if (!c || c.hp <= 0 || this.sinking || !this.landed || this.director) return null;
+    const v = c.mesh.position.clone();
+    v.y += 1;
+    const nose = v.clone().add(new Vector3(Math.cos(c.th), 0, -Math.sin(c.th))).project(this.camera);
+    v.project(this.camera);
+    const dx = (nose.x - v.x) * width / 2;
+    const dy = (v.y - nose.y) * height / 2;
+    return {
+      x: (1 + v.x) * width / 2, y: (1 - v.y) * height / 2,
+      heading: Math.atan2(dy, dx), length: Math.hypot(dx, dy) * c.spec.len,
+    };
+  }
+
   /** What the screen shows around the picture. */
   hud(): Hud {
     const [px, py] = this.pos();

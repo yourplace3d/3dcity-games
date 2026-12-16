@@ -6,6 +6,7 @@
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
 import { Guidance, message, portrait } from './arrival';
+import { dragAngle, dragSpot } from './firstDrive';
 
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
@@ -543,6 +544,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
+        explainingFlat: () => step === LAST_STEP && !storyQuiet() && !game?.run.over,
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
@@ -1303,11 +1305,38 @@ function firstStep(on: boolean): void {
 function endTour(): void {
   step = -1;
   firstStep(false);
+  hideDrive();
   $('coach').hidden = true;
   try {
     localStorage.setItem(COACHED, '1');
   } catch {
     /* it will show again next time */
+  }
+}
+
+function hideDrive(): void {
+  $('drive-car').hidden = $('drive-demo').hidden = true;
+  guidance.reset();
+}
+
+/** Keep the body of the car visible. The moving thumb is only an example.
+ * The existing pad still receives the gesture anywhere on the left. */
+function showDrive(h: Hud, demo: boolean): void {
+  const car = game?.firstDriveCar(innerWidth, innerHeight);
+  const mark = $('drive-car');
+  const pad = $('drive-demo');
+  mark.hidden = !car;
+  if (car) {
+    const size = Math.max(40, car.length + 20);
+    mark.style.transform = `translate(${car.x}px,${car.y}px) rotate(${car.heading}rad) scale(${size / 60})`;
+    mark.classList.toggle('moving', h.kmh > 5);
+  }
+  const spot = demo && car && $('stick').hidden && h.target
+    ? dragSpot(innerWidth, innerHeight, hudBoxes()) : null;
+  pad.hidden = !spot;
+  if (spot && car) {
+    const angle = dragAngle(h.target?.way ?? null, car.heading, innerWidth, innerHeight);
+    pad.style.transform = `translate(${spot.x}px,${spot.y}px) rotate(${angle}rad) scale(${spot.size / 100})`;
   }
 }
 
@@ -1328,6 +1357,7 @@ function tour(h: Hud, dt: number): void {
   // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
   if (step === 0 && !game?.landed) {
     $('coach').hidden = true;
+    hideDrive();
     return;
   }
   // on to the step the player is at (a package that ran out of time: back to fetching one), each one counted when
@@ -1335,7 +1365,7 @@ function tour(h: Hud, dt: number): void {
   if (tourOutcome === 'late') recovering = true;
   const before = step;
   step = tourOn(step, h);
-  if (step !== before) guidance.reset();
+  if (step !== before) guidance.reset(before === 1 && step === 2);
   if (step === 2 && before !== 2 && recovering && local) journey.mark('retry');
   const last = step === LAST_STEP;
   // a place with hardly a street to drive on has no deliveries: say so and stop
@@ -1350,13 +1380,13 @@ function tour(h: Hud, dt: number): void {
   }
   if (last && lastFor < LAST_AFTER && !(local && game?.delivered === 1 && !game.run.over)) {
     firstStep(false);
+    hideDrive();
     $('coach').hidden = true;
     return;
   }
   $('coach').hidden = false;
   const who = last && lastFor >= LAST_AFTER ? 'courier' : 'recipient';
   const narrative = local && !!game && !game.run.over && game.delivered <= (last ? 1 : 0);
-  put('coach-n', (narrative ? portrait(who) + story!.contacts[who] + ' · ' : '') + T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
   firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
@@ -1375,25 +1405,42 @@ function tour(h: Hud, dt: number): void {
       : null;
   const said = xmasStep ?? TOUR[step];
   const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
+  const f = T.firstDrive;
+  const title = onFoot || step === 0 ? T.actGetIn : step === 1 ? f.collect : step === 2 ? f.deliver : who === 'recipient' ? T.delivered : f.next;
+  const phase = !narrative ? '' : step === 1 && !onFoot ? 'pickup' : last ? 'done' : 'drive';
+  const coach = $('coach');
+  if (coach.dataset.phase !== phase) {
+    coach.dataset.phase = phase;
+    invalidateBoxes();
+  }
+  put('coach-n', narrative ? portrait(who) + story!.contacts[who] + ' · ' + title : T.tourStep(step + 1, TOUR.length));
   let body = text;
-  if (narrative && !away && !onFoot && game) {
-    const a = T.arrival;
-    if (step === 0) body = text + ' ' + a.ask;
-    if (step === 1 && (recovering || !game.xmas)) {
-      body = (recovering ? a.retry : a.pickup) + ' ' + (touch ? a.touch : a.keyboard);
-    }
+  const driving = narrative && !onFoot && (step === 1 || step === 2);
+  let demo = false;
+  if (driving && game && h.carHp && h.target) {
+    const speed = game.speed();
+    const active = game.held || document.hidden ? 0 : Math.min(dt, .25);
+    const metres = h.target.road ?? h.target.metres;
+    const cue = guidance.tick(active, speed, metres);
+    const teach = guidance.teach;
+    // Keep the existing analytics definition: movement with a load during the tour.
     if (step === 2) {
-      const speed = game.speed();
       if (speed > 1 && !game.held) journey.mark('moving');
-      const cue = guidance.tick(game.held || document.hidden ? 0 : Math.min(dt, .25), speed, h.target?.road ?? h.target?.metres ?? Infinity);
       if (cue) journey.mark(cue);
-      const drive = touch ? a.touch : a.keyboard;
-      body = cue ? '<b class="y">' + (cue === 'map' ? a.map : drive) + '</b> ' + a.meet
-        : (game.job?.gift === 'tree' ? a.tree + ' ' : '') + a.meet + ' ' + drive;
     }
-    if (last) body = who === 'recipient' ? a.thanks(story!.contacts.courier) : a.work(story!.contacts.agent);
+    demo = touch && teach && !game.held;
+    const line = game.showRoute && h.target.way && metres > 32;
+    if (cue === 'map') body = T.arrival.map;
+    else if (teach) body = touch ? f.drag : f.driveKeys;
+    else if (step === 1) body = recovering ? T.arrival.retry : line ? f.collectLine : f.collectRing;
+    else body = metres <= 32 ? f.close : line ? f.deliverLine : f.deliverRing;
+  } else if (narrative && last) {
+    body = who === 'recipient' ? T.arrival.thanks(story!.contacts.courier)
+      : h.job ? T.arrival.work(story!.contacts.agent) : f.nextLoad(story!.contacts.agent);
   }
   put('coach-text', body);
+  if (driving) showDrive(h, demo);
+  else hideDrive();
   put('coach-skip', last ? T.gotIt : performance.now() < skipAsked ? T.skipTourSure : T.skipTour);
 }
 /**

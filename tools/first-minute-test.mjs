@@ -86,7 +86,8 @@ try {
     return {
       card: shown(coach), n: document.getElementById('coach-n').textContent, text: document.getElementById('coach-text').textContent, over,
       inView: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight,
-      act: shown(act), actLabel: act.textContent.trim(), pulse: act.classList.contains('pulse') && getComputedStyle(act).animationName !== 'none',
+      act: shown(act), actLabel: act.textContent.trim(), pulse: act.classList.contains('pulse') && getComputedStyle(act).boxShadow !== 'none',
+      locator: shown(document.getElementById('drive-car')), demo: shown(document.getElementById('drive-demo')),
       ring: g.startMesh.visible, landed: g.landed, inCar: !!g.car, touch: document.body.classList.contains('touch'),
     };
   });
@@ -115,7 +116,8 @@ try {
     const r = f && c && g.world.roads.route(f, c.x, c.y);
     return r ? Math.round(r.metres) : null;
   }, what);
-  const cardSays = (page, n) => page.waitForFunction((n) => !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.startsWith(n), n);
+  const cardSays = (page, title) => page.waitForFunction(title =>
+    !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.endsWith(' · ' + title), title);
 
   for (const [i, setup] of SETUPS.entries()) {
     if (only && !only.includes(i)) continue;
@@ -136,12 +138,12 @@ try {
     let s = await look(page);
     if (!s.landed) assert.equal(s.card, false, 'no card while the camera comes down');
     await page.waitForFunction(() => window.game.landed);
-    await cardSays(page, '1 ');
+    await cardSays(page, de ? 'Einsteigen' : 'Get in');
     s = await look(page);
     await shot('1-get-in');
     assert.deepEqual(tours(), ['1'], 'a city loaded is counted, nothing more yet');
     assert.equal(s.touch, setup.touch);
-    assert.match(s.n, de ? /^1 von 4/ : /^1 of 4/);
+    assert.ok(!s.locator && !s.demo, 'no steering cue before entering the car');
     if (setup.xmas) assert.match(s.text, /^The car beside you has a Christmas tree on its roof: tap Get in/);
     else assert.match(s.text, setup.touch ? (de ? /^Tipp auf Einsteigen/ : /^Tap Get in/) : de ? /^Drück E, um ins Auto/ : /^Press E to get into/);
     assert.ok(s.ring, 'the starting car is ringed');
@@ -170,12 +172,13 @@ try {
     if (setup.xmas) {
       // the tree is on the car: getting in is having it on board, and the card goes on to "deliver it". Both
       // steps passed are counted
-      await cardSays(page, '3 ');
+      await cardSays(page, de ? 'Liefern' : 'Deliver');
       s = await look(page);
       await shot('3-deliver');
       assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
       assert.deepEqual(tours(), ['1', '2', '3']);
-      assert.match(s.text, /^The tree is on the roof\. Bring it to the yellow ring/);
+      assert.match(s.text, /^Drag on the left/);
+      assert.ok(s.locator && s.demo, 'preloaded tree straight to steering');
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
       // its clock waits till the car moves
@@ -189,12 +192,13 @@ try {
       console.log(`  the tree's way: ${tree} m`);
       await page.evaluate(() => { window.game.auto = true; });
     } else {
-      await cardSays(page, '2 ');
+      await cardSays(page, de ? 'Abholen' : 'Pick up');
       s = await look(page);
       await shot('2-drive');
       assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
       assert.deepEqual(tours(), ['1', '2']);
-      assert.match(s.text, setup.touch ? (de ? /^Zieh zum Lenken/ : /^Drag to steer/) : de ? /^Fahr mit/ : /^Drive with/);
+      assert.match(s.text, setup.touch ? (de ? /^Zieh links/ : /^Drag on the left/) : de ? /^Halte ↑/ : /^Hold ↑/);
+      assert.ok(s.locator && s.demo === setup.touch, 'teach the right input');
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
       // a newcomer's first package waits in one ring, a short way on
@@ -208,7 +212,7 @@ try {
       const fetched = await until(page, '!!g.job', 400);
       assert.ok(fetched !== null, 'a package on board');
       played += fetched;
-      await cardSays(page, '3 ');
+      await cardSays(page, de ? 'Liefern' : 'Deliver');
       s = await look(page);
       await shot('3-deliver');
       assert.deepEqual(s.over, [], 'the card covers no button');
@@ -221,9 +225,10 @@ try {
     assert.ok(delivered !== null, 'the first delivery');
     played += delivered;
     console.log(`  the first delivery after ${Math.round(played)} s of play with the game's own driver`);
-    await cardSays(page, '4 ');
+    await cardSays(page, de ? 'Geliefert' : 'Delivered');
     s = await look(page);
     await shot('4-delivered');
+    assert.ok(!s.locator && !s.demo, 'clear the steering aids after delivery');
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView);
     assert.deepEqual([...new Set(tours())].sort(), ['1', '2', '3', '4']);

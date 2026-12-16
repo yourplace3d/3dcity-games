@@ -1,6 +1,6 @@
 # The first three chapters
 
-The local tour introduces Mia, Leo and Jo. The Story menu reconstructs their conversation from the existing chapter and home state. No additional save fields are required. The savings meter starts at the qualification threshold and switches to the offer amount after acceptance. An individual flat may cost less. The existing ten-minute trophy, rent rules, day gates and challenge scoring are unchanged.
+The local tour introduces a recipient, a courier and a property agent named from the starting city's regional lists. The Story menu reconstructs their conversation from the existing chapter and home state. An optional contacts field preserves the three names while travelling. Old saves use the first home or current city when entering the early chapters. The savings meter starts at the qualification threshold and switches to the offer amount after acceptance. An individual flat may cost less. The existing ten-minute trophy, rent rules, day gates and challenge scoring are unchanged.
 
 For an ordinary local first run, one timed-out parcel can be collected again at its original ring with its original terms. If the car is still there, very far away or on a new map square, the usual nearby pickup takes precedence. Seasonal runs and shared courses keep their predefined routes. The home camera yields to movement, jobs, a change of city, recording and reduced motion.
 

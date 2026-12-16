@@ -551,6 +551,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           record: (text) => story?.record(text),
           officer: () => story?.officer() ?? '',
           names: () => story?.peopleNames() ?? [],
+          contacts: () => story!.contacts,
         },
         // a dispute's tenants ring at the door; with another ring waiting, they ring once it is over
         doorbell: { tenants: (h) => void doorbell?.ring('tenants', h), holds: () => !!doorbell?.holds() },
@@ -896,7 +897,7 @@ let guessing = false;
 /** The first home is bought: a card says what it brings, and that the game can now be saved online. The game waits. */
 let welcoming = false;
 function welcomeHome(what: string, rent: string, worn: boolean): void {
-  $('key-note').replaceChildren(message('Jo', T.arrival.keys));
+  $('key-note').replaceChildren(message('agent', story!.contacts.agent, T.arrival.keys));
   openSaving();
   welcoming = true;
   controls.enabled = false;
@@ -924,7 +925,7 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   const note = $('contact-note');
   const offer = title === T.firstHomeMission;
   note.hidden = !offer && title !== T.repairMission;
-  if (!note.hidden) note.replaceChildren(message('Jo', offer ? T.arrival.offer : T.goal3Repair));
+  if (!note.hidden) note.replaceChildren(message('agent', story!.contacts.agent, offer ? T.arrival.offer : T.goal3Repair));
   $('mission-title').textContent = title;
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
@@ -1347,9 +1348,9 @@ function tour(h: Hud, dt: number): void {
     return;
   }
   $('coach').hidden = false;
-  const who = last && lastFor >= LAST_AFTER ? 'Leo' : 'Mia';
+  const who = last && lastFor >= LAST_AFTER ? 'courier' : 'recipient';
   const narrative = local && !!game && !game.run.over && game.delivered <= (last ? 1 : 0);
-  put('coach-n', (narrative ? portrait(who) + who + ' · ' : '') + T.tourStep(step + 1, TOUR.length));
+  put('coach-n', (narrative ? portrait(who) + story!.contacts[who] + ' · ' : '') + T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
   firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
@@ -1384,7 +1385,7 @@ function tour(h: Hud, dt: number): void {
       body = cue ? '<b class="y">' + (cue === 'map' ? a.map : drive) + '</b> ' + a.meet
         : (game.job?.gift === 'tree' ? a.tree + ' ' : '') + a.meet + ' ' + drive;
     }
-    if (last) body = who === 'Mia' ? a.thanks : a.work;
+    if (last) body = who === 'recipient' ? a.thanks(story!.contacts.courier) : a.work(story!.contacts.agent);
   }
   put('coach-text', body);
   put('coach-skip', last ? T.gotIt : performance.now() < skipAsked ? T.skipTourSure : T.skipTour);

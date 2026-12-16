@@ -260,9 +260,9 @@ export const pt: Texts = {
   openJobsToast: 'Serviços abertos dos postos da cidade',
   arrival: {
     ask: "Chegou agora? Estou esperando minha entrega. Conheço alguém que tem trabalho pra você.",
-    thanks: "Valeu! O Leo tem outro serviço pra você.",
-    work: "Mais uma entrega e te apresento a Jo. Ela sabe de um apartamento.",
-    lead: "Já falei com a Jo. Confira seu saldo antes de comprar.",
+    thanks: (name: string) => `Valeu! O ${name} tem outro serviço pra você.`,
+    work: (name: string) => `Mais uma entrega e te apresento à ${name}. Ela sabe de um apartamento.`,
+    lead: (name: string) => `Já falei com a ${name}. Confira seu saldo antes de comprar.`,
     offer: "Posso te mostrar um apartamento que precisa de uma reforma.",
     keys: "Aqui está sua chave. Boas-vindas ao seu novo lar!",
     fixed: "Já está aconchegante. Você conseguiu!",

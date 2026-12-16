@@ -321,10 +321,10 @@ function stream(seed: number): () => number {
 }
 
 /** The story's people for a home at this place: different names for each, from the place's region. */
-export function namesFor(lat: number, lon: number): Names {
+export function namesFor(lat: number, lon: number, avoid: string[] = []): Names {
   const r = regionAt(lat, lon);
   const next = stream(seedOf(lat, lon));
-  const used = new Set<string>();
+  const used = new Set(avoid);
   const pick = (from: string[]): string => {
     const left = from.filter((n) => !used.has(n));
     const name = left[Math.floor(next() * left.length)] ?? from[0];
@@ -360,3 +360,20 @@ export function tenantNames(lat: number, lon: number, seed: string, n: 1 | 2, av
 
 /** For tests: every region's key and its lists. */
 export const REGION_LISTS: ReadonlyArray<Pick<Region, 'key' | 'women' | 'men'>> = REGIONS;
+
+/** Roles stay fixed across languages. Only the names are stored, never the starting coordinates. */
+export interface Contacts { recipient: string; courier: string; agent: string }
+
+export function contactsFor(at: {lat: number; lon: number}, known?: Names): Contacts {
+  const avoid = known ? [known.pump, known.flame, known.shield, known.neighbour, ...known.friends] : [];
+  const cast = namesFor(at.lat, at.lon, avoid);
+  return { recipient: cast.pump, courier: cast.flame, agent: cast.shield };
+}
+
+export function readContacts(value: unknown): Contacts | undefined {
+  const c = value as Contacts | undefined;
+  if (!c || new Set([c.recipient, c.courier, c.agent]).size !== 3) return;
+  if (REGIONS.some(r => r.women.includes(c.recipient) && r.men.includes(c.courier) && r.women.includes(c.agent))) {
+    return { recipient: c.recipient, courier: c.courier, agent: c.agent };
+  }
+}

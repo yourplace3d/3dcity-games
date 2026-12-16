@@ -217,9 +217,9 @@ export const en = {
   openJobsToast: 'Open jobs from the stations in town',
   arrival: {
     ask: "New in town? My delivery's waiting. I can introduce you to someone with work.",
-    thanks: "Thanks! Leo has another job for you.",
-    work: "One more delivery. I'll put you in touch with Jo about a flat.",
-    lead: "I told Jo about you. Check your savings before you buy.",
+    thanks: (name: string) => `Thanks! ${name} has another job for you.`,
+    work: (name: string) => `One more delivery. I'll put you in touch with ${name} about a flat.`,
+    lead: (name: string) => `I told ${name} about you. Check your savings before you buy.`,
     offer: "I can show you a place that needs a little work.",
     keys: "Here's your key. Welcome home!",
     fixed: "It's warm in here already. You did it!",

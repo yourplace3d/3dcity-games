@@ -5,6 +5,7 @@
  */
 
 import { message } from './arrival';
+import { contactsFor, type Contacts } from './game/names';
 import type { Game } from './game/game';
 import type { World } from './game/world';
 import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, upkeepShare, type Home, type Homes, type Lot } from './game/homes';
@@ -205,6 +206,7 @@ export interface HomesHost {
     record: (text: string) => void;
     officer: () => string;
     names: () => string[];
+    contacts?: () => Contacts;
   };
   /**
    * The doorbell (`doorbellUi.ts`): a home's tenants who want to talk ring at its door, instead of a card at once,
@@ -783,7 +785,8 @@ export class HomesUi {
         this.host.game.revealHome(lot.x, lot.y, '✓ ' + T.arrival.repaired);
       }
       const rest = lot ? T.flatRepairedRest(units - 1, money(Math.max(0, lot.whole - first.paid))) : '';
-      this.say('Jo · ' + T.arrival.fixed + ' ' + T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
+      const cast = this.host.people?.contacts?.() ?? contactsFor(first);
+      this.say(cast.agent + ' · ' + T.arrival.fixed + ' ' + T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
     } else if (r.stage === 'rest') {
       const fixed = (r.fixed ?? 0) + 1;
       if (fixed >= units - 1) {
@@ -2274,7 +2277,8 @@ export class HomesUi {
       const head = document.createElement('b');
       head.textContent = T.nextFirstHome;
       box.append(head);
-      box.append(message('Leo', T.arrival.lead));
+      const cast = this.host.people?.contacts?.() ?? contactsFor(world.centre);
+      box.append(message('courier', cast.courier, T.arrival.lead(cast.agent)));
       p(T.nextFirstHomeText);
       return;
     }

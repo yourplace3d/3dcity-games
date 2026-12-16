@@ -244,9 +244,9 @@ export const de: Texts = {
   openJobsToast: 'Offene Aufträge von den Wachen der Stadt',
   arrival: {
     ask: "Neu hier? Ich warte auf meine Lieferung. Ich kenne jemanden, der Arbeit für dich hat.",
-    thanks: "Danke! Leo hat noch einen Auftrag für dich.",
-    work: "Noch eine Lieferung. Dann frage ich Jo wegen einer Wohnung.",
-    lead: "Jo weiß Bescheid. Schau vor dem Kauf auf dein Guthaben.",
+    thanks: (name: string) => `Danke! ${name} hat noch einen Auftrag für dich.`,
+    work: (name: string) => `Noch eine Lieferung. Dann frage ich ${name} wegen einer Wohnung.`,
+    lead: (name: string) => `${name} weiß Bescheid. Schau vor dem Kauf auf dein Guthaben.`,
     offer: "Ich kann dir eine Wohnung zeigen, die etwas Arbeit braucht.",
     keys: "Hier ist dein Schlüssel. Willkommen zu Hause!",
     fixed: "Schon richtig gemütlich. Du hast es geschafft!",

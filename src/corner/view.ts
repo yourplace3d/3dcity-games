@@ -32,8 +32,15 @@ export interface Frame {
   scale: number;
   /** the town stands on the glass and in front of it (Table), not only behind it */
   open: boolean;
+  /** Radians of tilt from the fixed seat and the desired depression angle. */
+  tilt?: number;
 }
 
+/** Rotate eye and both glasses rigidly about the car. North points toward negative scene Z. */
+export function deskRotation(tilt: number, heading: number, out = new Matrix4()): Matrix4 {
+  return out.makeRotationY(heading - Math.PI / 2).multiply(pitch.makeRotationX(tilt));
+}
+const pitch = new Matrix4();
 const basis = new Matrix4();
 const quat = new Quaternion();
 const va = new Vector3();
@@ -90,7 +97,7 @@ const FREE: [number, number, number, number] = [0, 1e7, 0, 0];
  * (the game's houses know theirs: `aFoot`, and each corner its height above the ground: `aHag`); so does a
  * tree, by where it stands. Everything else (the ground itself, signs) is held under a line that rises away
  * from the car. Done where the corners are placed, so houses keep their walls and roofs and only sink.
- * `uPress`: where the line lies (scene z), the height left there, the slope towards the viewer, the slope
+ * `uPress`: distance along the view heading, the height left there, the slope towards the viewer, the slope
  * away. `uRise`: from, to, what is left of a house (metres), and 1 while pressing is on.
  */
 const PRESS_GLSL = `
@@ -104,14 +111,14 @@ vec4 mvPosition = vec4( transformed, 1.0 );
 {
 	vec4 pw = modelMatrix * mvPosition;
 #if defined( PRESS_HOUSE )
-	float pressBack = uPress.x - ( modelMatrix * vec4( aFoot.x, 0.0, aFoot.y, 1.0 ) ).z;
+	float pressBack = dot( uForward, ( modelMatrix * vec4( aFoot.x, 0.0, aFoot.y, 1.0 ) ).xz ) - uPress.x;
 	pw.y -= uRise.w * max( 0.0, aHag - uRise.z ) * ( 1.0 - smoothstep( -uRise.x, uRise.y, pressBack ) );
 #elif defined( USE_INSTANCING )
 	vec4 pressAt = modelMatrix * ( instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) );
-	float pressUp = mix( 1.0, max( 0.04, smoothstep( -uRise.x, uRise.y, uPress.x - pressAt.z ) ), uRise.w );
+	float pressUp = mix( 1.0, max( 0.04, smoothstep( -uRise.x, uRise.y, dot( uForward, pressAt.xz ) - uPress.x ) ), uRise.w );
 	pw.y = pressAt.y + ( pw.y - pressAt.y ) * pressUp;
 #else
-	float pressDz = pw.z - uPress.x;
+	float pressDz = uPress.x - dot( uForward, pw.xz );
 	pw.y = min( pw.y, uPress.y + ( pressDz > 0.0 ? pressDz * uPress.z : -pressDz * uPress.w ) );
 #endif
 	mvPosition = viewMatrix * pw;
@@ -124,6 +131,10 @@ export class CornerView implements CornerDraw {
   frame: Frame | null = null;
   /** when set, asked for the desk at every picture (the game's own page asks the corner page around it) */
   source: (() => Frame | null) | null = null;
+  chase = false;
+  private desk: Snap['desk'];
+  private readonly rotation = new Matrix4();
+  private readonly uForward = { value: new Vector2(0, -1) };
   viewR = 110;
   reach = 130;
   /** how much of real time the game got through in its last step: 1, or less on a phone that draws slowly */
@@ -149,7 +160,9 @@ export class CornerView implements CornerDraw {
   snapshot(t: number): Snap {
     const s = this.game.snapshot(t, this.reach + 70);
     s.press = this.pressNow;
+    s.desk = this.desk;
     if (this.rate < 1) {
+      if (s.turn) s.turn[1] *= this.rate;
       s.cam[2] *= this.rate;
       s.cam[3] *= this.rate;
       s.pv = [s.pv[0] * this.rate, s.pv[1] * this.rate];
@@ -172,9 +185,15 @@ export class CornerView implements CornerDraw {
     const f = this.source ? this.source() : this.frame;
     if (!f || !f.glass.length) return;
     const S = f.scale;
-    const toScene = (p: V3, out: Vector3) => out.set(x + (p[0] - f.anchor[0]) * S, gy + (p[1] - f.anchor[1]) * S, -y + (p[2] - f.anchor[2]) * S);
-    toScene(f.eye, this.pe);
+    this.chase = f.tilt !== undefined;
+    this.desk = f.tilt === undefined ? undefined : { tilt: f.tilt, scale: S, open: f.open, eye: f.eye, anchor: f.anchor };
+    const heading = this.chase ? this.game.viewHeading : Math.PI / 2;
+    this.uForward.value.set(Math.cos(heading), -Math.sin(heading));
+    deskRotation(f.tilt ?? 0, heading, this.rotation);
     this.at.set(x, gy, -y);
+    const toScene = (p: V3, out: Vector3) => out.set(p[0] - f.anchor[0], p[1] - f.anchor[1], p[2] - f.anchor[2])
+      .multiplyScalar(S).applyMatrix4(this.rotation).add(this.at);
+    toScene(f.eye, this.pe);
     this.press(f);
     this.patch(performance.now());
     r.getSize(this.size);
@@ -188,8 +207,8 @@ export class CornerView implements CornerDraw {
       toScene(g.pb, this.pb);
       toScene(g.pc, this.pc);
       // metres of town across this glass
-      const across = this.pa.distanceTo(this.pb);
-      const reach = this.pe.distanceTo(this.at) + across * 5;
+      const across = this.chase ? Math.max(this.pa.distanceTo(this.pb), this.pa.distanceTo(this.pc)) : this.pa.distanceTo(this.pb);
+      const reach = this.pe.distanceTo(this.at) + (this.chase ? 260 : across * 5);
       const cam = this.cams[k];
       if (!offAxis(cam, this.pa, this.pb, this.pc, this.pe, reach, !f.open)) {
         r.getClearColor(this.was);
@@ -206,8 +225,8 @@ export class CornerView implements CornerDraw {
         this.fog.far = 1e9;
       } else {
         const deep = -va.copy(this.at).sub(this.pe).dot(vn);
-        this.fog.near = deep + across * 0.9;
-        this.fog.far = deep + across * 2.6;
+        this.fog.near = deep + (this.chase ? 65 : across * 0.9);
+        this.fog.far = deep + (this.chase ? 190 : across * 2.6);
       }
       r.render(scene, cam);
     });
@@ -217,11 +236,13 @@ export class CornerView implements CornerDraw {
 
   /** Where the town is pressed down for this picture. */
   private press(f: Frame): void {
-    if (!this.told) {
+    // Recompute in the rotating frame on both phones, including the predicted car position.
+    if (!this.told || this.chase) {
       this.pressNow = null;
       if (f.open && this.game.world) {
         const [px, py] = this.game.pos();
-        this.pressNow = [-py - BEHIND, this.game.world.groundY(px, py) + LOW, NEAR, BACK];
+        const forward = this.uForward.value;
+        this.pressNow = [px * forward.x - py * forward.y + BEHIND, this.game.world.groundY(px, py) + LOW, NEAR, BACK];
       }
     }
     this.uPress.value.set(...(this.pressNow ?? FREE));
@@ -249,9 +270,10 @@ export class CornerView implements CornerDraw {
           before.call(m, shader, renderer);
           let v = shader.vertexShader;
           if (!v.includes('#include <project_vertex>')) return;
+          shader.uniforms.uForward = this.uForward;
           shader.uniforms.uPress = this.uPress;
           shader.uniforms.uRise = this.uRise;
-          let head = 'uniform vec4 uPress;\nuniform vec4 uRise;\n';
+          let head = 'uniform vec2 uForward;\nuniform vec4 uPress;\nuniform vec4 uRise;\n';
           if (house) {
             head += '#define PRESS_HOUSE\n';
             if (!v.includes('attribute vec2 aFoot;')) head += 'attribute vec2 aFoot;\n';

@@ -7,6 +7,8 @@ import type { Camera, Scene, WebGLRenderer } from 'three';
 
 /** In place of the picture from above: the town through the glasses of a corner. */
 export interface CornerDraw {
+  /** Table view follows the car. Other layouts keep north up. */
+  chase: boolean;
   /** how far around the player traffic and people come and go, metres */
   viewR: number;
   /** how far around the view's middle the town is lit and shaded, metres */
@@ -37,6 +39,10 @@ export interface Snap {
   o: [number, number];
   /** the view's middle and how it moves: x, y, per second x, y */
   cam: [number, number, number, number];
+  /** Heading in the map plane and radians per real second. */
+  turn?: [number, number];
+  /** Leader's last rendered pose. Only the glass corners are device-specific. */
+  desk?: { tilt: number; scale: number; open: boolean; eye: [number, number, number]; anchor: [number, number, number] };
   /** you on foot: x, y, heading */
   me: [number, number, number];
   /** the car you are in, by id, or -1; and how you move, per second */

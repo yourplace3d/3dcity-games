@@ -596,6 +596,9 @@ export class Game {
   turnView = false;
   /** which way is up the screen (radians, east 0, north π/2) */
   private yaw = Math.PI / 2;
+  private yawSpeed = 0;
+  private chaseCar: Car | null = null;
+  get viewHeading(): number { return this.yaw; }
   /** real seconds left of the slow moment after a run's last delivery */
   private slowT = 0;
   /** the car you drive was wrecked or went into water: one crash for the skill, however long it lasts */
@@ -3947,12 +3950,18 @@ export class Game {
     const k = 1 - Math.exp(-4 * dt);
     const lead = this.car ? 0.5 : 0;
     const [cx0, cy0] = [this.cam.x, this.cam.y];
+    const chase = this.corner?.chase;
     if (this.camLock) [this.cam.x, this.cam.y] = this.camLock;
+    else if (chase) {
+      // At street scale the regular half-second look-ahead pulls the car off the lower glass.
+      this.cam.x = px;
+      this.cam.y = py;
+    }
     else {
       this.cam.x += (px + vx * lead - this.cam.x) * k;
       this.cam.y += (py + vy * lead - this.cam.y) * k;
     }
-    this.camV = dt > 0 ? [(this.cam.x - cx0) / dt, (this.cam.y - cy0) / dt] : [0, 0];
+    this.camV = chase ? [vx, vy] : dt > 0 ? [(this.cam.x - cx0) / dt, (this.cam.y - cy0) / dt] : [0, 0];
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
     let h = (this.car ? 60 + speed * 2.7 : 40) * portrait;
     h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
@@ -3978,9 +3987,21 @@ export class Game {
       this.ghost.rotation.y = c ? c.th : this.me.th;
     }
     // which way is up the screen: north, or the car's nose when the view turns with it
-    // (a corner's glasses never turn: north lies away from you there)
-    const up = this.turnView && !this.rising && !this.corner ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
-    this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
+    if (chase) {
+      // The mirror already has the predicted angle. Never smooth it a second time.
+      if (!this.camLock) {
+        const target = this.car?.th ?? this.yaw;
+        const change = wrap(target - this.yaw);
+        const entering = this.chaseCar !== this.car;
+        const step = entering ? change : change * (1 - Math.exp(-7 * dt));
+        this.yaw = wrap(this.yaw + step);
+        this.yawSpeed = entering || dt <= 0 ? 0 : clamp(step / dt, -4, 4);
+        this.chaseCar = this.car;
+      }
+    } else {
+      const up = this.turnView && !this.rising && !this.corner ? (this.car ? this.car.th : this.yaw) : Math.PI / 2;
+      this.yaw = wrap(this.yaw + wrap(up - this.yaw) * (1 - Math.exp(-2.2 * dt)));
+    }
     turnSigns(this.yaw);
     // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
     const follow: Shot = { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
@@ -4170,6 +4191,7 @@ export class Game {
       v: 2,
       t,
       o: [c.lon, c.lat],
+      turn: this.corner?.chase ? [this.yaw, this.yawSpeed] : undefined,
       cam: [r(this.cam.x), r(this.cam.y), r(this.camV[0]), r(this.camV[1])],
       me: [r(this.me.x), r(this.me.y), r(this.me.th)],
       car: this.car ? id(this.car) : -1,
@@ -4325,6 +4347,7 @@ export class Game {
       this.routeLine.material.color.set(colour);
       this.routeLine.visible = n === this.wayShown;
     } else this.routeLine.visible = false;
+    if (s.turn) this.yaw = wrap(s.turn[0] + s.turn[1] * Math.min(age, 0.1));
     this.camLock = [s.cam[0] + s.cam[2] * age, s.cam[1] + s.cam[3] * age];
     this.clock += dt;
     this.draw(dt);

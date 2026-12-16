@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="11">
+<meta name="corner-version" content="12">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -188,7 +188,7 @@ body.pad #mon,body.pad #trk{display:none!important}
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
      <button type="button" class="btn ph main" id="p-play">Play: this phone is the gamepad</button>
-     <button type="button" class="btn ph main" id="p-play4">Play 3DA: drive on the lying phone, menu and map on the standing phone</button>
+     <button type="button" class="btn ph main" id="p-play4">Play 3DA · Chase camera · Drive below, map above</button>
      <button type="button" class="btn ph main" id="p-play5">Play 3DA: the whole game on this phone</button>
      <button type="button" class="btn ph main" id="p-play3">Play 3DA, the simple way: this phone is the gamepad</button>
      <span class="ph"><select id="p-city" aria-label="City for 3DA"></select></span>
@@ -351,14 +351,13 @@ const $ = s => document.getElementById(s);
 const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
 const SIZES = {'24':[53.1,29.9],'27':[59.8,33.6],'32':[70.8,39.8],'55':[121.8,68.5]};
 const DEF = {mode:'inside',angle:90,size:'27',bezel:8,dist:75,up:0,side:0,follow:false};
-const KEY = 'corner3d-setup';
+const KEY = 'corner-v12-setup';
 const load = () => { try { return {...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch(e) { return {...DEF}; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
 const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
 const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
-const SITE = 'https://yourplace3d.github.io/3dcity-games/preview/pr-115/corner/';
-const BASE = onClaude ? SITE : location.href.split('#')[0];
+const BASE = location.href.split('#')[0];
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = load();
@@ -736,7 +735,7 @@ function route() {
     const flat = pm[1] === 'floor' || pm[1] === 'back';
     S = {...DEF, size:'phone', dist:30, bezel:4, ...(flat ? {mode:'table', angle:100, up:15} : {})};
     if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : pm[2] === 'tab' ? 'table' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
-    try { localStorage.setItem('corner3d-last', h); } catch(e) {}
+    try { localStorage.setItem('corner-v12-last', h); } catch(e) {}
     own = phoneOwn(); rebuild(); phoneUi(true);
   } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); }
   if (mon) { $('mon-t').textContent = {left:'Left ', right:'Right ', floor:'Lying ', back:'Standing '}[mon] + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
@@ -760,9 +759,9 @@ const MODELS = [
   ['i16pro','iPhone 16 Pro, 17, 17 Pro, 18 Pro',402,874,153.3], ['air','iPhone Air',420,912,153.3],
   ['i16max','iPhone 16 Pro Max, 17 Pro Max, 18 Pro Max',440,956,153.3], ['other','Another phone',0,0,160]
 ];
-const PKEY = 'corner3d-phone';
+const PKEY = 'corner-v12-phone';
 let PC = {up:0, gap:0, model:null, f:1, flip:false, which:'both'};
-try { PC = {...PC, ...JSON.parse(localStorage.getItem(PKEY) || '{}')}; } catch(e) {}
+try { PC = {...PC, ...JSON.parse(localStorage.getItem(PKEY) || localStorage.getItem('corner3d-phone') || '{}')}; } catch(e) {}
 const savePC = () => { try { localStorage.setItem(PKEY, JSON.stringify(PC)); } catch(e) {} };
 function guessModel() {
   const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
@@ -829,7 +828,7 @@ function setAngle(a, tell) {
   S.angle = a; rebuild(); remeasure();
   // keep it in the address, so the phone starts with it next time (from the home screen too)
   const h = location.hash.replace(/^(#phone-[a-z]+-[a-z]+-)(\d+)/, '$1' + a);
-  if (h !== location.hash) { history.replaceState(null, '', h); try { localStorage.setItem('corner3d-last', h.slice(1)); } catch(e) {} }
+  if (h !== location.hash) { history.replaceState(null, '', h); try { localStorage.setItem('corner-v12-last', h.slice(1)); } catch(e) {} }
   if (tell && peer && peer.ch.readyState === 'open') for (const ms of [0, 150, 400, 900]) setTimeout(() => { try { peer.ch.send(JSON.stringify({angle: a})); } catch(e) {} }, ms);
 }
 $('p-al').addEventListener('click', () => setAngle(S.angle - 5, true));
@@ -1302,7 +1301,7 @@ const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ':
 const hint = now => now < game.msgUntil ? game.msg : game.state === 'ready' ? 'Press Start, then drive to the stars' : '';
 
 // ----- the game: started and stopped on both phones -----
-const BKEY = 'corner3d-best';
+const BKEY = 'corner-v12-best';
 function gameMsg(m) {
   const now = performance.now();
   if (m.k) {
@@ -1582,12 +1581,14 @@ function mirrorStep(now) {
 // only when asked for. This page stays what it is: it knows the glasses, the eye, the pairing and the pad, and
 // tells 3DA for every picture where this phone's glass is and where the eye is. The phone that is the gamepad
 // plays; the other is told each moment ({q: …}) and draws it for now, as in the page's own game.
-const AREAS = [60, 80, 100, 120, 150, 200], AKEY = 'corner3d-area';   // metres of town across the lying phone: − and + on the pad
-let area3 = 100; try { const a = +localStorage.getItem(AKEY); if (AREAS.includes(a)) area3 = a; } catch(e) {}
-const zoom3 = d => { if (!game || game.kind !== '3da' || game.mirror) return; area3 = AREAS[Math.max(0, Math.min(AREAS.length - 1, AREAS.indexOf(area3) + d))]; try { localStorage.setItem(AKEY, area3); } catch(e) {} game.said = `${area3} m of town across this phone`; game.saidUntil = performance.now() + 1500; };
+const AKEY = 'corner-v12-area';
+const areas = () => table() ? [20, 25, 30, 35, 40] : [60, 80, 100, 120, 150, 200];
+let down = 12;   // metres of town across the lying phone: − and + on the pad
+let area3 = 25;
+const zoom3 = d => { if (!game || game.kind !== '3da' || game.mirror) return; const AREAS = areas(); area3 = AREAS[Math.max(0, Math.min(AREAS.length - 1, AREAS.indexOf(area3) + d))]; try { localStorage.setItem(AKEY + S.mode, area3); } catch(e) {} game.said = `${area3} m of town across this phone`; game.saidUntil = performance.now() + 1500; };
 $('gp-zo').addEventListener('click', () => zoom3(1)); $('gp-zi').addEventListener('click', () => zoom3(-1));
 const CITIES3 = [['Hamburg',53.5503,9.993],['Berlin',52.517,13.3889],['Munich',48.1372,11.5755],['Cologne',50.9384,6.9599],['Vienna',48.2083,16.3731],['Zurich',47.3769,8.5417],['Paris',48.8566,2.3522],['London',51.5074,-.1278],['Amsterdam',52.3731,4.8926],['Rome',41.8986,12.4769],['New York',40.758,-73.9855],['San Francisco',37.7879,-122.4075],['Tokyo',35.6595,139.7005]];
-const CKEY = 'corner3d-city';
+const CKEY = 'corner-v12-city';
 $('p-city').innerHTML = CITIES3.map((c, i) => `<option value="${i}">${c[0]}</option>`).join('');
 try { const k = JSON.parse(localStorage.getItem(CKEY) || '{}'); if (CITIES3[k.city]) $('p-city').value = k.city; if (k.place) $('p-place').value = k.place; } catch(e) {}
 let eng3 = null, lib3 = null, tries3 = 0;
@@ -1597,7 +1598,7 @@ let eng3 = null, lib3 = null, tries3 = 0;
 function ownStore() {
   let real; try { real = window.localStorage; } catch(e) { return true; }     // no store at all: nothing can be written
   if (!real || real.corner3da) return true;
-  const at = k => /^(3da-|drive-it-3d$)/.test(k = String(k)) ? 'corner3d-3da/' + k : k;
+  const at = k => /^(3da-|drive-it-3d$)/.test(k = String(k)) ? 'corner-v12-3da/' + k : k;
   const store = {corner3da: true, getItem: k => real.getItem(at(k)), setItem: (k, v) => real.setItem(at(k), String(v)), removeItem: k => real.removeItem(at(k)),
     key: i => real.key(i), clear() {}, get length() { return real.length; }};
   try { Object.defineProperty(window, 'localStorage', {value: store, configurable: true}); } catch(e) {}
@@ -1608,6 +1609,11 @@ function ownStore() {
 // failure under another address, since a browser may remember that an address did not load
 const load3da = () => lib3 ||= (ownStore() ? import('./3da.js?v=' + VERSION + (tries3 ? '&r=' + tries3 : '')) : Promise.reject(new Error('no store of its own'))).then(() => { if (!window.corner3da) throw new Error('no 3DA in this copy'); return window.corner3da; }).catch(e => { lib3 = null; tries3++; throw e; });
 function start3da(mirror, real, split) {
+  area3 = table() ? 25 : 100;
+  try {
+    const saved = +localStorage.getItem(AKEY + S.mode);
+    if (areas().includes(saved)) area3 = saved;
+  } catch {}
   const now = performance.now();
   const g = game = {kind: '3da', mirror, real: !!real, split: !!split, padIn: null, frame: null, eng: null, state: 'loading', drawn: false, last: now, heard: now, snap: null, hud: null, pings: [], off: 0, pinger: 0,
     snapAt: 0, hudAt: 0, sentText: null, top: '', text: 'Loading 3DA…', button: '', area: area3, said: '', saidUntil: 0};
@@ -1637,17 +1643,24 @@ function start3da(mirror, real, split) {
 }
 // where this phone's glass is and where the eye is, for 3DA
 const arr = v => [v.x, v.y, v.z];
+// Both glasses use one plane of ground. Calculate pitch from the fixed seat, never from head motion.
+function desk(now, area) {
+  const eye = arr(phoneEye(now));
+  if (!table()) return {eye, anchor:[0, G.yb, G.zc], scale:area/G.W, open:false};
+  const anchor = [0, G.y0, G.b + G.H/2];
+  const seat = Math.atan2(G.eye.y - anchor[1], Math.hypot(G.eye.x, G.eye.z - anchor[2]));
+  return {eye, anchor, scale:area/G.W, open:true, tilt:seat - down*Math.PI/180};
+}
 function frame3da(now) {
-  const q = G.scr[mi()], tb = table();
-  return {glass: [{pa: arr(q.pa), pb: arr(q.pb), pc: arr(q.pc)}], eye: arr(phoneEye(now)),
-    // Table: the view's middle at the middle of the lying phone (the nominal one, so both phones agree), as in the page's own game
-    anchor: tb ? [0, G.y0, G.b + G.H/2] : [0, G.yb, G.zc], scale: game.area/G.W, open: tb};
+  const q = G.scr[mi()];
+  const pose = game.mirror && game.snap?.desk || desk(now, game.area);
+  return {glass: [{pa: arr(q.pa), pb: arr(q.pb), pc: arr(q.pc)}], ...pose};
 }
 function step3da(now) {
   const g = game, e = g.eng, real = (now - g.last)/1000, dt = Math.min(.1, real); g.last = now;
   if (g.real) { if (now - g.laidAt > 500) layoutReal(); return; }      // the game's own page draws, in its frame
   if (!g.mirror) g.area = area3;            // the gamepad chooses how much town is seen, and says so with every moment
-  if (e) { e.viewR = g.area*1.3; e.reach = g.area*1.6; }
+  if (e) { e.viewR = table() ? 130 : g.area*1.3; e.reach = table() ? 160 : g.area*1.6; }
   if (g.mirror) {
     uprightLayer($('gh-ly'));
     const h = g.hud, live = h && now - h.at < 2500;
@@ -1711,14 +1724,18 @@ function frameReal(now) {
   const L = tall ? q.H : q.W, Sh = tall ? q.W : q.H;
   const pa = tb ? q.mid.clone().addScaledVector(q.ex, -L/2).addScaledVector(q.ey, -Sh/2) : q.pa;
   const pb = tb ? pa.clone().addScaledVector(q.ex, L) : q.pb, pc = tb ? pa.clone().addScaledVector(q.ey, Sh) : q.pc;
-  return {glass: [{pa: arr(pa), pb: arr(pb), pc: arr(pc)}], eye: arr(phoneEye(now)),
-    anchor: tb ? [0, G.y0, G.b + G.H/2] : [0, G.yb, G.zc], scale: area3/G.W, open: tb};
+  return {glass: [{pa: arr(pa), pb: arr(pb), pc: arr(pc)}], ...desk(now, area3)};
 }
 const realOn = () => !!(game && game.real && !game.mirror);
 window.cornerHost = {
   get version() { return VERSION; },
   frame: () => realOn() ? frameReal(performance.now()) : null,
   // metres of town across the lying phone; with a step, the next one first
+  pitch: value => {
+    if (!table()) return null;
+    if (Number.isFinite(value)) down = Math.max(8, Math.min(20, value));
+    return down;
+  },
   area: step => { if (step) zoom3(step); return area3; },
   clock: clk,
   // this moment for the other phone, the line at its top and what is said under it
@@ -1754,7 +1771,7 @@ const play3 = (id, way, label) => $(id).addEventListener('click', () => {
   setTimeout(() => b.textContent = label, 5000);
 });
 // the even split: the game on the phone that stands. Asked for on the one that lies, that one is told to show it
-const SPLIT = 'Play 3DA: drive on the lying phone, menu and map on the standing phone';
+const SPLIT = 'Play 3DA · Chase camera · Drive below, map above';
 $('p-play4').addEventListener('click', () => {
   if (!(peer && peer.ch.readyState === 'open')) { const b = $('p-play4'); b.textContent = 'Pair the phones first: tap Pair the phones on both'; return setTimeout(() => b.textContent = SPLIT, 5000); }
   if (!table()) return setPad(true, false, 'real');          // no phone lies: the whole game here
@@ -1893,7 +1910,7 @@ function frame(now) {
   status(eye, ok);
 }
 
-if (standalone && !location.hash) { try { const last = localStorage.getItem('corner3d-last'); if (last) history.replaceState(null, '', '#' + last); } catch(e) {} }
+if (standalone && !location.hash) { try { const last = localStorage.getItem('corner-v12-last'); if (last) history.replaceState(null, '', '#' + last); } catch(e) {} }
 /* ---------- new versions ---------- */
 // A Home Screen icon keeps opening the address it was made from, and the phone (and the host's cache, per
 // address) can hold on to an old copy of the page. So the page asks for itself afresh, under an address

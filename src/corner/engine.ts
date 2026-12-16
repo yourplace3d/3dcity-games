@@ -130,7 +130,7 @@ export class Corner3da extends CornerView {
     }
     this.told = true;
     // the line the town is pressed down along goes with the car, which has moved on since
-    this.pressNow = s.press ? [s.press[0] - s.pv[1] * age, s.press[1], s.press[2], s.press[3]] : null;
+    this.pressNow = s.press ? [s.press[0] + s.pv[1] * age, s.press[1], s.press[2], s.press[3]] : null;
     g.follow(s, dt, age);
     return 'ok';
   }

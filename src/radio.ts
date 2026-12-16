@@ -1,323 +1,230 @@
-/**
- * A car radio that plays real stations of the town you drive in. A trial: switched on with
- * `?try=radio` in the address and remembered by the browser until `?try=noradio`. Without it
- * there is no button, and nothing here contacts anyone.
- *
- * A trial it stays, on purpose (the owner, 26 November): it plays stations of any town on earth to
- * players wherever they are, and a court found that infringing for a radio app (Warner and Sony
- * against TuneIn, England, 2019 and 2021, on the European rules for links): a station licensed at
- * home brought to listeners elsewhere. Not for everyone without a lawyer's word; the plan, section 11.
- *
- * Which stations there are comes from Radio Browser (radio-browser.info), a directory kept by
- * volunteers: the game asks it for stations near the place, the most listened to first. What is
- * heard comes straight from each station's own public stream, unchanged; the game keeps and
- * passes on nothing. Pressing the button therefore contacts the directory and then the station.
- *
- * It is a car radio: it is heard while you sit in a car and falls silent when you get out.
- * Switched on, it stays on: it plays again in the next car, and on the next visit.
- *
- * Only streams at a secure address can play on this page, and a station that does not start
- * within a few seconds is skipped.
- */
+import './radio/tuner.css';
+import { regionAt } from './game/names';
+import type { LngLat } from './geo/projection';
 import { T } from './i18n';
+import { nearCity } from './places';
+import { stations, title, type Track, type Station } from './radio/music';
+import { Announcer, News, type Story } from './radio/news';
+import { nextNumber, Player, type Position } from './radio/player';
+import { readDial, saveDial } from './radio/preferences';
 
-const KEPT = '3da-radio';
-/** whether the radio was left switched on: it then plays again in the next car, on the next visit too */
-const LEFT_ON = '3da-radio-on';
-/**
- * A moment of silence. A browser, the iPad's above all, lets a page start sound only in answer to
- * a tap or a key. The stations start later than that: after the list has arrived, or when you get
- * into a car. Playing this at the tap makes the player one the browser lets start by itself.
- */
-const SILENCE =
-  'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
-/** the directory's servers, tried in turn */
-const SERVERS = ['https://de1.api.radio-browser.info', 'https://nl1.api.radio-browser.info', 'https://at1.api.radio-browser.info'];
-const NEAR_M = 60_000;
-const FAR_M = 300_000;
-const START_WITHIN_MS = 9000;
-
-interface Station {
-  id: string;
-  name: string;
-  url: string;
+interface Controls {
+  power: HTMLButtonElement;
+  bar: HTMLElement;
+  output: () => GainNode | null;
+  message: (text: string) => void;
+  noOutput?: string;
+  conditions: () => { snow: boolean; traffic: number };
+  changed?: (track: Track | null) => void;
 }
 
-/** Whether the trial is on in this browser. Reads the address once and remembers. */
-export function radioOn(): boolean {
-  try {
-    const tries = (new URLSearchParams(location.search).get('try') ?? '').split(',');
-    if (tries.includes('radio')) localStorage.setItem(KEPT, '1');
-    if (tries.includes('noradio')) localStorage.removeItem(KEPT);
-    return localStorage.getItem(KEPT) === '1';
-  } catch {
-    return false;
-  }
+export function locationFor(at: LngLat) {
+  return { region: regionAt(at.lat, at.lon).key, city: nearCity(at) };
 }
 
-async function ask(path: string): Promise<unknown> {
-  let last: unknown = null;
-  for (const server of SERVERS) {
-    try {
-      const res = await fetch(server + path, { signal: AbortSignal.timeout(8000) });
-      if (res.ok) return await res.json();
-      last = new Error(`the directory answered ${res.status}`);
-    } catch (err) {
-      last = err;
-    }
-  }
-  throw last;
-}
-
-/** Stations around a place that can play here, the most listened to first. */
-async function stationsNear(lat: number, lon: number): Promise<Station[]> {
-  const probe = document.createElement('audio');
-  const hls = probe.canPlayType('application/vnd.apple.mpegurl') !== '';
-  for (const reach of [NEAR_M, FAR_M]) {
-    const list = (await ask(
-      `/json/stations/search?geo_lat=${lat.toFixed(3)}&geo_long=${lon.toFixed(3)}&geo_distance=${reach}&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=40`,
-    )) as Array<Record<string, unknown>>;
-    const seen = new Set<string>();
-    const out: Station[] = [];
-    for (const s of Array.isArray(list) ? list : []) {
-      const url = String(s.url_resolved ?? '');
-      const name = String(s.name ?? '').trim();
-      if (!url.startsWith('https://') || !name || seen.has(name.toLowerCase())) continue;
-      // a playlist stream plays only where the browser can read it by itself
-      if (Number(s.hls) === 1 && !hls) continue;
-      seen.add(name.toLowerCase());
-      out.push({ id: String(s.stationuuid ?? ''), name: name.slice(0, 40), url });
-    }
-    if (out.length >= 3 || reach === FAR_M) return out;
-  }
-  return [];
-}
-
-/**
- * Put the radio's button and its bar to work. `place` gives where the player is on the earth
- * (null before a town is loaded); `inCar` says whether the player sits in a car right now: the
- * radio is a car radio and is heard nowhere else; `say` shows a short message.
- */
-export function wireRadio(
-  button: HTMLButtonElement,
-  bar: HTMLElement,
-  place: () => { lat: number; lon: number } | null,
-  inCar: () => boolean,
-  say: (text: string, kind?: 'good' | 'bad' | 'info') => void,
-  /** true while the town is to be guessed: a station's name would give it away */
-  secret: () => boolean = () => false,
-): void {
-  if (!radioOn()) return;
-  button.hidden = false;
-  const audio = new Audio();
-  audio.preload = 'none';
-  let stations: Station[] = [];
-  let at = 0;
-  let on = false;
-  let askedFor: { lat: number; lon: number } | null = null;
-  let giveUp = 0;
-  let failed = 0;
-  // A station lookup may outlive a switch off/on or a move to another town.
-  let tuning = 0;
-  /** on, but silent because you are not in a car */
-  let waiting = false;
-  const nameEl = bar.querySelector<HTMLElement>('.name')!;
-  const nextEl = bar.querySelector<HTMLButtonElement>('.next')!;
-
-  let primed = false;
-  /** Called in answer to a tap or a key: from then on the browser lets the radio start by itself. */
-  const prime = (): void => {
-    if (primed) return;
-    primed = true;
-    audio.src = SILENCE;
-    // refused (it was no tap after all): try again at the next one. Cut short by a station starting: fine.
-    void audio.play().catch((err: unknown) => {
-      if ((err as { name?: string })?.name === 'NotAllowedError') primed = false;
-    });
+/** The game and the preview's listening room use the same tuner and audio pipeline. */
+export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted, conditions, changed }: Controls) {
+  bar.innerHTML = `
+    <div class="tuner">
+      <div class="station"><b></b><small></small></div>
+      <button class="next"></button>
+      <button class="skip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l11-7zM17 5h2v14h-2z"/></svg></button>
+    </div>
+    <div class="mix">
+      <input type="range" min="0" max="100">
+      <button class="announce"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+    </div>
+    <div class="bulletin" role="status" hidden></div>`;
+  const name = bar.querySelector('b')!;
+  const song = bar.querySelector('small')!;
+  const station = bar.querySelector<HTMLButtonElement>('.next')!;
+  const skip = bar.querySelector<HTMLButtonElement>('.skip')!;
+  const volume = bar.querySelector('input')!;
+  const voice = bar.querySelector<HTMLButtonElement>('.announce')!;
+  const caption = bar.querySelector<HTMLElement>('.bulletin')!;
+  const label = (el: HTMLElement, text: string) => {
+    el.title = text;
+    el.setAttribute('aria-label', text);
   };
-  const keep = (v: boolean): void => {
+  label(power, T.radioLabel);
+  label(station, T.radioNextLabel);
+  label(skip, T.radioSkip);
+  label(volume, T.radioVolume);
+  label(voice, T.radioVoice);
+  station.textContent = T.radioNext;
+
+  const dial = readDial();
+  const announcer = new Announcer();
+  let news = new News();
+  let player: Player | undefined;
+  let resume: Position | undefined;
+  let playing: Track | null = null;
+  let place: LngLat | null = null;
+  let local: ReturnType<typeof locationFor> | null = null;
+  let enabled = false;
+  let eligible = false;
+  let away = false;
+  let captionUntil = 0;
+  let lastCheck = 0;
+  let startup: number | undefined;
+  volume.value = String(dial.volume);
+  power.setAttribute('aria-pressed', 'false');
+  const index = () => stations.indexOf(dial.station);
+  const duck = (speaking: boolean) => player?.level(dial.volume, speaking);
+  const cancelVoice = () => { announcer.stop(); duck(false); };
+  function updateVoice() {
+    const available = !!announcer.available();
+    voice.setAttribute('aria-pressed', String(dial.voice && available));
+    voice.classList.toggle('absent', !available);
+    label(voice, available ? T.radioVoice : T.radioCaptions);
+  }
+  // Some browser privacy settings can throw on access. Never ask for speech at game startup.
+  let listening = false;
+  function watchVoices() {
+    if (listening) return;
+    listening = true;
     try {
-      if (v) localStorage.setItem(LEFT_ON, '1');
-      else localStorage.removeItem(LEFT_ON);
+      window.speechSynthesis?.addEventListener?.('voiceschanged', updateVoice);
+    } catch { /* captions only */ }
+  }
+  function show(track: Track) {
+    playing = track;
+    name.textContent = track.station;
+    song.textContent = [track.city, title(track)].filter(Boolean).join(' · ');
+    changed?.(track);
+  }
+  function stop() {
+    if (!player) return;
+    window.clearTimeout(startup);
+    announcer.stop();
+    resume = player.stop();
+    player = undefined;
+    playing = null;
+    bar.hidden = caption.hidden = true;
+    document.body.classList.remove('radio-on');
+    changed?.(null);
+  }
+  function disable() {
+    enabled = false;
+    power.setAttribute('aria-pressed', 'false');
+    power.classList.remove('on');
+    stop();
+  }
+  function failed() {
+    disable();
+    message(T.radioSwitchedOff);
+  }
+  function checkNews(now: number) {
+    if (!playing) return;
+    const line = news.next(now, playing, conditions);
+    if (line) {
+      caption.textContent = line;
+      caption.hidden = false;
+      captionUntil = now + 8500;
+      if (dial.voice) announcer.say(line, dial.volume, duck);
+    } else if (now >= captionUntil && !caption.hidden) caption.hidden = true;
+  }
+  function sync() {
+    const bus = enabled && eligible && !away && !document.hidden && local ? output() : null;
+    if (player && player.output !== bus) stop();
+    if (!bus || !local || player) return;
+    const track = { ...local, station: dial.station, number: dial.numbers[index()] };
+    try {
+      player = new Player(bus, track, (next) => {
+        dial.numbers[index()] = next.number;
+        saveDial(dial);
+        show(next);
+      }, failed, resume);
+      startup = window.setTimeout(() => {
+        if (bus.context.state !== 'running') failed();
+      }, 3000);
     } catch {
-      /* not remembered in a private window */
-    }
-  };
-
-  /** `playing`: a station is on, and next › goes to another; not while looking or waiting for a car */
-  const show = (text: string, playing = false): void => {
-    nameEl.textContent = text;
-    nextEl.hidden = !playing || stations.length < 2;
-    bar.hidden = !on;
-    button.classList.toggle('on', on);
-    document.body.classList.toggle('radio-on', on);
-  };
-
-  function off(): void {
-    tuning++;
-    on = false;
-    waiting = false;
-    clearTimeout(giveUp);
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-    show('');
-  }
-
-  function wait(): void {
-    waiting = true;
-    clearTimeout(giveUp);
-    audio.pause();
-    if (!inCar()) show(T.radioInCar);
-  }
-
-  function play(): void {
-    clearTimeout(giveUp);
-    if (!on) return;
-    if (document.hidden || !inCar()) {
-      wait();
+      failed();
       return;
     }
-    waiting = false;
-    if (!stations.length) {
-      show(T.radioNone);
-      return;
-    }
-    const s = stations[at % stations.length];
-    show(label(), true);
-    audio.src = s.url;
-    void audio.play().catch(() => undefined);
-    // a station that stays silent is skipped
-    giveUp = window.setTimeout(skip, START_WITHIN_MS);
-    // the directory asks to be told which stations are listened to
-    if (s.id) void ask(`/json/url/${s.id}`).catch(() => undefined);
+    duck(false);
+    watchVoices();
+    updateVoice();
+    show(track);
+    bar.hidden = false;
+    document.body.classList.add('radio-on');
+    checkNews(performance.now());
   }
-
-  /** the station playing, by name, or only by number while the town is to be guessed */
-  function label(): string {
-    const s = stations[at % stations.length];
-    return `${secret() ? T.radioLocal : s.name} · ${T.radioOf((at % stations.length) + 1, stations.length)}`;
+  function tune(next: Station) {
+    if (!eligible || !local) return;
+    if (!output()) { message(noOutput); return; }
+    stop();
+    resume = undefined;
+    enabled = true;
+    power.classList.add('on');
+    power.setAttribute('aria-pressed', 'true');
+    news.tune();
+    dial.station = next;
+    saveDial(dial);
+    sync();
   }
-
-  function skip(): void {
-    if (!on) return;
-    if (document.hidden || !inCar()) {
-      wait();
-      return;
-    }
-    failed++;
-    if (failed >= stations.length) {
-      show(T.radioNone);
-      return;
-    }
-    at++;
-    play();
-  }
-
-  audio.addEventListener('playing', () => {
-    if (audio.currentSrc.startsWith('data:')) return;
-    if (!on || document.hidden || !inCar()) {
-      audio.pause();
-      return;
-    }
-    clearTimeout(giveUp);
-    failed = 0;
+  power.addEventListener('click', () => {
+    power.blur();
+    if (enabled) disable();
+    else tune(dial.station);
   });
-  // the moment of silence is no station: nothing to skip when it ends or fails
-  audio.addEventListener('error', () => on && !audio.currentSrc.startsWith('data:') && skip());
+  station.addEventListener('click', () => {
+    station.blur();
+    tune(stations[(index() + 1) % stations.length]);
+  });
+  function replay(number: number) {
+    if (!Number.isInteger(number) || number < 1 || number > 9999) return;
+    dial.numbers[index()] = number;
+    tune(dial.station);
+  }
+  skip.addEventListener('click', () => {
+    skip.blur();
+    replay(nextNumber(dial.numbers[index()]));
+  });
+  volume.addEventListener('input', () => {
+    dial.volume = Number(volume.value);
+    cancelVoice();
+    saveDial(dial);
+  });
+  voice.addEventListener('click', () => {
+    voice.blur();
+    if (!announcer.available()) { message(T.radioCaptions); return; }
+    dial.voice = !dial.voice;
+    updateVoice();
+    saveDial(dial);
+    cancelVoice();
+    if (dial.voice && playing) announcer.say(caption.hidden ? T.broadcast.ident(playing.city, playing.station) : caption.textContent!, dial.volume, duck);
+  });
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('pagehide', () => { away = true; stop(); });
+  window.addEventListener('pageshow', () => { away = false; sync(); });
 
-  async function turnOn(): Promise<void> {
-    const p = place();
-    if (!p) return;
-    const request = ++tuning;
-    on = true;
-    if (document.hidden || !inCar()) {
-      // switched on, and heard as soon as you sit in a car
-      wait();
-      return;
-    }
-    waiting = false;
-    // a new town, new stations: asked again when you have come 30 km
-    const far = !askedFor || Math.hypot(askedFor.lat - p.lat, (askedFor.lon - p.lon) * Math.cos((p.lat * Math.PI) / 180)) * 111 > 30;
-    if (far) {
-      show(T.radioLooking);
-      try {
-        const found = await stationsNear(p.lat, p.lon);
-        if (request !== tuning || !on) return;
-        stations = found;
-        askedFor = p;
-        at = 0;
-      } catch {
-        if (request !== tuning || !on) return;
-        stations = [];
-        on = false;
-        show('');
-        say(T.radioFailed, 'bad');
-        return;
+  return {
+    /** Called once per game frame. A secret map never enters the regional lookup. */
+    update(at: LngLat | null, inCar: boolean) {
+      if (at !== place) {
+        place = at;
+        const next = at ? locationFor(at) : null;
+        if (next?.region !== local?.region || next?.city !== local?.city) {
+          stop();
+          resume = undefined;
+          news = new News();
+          local = next;
+        }
       }
-      if (!on) return;
-    }
-    failed = 0;
-    play();
-  }
-
-  button.addEventListener('click', () => {
-    button.blur();
-    if (on) {
-      off();
-      keep(false);
-    } else {
-      prime();
-      keep(true);
-      void turnOn();
-    }
-  });
-  // left on last time: on again, silent until you sit in a car. The first tap or key of the visit,
-  // whatever it is for, is what lets it start then.
-  let leftOn = false;
-  try {
-    leftOn = localStorage.getItem(LEFT_ON) === '1';
-  } catch {
-    /* off */
-  }
-  if (leftOn) {
-    on = true;
-    waiting = true;
-    show(T.radioInCar);
-    const first = (): void => {
-      removeEventListener('pointerdown', first, true);
-      removeEventListener('keydown', first, true);
-      if (on) prime();
-    };
-    addEventListener('pointerdown', first, true);
-    addEventListener('keydown', first, true);
-  }
-  nextEl.addEventListener('click', () => {
-    if (!on || waiting || !stations.length) return;
-    failed = 0;
-    at++;
-    play();
-  });
-  // a car radio: it stops when you get out, and comes back when you get into a car again, with
-  // the stations of the town you are in by then
-  setInterval(() => {
-    if (!on) return;
-    // the name comes back once the town has been guessed
-    if (!waiting && stations.length && nameEl.textContent?.includes(' of ')) {
-      const text = label();
-      if (nameEl.textContent !== text) nameEl.textContent = text;
-    }
-    const sitting = inCar() && !document.hidden;
-    if (!sitting && !waiting) {
-      wait();
-    } else if (sitting && waiting) {
-      void turnOn();
-    }
-  }, 400);
-  // silent while the game is out of sight
-  document.addEventListener('visibilitychange', () => {
-    if (!on) return;
-    if (document.hidden) wait();
-    else void turnOn();
-  });
+      eligible = !!local && inCar;
+      if (power.hidden === eligible) power.hidden = !eligible;
+      sync();
+      const now = performance.now();
+      if (player && now - lastCheck >= 500) {
+        lastCheck = now;
+        checkNews(now);
+      }
+    },
+    report(story: Story) {
+      if (local) news.report(story, performance.now());
+    },
+    tune, replay,
+    active: () => !!player,
+  };
 }

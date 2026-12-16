@@ -150,7 +150,7 @@ the streets, buildings, water and hills come from the same map squares as
   kept back; street names on the big map stay, as a clue (`src/guess.ts`). A city you have guessed can be
   sent on: the link (`?g=…`) puts a friend down at the same spot with the same four names and your
   points to beat, and does not say which city it is. All of it travels in the link, as with a run.
-  The radio plays here too, with the stations' names held back until the pick.
+  The radio is hidden until the pick so its music cannot give the region away.
 - The first time you play, a short tour walks you through it: get in, pick up, deliver, and what the
   police are about. It moves on as you do each thing, and can be skipped. Its first card comes once the
   camera has come down to you, and says one thing: tap **Get in** (or press E). Until you do, the car
@@ -564,14 +564,11 @@ the streets, buildings, water and hills come from the same map squares as
   SUVs and yellow cabs in North America, black cabs in London, cream taxis in Germany, more scooters around the
   Mediterranean and in Asia; box vans, ambulances and fire engines among the vans everywhere. No makes or names
   of real cars. Pictures: `docs/cars-*.jpg`, from `tools/car-shots.mjs` and `tools/car-street.mjs`.
-- **A trial: a car radio** with `?try=radio` (until `?try=noradio`): an FM button plays real stations of
-  the town, found through the volunteer directory Radio Browser and heard straight from each station's
-  own stream. Pressing it contacts the directory and the station; without the trial nothing does.
-  Switched on, it stays on: it plays again in the next car and on the next visit, until FM is pressed again
-  (`src/radio.ts`). It stays a trial on purpose: playing stations of any town to players elsewhere is what
-  a court found infringing in Warner and Sony against TuneIn (see `docs/plan-returning-players.md`,
-  section 11). A building's for-sale panel, and the radio's bar, keep clear of the little map and of each
-  other on any screen (`src/clearOf.ts`).
+- **[3DA Radio](docs/3da-radio.md)** plays original browser-generated music and in-game bulletins.
+  Tap FM in a car, then tune between five stations. Local FM follows the map. The tuner is silent
+  on a fresh page and remembers track numbers, station, volume and local voice preference on this device.
+  The old stream trial has been removed. The test listening room at `radio.html` lets you audition
+  cities and save a WAV. Run `VITE_PREVIEW=radio npm run build` then `npm run preview` to try it.
 - **Hills show and are felt.** The light treats every slope as about three times steeper than it is, so the
   side of a hill away from the sun is clearly darker. Streets that climb more than 1 in 10 carry arrowheads
   pointing uphill. The car you drive is held back uphill and carried downhill (never so much that a hill

@@ -33,7 +33,7 @@ import { StoryUi } from './storyUi';
 import { DoorbellUi } from './doorbellUi';
 import { ChristmasUi } from './christmasUi';
 import { JINGLE_BELLS, O_TANNENBAUM, plainLegs } from './game/christmas';
-import { snowState } from './game/snow';
+import { snowing, snowState } from './game/snow';
 import { menuLine as discordLine } from './discord';
 import { readParty, type SentParty } from './game/party';
 import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
@@ -504,7 +504,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           countPlay('start');
         });
       }
+      game.events.push((event) => {
+        if (!secret && event.kind === 'found') radio.report('found');
+      });
       game.onJobEnd = (outcome) => {
+        if (!secret && outcome === 'delivered') radio.report(game?.job?.gift ?? 'delivered');
+        if (!secret && outcome === 'late') radio.report('late');
         if (!BAKED && !storyQuiet()) {
           if (outcome === 'delivered') journey.delivery();
           if (outcome === 'late') journey.mark('timeout');
@@ -897,6 +902,7 @@ let guessing = false;
 /** The first home is bought: a card says what it brings, and that the game can now be saved online. The game waits. */
 let welcoming = false;
 function welcomeHome(what: string, rent: string, worn: boolean): void {
+  if (!secret) radio.report('home');
   $('key-note').replaceChildren(message('agent', story!.contacts.agent, T.arrival.keys));
   openSaving();
   welcoming = true;
@@ -2081,6 +2087,8 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
+  radio.update(secret ? null : game?.world?.centre ?? null,
+    playing && !!game?.car && !game.held && !mapOpen && !paused && !guessing && !welcoming && !party?.songOn());
   if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
     sound.hear(null);
     sound.song(false);
@@ -2115,7 +2123,7 @@ function frame(now: number): void {
   {
     const birthday = !!party?.songOn() && !!game.car;
     // and O Tannenbaum while a Christmas run's load is on board (`christmas.ts`); Jingle Bells in Santa's sleigh
-    const carol = !birthday && !!game.job?.gift && !!game.car;
+    const carol = !birthday && !radio.active() && !!game.job?.gift && !!game.car;
     const sleigh = carol && game.job?.gift === 'sled';
     const song = birthday || carol;
     sound.song(song, sleigh ? JINGLE_BELLS : carol ? O_TANNENBAUM : undefined);
@@ -2729,7 +2737,18 @@ else if (linked) {
   void search(linked);
 }
 
-// a trial (`?try=radio`): a car radio with stations of the town. Kept a trial on purpose: see radio.ts
-wireRadio($<HTMLButtonElement>('btn-radio'), $('radio-bar'), () => (game?.world ? game.world.centre : null), () => playing && !!game?.car && !party?.songOn(), toast, () => !!secret);
+const radio = wireRadio({
+  power: $<HTMLButtonElement>('btn-radio'),
+  bar: $('radio-bar'),
+  output: () => sound.radioBus,
+  message: toast,
+  conditions: () => {
+    const car = game?.car;
+    if (!game?.world || !car) return { snow: false, traffic: 0 };
+    const nearby = game.cars.filter((c) => c !== car && !c.gone && Math.hypot(c.vx, c.vy) > 1 &&
+      Math.hypot(c.x - car.x, c.y - car.y) <= 200);
+    return { snow: snowing(game.world.centre.lat), traffic: nearby.length };
+  },
+});
 // its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
 keepClear([$('radio-bar'), $('song-bar')], $('forsale'), $('minimap'));

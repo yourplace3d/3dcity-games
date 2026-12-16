@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from '../docs/supabase/play_counts_outcomes.sql?raw';
 import live from '../docs/supabase/play_counts_firstminute.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME, DURATION } from '../src/linkCount';
+import { FIRST_HOME, DURATION, JOURNEY } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -26,6 +26,9 @@ function kindsSent(): Set<string> {
 }
 
 describe('the database knows every word the game sends (docs/supabase/play_counts_outcomes.sql)', () => {
+  it('accepts only known journey steps', () => {
+    expect(listed("if count_play.kind = 'journey'")).toEqual([...JOURNEY]);
+  });
   it('lists every kind the code sends', () => {
     const known = listed('if count_play.kind not in');
     const sent = kindsSent();
@@ -87,7 +90,8 @@ describe('the database knows every word the game sends (docs/supabase/play_count
   it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
     const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
     const previous = fn(sql)
-      .replace(", 'duration')", ")")
+      .replace(", 'duration', 'journey')", ")")
+      .replace(/^  if count_play.kind = 'journey'.*\n/m, '')
       .replace(/^  if count_play.kind = 'duration'.*\n/m, '')
       .replace(", 'caught', 'offence', 'dropped', 'dented', 'wrecked')", ")")
       .replace(", 'finished', 'interrupted', 'closed')", ")");

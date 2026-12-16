@@ -419,3 +419,60 @@ describe('first frames of a winter run', () => {
     expect(g.run.seconds).toBe(2);
   });
 });
+
+describe('first parcel recovery', () => {
+  it('reuses the pickup, destination and terms once, without awarding a delivery', async () => {
+    const w = world();
+    Object.assign(w, { sights: [], services: [] });
+    vi.spyOn(World, 'load').mockResolvedValue(w);
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.newRun();
+    g.car = null;
+    g.me.x = g.me.y = 0;
+    const sim = g as unknown as { pickups: unknown[]; jobs(dt: number): void };
+    const to = { at: { lon: 180, lat: 0 }, mesh: new Group() };
+    sim.pickups.push({ at: { lon: 0, lat: 0 }, mesh: new Group(), plan: { to, metres: 180, pay: 90, in: w } });
+    sim.jobs(.01);
+    const terms = [g.job!.clock0, g.job!.pay];
+    g.me.x = 35;
+    sim.jobs(300);
+    expect(g.job).toBeNull();
+    expect(sim.pickups).toHaveLength(1);
+    g.me.x = 0;
+    sim.jobs(.01);
+    expect(g.job!.to).toBe(to);
+    expect([g.job!.clock0, g.job!.pay]).toEqual(terms);
+    sim.jobs(300);
+    expect(sim.pickups).toHaveLength(0);
+    expect(g.delivered).toBe(0);
+    expect(g.run.score).toBe(0);
+  });
+});
+
+describe('first home camera', () => {
+  it('respects reduced motion, eases towards the flat and releases the camera on a new run', async () => {
+    const w = world();
+    Object.assign(w, { solids: { tallestNear: () => 10 } });
+    vi.spyOn(World, 'load').mockResolvedValue(w);
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.openPlay();
+    const follow = { x: 0, y: 0, yaw: 0, h: 60, tilt: 0 };
+    const camera = g as unknown as { homeView(dt: number, shot: typeof follow): typeof follow };
+    Object.assign(g, { descent: 0, car: null });
+    g.me.x = g.me.y = 0;
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    g.revealHome(20, 0, 'test');
+    expect(camera.homeView(.5,follow)).toBe(follow);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    g.revealHome(20, 0, 'test');
+    const shot = camera.homeView(.75,follow);
+    expect(shot.x).toBeCloseTo(10);
+    expect(shot.tilt).toBeGreaterThan(0);
+    g.newRun();
+    expect(camera.homeView(.5,follow)).toBe(follow);
+    g.revealHome(20,0,'test');
+    expect(camera.homeView(.5,follow)).toBe(follow);
+  });
+});

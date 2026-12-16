@@ -56,7 +56,7 @@ describe('buying with home points', () => {
     // the house drawn for a new home's mark: a canvas that draws nothing
     const ctx = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-    const game = { cash: 100_000 };
+    const game = { cash: 100_000, revealHome: vi.fn() };
     claimsState('off');
     const u: HomesUi = Object.assign(Object.create(HomesUi.prototype), {
       host: { game, save: vi.fn(), toast: vi.fn(), place: () => 'Nuremberg' },
@@ -100,10 +100,11 @@ describe('buying with home points', () => {
   });
 
   it('the first home takes none', () => {
-    const { u } = ui(0, [], null);
+    const { u, game } = ui(0, [], null);
     vi.spyOn(u as unknown as { setReno: () => void }, 'setReno').mockImplementation(() => undefined);
     Object.assign(u, { dropArea: vi.fn(), showBanks: vi.fn() });
     expect(u.buy(lot('c'), 'flat')).toBe(true);
+    expect(game.revealHome).toHaveBeenCalledOnce();
     expect(u.pointsNow()).toBe(0);
   });
 });

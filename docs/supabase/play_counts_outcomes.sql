@@ -23,10 +23,11 @@ declare
   today date := (now() at time zone 'utc')::date;
 begin
   -- only the words the game sends; anything else is dropped
-  if count_play.kind not in ('new', 'back', 'start', 'run', 'home', 'rent', 'guess', 'time', 'city', 'chapter', 'discord', 'tour', 'invite', 'firsthome', 'story', 'result', 'duration') then return; end if;
+  if count_play.kind not in ('new', 'back', 'start', 'run', 'home', 'rent', 'guess', 'time', 'city', 'chapter', 'discord', 'tour', 'invite', 'firsthome', 'story', 'result', 'duration', 'journey') then return; end if;
   if count_play.kind in ('new', 'back') and d not in ('direct', 'youtube', 'search', 'challenge', 'link', 'wish') then d := 'other'; end if;
   if count_play.kind = 'home' and d not in ('flat', 'house', 'building') then d := ''; end if;
   if count_play.kind = 'duration' and d not in ('touched', '1m', '5m', '20m') then return; end if;
+  if count_play.kind = 'journey' and d not in ('begin','moving','steer','map','timeout','retry','first','second','keys','repair','story','jobs') then return; end if;
   if count_play.kind = 'time' and d not in ('under1', '1to5', '5to20', 'over20') then return; end if;
   -- the chapter just finished in the story, '1' to '12'; anything else is dropped (as with 'time')
   if count_play.kind = 'chapter' and d not in ('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12') then return; end if;

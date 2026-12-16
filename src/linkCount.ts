@@ -301,6 +301,8 @@ const countedHere = new Set<string>();
 
 /** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
 export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
+  if (step === 'bought' || step === 'otherflat') journey.mark('keys');
+  if (step === 'repaired') journey.mark('repair');
   if (step === 'later') return send('firsthome', step);
   const key = `firsthome:${step}`;
   let before = countedHere.has(key);
@@ -316,3 +318,21 @@ export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
   if (!before) send('firsthome', step);
   else if (step === 'offered') send('firsthome', 'again');
 }
+
+/** One anonymous sequence per page starting the local tutorial. No saved identifier. */
+export const JOURNEY = ['begin','moving','steer','map','timeout','retry','first','second','keys','repair','story','jobs'] as const;
+type Milestone = typeof JOURNEY[number];
+export function newJourney(report: (word: Milestone) => void) {
+  const seen = new Set<Milestone>();
+  function mark(word: Milestone) {
+    if (seen.has(word) || (word !== 'begin' && !seen.has('begin'))) return;
+    if (seen.has('first') && ['moving','steer','map','timeout','retry'].includes(word)) return;
+    if (word === 'repair' && !seen.has('keys')) return;
+    // Record which continuation was presented at the first result accepted.
+    if ((word === 'story' || word === 'jobs') && (seen.has('story') || seen.has('jobs'))) return;
+    seen.add(word);
+    report(word);
+  }
+  return { start: () => mark('begin'), mark, delivery: () => mark(seen.has('first') ? 'second' : 'first') };
+}
+export const journey = newJourney(word => send('journey', word));

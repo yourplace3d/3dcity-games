@@ -805,3 +805,42 @@ body.touch .keys [data-t='touchTitle'], body.touch .keys [data-t='touchText'] { 
   #hud #cash { font-size: 18px; }
   #hud #run, #hud #movein { font-size: 11px; }
 }
+
+/* The first three chapters share a small contact strip and a savings goal. */
+.contact { width: 38px; height: 38px; flex: none; border-radius: 50%; }
+#coach-n { display: flex; align-items: center; gap: 9px; }
+#coach-n .contact { width: 32px; height: 32px; }
+#savings { display: grid; gap: 4px; color: #ffdf80; font-weight: 650; }
+#flat-total { font-size: 12px; }
+#flat-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 6px; overflow: hidden; background: #394252; }
+#flat-bar::-webkit-progress-bar { background: #394252; }
+#flat-bar::-webkit-progress-value { background: #ffd447; transition: width .45s; }
+#flat-bar::-moz-progress-bar { background: #ffd447; }
+.arrival-message { display: grid; grid-template-columns: 38px 1fr; gap: 3px 12px; align-items: center;
+  background: #1d3043; color: #f2f6ff; text-align: left; padding: 12px 14px; margin: 8px 0; border-radius: 17px 17px 17px 4px;
+  font: 500 15px/1.35 system-ui; }
+.arrival-message strong { color: #8dece2; font-size: 13px; }
+.arrival-message .contact { grid-row: span 2; }
+.arrival-thread summary { color: #8dece2; padding: 10px 0; cursor: pointer; }
+#key-note .arrival-message { background: #323024; }
+#key-note strong { color: #ffdb66; }
+@media (max-width: 500px) {
+  #hud #coach { padding: 7px 9px; gap: 2px 6px; }
+  #hud #coach small { letter-spacing: 0; font-size: 10px; white-space: normal; }
+  #coach-n .contact { width: 24px; height: 24px; }
+  #hud #coach p { font-size: 13px; }
+  #flat-total { font-size: 11px; }
+}
+#savings > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+#savings small { font-size: 11px; }
+#flat-total { color: #e9f2fc; font-variant-numeric: tabular-nums; }
+#key-note .arrival-message::after { content: '🔑'; font-size: 26px; grid-area: 1 / 3 / 3 / 4; }
+@media (prefers-reduced-motion: no-preference) {
+  #key-note .arrival-message::after { animation: receive-key .7s ease-out; }
+  @keyframes receive-key { from { opacity: 0; transform: translateY(-12px) rotate(-35deg); } }
+}
+#mission .card, #firsthome .card {
+  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

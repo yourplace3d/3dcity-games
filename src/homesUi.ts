@@ -4,6 +4,7 @@
  * The rules and prices are in `game/homes.ts`.
  */
 
+import { message } from './arrival';
 import type { Game } from './game/game';
 import type { World } from './game/world';
 import { canBuy, dayOf, doorPoint, homesIn, loadHomes, opensAfter, PAINTS, rentFor, saveHomes, upkeepShare, type Home, type Homes, type Lot } from './game/homes';
@@ -79,7 +80,25 @@ export function icon(): HTMLCanvasElement {
   g.fill();
   g.fillStyle = '#ffd400';
   g.fillRect(57, 74, 14, 24);
+  g.fillStyle = '#fff4af';
+  g.fillRect(48, 56, 12, 12);
+  g.fillRect(68, 56, 12, 12);
   return (homeIcon = c);
+}
+
+// The first flat's windows light up on the roof and the map once the repair earns rent.
+let darkFlat: HTMLCanvasElement | undefined;
+function flatUnderRepair(): HTMLCanvasElement {
+  if (darkFlat) return darkFlat;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(icon(), 0, 0);
+  ctx.fillStyle = '#738598';
+  ctx.fillRect(48, 56, 12, 12);
+  ctx.fillRect(68, 56, 12, 12);
+  ctx.fillRect(57, 74, 14, 24);
+  return darkFlat = c;
 }
 
 let saleIcon: HTMLCanvasElement | null = null;
@@ -758,8 +777,13 @@ export class HomesUi {
       this.setReno({ ...r, stage: 'buy' });
       countFirstHome('repaired');
       const lot = this.renoLot();
+      if (lot && this.world) {
+        this.marks.get(lot)?.remove();
+        this.marks.set(lot, this.world.mark(icon(), lot.x, lot.y));
+        this.host.game.revealHome(lot.x, lot.y, '✓ ' + T.arrival.repaired);
+      }
       const rest = lot ? T.flatRepairedRest(units - 1, money(Math.max(0, lot.whole - first.paid))) : '';
-      this.say(T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
+      this.say('Jo · ' + T.arrival.fixed + ' ' + T.flatRepaired(money(first.rent), rest, !!this.host.party), 'good', 10000);
     } else if (r.stage === 'rest') {
       const fixed = (r.fixed ?? 0) + 1;
       if (fixed >= units - 1) {
@@ -800,7 +824,10 @@ export class HomesUi {
       void this.sendHomes();
     }
     this.owned = homesIn(this.homes, world.lots, (lon, lat) => world.proj.toLocal(lon, lat));
-    for (const lot of this.owned.keys()) this.marks.set(lot, world.mark(icon(), lot.x, lot.y));
+    for (const [lot, home] of this.owned) {
+      const dark = home === this.homes.homes[0] && this.reno?.stage === 'flat';
+      this.marks.set(lot, world.mark(dark ? flatUnderRepair() : icon(), lot.x, lot.y));
+    }
     this.banks = [];
     this.guideBank(false);
     this.showBanks();
@@ -1986,7 +2013,7 @@ export class HomesUi {
       const home: Home = { id: lot.id, lat: ll.lat, lon: ll.lon, kind: what, paid: price, rent: rentFor(price), street: lot.street, place: this.host.place(), at: Date.now() };
       this.homes.homes.push(home);
       this.owned.set(lot, home);
-      this.marks.set(lot, this.world!.mark(icon(), lot.x, lot.y));
+      this.marks.set(lot, this.world!.mark(worn ? flatUnderRepair() : icon(), lot.x, lot.y));
     }
     saveHomes(this.homes);
     this.host.save();
@@ -2005,6 +2032,7 @@ export class HomesUi {
       // a worn-down flat is repaired, building and all; any other first home has nothing to repair
       this.setReno(worn ? { stage: 'flat', units: lot.units } : { stage: 'done' });
       if (worn) this.world!.model.paintBuilding(lot.poly, WORN);
+      this.host.game.revealHome(lot.x, lot.y, '🔑 ' + T.arrival.flat);
       // this town is now the home plate: its banks show
       this.plate = homePlate(this.homes);
       this.showBanks();
@@ -2246,6 +2274,7 @@ export class HomesUi {
       const head = document.createElement('b');
       head.textContent = T.nextFirstHome;
       box.append(head);
+      box.append(message('Leo', T.arrival.lead));
       p(T.nextFirstHomeText);
       return;
     }

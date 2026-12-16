@@ -5,11 +5,12 @@
 
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
+import { Guidance, message, portrait } from './arrival';
 
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
-import { cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
+import { journey, cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
@@ -504,6 +505,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         });
       }
       game.onJobEnd = (outcome) => {
+        if (!BAKED && !storyQuiet()) {
+          if (outcome === 'delivered') journey.delivery();
+          if (outcome === 'late') journey.mark('timeout');
+        }
         if (step === 2 || afterSkip === 2) tourOutcome = outcome;
       };
       game.onRunEnd = (score, seconds) => {
@@ -666,12 +671,26 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         let keep = 0;
         g.ticks.push((dt) => {
           const el = $('movein');
-          if (!homes || m.end) {
+          const savings = $('savings');
+          const mine = homes?.mine();
+          const hideSavings = !mine || mine.homes.length > 0 || storyQuiet() || !!BAKED;
+          if (hideSavings !== savings.hidden) savings.hidden = hideSavings;
+          if (!savings.hidden) {
+            const price = mine?.reno?.price ?? FIXER_MIN;
+            const balance = Math.max(0, Math.floor(g.cash));
+            const bar = $('flat-bar') as HTMLProgressElement;
+            if (bar.max !== price) bar.max = price;
+            const amount = Math.min(price, balance);
+            if (bar.value !== amount || !bar.hasAttribute('value')) bar.value = amount;
+            put('flat-label', T.arrival.flat);
+            put('flat-total', fmtMoney(balance) + ' / ' + fmtMoney(price));
+          }
+          if (!homes || m.end || storyQuiet()) {
             el.hidden = true;
             return;
           }
           // only in a city of the story, and only while it is played
-          if (!playing || menuOpen || mapOpen || storyQuiet()) return;
+          if (!playing || menuOpen || mapOpen) return;
           const [next, step] = stepMoveIn(m, dt, homes.mine().homes.length);
           m = next;
           keep -= dt;
@@ -686,13 +705,15 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           el.hidden = step !== 'on';
           if (step !== 'on') return;
           const clock = fmtTime(moveInLeft(m));
-          put('movein', g.cash >= FIXER_MIN ? T.moveInReady(clock) : T.moveInLine(clock, fmtMoney(g.cash), fmtMoney(FIXER_MIN)));
+          put('movein', '◷ ' + clock);
         });
       }
       addonHost({ game, toast, api: 2 });
       // a tester's key was in play: say how it went
       void fullNote.then((n) => n && toast(n.text, n.kind));
     }
+    guidance.reset();
+    recovering = false;
     await game.start(at);
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -875,6 +896,7 @@ let guessing = false;
 /** The first home is bought: a card says what it brings, and that the game can now be saved online. The game waits. */
 let welcoming = false;
 function welcomeHome(what: string, rent: string, worn: boolean): void {
+  $('key-note').replaceChildren(message('Jo', T.arrival.keys));
   openSaving();
   welcoming = true;
   controls.enabled = false;
@@ -899,6 +921,10 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   controls.enabled = false;
   // the game waits while the card is read: a package's clock too
   if (game) game.held = true;
+  const note = $('contact-note');
+  const offer = title === T.firstHomeMission;
+  note.hidden = !offer && title !== T.repairMission;
+  if (!note.hidden) note.replaceChildren(message('Jo', offer ? T.arrival.offer : T.goal3Repair));
   $('mission-title').textContent = title;
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
@@ -1218,6 +1244,8 @@ const TOUR: Array<{ keys: string; touch: string }> = [
 /** which step of the tour is showing; -1: none */
 let step = -1;
 let tourOutcome: JobOutcome | undefined;
+const guidance = new Guidance();
+let recovering = false;
 /** seconds since the last step was reached */
 let lastFor = 0;
 /**
@@ -1277,6 +1305,7 @@ function endTour(): void {
 }
 
 function tour(h: Hud, dt: number): void {
+  if (game) game.showRecipient = step >= 0 && !BAKED && !storyQuiet();
   if (step < 0) {
     if (afterSkip >= 0 && game?.landed) {
       afterSkip = tourOn(afterSkip, h);
@@ -1286,6 +1315,8 @@ function tour(h: Hud, dt: number): void {
   }
   // a city loaded: counted at the first frame of play, as it always was
   countTour('1');
+  const local = !BAKED && !storyQuiet();
+  if (local && game?.newcomer) journey.start();
   // the first card waits for the camera to come down: from 1,100 m up "the car beside you" can't be seen.
   // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
   if (step === 0 && !game?.landed) {
@@ -1294,7 +1325,11 @@ function tour(h: Hud, dt: number): void {
   }
   // on to the step the player is at (a package that ran out of time: back to fetching one), each one counted when
   // it is reached, as always: the last one with the first delivery, not when its card comes
+  if (tourOutcome === 'late') recovering = true;
+  const before = step;
   step = tourOn(step, h);
+  if (step !== before) guidance.reset();
+  if (step === 2 && before !== 2 && recovering && local) journey.mark('retry');
   const last = step === LAST_STEP;
   // a place with hardly a street to drive on has no deliveries: say so and stop
   noTarget = step === 1 && !h.target && !h.job ? noTarget + dt : 0;
@@ -1304,15 +1339,17 @@ function tour(h: Hud, dt: number): void {
   }
   if (last) {
     lastFor += dt;
-    if (lastFor > LAST_AFTER + LAST_FOR) return endTour();
+    if (lastFor > LAST_AFTER + LAST_FOR || (local && game && game.delivered >= 2)) return endTour();
   }
-  if (last && lastFor < LAST_AFTER) {
+  if (last && lastFor < LAST_AFTER && !(local && game?.delivered === 1 && !game.run.over)) {
     firstStep(false);
     $('coach').hidden = true;
     return;
   }
   $('coach').hidden = false;
-  put('coach-n', T.tourStep(step + 1, TOUR.length));
+  const who = last && lastFor >= LAST_AFTER ? 'Leo' : 'Mia';
+  const narrative = local && !!game && !game.run.over && game.delivered <= (last ? 1 : 0);
+  put('coach-n', (narrative ? portrait(who) + who + ' · ' : '') + T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
   firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
@@ -1331,7 +1368,25 @@ function tour(h: Hud, dt: number): void {
       : null;
   const said = xmasStep ?? TOUR[step];
   const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
-  put('coach-text', text);
+  let body = text;
+  if (narrative && !away && !onFoot && game) {
+    const a = T.arrival;
+    if (step === 0) body = text + ' ' + a.ask;
+    if (step === 1 && (recovering || !game.xmas)) {
+      body = (recovering ? a.retry : a.pickup) + ' ' + (touch ? a.touch : a.keyboard);
+    }
+    if (step === 2) {
+      const speed = game.speed();
+      if (speed > 1 && !game.held) journey.mark('moving');
+      const cue = guidance.tick(game.held || document.hidden ? 0 : Math.min(dt, .25), speed, h.target?.road ?? h.target?.metres ?? Infinity);
+      if (cue) journey.mark(cue);
+      const drive = touch ? a.touch : a.keyboard;
+      body = cue ? '<b class="y">' + (cue === 'map' ? a.map : drive) + '</b> ' + a.meet
+        : (game.job?.gift === 'tree' ? a.tree + ' ' : '') + a.meet + ' ' + drive;
+    }
+    if (last) body = who === 'Mia' ? a.thanks : a.work;
+  }
+  put('coach-text', body);
   put('coach-skip', last ? T.gotIt : performance.now() < skipAsked ? T.skipTourSure : T.skipTour);
 }
 /**
@@ -1596,7 +1651,10 @@ $('btn-newrun').addEventListener('click', () => {
 });
 $('btn-close').addEventListener('click', () => {
   // the way on from the result of a run: on with the story or the open jobs, no new run
-  if (fresh && !BAKED) countPlay('result', 'on');
+  if (fresh && !BAKED) {
+    countPlay('result', 'on');
+    if (!storyQuiet()) journey.mark($('btn-close').classList.contains('primary') ? 'story' : 'jobs');
+  }
   closeBoard();
 });
 $('btn-scores').addEventListener('click', () => showBoard(null));

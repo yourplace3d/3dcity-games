@@ -528,6 +528,9 @@ export class Game {
   private startCar: Car | null = null;
   private readonly startMesh = markerMesh('#ffd400');
   markStart = false;
+  /** A stationary recipient outside the traffic simulation, only during the local tour. */
+  showRecipient = false;
+  private recipient: Group | null = null;
   /** seconds left inside a door (`goInside`): you and the door's ring are out of sight, and stand still */
   private insideS = 0;
   /** the way to `guide` as a marker, for the little map's line: made again when the guide changes */
@@ -649,6 +652,8 @@ export class Game {
   private set: Course | null = null;
   /** how often a newcomer's first ring has been tried for in this run (`firstDelivery.ts`) */
   private firstTries = 0;
+  private retried = false;
+  private firstLeg: { metres: number; world: World } | null = null;
   /**
    * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
@@ -728,6 +733,8 @@ export class Game {
     }
     this.run = { done: 0, score: 0, seconds: 0, over: false, of: this.set?.legs.length ?? RUN_JOBS };
     this.firstTries = 0;
+    this.retried = false;
+    this.firstLeg = null;
     const [x, y] = this.pos();
     this.course = { start: this.set?.start ?? this.world.proj.toLngLat(x, y), legs: [] };
     this.from = null;
@@ -937,6 +944,8 @@ export class Game {
     this.loading = false;
     this.clear();
     this.clearSkids();
+    this.reveal = null;
+    this.firstLeg = null;
     this.world = world;
     this.scene.add(world.model.group);
     // the car where a car fits, and the player beside it (`startSpot.ts`)
@@ -1030,6 +1039,7 @@ export class Game {
     }
     this.scene.remove(old.model.group);
     this.scene.add(next.model.group);
+    this.firstLeg = null;
     this.world = next;
     // the trees at homes stand in the new square's metres at once, as the cars do: until the next frame they stood
     // where they were in the old one, a square's step off (and behind a run's result, where no frame moves them)
@@ -2751,6 +2761,7 @@ export class Game {
     const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
     // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
     const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
+    this.firstLeg = !this.set && this.newcomer && !this.run.over && !this.run.done ? { metres, world: w } : null;
     this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}), ...(gift ? { gift } : {}) };
     this.from = m.at;
     this.lastFrom = m.at;
@@ -3301,6 +3312,23 @@ export class Game {
     const pay = this.job.pay;
     const gift = this.job.gift;
     this.scene.remove(this.job.to.mesh);
+    // Seasonal and shared courses already supply their own fixed pickups.
+    // Retry a local opener once at the original ring with its exact distance.
+    if (why === 'late' && !this.retried && this.firstLeg && this.firstLeg.world === this.world &&
+        this.from && !this.set && !this.run.over && this.newcomer && !this.run.done && !special && !care && !gift) {
+      const [x, y] = this.world.proj.toLocal(this.from.lon, this.from.lat);
+      const [px, py] = this.pos();
+      const distance = Math.hypot(x - px, y - py);
+      // Avoid instantly reloading a stationary car or sending a lost player far back.
+      // In those cases the ordinary short pickup ahead is easier.
+      if (distance > 12 && distance < 350) {
+        const ring = this.markerAt(RING.plain, this.from);
+        ring.plan = { to: this.job.to, metres: this.firstLeg.metres, pay, in: this.world };
+        this.pickups.push(ring);
+      }
+      this.retried = true;
+    }
+    this.firstLeg = null;
     this.job = null;
     // a Christmas tree that did not get home (too late, caught, wrecked) is on no car any more: it waits in a ring
     // where its leg began, as any run's package, and the words no longer say it is on the car beside the player.
@@ -3563,6 +3591,23 @@ export class Game {
       this.visitMesh.scale.set(0.42 * pulse, 1, 0.42 * pulse);
     }
     this.placeWaiting(pulse);
+    if (this.showRecipient && this.job && this.newcomer && !this.run.over) {
+      const [x,y] = this.local(this.job.to);
+      const [px,py] = this.pos();
+      const near = Math.hypot(x-px,y-py) < 120;
+      if (near && !this.recipient) {
+        this.recipient = figureGroup({ shirt: '#17897c', skin: '#a95633', trousers: '#23324b',
+          hair: '#301f36', cut: 'bun', scarf: '#ffda83' });
+        this.scene.add(this.recipient);
+      }
+      if (this.recipient) {
+        this.recipient.visible = near;
+        if (near) {
+          this.recipient.position.set(x, this.world.groundY(x,y), -y);
+          this.recipient.rotation.y = Math.atan2(py-y, px-x);
+        }
+      }
+    } else if (this.recipient) this.recipient.visible = false;
     // a home waits for a package from a station: those rings are green, the colour of homes (steady: the
     // arrow and the way no longer flash with them)
     this.flash = this.specialHere() && this.run.over && !this.job;
@@ -3919,6 +3964,40 @@ export class Game {
     this.pace.hold = DESCENT_S + 1.5;
   }
 
+  private reveal: { world: World; x: number; y: number; elapsed: number; label: string } | null = null;
+
+  /** A brief look at the actual building after the purchase card or the repair. */
+  revealHome(x: number, y: number, label: string): void {
+    if (!this.run.over || this.director || !this.landed ||
+        (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const [px, py] = this.pos();
+    if (Math.hypot(x - px, y - py) > 85) return;
+    this.reveal = { world: this.world, x, y, elapsed: 0, label };
+  }
+
+  private homeView(dt: number, follow: Shot): Shot {
+    const r = this.reveal;
+    if (!r) return follow;
+    const d = Math.hypot(r.x - follow.x, r.y - follow.y);
+    r.elapsed += dt;
+    if (r.world !== this.world || !this.run.over || this.job || this.speed() > 4 ||
+        !this.landed || r.elapsed >= 3) {
+      this.reveal = null;
+      return follow;
+    }
+    // A recent change of position may still be catching up in the follow camera.
+    if (d > 85) return follow;
+    const blend = Math.sin(Math.PI * r.elapsed / 3) ** 2;
+    if (r.label && r.elapsed >= 1) {
+      this.arrived(r.x, r.y, r.label, false);
+      r.label = '';
+    }
+    const roof = this.world.solids.tallestNear(r.x, r.y, 45);
+    return { ...follow, x: follow.x + (r.x - follow.x) * blend,
+      y: follow.y + (r.y - follow.y) * blend, tilt: .32 * blend,
+      h: follow.h + (Math.max(roof + 38, d * 1.5, 48) - follow.h) * blend };
+  }
+
   private view(dt: number): void {
     const w = this.world;
     const [px, py] = this.pos();
@@ -3959,7 +4038,7 @@ export class Game {
     turnSigns(this.yaw);
     // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
     const follow: Shot = { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
-    const s = this.director?.(dt, follow) ?? follow;
+    const s = this.director?.(dt, follow) ?? this.homeView(dt, follow);
     this.camera.up.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
     const gy = w.groundY(s.x, s.y);
     // leaned back: the camera moves away from the spot, against the way up the screen, and still looks at it

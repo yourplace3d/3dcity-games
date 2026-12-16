@@ -1,3 +1,4 @@
+import { conversation, message } from './arrival';
 /**
  * The story on screen (`game/story.ts` holds its rules): the chapter lines in the game's own voice, the
  * people's messages, each on a paper of their own (Mira's till receipt, Theo's pager, Ana's notebook, the
@@ -1233,6 +1234,15 @@ export class StoryUi {
       const to = this.elsewhere(n);
       text.textContent = !story.opened ? T.opensNext(n - 1) : to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
       now.append(head, title, text);
+      if (n <= 3 && !to && story.opened) {
+        const thread = document.createElement('details');
+        thread.className = 'arrival-thread';
+        const label = document.createElement('summary');
+        label.textContent = T.messages;
+        thread.append(label);
+        for (const [who, body] of conversation(n, this.snapshot().homes > 0)) thread.append(message(who, body));
+        now.append(thread);
+      }
       const go = this.goOn(playing);
       if (go) {
         const b = document.createElement('button');

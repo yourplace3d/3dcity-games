@@ -82,7 +82,8 @@
         <span class="bar" title="You" data-ta="title:barYou"><i id="health"></i></span>
         <span class="bar car" id="carbar" title="Car" data-ta="title:barCar" hidden><i id="carhp"></i></span>
         <small id="run" hidden></small>
-        <small id="movein" hidden></small>
+        <div id="savings" hidden><div><small id="flat-label"></small><small id="movein" hidden></small></div>
+          <progress id="flat-bar" aria-labelledby="flat-total"></progress><small id="flat-total"></small></div>
       </div>
       <div class="panel job" id="job" hidden></div>
       <div class="panel speed" id="speed" hidden></div>
@@ -226,7 +227,7 @@
     </section>
     <section id="firsthome" class="over" hidden>
       <div class="card">
-        <h2 data-t="firstHome">Your first home</h2>
+        <div id="key-note"></div><h2 data-t="firstHome">Your first home</h2>
         <p id="firsthome-what"></p>
         <p data-t="firstHomeText">This town is now your home plate. Its banks are on the map: stop at one to pay in your cash, and fines can't touch it. Money in the bank pays for homes here.</p>
         <p id="firsthome-save"></p>
@@ -236,7 +237,7 @@
     <section id="mission" class="over" hidden>
       <div class="card">
         <small class="kicker" id="mission-kicker" data-t="missionKicker">Private mission open now</small>
-        <h2 id="mission-title"></h2>
+        <div id="contact-note" hidden></div><h2 id="mission-title"></h2>
         <p id="mission-text"></p>
         <div class="row"><button class="primary" id="btn-mission-yes"></button><button id="btn-mission-no"></button><button id="btn-mission-later" hidden></button></div>
       </div>

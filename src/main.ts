@@ -554,7 +554,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
-        explainingFlat: () => step === LAST_STEP && !storyQuiet() && !game?.run.over,
+        explainingFlat: () => flatTold ? 'told'
+          : step === LAST_STEP && !BAKED && !storyQuiet() && !!game && !game.run.over && game.delivered <= 1 ? 'wait' : undefined,
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
@@ -1265,6 +1266,8 @@ const TOUR: Array<{ keys: string; touch: string }> = [
 let step = -1;
 let tourOutcome: JobOutcome | undefined;
 const guidance = new Guidance();
+/** The courier's line about the flat has been on the tour's card: the homes' own hint is not said again. */
+let flatTold = false;
 let recovering = false;
 /** seconds since the last step was reached */
 let lastFor = 0;
@@ -1317,6 +1320,7 @@ function endTour(): void {
   step = -1;
   firstStep(false);
   hideDrive();
+  guidance.reset();
   $('coach').hidden = true;
   try {
     localStorage.setItem(COACHED, '1');
@@ -1325,9 +1329,10 @@ function endTour(): void {
   }
 }
 
+/** Hides the steering marks only. The lesson's progress stays: a moment on foot does not start it over
+ * (it is reset when the step changes and when the tour ends). */
 function hideDrive(): void {
   $('drive-car').hidden = $('drive-demo').hidden = true;
-  guidance.reset();
 }
 
 /** Keep the body of the car visible. The moving thumb is only an example.
@@ -1455,6 +1460,8 @@ function tour(h: Hud, dt: number): void {
   } else if (narrative && last) {
     body = who === 'recipient' ? T.arrival.thanks(story!.contacts.courier)
       : h.job ? T.arrival.work(story!.contacts.agent) : f.nextLoad(story!.contacts.agent);
+    // both of the courier's lines say a flat comes after the next delivery
+    if (who === 'courier' && !$('coach').hidden) flatTold = true;
   }
   put('coach-text', body);
   if (driving) showDrive(h, demo && !h.heat);

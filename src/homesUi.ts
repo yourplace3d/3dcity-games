@@ -181,7 +181,11 @@ export interface HomesHost {
   /** the first home was just bought (what it is, its rent each day; worn down: no rent until repaired): saving online opens */
   firstHome?: (what: string, rent: string, worn: boolean) => void;
   /** The courier in the local tour already explains the next delivery. */
-  explainingFlat?: () => boolean;
+  /**
+   * The tour's say on the flat after the first delivery: 'told', its courier has said it; 'wait', its card will
+   * (hold the hint back, and ask again); nothing, the tour has no say, so the homes give the hint themselves.
+   */
+  explainingFlat?: () => 'told' | 'wait' | undefined;
   /** a card over the game that waits for an answer (the mission's); with no `no`, a single button; `later`: a third button, which answers nothing */
   card?: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string, later?: string) => void;
   /** the side menu with the homes (real estate and trophies) */
@@ -657,8 +661,11 @@ export class HomesUi {
     // no home yet: a word after the first delivery, and the offer after the second
     const d = game.delivered;
     if (d === 1 && !this.noted.has('one')) {
-      this.noted.add('one');
-      if (!this.host.explainingFlat?.()) this.say(T.oneMoreForFlat);
+      const tour = this.host.explainingFlat?.();
+      if (tour !== 'wait') {
+        this.noted.add('one');
+        if (!tour) this.say(T.oneMoreForFlat);
+      }
     }
     if (d < FIXER_AFTER || game.cash < FIXER_MIN || this.offeredAt === d || d < this.offerFrom || !this.host.card) return;
     if (!game.run.over) {

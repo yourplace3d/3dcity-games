@@ -75,7 +75,17 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
   let eligible = false;
   let enabled = false;
   let away = false;
+  /** the stream playing now, if any: always `element` */
   let audio: HTMLAudioElement | undefined;
+  /**
+   * One media element for the whole visit, made and first played on an FM tap. iPad Safari lets an element that
+   * once played on a tap play again later without one (back in a car, back to the tab); a new one it refuses.
+   */
+  let element: HTMLAudioElement | undefined;
+  /** the browser refused to play without a tap: wait for the next FM tap rather than switch FM off */
+  let blocked = false;
+  /** the start now being made comes from an FM tap */
+  let tapped = false;
   let lookup: AbortController | undefined;
   let timer: number | undefined;
   let attempt = 0;
@@ -105,7 +115,8 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
     toggle(false);
     message(text);
   }
-  function play() {
+  /** `byTap`: started by a tap of the player's, so a refusal from the browser is final */
+  function play(byTap = false) {
     if (!audio) return;
     const token = ++attempt;
     const station = stations[index];
@@ -116,7 +127,7 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
       if (token !== attempt) return;
       if (++failures >= Math.min(3, stations.length)) return failed();
       index = (index + 1) % stations.length;
-      play();
+      play(byTap);
     };
     clearTimeout(timer);
     timer = window.setTimeout(skip, startMs);
@@ -131,12 +142,20 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
     audio.src = station.url;
     void audio.play().catch((err) => {
       if (token !== attempt) return;
-      if (err?.name === 'NotAllowedError') failed();
-      else skip();
+      if (err?.name !== 'NotAllowedError') skip();
+      else if (byTap) failed();
+      else {
+        // no tap to start on (back in a car, back to the tab): FM stays on, and a tap on it plays again
+        blocked = true;
+        stop();
+        message(T.radioTapToResume);
+      }
     });
   }
   async function start(at: LngLat) {
-    const player = audio = new Audio();
+    const byTap = tapped;
+    tapped = false;
+    const player = audio = element ??= new Audio();
     player.preload = 'none';
     failures = 0;
     bar.hidden = false;
@@ -157,12 +176,12 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
       stations = list;
       index = 0;
     }
-    play();
+    play(byTap);
   }
   function sync() {
     if (!enabled || !eligible || away || document.hidden || !place || !output()) {
       if (audio) stop();
-    } else if (!audio) {
+    } else if (!audio && !blocked) {
       void start(place).catch(() => { if (audio) failed(); });
     }
   }
@@ -170,15 +189,24 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
     power.blur();
     if (!eligible || !place) return;
     if (!enabled && !output()) return message(T.radioMuted);
+    tapped = true;
+    if (enabled && blocked) {
+      // FM was on and held up by the browser: this tap plays it again
+      blocked = false;
+      sync();
+      return;
+    }
+    blocked = false;
     toggle(!enabled);
     sync();
+    tapped = false;
   });
   next.addEventListener('click', () => {
     next.blur();
     if (!audio || !stations.length) return;
     failures = 0;
     index = (index + 1) % stations.length;
-    play();
+    play(true);
   });
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('pagehide', () => { away = true; sync(); });

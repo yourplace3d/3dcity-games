@@ -6,6 +6,7 @@ import { wav } from '../src/radio/wav';
 import { Announcer, localVoice, News } from '../src/radio/news';
 import { dialKey, readDial, saveDial } from '../src/radio/preferences';
 import { nextNumber } from '../src/radio/player';
+import { T } from '../src/i18n';
 import { playableStations, wireStationTrial } from '../src/radio/stationTrial';
 
 const berlin = { lat: 52.52, lon: 13.405 };
@@ -408,6 +409,74 @@ describe('explicit station trial', () => {
     radio.update(null, true);
     expect(button.hidden).toBe(true);
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('plays again in the next car on iPad, where only an element first played on a tap may play without one', async () => {
+    const { radio, button, message, urls } = trial();
+    let gesture = false;
+    let made = 0;
+    vi.stubGlobal('Audio', class {
+      src = '';
+      unlocked = false;
+      constructor() { made++; }
+      pause() {}
+      canPlayType() { return ''; }
+      play() {
+        if (gesture) this.unlocked = true;
+        if (!this.unlocked) return Promise.reject(new DOMException('No gesture', 'NotAllowedError'));
+        if (this.src.startsWith('https:')) urls.push(this.src);
+        return Promise.resolve();
+      }
+      removeAttribute() {}
+      load() {}
+    });
+    const tap = () => { gesture = true; button.click(); gesture = false; };
+    radio.update(berlin, true);
+    tap();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved]);
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved, local.url_resolved]);
+    expect(made).toBe(1);
+    expect(message).not.toHaveBeenCalled();
+    expect(button.setAttribute.mock.lastCall).toEqual(['aria-pressed', 'true']);
+  });
+
+  it('keeps FM on when the browser refuses to play without a tap, and plays on the next tap', async () => {
+    const { radio, button, message, urls } = trial();
+    let refuse = false;
+    vi.stubGlobal('Audio', class {
+      src = '';
+      pause() {}
+      canPlayType() { return ''; }
+      play() {
+        if (refuse && this.src.startsWith('https:')) return Promise.reject(new DOMException('No gesture', 'NotAllowedError'));
+        if (this.src.startsWith('https:')) urls.push(this.src);
+        return Promise.resolve();
+      }
+      removeAttribute() {}
+      load() {}
+    });
+    radio.update(berlin, true);
+    button.click();
+    await vi.advanceTimersByTimeAsync(1);
+    refuse = true;
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(message).toHaveBeenCalledWith(T.radioTapToResume);
+    expect(button.setAttribute.mock.lastCall).toEqual(['aria-pressed', 'true']);
+    expect(radio.active()).toBe(false);
+    radio.update(berlin, true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(message).toHaveBeenCalledOnce();
+    refuse = false;
+    button.click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved, local.url_resolved]);
+    expect(button.setAttribute.mock.lastCall).toEqual(['aria-pressed', 'true']);
   });
 
   it('ignores a late directory response after switching off, skipping a stall on the next try', async () => {

@@ -1,8 +1,11 @@
-import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
+import { BoxGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D, Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3 } from 'three';
 import { ringBounds, type Polygon } from '../geo/polygon';
-import { buildBuildings, tintBuildings, type BuildingSpec, type BuildingTint, type BuildingsBuild } from '../scene/buildingsMesh';
+import { attachBuildingBuffers, tintBuildings, type BuildingSpec, type BuildingTint, type BuildingsBuild } from '../scene/buildingsMesh';
 import type { CityModel } from '../scene/cityModel';
-import { roofShapes, type RoofShapesInput } from './roofShapes';
+import { snowOn } from '../scene/snowCover';
+import { BOX_LIMIT, type RoofBox } from './roofEquipment';
+import { RoofQueue } from './roofQueue';
+import { roofSamples, type RoofShapesInput } from './roofShapes';
 import { monumentAt, type Monument } from './monuments';
 
 type Layer = NonNullable<CityModel['buildingLayer']>;
@@ -10,11 +13,13 @@ type Cell = { mesh: Mesh; ids: number[]; dirty: boolean };
 interface Job {
   x: number; y: number; distance: number;
   cell: Cell; ids: number[];
-  detail?: { mesh: Mesh; b: BuildingsBuild; specs: BuildingSpec[]; ids: number[]; bytes: number };
+  detail?: { boxes: RoofBox[]; mesh?: Mesh; b?: BuildingsBuild; specs: BuildingSpec[]; ids: number[]; bytes: number };
   empty?: boolean;
   cost?: number;
 }
 interface Options {
+  worker?: boolean;
+  equipment?: boolean;
   input: RoofShapesInput;
   monuments: Monument[];
   tint: (e: number, n: number, spec: BuildingSpec) => BuildingTint;
@@ -29,6 +34,11 @@ const middle = (n: number) => (Math.floor(n / PATCH) + 0.5) * PATCH;
  * into those same attributes. Only the small sets of houses with real slopes
  * have additional vertex data. Neither renderer is used for gameplay. */
 export class BuildingDetail {
+  private queue: RoofQueue<Job>;
+  get workerJobs() { return this.queue.completed; }
+  private equipment?: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
+  private equipmentLevel = 0;
+  private equipmentDirty = false;
   private group = new Group();
   private cells: Cell[] = [];
   private jobs: Job[] = [];
@@ -52,7 +62,14 @@ export class BuildingDetail {
     for (const job of this.active) {
       // Candidate outlines span at most 75 m and are centred in this patch.
       if (Math.max(Math.abs(x-job.x), Math.abs(y-job.y)) > PATCH / 2 + 37.5 + radius) continue;
-      const { b, specs } = job.detail!;
+      const { b, specs, boxes } = job.detail!;
+      if (this.showEquipment(job)) for (const box of boxes) {
+        const extent = Math.hypot(box.width, box.depth) / 2;
+        if (Math.hypot(x - box.x, y - box.y) < radius + extent) {
+          height = Math.max(height, box.elevation + box.height/2 + Math.abs(Math.sin(box.pitch))*box.depth/2 + 0.8);
+        }
+      }
+      if (!b) continue;
       const box = b.bounds;
       for (let i = 0; i < b.count; i++) {
         const k = 4*i;
@@ -81,6 +98,7 @@ export class BuildingDetail {
   get batched() { return this.group.visible; }
 
   constructor(private model: CityModel, private layer: Layer, private options: Options | null) {
+    this.queue = new RoofQueue(!!options?.worker);
     const { build, specs, mesh } = layer;
     const source = build.geometry.index!.array;
     this.ranges = new Uint32Array(build.count + 1);
@@ -180,33 +198,41 @@ export class BuildingDetail {
 
   private paint(job: Job) {
     const { b, specs } = job.detail!;
-    tintBuildings(b, specs, (e,n,s) => this.model.buildingPaint(s.poly) ?? this.options!.tint(e,n,s));
+    if (b) tintBuildings(b, specs, (e,n,s) => this.model.buildingPaint(s.poly) ?? this.options!.tint(e,n,s));
   }
 
-  private make(job: Job, budget: number) {
+  private make(job: Job, budget: number, replace?: Job) {
     const { input, windows } = this.options!;
     const { build, specs, mesh } = this.layer;
-    const pieces = job.ids.map(i => ({ ...specs[i] }));
-    const outlines = this.outlines.get(key(Math.floor(job.x/PATCH), Math.floor(job.y/PATCH)));
-    roofShapes(pieces, { ...input, outlines });
-    const ids = job.ids.filter((_, i) => pieces[i].roof);
-    if (!ids.length) { job.empty = true; return; }
-    const selected = pieces.filter(s => s.roof);
-    let next = 0;
-    const b = buildBuildings(selected, () => build.buildingGround[ids[next++]], this.model.grid.min, 1,
-      Float32Array.from(ids, i => build.tops[i]));
-    windows?.(b.geometry);
-    const bytes = Object.values(b.geometry.attributes).reduce((n,a) => n + a.array.byteLength, b.geometry.index!.array.byteLength);
+    const result = this.queue.get(job, () => {
+      const pieces = job.ids.map(i => ({ ...specs[i] }));
+      return {
+        pieces, equipment: this.options!.equipment, centre: input.proj.center, sights: input.sights, samples: roofSamples(pieces, input),
+        outlines: this.outlines.get(key(Math.floor(job.x/PATCH), Math.floor(job.y/PATCH))),
+        elevations: Float32Array.from(job.ids, i => build.buildingGround[i]),
+        tops: Float32Array.from(job.ids, i => build.tops[i]), min: this.model.grid.min,
+      };
+    });
+    if (result === undefined) return;
+    if (!result) { job.empty = true; return; }
+    const ids = result.indices.map(i => job.ids[i]);
+    const selected = ids.map((i, k) => ({ ...specs[i], roof: result.frames[k] }));
+    const b = result.buffers ? attachBuildingBuffers(result.buffers) : undefined;
+    if (b) windows?.(b.geometry);
+    const bytes = b ? Object.values(b.geometry.attributes).reduce((n,a) => n + a.array.byteLength, b.geometry.index!.array.byteLength) : 0;
     job.cost = bytes;
-    if (this.bytes + bytes > budget) {
-      b.geometry.dispose();
+    if (this.bytes + bytes - (replace?.detail?.bytes ?? 0) > budget) {
+      b?.geometry.dispose();
       return;
     }
-    const detail = new Mesh(b.geometry, mesh.material);
-    detail.castShadow = detail.receiveShadow = true;
-    job.detail = { mesh: detail, b, specs: selected, ids, bytes };
-    this.paint(job);
-    this.group.add(detail);
+    if (replace) this.release(replace);
+    const detail = b && new Mesh(b.geometry, mesh.material);
+    job.detail = { mesh: detail, boxes: result.boxes, b, specs: selected, ids, bytes };
+    if (detail) {
+      detail.castShadow = detail.receiveShadow = true;
+      this.paint(job);
+      this.group.add(detail);
+    }
     for (const i of ids) this.replaced[i] = 1;
     this.bytes += bytes;
     this.active.add(job);
@@ -215,8 +241,10 @@ export class BuildingDetail {
 
   private release(job: Job) {
     const d = job.detail!;
-    this.group.remove(d.mesh);
-    d.mesh.geometry.dispose();
+    if (d.mesh) {
+      this.group.remove(d.mesh);
+      d.mesh.geometry.dispose();
+    }
     this.bytes -= d.bytes;
     for (const i of d.ids) this.replaced[i] = 0;
     this.active.delete(job);
@@ -226,7 +254,7 @@ export class BuildingDetail {
 
   /** No detail work during a square change. Hysteresis for altitude, travel
    * and the game's own resolution adjustment keeps geometry from flickering. */
-  update(x: number, y: number, height: number, quality: number, roofs: boolean, enabled: boolean, loading = false) {
+  update(x: number, y: number, height: number, quality: number, roofs: boolean, enabled: boolean, loading = false, pressure = 0) {
     const near = enabled && height < (this.near ? 440 : 365);
     this.near = near;
     this.layer.mesh.visible = !near;
@@ -234,23 +262,32 @@ export class BuildingDetail {
     this.pending = false;
     if (!this.options) return;
     if (this.usedFallback && this.options.input.mapped) {
+      this.queue.cancel();
       // A late local record takes precedence over an early estimate.
       for (const job of this.active) this.release(job);
       for (const job of this.jobs) { job.empty = false; job.cost = undefined; }
       this.usedFallback = false;
     }
     const low = quality < (this.low ? 0.83 : 0.7);
+    const level = Math.max(pressure, low ? 1 : 0);
+    if (level !== this.equipmentLevel) this.equipmentDirty = true;
+    this.equipmentLevel = level;
     const on = near && roofs && height < 240;
     if (low !== this.low || (on && Math.abs(this.lastX-x) + Math.abs(this.lastY-y) > 12)) {
       this.low = low;
       this.lastX = x;
       this.lastY = y;
-      for (const job of this.jobs) job.distance = Math.hypot(job.x-x, job.y-y);
+      for (const job of this.jobs) {
+        const shown = this.showEquipment(job);
+        job.distance = Math.hypot(job.x-x, job.y-y);
+        if (job.detail?.boxes.length && shown !== this.showEquipment(job)) this.equipmentDirty = true;
+      }
       this.jobs.sort((a,b) => a.distance-b.distance);
     }
     const version = (this.layer.build.geometry.attributes.color as BufferAttribute).version;
     const limit = low ? 4 : 12;
-    const budget = (low ? 2 : 6) * 1024 * 1024;
+    // Reserve room for the shared instance transforms and colours even when hidden.
+    const budget = (low ? 2 : 6) * 1024 * 1024 - (this.options.equipment ? 12 * BOX_LIMIT * 76 : 0);
     const radius = low ? 120 : 180;
     for (const job of this.active) {
       if (!roofs || job.distance > radius + 50) this.release(job);
@@ -290,12 +327,13 @@ export class BuildingDetail {
       if (candidate) {
         let farthest: Job | undefined;
         for (const j of this.active) if (!farthest || j.distance > farthest.distance) farthest = j;
+        let replace: Job | undefined;
         if (farthest && (this.active.size >= limit || this.bytes >= budget)) {
-          if (candidate.distance + 18 < farthest.distance) this.release(farthest);
+          if (candidate.distance + 18 < farthest.distance) replace = farthest;
           else { this.flush(); return; }
         }
         const start = performance.now();
-        this.make(candidate, budget);
+        this.make(candidate, budget, replace);
         this.pending = true;
         this.pause = Math.min(12, Math.floor((performance.now()-start) / 2));
       }
@@ -303,16 +341,62 @@ export class BuildingDetail {
     this.flush();
   }
 
+  private showEquipment(job: Job) {
+    return this.equipmentLevel === 0 || (this.equipmentLevel === 1 && job.distance < 90);
+  }
+
+  /** One draw for the whole neighbourhood. Repack only on a visible set change. */
+  private repack() {
+    this.equipmentDirty = false;
+    let k = 0;
+    const pose = new Object3D(), colour = new Color();
+    for (const job of this.active) {
+      if (!this.showEquipment(job)) continue;
+      for (const box of job.detail!.boxes) {
+        if (!this.equipment) {
+          const material = new MeshStandardMaterial({ roughness: 0.85 });
+          snowOn(material, true);
+          this.equipment = new InstancedMesh(new BoxGeometry(), material, 12 * BOX_LIMIT);
+          this.equipment.receiveShadow = true;
+          this.group.add(this.equipment);
+        }
+        pose.position.set(box.x, box.elevation, -box.y);
+        pose.rotation.set(box.pitch, box.yaw, 0, 'YXZ');
+        pose.scale.set(box.width, box.height, box.depth);
+        pose.updateMatrix();
+        this.equipment.setMatrixAt(k, pose.matrix);
+        this.equipment.setColorAt(k++, colour.setHex(box.colour));
+      }
+    }
+    const mesh = this.equipment;
+    if (!mesh) return;
+    mesh.visible = k > 0;
+    mesh.count = k;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+    if (k) mesh.computeBoundingSphere();
+  }
+
+  get equipmentCount() { return this.equipment?.count ?? 0; }
+
   private flush() {
     let changed = false;
     for (const cell of this.cells) if (cell.dirty) {
       this.refresh(cell);
       changed = true;
     }
-    if (changed) for (const [mesh, entry] of this.markers) this.lift(mesh, entry.base, entry.radius);
+    if (changed || this.equipmentDirty) {
+      if (this.options?.equipment) this.repack();
+      for (const [mesh, entry] of this.markers) this.lift(mesh, entry.base, entry.radius);
+    }
   }
 
   dispose() {
+    this.queue.dispose();
+    this.equipment?.geometry.dispose();
+    this.equipment?.material.dispose();
+    this.equipment?.dispose();
+    this.equipment = undefined;
     this.markers.clear();
     for (const job of this.active) this.release(job);
     this.model.group.remove(this.group);

@@ -174,6 +174,13 @@ export function roofTops(specs: BuildingSpec[]): Float32Array {
 }
 
 export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Polygon) => number, refElev: number, ex: number, tops = roofTops(specs)): BuildingsBuild {
+  return attachBuildingBuffers(buildBuildingBuffers(specs, groundElevation, refElev, ex, tops));
+}
+
+/** The CPU half of building construction. Only scalar values and fresh typed arrays
+ * leave this function, so the same path can run in a module worker. */
+export function buildBuildingBuffers(specs: BuildingSpec[], groundElevation: (poly: Polygon) => number,
+    refElev: number, ex: number, tops: Float32Array) {
   // pass 1: triangulate roofs and count
   const plans: Plan[] = [];
   let vCount = 0;
@@ -334,12 +341,6 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
   });
 
   starts[specs.length] = v;
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(pos, 3));
-  geometry.setAttribute('normal', new BufferAttribute(nrm, 3));
-  geometry.setAttribute('aHag', new BufferAttribute(hag, 1));
-  geometry.setAttribute('color', new BufferAttribute(new Float32Array(vCount * 3).fill(1), 3));
-  geometry.setAttribute('aRidge', new BufferAttribute(ridge, 4));
   // Walk it 3D: each vertex knows the middle of its building's footprint (scene x, z), so a
   // building appears whole once that spot is revealed
   const foot = new Float32Array(vCount * 2);
@@ -351,10 +352,26 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
       foot[k * 2 + 1] = z;
     }
   }
+  return { pos, nrm, ridge, foot, index, tops, ground, hag, buildingHeight: bh, buildingGround, starts,
+    bounds, count: specs.length, estimatedCount, maxHeight, pitched, triangles: iCount / 3, roofTriangles };
+}
+
+export type BuildingBuffers = ReturnType<typeof buildBuildingBuffers>;
+
+export function attachBuildingBuffers(buffers: BuildingBuffers): BuildingsBuild {
+  const { pos, nrm, ridge, foot, index, ...data } = buffers;
+  const { hag } = data;
+  const vCount = hag.length;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new BufferAttribute(nrm, 3));
+  geometry.setAttribute('aHag', new BufferAttribute(hag, 1));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(vCount * 3).fill(1), 3));
+  geometry.setAttribute('aRidge', new BufferAttribute(ridge, 4));
   geometry.setAttribute('aFoot', new BufferAttribute(foot, 2));
   geometry.setIndex(new BufferAttribute(index, 1));
   geometry.computeBoundingSphere();
-  return { geometry, tops, ground, hag, buildingHeight: bh, buildingGround, starts, bounds, count: specs.length, estimatedCount, maxHeight, pitched, triangles: iCount / 3, roofTriangles };
+  return { geometry, ...data };
 }
 
 /** The building a vertex belongs to (e.g. from a raycast hit's face). */
@@ -418,7 +435,7 @@ export const BUILDING_COLOURS = {
   dark: '#56524d',
 } as const;
 
-const rampColors = HEIGHT_RAMP.map(([h, c]) => [h, new Color(c)] as const);
+const rampColors = /* @__PURE__ */ HEIGHT_RAMP.map(([h, c]) => [h, new Color(c)] as const);
 
 export function rampColor(h: number, out = new Color()): Color {
   if (h <= rampColors[0][0]) return out.copy(rampColors[0][1]);

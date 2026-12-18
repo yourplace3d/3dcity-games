@@ -26,7 +26,7 @@ import { tileMetres, type MappedColour, type TileFrame } from '../geo/tiles';
 import { roofHabitsAt } from './roofRegions';
 
 /** The plain roofs of a place with nothing recorded. */
-const PLAIN = ['#e9e2d3', '#d9cfc0', '#c9b9a6', '#b9a394', '#cfd3d6', '#b4bcc2', '#d6b9a0', '#c98f78', '#a8b3a0', '#e3d8b8'].map((c) => new Color(c));
+const PLAIN = /* @__PURE__ */ ['#e9e2d3', '#d9cfc0', '#c9b9a6', '#b9a394', '#cfd3d6', '#b4bcc2', '#d6b9a0', '#c98f78', '#a8b3a0', '#e3d8b8'].map((c) => new Color(c));
 
 /**
  * A house's tiled roof: brick red to terracotta, different from house to house as a city's houses
@@ -94,7 +94,7 @@ function slate(r1: number, r2: number): Color {
 }
 
 /** and its walls, where nothing is recorded around it: light plaster */
-const PLASTER = ['#efe8da', '#e8dfcb', '#f2ede3', '#e4d9c4', '#ebe2cf', '#e1d8ca'].map((c) => new Color(c));
+const PLASTER = /* @__PURE__ */ ['#efe8da', '#e8dfcb', '#f2ede3', '#e4d9c4', '#ebe2cf', '#e1d8ca'].map((c) => new Color(c));
 /**
  * a house: up to four floors (m: an old town's houses stand three or four, 11 to 15 m, Lübeck's 15 where
  * recorded), and a footprint between a garage's and a barn's (m²)

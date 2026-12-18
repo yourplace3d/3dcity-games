@@ -117,6 +117,8 @@ export interface RoofShapeCounts {
 
 /** What `roofShapes` needs besides the buildings. */
 export interface RoofShapesInput {
+  /** A snapshot of map lookups, keyed by whole outline for worker jobs. */
+  samples?: Map<Polygon, RoofSample>;
   /** the square's metres */
   proj: Projector;
   /** what a satellite picture tells of the houses' roofs (`loadRoofSquares`), or null */
@@ -131,6 +133,30 @@ export interface RoofShapesInput {
    * buildings themselves.
    */
   outlines?: readonly Polygon[];
+}
+
+interface RoofSample {
+  own?: MappedShape;
+  square?: ReturnType<MapRoofs['square']>;
+  seen?: { share: number };
+}
+
+/** Resolve just the local data requested by these houses. Never clone the full
+ * satellite layer or decoded regional files into a worker. */
+export function roofSamples(pieces: BuildingSpec[], input: RoofShapesInput) {
+  const samples = new Map<Polygon, RoofSample>();
+  if (!input.mapped && !input.satellite) return samples;
+  for (const piece of pieces) {
+    const poly = piece.whole ?? piece.poly;
+    if (samples.has(poly)) continue;
+    const [l,b,r,t] = ringBounds(poly.outer);
+    const { lon, lat } = input.proj.toLngLat((l+r)/2, (b+t)/2);
+    const own = input.mapped ? ownShape(input.mapped, input.proj, poly) : undefined;
+    const seen = own ? null : input.satellite?.houses(lon,lat);
+    samples.set(poly, { own, square: own ? null : input.mapped?.square(lon,lat),
+      seen: seen ? { share: seen.share } : undefined });
+  }
+  return samples;
 }
 
 /** a whole building, as the pieces drawn of it */
@@ -299,7 +325,7 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
       counts.sight++;
       continue;
     }
-    const own = input.mapped ? ownShape(input.mapped, input.proj, g.whole) : undefined;
+    const own = input.mapped ? ownShape(input.mapped, input.proj, g.whole) : input.samples?.get(g.whole)?.own;
     if (own) {
       if (own === 'flat' || own === 'other' || g.height > TAGGED_HIGH) {
         counts.flatTagged++;
@@ -351,7 +377,7 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
       const habit = roofHabitsAt(lat, lon);
       // the guess: the region's, or the satellite's red share through the region's shares for red and other roofs
       let p = row ? habit.rows : habit.pitched;
-      const seen = input.satellite?.houses(lon, lat) ?? null;
+      const seen = input.satellite?.houses(lon, lat) ?? input.samples?.get(g.whole)?.seen;
       if (seen) {
         counts.satellite++;
         p = seen.share * habit.red + (1 - seen.share) * habit.grey;
@@ -359,7 +385,7 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
       }
       // the houses recorded around weigh in, as many as they are against the guess's `TAGS_WEIGH`
       let hipped = habit.hipped;
-      const sq = input.mapped?.square(lon, lat) ?? null;
+      const sq = input.mapped?.square(lon, lat) ?? input.samples?.get(g.whole)?.square;
       if (sq && sq.n > 0) {
         counts.squareTags++;
         p = (sq.pitched + TAGS_WEIGH * p) / (sq.n + TAGS_WEIGH);

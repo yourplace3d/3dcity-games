@@ -105,7 +105,8 @@ function bind(mesh: InstancedMesh, role: Role) {
   };
 }
 
-export function distantTrees(far: boolean, gap: number, pixels: number, tilted: boolean) {
+export function distantTrees(far: boolean, gap: number, pixels: number, tilted: boolean, reduced = false) {
+  if (reduced) return !tilted && (far ? gap > 220 && pixels < 24 : gap > 265 && pixels < 20);
   return !tilted && (far ? gap > 250 && pixels < 20 : gap > 300 && pixels < 16);
 }
 
@@ -120,10 +121,10 @@ export class TreeGroup extends Group {
     });
     this.patches.push({ top, width, swap, far: false });
   }
-  updateDetail(cameraY: number, focalPixels: number, tilted: boolean, enabled: boolean) {
+  updateDetail(cameraY: number, focalPixels: number, tilted: boolean, enabled: boolean, reduced = false) {
     for (const patch of this.patches) {
       const gap = cameraY - patch.top;
-      const far = enabled && distantTrees(patch.far, gap, patch.width * focalPixels / Math.max(1, gap), tilted);
+      const far = enabled && distantTrees(patch.far, gap, patch.width * focalPixels / Math.max(1, gap), tilted, reduced);
       if (far === patch.far) continue;
       for (const swap of patch.swap) swap(far);
       patch.far = far;

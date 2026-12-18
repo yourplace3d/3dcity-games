@@ -37,18 +37,21 @@ try {
         await new Promise(resolve => setTimeout(resolve, 0));
       } while (true);
       ray.set(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
-      const hits = ray.intersectObjects([...w.detail.active].map(j => j.detail.mesh), true);
+      const objects = [...w.detail.active].map(j => j.detail.mesh).filter(Boolean);
+      if (w.detail.equipmentCount) objects.push(w.detail.equipment);
+      const hits = ray.intersectObjects(objects, true);
       if (hits.length) {
         checked++;
         if (hits[0].point.y > mesh.position.y) under++;
       }
       marker.remove();
     }
-    const result = { lots: w.lots.length, checked, under };
+    const result = { lots: w.lots.length, checked, under, workerJobs: w.detail.workerJobs };
     w.dispose();
     return result;
   });
   console.log(result);
+  assert.equal(result.workerJobs > 0, !!process.env.WORKER);
   assert.ok(result.checked > 0);
   assert.equal(result.under, 0);
 } finally {

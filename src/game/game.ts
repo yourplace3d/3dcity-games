@@ -26,6 +26,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { VisualQuality } from './visualQuality';
 import { turnSigns } from './upright';
 import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
@@ -490,6 +491,8 @@ export class Game {
   adaptive = !navigator.webdriver;
   private fullRatio = 1;
   private ratio = 1;
+  private readonly scenery = new VisualQuality();
+  private adjustScenery = true;
   private readonly pace = { t: 0, n: 0, hold: 0, calm: 0, wait: 9, sinceRaise: 1e9, before: 0, useless: 0 };
   /** a line over the game; `ms`: how long it stays, for one that takes longer to read */
   onToast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void = () => undefined;
@@ -806,6 +809,7 @@ export class Game {
     // or `fullres` in the link (several with commas) each turn one thing off
     const tries = (new URLSearchParams(location.search).get('try') ?? '').split(',');
     this.noSmoke = tries.includes('nosmoke');
+    this.adjustScenery = !tries.includes('classic') && !tries.includes('fixedscenery');
     if (tries.includes('fullres')) this.adaptive = false;
     this.renderer.shadowMap.enabled = !tries.includes('noshadow');
     this.renderer.shadowMap.type = tries.includes('hard') ? BasicShadowMap : PCFShadowMap;
@@ -872,7 +876,25 @@ export class Game {
    */
   tune(dt: number): void {
     const p = this.pace;
-    if (!this.adaptive || !this.render || p.useless >= 2 || dt <= 0) return;
+    if (!this.adaptive || !this.render || dt <= 0) return;
+    if (this.adjustScenery) {
+      const was = this.scenery.level;
+      if (this.loading || p.hold > 0 || document.hidden) this.scenery.resetWindow();
+      else this.scenery.sample(dt);
+      if ((was === 2) !== (this.scenery.level === 2) && this.renderer.shadowMap.enabled) {
+        const shadow = this.sun.shadow;
+        const size = this.scenery.level === 2 ? 1024 : 2048;
+        shadow.mapSize.set(size, size);
+        shadow.map?.dispose();
+        shadow.map = null;
+      }
+    }
+    if (p.useless >= 2) {
+      // The resolution experiment has stopped. Scenery timing still needs
+      // to resume once the hold for a new map square expires.
+      if (p.hold > 0 && !this.loading) p.hold -= dt;
+      return;
+    }
     // a pause, another tab or the next square arriving says nothing about the device
     if (dt > 0.25 || this.loading) {
       p.t = p.n = 0;
@@ -4068,7 +4090,7 @@ export class Game {
     this.snow(dt, w, s);
     if (this.render) {
       w.updateGraphics?.(s.x, s.y, s.h, this.camera.position.y, this.canvas.height * s.h / (2 * halfH),
-        s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading);
+        s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading, undefined, this.scenery.level);
       this.renderer.render(this.scene, this.camera);
     }
   }

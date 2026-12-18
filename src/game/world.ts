@@ -365,9 +365,9 @@ export class World {
 
   /** One switch for the camera, the isolated comparison and repeatable browser checks. */
   updateGraphics(x: number, y: number, height: number, cameraY: number, focalPixels: number, tilt: number,
-                 quality: number, loading = false, original = this.original) {
-    this.trees?.updateDetail(cameraY, focalPixels, Math.abs(tilt) > 0.001, !original && !this.trials.has('noimpostors'));
-    this.detail?.update(x, y, height, quality, !original && !this.trials.has('noroofs'), !original && !this.trials.has('nobatches'), loading);
+                 quality: number, loading = false, original = this.original, pressure = 0) {
+    this.trees?.updateDetail(cameraY, focalPixels, Math.abs(tilt) > 0.001, !original && !this.trials.has('noimpostors'), pressure > 0);
+    this.detail?.update(x, y, height, pressure >= 2 ? 0.5 : quality, !original && !this.trials.has('noroofs'), !original && !this.trials.has('nobatches'), loading, pressure);
     for (const mesh of this.decorations) mesh.visible = !original && height < (mesh.visible ? 370 : 310);
   }
 
@@ -627,7 +627,7 @@ export class World {
       };
       if (mapped) void mapped.then(shapes => { input.mapped = shapes; });
       world.detail = new BuildingDetail(model, layer, mapped ? {
-        input, monuments,
+        input, monuments, worker: !trials.includes('noworker'), equipment: !trials.includes('noequipment'),
         windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon) : undefined,
         tint: (e,n,s) => {
           // as the batched tint above: a piece cut by a passage takes the whole building's centre for both

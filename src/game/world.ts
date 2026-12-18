@@ -625,8 +625,12 @@ export class World {
         input, monuments,
         windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon) : undefined,
         tint: (e,n,s) => {
-          const [l,b,r,t] = ringBounds((s.whole ?? s.poly).outer);
-          return colours.house((l+r)/2, (b+t)/2, s, true) ?? colours.at(e,n,s.id,s.tile);
+          // as the batched tint above: a piece cut by a passage takes the whole building's centre for both
+          if (s.whole) {
+            const [l,b,r,t] = ringBounds(s.whole.outer);
+            [e, n] = [(l+r)/2, (b+t)/2];
+          }
+          return colours.house(e, n, s, true) ?? colours.at(e,n,s.id,s.tile);
         },
       } : null);
       await breathe();

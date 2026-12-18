@@ -84,10 +84,9 @@ const mapped: MapRoofs = {
   within: (w,s,e,n) => [{ lon: (e+w)/2, lat: (n+s)/2, shape: 'gabled' }],
   square: () => null,
 };
-function fixture(count = 2) {
-  const specs: BuildingSpec[] = Array.from({ length: count }, (_,i) => ({
-    poly: house(i < 1 ? 12 : 300 + 24 * i, 12), height: 10, minHeight: 0, estimated: false,
-  }));
+function fixture(count = 2, at?: Array<[number, number]>) {
+  const specs: BuildingSpec[] = (at ?? Array.from({ length: count }, (_,i): [number, number] => [i < 1 ? 12 : 300 + 24 * i, 12]))
+    .map(([x, y]) => ({ poly: house(x, y), height: 10, minHeight: 0, estimated: false }));
   const build = buildBuildings(specs, () => 4, 0, 1);
   const mesh = new Mesh(build.geometry, new MeshStandardMaterial());
   const group = new Group();
@@ -145,6 +144,21 @@ describe('building detail while driving', () => {
     expect(group.children).toHaveLength(0);
     expect(mesh.visible).toBe(true);
     expect(mesh.geometry.attributes.color.count).toBeGreaterThan(0);
+  });
+  it('keeps the nearest roofs and gives up the farthest when the resolution drops', () => {
+    // one house in the middle of each patch of 125 m, six of them within reach of the car at (62, 0)
+    const grid: Array<[number, number]> = [];
+    for (let i = -3; i <= 2; i++) for (let j = -3; j <= 2; j++) grid.push([i * 125 + 62, j * 125 + 62]);
+    const { detail } = fixture(0, grid);
+    const near = () => [...(detail as unknown as { active: Set<{ distance: number }> }).active].map(j => j.distance);
+    for (let i = 0; i < 400; i++) detail.update(62, 0, 90, 1, true, true);
+    const before = near().sort((a,b) => a-b);
+    expect(before.length).toBeGreaterThan(4);
+    detail.update(62, 0, 90, 0.5, true, true);
+    const after = near().sort((a,b) => a-b);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.length).toBeLessThanOrEqual(4);
+    expect(after).toEqual(before.slice(0, after.length));
   });
   it('limits near jobs even when moving at lower resolution and restores the original mode', () => {
     const { detail, mesh } = fixture(60);

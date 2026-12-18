@@ -13,7 +13,7 @@
 import { cacheGet, cacheSet } from './cache';
 import { BAKED, mapFetch } from './mapCache';
 import type { LngLat } from './projection';
-import { cellX, cellY, LIST_WAIT_MS, ROOF_ZOOM, roofSquaresWanted, squareOfCell, squaresNear } from './roofSquares';
+import { cellX, cellY, LIST_WAIT_MS, ROOF_ZOOM, roofSquaresWanted, squaresNear } from './roofSquares';
 import type { MapRoofs, MappedShape } from '../game/roofShapes';
 
 const FORMAT = 1;
@@ -87,8 +87,23 @@ export function readShapesFile(bytes: Uint8Array): ShapesFile {
  * `POOL_BELOW` houses recorded takes in the eight around it at half weight, so a few recorded nearby still tell.
  */
 export function mapRoofsOf(files: readonly ShapesFile[]): MapRoofs {
-  const bySquare = new Map(files.map((f) => [f.square, f]));
-  const cell = (cx: number, cy: number) => bySquare.get(squareOfCell(cx, cy))?.at(cx, cy) ?? null;
+  // The baker files each house by its own point, so a square of about 200 m on a degree line has houses in two
+  // (or four) files: its entries in every file are taken together, each house once.
+  const merged = new Map<string, ShapesCell | null>();
+  const cell = (cx: number, cy: number): ShapesCell | null => {
+    const id = `${cx},${cy}`;
+    let c = merged.get(id);
+    if (c !== undefined) return c;
+    c = null;
+    for (const f of files) {
+      const part = f.at(cx, cy);
+      if (!part) continue;
+      c = c ? { n: c.n + part.n, pitched: c.pitched + part.pitched, hipped: c.hipped + part.hipped,
+        points: [...c.points, ...part.points] } : part;
+    }
+    merged.set(id, c);
+    return c;
+  };
   const wrap = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
   return {
     within(w, s, e, n) {

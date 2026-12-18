@@ -222,8 +222,16 @@ export class BuildingDetail {
     const budget = (low ? 2 : 6) * 1024 * 1024;
     const radius = low ? 120 : 180;
     for (const job of this.active) {
-      if (!roofs || job.distance > radius + 50 || this.active.size > limit || this.bytes > budget) this.release(job);
+      if (!roofs || job.distance > radius + 50) this.release(job);
       else if (this.paintVersion !== version) this.paint(job);
+    }
+    // Over the limit or the budget: give up the farthest first, so the roofs beside the car stay pitched.
+    if (this.active.size > limit || this.bytes > budget) {
+      const farthestFirst = [...this.active].sort((a,b) => b.distance-a.distance);
+      for (const job of farthestFirst) {
+        if (this.active.size <= limit && this.bytes <= budget) break;
+        this.release(job);
+      }
     }
     this.paintVersion = version;
     const show = on || (near && roofs && height < 275 && this.active.size > 0);

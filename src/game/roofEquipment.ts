@@ -1,7 +1,7 @@
 import { pointInRing, ringBounds, signedArea } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import { roofFrame, roofRise } from '../geo/roof';
-import { tileMetres } from '../geo/tiles';
+import { tileMetres } from '../geo/tileMetres';
 import type { BuildingSpec } from '../scene/buildingsMesh';
 import { houseDraw, houseSeed } from './localColours';
 import type { RoofShapesInput } from './roofShapes';

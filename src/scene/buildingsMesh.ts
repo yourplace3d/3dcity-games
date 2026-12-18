@@ -10,13 +10,12 @@
 
 import earcut from 'earcut';
 import { BufferAttribute, BufferGeometry, Color } from 'three';
-import { cleanRing } from '../export/stl';
-import { pointInRing, ringBounds, signedArea, type Polygon, type Pt } from '../geo/polygon';
+import { cleanRing, pointInRing, ringBounds, signedArea, type Polygon, type Pt } from '../geo/polygon';
 import { roofMesh, type RoofFrame, type RoofMesh } from '../geo/roof';
 
 export interface BuildingSpec {
   poly: Polygon;
-  /** to the top: the ridge, where the building has a pitched roof (the eaves are below it, the house does not grow) */
+  /** Height to the ridge if measured, otherwise to the eaves when floors is set. */
   height: number;
   minHeight: number;
   estimated: boolean;
@@ -28,7 +27,7 @@ export interface BuildingSpec {
   tile?: string;
   whole?: Polygon;
   /**
-   * A pitched roof under `height` (`roofShapes.ts`), in the square's metres; flat without. The pieces of one
+   * A pitched roof relative to `height` (`roofShapes.ts`), in the square's metres; flat without. The pieces of one
    * building share their whole building's roof, so a piece cut off by a passage or a square's edge closes on
    * the rest of it.
    */

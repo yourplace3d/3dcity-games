@@ -22,7 +22,8 @@ import { Color, SRGBColorSpace } from 'three';
 import { signedArea, type Polygon } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import type { RoofEstimate, RoofSquares, Rgb } from '../geo/roofSquares';
-import { tileMetres, type MappedColour, type TileFrame } from '../geo/tiles';
+import type { MappedColour } from '../geo/tiles';
+import { tileMetres, type TileFrame } from '../geo/tileMetres';
 import { roofHabitsAt } from './roofRegions';
 
 /** The plain roofs of a place with nothing recorded. */

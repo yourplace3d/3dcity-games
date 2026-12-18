@@ -33,7 +33,7 @@ import { centroid, ringBounds, signedArea, type Polygon, type Pt } from '../geo/
 import type { Projector } from '../geo/projection';
 import { roofFrame, type RoofChoice, type RoofFrame } from '../geo/roof';
 import type { RoofSquares } from '../geo/roofSquares';
-import { tileMetres, type TileFrame } from '../geo/tiles';
+import { tileMetres, type TileFrame } from '../geo/tileMetres';
 import type { BuildingSpec } from '../scene/buildingsMesh';
 import { HOUSE_HIGH, HOUSE_LARGE, HOUSE_SMALL, houseDraw, houseSeed, redDraw } from './localColours';
 import { roofHabitsAt } from './roofRegions';

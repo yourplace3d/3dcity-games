@@ -108,7 +108,7 @@ peak memory during a square change. Reduced detail uses half the normal renderin
 run per site settled optional detail 202–266 ms after loading, using timer yields in a development build.
 Driving can start before these details arrive. Active slope bytes returned to zero after disposal.
 
-The main production renderer chunk grew from 374.12 kB gzip at `4050a5e` to 378.34 kB.
+The main production renderer chunk grew from 374.12 kB gzip at `4050a5e` to 378.38 kB.
 The lazy worker adds 12.43 kB gzip when needed. Both builds trigger Vite's large chunk warning.
 The shape index adds 809 uncompressed bytes. An optional regional file is requested only near its
 degree square. No new runtime dependency, paid data service, installation step or WebGPU requirement.

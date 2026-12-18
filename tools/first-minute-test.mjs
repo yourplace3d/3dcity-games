@@ -68,7 +68,14 @@ try {
       await page.evaluate(() => localStorage.setItem('3da-coached', '1'));
       await page.goto(url);
     }
-    const tours = () => counted.filter((c) => c.startsWith('tour:')).map((c) => c.slice(5));
+    // The card and the scene are visible before Playwright necessarily
+    // intercepts the matching fetches. Keep the checks exact once they arrive.
+    const tours = async (minimum = 0) => {
+      const events = () => counted.filter((c) => c.startsWith('tour:')).map((c) => c.slice(5));
+      const deadline = Date.now() + 2000;
+      while (events().length < minimum && Date.now() < deadline) await page.waitForTimeout(20);
+      return events();
+    };
     return { ctx, page, errors, tours };
   };
   // the tour's card, and whether it lies over any button that can be pressed
@@ -135,12 +142,15 @@ try {
     // still coming down: a city loaded is counted, and no card yet
     await page.waitForFunction(() => window.game.cam.h > 0);
     let s = await look(page);
-    if (!s.landed) assert.equal(s.card, false, 'no card while the camera comes down');
+    if (!s.landed) {
+      assert.equal(s.card, false, 'no card while the camera comes down');
+      assert.equal(s.ring, false, 'no starting ring while the camera comes down');
+    }
     await page.waitForFunction(() => window.game.landed);
     await cardSays(page, '1 ');
     s = await look(page);
     await shot('1-get-in');
-    assert.deepEqual(tours(), ['1'], 'a city loaded is counted, nothing more yet');
+    assert.deepEqual(await tours(1), ['1'], 'a city loaded is counted, nothing more yet');
     assert.equal(s.touch, setup.touch);
     assert.match(s.n, de ? /(?:^| · )1 von 4$/ : /(?:^| · )1 of 4$/);
     if (setup.xmas) assert.match(s.text, /^The car beside you has a Christmas tree on its roof: tap Get in/);
@@ -175,7 +185,7 @@ try {
       s = await look(page);
       await shot('3-deliver');
       assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
-      assert.deepEqual(tours(), ['1', '2', '3']);
+      assert.deepEqual(await tours(3), ['1', '2', '3']);
       assert.match(s.text, /^(My tree's on the roof! Meet me in the yellow ring|The tree is on the roof\. Bring it to the yellow ring)/);
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
@@ -194,7 +204,7 @@ try {
       s = await look(page);
       await shot('2-drive');
       assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
-      assert.deepEqual(tours(), ['1', '2']);
+      assert.deepEqual(await tours(2), ['1', '2']);
       if (s.n.includes(' · ')) {
         assert.match(s.text, de ? /^Folge dem Pfeil und hol mein Paket im türkisen Ring/ : /^Follow the arrow to pick up my parcel at the turquoise ring/);
         assert.match(s.text, setup.touch ? (de ? /Zieh links/ : /Drag on the left/) : de ? /Fahr mit den Pfeiltasten/ : /Use the arrow keys/);
@@ -230,7 +240,7 @@ try {
     await shot('4-delivered');
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView);
-    assert.deepEqual([...new Set(tours())].sort(), ['1', '2', '3', '4']);
+    assert.deepEqual([...new Set(await tours(4))].sort(), ['1', '2', '3', '4']);
     assert.deepEqual(errors, [], 'no page errors');
     await ctx.close();
   }
@@ -245,7 +255,7 @@ try {
       if (how === 'leave') {
         if (!(await page.evaluate(() => window.game.landed))) {
           await page.evaluate(() => dispatchEvent(new Event('pagehide')));
-          assert.deepEqual(tours(), ['1']);
+          assert.deepEqual(await tours(1), ['1']);
         }
       }
       await page.waitForFunction(() => window.game.landed && !document.getElementById('coach').hidden);
@@ -254,11 +264,11 @@ try {
         await page.locator('#coach-skip').tap();
         assert.equal((await page.locator('#coach-skip').textContent()).trim(), 'Skip? Tap again');
         assert.ok((await look(page)).card, 'one tap: the tour is still on');
-        assert.deepEqual(tours(), ['1']);
+        assert.deepEqual(await tours(1), ['1']);
         await page.locator('#coach-skip').tap();
       } else await page.evaluate(() => { dispatchEvent(new Event('pagehide')); dispatchEvent(new Event('pagehide')); });
       await page.waitForFunction((n) => true, null);
-      assert.deepEqual(tours(), ['1', how === 'skip' ? 'skip1' : 'left1']);
+      assert.deepEqual(await tours(2), ['1', how === 'skip' ? 'skip1' : 'left1']);
       if (how === 'skip') {
         const s = await look(page);
         assert.ok(!s.card && !s.ring && !s.highlight, 'skipped: the card, the ring and the highlight go');
@@ -266,7 +276,7 @@ try {
         await page.locator('#btn-action').tap({ force: true });
         await page.waitForFunction(() => !!window.game.car);
         await until(page, 'false', 1);
-        assert.deepEqual(tours(), ['1', 'skip1', '2']);
+        assert.deepEqual(await tours(3), ['1', 'skip1', '2']);
         assert.ok(!(await look(page)).card, 'still no card');
       }
       await ctx.close();
@@ -283,7 +293,7 @@ try {
       const s = await look(page);
       assert.ok(!s.card && !s.ring && !s.highlight && !s.inCar, 'on foot beside the car, no card, no ring, no highlight');
       if (setup.touch) assert.ok(s.act, 'the Get in button is there');
-      assert.deepEqual(tours(), []);
+      assert.deepEqual(await tours(0), []);
       assert.deepEqual(errors, []);
       await ctx.close();
     }

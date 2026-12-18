@@ -3599,13 +3599,6 @@ export class Game {
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
     const v = this.visit;
-    // the car to get into, for someone who has never played: a ring that fits round it
-    const sc = this.startCar;
-    this.startMesh.visible = this.markStart && !!sc && !sc.gone && !this.car && this.cars.includes(sc);
-    if (sc && this.startMesh.visible) {
-      this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
-      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
-    }
     this.visitMesh.visible = !!v && this.insideS <= 0;
     if (v) {
       this.visitMesh.position.set(v.x, this.world.groundY(v.x, v.y) + 0.05, -v.y);
@@ -4044,6 +4037,14 @@ export class Game {
       const from = this.descentFrom || ARRIVE_M * portrait;
       this.cam.h = Math.exp(Math.log(from) + (Math.log(h) - Math.log(from)) * eased);
     } else this.cam.h += (h - this.cam.h) * (1 - Math.exp(-1.8 * dt));
+    // the car to get into, for someone who has never played: a ring that fits round it
+    const startCar = this.startCar;
+    this.startMesh.visible = this.markStart && this.landed && !!startCar && !startCar.gone && !this.car && this.cars.includes(startCar);
+    if (startCar && this.startMesh.visible) {
+      const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
+      this.startMesh.position.set(startCar.x, w.groundY(startCar.x, startCar.y) + 0.05, -startCar.y);
+      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
+    }
     // under a roof, you are drawn over it
     this.ghost.visible = !this.rising && (this.under || w.roofs.over(px, py));
     this.tunnelShadows(w);

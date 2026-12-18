@@ -18,7 +18,12 @@
     label,dt{display:block;color:#a6bbc4;font-weight:600;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:7px}
     nav{display:grid;gap:10px}
     button,select,a{touch-action:manipulation;cursor:pointer;background:#304049;color:#fcfdf9;padding:12px;border:0;border-radius:12px;font:inherit;font-weight:600;min-height:48px}
-    select{width:100%;text-overflow:ellipsis}
+    /* WebKit can paint a light native bevel behind the light lettering.
+       Keep the native picker and draw only the closed control here. */
+    #chooser{position:relative;min-width:0}
+    #chooser::after{content:"";position:absolute;right:17px;bottom:22px;width:7px;height:7px;border:solid #fcfdf9;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+    #place{-webkit-appearance:none;appearance:none;color-scheme:dark;width:100%;padding-right:37px;text-overflow:ellipsis;font-size:16px}
+    #place option{background:#304049;color:#fcfdf9}
     .seg{display:flex;gap:4px;padding:4px;background:#0e191e;border-radius:15px}
     .seg button{flex:1;background:transparent}
     button[aria-pressed=true],a{background:#ffdc54;color:#18242b}
@@ -56,7 +61,7 @@
   </div>
   <aside>
     <header><b>3DA</b><h1>City graphics</h1></header>
-    <div><label for="place">Compare a place</label><select id="place"></select></div>
+    <div id="chooser"><label for="place">Compare a place</label><select id="place"></select></div>
     <p id="hint"></p>
     <nav>
       <div class="seg"><button id="original" aria-pressed="false">Original</button><button id="optimized" aria-pressed="true">Optimized</button></div>

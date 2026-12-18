@@ -1,4 +1,5 @@
 import { Color, DirectionalLight, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { serviceIcon } from './game/services';
 import { World, areaCentre } from './game/world';
 import { snowing, SNOW_LYING } from './game/snow';
 import { SNOW_COVER } from './scene/snowCover';
@@ -7,8 +8,11 @@ const places = [
   { title: 'Berlin · Tiergarten', lat: 52.5145, lon: 13.3501, hint: 'Compare the tree crowns from above. Zoom in to see the original trees and the effect of skipping distant buildings.' },
   { title: 'Paris · Arc de Triomphe', lat: 48.8738, lon: 2.295, tilt: 1.05, yaw: 2.65, lift: 12, hint: 'Look at the arch, the sculpted stonework and the small blocks that used to have doors and windows.' },
   { title: 'Berlin · Brandenburg Gate', lat: 52.5163, lon: 13.3777, tilt: 1.05, yaw: 3.37, lift: 9, hint: 'Compare the columns, the side wings and the four horses above the central passage.' },
-  { title: 'Berlin · Zehlendorf', lat: 52.434, lon: 13.259, tilt: 0.65, hint: 'Look at the ridge lines of the houses and how the slopes catch the light.' },
-  { title: 'Tokyo · Setagaya', lat: 35.646, lon: 139.653, tilt: 0.6, hint: 'A dense square. Compare the number of triangles up close and in the overview.' },
+  { title: 'Berlin · Zehlendorf', lat: 52.435624, lon: 13.259009, tilt: 0.64, marker: true, hint: 'Check that the sample garage sign stays above the roof. Look for skylights and chimneys nearby.' },
+  { title: 'Tokyo · Setagaya', lat: 35.644762, lon: 139.652874, tilt: 0.6, hint: 'Look for single and paired ventilation units on flat roofs, then compare the draw calls.' },
+  { title: 'Giza · Great Pyramid', lat: 29.9792, lon: 31.1342, tilt: 1.02, yaw: 0.68, lift: 12, distance: 440, hint: 'Follow the four faces from the original footprint to the peak. The game compresses tall structures.' },
+  { title: 'Washington · Monument', lat: 38.8895, lon: -77.0353, tilt: 1.06, yaw: 2.15, lift: 31, distance: 125, hint: 'Compare the taper and cap. The small entrance beside the shaft keeps its own roof.' },
+  { title: 'Buenos Aires · Obelisk', lat: -34.6037, lon: -58.3816, tilt: 1.06, yaw: 2.16, lift: 15, hint: 'See how the five mapped sections meet at a single point above the avenue.' },
 ];
 const el = (id: string) => document.getElementById(id)!;
 const select = el('place') as HTMLSelectElement;
@@ -29,6 +33,7 @@ scene.add(sun, sun.target, new HemisphereLight('#dceaff', '#c8b29a', 1.4));
 const camera = new PerspectiveCamera(42,1,2,4000);
 const trials = new URLSearchParams(location.search).get('try')?.split(',') ?? [];
 if (!trials.includes('snow')) history.replaceState(null, '', location.pathname + '?try=' + [...trials, 'nosnow'].join(','));
+const garage = serviceIcon('garage');
 let world: World | undefined;
 let close = false, original = false, busy = false;
 let place = places[0];
@@ -47,7 +52,7 @@ async function draw() {
   camera.updateProjectionMatrix();
   const tilt = close ? place.tilt ?? 0 : 0;
   const yaw = close ? place.yaw ?? Math.PI/2 : Math.PI/2;
-  const h = close ? 90 * Math.max(1,1/camera.aspect) : 1100;
+  const h = close ? (place.distance ?? 90) * Math.max(1,1/camera.aspect) : 1100;
   const ground = w.groundY(x,y), at = ground + (close ? place.lift ?? 0 : 0);
   camera.position.set(x - Math.cos(yaw)*Math.sin(tilt)*h, at + Math.cos(tilt)*h, -y + Math.sin(yaw)*Math.sin(tilt)*h);
   camera.up.set(Math.cos(yaw),0,-Math.sin(yaw));
@@ -78,6 +83,8 @@ async function draw() {
   el('zoom').textContent = close ? 'Zoom out' : 'Zoom in';
   el('original').setAttribute('aria-pressed', String(original));
   el('optimized').setAttribute('aria-pressed', String(!original));
+  document.body.dataset.workerJobs = String(w.detail?.workerJobs ?? 0);
+  document.body.dataset.equipment = String(w.detail?.equipmentCount ?? 0);
   document.body.dataset.ready = 'yes';
 }
 
@@ -96,6 +103,13 @@ async function load() {
   if (world) { scene.remove(world.model.group); world.dispose(); world = undefined; }
   try {
     world = await World.load(areaCentre(place),2048,original);
+    if (place.marker && world.lots.length) {
+      // The same real lot and icon in both views. Register before jobs arrive.
+      const [x,y] = world.proj.toLocal(place.lon,place.lat);
+      const distance = (p: { x: number; y: number }) => Math.hypot(p.x-x,p.y-y);
+      const lot = world.lots.reduce((a,b) => distance(a) < distance(b) ? a : b);
+      world.mark(garage,lot.x,lot.y,false);
+    }
     scene.add(world.model.group);
     notice.hidden = true;
   } catch (error) {

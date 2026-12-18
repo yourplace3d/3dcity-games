@@ -15,11 +15,16 @@ const server = await createServer({
 await server.listen();
 let browser;
 try {
-  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined,
+    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
   const page = await browser.newPage();
   await page.route('**/*.supabase.co/**', r => r.abort());
-  await page.goto(server.resolvedUrls.local[0] + 'probe.html?try=nosnow');
-  const sites = [
+  await page.goto(server.resolvedUrls.local[0] + 'probe.html?try=nosnow' + (process.argv.includes('--sync') ? ',noworker' : ''));
+  const sightsOnly = process.argv.includes('--sights');
+  const sites = sightsOnly ? [
+    ['Giza', 29.9792, 31.1342], ['Washington', 38.8895, -77.0353], ['Obelisk', -34.6037, -58.3816],
+    ['Arc', 48.8738, 2.295], ['Gate', 52.5163, 13.3777],
+  ] : [
     ['Tiergarten', 52.5145, 13.3501], ['Zehlendorf', 52.434, 13.259], ['Tokyo', 35.646, 139.653],
     ['Arc', 48.8738, 2.295], ['Gate', 52.5163, 13.3777],
   ];
@@ -46,7 +51,7 @@ try {
         }
         w.dispose();
         jobs.sort((a,b) => a-b);
-        return { jobs: jobs.length, median: jobs[Math.floor(jobs.length * 0.5)],
+        return { jobs: jobs.length, workerJobs: w.detail.workerJobs, median: jobs[Math.floor(jobs.length * 0.5)],
           p95: jobs[Math.floor(jobs.length * 0.95)], max: jobs.at(-1), over16, maxJobs,
           maxBytes, afterDispose: w.detail.bytes };
       }, { lat, lon });
@@ -55,7 +60,7 @@ try {
       assert.equal(stats.afterDispose, 0);
       continue;
     }
-    const data = await page.evaluate(async ({ lat, lon }) => {
+    const data = await page.evaluate(async ({ lat, lon, sightsOnly }) => {
       const { World, areaCentre } = await import('/src/game/world.ts');
       const { monumentAt, monumentsIn } = await import('/src/game/monuments.ts');
       const center = areaCentre({ lat, lon });
@@ -79,21 +84,28 @@ try {
               if (build.geometry.attributes.aWinA.getX(k)) windows++;
             }
           }
-          for (let step=0; step<300; step++) {
+          const deadline = performance.now() + 10000;
+          for (;;) {
             const start = performance.now();
             w.updateGraphics(x,y,90,90,800,0,1);
             const t = performance.now()-start;
             if (!warmup && w.detail.pending && t > 0) jobTimes.push(t);
             if (!w.detail.pending) break;
-            if (step % 10 === 9) await new Promise(r => setTimeout(r, 0));
+            if (performance.now() > deadline) throw new Error('Detail failed to settle');
+            await new Promise(r => setTimeout(r, 0));
           }
-          const high = w.detail.bytes, jobs = w.detail.details;
+          const high = w.detail.bytes, jobs = w.detail.details, boxes = w.detail.equipmentCount;
+          const ready = Math.round(performance.now()-start-load);
           for (let step=0; step<100; step++) w.updateGraphics(x,y,90,90,800,0,0.5);
           stats = { buildings: build.count, parts, windows, indexBytes: build.geometry.index.count * 4,
-            jobs, high, low: w.detail.bytes, lowJobs: w.detail.details };
+            jobs, high, boxes, ready, workerJobs: w.detail.workerJobs, low: w.detail.bytes, lowJobs: w.detail.details };
         }
         w.dispose();
       };
+      if (sightsOnly) {
+        await run(false);
+        return stats;
+      }
       await run(true, true);
       await run(false, true);
       for (let i=0; i<5; i++) {
@@ -102,9 +114,9 @@ try {
       }
       return { ...stats, base: median(base), changed: median(changed),
         stepMedian: median(jobTimes), stepMax: Math.max(...jobTimes), baseTimes: base, changedTimes: changed };
-    }, { lat, lon });
+    }, { lat, lon, sightsOnly });
     console.log(name, JSON.stringify(data));
-    if (name === 'Arc' || name === 'Gate') assert.ok(data.parts > 0);
+    if (sightsOnly || name === 'Arc' || name === 'Gate') assert.ok(data.parts > 0);
     assert.equal(data.windows, 0);
     assert.ok(data.jobs <= 12 && data.lowJobs <= 4 && data.high <= 6*1024*1024 && data.low <= 2*1024*1024);
   }

@@ -2,9 +2,11 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Sight } from '../landmarks';
 import { ringBounds, type Polygon } from '../geo/polygon';
+import { roofFrame } from '../geo/roof';
+import type { BuildingsBuild, BuildingSpec } from '../scene/buildingsMesh';
 import { snowOn } from '../scene/snowCover';
 
-type Kind = 'arch' | 'gate';
+type Kind = 'arch' | 'gate' | 'giza' | 'washington' | 'obelisk';
 export interface Monument { kind: Kind; x: number; y: number; angle: number }
 export const limestone = new Color('#e5d6b8');
 
@@ -13,6 +15,9 @@ export const limestone = new Color('#e5d6b8');
 export function monumentsIn(sights: Sight[]): Monument[] {
   const sites: Monument[] = [];
   for (const { name, x, y } of sights) {
+    if (name === 'Great Pyramid of Giza') sites.push({ kind: 'giza', x: x + 1, y: y - 3.3, angle: 0 });
+    if (name === 'Washington Monument') sites.push({ kind: 'washington', x: x + 5, y: y - 2.75, angle: 0 });
+    if (name === 'Obelisk') sites.push({ kind: 'obelisk', x: x - 2.7, y: y - 1, angle: 0 });
     if (name === 'Arc de Triomphe') sites.push({ kind: 'arch', x: x + 2.65, y: y - 2.45, angle: 1.132 });
     if (name === 'Brandenburg Gate') sites.push({ kind: 'gate', x, y: y - 2.9, angle: 1.686 });
   }
@@ -25,11 +30,71 @@ export function monumentAt(poly: Polygon, sites: Monument[]): Monument | undefin
   const [l, b, r, t] = ringBounds(poly.outer);
   for (const m of sites) {
     const dx = (l + r) / 2 - m.x, dy = (b + t) / 2 - m.y;
+    if (m.kind === 'giza') {
+      // The north entrance is a separate raised piece with the same mapped top.
+      if (Math.abs(dx-6.8) < 3 && Math.abs(dy-104) < 5 && r-l < 14 && t-b < 30) return m;
+      if (Math.hypot(dx, dy) < 12 && r-l > 205 && r-l < 245 && t-b > 205 && t-b < 245) return m;
+      continue;
+    }
     if (Math.abs(dx) > 36 || Math.abs(dy) > 36) continue;
+    if (m.kind === 'washington') {
+      // The visitor entrance shares the east wall but keeps its own low roof.
+      if (Math.hypot(dx, dy) < 4 && r-l > 14 && r-l < 20 && t-b > 14 && t-b < 20) return m;
+      continue;
+    }
+    if (m.kind === 'obelisk') {
+      if (Math.abs(dx) < 3.5 && Math.abs(dy) < 3.5 && r-l < 9 && t-b < 9) return m;
+      continue;
+    }
     const c = Math.cos(m.angle), s = Math.sin(m.angle);
     const u = Math.abs(dx * c + dy * s), v = dx * s - dy * c;
     if (m.kind === 'arch' ? u < 24 && Math.abs(v) < 14
       : u < 33 && v > -7 && v < (u < 17 ? 7 : 25)) return m;
+  }
+}
+
+/** Render-only copies. Reuse the game's height compression and polygon
+ * triangulator. Neither the real outline nor any gameplay height is edited. */
+export function monumentProfile(spec: BuildingSpec, site?: Monument): BuildingSpec {
+  if (!site || spec.height < 10) return spec;
+  if (site.kind === 'giza') {
+    // Share the surveyed frame across the main outline and the little cap
+    // above the entrance. Leave a low skirt for the sloping plateau.
+    return { ...spec, floors: false, roof: { shape: 'pyramidal', cx: site.x, cy: site.y,
+      ux: 0.00454, uy: -0.99999, halfL: 115.1, halfW: 112.6, rise: spec.height - 5 } };
+  }
+  if (spec.minHeight > 0.5) return spec;
+  if (site.kind === 'obelisk') {
+    // All five pieces in Buenos Aires share one cap and taper axis.
+    const rise = Math.max(0.5, spec.height - 29.5);
+    return { ...spec, floors: false, roof: { shape: 'pyramidal', cx: site.x, cy: site.y,
+      ux: 1, uy: 0, halfL: 3.7, halfW: 3.4, rise } };
+  }
+  if (site.kind !== 'washington') return spec;
+  const roof = roofFrame(spec.whole ?? spec.poly, 'pyramidal', spec.height);
+  if (!roof) return spec;
+  roof.rise = spec.height * 0.105;
+  return { ...spec, roof, floors: false };
+}
+
+/** Taper only the rendered vertices. The original ground contact, sign height,
+ * collision shape, picking and conservative bounds stay unchanged. */
+export function taperShaft(build: BuildingsBuild, i: number, site: Monument) {
+  if (!build.pitched[i] || (site.kind !== 'washington' && site.kind !== 'obelisk')) return;
+  const p = build.geometry.attributes.position;
+  const n = build.geometry.attributes.normal;
+  const shoulder = site.kind === 'washington' ? build.tops[i] * 0.895 : 29.5;
+  const taper = site.kind === 'washington' ? 0.36 : 0.29;
+  for (let k = build.starts[i]; k < build.starts[i+1]; k++) {
+    const h = Math.max(0, build.hag[k]);
+    const scale = 1 - taper * Math.min(1, h / shoulder);
+    const dx = p.getX(k) - site.x, dz = p.getZ(k) + site.y;
+    p.setX(k, site.x + dx * scale);
+    p.setZ(k, -site.y + dz * scale);
+    const nx = n.getX(k), nz = n.getZ(k);
+    const ny = n.getY(k) > 0 ? n.getY(k) * scale : (nx*dx + nz*dz) * taper / shoulder;
+    const length = Math.hypot(nx,ny,nz) || 1;
+    n.setXYZ(k, nx/length, ny/length, nz/length);
   }
 }
 

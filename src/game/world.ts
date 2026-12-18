@@ -11,7 +11,7 @@ import { loadHeightGrid, sampleGrid } from '../geo/terrain';
 import { DATA_ZOOM, fetchTiles, parseTiles, tilesForSquare, type LoadedTile } from '../geo/tiles';
 import { loadRoofSquares } from '../geo/roofSquares';
 import { BuildingDetail } from './buildingDetail';
-import { limestone, monumentAt, monumentDetail, monumentsIn } from './monuments';
+import { limestone, monumentAt, monumentDetail, monumentProfile, monumentsIn, taperShaft } from './monuments';
 import { loadMapRoofs } from '../geo/roofShapesFile';
 import { roofsOn } from './roofShapes';
 import type { TreeGroup } from './treeImpostor';
@@ -521,7 +521,8 @@ export class World {
         addWindows(mesh.material);
       };
     }
-    model.setBuildingSpecs(shapes);
+    const sites = monuments.length ? shapes.map(s => monumentAt(s.whole ?? s.poly, monuments)) : [];
+    model.setBuildingSpecs(sites.length ? shapes.map((s, i) => monumentProfile(s, sites[i])) : shapes);
     const layer = model.buildingLayer;
     const protectedParts = new Set<Polygon>();
     const ground = new Map<typeof monuments[number], number[]>();
@@ -529,10 +530,11 @@ export class World {
       const { specs, build } = layer;
       const pattern = build.geometry.getAttribute('aWinA');
       specs.forEach((s, i) => {
-        const site = monumentAt(s.whole ?? s.poly, monuments);
+        const site = sites[i];
         if (!site) return;
         protectedParts.add(s.poly);
-        if (s.minHeight < 1) {
+        taperShaft(build, i, site);
+        if ((site.kind === 'arch' || site.kind === 'gate') && s.minHeight < 1) {
           const heights = ground.get(site) ?? [];
           heights.push(build.buildingGround[i] - grid.min);
           ground.set(site, heights);
@@ -589,7 +591,8 @@ export class World {
     // the water below its banks, the quay walls, and bridges with sides, parapets and piers
     const onDeck = onBridgeDeck(roads);
     const pierTest = waterTest(decks.map((d) => ({ poly: d.poly, quay: true })));
-    const waterShape = waterMesh(bodies, model.grid, (x, y) => surfaceY(model, x, y), AREA_SIZE_M / 2, (x, y) => onDeck(x, y) || pierTest(x, y));
+    const waterShape = waterMesh(bodies, model.grid, (x, y) => surfaceY(model, x, y), AREA_SIZE_M / 2,
+      (x, y) => onDeck(x, y) || pierTest(x, y), advanced && !trials.includes('plainwater'));
     if (waterShape) signs.add(waterShape);
     const bridgeShape = bridgeMesh(roads, (x, y) => surfaceY(model, x, y), river);
     if (bridgeShape) signs.add(bridgeShape);
@@ -606,7 +609,8 @@ export class World {
         onRoad: (x, y) => roads.onRoad(x, y),
         blocked: (x, y) => solids.inside(x, y) || water.at(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
       });
-      const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y));
+      const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y),
+        advanced && !trials.includes('plainleaves') ? centre.lat : undefined);
       // the trunks are solid: cars bump off them, people walk round
       solids.addPosts(trees.map((t) => ({ x: t.x, y: t.y, r: TRUNK_R })));
       if (treeShape) { signs.add(treeShape); treeGroup = treeShape; }

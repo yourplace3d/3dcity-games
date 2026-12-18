@@ -25,7 +25,7 @@ try {
     const { Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
     const w = await World.load(areaCentre({ lat: 52.434, lon: 13.259 }), 1024);
     const icon = document.createElement('canvas'), ray = new Raycaster();
-    let checked = 0, under = 0;
+    let checked = 0, under = 0, rims = 0, clipped = 0;
     for (const { x, y } of w.lots) {
       const marker = w.mark(icon, x, y);
       const mesh = w.signs.children.at(-1);
@@ -44,9 +44,17 @@ try {
         checked++;
         if (hits[0].point.y > mesh.position.y) under++;
       }
+      for (let k=0; k<8; k++) {
+        const a = k*Math.PI/4;
+        ray.set(new Vector3(x+3.4*Math.cos(a),500,-y+3.4*Math.sin(a)), new Vector3(0,-1,0));
+        const hit = ray.intersectObjects(objects,true)[0];
+        if (!hit) continue;
+        rims++;
+        if (hit.point.y > mesh.position.y) clipped++;
+      }
       marker.remove();
     }
-    const result = { lots: w.lots.length, checked, under, workerJobs: w.detail.workerJobs };
+    const result = { lots: w.lots.length, checked, under, rims, clipped, workerJobs: w.detail.workerJobs };
     w.dispose();
     return result;
   });
@@ -54,6 +62,7 @@ try {
   assert.equal(result.workerJobs > 0, !!process.env.WORKER);
   assert.ok(result.checked > 0);
   assert.equal(result.under, 0);
+  assert.equal(result.clipped, 0);
 } finally {
   await browser?.close();
   await server.close();

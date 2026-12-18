@@ -3,7 +3,7 @@ import { Color, DodecahedronGeometry, Group, InstancedMesh, Mesh, MeshStandardMa
 import { makeProjector } from '../src/geo/projection';
 import { distantTrees, projectCrown } from '../src/game/treeImpostor';
 import { treeMesh } from '../src/game/trees';
-import { monumentAt, monumentDetail, monumentsIn } from '../src/game/monuments';
+import { monumentAt, monumentDetail, monumentProfile, monumentsIn, taperShaft } from '../src/game/monuments';
 import { BuildingDetail } from '../src/game/buildingDetail';
 import { buildBuildings, type BuildingSpec } from '../src/scene/buildingsMesh';
 import type { CityModel } from '../src/scene/cityModel';
@@ -75,6 +75,40 @@ describe('sight exceptions', () => {
       expect(mesh.children).toHaveLength(0);
     });
   }
+  for (const [name, width, height] of [['Great Pyramid of Giza', 226, 54.3],
+    ['Washington Monument',16.8,63.6], ['Obelisk',6.8,33]] as const) {
+    it('keeps the ground footprint and height of ' + name, () => {
+      const [site] = monumentsIn([{name,x:0,y:0}]);
+      const {x,y} = site, r = width/2;
+      const s: BuildingSpec = { height, estimated:false, minHeight:0, floors:true,
+        poly: { outer: [[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]], holes: [] } };
+      expect(monumentAt(s.poly, [site])).toBe(site);
+      expect(monumentAt(house(x+15,y), [site])).toBeUndefined();
+      const visual = monumentProfile(s, site);
+      expect(visual.poly).toBe(s.poly);
+      expect(s.roof).toBeUndefined();
+      expect(s.floors).toBe(true);
+      const b = buildBuildings([visual], () => 0, 0, 1);
+      const pos = b.geometry.attributes.position;
+      taperShaft(b,0,site);
+      expect(pos.array.every(Number.isFinite)).toBe(true);
+      expect(Math.max(...b.hag)).toBeCloseTo(height);
+      const base = [...b.hag].flatMap((h,k) => h < 0 ? [pos.getX(k)] : []);
+      expect(Math.max(...base)-Math.min(...base)).toBeCloseTo(width);
+      const tip = b.hag.indexOf(Math.max(...b.hag));
+      expect(pos.getX(tip)).toBeCloseTo(x);
+      expect(-pos.getZ(tip)).toBeCloseTo(y);
+    });
+  }
+  it('covers the separate north entrance at Giza with the same slope', () => {
+    const [site] = monumentsIn([{name:'Great Pyramid of Giza',x:0,y:0}]);
+    const entry: BuildingSpec = { estimated:false, height:54.3, minHeight:4,
+      poly:{outer:[[3,90],[12,90],[12,112],[3,112]],holes:[]} };
+    expect(monumentAt(entry.poly,[site])).toBe(site);
+    const b = buildBuildings([monumentProfile(entry,site)], () => 0,0,1);
+    expect(Math.max(...b.hag)).toBeLessThan(16);
+    expect(Math.min(...b.hag)).toBe(4);
+  });
   it('keeps ordinary buildings near other labels', () => {
     expect(monumentsIn([{ name: 'Berlin City Hall', x: 0, y: 0 }])).toEqual([]);
   });
@@ -84,7 +118,7 @@ const mapped: MapRoofs = {
   within: (w,s,e,n) => [{ lon: (e+w)/2, lat: (n+s)/2, shape: 'gabled' }],
   square: () => null,
 };
-function fixture(count = 2, at?: Array<[number, number]>) {
+function fixture(count = 2, at?: Array<[number, number]>, equipment = false) {
   const specs: BuildingSpec[] = (at ?? Array.from({ length: count }, (_,i): [number, number] => [i < 1 ? 12 : 300 + 24 * i, 12]))
     .map(([x, y]) => ({ poly: house(x, y), height: 10, minHeight: 0, estimated: false }));
   const build = buildBuildings(specs, () => 4, 0, 1);
@@ -94,7 +128,7 @@ function fixture(count = 2, at?: Array<[number, number]>) {
   const model = { group, grid: { min: 0 }, buildingPaint: (p: Polygon) => paint.get(p) } as unknown as CityModel;
   const detail = new BuildingDetail(model, { mesh, build, specs }, {
     input: { proj: makeProjector({ lat: 52.51, lon: 13.41 }), mapped },
-    monuments: [], tint: () => new Color('white'),
+    monuments: [], equipment, tint: () => new Color('white'),
   });
   const cells = group.children[0] as Group;
   return { detail, group, cells, mesh, build, paint, specs };
@@ -121,6 +155,25 @@ describe('building detail while driving', () => {
     detail.update(12, 12, 500, 1, true, true);
     expect(early.position.y).toBe(14.8);
     expect(late.position.y).toBeGreaterThan(16);
+  });
+  it('uses one fixture mesh and removes it under load without moving the base roofs', () => {
+    const grid: Array<[number, number]> = [];
+    for (let i=0; i<20; i++) grid.push([10 + (i%5)*20,10 + Math.floor(i/5)*20]);
+    const { detail, cells, build, specs } = fixture(0, grid, true);
+    specs.forEach((s,i) => { s.id = String(i); });
+    const tops = build.tops.slice();
+    for (let i=0; i<30; i++) detail.update(55,55,90,1,true,true);
+    const boxes = detail.equipmentCount;
+    expect(boxes).toBeGreaterThan(0);
+    expect(cells.children.filter(c => c instanceof InstancedMesh)).toHaveLength(1);
+    detail.update(55,55,90,0.5,true,true,false,2);
+    expect(detail.equipmentCount).toBe(0);
+    expect(detail.details).toBeGreaterThan(0);
+    detail.update(55,55,90,1,true,true);
+    expect(detail.equipmentCount).toBe(boxes);
+    expect(build.tops).toEqual(tops);
+    detail.dispose();
+    expect(detail.equipmentCount).toBe(0);
   });
   it('shares vertex attributes, preserves all base indices and never builds during loading', () => {
     const { detail, cells, mesh, build, specs } = fixture();

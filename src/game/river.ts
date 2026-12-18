@@ -337,7 +337,7 @@ const WATER = '#5d9dc8';
  * height of the ground as drawn; `covered` says where the coping would show through something that
  * lies over the edge (a pier, the end of a bridge). Put the group into the scene as it is.
  */
-export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'sizeM'>, ground: (x: number, y: number) => number, half: number, covered: (x: number, y: number) => boolean): Group | null {
+export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'sizeM'>, ground: (x: number, y: number) => number, half: number, covered: (x: number, y: number) => boolean, shaded = false): Group | null {
   if (!bodies.length) return null;
   const wet = waterTest(bodies);
   const g = new Group();
@@ -410,7 +410,32 @@ export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'siz
   const nor = new Float32Array(pos.length);
   for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
   wgeo.setAttribute('normal', new BufferAttribute(nor, 3));
-  const water = new Mesh(wgeo, new MeshStandardMaterial({ color: WATER, roughness: 0.42, metalness: 0.05 }));
+  if (shaded) {
+    // Sample the existing cut mask a few grid steps away. Pale green edges,
+    // darker channels and tiny normal variations pick up the moving sunlight.
+    const rgb = new Uint8Array(pos.length);
+    const deep = new Color('#4480a9'), shallow = new Color('#72acb2'), colour = new Color();
+    for (let k = 0; k < vert.length; k++) {
+      if (vert[k] < 0) continue;
+      const i = k % n, j = Math.floor(k/n), at = vert[k]*3;
+      let dry = 0;
+      if (i >= 3 && !drop[k-3]) dry++;
+      if (i < n-3 && !drop[k+3]) dry++;
+      if (j >= 3 && !drop[k-3*n]) dry++;
+      if (j < n-3 && !drop[k+3*n]) dry++;
+      const ripple = Math.sin(i*1.7 + j*0.8) * Math.sin(j*2.7 - i*0.4);
+      colour.copy(deep).lerp(shallow, Math.min(1, 0.15 + dry*0.38 + ripple*0.09));
+      rgb[at] = colour.r*255;
+      rgb[at+1] = colour.g*255;
+      rgb[at+2] = colour.b*255;
+      nor[at] = 0.055*ripple;
+      nor[at+2] = 0.025*ripple;
+    }
+    wgeo.setAttribute('color', new BufferAttribute(rgb, 3, true));
+  }
+  const water = new Mesh(wgeo, new MeshStandardMaterial({
+    color: shaded ? 0xffffff : WATER, vertexColors: shaded, roughness: 0.42, metalness: 0.05,
+  }));
   water.receiveShadow = true;
   // drawn before the ground, which is cut away over it: where the ground is not cut it covers the water
   water.renderOrder = -1;

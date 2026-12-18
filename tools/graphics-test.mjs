@@ -16,6 +16,7 @@ let browser;
 try {
   browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined,
+    ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}),
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const landscape = { width: 1180, height: 820 };
@@ -50,16 +51,24 @@ try {
     return result;
   }
   await ready();
-  for (let i = 0; i < 5; i++) {
+  const count = await page.locator('#place option').count();
+  assert.ok(count >= 8);
+  for (let i = 0; i < count; i++) {
     if (i) {
       await page.selectOption('#place', { index: i });
       await ready();
       await page.tap('#optimized');
     }
     const after = await capture('after' + i, 'optimized');
+    if (i === 3 || i === 4) {
+      assert.ok(Number(await page.getAttribute('body','data-worker-jobs')) > 0, 'worker completed a group');
+      assert.ok(Number(await page.getAttribute('body','data-equipment')) > 0, 'rooftop details loaded');
+    }
     await page.tap('#original');
     const before = await capture('before' + i, 'original');
-    assert.ok(after.triangles < before.triangles, 'reduced triangle count in scene ' + i);
+    // Giza deliberately uses the full aerial mesh to fit a 230 metre footprint.
+    if (i !== 5) assert.ok(after.triangles < before.triangles, 'reduced triangle count in scene ' + i);
+    else assert.notEqual(after.triangles, before.triangles);
     if (i === 0) {
       assert.ok(after.calls < before.calls, 'aerial tree draw calls');
       await page.tap('#zoom');

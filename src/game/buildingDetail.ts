@@ -33,6 +33,37 @@ export class BuildingDetail {
   private cells: Cell[] = [];
   private jobs: Job[] = [];
   private active = new Set<Job>();
+  private markers = new Map<Mesh, { base: number; radius: number }>();
+
+  /** Track visual clearance only. Solids and lot heights never change. */
+  trackMarker(mesh: Mesh, radius: number) {
+    const base = mesh.position.y;
+    this.markers.set(mesh, { base, radius });
+    this.lift(mesh, base, radius);
+  }
+
+  forgetMarker(mesh: Mesh) {
+    this.markers.delete(mesh);
+  }
+
+  private lift(mesh: Mesh, base: number, radius: number) {
+    const x = mesh.position.x, y = -mesh.position.z;
+    let height = base;
+    for (const job of this.active) {
+      // Candidate outlines span at most 75 m and are centred in this patch.
+      if (Math.max(Math.abs(x-job.x), Math.abs(y-job.y)) > PATCH / 2 + 37.5 + radius) continue;
+      const { b, specs } = job.detail!;
+      const box = b.bounds;
+      for (let i = 0; i < b.count; i++) {
+        const k = 4*i;
+        if (x + radius < box[k] || y + radius < box[k+1] ||
+            x - radius > box[k+2] || y - radius > box[k+3]) continue;
+        const rise = specs[i].floors ? specs[i].roof?.rise ?? 0 : 0;
+        height = Math.max(height, b.buildingGround[i] - this.model.grid.min + b.tops[i] + rise + 0.8);
+      }
+    }
+    mesh.position.y = height;
+  }
   private ranges: Uint32Array;
   private replaced: Uint8Array;
   private outlines = new Map<number, Polygon[]>();
@@ -273,10 +304,16 @@ export class BuildingDetail {
   }
 
   private flush() {
-    for (const cell of this.cells) if (cell.dirty) this.refresh(cell);
+    let changed = false;
+    for (const cell of this.cells) if (cell.dirty) {
+      this.refresh(cell);
+      changed = true;
+    }
+    if (changed) for (const [mesh, entry] of this.markers) this.lift(mesh, entry.base, entry.radius);
   }
 
   dispose() {
+    this.markers.clear();
     for (const job of this.active) this.release(job);
     this.model.group.remove(this.group);
     this.layer.mesh.visible = true;

@@ -101,6 +101,27 @@ function fixture(count = 2, at?: Array<[number, number]>) {
 }
 
 describe('building detail while driving', () => {
+  it('clears the whole icon when a raised roof appears and restores its base when removed', () => {
+    const { detail, specs, build } = fixture();
+    specs[0].floors = true;
+    const early = new Mesh(), late = new Mesh(), far = new Mesh();
+    // The early icon centre lies outside the wall, its rim overlaps the house.
+    early.position.set(21, 14.8, -12);
+    late.position.set(12, 14.8, -12);
+    far.position.set(50, 1, -12);
+    detail.trackMarker(early, 3.4);
+    detail.trackMarker(far, 3.4);
+    detail.update(12, 12, 90, 1, true, true);
+    detail.trackMarker(late, 3.4);
+    expect(early.position.y).toBeGreaterThan(16);
+    expect(early.position.y).toBe(late.position.y);
+    expect(far.position.y).toBe(1);
+    expect(build.tops[0]).toBe(10);
+    detail.forgetMarker(late);
+    detail.update(12, 12, 500, 1, true, true);
+    expect(early.position.y).toBe(14.8);
+    expect(late.position.y).toBeGreaterThan(16);
+  });
   it('shares vertex attributes, preserves all base indices and never builds during loading', () => {
     const { detail, cells, mesh, build, specs } = fixture();
     detail.update(0, 0, 90, 1, true, true, true);

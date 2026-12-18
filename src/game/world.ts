@@ -418,9 +418,11 @@ export class World {
     m.position.set(x, this.groundY(x, y) + riseUnder((gx, gy) => this.groundY(gx, gy), x, y, SIGN_R) + this.solids.tallestNear(x, y, 5) + 0.8, -y);
     const entry = { x, y, icon };
     this.signs.add(m);
+    this.detail?.trackMarker(m, SIGN_R);
     if (onMaps) this.marks.push(entry);
     return {
       remove: () => {
+        this.detail?.forgetMarker(m);
         this.signs.remove(m);
         m.geometry.dispose();
         const i = this.marks.indexOf(entry);
@@ -674,7 +676,11 @@ export class World {
       foodKept.add(f);
     }
     // the map puts such a place on its building: the symbol lies on the roof, where it can be seen
-    for (const sv of world.services) signs.add(serviceSign(sv, (x, y) => surfaceY(model, x, y) + solids.tallestNear(x, y, 5) + 0.2, (x, y) => surfaceY(model, x, y)));
+    for (const sv of world.services) {
+      const sign = serviceSign(sv, (x, y) => surfaceY(model, x, y) + solids.tallestNear(x, y, 5) + 0.2, (x, y) => surfaceY(model, x, y));
+      signs.add(sign);
+      world.detail?.trackMarker(sign, SIGN_R);
+    }
     if (!world.sights.length) world.sights.push(...townSights(tiles, world.proj, AREA_SIZE_M / 2 - 8));
     await breathe();
     const sightPts = world.sights.map((s): [number, number] => [s.x, s.y]);

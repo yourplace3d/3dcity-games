@@ -1,15 +1,15 @@
 # City graphics trial
 
-16 December 2026 · Local preview · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
+18 December 2026 · [PR 119 preview](https://github.com/yourplace3d/3dcity-games/pull/119) · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
 
 A player should recognise a place during the descent and be able to follow a delivery route immediately.
-The comparison covers trees, buildings and two sights. The original roads, map footprints, collision
+The comparison covers eight locations, including five monuments. The original roads, map footprints, collision
 shapes, doors used for deliveries, home ownership and vehicle physics remain authoritative.
 
 ## Try it on a tablet
 
-Open `trees.html` in a preview build. Change **Original** to **Optimized** without moving the camera.
-**Zoom in** brings back full-size trees. The two monuments and house examples use a tilted close view
+Open [the comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html). Change **Original** to **Optimized** without moving the camera.
+**Zoom in** brings back full-size trees. The monument and house examples use a tilted close view
 so their profiles can be compared. Normal driving still looks down. **Drive here** starts the selected
 version at that place with the game's FPS display. Online map access is needed. The comparison page
 is omitted from the production build.
@@ -17,6 +17,10 @@ is omitted from the production build.
 - Compare the first descent in Tiergarten. Watch for flicker during the switch.
 - In Paris and Berlin, check the wings and piers. Approach the central passage in the game and
   check that the car, the arrow and the ring are visible.
+- In Zehlendorf the garage sign is a sample placed on a real lot before the roofs arrive. Check its
+  whole rim, then zoom out and back in. Look for skylights and chimneys. In Tokyo check the paired vents.
+- In Giza compare the four faces and the entrance. Check the cap and taper of the Washington Monument
+  and the Buenos Aires Obelisk. Tall landmarks use the same height compression as the rest of the city.
 - In Zehlendorf and Setagaya, repeat the same route through several square changes. Check for sudden
   roof changes and steering pauses. Try one parcel, one Christmas delivery and a return to a painted home.
 - On a physical iPad in Safari and a modest Android phone, record device, OS, cold and warm time to
@@ -25,8 +29,35 @@ is omitted from the production build.
 
 For independent comparisons, use `?fps&try=classic` for the base visual path, `noimpostors` for full
 trees, `noroofs` for flat roofs, `nobatches` for the single building mesh with no roof jobs, and
-`nomonuments` to remove both site-specific overrides. Multiple trials use a comma. The original
+`nomonuments` to remove the five site-specific overrides. Use `noworker` to compare the same roof
+builder on the main thread, `noequipment` to skip rooftop objects and `fixedscenery` to isolate the new
+timing loop while keeping adaptive resolution. `plainwater` and `plainleaves` isolate the water and
+canopy colours. Multiple trials use a comma. The original
 mode shares this build's loader, so it is an in-build control for rendering choices.
+
+## Marker regression and performance
+
+Claude's latest update on this branch (`4050a5e`) preserves floors by putting an estimated slope above
+them. The old sign height still used the flat top. In the [Zehlendorf check](../tools/roof-marker-check.mjs)
+645 of 850 centres over detailed roofs were covered, across 1,296 lots. After the first fix that was
+zero of 850. With regional details on, 893 centres hit geometry and zero were covered in either mode.
+Eight rays per rim found 6,064 points over detailed geometry. All were clear in both modes.
+A separate unit test covers a marker whose centre is outside the wall. Markers added before or after
+a roof job are raised on a visual change and return to their base height when detail is removed.
+
+In Chromium with real cached map data, the [stress test](../tools/graphics-bench.mjs) simulated 30
+descents per location and timed 14 near-view updates per descent. Each number below is the time
+on the main thread for an update that **added** a group. Worker computation continues between frames.
+
+| Place | Synchronous median / p95 | Worker median / p95 | Groups added, sync / worker |
+| --- | ---: | ---: | ---: |
+| Zehlendorf | 1.6 / 3.5 ms | 0.6 / 1.0 ms | 205 / 192 |
+| Setagaya | 1.6 / 10.4 ms | 0.5 / 1.3 ms | 169 / 166 |
+
+Across **all** 840 near-view updates, three synchronous updates and one worker-mode update exceeded
+16.7 ms. The two paths finished different numbers of groups in the fixed time. These samples cover
+selection and construction on the game thread only. They exclude GPU rendering and cannot predict
+device FPS. Worker startup, allocation and slow frames remain worth checking on phones.
 
 ## Measured scene cost
 
@@ -35,16 +66,19 @@ WebGL on the Cloud computer. The tablet viewport was 1180 × 820 with an 844 × 
 used the same view, map data, lighting, shadows and snow setting. The comparison contains terrain,
 streets, buildings, trees and markers. Moving traffic, gameplay and the HUD are outside these counts.
 
-| View | Original triangles | Trial triangles | Reduction | Original calls | Trial calls |
+| View | Original triangles | Trial triangles | Change | Original calls | Trial calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Berlin Tiergarten, 1,100 m | 915,038 | 760,914 | 16.8% | 280 | 219 |
-| Berlin Tiergarten, 90 m | 755,912 | 714,491 | 5.5% | 64 | 69 |
-| Paris Arc de Triomphe | 961,542 | 830,520 | 13.6% | 36 | 64 |
-| Berlin Brandenburg Gate | 938,092 | 890,618 | 5.1% | 173 | 190 |
-| Berlin Zehlendorf | 657,364 | 582,558 | 11.4% | 38 | 60 |
-| Tokyo Setagaya | 955,469 | 714,159 | 25.3% | 44 | 64 |
+| Berlin Tiergarten, 1,100 m | 915,038 | 760,914 | 16.8% fewer | 280 | 219 |
+| Berlin Tiergarten, 90 m | 755,912 | 714,491 | 5.5% fewer | 64 | 69 |
+| Paris Arc de Triomphe | 961,542 | 830,712 | 13.6% fewer | 36 | 65 |
+| Berlin Brandenburg Gate | 938,092 | 890,618 | 5.1% fewer | 173 | 190 |
+| Berlin Zehlendorf | 657,308 | 579,588 | 11.8% fewer | 43 | 63 |
+| Tokyo Setagaya | 955,469 | 734,078 | 23.2% fewer | 44 | 74 |
+| Great Pyramid of Giza | 511,900 | 512,004 | +104 triangles | 45 | 45 |
+| Washington Monument | 1,114,136 | 1,102,417 | 1.1% fewer | 110 | 125 |
+| Buenos Aires Obelisk | 1,057,378 | 1,021,563 | 3.4% fewer | 68 | 92 |
 
-Close views traded more draw calls for fewer triangles. A device limited by CPU submission or pixels
+Most close views traded more draw calls for fewer triangles. Giza uses the full overview mesh. A device limited by CPU submission or pixels
 may see little gain or a slowdown. The counters cannot predict a phone's FPS. The isolated forest test
 at 800 × 600 had 9,031 trees. At 1,100 m it went from 446,228 to 36,126 triangles and 257 to 193 calls.
 At 90 m both rendered 31,460 triangles and 17 calls. The close and tilted image pairs matched pixel
@@ -59,34 +93,29 @@ It excludes first visit downloads, GPU rendering, driver input, the descent and 
 
 | Square | Base ms | Trial ms | Change ms | Extra cell indices KiB | Active slopes KiB | Reduced detail KiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tiergarten | 1,018 | 960 | −58 | 296 | 114 | 114 |
-| Zehlendorf | 573 | 586 | +13 | 563 | 414 | 266 |
-| Setagaya | 892 | 943 | +51 | 1,637 | 528 | 321 |
-| Arc de Triomphe | 898 | 849 | −49 | 1,148 | 65 | 65 |
-| Brandenburg Gate | 861 | 851 | −10 | 495 | 14 | 14 |
+| Tiergarten | 1,088 | 1,063 | −25 | 296 | 114 | 114 |
+| Zehlendorf | 660 | 601 | −59 | 563 | 414 | 266 |
+| Setagaya | 971 | 995 | +24 | 1,637 | 528 | 321 |
+| Arc de Triomphe | 1,103 | 1,033 | −70 | 1,148 | 65 | 65 |
+| Brandenburg Gate | 1,000 | 1,021 | +21 | 495 | 14 | 14 |
 
-The samples overlap. For example, Tokyo ranged from 860–943 ms in base mode and 896–1,030 ms in
-the trial. An earlier Paris run cost 180 ms more in the trial. A negative change in this table
-is insufficient evidence that loading got faster. The buffer columns count typed geometry attributes
+The samples overlap. For example, Tokyo ranged from 929–1,073 ms in base mode and 904–1,078 ms in
+the trial. A negative change in this table is insufficient evidence that loading got faster. The
+timing routes keep the original benchmark coordinates. The two residential comparison cameras
+have moved slightly to show more rooftop detail. The buffer columns count typed geometry attributes
 and indices once. They omit the rest of the city, JavaScript objects, temporary work, driver copies and
-peak memory during a square change. Reduced detail is the same view at half the normal rendering ratio.
+peak memory during a square change. Reduced detail uses half the normal rendering ratio. The last warm
+run per site settled optional detail 202–266 ms after loading, using timer yields in a development build.
+Driving can start before these details arrive. Active slope bytes returned to zero after disposal.
 
-In one warm run the slowest optional roof update took 39.7 ms. To check for repeated stalls, two
-stress runs each simulated 30 descents per place, with 14 near-view updates per descent. In the first
-run, 3 of 840 updates took over 16.7 ms. The 95th percentile of steps that added a roof group was
-3.3 ms in Zehlendorf and 7.1 ms in Tokyo. The second run had zero updates over 16.7 ms, with 95th
-percentiles of 2.3 and 5.8 ms. Active roof buffer accounting returned to zero on disposal. These are
-CPU timings for graphics selection and construction alone. Occasional hitches remain a release risk.
-
-The production JavaScript chunk carrying the renderer grew from 360.83 to 373.96 kB gzip versus
-`8b7d399`, a 13.13 kB increase. At 10 Mbit/s that is about 11 ms of ideal transfer time before latency,
-parsing and execution. Both production builds triggered Vite's large chunk warning. The shape index
-adds 809 uncompressed bytes. An optional regional file is requested only near its degree square.
-There is no new runtime dependency, paid data service, installation step or WebGPU requirement.
+The main production renderer chunk grew from 374.12 kB gzip at `4050a5e` to 378.34 kB.
+The lazy worker adds 12.43 kB gzip when needed. Both builds trigger Vite's large chunk warning.
+The shape index adds 809 uncompressed bytes. An optional regional file is requested only near its
+degree square. No new runtime dependency, paid data service, installation step or WebGPU requirement.
 
 ## Square boundaries
 
-The [overlap check](../tools/square-change-test.mjs) compared Berlin Zehlendorf and the Arc de
+The earlier 16 December [overlap check](../tools/square-change-test.mjs) compared Berlin Zehlendorf and the Arc de
 Triomphe with their eastern and northern neighbours on both the trial and the main build. Same-square
 repeats were identical. The neighbouring squares had the same discrepancies in both versions.
 For example, the northern Paris pair had four window differences and two height differences among
@@ -111,14 +140,34 @@ transition of the progressive slopes during a drive.
    roof budget. The existing pixel ratio controller remains in charge of resolution.
 5. [Roof decisions](../src/game/roofShapes.ts) favour recorded shapes and then local statistics,
    satellite-derived colour estimates and [19 regional rules](../src/game/roofRegions.ts).
-   The regional choices are estimates. Houses keep their height and footprint. Building pieces share
-   their whole outline and a deterministic shape. Gabled, hipped and pyramid roofs use real slopes.
+   The regional choices are estimates. Floor counts place the slopes above the walls. Measured tops
+   keep the ridge at the recorded height. Cut pieces share their whole outline and a deterministic shape.
    The spare component in the existing ridge attribute keeps windows below the eaves.
-6. [Monuments](../src/game/monuments.ts) use the existing sight labels plus oriented local bounds.
-   The test matched 15 mapped parts in Paris and 19 in Berlin, all with the window pattern disabled.
-   A merged decorative mesh per monument adds simplified local detail. Geometry follows hand-fitted
-   measurements and may need checking after a map update. Other landmark labels do not imply a
-   bespoke 3D model. Keep the exception list small and test nearby ordinary buildings with each addition.
+6. The [queue](../src/game/roofQueue.ts) sends one local job at a time. Map lookups stay beside the
+   decoded map. Only selected samples, nearby outlines and the required heights cross to the worker.
+   It groups pieces, tests shared walls, chooses shapes, triangulates and transfers typed buffers back.
+   The game thread accepts a result only for the current candidate. It owns GPU resources and picking.
+   If a worker cannot start, errors or stalls for three seconds, the same builder runs one group at a
+   time on the main thread. Leaving the square terminates the worker.
+7. [Regional details](../src/game/roofEquipment.ts) are deterministic visual guesses. Central Europe
+   gets chimneys, panels and skylights, Paris gets chimney pots, Tokyo gets vents, and parts of Brazil,
+   the eastern Mediterranean and New York get water tanks. These small boxes share one instanced draw
+   with at most 360 instances and 26.7 KiB reserved for transforms and colours. They are skipped near
+   sights, on raised pieces and where the corners fall outside the roof. They have no collision surfaces.
+8. The [scenery controller](../src/game/visualQuality.ts) reduces one level when at least half the frames
+   in a three-second window take over 25 ms. It restricts rooftop extras to nearby groups and permits
+   earlier overhead tree cards. The second step hides the extras, sets the smaller roof budget and
+   changes the sun shadow target from 2,048 to 1,024 pixels per side. Four consecutive windows with
+   at least 85% of frames faster than 53 FPS restore one level. A tab pause or map change resets sampling.
+   [The WebGL check](../tools/scenery-test.mjs) exercises both shadow transitions with synthetic intervals.
+   The independent resolution controller can still keep the smaller roof budget.
+9. [Monuments](../src/game/monuments.ts) use existing sight labels plus local bounds. The Arc and Gate
+   retain the merged stonework meshes. Giza uses a common pyramid profile for the main outline and the
+   raised entrance. The two obelisks taper the visible vertices and keep the original base. The five-site check found 42 mapped parts with no residential windows.
+   The profiles are approximate and the offsets need rechecking if the provider changes the outlines.
+10. The existing water mesh carries three extra colour bytes per vertex. A few samples of the bank mask
+    and small normal variations give the edges and channels different colours under the moving sun.
+    The canopy palette varies with latitude. Both changes reuse existing geometry and draw calls.
 
 ## Data and provenance
 
@@ -164,6 +213,11 @@ node tools/graphics-test.mjs
 SNOW=1 node tools/graphics-test.mjs
 node tools/graphics-bench.mjs
 node tools/graphics-bench.mjs --stress
+node tools/graphics-bench.mjs --stress --sync
+node tools/graphics-bench.mjs --sights
+node tools/roof-marker-check.mjs
+WORKER=1 node tools/roof-marker-check.mjs
+node tools/scenery-test.mjs
 node tools/square-change-test.mjs Berlin=52.434,13.259 Paris=48.8738,2.295
 ONLY=0,1,2,3,4,5,6,7,8 node tools/first-minute-test.mjs
 npm run preview -- --outDir dist/graphics-test --host 127.0.0.1 --port 4177 --strictPort

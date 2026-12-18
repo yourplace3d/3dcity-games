@@ -433,9 +433,11 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 - **The place is announced** across the screen as the game starts there; for a link with nothing but
   coordinates the game asks the place search which town it is (the point rounded to about 100 m).
 - **City detail trial.** From high above the city, small trees switch to lit cards. At street height the
-  renderer skips groups of buildings outside the view and adds roof slopes to nearby houses. The Arc de
-  Triomphe and Brandenburg Gate have their own stonework and no automatic housing windows. Try both
-  views in `trees.html` in a preview build. [Measurements and controls](docs/graphics.md).
+  renderer skips groups of buildings outside the view. A worker prepares nearby roofs and small regional
+  details, with a fallback in the game thread. Signs clear the visible roofs. Slower devices can draw less
+  scenery and smaller shadows automatically. Compare eight places including five monuments in
+  [the PR preview](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html).
+  [Measurements and controls](docs/graphics.md).
 - **Roofs in the colours of the place.** Where OpenStreetMap records a building's colour or material it gets
   that colour, toned down. A building with nothing recorded takes the colour of one of its nearest recorded
   neighbours (at least 6 within 400 m; common colours spread, odd ones barely; recorded greens and blues are

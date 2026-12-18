@@ -30,6 +30,7 @@ import type { AreaFeature } from '../geo/osm';
 import { sightsIn, type Sight } from '../landmarks';
 import { LOW_PLACE, localColours, tiledRoofs } from './localColours';
 import { localHeights } from './localHeights';
+import { isFloorCount } from '../geo/heights';
 import { calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
 import { findLots, type Lot } from './homes';
@@ -466,11 +467,13 @@ export class World {
     const tallShare = data.tallShare;
     const lowPlace = (tile: string) => (tallShare.get(tile) ?? 1) < LOW_PLACE;
     const squareProj = makeProjector(centre);
+    // a floor count, or a guess (the tiles' 5 m, or what `localHeights` makes of it), has its roof on top
+    const floors = data.buildings.map((b) => !b.heightKnown || isFloorCount(b.height));
     const heightCounts = localHeights(data.buildings, data.heights, squareProj, (tile, e, n) => {
       const ll = squareProj.toLngLat(e, n);
       return lowPlace(tile) && tiledRoofs(ll.lat, ll.lon);
     });
-    const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
+    const buildings = data.buildings.map((b, i) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole, floors: floors[i] }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
     calmGround(grid, buildings, data.features.sea);
     // small water becomes basins with a rim, taken out of what is painted on the ground

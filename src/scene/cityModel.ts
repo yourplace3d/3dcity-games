@@ -194,7 +194,7 @@ export class CityModel implements ModelSurface {
     this.roofBumps = removeRoofBumps(this.grid, given);
     // and where OpenStreetMap had no height, the roof the data measured gives one
     const measured = this.roofBumps.heights;
-    const specs = measured.size ? given.map((s, i) => (measured.has(i) ? { ...s, height: Math.max(measured.get(i)!, s.minHeight + 0.5) } : s)) : given;
+    const specs = measured.size ? given.map((s, i) => (measured.has(i) ? { ...s, height: Math.max(measured.get(i)!, s.minHeight + 0.5), floors: undefined } : s)) : given;
     if (this.roofBumps.lowered) {
       this.uniforms.uInterval.value = contourInterval(this.grid.max - this.grid.min);
       this.setExaggeration(this.exaggeration);

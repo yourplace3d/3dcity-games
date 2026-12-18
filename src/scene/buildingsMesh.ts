@@ -33,6 +33,12 @@ export interface BuildingSpec {
    * the rest of it.
    */
   roof?: RoofFrame;
+  /**
+   * The height counts the floors under the roof (a floor count from the map, or a guess): a pitched roof then
+   * goes on top of them, as the floors are. Unset where the height was measured (the map's height, the
+   * elevation data's roofs): the roof stays under it.
+   */
+  floors?: boolean;
 }
 
 export interface BuildingsBuild {
@@ -231,12 +237,13 @@ export function buildBuildings(specs: BuildingSpec[], groundElevation: (poly: Po
     bounds.set(ringBounds(s.poly.outer), bi * 4);
     const top = tops[bi];
     const bottom = s.minHeight > 0.5 ? s.minHeight : -1.5; // sink slightly so no seam shows on flat ground
-    maxHeight = Math.max(maxHeight, top);
+    maxHeight = Math.max(maxHeight, top + (s.floors && s.roof ? s.roof.rise : 0));
     if (s.estimated) estimatedCount++;
     const { rings, tris: t, roof } = plans[bi];
     // with a pitched roof the walls end at the eaves and rise along the gables: the ridge at the top, so the
     // house is as tall as the map says (a piece raised over a passage keeps at least half a metre of wall)
-    const eaves = roof && s.roof ? eavesOf(top, s.minHeight > 0.5 ? s.minHeight : 0, s.roof.rise) : 1e4;
+    // where the height counts floors, the walls keep it and the roof sits on them
+    const eaves = roof && s.roof ? (s.floors ? top : eavesOf(top, s.minHeight > 0.5 ? s.minHeight : 0, s.roof.rise)) : 1e4;
     if (roof) pitched[bi] = 1;
     const first = v;
 

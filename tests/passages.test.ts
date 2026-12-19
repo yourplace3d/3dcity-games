@@ -41,6 +41,19 @@ describe('ways through buildings', () => {
     expect(clear(solids, [5, -15], [5, 15], 1)).toBe(false);
   });
 
+  it('clears both lanes when the mapped passage starts just inside the wall at Laufer Schlagturm', () => {
+    // Nuremberg. The street is split at the two portals, very slightly skewed to the facade.
+    const building = box(0, -8, 11, 8);
+    const passage = line('tertiary', [[0.08, 0], [10.94, 0.6]], { widthM: 8, passage: true });
+    const roads = [line('tertiary', [[-10, -0.5], [0.08, 0]]), passage, line('tertiary', [[10.94, 0.6], [21, 1]])];
+    const { shapes } = carvePassages([building], keepPassages(roads, [building]));
+    const solids = new Solids(shapes);
+    for (const lane of [-2, 0, 2]) expect(clear(solids, [-4, lane - 0.2], [15, lane + 0.8], 1.1)).toBe(true);
+    expect(solids.inside(4, 6)).toBe(true);
+    expect(solids.inside(4, -6)).toBe(true);
+    expect(new Roofs(shapes.filter(s => s.minHeight > 0)).over(4, 0)).toBe(true);
+  });
+
   it('cuts a footpath wide enough to walk, and to squeeze a small car through', () => {
     const { shapes } = carvePassages([box(-10, -6, 10, 6)], [line('path', [[0, -20], [0, 20]])]);
     const solids = new Solids(shapes);

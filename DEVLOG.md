@@ -58,6 +58,16 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · The gate in Nuremberg
+
+The owner reported “Tunnel blocked in nuremberg”. The street layout matches Innere Laufer Gasse at the
+Laufer Schlagturm. With traffic removed, the game still found a wall across the west entrance. The mapped
+passage starts just inside the building. For a tagged passage, extend the opening up to 1.5 m past the
+road endpoints within that same building. Keep the original cut as a fallback if polygon clipping fails.
+
+A two-lane test failed before the change. On the Nuremberg map in Chromium, a sedan and van each drove
+through in both directions at full health with traffic removed. No physical iPad check yet. Trial only.
+
 ## 19 December 2026 · Trial #122 · Nuremberg street and taxi playtest
 
 The iPad playtest exposed two interruptions. On narrow streets a property card covered the car, and after

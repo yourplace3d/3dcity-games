@@ -4,6 +4,198 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A gentler first star and a quiet Discord line (live since 19 December 2026, 15:37 UTC, with #118)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E ("3DA: what brings players back"), on the owner's playtest of #118 and their
+answer: "With only one alert light the cops are catching up too fast and are too persistent. That should be level
+2 behavior. Level 1 must be almost as nothing happened: they will follow you when they see you or try to stop you
+when you drive towards them, that's it", and "Fix discord as well". Built on #118 as `ef5cb8a`; it went live with
+#118 (the entry below). The owner has not played it yet.
+
+**The police** (`src/game/pursuit.ts`, `src/game/game.ts`)
+
+- `oneStar(heat)`: heat above 0 and at most 1. Then in `drive()` a patrol car that sees you (`LIGHT_SEE_M` 75 m,
+  the same distance as `law`'s sight check) follows at most `LIGHT_TOP` 14 m/s (about 50 km/h), keeping
+  `FOLLOW_M` behind, and gives way like traffic (`pilot`'s `avoid`). Driven at (you faster than 3 m/s, nearer than
+  `LIGHT_STOP_M` 60 m, heading within about 45° of it) it slows to `min(8, distance × 0.25)` and stands in your way,
+  not giving way. Out of sight it takes its round's turns again (`hunt` is false), at the street's own speed.
+- `cooled(heat, dt, seen)`: above one star as before (13 s a star, only out of sight); the last star goes in
+  `LIGHT_COOL_SECONDS` 5 out of sight, `LIGHT_SEEN_COOL_SECONDS` 20 in sight. Exact over a step that crosses from
+  two stars into one; the dashboard's clock is `coolSeconds(heat)`.
+- `sentFor(heat)`: patrol cars sent in, `ceil(heat) − 1`; so none for one star, and every level one fewer than
+  before (four stars: three).
+- A chase that never went above one star ends with "The police let it go" (`letGo`), no escape bonus, no `lost`
+  event (so no "lost them" trophy).
+- Unchanged: stopping by a patrol car for 1.3 s is caught and fined at any level (a quarter of the cash, $50 at
+  least); the wrong way alone (`soft`) only follows and warns; driving into a patrol car that stands in your way
+  is ramming it (`rammedPolice`), so it is two stars.
+- Why these numbers: estimates, chosen so that any car outruns a follower and a star seen by nobody is gone before
+  the next junction. Not measured against a player. The one to turn first if it is still too much: `LIGHT_TOP`;
+  if too little, `LIGHT_COOL_SECONDS`.
+- "Start chase" (`?try=chase`, `src/pursuitTrial.ts`) still sets heat 1, so it now starts the light follow.
+
+**The Discord line** (`src/discord.ts`, `src/storyUi.ts`, `src/styles.css`)
+
+- One line, "Story help, bugs, ideas: 3DA on Discord" (the existing `discordLineBefore` and `discordName`), no
+  heading, no button, no "Not now"; only the link takes a tap. `discordCard` and `discordJoin` are gone from the
+  three languages.
+- After chapter 3, the first flat (`CARD_AFTER` 3, was 2), 60 s of play into a visit (was 12), for 9 s (was 20).
+  Still once per browser (`3da-discord`). Its clicks count under detail `3`, so they read apart from the old
+  card's `2`.
+
+**Tested:** `tests/police.test.ts` (one star: none sent, cooling, giving up in sight, following and falling behind,
+two stars racing, standing in the way and catching a player who stops; the dashboard test now at three stars),
+all unit tests, the type check, and all nine set-ups of `tools/first-minute-test.mjs` with the part after them.
+Not checked: how it feels on a real iPad; a chase in a real town by a person.
+
+**Also by this session on 19 December:** `docs/roadmap.md`, Codex's management roadmap reviewed and revised with
+the owner (the opening, then taxis, then the smallest management trial from #76's rules). Codex's #121 has since
+moved it on, on its branch (a taxi driver as the first hire; it says the owner chose taxis).
+
+## Live since 19 December 2026, 15:37 UTC: the first five minutes (#118) and the arrow out of covered lanes
+
+By the session "3DA: debugging and optimising" (session_01SDAhzH2XYMS8Lkoi4EZVeC). **Live: `main` at
+`18e88f4`**, "Deploy the game" run 145 (run id 50504773648). The entries further down that say `main` at
+`8ddef09` is live, or that #118 is a draft waiting for a second look, were written before this.
+
+**How it came about.** Asked whether to put the covered-lanes fix live (the entry below), the owner had just
+been passed the note of the session "3DA: what brings players back" that #118 now had a gentler one-star police
+and a quieter Discord line (`ef5cb8a`, after the owner's playtest: "Is good but the cops are too aggressive and
+the discord hint is too prominent and maybe too early as well"), and answered: **"Yes you can do that now
+together with the police and discord fixes"**. Those two changes sit on #118 and need its `src/game/pursuit.ts`,
+so they could not go without it: the owner was told that this puts the whole first-five-minutes trial live, and
+it went in as a whole. The other session was asked first; it knew of no other word from the owner and of no
+reason against `ef5cb8a`, and kept off `main` meanwhile. That session had asked the owner to play the gentler
+police on the preview and had no answer yet: live is the owner's second look.
+
+**What was done**
+
+- On the branch `claude/brave-cori-175uvw`: `main` merged in (`3626667`, the roadmap, notes only), then
+  `codex/first-five-minutes` at `ef5cb8a` merged with a merge commit (`18e88f4`), so GitHub shows #118 as
+  merged. One clash, in `DEVLOG.md`: `main`'s roadmap entry and #118's entry on the first star at the same
+  place; both kept, the roadmap first. `main` fast-forwarded to `18e88f4`.
+- The deploy failed twice at "Find the game's folder on the server" (the FTP server did not answer within 20 s;
+  nothing uploaded, as on 14 December) and went through on the third attempt, about ten minutes after the first.
+
+**Tested, the two together, before the merge**
+
+- `npx tsc --noEmit` clean; `npx vitest run` 87 files, 1,019 tests pass; `npm run build`. The files merged are
+  those tested but for `main`'s notes.
+- `tools/first-minute-test.mjs`: all nine set-ups pass, the first delivery after 18 to 24 s of play in each. The
+  part after them (a tour skipped at the first step) failed once in the long run and passed twice run alone
+  (`ONLY=-1`); it failed the same way on `main` before the merge: the tool waits 2 s for the skip to be counted.
+  `tools/police-test.mjs` passes.
+- `tools/spawn-test.mjs`: the first delivery made in Nuremberg, Berlin and New York (24, 24 and 72 s). In Lisbon
+  the game's own driver sometimes loses the first parcel to its clock and the retry begins: 3 of 9 runs with
+  both changes, 2 of 8 on #118 alone, 1 of 8 on `main` before (too few runs to tell these apart; the old trouble
+  with Lisbon's narrow lanes, not looked into).
+
+**Checked on mindmacher.com/3da after the deploy** (requests to the counters answered here, not sent)
+
+- It serves `index-TQ_ipLha.js`, the name a build of `main` makes here.
+- A fresh visit, the game's own driver: the first delivery made in Berlin (24 s) and New York (30 s) with #118's
+  steps ("Deliver", "Delivered", "Next job"), no error on the page.
+- The door on West 43rd Street near Times Square, from 300 places within 300 m: no way through the covered lane
+  (127 with the roofs left out of the count).
+
+**For whoever comes next**
+
+- The owner has not said how the gentler police and the quieter Discord line feel: ask, and turn the numbers in
+  `src/game/pursuit.ts` and `src/discord.ts` if need be (`DEVLOG.md`, "A gentler first star").
+- The reminder of 23 December in the session on the waiting list reads the counts of 16 to 22 December and asks
+  "whether #118 went live": it did, on 19 December at 15:37 UTC, so those counts are of the old opening until
+  then.
+- "Hold until 23 Dec" (the owner, 17 December) is about three changes to the way to the first flat (the entry of
+  18 December), not about #118; an earlier note of this session put it too widely ("changes to the first run").
+- `docs/roadmap.md` and the brief name #118's trial as the step before taxi missions: it is live now.
+
+## The arrow keeps out of covered lanes (live since 19 December 2026)
+
+By the session "3DA: debugging and optimising" (session_01SDAhzH2XYMS8Lkoi4EZVeC), on the owner's "Fix the arrow
+leading through covered lanes" (19 December 2026). It is the gap this session had reported after the party's
+door was moved under the open sky on 14 December: the door was now in the open, but the arrow, the route line
+and the little map could still lead there through a lane under a building, where that was the shorter way: near
+Times Square, from West 44th Street through a 61 m lane under a block to the door on West 43rd. Seen from above
+such a lane cannot be seen at all, and a car in it is only an outline drawn over the roof.
+
+**What changed**
+
+- `src/game/roads.ts`: the road network is told where its lines run under a roof (`RoadNet.cover`, called in
+  `World.load` once `world.roofs` is there), and every way by road counts those metres for more than they are:
+  on a lane (the map's `service`) each roofed metre counts as 20 (`ROOF_COUNTS`); on a side street (`minor`)
+  only what a roofed stretch is longer than 15 m (`ROOF_FREE_STREET_M`); on bigger streets nothing. All ways in
+  the game go through `field` and `route` (the arrow, the route line, the little map, where rings and drop-offs
+  are laid, the game's own driver), so all of them follow.
+- What a way says of itself stays true: `metres` are the real metres of the way shown (the roofed metres count
+  for more only in choosing it), so a job's distance, pay and clock, a party's clock (`partyClock`) and the
+  choice of its food place go by the way that is driven; a longer way round has its time. `against` (a way
+  against a one-way street) is now kept per node in the field (`RouteField.against`) rather than told from the
+  count being more than the metres, which a roof would now make true as well.
+- `src/game/passages.ts`: `Roofs.within`, whether any roof is near a box, so that `cover` only samples the
+  stretches of road that can be under one. `src/game/world.ts`: the one call.
+- `tests/roads.test.ts`: 8 new tests (round the block rather than through a roofed lane; the lane taken where no
+  roof is over it, and where the network was told of none; a 5 m gateway driven through and a 10 m one not,
+  against 280 m round; under a roof to a place behind one; round to a place further up the same lane beyond the
+  roof; a side street through a 12 m arch and round a 60 m roof; bigger streets keep their underpass; a way
+  against a one-way street still told apart from one under a roof).
+
+**Why these numbers.** Roofed stretches of road a car may take were counted in five towns (1 m steps, the middle
+square of each): New York (Midtown) 36 stretches and 2,323 m, nearly all of it lanes, many long (through-block
+lanes of 61 m, service ways of 149 to 496 m under towers); Nuremberg 120 and 1,009 m; Edinburgh 111 and 979 m;
+Berlin (Mitte) 53 and 460 m, all lanes; Lisbon 29 and 255 m. On streets the roofed stretches are mostly short
+(archways, town gates, a house built over the street: in Lisbon 12 of 17 are under 10 m), and those belong to
+the town and show from above as a street going on either side; on lanes they are ways into the inside of a
+block. Bigger streets' underpasses (a 68 m one on a secondary road in Nuremberg) are drawn and driven by
+traffic. Hence: lanes always, side streets beyond 15 m, bigger streets never. Twenty times: a 5 m gateway (95 m
+more) is still driven through where the way round is long, a 61 m lane (1,159 m more) hardly ever.
+
+**Measured** (400 ways in each town between places in the open on streets with traffic, 120 to 700 m apart, with
+the rule and without):
+
+- New York: ways under a roofed lane or side street for 5 m or more 29 before, 4 now (those 4 lead to places
+  that have no other way in); 28 ways changed, longer by 159 m in the middle, 9 in 10 by less than 504 m, the
+  most 674 m; metres under a lane's roof in all 2,559 before, 346 now.
+- Berlin: 11 before, 1 now; 9 changed, each longer by 12 m. Edinburgh: 21 and 16; 6 changed, by 100 m in the
+  middle, the most 191 m. Nuremberg: 37 and 31; 6 changed, by 16 m in the middle, the most 78 m. Lisbon: 62 and
+  62, none changed: its roofs are short arches over side streets, driven through as before.
+- Nowhere did a way become impossible, run against a one-way street where it had not, or get shorter.
+- The door on West 43rd Street itself, from 300 places on streets within 300 m of it: 127 ways ran through the
+  61 m lane before, none now. Those 127 are longer by 497 m in the middle, the most 952 m: West 43rd is a
+  one-way street, so the way in the open from West 44th is down the avenue to 42nd Street, a block along it, up
+  the next avenue and back along West 43rd (one way of 299 m became 796 m; the picture shown to the owner). That
+  is the town's one-way grid, and the clock allows for it. A player may still drive through the lane: a few
+  metres inside it the arrow leads on through, the way back out and round then counting for more.
+- Cost: telling the network of its roofs takes 12 to 16 ms when a square of map is loaded (33 to 120 ms before
+  only stretches near a roof were sampled; the result is the same). Working out a field and a way is as fast as
+  before (200 of each on a grid of streets in node, three runs each: best 3.0 to 4.0 s now, 3.3 to 3.6 s
+  before).
+
+**Tested**
+
+- `npx tsc --noEmit` clean; `npx vitest run` 86 files, 994 tests pass; `npm run build`.
+- `tools/spawn-test.mjs` on the build: the first delivery made in Nuremberg, Berlin, New York and Lisbon (27,
+  24, 78 and 24 s). New York's first run is uneven with and without this change: of 9 runs with it 4 took 51 to
+  87 s and the others about 30 s; of 8 runs on a build of `main` 5 took 63 to 150 s. Not looked into (the first
+  run is on hold until 23 December).
+- `tools/first-minute-test.mjs`: all nine set-ups pass, the first delivery after 15 to 22 s of play in each (the
+  Christmas one after 21 s, the tree's way 304 m). The part after them, a tour skipped at the first step, failed
+  once and passed once on this code, and failed on a build of `main` as well: the tool waits 2 s for the skip to
+  be counted (`tours` in the tool) and it was not there in time on this machine. Not from this change; not
+  looked into.
+- Party doors of the 100 homes within 260 m of Times Square: none with trouble, as before.
+
+**What stays, and what to know**
+
+- A place that lies behind a roof is still led to under it (4 of 400 ways in New York), and short archways over
+  streets are driven through (Lisbon, Nuremberg's gates): both meant.
+- The rule is for every way, a newcomer's first one too. Nothing of the first run's layout was touched
+  (`firstDelivery.ts`), but where it lays its ring and drop-off goes by ways, and those now go round roofed
+  lanes. Changes to the first run are on hold until 23 December on the owner's word to another session; the
+  owner was told of this when asked about going live.
+- If the ways round feel too long in Manhattan, `ROOF_COUNTS` is the one number to turn: at 8 a 61 m lane is
+  taken where the way round is more than about 430 m longer.
+- Live since 19 December 2026, 15:37 UTC, with #118 (the entry above).
+
 ## Handoff from the session "3DA: what brings players back" (14 to 19 December 2026): Codex's work reviewed, #119 live
 
 Written on the owner's "write a handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, the session that wrote the handoff
@@ -21,14 +213,20 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
   (`src/geo/roofShapesFile.ts`); monuments (Arc de Triomphe, Brandenburg Gate and three more) shaped in stone
   without house windows. The owner, comparing in the preview: no difference seen at the Tiergarten or in Tokyo (it
   is meant to be cheaper, not different), "the monuments definitely look better".
-- **#118, the first five minutes (Codex), still a draft, and now in conflict with `main`** (GitHub: `dirty`). It
-  needs the owner's playtest on the iPad (`?first5&try=nochristmas`, `?first5&try=christmas` on its preview), then
-  to be brought up to `main`. Its preview link: yourplace3d.github.io/3dcity-games/preview/pr-118/.
+- **#118, the first five minutes (Codex), live since 19 December, 15:37 UTC** (merged as `18e88f4`, deploy run 145;
+  the entry at the top). Before that: brought up to `main` (`b72af90`, 19 December: #117 and
+  #119 merged into it, conflicts in `game.ts`, `first-minute-test.mjs`, `DEVLOG.md` and `README.md` resolved; it
+  merges cleanly again). **Playtested by the owner the same day: "Is good but the cops are too aggressive and the
+  discord hint is too prominent and maybe too early as well"** (below, under "The owner's playtest of #118").
+  Its preview: yourplace3d.github.io/3dcity-games/preview/pr-118/ (`?first5&try=nochristmas`, `?first5&try=christmas`).
 - **#117 (3DA Radio), and Codex's new opening of chapters 1 to 3, live since 16 December** (deploys 141 to 143,
   by Codex). The radio makes its own regional music in the browser, opt-in by FM in a car; no outside service.
 - **Codex's own notes:** `DEVLOG.md` (a short entry per decision, trial or release), `docs/game-brief.md` (one page:
   a newcomer's satisfying first delivery within five minutes comes first), `docs/arrival.md`, `docs/3da-radio.md`,
   `docs/graphics.md`. `HANDOFF.md` stays for the engineering notes.
+- **The roadmap:** `docs/roadmap.md` (19 December), Codex's management roadmap reviewed and revised with the owner:
+  the opening first, then taxis, then the smallest management trial from #76's rules; the owner's open questions
+  in its section 7 (taxis first? drivers paid while the game is closed? the garage fee?).
 - **Server:** `count_play` is `play_counts_outcomes.sql`'s (migration `play_counts_outcomes`, applied by Codex's
   side by 16 December). Checked on 17 December: it still takes `story` and the Christmas wishes' words; 13
   `journey` rows and 6 `story` rows then.
@@ -52,7 +250,8 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 
 **Open, for the owner**
 
-1. **Playtest #118 on the iPad**, then bring it up to `main` (it conflicts now) and merge.
+1. **How the gentler first star and the quieter Discord line feel, now that they are live** (#118, live since
+   19 December, 15:37 UTC; built the same day, below). The owner played the preview of #118 before them only.
 2. **Frame rates on a real iPad were never measured,** neither for #119 nor before. Codex's benchmark
    (`benchmark.html`, Berlin or Tokyo, both graphics modes) is built into preview builds only; #119's preview is gone
    with the merge, so the link in `DEVLOG.md` gives 404 until a pull request's preview carries it again.
@@ -60,6 +259,27 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
    from `main`. It pushed to that branch while the merge was being made.
 4. **Read the story's counts from 20 December** (the side quest of 13 December, below): the opening changed on 16
    December, so compare the days before and after it apart, beside the new `journey` counts.
+
+**The owner's playtest of #118 (19 December 2026, after it was brought up to `main`)**
+
+"Tested. Is good but the cops are too aggressive and the discord hint is too prominent and maybe too early as
+well". The owner's answer on the police: "With only one alert light the cops are catching up too fast and are too
+persistent. That should be level 2 behavior. Level 1 must be almost as nothing happened: they will follow you when
+they see you or try to stop you when you drive towards them, that's it." **Built on #118 the same day and live with
+it since 15:37 UTC; the owner's word on how it feels is still to come** (what changed: `DEVLOG.md`, the entry "A gentler first star"). How it was before:
+
+- **The police.** #118 moved the chase into `src/game/pursuit.ts` (heat up to `MAX_HEAT` 4, cooling one star in
+  `COOL_SECONDS` 13 s out of sight, `STOP_SECONDS` 1.3 to be stopped) and gave it a dashboard of its own (pursuit,
+  escape, stop). The numbers are the ones `main` had; what the trial changed is how the chase is shown and run in
+  `game.ts`. The browser check agrees with the owner: once, the game's own driver was caught by the police during
+  the Christmas run of `tools/first-minute-test.mjs` (the intermittent failure in the commit `b72af90`). Ask the
+  owner what felt too much (caught too soon, chased for a wrong-way stretch, too many cars) before turning numbers.
+- **The Discord hint.** `src/discord.ts` and `src/storyUi.ts`: a card that comes `DISCORD_AFTER_S` (12) seconds into
+  a visit once `CARD_AFTER` (2) chapters are done, for `DISCORD_CARD_S` (20) seconds, besides a line on the start
+  screen (`#discord-start`) and in the menu (`#discord-menu`). With Codex's new opening the first two chapters are
+  done after the first two deliveries, so the card now comes within the first minutes of a newcomer's play. Later
+  (more chapters done, or a second visit) and smaller (a line, not a card) is what "too prominent and maybe too
+  early" points to; clicks on it are counted (`count_play` kind `discord`) to judge the change by.
 
 **Side quests, still to be remembered:** a funicular's car waiting on its track; trains turning back at tunnel
 mouths (both in the handoff of 13 December). From the ChatGPT chat the owner shared on 14 December: a taxi job (a

@@ -432,11 +432,17 @@ export class Minimap {
       dot(sx, sy, 7, '#ffd400', '#172331');
       dot(sx, sy, 3, '#172331');
     }
-    if (view.cops.length && Math.floor(performance.now() / 300) % 2 === 0) {
-      for (const [x, y] of view.cops) {
-        const [sx, sy, far] = pinned(x, y);
-        if (!far) dot(sx, sy, 3.5, '#ff5a4d', '#fff');
-      }
+    // A solid two-colour light bar remains visible through the whole chase, including muted play.
+    for (const [x, y] of view.cops) {
+      const [sx, sy, far] = pinned(x, y);
+      if (far) continue;
+      const unit = dpr * big;
+      ctx.fillStyle = '#111d2d';
+      ctx.fillRect(sx - 6 * unit, sy - 3.5 * unit, 12 * unit, 7 * unit);
+      ctx.fillStyle = '#ff655b';
+      ctx.fillRect(sx - 5 * unit, sy - 2.5 * unit, 4.5 * unit, 5 * unit);
+      ctx.fillStyle = '#65bdff';
+      ctx.fillRect(sx + .5 * unit, sy - 2.5 * unit, 4.5 * unit, 5 * unit);
     }
     // a home picked from the side menu: a yellow ring that pulses around it
     if (this.spot) {

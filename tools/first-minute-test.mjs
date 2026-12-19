@@ -94,7 +94,8 @@ try {
     return {
       card: shown(coach), n: document.getElementById('coach-n').textContent, text: document.getElementById('coach-text').textContent, over,
       inView: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight,
-      act: shown(act), actLabel: act.textContent.trim(), highlight: act.classList.contains('pulse') && (getComputedStyle(act).animationName !== 'none' || getComputedStyle(act).boxShadow.includes('0px 0px 0px 5px')),
+      act: shown(act), actLabel: act.textContent.trim(), highlight: act.classList.contains('pulse') && (getComputedStyle(act).animationName !== 'none' || getComputedStyle(act).boxShadow !== 'none'),
+      locator: shown(document.getElementById('drive-car')), demo: shown(document.getElementById('drive-demo')),
       ring: g.startMesh.visible, landed: g.landed, inCar: !!g.car, touch: document.body.classList.contains('touch'),
     };
   });
@@ -123,7 +124,8 @@ try {
     const r = f && c && g.world.roads.route(f, c.x, c.y);
     return r ? Math.round(r.metres) : null;
   }, what);
-  const cardSays = (page, n) => page.waitForFunction((n) => !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.split(' · ').pop().startsWith(n), n);
+  const cardSays = (page, title) => page.waitForFunction(title =>
+    !document.getElementById('coach').hidden && document.getElementById('coach-n').textContent.endsWith(' · ' + title), title);
 
   for (const [i, setup] of SETUPS.entries()) {
     if (only && !only.includes(i)) continue;
@@ -147,12 +149,14 @@ try {
       assert.equal(s.ring, false, 'no starting ring while the camera comes down');
     }
     await page.waitForFunction(() => window.game.landed);
-    await cardSays(page, '1 ');
+    await cardSays(page, de ? 'Einsteigen' : 'Get in');
+    // The first card sets markStart after drawing. Inspect the ring on the next frame.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     s = await look(page);
     await shot('1-get-in');
     assert.deepEqual(await tours(1), ['1'], 'a city loaded is counted, nothing more yet');
     assert.equal(s.touch, setup.touch);
-    assert.match(s.n, de ? /(?:^| · )1 von 4$/ : /(?:^| · )1 of 4$/);
+    assert.ok(!s.locator && !s.demo, 'no steering cue before entering the car');
     if (setup.xmas) assert.match(s.text, /^The car beside you has a Christmas tree on its roof: tap Get in/);
     else assert.match(s.text, setup.touch ? (de ? /^Tipp auf Einsteigen/ : /^Tap Get in/) : de ? /^Drück E, um ins Auto/ : /^Press E to get into/);
     assert.ok(s.ring, 'the starting car is ringed');
@@ -181,12 +185,13 @@ try {
     if (setup.xmas) {
       // the tree is on the car: getting in is having it on board, and the card goes on to "deliver it". Both
       // steps passed are counted
-      await cardSays(page, '3 ');
+      await cardSays(page, de ? 'Liefern' : 'Deliver');
       s = await look(page);
       await shot('3-deliver');
       assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
       assert.deepEqual(await tours(3), ['1', '2', '3']);
-      assert.match(s.text, /^(My tree's on the roof! Meet me in the yellow ring|The tree is on the roof\. Bring it to the yellow ring)/);
+      assert.match(s.text, /^Drag on the left/);
+      assert.ok(s.locator && s.demo, 'preloaded tree straight to steering');
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
       // its clock waits till the car moves
@@ -200,15 +205,13 @@ try {
       console.log(`  the tree's way: ${tree} m`);
       await page.evaluate(() => { window.game.auto = true; });
     } else {
-      await cardSays(page, '2 ');
+      await cardSays(page, de ? 'Abholen' : 'Pick up');
       s = await look(page);
       await shot('2-drive');
       assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
       assert.deepEqual(await tours(2), ['1', '2']);
-      if (s.n.includes(' · ')) {
-        assert.match(s.text, de ? /^Folge dem Pfeil und hol mein Paket im türkisen Ring/ : /^Follow the arrow to pick up my parcel at the turquoise ring/);
-        assert.match(s.text, setup.touch ? (de ? /Zieh links/ : /Drag on the left/) : de ? /Fahr mit den Pfeiltasten/ : /Use the arrow keys/);
-      } else assert.match(s.text, setup.touch ? (de ? /^Zieh zum Lenken/ : /^Drag to steer/) : de ? /^Fahr mit/ : /^Drive with/);
+      assert.match(s.text, setup.touch ? (de ? /^Zieh links/ : /^Drag on the left/) : de ? /^Halte ↑/ : /^Hold ↑/);
+      assert.ok(s.locator && s.demo === setup.touch, 'teach the right input');
       assert.deepEqual(s.over, [], 'the card covers no button');
       assert.ok(s.inView);
       // a newcomer's first package waits in one ring, a short way on
@@ -222,7 +225,7 @@ try {
       const fetched = await until(page, '!!g.job', 400);
       assert.ok(fetched !== null, 'a package on board');
       played += fetched;
-      await cardSays(page, '3 ');
+      await cardSays(page, de ? 'Liefern' : 'Deliver');
       s = await look(page);
       await shot('3-deliver');
       assert.deepEqual(s.over, [], 'the card covers no button');
@@ -235,13 +238,34 @@ try {
     assert.ok(delivered !== null, 'the first delivery');
     played += delivered;
     console.log(`  the first delivery after ${Math.round(played)} s of play with the game's own driver`);
-    await cardSays(page, '4 ');
+    await cardSays(page, de ? 'Geliefert' : 'Delivered');
     s = await look(page);
     await shot('4-delivered');
+    assert.ok(!s.locator && !s.demo, 'clear the steering aids after delivery');
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView);
     assert.deepEqual([...new Set(await tours(4))].sort(), ['1', '2', '3', '4']);
     assert.deepEqual(errors, [], 'no page errors');
+    await ctx.close();
+  }
+
+  if (!only || only.includes(-2)) {
+    // On Filbert Street a property offer covered the starting car before and after Get in.
+    const { ctx, page, errors } = await open({ viewport: { width: 613, height: 551 }, touch: true, lang: 'en' });
+    await page.locator('#places button').filter({ hasText: 'San Francisco' }).tap();
+    await cardSays(page, 'Get in');
+    await until(page, 'false', 0.5);
+    const first = await look(page);
+    assert.ok(first.ring && first.act && !first.inCar);
+    assert.ok(await page.locator('#forsale').isHidden());
+    assert.ok(await page.locator('#arrow').isHidden());
+    await page.locator('#btn-action').tap();
+    await cardSays(page, 'Pick up');
+    await until(page, 'false', 0.5);
+    assert.ok(await page.evaluate(() => game.car === game.startCar));
+    assert.ok(await page.locator('#forsale').isHidden());
+    await page.locator('#arrow').waitFor({ state: 'visible' });
+    assert.deepEqual(errors, []);
     await ctx.close();
   }
 

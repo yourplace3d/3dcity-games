@@ -6,6 +6,31 @@
 // on everything it keeps is under its own prefix, and the live game's keys are never written.
 (function () {
   var name = __PREVIEW__;
+  // A replayable first visit on a tester's own device. This page never imports
+  // or clears either save. A reload starts over, keeping the language selection.
+  if (new URLSearchParams(location.search).has('first5')) {
+    var memory = new Map();
+    var langKey = '3da-preview/' + name + '/first5-lang';
+    try {
+      var lang = sessionStorage.getItem(langKey);
+      if (lang) memory.set('3da-lang', lang);
+    } catch (e) {}
+    var temporary = {
+      getItem: function (k) { return memory.has(k) ? memory.get(k) : null; },
+      setItem: function (k, v) {
+        memory.set(k, String(v));
+        if (k === '3da-lang') {
+          try { sessionStorage.setItem(langKey, String(v)); } catch (e) {}
+        }
+      },
+      removeItem: function (k) { memory.delete(k); },
+      key: function (i) { return Array.from(memory.keys())[i] || null; },
+      clear: function () { memory.clear(); },
+    };
+    Object.defineProperty(temporary, 'length', { get: function () { return memory.size; } });
+    Object.defineProperty(window, 'localStorage', { value: temporary, configurable: true });
+    return;
+  }
   var real;
   try {
     real = window.localStorage;

@@ -1,0 +1,193 @@
+# Roadmap: from a good first drive to a company of your own
+
+Written 19 December 2026 from Codex's "Gameplay and Management Simulation Roadmap" of the same day, reviewed with
+the owner and revised. A proposal, not a release: nothing here is built unless it says so. Plain words; "estimate"
+marks anything assumed. Read with `README.md`, `HANDOFF.md`, `DEVLOG.md` and `docs/game-brief.md`.
+
+## 1. The idea in one paragraph
+
+3DA is a driving game on real streets that grows, slowly, into running a business. The player starts with
+nothing, earns by driving, buys a first flat, keeps cars, hires people and in the end runs a small transport and
+property company. The real world is the board. The rule that holds it together is the owner's: **"Drive it first
+yourself one time."** Nothing is handed to an employee that the player has not driven.
+
+What stays true throughout: play anywhere, run anywhere (phones, older iPads, desktop browsers, no install);
+driving is fun without any progress attached; short sessions work; free driving is always there; content is made
+in the browser; management gives reasons to drive, it never replaces driving.
+
+## 2. Where things stand (19 December)
+
+- **Live:** the short first delivery, regional names and the new opening of chapters 1 to 3 (#117's deploys),
+  3DA Radio, adaptive city graphics and monuments (#119), the wider play counts.
+- **#118, the first five minutes (Codex), live since 19 December, 15:37 UTC** (deploy run 145, with the arrow
+  out of covered lanes). The owner played its preview: "Is good but the cops are too aggressive and the discord
+  hint is too prominent and maybe too early". Both were changed before it went live (`ef5cb8a7`): one star is now
+  a light follow and the old chase starts at two; the Discord hint is one quiet line after the first flat.
+  **Waiting for the owner's word on how they feel live.**
+- **The opening's numbers** (17 and 18 December, event counts, not players followed one by one): 29 newcomer
+  journeys started, 9 first deliveries, 2 second deliveries. Too few to prove much, but they say where players are
+  lost: before the first delivery, and between the first and the second.
+- **The hold:** the changes to the way to the first flat (a green ring, rent before the repair) wait until
+  **23 December** (the owner, 17 December). That day, 16 to 22 December is read beside 8 to 14 December (the
+  reminder is set; see `HANDOFF.md`). Mind the Christmas run, the counters new since 16 December, and that #118
+  went live on the 19th, so those days hold both openings.
+- **#76, staff and depot (3 to 6 December), open, not merged, two weeks behind `main`** (35 files, +3,447 lines).
+  Working drivers, a depot with orders, the big map's tappable places. See section 6.
+
+## 3. The order of work
+
+The management game only matters to players who get far: hiring needs a home, a tenant, a garage and ten
+chapters. Today almost nobody gets there (2 second deliveries in two days). So the order is: **the opening first,
+then something every player meets early, then management.** Each step is a trial on its own branch, can be
+tested on its own and can be taken back.
+
+### Now: the first five minutes (#118)
+
+1. The owner's word on the gentler police and the quieter Discord line, live since 19 December (#118 is merged).
+2. Frame rates on a real iPad (#120's benchmark), never measured so far.
+3. 23 December: read the counts, then decide the first home's next step (the green ring at the nearest station,
+   rent before repair, or neither: `HANDOFF.md`).
+4. Still open in the opening, after the hold: panels that overlap (a home's offer, a mission, the tour), missed
+   turns, being stuck against buildings, lanes too narrow to drive (Lisbon's Travessa do Arco da Graça).
+
+### Next: earning feels good, and taxis
+
+5. **A delivery that feels like a win** (the drop from 9 first deliveries to 2 second ones): a short payment moment
+   with sound, the way to the next job straight away, a result screen that invites another. Built as a trial during
+   the hold, shown after it. Check first whether many jobs really hit the $300 cap (`JOB_MAX`): Codex thought so,
+   it was not found in the counts.
+6. **Taxi missions, the next big feature.** One of the people on the street is the load (the owner's pick from the
+   ChatGPT chat, 14 December). Local names, a short line each, destinations from real places, made in the browser
+   with no outside service. Where the map has few landmarks, #98's errands already solve it: places every town has
+   (a pool, else a river, else a lake). Taxis come before management because every player meets them from the
+   first minutes; hiring reaches only the few who get far. **The owner's call** (Codex's paper lists taxis as
+   "optional later").
+7. Driving feel, by measurement first: low-speed steering, touch steering on the iPad, braking and reversing.
+   No change to the car's physics until it is measured.
+
+### Then: the smallest management trial
+
+Only once the opening holds players better (the counts after 23 December say so). Before any code:
+
+8. Sort #76 into what carries over and what does not (section 6).
+9. A small economy model: what an hour of the player's own driving earns at each stage, against rent and drivers
+   (section 5). It sets `WAGE`, `DAY_MAX` and the garage fee with numbers, not guesses.
+10. A drawing of the Company panel for a phone held upright and the narrow iPad window (613 × 551).
+11. The owner answers the questions in section 7.
+
+Then one playable loop, nothing more: deliver a route yourself → own a home and a garage → hire one tenant → give
+them one car and that route → see them drive it → company income you understand → call them back and have the car
+again. Chapter 11, "Your first hire", is where the story opens it. Test this loop before stock, a second depot,
+other towns or property staff.
+
+### Later (one line each, not designed yet)
+
+- Depot levels and bigger vehicles than vans (the owner: "start with vans maybe building up bigger slowly").
+- Stock: one kind of goods, supplier → depot → customer, a small store. #76 already records each order's `flow`
+  (in or out), so it can be switched on without changing saves (the owner: "keep in mind that it could get the
+  stock added later").
+- Property staff: caretakers, then letting agents and managers; the old plan's five homes managed yourself before
+  the first caretaker.
+- A second business town, regional goods, intercity runs when the frame rates allow it.
+- Daily local challenges, records by city, collectible cars that handle differently, night with each city's own
+  local time (after real-device frame rates).
+- Not planned: live multiplayer, a map editor, ray tracing or heavy lighting, required cloud AI, a second currency
+  (on the wishlist since 23 November), big story additions before the opening works.
+
+## 4. The screen: driving first
+
+- **The driving screen is for driving:** money, the job in hand, the way, the car's condition, the police when
+  they matter. No company counters, staff lists or accounts on it.
+- **One "Company" entry in the menu,** shown only once there is something in it: overview, homes, cars, people,
+  orders, money. Locked parts don't show to a new player.
+- **One thing at a time,** in this order: driving and safety; the police and getting back on the road after being
+  caught; the job in hand; the story; homes and company; invitations (Discord). Staff earnings come as one summary,
+  not a line per trip. No purchase or company panel opens by itself during a chase, the tour or a manoeuvre.
+- **The big map** can later show homes, garages, the depot, drivers and open orders, with filters. The little map
+  stays readable while driving.
+- Every new mechanic answers: what is happening, what do I do, where do I go, what did I get, what comes next.
+- Test on a phone upright and on its side, the iPad full screen and in the narrow window (613 × 551), and
+  desktop keys.
+
+## 5. Money: what the model has to answer
+
+- **Personal driving stays the best way to earn and to progress.** Drivers add income; they earn no driving skill,
+  no story progress, no leaderboard score and no new routes. Time bonuses and skill bonuses stay the player's.
+- **#76's numbers:** a driver keeps 40 % of a route's pay (`WAGE` 0.4); all drivers together bring at most $600 a
+  day (`DAY_MAX`); the last 10 home-town deliveries are the routes (`ROUTES_MAX`). A trip pays up to $300
+  (`JOB_MAX`) less the wage, so up to **$180**, and **about 3 trips fill the whole day's cap**. A van or bus counts
+  two trips. With more vans the cap is reached sooner, so a second van may buy nothing. The cap was meant to be
+  "well under a day of the player's own jobs" (`staff.ts`); nobody has measured what a day of the player's own jobs
+  is. The model (step 9) measures it, then the cap follows, perhaps rising with depot levels. No income that
+  grows without limit.
+- **The garage fee:** `main` charges $100 a day for each car kept (`FEE`). The owner took it out on #76 ("100$ per
+  car take it out for now", 3 December) and asked whether payroll makes it obsolete; that was never answered, and
+  production still charges it. A car out with a driver pays no fee (the owner: "guess so"). The fee changes for
+  everyone only on the owner's word for production.
+- **Rent and business at once:** whether one home can give rent, a driver, storage and a depot all together, or
+  whether the player chooses. A real choice is better than every home doing everything (estimate; for the model).
+- **Property staff** are paid a wage of their own, not a share of the rent (the old plan). Driver shares are a
+  different thing.
+
+## 6. #76: what to bring over
+
+Do not merge #76 as it is. Bring over parts, on a fresh branch from `main`:
+
+- **Carry over well:** `src/game/staff.ts` and `src/game/depot.ts` hold the rules alone, with no screen, and have
+  their tests (`tests/staff.test.ts`, `tests/depot.test.ts`): routes from deliveries, hiring a tenant with a car,
+  trips, the day's pay, the depot's 4 orders a day between businesses 0.3 to 1.2 km apart, each order's `flow`.
+- **Rewrite against today's screens:** the garage's hiring buttons, `depotUi.ts`, `crewUi.ts` (drivers seen in the
+  street), the big map's tappable places, chapter 11's lines.
+- **Leave behind unless the owner wants them back:** chapter 1 as a fuel tutorial ("Running on empty", the owner's
+  request of 6 December), because #118's opening has replaced chapter 1 since; the garage fee at $0 (section 5).
+- **Saves:** `3da-staff` and `3da-depot` are new keys; old saves without them must load as before, saving online
+  carries them along. Test a missing, old and half-written save.
+
+## 7. Questions for the owner
+
+1. **Taxis before management?** The recommendation is yes (section 3).
+2. **Do drivers pay while the game is closed?** You answered twice: "both" for drivers on 3 December (trips pay
+   while you play, and a day's trips come with the rent on a day you return; #76 is built that way), then "no money
+   while the game is closed" in the depot plan on 6 December. Which stands? If it is "no", a day's pay on return
+   comes out of #76's `payDay`.
+3. **The garage fee:** keep $100, drop it, or keep it with working cars free?
+4. **One home, many uses:** can a home be rented out and be the depot at once?
+5. **The daily cap:** decide after the model (step 9).
+6. **When ownership changes:** selling a home whose tenant drives for you; moving or selling the depot; calling
+   a driver back mid-trip; selling or losing a car that is out; calling off an order with goods on board; hitting
+   the cash limit; leaving the home town; reloading during a trip. These want rules before the management trial
+   grows past the first loop.
+
+## 8. Anywhere on Earth
+
+- Berlin, Tokyo, a village and a place with thin map data must all work. Where OpenStreetMap has no businesses,
+  usable buildings or connected roads, there is a fallback (as #98's errands do).
+- The old plan's 25 km home-town business area is a candidate for where the company works; it never limits where
+  the player can drive.
+- Drivers are drawn when near, counted on paper when far; a limit on company cars drawn at once. They must not
+  block the player's way, set off the police or cost frame rates.
+- No steady server calls or database writes. 3DA Radio keeps working; outside radio stays a trial-only switch.
+
+## 9. What to count
+
+- **Now:** the opening, as it is counted today (journey, tour, chapters, first home, result).
+- **When management is built:** first home bought, repaired, first rent, first garage, first van, first hire, first
+  automated trip, first depot, second home bought, and whether players who hire still drive and come back.
+- For the model: a player with no home, one home, one driver, three drivers, five homes, a depot, and one back
+  after some days away. Compare own earnings, staff earnings, costs and total money over time.
+- Previews never count into the live numbers.
+
+## 10. Rules for the work
+
+- Everything on a trial branch. No deploy, no database change and no change that harms saves without the owner's
+  word.
+- `DEVLOG.md` gets an entry for each decision, trial or release. This file is the one roadmap: change it when the
+  owner decides, and mark what is built.
+- English, German and Brazilian Portuguese for every new text.
+
+## Sources
+
+Codex's paper of 19 December (pasted in the chat, not in the repository) and its earlier handoff of the same day;
+#76's notes (`HANDOFF.md` on branch `claude/project-thread-to4gis`, the sections of 3 and 6 December) and its
+`src/game/staff.ts`, `src/game/depot.ts`; `src/game/garage.ts` and `src/game/services.ts` on `main`; the play
+counts in `HANDOFF.md`; the review in the session of 19 December.

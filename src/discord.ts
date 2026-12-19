@@ -1,8 +1,10 @@
 /**
  * The game's Discord: a small server for story help, bugs and feedback (the owner's plan, 27 November 2026).
- * Three places invite to it, and nothing more: a small card after one chapter of the story, that can be closed
- * and blocks nothing, a link on the menu's first tab, and a line at the very bottom of the main menu, under
- * the credits (the owner, 27 November 2026: "add it to the very bottom of main menu as well").
+ * Three places invite to it, and nothing more: one line over the game, once, after the first flat (chapter 3), that
+ * goes by itself and blocks nothing, a link on the menu's first tab, and a line at the very bottom of the main
+ * menu, under the credits (the owner, 27 November 2026: "add it to the very bottom of main menu as well").
+ * Until 19 December 2026 the line was a card with a button after chapter 2, which with the new opening came in a
+ * newcomer's first minutes (the owner, playing trial 118: "the discord hint is too prominent and maybe too early").
  *
  * Nothing shows until `INVITE` holds a real invite (an address on discord.gg or discord.com/invite).
  *
@@ -20,8 +22,8 @@ import { T } from './i18n';
 
 /** The game's invite link, from the owner (27 November 2026). Empty: no card and no menu link. */
 export const INVITE = 'https://discord.gg/7d5KXx856v';
-/** The chapter after which the card shows: the owner's choice, 2 (more players) or 3 (the more invested). */
-export const CARD_AFTER = 2;
+/** The chapter after which the line shows: the owner's choice, 2 (more players) or 3 (the more invested). */
+export const CARD_AFTER = 3;
 
 const KEY = '3da-discord';
 
@@ -87,30 +89,15 @@ export function inviteLink(where: string, text: string): HTMLAnchorElement {
   return a;
 }
 
-/** The card after a chapter: what it says, the link, and a way to close it. `close` takes it off the screen. */
-export function inviteCard(close: () => void): HTMLElement {
+/**
+ * The line after a chapter: "Story help, bugs, ideas: 3DA on Discord", no heading and no buttons; it goes by
+ * itself. Kept as had once it is made, so it comes once to each browser.
+ */
+export function inviteCard(): HTMLElement {
   storeSeen({ ...loadSeen(), card: true });
   const el = document.createElement('div');
-  el.className = 'msg discord';
-  el.dataset.who = 'game';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'Discord');
-  const from = document.createElement('small');
-  from.className = 'from';
-  from.textContent = T.discordName;
-  const text = document.createElement('span');
-  text.className = 'text';
-  text.textContent = T.discordCard;
-  const row = document.createElement('span');
-  row.className = 'row';
-  const a = inviteLink(String(CARD_AFTER), T.discordJoin);
-  a.addEventListener('click', close);
-  const no = document.createElement('button');
-  no.type = 'button';
-  no.textContent = T.notNow;
-  no.addEventListener('click', close);
-  row.append(a, no);
-  el.append(from, text, row);
+  el.className = 'discord';
+  el.append(T.discordLineBefore, inviteLink(String(CARD_AFTER), T.discordName));
   return el;
 }
 

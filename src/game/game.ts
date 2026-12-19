@@ -51,6 +51,7 @@ import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads
 import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
+import { COOL_SECONDS, MAX_HEAT, STOP_SECONDS, cooled, oneStar, pursuit, sentFor, type Pursuit } from './pursuit';
 import { besideCar, startSpot } from './startSpot';
 import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
 
@@ -69,11 +70,19 @@ const WALK_SPEED = 6.2;
 /** how much room someone on foot takes (m): the player, and the people in the street */
 const ME_R = 0.4;
 const PERSON_R = 0.35;
-const MAX_HEAT = 4;
+/** Distance from a parked starting car before nearby offers can open again. */
+const ARRIVAL_M = 6;
 /** followed only for the wrong way: how far behind the police car keeps (m), how near it counts as stopping for it (m), and how many seconds of driving the right way before it lets go */
 const FOLLOW_M = 18;
 const FOLLOW_STOP_M = 30;
 const FOLLOW_COOL_S = 6;
+/**
+ * one star (`pursuit.ts`): how near a patrol car has to be to see you (m), the fastest it follows (m/s, about
+ * 50 km/h: any car gets away from it), and how near you have to be driving at it for it to try to stop you (m)
+ */
+const LIGHT_SEE_M = 75;
+const LIGHT_TOP = 14;
+const LIGHT_STOP_M = 60;
 
 /** seconds a funicular's car waits at each end of its track (a train turns back after 2.5) */
 const FUNICULAR_WAIT_S = 8;
@@ -228,6 +237,7 @@ export interface Hud {
   heat: number;
   /** the heat is for the wrong way down a one-way street only: the police follow and never fine (`soft`) */
   soft: boolean;
+  pursuit: Pursuit | null;
   health: number;
   carHp: number | null;
   kmh: number;
@@ -420,6 +430,10 @@ export class Game {
   private spawnT = 0;
   private copT = 0;
   private caughtT = 0;
+  private pursuit: Pursuit | null = null;
+  /** A game without the chase HUD still receives the original police announcements. */
+  onPolice: (notice: 'wrongWay' | 'letGo' | 'warning' | 'lostThem') => void =
+    (notice) => this.onToast(T[notice], notice === 'wrongWay' ? 'bad' : 'good');
   /**
    * The heat is for the wrong way down a one-way street and nothing else: the police follow, at a distance,
    * and never catch for it (the owner, 27 November: "catching after only seeing wrong direction is too
@@ -496,6 +510,8 @@ export class Game {
   private readonly pace = { t: 0, n: 0, hold: 0, calm: 0, wait: 9, sinceRaise: 1e9, before: 0, useless: 0 };
   /** a line over the game; `ms`: how long it stays, for one that takes longer to read */
   onToast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void = () => undefined;
+  /** Show the way back into a car until the player acts. */
+  onRecovery: (text: string) => void = (text) => this.onToast(text, 'info', 6000);
   onFlash: (text: string) => void = () => undefined;
   onRide: (text: string) => void = () => undefined;
   onSquare: (state: 'loading' | 'ready') => void = () => undefined;
@@ -529,6 +545,20 @@ export class Game {
   private waiting: { at: LngLat; group: Group; ring: Group; people: Group[]; colour: string } | null = null;
   /** the car you start beside, and a yellow ring round it while `markStart` (the tour's first step) */
   private startCar: Car | null = null;
+  /** Keep the car clear of nearby offers until the player leaves the starting spot, even after getting in. */
+  private arrival: { car: Car; x: number; y: number; afterFine: boolean } | null = null;
+  private arriveBeside(car: Car, afterFine = false): void {
+    this.arrival = { car, x: car.x, y: car.y, afterFine };
+  }
+  get atArrival(): boolean {
+    return !!this.arrival;
+  }
+  get atRecovery(): boolean {
+    return this.arrival?.afterFine === true;
+  }
+  private get ringedCar(): Car | null {
+    return this.arrival?.afterFine ? this.arrival.car : this.markStart ? this.startCar : null;
+  }
   private readonly startMesh = markerMesh('#ffd400');
   markStart = false;
   /** A stationary recipient outside the traffic simulation, only during the local tour. */
@@ -975,6 +1005,7 @@ export class Game {
     const car = this.addCar('sedan', parked.car[0], parked.car[1], parked.th);
     car.driver = 'none';
     this.startCar = car;
+    this.arriveBeside(car);
     const [px, py] = parked.me;
     this.me.x = px;
     this.me.y = py;
@@ -1000,6 +1031,7 @@ export class Game {
 
   private clear(): void {
     this.startCar = null;
+    this.arrival = null;
     if (this.world) {
       this.scene.remove(this.world.model.group);
       this.world.dispose();
@@ -1020,6 +1052,9 @@ export class Game {
     this.blown = null;
     this.frozen = 0;
     this.caughtT = 0;
+    this.soft = false;
+    this.heatTop = 0;
+    this.pursuit = null;
     this.copT = 0;
     this.spawnT = 0;
     this.noWay = 0;
@@ -1048,6 +1083,7 @@ export class Game {
     this.sweep();
     for (let i = this.people.length - 1; i >= 0; i--) if (!near(this.people[i])) this.dropPerson(i);
     for (const o of [this.me, this.cam, ...this.cars, ...this.people]) move(o);
+    if (this.arrival) move(this.arrival);
     const moveShore = ([x, y]: [number, number]): [number, number] => {
       const ll = old.proj.toLngLat(x, y);
       return next.proj.toLocal(ll.lon, ll.lat);
@@ -1336,22 +1372,41 @@ export class Game {
     const chase = this.chasing(c);
     // only the wrong way: behind you at a distance and giving way like any driver, never at you
     const follow = chase && this.soft;
+    // one star: it follows you while it sees you, steps into your way when you drive at it, and out of its sight
+    // goes on with its round; the hunt through the streets is for two stars and more
+    const easy = chase && !this.soft && oneStar(this.heat);
+    const hunt = chase && !easy;
     const toMe = Math.hypot(px - c.x, py - c.y);
     let tx: number;
     let ty: number;
     let limit: number;
+    // gives way to what is ahead of it, like any driver
+    let calm = !chase || follow;
     const vf = c.forward;
     const want = railsOf(c.kind) ?? 'drive';
     const transit = want !== 'drive' || c.kind === 'bus';
-    if (chase && toMe < 110 && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py)) {
+    if (chase && toMe < (easy ? LIGHT_SEE_M : 110) && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py)) {
       // in sight: straight at where you'll be
       const [vx, vy] = this.vel();
       const lead = Math.min(1, toMe / 30);
       tx = px + vx * lead;
       ty = py + vy * lead;
-      limit = follow ? (toMe > 40 ? 33 : clamp(this.speed() + (toMe - FOLLOW_M) * 0.5, 0, 33)) : toMe < 14 ? 12 + this.speed() : 33;
+      const sp = this.speed();
+      if (easy) {
+        // driving at it: it moves into your way and stands there. Stop for it and you are caught; drive into it and
+        // it is a chase of two stars (`rammedPolice`); go round it and it only follows
+        const atIt = sp > 3 && toMe < LIGHT_STOP_M && (vx * (c.x - px) + vy * (c.y - py)) / (sp * toMe || 1) > 0.7;
+        if (atIt) limit = Math.min(8, toMe * 0.25);
+        else {
+          // behind you, no faster than town traffic; if you stop it comes up to you
+          limit = sp < 3 ? 6 : toMe > 30 ? LIGHT_TOP : clamp(sp + (toMe - FOLLOW_M) * 0.5, 0, LIGHT_TOP);
+          calm = true;
+        }
+      } else limit = follow ? (toMe > 40 ? 33 : clamp(sp + (toMe - FOLLOW_M) * 0.5, 0, 33)) : toMe < 14 ? 12 + sp : 33;
       c.path = this.attach(c.x, c.y, c.th, 'drive', c.under) ?? c.path;
     } else {
+      // out of sight with one star: back on its round, as if nothing had happened
+      if (easy) calm = true;
       if (!c.path) {
         c.path = this.attach(c.x, c.y, c.th, want, c.under);
         c.ahead = c.path ? [c.path.line] : [];
@@ -1369,7 +1424,7 @@ export class Game {
       const p = c.path;
       const fx = Math.cos(c.th);
       const fy = Math.sin(c.th);
-      const pick: Pick = chase
+      const pick: Pick = hunt
         ? (options, from) => {
             const d = Math.hypot(px - c.x, py - c.y) || 1;
             const score = (o: PathState) => {
@@ -1461,7 +1516,7 @@ export class Game {
         c.ahead = [other ? other.line : p.line];
       }
       const base = SPEED_LIMIT[net.lines[p.line].kind] ?? 8;
-      limit = chase ? Math.min(31, base * 2.3) : c.look === 'funicular' ? c.spec.top : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
+      limit = hunt ? Math.min(31, base * 2.3) : c.look === 'funicular' ? c.spec.top : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
       // buses and trams wait a moment at each of their stops
       if (transit) {
         if (c.dwell > 0) {
@@ -1479,7 +1534,7 @@ export class Game {
         }
       }
     }
-    this.pilot(c, tx, ty, limit, !chase || follow, chase && !follow, dt);
+    this.pilot(c, tx, ty, limit, calm, !calm, dt);
   }
 
   /** Whether a tram is on double track, on the track of its side of the road and going the way that is run. */
@@ -1936,7 +1991,10 @@ export class Game {
       // trams and trains stay on their rails: you can't take one
       if (c.gone || railsOf(c.kind) || c.under) continue;
       const d = Math.hypot(c.x - this.me.x, c.y - this.me.y) - c.a - c.r;
-      if (d < 2.2 && d < bd && c.speed < 9) {
+      if (d < 2.2 && c.speed < 9) {
+        // Prefer the ringed car to passing traffic, even if a driver pulls up closer.
+        if (c === this.ringedCar && c.driver === 'none' && c.hp > 0) return c;
+        if (d >= bd) continue;
         bd = d;
         best = c;
       }
@@ -2063,7 +2121,10 @@ export class Game {
     if (!w || this.car) return;
     const spot = this.parkedBeside(place);
     const c = this.startCar;
-    if (c && !c.gone && c.driver === 'none') Object.assign(c, { x: spot.car[0], y: spot.car[1], th: spot.th, vx: 0, vy: 0 });
+    if (c && !c.gone && c.driver === 'none') {
+      Object.assign(c, { x: spot.car[0], y: spot.car[1], th: spot.th, vx: 0, vy: 0 });
+      this.arriveBeside(c);
+    }
     const [px, py] = spot.me;
     this.me.x = px;
     this.me.y = py;
@@ -2180,15 +2241,17 @@ export class Game {
 
   // ------------------------------------------------------------------ the law
 
-  private offence(points: number, text: string): void {
+  private offence(points: number, text: string, wrongWayOnly = false): void {
     // one crash is one offence, however many things it hit
     if (this.clock < this.offenceAt) return;
     this.offenceAt = this.clock + 1.2;
-    // whatever it is, it is more than the wrong way (`wrongWay` says so itself when that is all)
-    this.soft = false;
+    this.soft = wrongWayOnly;
     const before = Math.ceil(this.heat);
     this.heat = Math.min(MAX_HEAT, this.heat + points);
-    if (Math.ceil(this.heat) > before) this.onToast(text, 'bad');
+    if (Math.ceil(this.heat) > before) {
+      if (wrongWayOnly) this.onPolice('wrongWay');
+      else this.onToast(text, 'bad');
+    }
     if (this.job?.kind === 'clean') {
       this.onToast(T.cleanGone, 'bad');
       this.onSound('late');
@@ -2220,15 +2283,14 @@ export class Game {
     if (!c || this.heat > 0 || !this.againstOneWay()) return;
     const w = this.world;
     if (!cops.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 75 && o.under === c.under && !w.solids.blocked(o.x, o.y, c.x, c.y))) return;
-    this.offence(1, T.wrongWay);
-    // only if it counted (one offence a moment): from no heat, this is all there is
-    if (this.heat > 0) this.soft = true;
+    this.offence(1, T.wrongWay, true);
   }
 
   private law(dt: number): void {
     const w = this.world;
     const [px, py] = this.pos();
     const cops = this.cars.filter((c) => c.driver === 'cop' && !c.gone);
+    this.pursuit = null;
     this.wrongWay(cops);
     if (this.heat <= 0) {
       this.caughtT = 0;
@@ -2250,47 +2312,54 @@ export class Game {
       // one that only follows keeps its distance: stopping in its sight is stopping for it
       if (this.soft ? clear && d < FOLLOW_STOP_M : d < 8.5) close = true;
     }
+    const wrong = this.soft && this.againstOneWay();
     if (this.soft) {
       // only the wrong way: the right way again for a moment, or out of their sight, and they let it go
-      if (!this.againstOneWay()) this.heat -= dt / FOLLOW_COOL_S;
-      if (!seen) this.heat -= dt / 13;
+      if (!wrong) this.heat -= dt / FOLLOW_COOL_S;
+      if (!seen) this.heat -= dt / COOL_SECONDS;
       if (this.heat <= 0) {
-        this.letGo(T.letGo);
+        this.letGo('letGo');
         return;
       }
-    } else if (!seen) {
-      this.heat -= dt / 13;
+    } else {
+      this.heat = cooled(this.heat, dt, seen);
       if (this.heat <= 0) {
         this.heat = 0;
-        this.onToast(T.lostThem, 'good');
-        this.emit({ kind: 'lost' });
-        // shaking off the police is driving skill too (the owner, 28 November)
-        this.skillBonus('escape', this.heatTop);
+        if (this.heatTop > 1) {
+          this.onPolice('lostThem');
+          this.emit({ kind: 'lost' });
+          // shaking off the police is driving skill too (the owner, 28 November)
+          this.skillBonus('escape', this.heatTop);
+        } else this.onPolice('letGo'); // one star is no chase to get away from: no bonus, no trophy
         this.heatTop = 0;
       }
     }
-    // more heat, more police
+    // more heat, more police: none sent for one star, only those already about
     this.copT -= dt;
-    if (cops.length < Math.ceil(this.heat) && this.copT <= 0) {
+    if (cops.length < sentFor(this.heat) && this.copT <= 0) {
       this.copT = 1.5;
       this.spawnTraffic('police', this.viewR + 25, this.viewR + 150);
     }
-    if (close && this.speed() < 2.2) {
+    const stopping = close && this.speed() < 2.2;
+    if (stopping) {
       this.caughtT += dt;
       // stopped for the police: caught and fined in a chase; for the wrong way alone, a warning
-      if (this.caughtT > 1.3) {
-        if (this.soft) this.letGo(T.warning);
+      if (this.caughtT > STOP_SECONDS) {
+        if (this.soft) this.letGo('warning');
         else this.fine(T.caught, 0.25);
       }
     } else this.caughtT = Math.max(0, this.caughtT - dt);
+    if (this.heat > 0) this.pursuit = pursuit({
+      heat: this.heat, peak: this.heatTop, soft: this.soft, wrong, seen, stopping, stopped: this.caughtT,
+    });
   }
 
   /** The police who followed for the wrong way alone give it up: nothing is paid, nothing on board is lost. */
-  private letGo(text: string): void {
+  private letGo(notice: 'letGo' | 'warning'): void {
     this.heat = 0;
     this.caughtT = 0;
     this.soft = false;
-    this.onToast(text, 'good');
+    this.onPolice(notice);
   }
 
   /** Stopped by the police or knocked out: pay up and start again a few streets away. */
@@ -2300,6 +2369,7 @@ export class Game {
     if (!this.run.over) this.run.score = Math.max(0, this.run.score - cost);
     this.finedIn = this.run;
     this.emit({ kind: 'fined' });
+    this.pursuit = null;
     this.heat = 0;
     this.caughtT = 0;
     this.soft = false;
@@ -2317,14 +2387,22 @@ export class Game {
     }
     // start again as the game began: on foot, with a parked car to take right beside you
     const p = this.toRoad(120, 320);
+    this.arrival = null;
     if (p) {
       const spot = this.parkedBeside(p);
-      this.addCar('sedan', spot.car[0], spot.car[1], spot.th).driver = 'none';
+      const car = this.addCar('sedan', spot.car[0], spot.car[1], spot.th);
+      car.driver = 'none';
       [this.me.x, this.me.y] = spot.me;
+      this.arriveBeside(car, true);
+      // Re-centre during the fine instead of flying through the intervening buildings.
+      this.reveal = null;
+      this.cam.x = this.me.x;
+      this.cam.y = this.me.y;
     }
     // what else it cost, and where one is now: the word in the middle says the fine alone, and a load silently
     // gone and a strange street were left for the player to work out
-    this.onToast(T.afterFine(load, !!p), 'info', 6000);
+    if (p) this.onRecovery(T.afterFine(load, true));
+    else this.onToast(T.afterFine(load, false), 'info', 6000);
     this.onSave();
   }
 
@@ -3691,6 +3769,14 @@ export class Game {
       if (this.render) this.renderer.render(this.scene, this.camera);
       return;
     }
+    // Keep the walk-back instruction clear until the player gets in or skips the lesson.
+    // Getting in only moves the player a couple of metres. Wait for them to walk or drive away.
+    const arrival = this.arrival;
+    if (arrival) {
+      const [x, y] = this.pos();
+      const guiding = this.markStart && !arrival.afterFine && !this.car;
+      if (arrival.car.gone || arrival.car.hp <= 0 || (!guiding && Math.hypot(x - arrival.x, y - arrival.y) > ARRIVAL_M)) this.arrival = null;
+    }
     for (const tick of this.ticks) tick(dt);
     const w = this.world;
     this.bridged.clear();
@@ -3851,7 +3937,7 @@ export class Game {
     }
     this.me.mesh.visible = !this.car && this.insideS <= 0;
     const mine = this.mine;
-    this.mineRing.visible = !this.car && !!mine && !mine.gone && mine.hp > 0;
+    this.mineRing.visible = !this.car && !this.atRecovery && !!mine && !mine.gone && mine.hp > 0;
     if (mine && this.mineRing.visible) this.mineRing.position.set(mine.x, w.groundY(mine.x, mine.y) + 0.6, -mine.y);
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
@@ -4026,6 +4112,7 @@ export class Game {
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
     let h = (this.car ? 60 + speed * 2.7 : 40) * portrait;
     h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
+    if (this.atRecovery && this.frozen > 0) this.cam.h = Math.max(this.cam.h, h);
     if (this.rising) {
       // a run has ended: up and away, to see where it led
       this.cam.h += (ARRIVE_M * portrait - this.cam.h) * (1 - Math.exp(-0.8 * dt));
@@ -4038,8 +4125,10 @@ export class Game {
       this.cam.h = Math.exp(Math.log(from) + (Math.log(h) - Math.log(from)) * eased);
     } else this.cam.h += (h - this.cam.h) * (1 - Math.exp(-1.8 * dt));
     // the car to get into, for someone who has never played: a ring that fits round it
-    const startCar = this.startCar;
-    this.startMesh.visible = this.markStart && this.landed && !!startCar && !startCar.gone && !this.car && this.cars.includes(startCar);
+    // (trial 118) or the replacement car after a fine, ringed whether or not the camera has come down
+    const startCar = this.ringedCar;
+    const ringNow = this.atRecovery || this.landed;
+    this.startMesh.visible = ringNow && !!startCar && !startCar.gone && !this.car && this.cars.includes(startCar);
     if (startCar && this.startMesh.visible) {
       const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
       this.startMesh.position.set(startCar.x, w.groundY(startCar.x, startCar.y) + 0.05, -startCar.y);
@@ -4264,6 +4353,23 @@ export class Game {
     return Math.max(air, this.routeM);
   }
 
+  /** Position and heading of the car on the actual camera, including the lead
+   * at speed, slopes and the optional rotating view. Only the local tour uses it. */
+  firstDriveCar(width: number, height: number) {
+    const c = this.car;
+    if (!c || c.hp <= 0 || this.sinking || !this.landed || this.director) return null;
+    const v = c.mesh.position.clone();
+    v.y += 1;
+    const nose = v.clone().add(new Vector3(Math.cos(c.th), 0, -Math.sin(c.th))).project(this.camera);
+    v.project(this.camera);
+    const dx = (nose.x - v.x) * width / 2;
+    const dy = (v.y - nose.y) * height / 2;
+    return {
+      x: (1 + v.x) * width / 2, y: (1 - v.y) * height / 2,
+      heading: Math.atan2(dy, dx), length: Math.hypot(dx, dy) * c.spec.len,
+    };
+  }
+
   /** What the screen shows around the picture. */
   hud(): Hud {
     const [px, py] = this.pos();
@@ -4319,10 +4425,12 @@ export class Game {
         break;
       }
     }
+    if (this.atRecovery && this.frozen > 0) hint = '';
     return {
       cash: this.cash,
       heat: Math.ceil(this.heat),
       soft: this.soft,
+      pursuit: this.pursuit,
       health: Math.max(0, this.me.hp),
       carHp: this.car ? this.car.hp : null,
       kmh: this.speed() * 3.6,

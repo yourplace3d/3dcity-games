@@ -229,11 +229,15 @@ describe('the player on one-way streets', () => {
     inside.law(0.05);
     expect(g.heat).toBe(1);
     expect(said[0]).toContain('the police follow you');
+    expect(g.hud().pursuit).toMatchObject({ phase: 'wrong', level: 0 });
     // you stop, with the police car right beside you: in a chase that is "Caught!"
     me.vx = 0;
     const cop = g.cars.find((c) => c.driver === 'cop')!;
     cop.x = me.x + 5;
-    pass(inside, 2);
+    pass(inside, .5);
+    expect(g.hud().pursuit?.phase).toBe('warning');
+    pass(inside, 1.5);
+    expect(g.hud().pursuit).toBeNull();
     expect(g.heat).toBe(0);
     expect(g.cash).toBe(1000);
     expect(g.job).not.toBeNull();

@@ -251,3 +251,98 @@ describe('streets counted for how well a place is mapped', () => {
     expect(net.streetKm).toBeCloseTo(1.5);
   });
 });
+
+describe('routes and lanes under a roof', () => {
+  const street = (pts: LineFeature['pts'], kind: LineFeature['kind'] = 'minor'): LineFeature => ({ kind, pts, widthM: kind === 'service' ? 3.5 : 6, bridge: false });
+  /**
+   * A block 200 m long and 100 m deep, a way through its middle from the south street to the north one, and a
+   * building over that way from `from` to `to` metres north of the south street.
+   */
+  const block = (kind: LineFeature['kind'], from: number, to: number): RoadNet => {
+    const net = new RoadNet([
+      street([[0, 0], [200, 0]]),
+      street([[0, 100], [200, 100]]),
+      street([[0, 0], [0, 100]]),
+      street([[200, 0], [200, 100]]),
+      street([[100, 0], [100, 100]], kind),
+    ], 750);
+    net.cover((x, y) => Math.abs(x - 100) < 3 && y > from && y < to);
+    return net;
+  };
+  /** from the south street to a door on the north one: 120 m through the middle, 280 m round the east end */
+  const way = (net: RoadNet) => net.route(net.field(110, 100)!, 110, 0)!;
+  /** whether a way went through the middle: its corners there, and nowhere near the east end */
+  const through = (pts: LineFeature['pts']): boolean => pts.some(([x, y]) => x === 100 && y === 100) && !pts.some(([x]) => x > 150);
+
+  it('go round the block rather than through a lane under a building', () => {
+    const r = way(block('service', 20, 80));
+    expect(through(r.pts)).toBe(false);
+    expect(r.metres).toBeGreaterThan(275);
+    expect(r.metres).toBeLessThan(290);
+    // the roof is no one-way street
+    expect(r.against).toBe(false);
+  });
+
+  it('take the lane where no roof is over it, and where nobody told of roofs', () => {
+    expect(through(way(block('service', 0, 0)).pts)).toBe(true);
+    const plain = new RoadNet([street([[0, 0], [200, 0]]), street([[0, 100], [200, 100]]), street([[200, 0], [200, 100]]), street([[100, 0], [100, 100]], 'service')], 750);
+    const r = plain.route(plain.field(110, 100)!, 110, 0)!;
+    expect(through(r.pts)).toBe(true);
+    expect(r.metres).toBeLessThan(125);
+  });
+
+  it('weigh a roofed metre of a lane as twenty: a gateway is driven through where the way round is long', () => {
+    // 5 m of gateway count 100: 215 m in all, against 280 m round
+    expect(through(way(block('service', 40, 45)).pts)).toBe(true);
+    // 10 m count 200: 310 m in all, so round
+    expect(through(way(block('service', 40, 50)).pts)).toBe(false);
+  });
+
+  it('go under a roof to a place that lies behind one', () => {
+    // a yard off the south street, its lane through a gateway; no other way in
+    const net = new RoadNet([street([[0, 0], [200, 0]]), street([[100, 0], [100, 80]], 'service')], 750);
+    net.cover((x, y) => Math.abs(x - 100) < 3 && y > 5 && y < 25);
+    const r = net.route(net.field(100, 70)!, 20, 0)!;
+    expect(r.pts.at(-1)).toEqual([100, 70]);
+    expect(r.metres).toBeGreaterThan(149);
+    expect(r.metres).toBeLessThan(152);
+    expect(r.against).toBe(false);
+  });
+
+  it('go round to a place further up the same lane, beyond the roof', () => {
+    const net = block('service', 20, 80);
+    // in the lane's mouth on the south side, the door in its mouth on the north side: 90 m under the building, 310 m round
+    const r = net.route(net.field(100, 95)!, 100, 5)!;
+    expect(r.pts.some(([x]) => x === 0 || x === 200)).toBe(true);
+    expect(r.pts.at(-1)).toEqual([100, 95]);
+    expect(r.metres).toBeGreaterThan(300);
+    expect(r.metres).toBeLessThan(320);
+    // and back out of the middle of it, either way, when the car is under the roof already
+    expect(net.route(net.field(110, 100)!, 100, 50)).not.toBeNull();
+  });
+
+  it('drive a side street through an arch or under a house as before, and round a long roof over it', () => {
+    expect(through(way(block('minor', 40, 52)).pts)).toBe(true);
+    expect(through(way(block('minor', 20, 80)).pts)).toBe(false);
+  });
+
+  it('leave a bigger street its underpass', () => {
+    for (const kind of ['tertiary', 'secondary', 'primary'] as const) expect(through(way(block(kind, 20, 80)).pts)).toBe(true);
+  });
+
+  it('still tell a way against a one-way street from one under a roof', () => {
+    // the east street goes south only, the west one is not there: north is reached through the lane or against the arrow
+    const net = new RoadNet([
+      street([[0, 0], [200, 0]]),
+      street([[0, 100], [200, 100]]),
+      { ...street([[200, 0], [200, 100]]), oneway: -1 },
+      street([[100, 0], [100, 100]], 'service'),
+    ], 750);
+    net.cover((x, y) => Math.abs(x - 100) < 3 && y > 20 && y < 80);
+    const r = net.route(net.field(110, 100)!, 110, 0)!;
+    expect(through(r.pts)).toBe(true);
+    expect(r.against).toBe(false);
+    expect(r.metres).toBeLessThan(125);
+  });
+});
+

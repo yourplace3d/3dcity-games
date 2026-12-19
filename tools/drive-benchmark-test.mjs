@@ -22,7 +22,9 @@ try {
     ...(!wk ? {executablePath:process.env.CHROME_PATH, args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {executablePath:webkit.executablePath()}),
     ...(process.env.HTTPS_PROXY ? { proxy:{server:process.env.HTTPS_PROXY,bypass:'127.0.0.1,localhost'} } : {}),
   });
-  const page = await browser.newPage({ viewport:wk ? {width:820,height:1180}:{width:1180,height:820},hasTouch:true });
+  // SMALL=1 uses the owner's iPad in-app play window.
+  const viewport = process.env.SMALL ? {width:613,height:551} : wk ? {width:820,height:1180} : {width:1180,height:820};
+  const page = await browser.newPage({ viewport, hasTouch:true });
   const errors = [], starts = [];
   page.on('pageerror',e=>{errors.push(e.message); console.log('error',e.message)});
   page.on('console',m=>{ if (/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST/i.test(m.text())) errors.push(m.text()); if (m.type()==='error') console.log(m.text().slice(0,200)); });

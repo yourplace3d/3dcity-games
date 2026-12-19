@@ -60,6 +60,14 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Checks for the graphics trial (#120)
+
+Under load the joined-roof test stopped after ten frames. The first roof alone can pause the queue
+for twelve. Wait for the queue to settle before checking that both roofs are present. The invitation
+test also fired after teardown, so the trial uses #123’s test fix. Run the paired drive check with
+`SMALL=1 LAB=3` for the owner’s 613 × 551 play window. The [published Mitte replay](docs/graphics.md#large-flat-roofs-and-courtyards)
+passed at this size. No change to the published renderer.
+
 ## 19 December 2026 · Preview only · Large flat roofs and courtyards (#120)
 
 “Start with the large flat roofs and courtyards on PR 120.” Broad roofs looked featureless from the car.

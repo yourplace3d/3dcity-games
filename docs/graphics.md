@@ -83,6 +83,13 @@ textures. A 630-lot Berlin marker sweep in Chromium found zero clips. These are 
 checks. Adaptive scale and shadow resolution differed during the WebKit passes. Measure loading,
 FPS, frame times and memory again in iPad Safari and on a modest phone before a release decision.
 
+In software Chromium at **613 × 551**, the [Mitte replay](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
+on `d8f5efb` ran Detail then Roofs. Geometry at the finish rose from 33.12 to 33.25 MiB. Both
+finished with 18 textures. The roof layer was active throughout the second drive, peaking at
+13 roofs, five openings and 16 vents. With only 18 and 21 frames over the two 24-second drives,
+this checks the features and memory counts only. To repeat the small-window check, set
+`SMALL=1 LAB=3` when running `tools/drive-benchmark-test.mjs`.
+
 ### iPad baseline from the released renderer
 
 Four paired reports on 19 December 2026, iPad Pro 11″ M5, build `benchmark-CdkIUDdo`. All values

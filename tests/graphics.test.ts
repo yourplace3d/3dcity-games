@@ -140,7 +140,13 @@ describe('building detail while driving', () => {
     const camera = new PerspectiveCamera(65,1,1,1000), sun = new DirectionalLight();
     camera.position.set(70,80,170);
     camera.lookAt(70,0,-12);
-    for (let i=0;i<10;i++) detail.update(100,12,90,1,true,true);
+    // A slow first build can pause the queue for up to twelve frames. Settle
+    // both synchronous jobs before checking that the renderer joined them.
+    for (let i=0; i<30; i++) {
+      detail.update(100,12,90,1,true,true);
+      if (!detail.pending) break;
+    }
+    expect(detail.pending).toBe(false);
     detail.prepare(camera,sun);
     expect(detail.details).toBe(2);
     const visible = () => cells.children.filter(m=>m.visible) as Mesh[];

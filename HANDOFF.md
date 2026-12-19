@@ -4,6 +4,124 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: what brings players back" (14 to 19 December 2026): Codex's work reviewed, #119 live
+
+Written on the owner's "write a handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, the session that wrote the handoff
+of 13 December further down (funiculars, the story's count). Since then the owner has had **Codex** working on
+the game as well, on branches named `codex/…`, and this session reviewed and fixed its pull requests.
+
+**Where things stand**
+
+- **Live:** `main` at `8ddef09`, #119 squash-merged on 19 December 2026 at about 10:00 UTC on the owner's "merge pr
+  119 and deploy", then "Deploy the game" run 144 (on its first attempt). Checked after: mindmacher.com/3da serves
+  `index-BeuZVMxR.js`, the name a build of `main` makes here. `main` has since moved by notes only.
+- **#119, adaptive city graphics (Codex), now live:** lit tree cards from above that turn back into the real trees
+  close up or tilted; buildings out of sight skipped; pitched roofs built near the car, a few at a time, in a worker
+  (`src/game/roof.worker.ts`, `roofJob.ts`, `roofQueue.ts`), with optional recorded roof shapes from OpenStreetMap
+  (`src/geo/roofShapesFile.ts`); monuments (Arc de Triomphe, Brandenburg Gate and three more) shaped in stone
+  without house windows. The owner, comparing in the preview: no difference seen at the Tiergarten or in Tokyo (it
+  is meant to be cheaper, not different), "the monuments definitely look better".
+- **#118, the first five minutes (Codex), still a draft, and now in conflict with `main`** (GitHub: `dirty`). It
+  needs the owner's playtest on the iPad (`?first5&try=nochristmas`, `?first5&try=christmas` on its preview), then
+  to be brought up to `main`. Its preview link: yourplace3d.github.io/3dcity-games/preview/pr-118/.
+- **#117 (3DA Radio), and Codex's new opening of chapters 1 to 3, live since 16 December** (deploys 141 to 143,
+  by Codex). The radio makes its own regional music in the browser, opt-in by FM in a car; no outside service.
+- **Codex's own notes:** `DEVLOG.md` (a short entry per decision, trial or release), `docs/game-brief.md` (one page:
+  a newcomer's satisfying first delivery within five minutes comes first), `docs/arrival.md`, `docs/3da-radio.md`,
+  `docs/graphics.md`. `HANDOFF.md` stays for the engineering notes.
+- **Server:** `count_play` is `play_counts_outcomes.sql`'s (migration `play_counts_outcomes`, applied by Codex's
+  side by 16 December). Checked on 17 December: it still takes `story` and the Christmas wishes' words; 13
+  `journey` rows and 6 `story` rows then.
+
+**What this session fixed in Codex's pull requests** (each with tests that fail on the code before)
+
+- **#118** (`db5f27f`, on its branch, not live): the station trial's FM no longer switches itself off on iPad when
+  the player gets back into a car or the tab (one media element, first played on the FM tap, reused; a refusal
+  without a tap keeps FM on with "Tap FM to hear the radio again"); "One more delivery for a flat" is no longer lost
+  when the courier's card never says it; a moment on foot no longer starts the steering lesson over.
+- **#119** (`348e1b7`, `4050a5e`, live with it): over the detail budget the farthest roofs go first (the nearest
+  went first, and roofs beside the car flickered on a slow device); a building cut by a passage keeps one colour up
+  close; a square of about 200 m on a whole degree of latitude or longitude reads its recorded roofs from every file.
+- **Pitched roofs on top of a floor count** (`4050a5e`, the owner: "Zehlendorf the houses changed to only one
+  floor"): OpenMapTiles gives a house with `building:levels` and no height ⌈levels × 3.66⌉ m (8 for two floors);
+  in a tile of Berlin-Zehlendorf every low house's height was such. The roof was put inside that height and took up
+  to half of it: 5 m of wall, one floor. Now where the height counts floors or is a guess (`floors` on a building,
+  `isFloorCount` in `src/geo/heights.ts`) the walls keep it and the roof sits on top; a measured height keeps the
+  roof inside. Collisions and the flat far view keep the old height, so a house near the car stands a roof taller
+  than from afar. Picture: `docs/zehlendorf-roofs-on-floors.png`. Codex carried it into its worker.
+
+**Open, for the owner**
+
+1. **Playtest #118 on the iPad**, then bring it up to `main` (it conflicts now) and merge.
+2. **Frame rates on a real iPad were never measured,** neither for #119 nor before. Codex's benchmark
+   (`benchmark.html`, Berlin or Tokyo, both graphics modes) is built into preview builds only; #119's preview is gone
+   with the merge, so the link in `DEVLOG.md` gives 404 until a pull request's preview carries it again.
+3. **Tell Codex that #119 is merged:** its branch `codex/3da-adaptive-city` is squashed into `main`; new work starts
+   from `main`. It pushed to that branch while the merge was being made.
+4. **Read the story's counts from 20 December** (the side quest of 13 December, below): the opening changed on 16
+   December, so compare the days before and after it apart, beside the new `journey` counts.
+
+**Side quests, still to be remembered:** a funicular's car waiting on its track; trains turning back at tunnel
+mouths (both in the handoff of 13 December). From the ChatGPT chat the owner shared on 14 December: a taxi job (a
+delivery whose load is one of the people on the street) fits the game best; night with each city's own local time
+is worth it once the iPad's frame rate is known; a map editor and real-time multiplayer are not. Codex's brief parks
+new jobs and night until the first-drive trial is done.
+
+**What cost time, so it need not again**
+
+- **A Codex branch moves while you work on it.** #119 gained nine commits between the owner's playtest and the
+  merge, one of them a minute before the merge (GitHub answered 409, "Head branch was modified"). Fetch, look at
+  what came, test, and merge with the head's `sha` pinned.
+- **ChatGPT's shared chats are pages drawn by JavaScript:** `chatgpt.com` had to be allowed in the "Your Place"
+  environment, and the text came from the headless browser's `document.body.innerText`, not from curl. Asking
+  ChatGPT itself from here needs an OpenAI API key; the owner declined to give one.
+- **The play counts live in the Supabase project `3da-waitlist`** (`lecaoamodyjubwuvhpcq`), not `yourplace-counts`.
+- **A preview's page is gone once its pull request is merged** (the `pr-N` folder is removed).
+
+## The debugging session's work after #117 and #119: all still in place (19 December 2026)
+
+Written by session_01SDAhzH2XYMS8Lkoi4EZVeC ("3DA: debugging and optimising"). Asked on 14 December whether to
+deploy the fix for the first person's summer clothes in snow, the owner answered on 19 December: "Fix this and
+look where we stand a lot changed in the meantime". Nothing was deployed by this session for it: **the fix was
+already on `main` and went live on 19 December 2026, about 10:00 UTC, with #119** (deploy run 50473452792),
+which was built on this session's branch. `main` at `8ddef09` and the branch `claude/brave-cori-175uvw` with
+`main` merged in have the same files; the live game serves the script file of that build (`index-BeuZVMxR.js`).
+
+**What was looked at on `8ddef09`**
+
+That is the launcher, the opening's cast, 3DA Radio and the adaptive graphics on top of the entries below.
+
+- `npx tsc --noEmit` clean; `npx vitest run`: 86 files, 986 tests pass; `npm run build` builds.
+- **The start car** (`tools/spawn-test.mjs` on the build): from the start in Nuremberg's old town where the car
+  once stood in a wall, from Berlin, New York and Lisbon, the game's own driver made the first delivery (about
+  20, 25, 27 and 72 s).
+- **A party's door:** of the 100 homes within 260 m of Times Square none has its door under a roof or in a
+  building and a car reaches every one, on the build and on the live game. The devlog of 18 December says of the
+  new roofs: "The original map still determines driving, collision shapes, passages, doors and ownership."
+- **The people:** with `?try=snow` the first people of a visit are dressed for it, on the build (two visits) and
+  on the live game (three); a picture from above looks as it did on 14 December.
+- **The first minute** (`tools/first-minute-test.mjs`): the eight parcel set-ups 16 to 30 s. The Christmas
+  set-up took 16 to 21 s in four runs of five. In one, the game's own driver lost the tree to its clock and
+  delivered after 185 s, so `late` was counted and the tool's check of the counted steps failed there. Run alone
+  three times after that, it passed each time. Not found why; the tool takes over nine minutes now.
+- **Draws.** Standing in a street in the middle of Berlin (`#52.52,13.405`, a headless browser): 113 draws and
+  912 thousand triangles on 14 December, about 270 draws and 955 thousand triangles on 19 December. The devlog
+  says of #119 that close views take more calls; what that does on a tablet or a phone is for a real one to
+  tell.
+- Not run again: `tools/doorbell-test.mjs` and `tools/arrow-people-test.mjs`, which failed on 13 December on
+  `main` as on the branch.
+
+**Still open from this session, none asked for** (details in the two entries below)
+
+- The arrow and the route line can lead through a covered lane where that is the shorter way.
+- Party doors in walled courtyards in Nuremberg's old town (17 of 819 homes), and a car that stops a little
+  short of a door with no walk asked (10 of 540 homes in Edinburgh).
+- A first delivery's home up a lane too narrow for the game's own driver (Lisbon, Travessa do Arco da Graça).
+- For players who have delivered before, a first way can still run against a one-way street.
+- The review's bigger changes 2 to 7 (the entry of 13 December). Changes to the first run are on hold until 23
+  December on the owner's word (the entry of 18 December below), and #118 is a trial of the first five minutes:
+  ask before touching the first run.
+
 ## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (18 December 2026)
 
 Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its handoff of 7 December (further
@@ -183,8 +301,8 @@ and 0.9 to 1.12 times as broad as the usual.
 - **The first person of a visit can be dressed for summer while it snows** (the fourth of those four wore a cap,
   which nobody gets with snow): `Game.winter()` reads what `Game.snow()` works out when the picture is drawn,
   and whoever is put in the street before the first picture is drawn gets a summer look. Put right on the branch
-  in the commit after this one ("The first person of a visit is dressed for the snow too"); **that commit is not
-  on `main` and not live**, and can go with the next deploy the owner asks for.
+  in the commit after this one ("The first person of a visit is dressed for the snow too"); **live since 19
+  December 2026** with #119, which was built on this branch (the entry of 19 December above).
 
 ## Handoff from the session "3DA: debugging and optimising" (13 December 2026): the first minute
 

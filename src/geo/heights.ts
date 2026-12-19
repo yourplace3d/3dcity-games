@@ -9,6 +9,16 @@
 
 export const METRES_PER_LEVEL = 3;
 
+/**
+ * Whether a tile's `render_height` is a floor count: OpenMapTiles gives a building with `building:levels` and no
+ * height ⌈levels × 3.66⌉ m (8 for two floors, 11 for three; in Berlin-Zehlendorf all the houses' heights are
+ * these). A measured height of the same whole metres is taken for one, which costs little: its roof is drawn on top.
+ */
+export function isFloorCount(height: number): boolean {
+  for (let n = 1; n <= 12; n++) if (Math.abs(height - Math.ceil(n * 3.66 - 1e-9)) < 0.01) return true;
+  return false;
+}
+
 export type HeightSource = 'height' | 'levels' | 'median' | 'default';
 
 export interface HeightInfo {

@@ -18,10 +18,11 @@
  * `?try=notrees` leaves them out, to compare.
  */
 
-import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, MeshBasicMaterial, Group, DodecahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, MeshBasicMaterial, DodecahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type { AreaFeature } from '../geo/osm';
 import type { LngLat, Projector } from '../geo/projection';
 import { decodePng } from '../geo/png';
+import { TreeGroup } from './treeImpostor';
 import { snowOn } from '../scene/snowCover';
 import { tilesForSquare } from '../geo/tiles';
 
@@ -258,9 +259,9 @@ const PATCH = 125;
  * is four draws, and those off screen are skipped. A tree throws no real shadow (that doubled the cost of
  * drawing it): a soft dark patch lies where its shadow would fall.
  */
-export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number): Group | null {
+export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number, latitude?: number): TreeGroup | null {
   if (!trees.length) return null;
-  const group = new Group();
+  const group = new TreeGroup();
   group.name = 'trees';
   const patches = new Map<string, Tree[]>();
   for (const t of trees) {
@@ -269,7 +270,10 @@ export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number
     if (list) list.push(t);
     else patches.set(k, [t]);
   }
-  for (const list of patches.values()) patchMesh(group, list, ground);
+  // A gradual latitude blend keeps colour changes small across map edges.
+  // Both full geometry and aerial cards read the same instance colours.
+  const warmth = latitude === undefined ? 0 : Math.max(0, Math.min(1, (46-Math.abs(latitude))/22));
+  for (const list of patches.values()) patchMesh(group, list, ground, warmth);
   return group;
 }
 
@@ -295,7 +299,9 @@ const SUN_RUN = 0.55 / 0.78;
 /** shared by every square: a square's dispose must leave them be */
 for (const g of [crownGeo, firGeo, shadeGeo, trunkGeo]) g.dispose = () => {};
 
-function patchMesh(group: Group, trees: Tree[], ground: (x: number, y: number) => number): void {
+function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: number) => number, warmth: number): void {
+  const meshes: Parameters<TreeGroup['addPatch']>[2] = [];
+  let highest = -Infinity, width = 0;
   const round = trees.filter((t) => !t.fir);
   const firs = trees.filter((t) => t.fir);
   const m = new Matrix4();
@@ -313,9 +319,10 @@ function patchMesh(group: Group, trees: Tree[], ground: (x: number, y: number) =
       m.compose(new Vector3(t.x, g + h - r * FLAT, -t.y), q, new Vector3(r, r * FLAT, r));
       crowns.setMatrixAt(k, m);
       colour.copy(LEAVES[Math.floor(t.r1 * 977) % LEAVES.length]).offsetHSL(0, 0, (t.r2 - 0.5) * 0.06);
+      if (warmth) colour.offsetHSL(warmth * (0.025 + 0.06*t.r2), 0.09*warmth, -0.035*warmth);
       crowns.setColorAt(k, colour);
     });
-    group.add(crowns);
+    meshes.push([crowns, 'leaf']);
   }
   if (firs.length) {
     const cones = new InstancedMesh(firGeo, firMat, firs.length);
@@ -329,18 +336,20 @@ function patchMesh(group: Group, trees: Tree[], ground: (x: number, y: number) =
       colour.copy(NEEDLES[Math.floor(t.r1 * 977) % NEEDLES.length]);
       cones.setColorAt(k, colour);
     });
-    group.add(cones);
+    meshes.push([cones, 'fir']);
   }
   const trunks = new InstancedMesh(trunkGeo, trunkMat, trees.length);
   trees.forEach((t, k) => {
     const g = ground(t.x, t.y);
     // up into the middle of the crown, so no gap shows between them from any side
+    highest = Math.max(highest, g + treeHeight(t));
+    width = Math.max(width, 2 * crownRadius(t));
     const top = t.fir ? treeHeight(t) * 0.3 : treeHeight(t) - crownRadius(t) * FLAT;
     const w = t.fir ? 0.3 : 0.28 + 0.12 * t.r1;
     m.compose(new Vector3(t.x, g - 0.2, -t.y), q.identity(), new Vector3(w, top + 0.2, w));
     trunks.setMatrixAt(k, m);
   });
-  group.add(trunks);
+  meshes.push([trunks, 'trunk']);
   const shades = new InstancedMesh(shadeGeo, shadeMat, trees.length);
   // The shadow runs from the foot of the trunk to where the crown's shadow falls, as one long patch:
   // a patch only where the crown's shadow falls lay apart from the tree, and the tree seemed to float.
@@ -356,9 +365,6 @@ function patchMesh(group: Group, trees: Tree[], ground: (x: number, y: number) =
     shades.setMatrixAt(k, m);
   });
   shades.renderOrder = 1;
-  group.add(shades);
-  for (const mesh of group.children as InstancedMesh[]) {
-    mesh.computeBoundingSphere();
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
+  meshes.push([shades, 'shade']);
+  group.addPatch(highest, width, meshes);
 }

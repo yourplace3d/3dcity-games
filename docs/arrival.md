@@ -6,11 +6,11 @@ For an ordinary local first run, one timed-out parcel can be collected again at 
 
 ## Measuring the opening
 
-The proposed play_counts_outcomes.sql migration adds accepted event names. The existing server ignores new names until the migration is applied. Previews never contribute counts.
+The live database was recording `journey` events on 16 December 2026. See the [event definitions](supabase/play_counts_outcomes.sql) and [client counters](../src/linkCount.ts). Previews never contribute counts.
 
 Each page that begins a local newcomer tour sends journey/begin once. Later events are counted at most once per word on that page. Movement and guidance require the visible tour. The map hint indicates sustained excess distance from the closest point so far. It may reflect a valid detour. The first and second deliveries count completed jobs, including after skipping the hints. Keys count a first purchase, and repair requires keys on that page. Story and jobs describe the continuation label presented on the first accepted result. They are not independent choices on the same screen.
 
-Compare complete UTC days with similar traffic and season. Page reloads and midnight boundaries affect ratios. These counts cannot measure return visits by individual players.
+Compare complete UTC days with similar traffic and season. Page reloads and midnight boundaries affect ratios. These counts cannot measure return visits by individual players. In particular, `moving` is sampled during the visible delivery instruction with a load on board. Someone who skips the tour can deliver without that event.
 
 ```sql
 select day, sum(n) filter (where detail='begin') as starts,

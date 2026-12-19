@@ -10,6 +10,11 @@ import { makeProjector, type LngLat, type Projector } from '../geo/projection';
 import { loadHeightGrid, sampleGrid } from '../geo/terrain';
 import { DATA_ZOOM, fetchTiles, parseTiles, tilesForSquare, type LoadedTile } from '../geo/tiles';
 import { loadRoofSquares } from '../geo/roofSquares';
+import { BuildingDetail } from './buildingDetail';
+import { limestone, monumentAt, monumentDetail, monumentProfile, monumentsIn, taperShaft } from './monuments';
+import { loadMapRoofs } from '../geo/roofShapesFile';
+import { roofsOn } from './roofShapes';
+import type { TreeGroup } from './treeImpostor';
 import { CityModel } from '../scene/cityModel';
 import { PALETTE } from '../scene/overlay';
 import { buildRoadMeshes, disposeRoadMeshes, showRelief } from './roadMesh';
@@ -25,6 +30,7 @@ import type { AreaFeature } from '../geo/osm';
 import { sightsIn, type Sight } from '../landmarks';
 import { LOW_PLACE, localColours, tiledRoofs } from './localColours';
 import { localHeights } from './localHeights';
+import { isFloorCount } from '../geo/heights';
 import { calmGround } from './ground';
 import { readNamedStreets, readStreetNames, type StreetLabel } from './streetNames';
 import { findLots, type Lot } from './homes';
@@ -351,6 +357,20 @@ export class World {
     this.tunnels = new Tunnels(roads);
   }
 
+  trees?: TreeGroup;
+  detail?: BuildingDetail;
+  private decorations: ReturnType<typeof monumentDetail>[] = [];
+  private readonly trials = new Set((new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(','));
+  private readonly original = this.trials.has('classic');
+
+  /** One switch for the camera, the isolated comparison and repeatable browser checks. */
+  updateGraphics(x: number, y: number, height: number, cameraY: number, focalPixels: number, tilt: number,
+                 quality: number, loading = false, original = this.original, pressure = 0) {
+    this.trees?.updateDetail(cameraY, focalPixels, Math.abs(tilt) > 0.001, !original && !this.trials.has('noimpostors'), pressure > 0);
+    this.detail?.update(x, y, height, pressure >= 2 ? 0.5 : quality, !original && !this.trials.has('noroofs'), !original && !this.trials.has('nobatches'), loading, pressure);
+    for (const mesh of this.decorations) mesh.visible = !original && height < (mesh.visible ? 370 : 310);
+  }
+
   /** fuel, fire and police stations, marked with a symbol and not named */
   readonly services: Service[] = [];
 
@@ -398,9 +418,11 @@ export class World {
     m.position.set(x, this.groundY(x, y) + riseUnder((gx, gy) => this.groundY(gx, gy), x, y, SIGN_R) + this.solids.tallestNear(x, y, 5) + 0.8, -y);
     const entry = { x, y, icon };
     this.signs.add(m);
+    this.detail?.trackMarker(m, SIGN_R);
     if (onMaps) this.marks.push(entry);
     return {
       remove: () => {
+        this.detail?.forgetMarker(m);
         this.signs.remove(m);
         m.geometry.dispose();
         const i = this.marks.indexOf(entry);
@@ -415,7 +437,11 @@ export class World {
   /** the tunnels for cars, and who is down in one */
   readonly tunnels: Tunnels;
 
-  static async load(centre: LngLat, texturePx: number): Promise<World> {
+  static async load(centre: LngLat, texturePx: number, original = false): Promise<World> {
+    const trials = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(',');
+    const advanced = !original && !trials.includes('classic');
+    // Optional shape files are never on the path to the first playable frame.
+    const mapped = advanced && !trials.includes('nobatches') && roofsOn() ? loadMapRoofs(centre, AREA_SIZE_M).catch(() => null) : null;
     const [grid, tiles, cover, roofs] = await Promise.all([
       loadHeightGrid(centre, AREA_SIZE_M, GRID_N),
       fetchTiles(tilesForSquare(centre, AREA_SIZE_M, DATA_ZOOM)),
@@ -440,13 +466,16 @@ export class World {
     await breathe();
     // a building with no recorded height takes its neighbours', before tall ones are squashed
     // a place of low houses where roofs are tiled: a village's houses have two floors and red roofs
-    const lowPlace = (tile: string) => (data.tallShare.get(tile) ?? 1) < LOW_PLACE;
+    const tallShare = data.tallShare;
+    const lowPlace = (tile: string) => (tallShare.get(tile) ?? 1) < LOW_PLACE;
     const squareProj = makeProjector(centre);
+    // a floor count, or a guess (the tiles' 5 m, or what `localHeights` makes of it), has its roof on top
+    const floors = data.buildings.map((b) => !b.heightKnown || isFloorCount(b.height));
     const heightCounts = localHeights(data.buildings, data.heights, squareProj, (tile, e, n) => {
       const ll = squareProj.toLngLat(e, n);
       return lowPlace(tile) && tiledRoofs(ll.lat, ll.lon);
     });
-    const buildings = data.buildings.map((b) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole }));
+    const buildings = data.buildings.map((b, i) => ({ poly: b.poly, height: gameHeight(b.height), minHeight: gameHeight(b.minHeight), estimated: false, heightKnown: true, id: b.id, realHeight: b.height, tile: b.tile, whole: b.whole, floors: floors[i] }));
     // roofs out of the ground and the sea to sea level, before anything is built on it
     calmGround(grid, buildings, data.features.sea);
     // small water becomes basins with a rim, taken out of what is painted on the ground
@@ -483,27 +512,49 @@ export class World {
     if (!softGroundWanted()) sharpenGround(model.terrain.surface.material, texturePx);
     await breathe();
     // windows and doors on the walls (`?try=nowindows` leaves them out in that browser)
-    if (windowsOn()) {
-      // a building at a well-known sight stays bare
-      const famous = sightsIn(makeProjector(centre), AREA_SIZE_M / 2);
+    const famous = sightsIn(squareProj, AREA_SIZE_M / 2 + 50);
+    const monuments = advanced && !trials.includes('nomonuments') ? monumentsIn(famous) : [];
+    const withWindows = windowsOn();
+    if (withWindows) {
       model.onBuildings = (mesh) => {
         styleWindows(mesh.geometry, famous, centre.lat, centre.lon);
         addWindows(mesh.material);
       };
     }
-    model.setBuildingSpecs(shapes);
+    const sites = monuments.length ? shapes.map(s => monumentAt(s.whole ?? s.poly, monuments)) : [];
+    model.setBuildingSpecs(sites.length ? shapes.map((s, i) => monumentProfile(s, sites[i])) : shapes);
+    const layer = model.buildingLayer;
+    const protectedParts = new Set<Polygon>();
+    const ground = new Map<typeof monuments[number], number[]>();
+    if (layer && monuments.length) {
+      const { specs, build } = layer;
+      const pattern = build.geometry.getAttribute('aWinA');
+      specs.forEach((s, i) => {
+        const site = sites[i];
+        if (!site) return;
+        protectedParts.add(s.poly);
+        taperShaft(build, i, site);
+        if ((site.kind === 'arch' || site.kind === 'gate') && s.minHeight < 1) {
+          const heights = ground.get(site) ?? [];
+          heights.push(build.buildingGround[i] - grid.min);
+          ground.set(site, heights);
+        }
+        if (pattern) for (let k = build.starts[i]; k < build.starts[i+1]; k++) pattern.setX(k, 0);
+      });
+    }
     await breathe();
     // sports grounds too: turf with sharp edges and white lines
     const pitches = takePitches(data.features.areas, AREA_SIZE_M / 2);
     // at Christmas in the north, snow on the fields, parks, lawns and woods (`snow.ts`)
     model.overlay.snow = snowing(centre.lat);
     model.setFeatures(data.features);
-    const colours = localColours(data.colours, makeProjector(centre), lowPlace, roofs);
+    const colours = localColours(data.colours, squareProj, lowPlace, roofs);
     // by the number of the building as drawn: a piece of one cut by a passage keeps that building's
     // number, and its outline as a whole; a guess is made for the whole building, from its own tile.
     // A low house where roofs are tiled gets a red one, and a house where the satellite saw the roofs
     // around it a roof as those (`LocalColours.house`).
     model.setBuildingTint((e, n, b) => {
+      if (protectedParts.has(b.poly)) return limestone;
       if (b.whole) {
         const [x0, y0, x1, y1] = ringBounds(b.whole.outer);
         [e, n] = [(x0 + x1) / 2, (y0 + y1) / 2];
@@ -540,10 +591,12 @@ export class World {
     // the water below its banks, the quay walls, and bridges with sides, parapets and piers
     const onDeck = onBridgeDeck(roads);
     const pierTest = waterTest(decks.map((d) => ({ poly: d.poly, quay: true })));
-    const waterShape = waterMesh(bodies, model.grid, (x, y) => surfaceY(model, x, y), AREA_SIZE_M / 2, (x, y) => onDeck(x, y) || pierTest(x, y));
+    const waterShape = waterMesh(bodies, model.grid, (x, y) => surfaceY(model, x, y), AREA_SIZE_M / 2,
+      (x, y) => onDeck(x, y) || pierTest(x, y), advanced && !trials.includes('plainwater'));
     if (waterShape) signs.add(waterShape);
     const bridgeShape = bridgeMesh(roads, (x, y) => surfaceY(model, x, y), river);
     if (bridgeShape) signs.add(bridgeShape);
+    let treeGroup: TreeGroup | undefined;
     if (treesWanted()) {
       await breathe();
       const streams = new Streams(data.features.lines);
@@ -556,13 +609,41 @@ export class World {
         onRoad: (x, y) => roads.onRoad(x, y),
         blocked: (x, y) => solids.inside(x, y) || water.at(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
       });
-      const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y));
+      const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y),
+        advanced && !trials.includes('plainleaves') ? centre.lat : undefined);
       // the trunks are solid: cars bump off them, people walk round
       solids.addPosts(trees.map((t) => ({ x: t.x, y: t.y, r: TRUNK_R })));
-      if (treeShape) signs.add(treeShape);
+      if (treeShape) { signs.add(treeShape); treeGroup = treeShape; }
       (model as unknown as { treeCount: number }).treeCount = trees.length;
     }
     const world = new World(centre, model, roads, solids, water, new Streams(data.features.lines), ribbons, stops, signs, buildings.length);
+    world.trees = treeGroup;
+    for (const [site, heights] of ground) {
+      if (heights.length < 4 || Math.max(Math.abs(site.x), Math.abs(site.y)) > world.half - 40) continue;
+      heights.sort((a,b) => a-b);
+      const mesh = monumentDetail(site, heights[Math.floor(heights.length/2)]);
+      model.group.add(mesh);
+      world.decorations.push(mesh);
+    }
+    if (layer && advanced && !trials.includes('nobatches')) {
+      const input: import('./roofShapes').RoofShapesInput = {
+        proj: squareProj, satellite: roofs, sights: famous, outlines: data.outlines,
+      };
+      if (mapped) void mapped.then(shapes => { input.mapped = shapes; });
+      world.detail = new BuildingDetail(model, layer, mapped ? {
+        input, monuments, worker: !trials.includes('noworker'), equipment: !trials.includes('noequipment'),
+        windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon) : undefined,
+        tint: (e,n,s) => {
+          // as the batched tint above: a piece cut by a passage takes the whole building's centre for both
+          if (s.whole) {
+            const [l,b,r,t] = ringBounds(s.whole.outer);
+            [e, n] = [(l+r)/2, (b+t)/2];
+          }
+          return colours.house(e, n, s, true) ?? colours.at(e,n,s.id,s.tile);
+        },
+      } : null);
+      await breathe();
+    }
     world.buildings = shapes.filter((b) => b.minHeight <= 2.6);
     world.roofs = new Roofs(shapes.filter((b) => b.minHeight > 2.6 && b.minHeight < 12));
     world.streetNames = readStreetNames(tiles, world.proj, AREA_SIZE_M / 2);
@@ -599,7 +680,11 @@ export class World {
       foodKept.add(f);
     }
     // the map puts such a place on its building: the symbol lies on the roof, where it can be seen
-    for (const sv of world.services) signs.add(serviceSign(sv, (x, y) => surfaceY(model, x, y) + solids.tallestNear(x, y, 5) + 0.2, (x, y) => surfaceY(model, x, y)));
+    for (const sv of world.services) {
+      const sign = serviceSign(sv, (x, y) => surfaceY(model, x, y) + solids.tallestNear(x, y, 5) + 0.2, (x, y) => surfaceY(model, x, y));
+      signs.add(sign);
+      world.detail?.trackMarker(sign, SIGN_R);
+    }
     if (!world.sights.length) world.sights.push(...townSights(tiles, world.proj, AREA_SIZE_M / 2 - 8));
     await breathe();
     const sightPts = world.sights.map((s): [number, number] => [s.x, s.y]);
@@ -664,6 +749,8 @@ export class World {
   }
 
   dispose(): void {
+    this.detail?.dispose();
+    for (const m of this.decorations) { m.geometry.dispose(); m.material.dispose(); }
     disposeRoadMeshes(this.ribbons);
     this.signs.traverse((o) => (o as Mesh).geometry?.dispose());
     // the trees' per-tree buffers are freed with their meshes, not their shared shapes

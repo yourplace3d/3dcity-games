@@ -77,7 +77,9 @@ tested on its own and can be taken back.
 ### Now: the first five minutes (#118)
 
 1. The owner's word on the gentler police and the quieter Discord line, live since 19 December (#118 is merged).
-2. Frame rates on a real iPad (#120's benchmark), never measured so far.
+2. Frame rates on real devices. Measured on 19 December on an iPad Pro 11″ M5 (#120's four reports, Berlin and
+   Tokyo): 60 FPS while driving with the renderer before #119 and with #119's, which is the test's ceiling and
+   shows no headroom. Not measured: an older iPad, a modest phone, and #120's Compact and Detail trials.
 3. 23 December: read the counts, then decide the first home's next step (the green ring at the nearest station,
    rent before repair, or neither: `HANDOFF.md`).
 4. Still open in the opening, after the hold: panels that overlap (a home's offer, a mission, the tour), missed

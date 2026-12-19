@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 18:09 UTC, by Codex. This block is changed on `main` only
+Last changed 19 December 2026, 18:43 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -36,9 +36,10 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   [Berlin roofs and courtyards](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
-- [Replay Nuremberg on #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio#Nuremberg)
-  on the iPad. Check building flicker, getting into the van and retrying a fare after a swim.
-  The owner reported “Tunnel blocked in nuremberg”. [Retest the gate with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio&v=3f7930b#49.45594,11.08338).
+- The owner asked to try #120’s graphics together with #122 gameplay and real FM on iPad.
+  [Start in Nuremberg near the gate](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=9712319#49.45594,11.08338) or [try the company](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=9712319#Nuremberg).
+  Check building flicker, getting into the van, FM and retrying a fare after a swim. The owner reported
+  “Tunnel blocked in nuremberg”.
   In Chromium, a sedan and van cleared the Laufer Schlagturm in both directions on #122 without traffic.
 - Offline pay, garage fees, sharing a home with a depot, daily caps and ownership changes remain open.
   [The rules tested on #122](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#provisional-rules)

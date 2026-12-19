@@ -6,6 +6,8 @@ import { wav } from '../src/radio/wav';
 import { Announcer, localVoice, News } from '../src/radio/news';
 import { dialKey, readDial, saveDial } from '../src/radio/preferences';
 import { nextNumber } from '../src/radio/player';
+import { T } from '../src/i18n';
+import { playableStations, wireStationTrial } from '../src/radio/stationTrial';
 
 const berlin = { lat: 52.52, lon: 13.405 };
 const rio = { lat: -22.9068, lon: -43.1729 };
@@ -146,10 +148,7 @@ class RenderWorker {
   respond() { this.onmessage({ data: new ArrayBuffer(16) }); }
 }
 
-function setup(denySpeech = false) {
-  vi.useFakeTimers();
-  const work: RenderWorker[] = [];
-  vi.stubGlobal('Worker', class extends RenderWorker { constructor() { super(); work.push(this); } });
+function tunerElements() {
   const button = new Element();
   const fields = new Map<string, Element>();
   const bar = Object.assign(new Element(), { querySelector: (key: string) => {
@@ -159,10 +158,18 @@ function setup(denySpeech = false) {
   } });
   const doc = Object.assign(new EventTarget(), { body: new Element(), hidden: false });
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  vi.stubGlobal('document', doc);
+  return { button, bar, fields, doc };
+}
+
+function setup(denySpeech = false) {
+  vi.useFakeTimers();
+  const work: RenderWorker[] = [];
+  vi.stubGlobal('Worker', class extends RenderWorker { constructor() { super(); work.push(this); } });
+  const { button, bar, fields, doc } = tunerElements();
   if (denySpeech) Object.defineProperty(window, 'speechSynthesis', {
     configurable: true, get() { throw new DOMException('Speech unavailable', 'NotAllowedError'); },
   });
-  vi.stubGlobal('document', doc);
   vi.stubGlobal('fetch', vi.fn());
   vi.stubGlobal('location', { search: '?try=radio' });
   const sources: { onended?: () => void; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[] = [];
@@ -337,6 +344,154 @@ describe('car radio lifecycle', () => {
     vi.advanceTimersByTime(3200);
     expect(message).toHaveBeenCalledTimes(2);
     bus.context.state = 'running';
+    button.click();
+    expect(radio.active()).toBe(true);
+  });
+});
+
+describe('explicit station trial', () => {
+  const local = { name: 'Local', url_resolved: 'https://station.example/local' };
+  const next = { name: 'Next', url_resolved: 'https://station.example/next' };
+  function trial() {
+    vi.useFakeTimers();
+    const { button, bar, fields, doc } = tunerElements();
+    const urls: string[] = [];
+    const pause = vi.fn();
+    vi.stubGlobal('Audio', class {
+      src = '';
+      pause = pause;
+      canPlayType() { return ''; }
+      play() { if (this.src.startsWith('https:')) urls.push(this.src); return Promise.resolve(); }
+      removeAttribute() {}
+      load() {}
+    });
+    const fetch = vi.fn(async () => new Response(JSON.stringify([local, next])));
+    vi.stubGlobal('fetch', fetch);
+    const message = vi.fn();
+    const output = vi.fn((): GainNode | null => ({} as GainNode));
+    const radio = wireStationTrial({ power: button as unknown as HTMLButtonElement, bar: bar as unknown as HTMLElement,
+      output, message, conditions });
+    return { radio, button, bar, fields, doc, output, message, fetch, pause, urls };
+  }
+
+  it('only offers distinct HTTPS stations in formats the browser can play', () => {
+    const list = [null, {}, local, { ...next, name: ' LOCAL ' }, { name: 'Insecure', url_resolved: 'http://example.org' },
+      { ...next, hls: 1 }, { name: 'Playlist', url_resolved: 'https://example.org/a.m3u8?x=1' }];
+    expect(playableStations(list, false)).toEqual([{ name: 'Local', url: local.url_resolved }]);
+    expect(playableStations(list, true)).toHaveLength(3);
+  });
+
+  it('waits for FM, stops after a fine or mute and resumes the chosen station in the new car', async () => {
+    const { radio, button, bar, fields, doc, output, fetch, pause, urls } = trial();
+    radio.update(null, true);
+    button.click();
+    radio.update(berlin, false);
+    button.click();
+    radio.update(berlin, true);
+    expect(fetch).not.toHaveBeenCalled();
+    button.click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved]);
+    fields.get('.next')!.click();
+    expect(urls.at(-1)).toBe(next.url_resolved);
+    radio.update(berlin, false);
+    expect(pause).toHaveBeenCalledOnce();
+    expect(bar.hidden).toBe(true);
+    radio.update(berlin, true);
+    expect(urls).toEqual([local.url_resolved, next.url_resolved, next.url_resolved]);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(radio.active()).toBe(false);
+    doc.hidden = false;
+    output.mockReturnValue(null);
+    radio.update(berlin, true);
+    expect(radio.active()).toBe(false);
+    radio.update(null, true);
+    expect(button.hidden).toBe(true);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('plays again in the next car on iPad, where only an element first played on a tap may play without one', async () => {
+    const { radio, button, message, urls } = trial();
+    let gesture = false;
+    let made = 0;
+    vi.stubGlobal('Audio', class {
+      src = '';
+      unlocked = false;
+      constructor() { made++; }
+      pause() {}
+      canPlayType() { return ''; }
+      play() {
+        if (gesture) this.unlocked = true;
+        if (!this.unlocked) return Promise.reject(new DOMException('No gesture', 'NotAllowedError'));
+        if (this.src.startsWith('https:')) urls.push(this.src);
+        return Promise.resolve();
+      }
+      removeAttribute() {}
+      load() {}
+    });
+    const tap = () => { gesture = true; button.click(); gesture = false; };
+    radio.update(berlin, true);
+    tap();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved]);
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved, local.url_resolved]);
+    expect(made).toBe(1);
+    expect(message).not.toHaveBeenCalled();
+    expect(button.setAttribute.mock.lastCall).toEqual(['aria-pressed', 'true']);
+  });
+
+  it('keeps FM on when the browser refuses to play without a tap, and plays on the next tap', async () => {
+    const { radio, button, message, urls } = trial();
+    let refuse = false;
+    vi.stubGlobal('Audio', class {
+      src = '';
+      pause() {}
+      canPlayType() { return ''; }
+      play() {
+        if (refuse && this.src.startsWith('https:')) return Promise.reject(new DOMException('No gesture', 'NotAllowedError'));
+        if (this.src.startsWith('https:')) urls.push(this.src);
+        return Promise.resolve();
+      }
+      removeAttribute() {}
+      load() {}
+    });
+    radio.update(berlin, true);
+    button.click();
+    await vi.advanceTimersByTimeAsync(1);
+    refuse = true;
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(message).toHaveBeenCalledWith(T.radioTapToResume);
+    expect(button.setAttribute.mock.lastCall).toEqual(['aria-pressed', 'true']);
+    expect(radio.active()).toBe(false);
+    radio.update(berlin, true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(message).toHaveBeenCalledOnce();
+    refuse = false;
+    button.click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urls).toEqual([local.url_resolved, local.url_resolved]);
+    expect(button.setAttribute.mock.lastCall).toEqual(['aria-pressed', 'true']);
+  });
+
+  it('ignores a late directory response after switching off, skipping a stall on the next try', async () => {
+    const { radio, button, urls, message } = trial();
+    radio.update(berlin, true);
+    button.click();
+    button.click();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(urls).toEqual([]);
+    expect(message).not.toHaveBeenCalled();
+    button.click();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(urls).toEqual([local.url_resolved, next.url_resolved]);
+    expect(message).toHaveBeenCalledOnce();
+    expect(radio.active()).toBe(false);
     button.click();
     expect(radio.active()).toBe(true);
   });

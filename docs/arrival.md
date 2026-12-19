@@ -4,6 +4,14 @@ The local tour introduces a recipient, a courier and a property agent named from
 
 For an ordinary local first run, one timed-out parcel can be collected again at its original ring with its original terms. If the car is still there, very far away or on a new map square, the usual nearby pickup takes precedence. Seasonal runs and shared courses keep their predefined routes. The home camera yields to movement, jobs, a change of city, recording and reduced motion.
 
+## First drive trial
+
+On a PR preview, append `?first5&try=nochristmas` for a parcel or `?first5&try=christmas` for the tree. Each page load starts with empty progress in memory. The language choice lasts within the tab. Open the preview without `first5` for its usual saved progress.
+
+On PR 118 only, add `,chase` to that list to get **Start chase** in the top left once in the car. It starts a one-star pursuit with a nearby patrol when the road allows. Try escaping, then start again and let the police catch you. Tour tips and property or garage offers wait during a pursuit. The job clock keeps running. Add `,radio` for the [optional live station test](3da-radio.md#direct-station-test) and tap **FM** to tune in.
+
+The example drag follows the route on screen and yields to the real stick on touch. It returns after eight seconds stationary. The white marker follows the car's nose. Near a ring the prompt switches from following the route to driving through the ring. Skipping ends the guidance. Existing challenges keep their own rules and the map line still respects the player's choice.
+
 ## Measuring the opening
 
 The live database was recording `journey` events on 16 December 2026. See the [event definitions](supabase/play_counts_outcomes.sql) and [client counters](../src/linkCount.ts). Previews never contribute counts.

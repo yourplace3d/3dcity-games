@@ -9,7 +9,10 @@ Add a short entry at the top for each decision, trial or release. Give the date,
 Nuremberg reached play but the camera took longer than 75 seconds to land under software rendering.
 The 4.3-second opening used the same 50 ms frame limit as vehicle physics. The descent now follows
 elapsed time with a one-second limit per frame. A test checks that traffic, job clocks and employee shifts
-still advance at the original rate. Measure the result on a physical iPad before release.
+still advance at the original rate. The revised Nuremberg run completed the fully rendered descent on
+software graphics. Measure the result on a physical iPad before release. During a loaded test run an
+invite form timer fired after its test DOM was removed. Its test now finishes pending focus callbacks
+before teardown.
 
 ## 19 December 2026 · Combined gameplay trial · codex/roadmap-trial
 

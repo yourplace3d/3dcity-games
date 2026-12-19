@@ -48,6 +48,11 @@ export interface Found {
   name?: string;
   /** what was found, written out for a person to check ("Canal Street 101, Boston"), where the search said */
   where?: string;
+  /**
+   * what was found is a street or a house, not a town or a part of one: a place of the player's own, where a
+   * newcomer's first delivery can go (trial `?try=owndoor`, `game/ownDoor.ts`). Never counted, nor sent anywhere
+   */
+  door?: true;
 }
 
 /** A malformed percent escape in a copied link must not stop the start screen. */
@@ -83,7 +88,21 @@ export async function placeAt(at: LngLat): Promise<string | null> {
 
 export interface PhotonFeature {
   geometry: { coordinates: [number, number] };
-  properties: { name?: string; osm_key?: string; osm_value?: string; street?: string; housenumber?: string; city?: string; country?: string };
+  properties: { name?: string; osm_key?: string; osm_value?: string; type?: string; street?: string; housenumber?: string; city?: string; country?: string };
+}
+
+/**
+ * Whether one of Photon's answers is a street or a house rather than a town: it has a house number, or a street
+ * it stands on (a shop, a station, a building with an address), or is a street or a building itself. A town, a
+ * part of one, a park, a lake or a sight with no address is not: the game begins there as it always did.
+ */
+export function isDoor(p: PhotonFeature['properties']): boolean {
+  return !!p.housenumber || !!p.street || p.osm_key === 'highway' || p.osm_key === 'building' || p.type === 'house' || p.type === 'street';
+}
+
+/** The same of Nominatim's answer: its rank is 26 for a street and more for what stands on one. */
+export function isDoorRank(f: { place_rank?: number | string; category?: string }): boolean {
+  return Number(f.place_rank) >= 26 || f.category === 'highway' || f.category === 'building';
 }
 
 const TOWNS = ['city', 'town', 'village'];
@@ -135,16 +154,16 @@ export async function findPlace(q: string): Promise<Found | 'none' | 'silent'> {
       const p = f.properties;
       const street = p.street ? `${p.street}${p.housenumber ? ` ${p.housenumber}` : ''}` : '';
       const where = [p.name, street, p.city, p.country].filter((v, i, all) => v && all.indexOf(v) === i).join(', ');
-      return { at: { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }, name: p.name, ...(where ? { where } : {}) };
+      return { at: { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }, name: p.name, ...(where ? { where } : {}), ...(isDoor(p) ? { door: true as const } : {}) };
     }
   } catch {
     /* slow, busy or down: ask the other one */
   }
   try {
-    const list = await ask<Array<{ lat: string; lon: string; name?: string; display_name?: string }>>(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`, 8000);
+    const list = await ask<Array<{ lat: string; lon: string; name?: string; display_name?: string; place_rank?: number | string; category?: string }>>(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`, 8000);
     answered = true;
     const f = list[0];
-    if (f && Number.isFinite(Number(f.lat)) && Number.isFinite(Number(f.lon))) return { at: { lat: Number(f.lat), lon: Number(f.lon) }, name: f.name || f.display_name?.split(',')[0], ...(f.display_name ? { where: f.display_name } : {}) };
+    if (f && Number.isFinite(Number(f.lat)) && Number.isFinite(Number(f.lon))) return { at: { lat: Number(f.lat), lon: Number(f.lon) }, name: f.name || f.display_name?.split(',')[0], ...(f.display_name ? { where: f.display_name } : {}), ...(isDoorRank(f) ? { door: true as const } : {}) };
   } catch {
     /* fall through */
   }

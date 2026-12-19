@@ -7,10 +7,10 @@
 import type { LngLat } from './geo/projection';
 import { RUN_BANDS, type Course, type Game, type GameEvent } from './game/game';
 import { christmasOn, FAMILY_FAR, FAMILY_NEAR, FAMILY_WAY_MAX, familyLots, GIFTS, loadXmas, MAX_WAY, MIN_WAY, planGifts, standing, storeXmas, treeKept, treeNear, treeUntil, withTree, type XmasStore } from './game/christmas';
-import type { PathState } from './game/roads';
 import { dayOf, doorPoint, type Lot } from './game/homes';
 import { openSpot, ringAlong } from './game/services';
 import { FIRST_FAMILY, FIRST_TREE_WAY, firstFamily, homesAt, placesAhead } from './game/firstDelivery';
+import { OWN_WAY_WIDE, placeAway, startForDoor } from './game/ownDoor';
 import type { World } from './game/world';
 import type { HomesUi } from './homesUi';
 import { T } from './i18n';
@@ -32,6 +32,11 @@ const RING_HOME_M = 60;
 const START_WAY = 800;
 /** the room a tree needs, clear of walls and water (m): its branches (`TREE_R`, 2.1) may brush a wall */
 const TREE_ROOM = 1.6;
+/**
+ * a newcomer's tree to their own door (`ownDoor.ts`): its way from the car may be this much longer than the way
+ * the start was picked by (m), which was measured from the kerb before the car was parked a step along it
+ */
+const OWN_SLACK_M = 40;
 
 type Pt = [number, number];
 /** where a Christmas run goes: a building of the map's, or a spot where none stands (an address from a wish) */
@@ -64,22 +69,34 @@ export class ChristmasUi {
    * To their own home in the part of town loaded (the nearest), else to a family's; from a Christmas wish with an
    * address (`home`), to the home at that address. Null out of season, or where none can be laid out here (no home
    * a road leads to): then the run is as it would have been without Christmas.
+   *
+   * `door` (trial `?try=owndoor`, `ownDoor.ts`): a newcomer's own door, the place they named. They start about
+   * 300 m of road from it and the tree goes there; where that cannot be laid out, the run is a newcomer's as it
+   * is today, to a family a short way on.
    */
-  course(o: { home?: LngLat } = {}): { course: Course; where: string } | null {
+  course(o: { home?: LngLat; door?: LngLat } = {}): { course: Course; where: string } | null {
     const { game } = this.host;
     const w = game.world;
     this.laid = null;
     if (!w || !this.season()) return null;
     // `wayMax`: how long the tree's way by road may be, from its car (the player's own home: as any drop-off)
     const tries: Array<{ home: Home; where: string; wayMax: number }> = [];
+    /** the building at a place, else the place itself, on the street there */
+    const homeAt = (at: LngLat): Home => {
+      const [hx, hy] = w.proj.toLocal(at.lon, at.lat);
+      const lot = w.lots.filter((l) => Math.hypot(l.x - hx, l.y - hy) < RING_HOME_M).sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy))[0];
+      return lot ?? { x: hx, y: hy };
+    };
     // a wish to someone's own address: the building there, else the street there; they start a little way off
     if (o.home) {
-      const [hx, hy] = w.proj.toLocal(o.home.lon, o.home.lat);
-      const lot = w.lots.filter((l) => Math.hypot(l.x - hx, l.y - hy) < RING_HOME_M).sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy))[0];
-      const home = lot ?? { x: hx, y: hy };
+      const home = homeAt(o.home);
       this.startAway(w, home);
       tries.push({ home, where: T.xmasYours(), wayMax: MAX_WAY });
     }
+    // a newcomer's own door: they start a first delivery's way from it, the car facing the way there
+    const door = o.door && !o.home && game.newcomer && !game.car ? homeAt(o.door) : null;
+    const doorStart = door && startForDoor(w.roads, w.half, [door.x, door.y], (line, s) => ringAlong(w.roads, openSpot(w), line, s), { calm: (x, y) => !w.needsRecentre(x, y) });
+    if (doorStart) game.moveStart(doorStart.at);
     const car = game.treeCar();
     const me: Pt = car ? [car.x, car.y] : game.pos();
     const own = this.host.homes()?.ownIn(w) ?? [];
@@ -94,6 +111,11 @@ export class ChristmasUi {
       this.laid = { drop: laid.drop, tree: laid.tree, where };
       return { course: { start: w.proj.toLngLat(me[0], me[1]), legs: laid.legs }, where };
     };
+    // to their own door, from the start picked for it: no way against a one-way street, as any newcomer's
+    if (door && doorStart && car) {
+      const laid = this.layOut(w, door, me, true, OWN_WAY_WIDE[1] + OWN_SLACK_M, MIN_WAY, true);
+      if (laid) return done(laid, T.xmasOwnDoor());
+    }
     // a player who has never delivered: a family's home near by, the tree's way about 300 m of road, so the first
     // "Delivered" comes inside the first minute (`firstDelivery.ts`: which of them, and in what order). Not for a
     // wish to an address, which has its own way, nor where they have a home here (kept on another device, say)
@@ -148,19 +170,8 @@ export class ChristmasUi {
     const [rx, ry] = w.roads.point(n.line, ringAlong(w.roads, openSpot(w), n.line, n.s) ?? n.s);
     const f = w.roads.field(rx, ry);
     if (!f) return;
-    const inside = w.half - 120;
-    let best: { at: PathState; off: number } | null = null;
-    for (let i = 0; i < 16; i++) {
-      const at = w.roads.randomPlace('traffic', rx, ry, FAMILY_NEAR, FAMILY_FAR);
-      if (!at) continue;
-      const [x, y] = w.roads.lanePoint(at, w.roads.lines[at.line].w / 2 + 1);
-      if (Math.abs(x) > inside || Math.abs(y) > inside) continue;
-      const way = w.roads.route(f, x, y)?.metres;
-      if (way === undefined || way < MIN_WAY || way > FAMILY_WAY_MAX) continue;
-      // about as far as a run's first delivery goes by road
-      const off = Math.abs(way - START_WAY);
-      if (!best || off < best.off) best = { at, off };
-    }
+    // about as far as a run's first delivery goes by road (`placeAway`, shared with a newcomer's own door)
+    const best = placeAway(w.roads, f, [rx, ry], { near: FAMILY_NEAR, far: FAMILY_FAR, wayMin: MIN_WAY, wayMax: FAMILY_WAY_MAX, want: START_WAY, inside: w.half - 120, tries: 16 });
     if (best) game.moveStart(best.at);
   }
 

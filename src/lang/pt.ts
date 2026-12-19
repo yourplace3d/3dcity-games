@@ -149,6 +149,7 @@ export const pt: Texts = {
   tagline: 'Dirija por qualquer cidade.',
   guideTitle: 'Controles e símbolos do mapa',
   startIntro: 'Escolha uma cidade, entre no carro e faça sua primeira entrega.',
+  startIntroDoor: 'Digite a sua rua, entre no carro e entregue na sua porta.',
   modesLabel: 'O que jogar',
   modesMore: 'Outros jeitos de jogar',
   modeRun: 'Desafiar amigos',
@@ -159,6 +160,7 @@ export const pt: Texts = {
   modeGuessText: 'Você cai numa cidade sem saber o nome. Dê uma volta e escolha entre quatro.',
   dropMe: 'Me larga em algum lugar',
   searchPlaceholder: 'Cidade, rua ou lat, lon',
+  searchPlaceholderDoor: 'Sua rua, uma cidade ou lat, lon',
   go: 'Ir',
   playAnyway: 'Jogar aqui mesmo assim',
   thinText:
@@ -355,6 +357,7 @@ export const pt: Texts = {
   xmasRunToast: (where, onCar = false) =>
     onCar ? `Corrida de Natal: a árvore está em cima do seu carro. Leve até ${where}` : `Corrida de Natal: a árvore, os presentes e o trenó perdido do Papai Noel até ${where}`,
   xmasYours: () => 'sua casa',
+  xmasOwnDoor: () => 'sua própria porta',
   tourXmasGetInKeys: 'O carro ao seu lado tem uma árvore de Natal em cima: aperte <kbd>E</kbd> pra entrar.',
   tourXmasGetInTouch: 'O carro ao seu lado tem uma árvore de Natal em cima: toque em <b>Entrar</b>.',
   xmasGetInKeys: 'O carro ao seu lado tem uma árvore de Natal em cima: aperte E pra entrar',
@@ -448,6 +451,7 @@ export const pt: Texts = {
   noDropOff: 'Sem destino pra este serviço daqui: tente outro posto',
   noRoadHome: 'Não tem rua daqui até o seu prédio: este é um serviço normal',
   flashPlain: 'Pacote no carro: leve até o anel amarelo',
+  flashOwnDoor: 'Pacote no carro: é pra sua própria porta, no anel amarelo',
   flashCargo: (line) => `${line} no carro: leve até o anel amarelo`,
   cargoLine: (what, to) => `${what} para ${to}`,
   places: {
@@ -491,6 +495,7 @@ export const pt: Texts = {
   splash: 'Tchibum!',
   delivered: 'Entregue',
   deliveryOf: (n, of) => `Entrega ${n} de ${of}`,
+  ownDoorDelivered: (n, of) => `Entregue na sua própria porta (${n} de ${of})`,
   forRunAndCash: (worth, cash) => `+${worth} pra corrida · ${cash} em dinheiro`,
 
   // ---------------------------------------------------------------- rádio, salvar online, Discord, extras

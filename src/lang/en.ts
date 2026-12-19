@@ -111,6 +111,8 @@ export const en = {
   tagline: 'Drive any city.',
   guideTitle: 'Controls and map symbols',
   startIntro: 'Choose a city, take the wheel and make your first delivery.',
+  /** trial `?try=owndoor` (`game/ownDoor.ts`): the start screen asks for the player's own street */
+  startIntroDoor: 'Type your own street, take the wheel and deliver to your own door.',
   modesLabel: 'What to play',
   modesMore: 'Other ways to play',
   modeRun: 'Compare with friends',
@@ -121,6 +123,7 @@ export const en = {
   modeGuessText: 'You are put down in a city without its name. Drive around and pick it from four.',
   dropMe: 'Put me down somewhere',
   searchPlaceholder: 'City, street or lat, lon',
+  searchPlaceholderDoor: 'Your street, a city or lat, lon',
   go: 'Go',
   playAnyway: 'Play here anyway',
   thinText: '<b>There isn\'t much on the map here yet.</b> You can play, but the streets will feel empty. We\'d recommend adding to the map first: this game is built from OpenStreetMap, which anyone can edit.',
@@ -317,6 +320,8 @@ export const en = {
   xmasRunToast: (where: string, onCar = false) => (onCar ? `Christmas run: the tree is on your car. Bring it to ${where}` : `Christmas run: the tree, the presents and Santa’s missing sled to ${where}`),
   /** where a Christmas wish's run goes, when it came with the friend's own address */
   xmasYours: (_c: Case = 'dat') => 'your home',
+  /** where a newcomer's tree goes who named a street or a house of their own (`game/ownDoor.ts`) */
+  xmasOwnDoor: (_c: Case = 'dat') => 'your own door',
   /** the car the tree waits on, said as play begins: in the tour's card, and as a line instead of "Walk to a car and press E" */
   tourXmasGetInKeys: 'The car beside you has a Christmas tree on its roof: press <kbd>E</kbd> to get in.',
   tourXmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap <b>Get in</b>.',
@@ -418,6 +423,8 @@ export const en = {
   noDropOff: 'No drop-off for this job from here: try another station',
   noRoadHome: 'No road from here to your building: this one is an ordinary job',
   flashPlain: 'Package on board: get it to the yellow ring',
+  /** a newcomer's first package, which goes to the place they named (`game/ownDoor.ts`) */
+  flashOwnDoor: 'Package on board: it is for your own door, at the yellow ring',
   /** a package for a place of a kind (`game/cargo.ts`): "Flour for the bakery" */
   flashCargo: (line: string) => `${line} on board: get it to the yellow ring`,
   cargoLine: (what: string, to: string) => `${what} for ${to}`,
@@ -467,6 +474,7 @@ export const en = {
   splash: 'Splash!',
   delivered: 'Delivered',
   deliveryOf: (n: number, of: number) => `Delivery ${n} of ${of}`,
+  ownDoorDelivered: (n: number, of: number) => `Delivered to your own door (${n} of ${of})`,
   /** a run's delivery worth more than a job pays: what it adds to the run's score, and the cash paid */
   forRunAndCash: (worth: string, cash: string) => `+${worth} for the run · ${cash} cash`,
 

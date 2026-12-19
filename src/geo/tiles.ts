@@ -11,6 +11,8 @@
 
 import { VectorTile, classifyRings, type VectorTileFeature, type VectorTileLayer } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
+import { tileMetres } from './tileMetres';
+export { tileMetres, type TileFrame } from './tileMetres';
 import { cacheGet, cacheSet } from './cache';
 import { BAKED, mapFetch } from './mapCache';
 import type { AreaFeature, AreaKind, FeatureSet, LineFeature, LineKind, Settlement, SettlementKind } from './osm';
@@ -89,9 +91,18 @@ export interface TileData {
    * suburbs of houses some ten, city centres from 40 up.
    */
   tallShare: Map<string, number>;
+  /**
+   * The outlines of the buildings standing on the ground (no upper part), as each tile has them, in the square
+   * and `OUTLINES_AROUND_M` round it: a house finds its neighbours here (a row's shared walls, `roofShapes.ts`),
+   * also one at the square's edge, the same from every square.
+   */
+  outlines: Polygon[];
   features: FeatureSet;
   settlements: Settlement[];
 }
+
+/** how far round the square the buildings' outlines are kept for their neighbours (m) */
+export const OUTLINES_AROUND_M = 40;
 
 // ---------------------------------------------------------------- fetching
 
@@ -211,36 +222,6 @@ export function tileKey(t: TileRef): string {
   return `${t.z}/${((t.x % n) + n) % n}/${t.y}`;
 }
 
-/** A square's metres in a tile's own (`tileMetres`). */
-export interface TileFrame {
-  /** a spot */
-  at(x: number, y: number): Pt;
-  /** what one square metre of the square's is in the tile's: a footprint's area times this */
-  area: number;
-}
-
-/**
- * Metres in a frame fixed to a tile (`tileKey`; centred on its middle), from a square's metres: the
- * same for a spot on the earth from every square. A square's own metres are scaled at its own middle,
- * so they differ from the next square's by a hair (0.01 % for squares 750 m apart): enough to change
- * a size rounded for a nudge, or which of two nearly as far neighbours is the nearer. Both are
- * scaled by longitude and latitude alone (`makeProjector`), so one is the other stretched and moved.
- * No tile ('') keeps the square's metres.
- */
-export function tileMetres(proj: Projector, key: string): TileFrame {
-  if (!key) return { at: (x, y) => [x, y], area: 1 };
-  const [z, tx, ty] = key.split('/').map(Number);
-  const n = 2 ** z;
-  const lon = ((tx + 0.5) / n) * 360 - 180;
-  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (ty + 0.5)) / n))) * 180) / Math.PI;
-  const own = makeProjector({ lat, lon });
-  const sx = own.mPerDegLon / proj.mPerDegLon;
-  const sy = own.mPerDegLat / proj.mPerDegLat;
-  const ox = (proj.center.lon - lon) * own.mPerDegLon;
-  const oy = (proj.center.lat - lat) * own.mPerDegLat;
-  return { at: (x, y) => [ox + x * sx, oy + y * sy], area: sx * sy };
-}
-
 /** The tile's own square (without the buffer) in metres: west, south, east, north. */
 export function tileBounds(t: TileRef, proj: Projector): [number, number, number, number] {
   const toLocal = tileProjector(t, 1, proj);
@@ -341,6 +322,8 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   const buildings: TileBuilding[] = [];
   const colours: MappedColour[] = [];
   const heights: MappedHeight[] = [];
+  const outlines: Polygon[] = [];
+  const around = h + OUTLINES_AROUND_M;
   const built = new Map<string, { area: number; tall: number }>();
   // each tile's own square, for a building joined across an edge between two
   const boxes: Array<{ key: string; box: [number, number, number, number] }> = [];
@@ -394,6 +377,10 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
               if (height >= 12) b.tall += area;
               built.set(tile, b);
             }
+          }
+          if (minHeight <= 0.5) {
+            const [x0, y0, x1, y1] = ringBounds(p.outer);
+            if (x1 > -around && x0 < around && y1 > -around && y0 < around) outlines.push(p);
           }
           // a building standing on the ground: an upper part of one (a tower's top) tells no neighbour's height
           if (heightKnown && minHeight <= 0.5) {
@@ -519,7 +506,7 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
   }
 
   const tallShare = new Map([...built].map(([k, b]) => [k, b.area > 0 ? b.tall / b.area : 0]));
-  return { buildings, colours, heights, tallShare, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
+  return { buildings, colours, heights, tallShare, outlines, features: { areas, lines, coastlines: [], sea }, settlements: [...settlements.values()] };
 }
 
 function collectPlaces(t: LoadedTile, proj: Projector, into: Map<string, Settlement>): void {

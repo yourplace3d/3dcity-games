@@ -17,6 +17,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 | How do people speak? | Short, practical lines such as “Meet me in the yellow ring.” Keep the next action clear in [English](src/lang/en.ts), [German](src/lang/de.ts) and [Portuguese](src/lang/pt.ts). |
 | What stays true across cities? | [Story rules](src/game/story.ts), [regional names](src/game/names.ts) and [continuity tests](tests/arrival.test.ts). The [original brainstorm](docs/brainstorm-story.md) records ideas. |
 | Where do assets come from? | [Credits](#credits), [brand files](brand/), [roof data](docs/roof-squares.md), [generated cars](src/game/carBody.ts), [trees](src/game/trees.ts) and [music](src/radio/music.ts) |
+| How does the city adapt to the device? | [Graphics trial, controls, measurements and iPad test](docs/graphics.md) |
 
 ## How it plays
 
@@ -431,6 +432,13 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   the view rises again behind the result, and comes back down when you drive on.
 - **The place is announced** across the screen as the game starts there; for a link with nothing but
   coordinates the game asks the place search which town it is (the point rounded to about 100 m).
+- **City detail trial.** From high above the city, small trees switch to lit cards. At street height the
+  renderer skips groups of buildings outside the view. A worker prepares nearby roofs and small regional
+  details, with a fallback in the game thread. Signs clear the visible roofs. Slower devices can draw less
+  scenery and smaller shadows automatically. Compare eight places including five monuments in
+  [the PR preview](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html) or
+  [benchmark the same drive twice](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html).
+  [Measurements and controls](docs/graphics.md).
 - **Roofs in the colours of the place.** Where OpenStreetMap records a building's colour or material it gets
   that colour, toned down. A building with nothing recorded takes the colour of one of its nearest recorded
   neighbours (at least 6 within 400 m; common colours spread, odd ones barely; recorded greens and blues are
@@ -745,7 +753,7 @@ terrain tiles as `t-{z}-{x}-{y}.png`, vector tiles as base64 text in `v-{z}-{x}-
 - `src/game/cars.ts`: the car: how it moves and collides, its measures (`SPECS`, `LOOK_SPECS`) and paint.
   `src/game/carBody.ts`: how it looks: each car a side outline pushed out to its width, with glass, lamps and
   round wheels, one mesh a car. `src/game/carRegions.ts`: which cars drive where (the regional table).
-- `src/game/trees.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
+- `src/game/trees.ts` and `src/game/treeImpostor.ts`: trees in woods, parks and gardens from the map, with solid trunks. What was
   measured and the parked plan for trees from satellite data: `docs/trees.md`.
 - `src/game/game.ts`: you, traffic, people, police, jobs, camera.
 - `src/game/homes.ts`: which buildings are for sale and their prices, what the player owns, and the rent.

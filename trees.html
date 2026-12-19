@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18242b">
+  <title>3DA · City graphics</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#18242b;color:#f8f6ea;font:16px/1.35 system-ui,sans-serif}
+    main{display:grid;grid-template-columns:1fr 336px;min-height:100vh;min-height:100dvh}
+    #map{position:relative;background:#b3b9a2;min-height:360px;overflow:hidden}
+    canvas{position:absolute;width:100%;height:100%;inset:0}
+    aside{padding:clamp(20px,4vh,42px) 25px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+    header{display:flex;align-items:center;gap:14px}
+    b{color:#ffdc54;font:bold italic 33px/1 system-ui;letter-spacing:-2px}
+    h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.4px}
+    label,dt{display:block;color:#a6bbc4;font-weight:600;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:7px}
+    nav{display:grid;gap:10px}
+    button,select,a{touch-action:manipulation;cursor:pointer;background:#304049;color:#fcfdf9;padding:12px;border:0;border-radius:12px;font:inherit;font-weight:600;min-height:48px}
+    /* WebKit can paint a light native bevel behind the light lettering.
+       Keep the native picker and draw only the closed control here. */
+    #chooser{position:relative;min-width:0}
+    #chooser::after{content:"";position:absolute;right:17px;bottom:22px;width:7px;height:7px;border:solid #fcfdf9;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+    #place{-webkit-appearance:none;appearance:none;color-scheme:dark;width:100%;padding-right:37px;text-overflow:ellipsis;font-size:16px}
+    #place option{background:#304049;color:#fcfdf9}
+    .seg{display:flex;gap:4px;padding:4px;background:#0e191e;border-radius:15px}
+    .seg button{flex:1;background:transparent}
+    button[aria-pressed=true],a{background:#ffdc54;color:#18242b}
+    #test{background:transparent;color:#ffdc54;min-height:44px;padding:10px;font-size:15px;margin-top:-10px}
+    button:disabled,select:disabled{opacity:.55}
+    button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+    dl{margin:0;display:grid;grid-template-columns:1.4fr 1fr;border-top:1px solid #42535b;padding-top:16px}
+    dd{font-variant-numeric:tabular-nums;margin:0;font-weight:650;font-size:23px}
+    #hint{font-size:15px;line-height:1.45;color:#d0dce0;margin:0}
+    a{display:block;text-decoration:none;text-align:center}
+    #notice,#caption,small{position:absolute;left:16px;border-radius:10px;padding:8px 13px;background:#14222be8}
+    #caption{top:16px;font-weight:650;font-size:14px}
+    small{bottom:12px;font-size:11px;left:10px;padding:6px 9px}
+    #notice{left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:16px;text-align:center}
+    [hidden]{display:none}
+    @media(max-width:930px),(orientation:portrait){
+      main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(43dvh,1fr) auto}
+      aside{padding:18px max(16px,4vw) max(16px,env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px 20px;align-items:center}
+      header{grid-column:span 2}nav{grid-column:span 2;grid-template-columns:1.4fr 1fr}dl{border:0;padding:0}
+      #hint{font-size:14px}a{grid-column:span 2}
+    }
+    @media(max-width:560px){
+      aside{gap:12px}nav{grid-template-columns:1fr auto}header{grid-column:span 2}
+      #hint,aside>div,dl{grid-column:span 2}button,select{padding:9px;font-size:14px}dd{font-size:20px}
+      #map{min-height:300px}#caption{font-size:12px}dt{margin:0}b{font-size:26px}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div id="map">
+    <canvas aria-label="Fixed view of the selected neighbourhood"></canvas>
+    <div id="caption"></div>
+    <small>Map data © OpenStreetMap contributors · OpenFreeMap</small>
+    <p role="status" id="notice">Building the city…</p>
+  </div>
+  <aside>
+    <header><b>3DA</b><h1>City graphics</h1></header>
+    <div id="chooser"><label for="place">Compare a place</label><select id="place"></select></div>
+    <p id="hint"></p>
+    <nav>
+      <div class="seg"><button id="original" aria-pressed="false">Original</button><button id="optimized" aria-pressed="true">Optimized</button></div>
+      <button id="zoom">Zoom in</button>
+    </nav>
+    <dl aria-live="polite"><div><dt>Triangles</dt><dd id="triangles">—</dd></div><div><dt>Draw calls</dt><dd id="calls">—</dd></div></dl>
+    <a id="play" href="./">Drive here →</a>
+    <a id="test" href="./benchmark.html">Benchmark both versions →</a>
+  </aside>
+</main>
+<script type="module" src="/src/treesPreview.ts"></script>
+</body>
+</html>

@@ -901,7 +901,12 @@ function begin(): void {
   // at Christmas the car beside them has the tree on its roof: that one
   const touch = document.body.classList.contains('touch');
   if (coached()) toast(game?.xmas?.onCar && !game.job ? (touch ? T.xmasGetInTouch : T.xmasGetInKeys) : touch ? T.walkTouch : T.walkKeys, 'info');
-  else if (step < 0) step = 0;
+  else if (step < 0) {
+    step = 0;
+    // The scene is drawn before the tutorial DOM. Arm the ring now so the
+    // renderer can show it on the very frame that finishes the descent.
+    if (game) game.markStart = true;
+  }
 }
 
 // ------------------------------------------------------------------ where am I?

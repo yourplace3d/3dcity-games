@@ -1,7 +1,7 @@
 // The first minute of a first visit, in a fresh browser on real map tiles (Berlin): from the start screen's
 // "Play in Berlin" to the first delivery, on a phone upright (390×844, 360×740) and on its side by touch and
 // on a desktop with keys, in English and in German. At each step of the tour: the card is up only once the
-// camera has landed, it covers no button, the Get in button is there and pulses and the starting car is
+// camera has landed, it covers no button, the Get in button is there and highlighted and the starting car is
 // ringed; and what is counted (`tour`: 1, 2, 3, 4, late, skip1, left1) is what the page sends. A newcomer's
 // first delivery is a short one (`src/game/firstDelivery.ts`): one ring a short way on, its drop-off a short
 // way on from there, and the seconds of play it took the game's own driver are printed. These eight set-ups are
@@ -41,6 +41,7 @@ const base = `http://${HOST}:${port}/`;
 let browser;
 try {
   browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
     ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: `127.0.0.1,localhost,${HOST}` } } : {}),
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--host-resolver-rules=MAP ${HOST} 127.0.0.1`],
   });
@@ -67,7 +68,14 @@ try {
       await page.evaluate(() => localStorage.setItem('3da-coached', '1'));
       await page.goto(url);
     }
-    const tours = () => counted.filter((c) => c.startsWith('tour:')).map((c) => c.slice(5));
+    // The card and the scene are visible before Playwright necessarily
+    // intercepts the matching fetches. Keep the checks exact once they arrive.
+    const tours = async (minimum = 0) => {
+      const events = () => counted.filter((c) => c.startsWith('tour:')).map((c) => c.slice(5));
+      const deadline = Date.now() + 2000;
+      while (events().length < minimum && Date.now() < deadline) await page.waitForTimeout(20);
+      return events();
+    };
     return { ctx, page, errors, tours };
   };
   // the tour's card, and whether it lies over any button that can be pressed
@@ -86,7 +94,7 @@ try {
     return {
       card: shown(coach), n: document.getElementById('coach-n').textContent, text: document.getElementById('coach-text').textContent, over,
       inView: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight,
-      act: shown(act), actLabel: act.textContent.trim(), pulse: act.classList.contains('pulse') && getComputedStyle(act).boxShadow !== 'none',
+      act: shown(act), actLabel: act.textContent.trim(), highlight: act.classList.contains('pulse') && (getComputedStyle(act).animationName !== 'none' || getComputedStyle(act).boxShadow !== 'none'),
       locator: shown(document.getElementById('drive-car')), demo: shown(document.getElementById('drive-demo')),
       ring: g.startMesh.visible, landed: g.landed, inCar: !!g.car, touch: document.body.classList.contains('touch'),
     };
@@ -136,14 +144,17 @@ try {
     // still coming down: a city loaded is counted, and no card yet
     await page.waitForFunction(() => window.game.cam.h > 0);
     let s = await look(page);
-    if (!s.landed) assert.equal(s.card, false, 'no card while the camera comes down');
+    if (!s.landed) {
+      assert.equal(s.card, false, 'no card while the camera comes down');
+      assert.equal(s.ring, false, 'no starting ring while the camera comes down');
+    }
     await page.waitForFunction(() => window.game.landed);
     await cardSays(page, de ? 'Einsteigen' : 'Get in');
     // The first card sets markStart after drawing. Inspect the ring on the next frame.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     s = await look(page);
     await shot('1-get-in');
-    assert.deepEqual(tours(), ['1'], 'a city loaded is counted, nothing more yet');
+    assert.deepEqual(await tours(1), ['1'], 'a city loaded is counted, nothing more yet');
     assert.equal(s.touch, setup.touch);
     assert.ok(!s.locator && !s.demo, 'no steering cue before entering the car');
     if (setup.xmas) assert.match(s.text, /^The car beside you has a Christmas tree on its roof: tap Get in/);
@@ -152,7 +163,7 @@ try {
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView, 'the card is on the screen');
     if (setup.touch) {
-      assert.ok(s.act && s.pulse, 'the Get in button is there and pulses');
+      assert.ok(s.act && s.highlight, 'the Get in button is there and highlighted');
       assert.equal(s.actLabel, de ? 'Einsteigen' : 'Get in');
     } else assert.match(await page.locator('#hint').textContent(), de ? /einsteigen/ : /get in/);
 
@@ -177,8 +188,8 @@ try {
       await cardSays(page, de ? 'Liefern' : 'Deliver');
       s = await look(page);
       await shot('3-deliver');
-      assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
-      assert.deepEqual(tours(), ['1', '2', '3']);
+      assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
+      assert.deepEqual(await tours(3), ['1', '2', '3']);
       assert.match(s.text, /^Drag on the left/);
       assert.ok(s.locator && s.demo, 'preloaded tree straight to steering');
       assert.deepEqual(s.over, [], 'the card covers no button');
@@ -197,8 +208,8 @@ try {
       await cardSays(page, de ? 'Abholen' : 'Pick up');
       s = await look(page);
       await shot('2-drive');
-      assert.ok(s.inCar && !s.ring && !s.pulse, 'in the car: no ring, no pulse');
-      assert.deepEqual(tours(), ['1', '2']);
+      assert.ok(s.inCar && !s.ring && !s.highlight, 'in the car: no ring, no highlight');
+      assert.deepEqual(await tours(2), ['1', '2']);
       assert.match(s.text, setup.touch ? (de ? /^Zieh links/ : /^Drag on the left/) : de ? /^Halte ↑/ : /^Hold ↑/);
       assert.ok(s.locator && s.demo === setup.touch, 'teach the right input');
       assert.deepEqual(s.over, [], 'the card covers no button');
@@ -233,7 +244,7 @@ try {
     assert.ok(!s.locator && !s.demo, 'clear the steering aids after delivery');
     assert.deepEqual(s.over, [], 'the card covers no button');
     assert.ok(s.inView);
-    assert.deepEqual([...new Set(tours())].sort(), ['1', '2', '3', '4']);
+    assert.deepEqual([...new Set(await tours(4))].sort(), ['1', '2', '3', '4']);
     assert.deepEqual(errors, [], 'no page errors');
     await ctx.close();
   }
@@ -268,7 +279,7 @@ try {
       if (how === 'leave') {
         if (!(await page.evaluate(() => window.game.landed))) {
           await page.evaluate(() => dispatchEvent(new Event('pagehide')));
-          assert.deepEqual(tours(), ['1']);
+          assert.deepEqual(await tours(1), ['1']);
         }
       }
       await page.waitForFunction(() => window.game.landed && !document.getElementById('coach').hidden);
@@ -277,19 +288,19 @@ try {
         await page.locator('#coach-skip').tap();
         assert.equal((await page.locator('#coach-skip').textContent()).trim(), 'Skip? Tap again');
         assert.ok((await look(page)).card, 'one tap: the tour is still on');
-        assert.deepEqual(tours(), ['1']);
+        assert.deepEqual(await tours(1), ['1']);
         await page.locator('#coach-skip').tap();
       } else await page.evaluate(() => { dispatchEvent(new Event('pagehide')); dispatchEvent(new Event('pagehide')); });
       await page.waitForFunction((n) => true, null);
-      assert.deepEqual(tours(), ['1', how === 'skip' ? 'skip1' : 'left1']);
+      assert.deepEqual(await tours(2), ['1', how === 'skip' ? 'skip1' : 'left1']);
       if (how === 'skip') {
         const s = await look(page);
-        assert.ok(!s.card && !s.ring && !s.pulse, 'skipped: the card, the ring and the pulse go');
+        assert.ok(!s.card && !s.ring && !s.highlight, 'skipped: the card, the ring and the highlight go');
         // the steps after a skip go on being counted, with no card: where those who skip leave can be read too
         await page.locator('#btn-action').tap({ force: true });
         await page.waitForFunction(() => !!window.game.car);
         await until(page, 'false', 1);
-        assert.deepEqual(tours(), ['1', 'skip1', '2']);
+        assert.deepEqual(await tours(3), ['1', 'skip1', '2']);
         assert.ok(!(await look(page)).card, 'still no card');
       }
       await ctx.close();
@@ -304,9 +315,9 @@ try {
       await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play');
       await page.waitForFunction(() => window.game.landed);
       const s = await look(page);
-      assert.ok(!s.card && !s.ring && !s.pulse && !s.inCar, 'on foot beside the car, no card, no ring, no pulse');
+      assert.ok(!s.card && !s.ring && !s.highlight && !s.inCar, 'on foot beside the car, no card, no ring, no highlight');
       if (setup.touch) assert.ok(s.act, 'the Get in button is there');
-      assert.deepEqual(tours(), []);
+      assert.deepEqual(await tours(0), []);
       assert.deepEqual(errors, []);
       await ctx.close();
     }

@@ -26,6 +26,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { VisualQuality } from './visualQuality';
 import { turnSigns } from './upright';
 import { Crowd, figureGroup, officerLook, poseFigure, randomLook, stepAlong, type Look, type Pose } from './figures';
 import type { Pt } from '../geo/polygon';
@@ -497,6 +498,8 @@ export class Game {
   adaptive = !navigator.webdriver;
   private fullRatio = 1;
   private ratio = 1;
+  private readonly scenery = new VisualQuality();
+  private adjustScenery = true;
   private readonly pace = { t: 0, n: 0, hold: 0, calm: 0, wait: 9, sinceRaise: 1e9, before: 0, useless: 0 };
   /** a line over the game; `ms`: how long it stays, for one that takes longer to read */
   onToast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void = () => undefined;
@@ -829,6 +832,7 @@ export class Game {
     // or `fullres` in the link (several with commas) each turn one thing off
     const tries = (new URLSearchParams(location.search).get('try') ?? '').split(',');
     this.noSmoke = tries.includes('nosmoke');
+    this.adjustScenery = !tries.includes('classic') && !tries.includes('fixedscenery');
     if (tries.includes('fullres')) this.adaptive = false;
     this.renderer.shadowMap.enabled = !tries.includes('noshadow');
     this.renderer.shadowMap.type = tries.includes('hard') ? BasicShadowMap : PCFShadowMap;
@@ -895,7 +899,25 @@ export class Game {
    */
   tune(dt: number): void {
     const p = this.pace;
-    if (!this.adaptive || !this.render || p.useless >= 2 || dt <= 0) return;
+    if (!this.adaptive || !this.render || dt <= 0) return;
+    if (this.adjustScenery) {
+      const was = this.scenery.level;
+      if (this.loading || p.hold > 0 || document.hidden) this.scenery.resetWindow();
+      else this.scenery.sample(dt);
+      if ((was === 2) !== (this.scenery.level === 2) && this.renderer.shadowMap.enabled) {
+        const shadow = this.sun.shadow;
+        const size = this.scenery.level === 2 ? 1024 : 2048;
+        shadow.mapSize.set(size, size);
+        shadow.map?.dispose();
+        shadow.map = null;
+      }
+    }
+    if (p.useless >= 2) {
+      // The resolution experiment has stopped. Scenery timing still needs
+      // to resume once the hold for a new map square expires.
+      if (p.hold > 0 && !this.loading) p.hold -= dt;
+      return;
+    }
     // a pause, another tab or the next square arriving says nothing about the device
     if (dt > 0.25 || this.loading) {
       p.t = p.n = 0;
@@ -3627,12 +3649,6 @@ export class Game {
   private placeMarkers(): void {
     const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
     const v = this.visit;
-    const sc = this.ringedCar;
-    this.startMesh.visible = !!sc && !sc.gone && !this.car && this.cars.includes(sc);
-    if (sc && this.startMesh.visible) {
-      this.startMesh.position.set(sc.x, this.world.groundY(sc.x, sc.y) + 0.05, -sc.y);
-      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
-    }
     this.visitMesh.visible = !!v && this.insideS <= 0;
     if (v) {
       this.visitMesh.position.set(v.x, this.world.groundY(v.x, v.y) + 0.05, -v.y);
@@ -4080,6 +4096,16 @@ export class Game {
       const from = this.descentFrom || ARRIVE_M * portrait;
       this.cam.h = Math.exp(Math.log(from) + (Math.log(h) - Math.log(from)) * eased);
     } else this.cam.h += (h - this.cam.h) * (1 - Math.exp(-1.8 * dt));
+    // the car to get into, for someone who has never played: a ring that fits round it
+    // (trial 118) or the replacement car after a fine, ringed whether or not the camera has come down
+    const startCar = this.ringedCar;
+    const ringNow = this.atRecovery || this.landed;
+    this.startMesh.visible = ringNow && !!startCar && !startCar.gone && !this.car && this.cars.includes(startCar);
+    if (startCar && this.startMesh.visible) {
+      const pulse = 1 + 0.08 * Math.sin(this.clock * 5);
+      this.startMesh.position.set(startCar.x, w.groundY(startCar.x, startCar.y) + 0.05, -startCar.y);
+      this.startMesh.scale.set(0.8 * pulse, 1, 0.8 * pulse);
+    }
     // under a roof, you are drawn over it
     this.ghost.visible = !this.rising && (this.under || w.roofs.over(px, py));
     this.tunnelShadows(w);
@@ -4124,7 +4150,11 @@ export class Game {
       sc.updateProjectionMatrix();
     }
     this.snow(dt, w, s);
-    if (this.render) this.renderer.render(this.scene, this.camera);
+    if (this.render) {
+      w.updateGraphics?.(s.x, s.y, s.h, this.camera.position.y, this.canvas.height * s.h / (2 * halfH),
+        s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading, undefined, this.scenery.level);
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   /** the snowfall, made the first time it snows (`snow.ts`) */

@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 18:04 UTC, by Codex. This block is changed on `main` only
+Last changed 19 December 2026, 18:09 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -38,6 +38,8 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
 - [Replay Nuremberg on #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio#Nuremberg)
   on the iPad. Check building flicker, getting into the van and retrying a fare after a swim.
+  The owner reported “Tunnel blocked in nuremberg”. [Retest the gate with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio&v=3f7930b#49.45594,11.08338).
+  In Chromium, a sedan and van cleared the Laufer Schlagturm in both directions on #122 without traffic.
 - Offline pay, garage fees, sharing a home with a depot, daily caps and ownership changes remain open.
   [The rules tested on #122](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#provisional-rules)
   are provisional.

@@ -783,6 +783,16 @@ The arrow's way keeps to one-way streets too, and on a street the map has as two
 against a one-way street only where the map has no other way (`wrongWay` in `src/game/roads.ts`). So a place just behind you on a one-way
 street is shown round the block, and a job's distance and clock are those of that way. A way says when it does run against one (`against`
 of `RoadNet.route`): a player's very first delivery is not laid out to such a place (live since 13 December 2026).
+The arrow's way keeps out from under buildings as well, where it can (the owner, 19 December 2026: "Fix the
+arrow leading through covered lanes"). Seen from above, a lane under a building cannot be seen at all, and a car
+in it is only an outline drawn over the roof; so on a lane (the map's `service`: a way through a block, a
+hotel's drive under its tower, a yard's entry) every metre under a roof counts as twenty, and the way goes round
+the block by the streets one can see. On a side street only what a roofed stretch is longer than 15 m counts so:
+an archway or a town gate is driven through as before. Bigger streets are left alone: their underpasses show,
+and traffic drives them. A place that lies behind such a roof is still led to under it, there being no other
+way; and a job's distance, pay and clock are those of the way shown, the real metres, so a longer way round has
+its time (`cover`, `ROOF_COUNTS` and `ROOF_FREE_STREET_M` in `src/game/roads.ts`, told of the roofs in
+`World.load`). Built 19 December 2026, not live yet.
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
 the streets and tracks and mostly carry straight on. On double track a tram keeps to the track of its side of the road (the right-hand
 one, the left-hand one where traffic keeps left): the map says of neither track which way it is run, so that is told from the other track

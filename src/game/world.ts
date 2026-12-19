@@ -646,6 +646,8 @@ export class World {
     }
     world.buildings = shapes.filter((b) => b.minHeight <= 2.6);
     world.roofs = new Roofs(shapes.filter((b) => b.minHeight > 2.6 && b.minHeight < 12));
+    // a route keeps out from under them where it can: a lane under a roof is not seen from above (`RoadNet.cover`)
+    roads.cover((x, y) => world.roofs.over(x, y), (x0, y0, x1, y1) => world.roofs.within(x0, y0, x1, y1));
     world.streetNames = readStreetNames(tiles, world.proj, AREA_SIZE_M / 2);
     world.reserved = readReserved(tiles, world.proj, AREA_SIZE_M / 2);
     // every real one the loaded map holds, to judge by; those in the square and the made-up ones are kept

@@ -634,6 +634,11 @@ export class Roofs {
     return this.near(x, y, x, y).some((i) => inside([x, y], this.roofs[i].poly));
   }
 
+  /** Whether a roof may lie in a box at all (its bounds reach into it): a quick no for most of a town. */
+  within(x0: number, y0: number, x1: number, y1: number): boolean {
+    return this.roofs.length > 0 && this.near(x0, y0, x1, y1).length > 0;
+  }
+
   /** Whether a roof is over a point or comes within `r` of it: looked for at the point and at four round it. */
   overNear(x: number, y: number, r: number): boolean {
     if (!this.roofs.length) return false;

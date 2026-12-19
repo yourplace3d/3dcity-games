@@ -139,6 +139,26 @@ export interface Near {
 const wrongWay = (m: number): number => m * 10 + 5000;
 
 /**
+ * What a metre of a lane under a roof counts as, for a route (the owner, 19 December 2026: "Fix the arrow
+ * leading through covered lanes"). A back lane or a driveway that runs under a building (a way through a block,
+ * a close under a tenement) cannot be seen from straight above: the arrow and the route's line led at a roof,
+ * and nothing showed the way in. Near Times Square the way to a door on West 43rd Street went through 61 m of
+ * such a lane from West 44th. So a route keeps to the open streets wherever the way round is less than twenty
+ * times the roofed stretch longer, and goes under a roof where a place lies behind one.
+ *
+ *  - a lane (`service`): every metre under a roof, a gateway's few as well;
+ *  - a side street (`minor`): what a stretch under a roof is longer than `ROOF_FREE_STREET_M`: a house built over
+ *    the street, a town gate and an arch are driven through as before;
+ *  - a bigger street: never. Its underpass is wide, the traffic drives into it, and it comes out where one looks.
+ */
+const ROOF_COUNTS = 20;
+const ROOF_FREE_STREET_M = 15;
+/** how far apart a line is asked whether a roof is over it (m) */
+const ROOF_STEP_M = 1;
+/** how much of a stretch under a roof counts as its plain metres, by the kind of street (m) */
+const roofFree = (kind: LineKind): number => (kind === 'service' ? 0 : kind === 'minor' ? ROOF_FREE_STREET_M : Infinity);
+
+/**
  * A car this near a junction is still in it (m): the first metres of a route, and its last ones, count the
  * same either way. Without it a car a metre past the corner it was to turn at, on a one-way street, was sent
  * on to the next one.
@@ -146,10 +166,15 @@ const wrongWay = (m: number): number => m * 10 + 5000;
 const IN_JUNCTION_M = 12;
 
 export interface RouteField {
-  /** what the way from each node to the goal counts as: its metres, and more for each stretch against a one-way street */
+  /**
+   * what the way from each node to the goal counts as: its metres, more for each stretch against a one-way street
+   * (`wrongWay`), and more for a lane under a roof (`ROOF_COUNTS`)
+   */
   dist: Float64Array;
   /** the metres of that way */
   metres: Float64Array;
+  /** whether that way runs against a one-way street somewhere (1) */
+  against: Uint8Array;
   line: number;
   s: number;
   x: number;
@@ -176,6 +201,13 @@ export class RoadNet {
   // each edge: the node it leads to, its metres, and the way along the line it is driven (1 with the
   // points, -1 against them; 0 between two lines at a junction)
   private readonly adj: Array<Array<[number, number, 0 | 1 | -1]>> = [];
+  /**
+   * for each line, its stretches under a roof that count for more in a route (`cover`), in order: where each
+   * begins and ends along the line (m), and what a metre of it counts as on top of itself
+   */
+  private roofed: Array<Array<[number, number, number]>> = [];
+  /** for each edge of the graph (as `adj`), what it counts as on top of its metres for the roofs over it (m) */
+  private roofToll: Array<number[] | null> = [];
 
   /** `leftHand`: whether traffic keeps left here, for the track a tram keeps to. */
   constructor(features: LineFeature[], readonly half: number, readonly leftHand = false) {
@@ -297,9 +329,71 @@ export class RoadNet {
     return dir === 0 || mayGo(this.lines[line], dir) ? m : wrongWay(m);
   }
 
-  /** The same for the bit of a line at a route's start or end: free either way within a junction (`IN_JUNCTION_M`). */
-  private tollNear(line: number, dir: 1 | -1, m: number): number {
-    return m <= IN_JUNCTION_M ? m : this.toll(line, dir, m);
+  /**
+   * Tells the network where its streets run under a roof (`over`: whether one is over a point; the world's
+   * `Roofs`), so that a route keeps out from under them where it can (`ROOF_COUNTS`). Without it no roof counts.
+   * `within`: whether a roof may lie in a box at all, a quick no for most of a town (a square is loaded while
+   * the game is played, and this must not hold it up).
+   */
+  cover(over: (x: number, y: number) => boolean, within: (x0: number, y0: number, x1: number, y1: number) => boolean = () => true): void {
+    this.roofed = this.lines.map((l) => {
+      const free = roofFree(l.kind);
+      if (!l.drive || l.tunnel || free === Infinity) return [];
+      const runs: Array<[number, number]> = [];
+      let from = -1;
+      for (let k = 0; k + 1 < l.pts.length; k++) {
+        const [ax, ay] = l.pts[k];
+        const [bx, by] = l.pts[k + 1];
+        const a = l.cum[k];
+        const b = l.cum[k + 1];
+        if (!within(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by))) {
+          if (from >= 0) runs.push([from, a]);
+          from = -1;
+          continue;
+        }
+        for (let sv = Math.ceil(a / ROOF_STEP_M) * ROOF_STEP_M; sv < b; sv += ROOF_STEP_M) {
+          const t = (sv - a) / (b - a);
+          const on = over(ax + (bx - ax) * t, ay + (by - ay) * t);
+          if (on && from < 0) from = sv;
+          else if (!on && from >= 0) {
+            runs.push([from, sv]);
+            from = -1;
+          }
+        }
+      }
+      if (from >= 0) runs.push([from, l.len]);
+      // what is longer than the free metres counts, spread over the whole stretch
+      return runs.filter(([a, b]) => b - a > free).map(([a, b]): [number, number, number] => [a, b, (ROOF_COUNTS - 1) * (1 - free / (b - a))]);
+    });
+    this.roofToll = this.adj.map((edges, u) =>
+      this.roofed[this.nodeLine[u]].length ? edges.map(([v, , way]) => (way === 0 ? 0 : this.roofOver(this.nodeLine[u], this.nodeS[u], this.nodeS[v]))) : null,
+    );
+  }
+
+  /** What the roofs over a line between two places along it count as, on top of its metres (m). */
+  private roofOver(line: number, from: number, to: number): number {
+    const runs = this.roofed[line];
+    if (!runs?.length) return 0;
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    let more = 0;
+    for (const [a, b, each] of runs) more += Math.max(0, Math.min(hi, b) - Math.max(lo, a)) * each;
+    return more;
+  }
+
+  /** Whether a stretch of a line this long, driven this way, is one against a one-way street, for a route. */
+  private wrong(line: number, dir: 0 | 1 | -1, m: number, near = false): boolean {
+    return dir !== 0 && !(near && m <= IN_JUNCTION_M) && !mayGo(this.lines[line], dir);
+  }
+
+  /**
+   * What the bit of a line at a route's start or end counts as, from one place along it to another: its metres,
+   * more against a one-way street unless within a junction (`IN_JUNCTION_M`: free either way there), and more
+   * under a roof.
+   */
+  private tollNear(line: number, from: number, to: number): number {
+    const m = Math.abs(to - from);
+    return (this.wrong(line, to >= from ? 1 : -1, m, true) ? wrongWay(m) : m) + this.roofOver(line, from, to);
   }
 
   /** The points of a line from one arc length to another, either way round. */
@@ -324,6 +418,7 @@ export class RoadNet {
     if (!n) return null;
     const dist = new Float64Array(this.adj.length).fill(Infinity);
     const metres = new Float64Array(this.adj.length).fill(Infinity);
+    const against = new Uint8Array(this.adj.length);
     // a binary heap of [distance, node]
     const heap: Array<[number, number]> = [];
     const push = (d: number, v: number) => {
@@ -357,27 +452,31 @@ export class RoadNet {
     };
     // from the node before the goal the last bit is driven with the line's points, from the one after against them
     this.around(n.line, n.s).forEach(([v, m], k) => {
-      const d = this.tollNear(n.line, k === 0 ? 1 : -1, m);
+      const d = this.tollNear(n.line, this.nodeS[v], n.s);
       if (d < dist[v]) {
         dist[v] = d;
         metres[v] = m;
+        against[v] = this.wrong(n.line, k === 0 ? 1 : -1, m, true) ? 1 : 0;
         push(d, v);
       }
     });
     while (heap.length) {
       const [d, u] = pop();
       if (d > dist[u]) continue;
-      for (const [v, m, way] of this.adj[u]) {
+      const roofs = this.roofToll[u];
+      this.adj[u].forEach(([v, m, way], k) => {
         // the field runs out from the goal, a car drives towards it: from v to u, the edge the other way round
-        const c = this.toll(this.nodeLine[u], -way as 0 | 1 | -1, m);
+        const dir = -way as 0 | 1 | -1;
+        const c = this.toll(this.nodeLine[u], dir, m) + (roofs?.[k] ?? 0);
         if (d + c < dist[v]) {
           dist[v] = d + c;
           metres[v] = metres[u] + m;
+          against[v] = against[u] || this.wrong(this.nodeLine[u], dir, m) ? 1 : 0;
           push(d + c, v);
         }
-      }
+      });
     }
-    return { dist, metres, line: n.line, s: n.s, x: n.x, y: n.y };
+    return { dist, metres, against, line: n.line, s: n.s, x: n.x, y: n.y };
   }
 
   /**
@@ -392,40 +491,42 @@ export class RoadNet {
     if (!n) return null;
     const [p, q] = this.around(n.line, n.s);
     // to the node before this place the car drives against the line's points, to the one after with them
-    const viaP = f.dist[p[0]] + this.tollNear(n.line, -1, p[1]);
-    const viaQ = f.dist[q[0]] + this.tollNear(n.line, 1, q[1]);
+    const viaP = f.dist[p[0]] + this.tollNear(n.line, n.s, this.nodeS[p[0]]);
+    const viaQ = f.dist[q[0]] + this.tollNear(n.line, n.s, this.nodeS[q[0]]);
     const first = viaP <= viaQ ? p : q;
     const count = Math.min(viaP, viaQ);
     // On the goal's own stretch: straight along it, unless the way around its ends counts for less
-    // (a long curved stretch, or the goal behind the car on a one-way street).
+    // (a long curved stretch, the goal behind the car on a one-way street, or a roof over the stretch between).
     const goal = this.around(f.line, f.s);
     if (n.line === f.line && goal[0][0] === p[0] && goal[1][0] === q[0]) {
       const direct = Math.abs(n.s - f.s);
-      const counts = this.tollNear(n.line, f.s >= n.s ? 1 : -1, direct);
-      if (counts <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct, against: counts > direct + 1 };
+      const counts = this.tollNear(n.line, n.s, f.s);
+      if (counts <= count) return { pts: this.slice(n.line, n.s, f.s), metres: direct, against: this.wrong(n.line, f.s >= n.s ? 1 : -1, direct, true) };
     }
     if (!Number.isFinite(count)) return null;
     const metres = f.metres[first[0]] + first[1];
+    const against = !!f.against[first[0]] || this.wrong(n.line, first === p ? -1 : 1, first[1], true);
     const pts = this.slice(n.line, n.s, this.nodeS[first[0]]);
     let u = first[0];
     let run = first[1];
     for (let guard = 0; guard < 5000 && run < maxM; guard++) {
       // The goal lies between graph nodes. Once its direct approach is the field's way from here,
       // finish there rather than following a lower node beyond it and doubling back.
-      const end = goal[0][0] === u ? 1 : goal[1][0] === u ? -1 : 0;
-      if (end && this.tollNear(f.line, end, Math.abs(this.nodeS[u] - f.s)) <= f.dist[u] + 1e-6) break;
+      const end = goal[0][0] === u || goal[1][0] === u;
+      if (end && this.tollNear(f.line, this.nodeS[u], f.s) <= f.dist[u] + 1e-6) break;
       let next = -1;
       let best = Infinity;
       let cost = 0;
-      for (const [v, m, way] of this.adj[u]) {
+      const roofs = this.roofToll[u];
+      this.adj[u].forEach(([v, m, way], k) => {
         // downhill in the field; among those, the neighbour its way runs through
-        const c = f.dist[v] + this.toll(this.nodeLine[u], way, m);
+        const c = f.dist[v] + this.toll(this.nodeLine[u], way, m) + (roofs?.[k] ?? 0);
         if (f.dist[v] < f.dist[u] - 1e-6 && c < best) {
           next = v;
           best = c;
           cost = m;
         }
-      }
+      });
       if (next < 0) break;
       if (this.nodeLine[next] === this.nodeLine[u]) pts.push(...this.slice(this.nodeLine[u], this.nodeS[u], this.nodeS[next]).slice(1));
       else pts.push(this.point(this.nodeLine[next], this.nodeS[next]));
@@ -433,8 +534,7 @@ export class RoadNet {
       u = next;
     }
     if (run < maxM && this.nodeLine[u] === f.line) pts.push(...this.slice(f.line, this.nodeS[u], f.s).slice(1));
-    // each stretch against a one-way street counts kilometres more than its metres
-    return { pts, metres, against: count > metres + 1 };
+    return { pts, metres, against };
   }
 
   /**

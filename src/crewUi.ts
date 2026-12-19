@@ -164,7 +164,7 @@ export class CrewUi {
     const [x0, y0] = out[0];
     const th = Math.atan2(out[1][1] - y0, out[1][0] - x0);
     const { game } = this.host;
-    const cab = h.route.fare && taxiOf(carMixAt(h.route.from.lat, h.route.from.lon).taxi);
+    const cab = h.route.fare && kept.kind !== 'van' && taxiOf(carMixAt(h.route.from.lat, h.route.from.lon).taxi);
     const car = cab
       ? game.place('sedan', x0, y0, th, { look: cab.look, colour: cab.colour ?? kept.colour })
       : sp

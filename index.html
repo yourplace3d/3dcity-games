@@ -125,6 +125,17 @@
         <button id="btn-openjobs" data-t="gotIt">Got it</button>
       </div>
       <div class="panel" id="forsale" hidden></div>
+      <div class="panel" id="street" hidden>
+        <button id="home-lead" hidden><span class="contact contact-agent" aria-hidden="true"></span><span></span></button>
+        <button id="nearby" aria-expanded="false" aria-controls="forsale" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3 21 11 M5 10V21H10V14H14V21H19V10"/></svg><span></span>
+        </button>
+        <button id="job-guide" data-t="openJobs" aria-controls="openjobs" aria-expanded="false" hidden>Open jobs</button>
+      </div>
+      <div class="panel" id="fare-retry" role="group" data-ta="aria-label:taxi" hidden>
+        <b data-t="taxi">Taxi</b><span id="retry-route"></span>
+        <div><button id="retry-yes" data-t="retryFare">Retry fare</button><button id="retry-no" data-t="dismissFare">Dismiss</button></div>
+      </div>
       <button class="panel" id="btn-guess" hidden></button>
       <div id="toasts"></div>
       <div class="panel" id="recovery" role="status" hidden></div>

@@ -4,6 +4,14 @@ The local tour introduces a recipient, a courier and a property agent named from
 
 For an ordinary local first run, one timed-out parcel can be collected again at its original ring with its original terms. If the car is still there, very far away or on a new map square, the usual nearby pickup takes precedence. Seasonal runs and shared courses keep their predefined routes. The home camera yields to movement, jobs, a change of city, recording and reduced motion.
 
+## Street invitations in trial #122
+
+[Three deliveries complete in Nuremberg](company-trial.md#replay-the-nuremberg-feedback) starts with the
+first-flat contact available. A tap opens the conversation. Eligibility is checked again on tap. Only an
+explicit **Later** postpones the next offer. The three illustrations in [contacts.webp](../src/contacts.webp)
+are original generated artwork bundled as one 864 × 288 image, in recipient, courier and agent order.
+Names still come from the regional lists. No image generation or external portrait service runs during play.
+
 ## First drive trial
 
 On a PR preview, append `?first5&try=nochristmas` for a parcel or `?first5&try=christmas` for the tree. Each page load starts with empty progress in memory. The language choice lasts within the tab. Open the preview without `first5` for its usual saved progress.

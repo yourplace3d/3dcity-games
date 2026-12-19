@@ -15,7 +15,7 @@ routing have since reached main. [Test the company in #122](https://yourplace3d.
 | Area | Playable in the trial | Check before a release |
 | --- | --- | --- |
 | First drive | Lighter one-star pursuit, quieter invite, payment cue, next fare, low-speed recovery and brake delay | Play on iPad, measure actual frames, check Lisbon and the first flat |
-| Taxi | Hailing passenger, timed drop-off, regional names, fallback streets, daily target and city records | Thin maps, traffic, balance of distance and bonuses |
+| Taxi | Cars and vans, timed drop-off, retry the same passenger, regional names, daily target and city records | River recovery, traffic, distance and bonuses |
 | First employee | Tenant, car, proven fare, costs, shift, earnings, recall, chapter 11 | A second player job during the first shift, reload and return |
 | Transport | Proven parcels, depot orders, storage, two stock legs, upgrades, vans and a two-crate truck | Short-session fleet income, depot changes and scarce businesses |
 | Property | Three paid service levels after 5, 8 and 12 homes | Compare net rent before and after each hire |
@@ -23,8 +23,18 @@ routing have since reached main. [Test the company in #122](https://yourplace3d.
 | Presentation | Company menu, map destinations and order overlay, optional local solar light, existing collectible cars | Physical phones and iPads, especially night contrast and crowded intersections |
 
 The trial records milestones locally. Production counts, online saves and the 23 December review stay separate.
-The owner decisions below remain open for release. No changes to the first-flat sequence or production economy
-have been made.
+The owner decisions below remain open for release. The trial changes how players open the first-flat invitation.
+It keeps the existing qualification, prices and chapter order.
+
+### What gets the screen and directions
+
+1. **Recovery and police** take priority. Resume the current task when safe, or give the player the retry decision.
+2. **An interrupted fare** reserves its passenger and both stops. Retry returns to pickup, with a new clock only
+   after boarding. Dismiss gives five seconds of play before unsolicited offers resume. Neither pays or unlocks a route.
+3. **An active job** owns navigation from acceptance through drop-off. During a run the next package stays in charge.
+   Drivers can earn in the background without redirecting the player.
+4. **Optional work** waits. First home and the station guide open on tap. Nearby flats show a price at the edge
+   after a brief stop. Getting into a vehicle, walking away or changing buildings closes the details.
 
 ## 1. The idea in one paragraph
 
@@ -97,7 +107,7 @@ Only once the opening holds players better (the counts after 23 December say so)
 
 **Chapter 11, "Your first hire".** Start mission automation with one taxi driver. The player already knows
 both stops and can recognise their own car taking someone there. A home, a tenant, a garage and one suitable
-passenger car are enough. Vans, depots and stock come later.
+car or van are enough. Depots and stock come later.
 
 1. **Choose a route you have driven.** Offer a completed ride inside the home town, for example the station to
    the market. If none qualifies, offer a short local fare to drive now. Free driving stays available.

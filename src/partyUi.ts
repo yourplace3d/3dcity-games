@@ -153,7 +153,7 @@ export class PartyUi {
   can(home: Home): boolean {
     const g = this.host.game;
     const homes = this.host.homes();
-    return !!homes && homes.isHere(home) && !homes.wornDown(home) && !g.job && !g.party && !g.find && !this.playing;
+    return !!homes && homes.isHere(home) && !homes.wornDown(home) && !g.job && !g.order && !g.retryFare && !g.party && !g.find && !this.playing;
   }
 
   /** A party has been thrown at a home of the player's: one that paid its points, or left a best time (for the trophies). */
@@ -622,7 +622,7 @@ export class PartyUi {
         T.notNow,
         (yes) => {
           if (!yes) return this.host.closed?.();
-          if (!this.host.game.job && !this.host.game.party) this.begin(p);
+          if (!this.host.game.job && !this.host.game.party && !this.host.game.order && !this.host.game.retryFare) this.begin(p);
         },
         T.party,
       );

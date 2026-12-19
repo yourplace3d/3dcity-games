@@ -4,6 +4,19 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · Nuremberg street and taxi playtest
+
+The iPad playtest exposed two interruptions. On narrow streets a property card covered the car, and after
+a swim a chapter invitation replaced the passenger. [Replay that starting point](docs/company-trial.md#replay-the-nuremberg-feedback)
+with three deliveries, $810 and a van. Property details and chapter three now open on tap. Three illustrated
+contacts keep local names. Cars and vans can take fares and work taxi routes. A failed fare waits for the
+player to retry or dismiss it. [Mission priorities](docs/roadmap.md#what-gets-the-screen-and-directions)
+keep other offers out of the way.
+
+[Touch regression](tools/street-test.mjs) covers a simulated water entry at the drop-off, a bike, a van,
+one payment, a timeout and the property controls. The sun now follows a fixed shadow grid to reduce shimmer
+on moving views. Recheck the roofs on the original iPad in the same streets before considering release.
+
 ## 19 December 2026 · Trial #122 · Camera descent on slow devices
 
 Nuremberg reached play but the camera took longer than 75 seconds to land under software rendering.

@@ -199,6 +199,10 @@ export class DepotUi {
     head.className = 'depot-head';
     head.textContent = T.depotTitle;
     panel.append(head);
+    if (this.host.game.retryFare) {
+      line(T.rideBusy);
+      return;
+    }
     const on = this.host.game.order;
     if (on) {
       const o = this.state.orders.find((x) => x.id === on.id);
@@ -265,7 +269,7 @@ export class DepotUi {
   private stockJob(flow: 'in' | 'out', stop: Business, pay: number): void {
     const d = this.state.depot;
     const { game } = this.host;
-    if (!d || game.order || !moveStock(d, flow)) return;
+    if (!d || game.retryFare || game.order || !moveStock(d, flow)) return;
     const w = game.world;
     const road = w.roads.nearest(...w.proj.toLocal(d.lon, d.lat), 180, 'drive');
     if (!road) {
@@ -312,7 +316,7 @@ export class DepotUi {
   /** An order is begun: its goods wait at the first business. */
   private drive(o: Order): void {
     const { game } = this.host;
-    if (game.job || game.party || game.find || game.order) return;
+    if (game.job || game.party || game.find || game.order || game.retryFare) return;
     const say = T.flashCargo(T.cargoLine(this.goods(o), T.places[o.to.kind].to));
     game.startOrder({
       id: o.id,

@@ -23,6 +23,8 @@ interface Internals {
   mine: Car | null;
   blowT: number;
   blown: Car | null;
+  clock: number;
+  interruptFare: (why: 'caught' | 'late' | 'dropped') => void;
   frozen: number;
   routePts: Array<[number, number]> | null;
   dry: [number, number];
@@ -120,6 +122,53 @@ describe('city changes', () => {
 
     expect(inside(g).dry).toEqual([-250, 10]);
     expect(inside(g).sinking?.shore).toEqual([-250, 10]);
+  });
+});
+
+describe('fare recovery', () => {
+  const ride = { id: 'ride', pick: {lon: 0, lat: 0}, drop: {lon: 2, lat: 1}, pay: 180, say: '',
+    fare: { passenger: 'Ria', destination: 'Market' } };
+
+  it('reserves the original ride before pickup and waits for recovery and police to clear', () => {
+    const g = game();
+    g.startOrder(ride);
+    expect(g.offersPaused).toBe(true);
+    inside(g).interruptFare('caught');
+    expect(g.order).toBeNull();
+    expect(g.retryFare).toEqual(ride);
+    inside(g).frozen = 1;
+    g.answerFare(true);
+    expect(g.order).toBeNull();
+    inside(g).frozen = 0;
+    g.heat = 1;
+    g.answerFare(false);
+    expect(g.retryFare).toEqual(ride);
+    g.heat = 0;
+    g.answerFare(true);
+    g.answerFare(false);
+    expect(g.order).toEqual(ride);
+    expect(g.job).toBeNull();
+    expect(g.retryFare).toBeNull();
+    expect(g.delivered).toBe(0);
+  });
+
+  it('leaves a quiet interval after dismissal and clears pending choices on mode changes', () => {
+    const g = game();
+    g.startOrder(ride);
+    inside(g).interruptFare('dropped');
+    g.answerFare(false);
+    expect(g.retryFare).toBeNull();
+    expect(g.offersPaused).toBe(true);
+    inside(g).clock += 5;
+    expect(g.offersPaused).toBe(false);
+    g.startOrder(ride);
+    inside(g).interruptFare('dropped');
+    g.openPlay();
+    expect(g.canAnswerFare).toBe(false);
+    expect(g.offersPaused).toBe(false);
+    g.startOrder(ride);
+    g.endOrder();
+    expect(g.retryFare).toBeNull();
   });
 });
 

@@ -14,8 +14,9 @@ export interface Fare {
   metres: number;
 }
 
-export const passengerCar = (car?: { kind: string; look?: string } | null) =>
-  !!car && (car.kind === 'sedan' || car.kind === 'sport') && car.look !== 'scooter' && car.look !== 'pickup';
+export const passengerCar = (car?: { kind: string; look?: string; special?: string } | null) =>
+  !!car && (car.kind === 'sedan' || car.kind === 'sport' || car.kind === 'van') &&
+  car.special !== 'truck' && !['scooter', 'pickup', 'truck', 'ambulance', 'fire'].includes(car.look ?? '');
 
 export function fareAt(w: World, pos: [number, number], sequence: number): Fare | null {
   const net = w.roads;

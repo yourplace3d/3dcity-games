@@ -4,7 +4,7 @@ import type { GarageUi } from './garageUi';
 import type { DepotUi } from './depotUi';
 import type { CrewUi } from './crewUi';
 import { T, money, metres } from './i18n';
-import { fareAt, passengerCar } from './game/taxi';
+import { fareAt } from './game/taxi';
 import { dayOf } from './game/homes';
 import { homeKey } from './game/events';
 import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Route } from './game/staff';
@@ -143,7 +143,7 @@ export class CompanyUi {
 
   private busy() {
     const { game: g } = this.host;
-    return !!(g.find || g.bell || g.party || g.job || g.order || g.heat || g.held);
+    return !!(g.find || g.bell || g.party || g.job || g.order || g.retryFare || g.recovering || g.heat || g.held);
   }
 
   drive() {
@@ -160,7 +160,6 @@ export class CompanyUi {
     }
     const { passenger, destination, pick, drop, pay } = ride;
     game.startOrder({ id: 'ride', fare: { passenger, destination }, pick, drop, pay, say: passenger + ' · ' + destination });
-    toast((passengerCar(game.car) ? T.pickFare + ' ' + passenger : T.rideCar) + ' · ' + money(pay));
   }
 
   menu(root: HTMLElement, demo: boolean) {
@@ -168,7 +167,18 @@ export class CompanyUi {
     const { game, ready, garage } = this.host;
     root.replaceChildren();
     if (demo) root.append(el('small', T.trialHint));
-    if (game.order) {
+    if (game.retryFare?.fare && game.canAnswerFare) {
+      const ride = game.retryFare;
+      const answer = (retry: boolean) => {
+        game.answerFare(retry);
+        this.host.leave();
+      };
+      root.append(
+        row(T.taxi, ride.say),
+        button(T.retryFare, () => answer(true), 'fare-restart'),
+        button(T.dismissFare, () => answer(false), 'cancel-shift'),
+      );
+    } else if (game.order) {
       root.append(
         button(
           game.order.fare ? T.endRide : T.orderOff,

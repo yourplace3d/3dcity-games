@@ -244,7 +244,7 @@ export class StoryUi {
   findFrom(garage: LngLat): boolean {
     const { game } = this.host;
     // a run of three that is on ends with it (`Game.startFind`): the garage's panel says so beforehand
-    if (!this.findOpen() || game.job || game.party || game.find || !game.world || game.auto) return false;
+    if (!this.findOpen() || game.job || game.order || game.retryFare || game.party || game.find || !game.world || game.auto) return false;
     const lookAt = Math.floor(Math.random() * LOOKS.length);
     const kindAt = Math.floor(Math.random() * KINDS.length);
     const plan = game.planFind({ kind: KINDS[kindAt].kind, colour: LOOKS[lookAt].colour }, null, garage);
@@ -649,7 +649,7 @@ export class StoryUi {
     // asked for from the Story tab in chapter 9: again, even after "Not now" today
     const due = asked ? this.story.open === FIND_CHAPTER && !!this.story.opened : findDue(this.story, today);
     // not on the way to a door someone rang at (`doorbellUi.ts`): that comes first
-    if (!due || !this.atHome() || game.job || game.party || game.find || game.bell || !game.run.over || !game.world || game.auto) return false;
+    if (!due || !this.atHome() || game.job || game.order || game.retryFare || game.party || game.find || game.bell || !game.run.over || !game.world || game.auto) return false;
     // one card at a time (the tenants' may have opened this moment), and one thing at a time: not while a
     // home waits for a station's package here
     if ((!asked && this.host.blocked()) || (game.special && game.specialHere())) return false;

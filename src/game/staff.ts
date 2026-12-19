@@ -20,6 +20,7 @@
 
 import { kmBetween } from './bank';
 import type { KeptKind } from './garage';
+import { passengerCar } from './taxi';
 import { JOB_MAX, type JobKind } from './services';
 import { PLACE_KINDS, type PlaceKind } from './cargo';
 
@@ -219,7 +220,7 @@ export const canDrive = (kind: KeptKind): boolean => kind !== 'police';
 
 /** Whether a kept car of this kind can work this route: a line only with a van. */
 export const fits = (kind: KeptKind, r: Route): boolean =>
-  canDrive(kind) && (r.fare ? kind === 'sedan' || kind === 'sport' : !(r.line || r.stock) || kind === 'van');
+  canDrive(kind) && (r.fare ? passengerCar({kind}) : !(r.line || r.stock) || kind === 'van');
 
 /** Driver wage is a share of the base. Personal bonuses never enter payroll. */
 export const tripPay = (r: Route): number => (r.stock === 'in' ? 0 : Math.round(Math.min(JOB_MAX, r.pay) * (1 - WAGE)));
@@ -233,13 +234,13 @@ export const driverOf = (s: Staff, car: number): Hire | null => s.hires.find((h)
  */
 export function hire(
   s: Staff,
-  car: { id: number; kind: KeptKind },
+  car: { id: number; kind: KeptKind; look?: string; special?: string },
   home: string,
   name: string,
   route: Route,
   today: string,
 ): Staff | null {
-  if (!fits(car.kind, route) || driverOf(s, car.id) || s.hires.some((h) => h.home === home) || s.hires.length >= HIRES_MAX)
+  if ((route.fare && !passengerCar(car)) || !fits(car.kind, route) || driverOf(s, car.id) || s.hires.some((h) => h.home === home) || s.hires.length >= HIRES_MAX)
     return null;
   return { ...s, hires: [...s.hires, { car: car.id, home, name, route, since: today }], hired: s.hired + 1 };
 }

@@ -326,6 +326,11 @@ export class HomesUi {
     addEventListener('keydown', (e) => {
       if (e.key.toLowerCase() !== 'b' || e.repeat || this.panel.hidden || this.host.blocked?.()) return;
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
+      if (this.panel.hasAttribute('data-lot') && !this.panel.hasAttribute('data-open')) {
+        const nearby = document.getElementById('nearby');
+        if (nearby && !nearby.hidden) nearby.click();
+        return;
+      }
       this.panel.querySelector<HTMLButtonElement>('button:not(.swatch):not(.party):not(.talk):not(.sell)')?.click();
     });
   }
@@ -591,13 +596,22 @@ export class HomesUi {
     else setTimeout(() => this.host.toast(text, kind, ms), 2600);
   }
 
-  private missionTick(): void {
+  // Eligibility is rechecked on tap. Passing by or losing a fare never counts as declining.
+  homeInvite = false;
+
+  readInvite(): void {
+    if (this.homeInvite) this.missionTick(true);
+  }
+
+  private missionTick(read = false): void {
+    this.homeInvite = false;
     const { game } = this.host;
     const world = this.world;
     if (!world) return;
     const r = this.reno;
     const first = this.homes.homes[0];
     this.syncSpecial();
+    if (game.order || game.retryFare || game.recovering || game.heat || game.bell || game.party || game.find) return;
     if (r?.stage === 'find') {
       if (this.homes.homes.length) {
         // a home was bought some other way: nothing to repair
@@ -689,6 +703,10 @@ export class HomesUi {
     }
     // after a run, its result first: the card comes once it has been seen (and not over another card)
     if (game.job || game.order || game.party || this.host.blocked?.()) return;
+    if (!read) {
+      this.homeInvite = true;
+      return;
+    }
     this.offeredAt = d;
     const price = this.cheapPrice();
     // where new players stop on the way to a first home: the card, its answer, then the steps below
@@ -2109,7 +2127,7 @@ export class HomesUi {
     const world = this.world;
     let found: Lot | null = null;
     let bank = false;
-    if (world && game.speed() < 1.2 && !game.held && !game.atArrival) {
+    if (world && game.speed() < 1.2 && !game.held && !game.atArrival && !game.offersPaused && !game.bell) {
       const [px, py] = game.pos();
       bank = this.banks.some((b) => Math.hypot(b.rx - px, b.ry - py) < BANK_ROAD_M || Math.hypot(b.x - px, b.y - py) < BANK_M);
       let best = BESIDE_M;
@@ -2132,6 +2150,7 @@ export class HomesUi {
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
+    if (!found) this.panel.removeAttribute('data-lot');
     this.panel.hidden = !shown;
     if (!shown) return;
     this.panel.replaceChildren();
@@ -2150,6 +2169,9 @@ export class HomesUi {
     }
     if (!found) return;
     const had = this.homeOf(found);
+    this.panel.dataset.lot = String(world!.lots.indexOf(found));
+    this.panel.dataset.label = had ? T.mapHome : this.soldOut(found) ? T.sold :
+      money(this.worn(found) ? this.fixerPrice(found) : found.price);
     const line = (text: string) => {
       const p = document.createElement('p');
       p.textContent = text;

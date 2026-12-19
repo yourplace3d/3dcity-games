@@ -34,9 +34,16 @@ describe('the first employee', () => {
     expect(back.routes.filter((r) => !r.fare)).toHaveLength(10);
     expect(back.routes.at(-1)?.from).toEqual(to);
     expect(fits('sedan', ride)).toBe(true);
-    for (const kind of ['police', 'van', 'bus'] as const) expect(fits(kind, ride)).toBe(false);
+    expect(fits('van', ride)).toBe(true);
+    expect(passengerCar({ kind: 'van' })).toBe(true);
+    expect(passengerCar({ kind: 'van', look: 'boxvan' })).toBe(true);
+    expect(passengerCar({ kind: 'van', special: 'truck' })).toBe(false);
+    for (const look of ['fire', 'ambulance', 'truck']) expect(passengerCar({kind:'van',look})).toBe(false);
+    for (const kind of ['police', 'bus'] as const) expect(fits(kind, ride)).toBe(false);
     expect(passengerCar({ kind: 'sedan', look: 'scooter' })).toBe(false);
     expect(passengerCar(null)).toBe(false);
+    expect(hire(none(), {id: 1, kind: 'van'}, 'one', 'Lu', ride, day)?.hired).toBe(1);
+    expect(hire(none(), {id: 1, kind: 'sedan', look: 'scooter'}, 'one', 'Lu', ride, day)).toBeNull();
   });
   it('gives a village a connected fare, refuses an empty road graph and skips narrow lanes', () => {
     function town(widthM: number) {

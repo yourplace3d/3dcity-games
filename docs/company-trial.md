@@ -12,6 +12,7 @@ Append one of these to the preview address after its final slash.
 | Start | Suffix |
 | --- | --- |
 | First visit, outside the seasonal run | `?first5&try=nochristmas#Nuremberg` |
+| Three deliveries done, $810, van and optional radio | `?first5&try=afterrun,nochristmas,radio#Nuremberg` |
 | Company with the optional original radio tuner | `?first5&try=company,nochristmas,radio#Nuremberg` |
 | Chase practice | `?first5&try=chase,nochristmas#Nuremberg` |
 | Keep separate test progress | No suffix |
@@ -20,9 +21,20 @@ Append one of these to the preview address after its final slash.
 a car and two vans. It gives you no proven routes. A plain preview starts with its own copy of local progress.
 The original radio needs a tap and stations may be unavailable. Omit `,radio` for generated 3DA Radio.
 
+## Replay the Nuremberg feedback
+
+[Start beside the van](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio#Nuremberg).
+At rest, tap **First flat** to read the agent's message. Passing a building should never open a purchase form.
+Stop for a moment, tap the price at the lower left and use **Close** or get into a car. The keyboard equivalent
+is **B** to open and **B** again for the first available action.
+
+Choose **☰ → Pick up a passenger**. A van can carry the passenger, a scooter cannot. After a swim or a timeout,
+try the same fare again or dismiss it. The original pickup, destination and base pay stay the same. A successful
+ride pays once. Manual cancellation or leaving the session ends the ride without reserving it.
+
 ## Try it on an iPad
 
-1. Start the company version. Get into an ordinary passenger car. Open **☰ → Pick up a passenger**.
+1. Start the company version. Get into a car or van. Open **☰ → Pick up a passenger**.
    Stop inside the pickup ring, stay in the same car and stop at the destination before time runs out.
    Try cancelling a second ride. Only the completed one should be available to hire against.
 2. Open **☰ → Company → Fleet**. Choose a driver under the parked car. Pick the tenant and tap the

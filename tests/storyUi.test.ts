@@ -450,7 +450,7 @@ describe('the way to the worn-down flats', () => {
 });
 
 describe('the first flat, put off', () => {
-  it('is offered again after the next delivery, as chapter 3 says', () => {
+  it('waits for a tap, rechecks pending fares and respects Later', () => {
     vi.stubGlobal('navigator', { webdriver: true });
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
     vi.useFakeTimers();
@@ -461,23 +461,37 @@ describe('the first flat, put off', () => {
       homes: { v: 1, homes: [], paidDay: '' },
       reno: null,
       events: { open: [] },
-      world: {},
+      world: {lots: []},
       wayTo: null,
       noted: new Set<string>(),
+      putOff: 0,
+      offerFrom: 0,
       offeredAt: -1,
       playedS: 100,
       cardAtS: -60,
-    }) as unknown as { missionTick: () => void };
+    }) as unknown as { missionTick: () => void; homeInvite: boolean; readInvite: () => void };
     ui.missionTick();
+    expect(ui.homeInvite).toBe(true);
+    expect(card).not.toHaveBeenCalled();
+    Object.assign(game, { retryFare: {} });
+    ui.readInvite();
+    expect(card).not.toHaveBeenCalled();
+    Object.assign(game, { retryFare: null });
+    ui.missionTick();
+    ui.readInvite();
     expect(card).toHaveBeenCalledTimes(1);
-    expect(card.mock.calls[0][0]).toBe('Private mission: your first home');
+    expect(card.mock.calls[0][0]).toBe('Your first home');
     // "Later": not again at once
     (card.mock.calls[0][4] as (yes: boolean) => void)(false);
     ui.missionTick();
     expect(card).toHaveBeenCalledTimes(1);
-    // the next delivery brings it back
     game.delivered = 3;
     ui.missionTick();
+    expect(ui.homeInvite).toBe(false);
+    game.delivered = 5;
+    ui.missionTick();
+    expect(ui.homeInvite).toBe(true);
+    ui.readInvite();
     expect(card).toHaveBeenCalledTimes(2);
   });
 });

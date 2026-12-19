@@ -22,7 +22,8 @@ import { drawHomes, homeTowns, isCoords } from './homesList';
 import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { CompanyUi } from './companyUi';
-import { seedCompany } from './companyTrial';
+import { seedAfterRun, seedCompany } from './companyTrial';
+import { streetUi } from './streetUi';
 import { passengerCar } from './game/taxi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
@@ -590,9 +591,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   status.textContent = '';
   working(dropping ? T.droppingYou : name ? T.loadingPlace(name) : T.loadingStreets);
   try {
+    const afterRun = !game && seedAfterRun();
     if (!game) {
       companyDemo=seedCompany(at,name ?? nearCity(at) ?? T.yourHomeTown);
-      if(companyDemo) setMode('jobs');
+      if (companyDemo || afterRun) setMode('jobs');
       game = new Game(canvas, small);
       const saved = load();
       game.cash = saved.cash;
@@ -666,7 +668,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       controls.onAction = () => {
         const before = game!.car;
         game!.action();
-        if (game!.car !== before) sound.play('door');
+        if (game!.car !== before) {
+          street.leaveSpot();
+          sound.play('door');
+        }
       };
       controls.onReset = () => game!.reset();
       controls.onRoute = toggleRoute;
@@ -701,7 +706,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
+        blocked: offersBlocked,
         garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
@@ -727,7 +732,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
+        blocked: offersBlocked,
         budget: () => homes?.budget() ?? game!.cash,
         spend: (amount) => {
           if (homes) return homes.spend(amount);
@@ -773,7 +778,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden || step >= 0,
+        blocked: () => offersBlocked() || step >= 0,
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
@@ -795,7 +800,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         toast,
         show: (el, ms) => showEl(el, ms, undefined, false),
         cover,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
+        blocked: offersBlocked,
         // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
         quiet: () => storyQuiet() || step >= 0,
         runOver,
@@ -897,7 +902,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     }
     guidance.reset();
     recovering = false;
-    await game.start(at);
+    await game.start(at, afterRun ? 'van' : 'sedan');
     chase.reset();
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -1087,6 +1092,14 @@ function begin(): void {
 let secret: Round | null = null;
 /** a city to guess is being loaded */
 let dropping = false;
+/** All unsolicited offers defer to the same active task or recovery decision. */
+function screenBusy(): boolean {
+  return !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden;
+}
+function offersBlocked(): boolean {
+  return !!game?.offersPaused || screenBusy();
+}
+
 /** the card with the four names is up and the game waits behind it */
 let guessing = false;
 
@@ -1793,16 +1806,8 @@ function showBoard(run: Score | null): void {
   if (run && !BAKED) countPlay('result', 'shown');
 }
 
-/** How to find the open jobs: shown as a run's result is left behind, until it is tapped away or a while has passed. */
-let openJobsT = 0;
-function openJobs(show: boolean): void {
-  clearTimeout(openJobsT);
-  // while a car is looked for there are no jobs to point at
-  if (show && game?.find) return;
-  $('openjobs').hidden = !show;
-  if (show) openJobsT = window.setTimeout(() => openJobs(false), 16000);
-}
-$('btn-openjobs').addEventListener('click', () => openJobs(false));
+const street = streetUi($, () => homes?.readInvite());
+const openJobs = street.suggestJobs;
 
 function closeBoard(): void {
   game?.comeDown();
@@ -1941,7 +1946,7 @@ const testChase = !!import.meta.env.VITE_PREVIEW && query.has('first5') && query
 
 function paint(h: Hud): void {
   const prompt = $('recovery');
-  if (!prompt.hidden && (!game?.atRecovery || game.car)) prompt.hidden = true;
+  if (!prompt.hidden && (!game?.atRecovery || game.car || game.retryFare)) prompt.hidden = true;
   put('cash', fmtMoney(h.cash));
   chase.paint(h.pursuit);
   testChase?.($('heat').hidden && playing && !secret && !rival && !menuOpen && !mapOpen && !welcoming && !guessing);
@@ -1979,9 +1984,16 @@ function paint(h: Hud): void {
     $('job').dataset.kind= fare?'taxi':'supply';
     const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
       : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
-    const line = [fare && toGoal<12 && passengerCar(game.car)?T.rideStop:label, fmtM(h.job?.road??h.job?.metres??toGoal),h.job?fmtTime(h.job.left):'',game.order.pay?fmtMoney(game.order.pay):''].filter(Boolean).join(' · ');
-    if ($('job').textContent !== line) {
-      $('job').textContent=line;
+    const title = fare && h.target && h.target.metres < 12 && passengerCar(game.car) ? T.rideStop : label;
+    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job ? fmtTime(h.job.left) : '',
+      game.order.pay ? fmtMoney(game.order.pay) : ''].filter(Boolean).join(' · ');
+    const job = $('job');
+    if (job.textContent !== title + metrics) {
+      const task = document.createElement('span');
+      task.textContent = title;
+      const info = document.createElement('small');
+      info.textContent = metrics;
+      job.replaceChildren(task, info);
       delete last.job;
       invalidateBoxes();
     }
@@ -2390,9 +2402,10 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite);
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
-    results.pending || !$('result').hidden || (game.atRecovery && !game.car) || !$('heat').hidden);
+    game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);
   naviTick();
   markT -= dt;
   if (markT <= 0) {
@@ -2512,7 +2525,7 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   $('business').hidden=!!secret || !!rival || !company || step>=0 || !!BAKED;
   if(!$('business').hidden) company?.menu($('business'),companyDemo);
   const jobs = !!game?.run.over;
-  $('btn-switch').hidden = !!secret || !!game?.order;
+  $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare;
   if (secret) {
     $('pause-line').textContent = T.pauseGuess;
     return;
@@ -2914,7 +2927,7 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
       .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
       .filter((h) => h.d < 24)
       .sort((a, b) => a.d - b.d)[0];
-    if (hit && game && (game.order || game.job || game.find || game.party || game.bell || !game.run.over)) {
+    if (hit && game && (game.retryFare || game.order || game.job || game.find || game.party || game.bell || !game.run.over)) {
       showMap(false);
       toast(game.run.over ? T.rideBusy : T.finishRoute,'info');
       return;
@@ -3034,5 +3047,5 @@ const radio = gameTuner({
     return { snow: snowing(game.world.centre.lat), traffic: nearby.length };
   },
 });
-// its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
-keepClear([$('radio-bar'), $('song-bar')], $('forsale'), $('minimap'));
+// The radio bars share the right edge with the little map.
+keepClear([$('radio-bar'), $('song-bar')], $('minimap'));

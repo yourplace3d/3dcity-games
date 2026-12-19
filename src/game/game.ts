@@ -42,6 +42,7 @@ import { laneOffset, mayGo, RAIL_ON, SPEED_LIMIT, type PathState, type Pick, typ
 import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
 import { passengerCar } from './taxi';
+import { anchorSun } from './shadowGrid';
 import { DROP, JOB_MAX, JOB_OF, jobCash, jobWorth, openPay, openSpot, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
@@ -674,6 +675,40 @@ export class Game {
   party: PartyRun | null = null;
   /** The depot's order being driven, if any (`depot.ts`). */
   order: OrderRun | null = null;
+  // A failed ride reserves the next choice, never the passenger, pay or clock.
+  // Like the active trip it exists only in this play session.
+  retryFare: OrderRun | null = null;
+  private offersAfter = 0;
+
+  get recovering(): boolean {
+    return !!this.sinking || this.frozen > 0 || this.blowT > 0;
+  }
+
+  /** Priority for unsolicited missions. Doorbells can still complete their own visit. */
+  get offersPaused(): boolean {
+    return !!(this.recovering || this.heat || this.retryFare || this.order || this.job || this.find || this.party ||
+      this.clock < this.offersAfter || (this.atRecovery && !this.car));
+  }
+
+  get canAnswerFare(): boolean {
+    return !!this.retryFare && !this.recovering && !this.held && !this.heat && this.run.over &&
+      !this.order && !this.job && !this.party && !this.find && !this.bell;
+  }
+
+  private interruptFare(why: 'caught' | 'late' | 'dropped'): void {
+    if (!this.order?.fare) return;
+    this.retryFare = this.order;
+    if (this.job?.order) this.endJob(false, why);
+    else this.endOrder();
+  }
+
+  answerFare(retry: boolean): void {
+    if (!this.canAnswerFare || !this.retryFare) return;
+    const ride = this.retryFare;
+    this.retryFare = null;
+    if (retry) this.startOrder(ride);
+    else this.offersAfter = this.clock + 5;
+  }
   /** The car being looked for (`FindRun`): while it is on, no other jobs and no run. */
   find: FindRun | null = null;
   /** What happened with the car looked for; `metres`: for 'done', how far it was driven back. */
@@ -767,6 +802,8 @@ export class Game {
     this.party = null;
     this.bell = null;
     this.order = null;
+    this.retryFare = null;
+    this.offersAfter = 0;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
@@ -791,6 +828,8 @@ export class Game {
     this.party = null;
     this.bell = null;
     this.order = null;
+    this.retryFare = null;
+    this.offersAfter = 0;
     this.comeDown();
     this.declined.clear();
     this.slowSaid = false;
@@ -1042,7 +1081,7 @@ export class Game {
   // ------------------------------------------------------------------ squares
 
   /** Start in the square around a place, on foot beside a car. */
-  async start(at: LngLat): Promise<void> {
+  async start(at: LngLat, starter: 'sedan' | 'van' = 'sedan'): Promise<void> {
     const world = await World.load(areaCentre(at), this.texturePx);
     const [x, y] = world.proj.toLocal(at.lon, at.lat);
     const spot = world.roads.nearest(x, y, 500, 'traffic') ?? world.roads.nearest(x, y, 900, 'drive');
@@ -1063,7 +1102,7 @@ export class Game {
     this.scene.add(world.model.group);
     // the car where a car fits, and the player beside it (`startSpot.ts`)
     const parked = this.parkedBeside(place);
-    const car = this.addCar('sedan', parked.car[0], parked.car[1], parked.th);
+    const car = this.addCar(starter, parked.car[0], parked.car[1], parked.th);
     car.driver = 'none';
     this.startCar = car;
     this.arriveBeside(car);
@@ -1091,6 +1130,8 @@ export class Game {
   }
 
   private clear(): void {
+    this.retryFare = null;
+    this.offersAfter = 0;
     this.startCar = null;
     this.arrival = null;
     if (this.world) {
@@ -2486,6 +2527,7 @@ export class Game {
     // a party's food on board is lost with it: the party says so, and offers to fetch it again
     const food = !!this.job?.party;
     const load = !!this.job && !food;
+    this.interruptFare('caught');
     if (this.job) this.endJob(false, 'caught');
     if (this.order) this.endOrder();
     if (food) {
@@ -2611,6 +2653,7 @@ export class Game {
   }
 
   private jobs(dt: number): void {
+    if (this.retryFare || (!this.order && !this.job && !this.party && !this.find && !this.bell && this.run.over && this.clock < this.offersAfter)) return;
     const w = this.world;
     const [px, py] = this.pos();
     if (this.job) {
@@ -2638,7 +2681,7 @@ export class Game {
       const fare = this.order?.fare;
       const stock = this.order?.stock;
       if (fare && (!passengerCar(this.car) || this.car !== j.car0 || !this.car || this.car.hp <= 0)) {
-        this.endOrder();
+        this.interruptFare('dropped');
         this.onToast(T.rideLost, 'bad');
         return;
       }
@@ -2657,7 +2700,6 @@ export class Game {
         // an ordinary job, from a place to a place: a route a driver can work later (`staff.ts`)
         // an order keeps its own pay, which went by its distance
         const route = this.from && !j.special ? { from: this.from, to: j.to.at, pay: j.order ? Math.min(JOB_MAX, j.pay) : openPay(j.kind, j.pay) } : undefined;
-        if (j.order) this.order = null;
         if (!r.over) {
           r.done++;
           r.score += worth;
@@ -2683,7 +2725,8 @@ export class Game {
         }
       } else if (j.left <= 0) {
         this.onSound('late');
-        this.endJob(false, 'late');
+        if (fare) this.interruptFare('late');
+        else this.endJob(false, 'late');
         if (j.party) {
           this.party = null;
           this.onPartyEnd('cold', 0);
@@ -2763,7 +2806,7 @@ export class Game {
       const d = Math.hypot(x - px, y - py);
       // a station's job (the open jobs): a card first, once the player has stopped at the ring
       if (this.asks(m)) {
-        if (!this.moved) continue;
+        if (!this.moved || this.offersPaused) continue;
         const atIt = d < OFFER_M || (d < 160 && this.atStationOf(m));
         if (this.declined.has(m)) {
           // asked once: again only after driving off, away from the ring and from the station
@@ -2908,7 +2951,7 @@ export class Game {
     this.routeT = 0;
     this.routePts = null;
     for (const p of this.pickups.splice(0)) this.scene.remove(p.mesh);
-    this.onToast(o.say, 'info');
+    if (!o.fare) this.onToast(o.say, 'info');
     this.onSound('pickup');
   }
 
@@ -3187,7 +3230,7 @@ export class Game {
     // a way asked for (a home, the bank, a station): the little map shows it too, not the nearest package
     // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead). Not on a run of
     // three: one mission at a time, and the run is it (a way asked for in the menu puts the run down first)
-    if (this.guide && !this.order && !this.party && this.run.over) {
+    if (this.guide && !this.order && !this.retryFare && !this.party && this.run.over) {
       if (this.guideMark?.for !== this.guide) {
         const at = this.world.proj.toLngLat(this.guide.x, this.guide.y);
         this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: RING.home } };
@@ -3567,6 +3610,7 @@ export class Game {
     this.routePts = null;
     this.routeT = 0;
     if (!this.job) return;
+    if (this.order?.fare) this.offersAfter = this.clock + 5;
     if (this.job.order) this.order = null;
     this.onJobEnd(done ? 'delivered' : why ?? 'dropped');
     const special = !!this.job.special;
@@ -3617,7 +3661,7 @@ export class Game {
     /** a hidden gem's mission: so many near misses on the way, or stops of a round; nothing paid, and the car is won */
     task?: { what: 'near' | 'stops' | 'clock'; n: number; /** the player's garage, where the car won is brought */ home?: LngLat },
   ): Car | null {
-    if (this.job || this.party || this.find) return null;
+    if (this.job || this.party || this.find || this.order || this.retryFare) return null;
     const ring = this.careRing(stand.x, stand.y, near, far);
     if (!ring) return null;
     const { marker, metres } = ring;
@@ -4009,6 +4053,7 @@ export class Game {
         if (c === this.car) {
           if (!this.sinking) {
             this.sinking = { car: c, t: 0, shore: this.dry };
+            this.interruptFare('dropped');
             this.onToast(T.splash, 'bad');
             this.onSound('splash');
           }
@@ -4326,8 +4371,7 @@ export class Game {
     this.viewR = Math.hypot(halfH, halfH * this.camera.aspect) * (1 + 2 * Math.sin(s.tilt));
 
     const reach = Math.max(120, this.viewR * 1.15);
-    this.sun.target.position.set(s.x, gy, -s.y);
-    this.sun.position.set(s.x - 0.55 * 500, gy + 0.70 * 500, -s.y - 0.55 * 500);
+    anchorSun(this.sun, s.x, gy, -s.y, reach);
     const sc = this.sun.shadow.camera;
     if (sc.right !== reach) {
       sc.left = -reach;
@@ -4551,7 +4595,7 @@ export class Game {
     } else if (this.find) {
       const t = this.findTarget();
       if (t) best = { x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), kind: t.drop ? 'drop' : 'guide', colour: t.drop ? DROP : RING.supply };
-    } else if (this.guide && !this.order && !this.party && this.run.over) {
+    } else if (this.guide && !this.order && !this.retryFare && !this.party && this.run.over) {
       best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
     } else {
       // the same package the way on the road leads to: the nearest by road

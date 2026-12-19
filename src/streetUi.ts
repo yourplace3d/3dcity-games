@@ -1,13 +1,16 @@
-import type { Game } from './game/game';
+import type { Game, GameEvent } from './game/game';
+import { fareAt, passengerCar, type Fare } from './game/taxi';
 import { T, money } from './i18n';
 
 /** Only the deliberate tap expands a listing. Never carry that consent to a different door. */
-export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
+export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
+  drive: (ride?: Fare) => void, agent: () => string) {
   const panel = byId('forsale');
   const street = byId('street');
   const nearby = byId('nearby');
   const lead = byId('home-lead');
   const taxi = byId('street-taxi');
+  const call = byId('street-call');
   const retry = byId('fare-retry');
   const guide = byId('job-guide');
   const jobs = byId('openjobs');
@@ -16,7 +19,61 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
   let still = 0;
   let helpUntil = 0;
   let current: Game | null = null;
+  // A suggestion lives only in this stretch of free driving. It never sets an
+  // order, changes navigation or records a decision on the first flat.
+  let lastTaxi: Game['run'] | undefined;
+  let pending: {
+    kind: 'taxi' | 'home'; run: Game['run']; world: Game['world']; car: Game['car'];
+    age: number; ride?: Fare;
+  } | null = null;
   lead.lastElementChild!.textContent = T.arrival.flat;
+
+  function dismiss() {
+    pending = null;
+    call.hidden = true;
+    delete street.dataset.call;
+  }
+  function showCall(game: Game, dt: number, canDrive: boolean, invite: boolean) {
+    if (!pending) return;
+    const p = pending;
+    if (p.run !== game.run || p.world !== game.world || p.car !== game.car || game.guide ||
+        game.held || game.recovering || game.heat || game.bell || game.job || game.order ||
+        game.retryFare || game.party || game.find) return dismiss();
+    // Let the five quiet seconds after a fare finish before prompting the player.
+    if (game.offersPaused) return;
+    p.age += Math.min(dt, 0.1);
+    if (p.age < 0) return;
+    if (p.age >= 14 || (p.kind === 'home' ? !invite : !canDrive)) return dismiss();
+    if (!call.hidden) return;
+    const title = byId('call-title');
+    const line = byId('call-line');
+    if (p.kind === 'taxi') {
+      // Quote once, keeping the actual stops even if the player drives on before accepting.
+      const fare = fareAt(game.world, game.pos(), game.delivered);
+      if (!fare) return dismiss();
+      lastTaxi = game.run;
+      p.ride = fare;
+      title.textContent = T.taxi + ' · ' + money(fare.pay) + '+';
+      line.textContent = fare.passenger + ' → ' + fare.destination;
+    } else {
+      title.textContent = agent();
+      line.textContent = T.arrival.flat;
+    }
+    street.dataset.call = p.kind;
+    call.hidden = false;
+  }
+  byId('call-dismiss').onclick = dismiss;
+  byId('call-take').onclick = () => {
+    const g = current, p = pending;
+    if (!g || !p || call.hidden || g.held || g.bell || g.offersPaused || !g.run.over ||
+        g.run !== p.run || g.world !== p.world || g.car !== p.car) return;
+    dismiss();
+    if (p.kind === 'home') read();
+    else if (p.ride && passengerCar(g.car)) drive(p.ride);
+  };
+  taxi.onclick = () => {
+    if (current && !taxi.hidden && passengerCar(current.car) && !current.offersPaused) drive();
+  };
 
   function expand(on: boolean) {
     panel.toggleAttribute('data-open', on);
@@ -50,10 +107,20 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
   byId('retry-no').onclick = () => current?.answerFare(false);
 
   return {
+    delivered(game: Game, event: Extract<GameEvent, { kind: 'delivered' }>) {
+      if (!game.run.over || event.special || !game.car) return;
+      if (!event.fare && (event.order || event.job === 'plain')) return;
+      dismiss();
+      const kind = event.fare || lastTaxi === game.run ? 'home' : 'taxi';
+      lastTaxi = undefined;
+      // The housing system checks eligibility every quarter second once offers resume.
+      pending = { kind, run: game.run, world: game.world, car: game.car, age: event.fare ? -0.5 : -1.5 };
+    },
     leaveSpot() {
       // The action button fires between simulation frames. Close immediately so
       // the previous car's controls cannot be tapped while the next frame loads.
       expand(false);
+      dismiss();
       showJobs(false);
       nearby.hidden = lead.hidden = taxi.hidden = guide.hidden = street.hidden = true;
       lot = undefined;
@@ -64,7 +131,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
       if (!on) showJobs(false);
     },
 
-    paint(game: Game, dt: number, blocked: boolean, invite: boolean, practice: boolean) {
+    paint(game: Game, dt: number, blocked: boolean, invite: boolean, canDrive: boolean) {
       current = game;
       const ride = game.retryFare;
       const offer = !blocked && game.canAnswerFare && ride?.fare;
@@ -84,11 +151,16 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
         still = 0;
       }
       if (available) still += Math.min(dt, 0.1);
-      const ready = still >= 0.55;
       const open = panel.hasAttribute('data-open');
       const service = !panel.hidden && panel.dataset.lot === undefined;
+      if (pending) {
+        if (blocked || !game.landed || open || service || !jobs.hidden) dismiss();
+        else showCall(game, dt, canDrive, invite);
+      }
+      // Avoid swapping a stationary button for a different action under a finger.
+      const ready = still >= 0.55 && !pending;
       const home = ready && invite && !open && !service;
-      const fare = practice && ready && game.run.over && !open && !service && jobs.hidden;
+      const fare = canDrive && ready && game.run.over && !open && !service && jobs.hidden;
       const listing = ready && lot !== undefined && jobs.hidden;
       const help = ready && game.run.over && !home && !service && !open && (performance.now() < helpUntil || !jobs.hidden);
       if (!help && !jobs.hidden) showJobs(false);
@@ -103,7 +175,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
           nearby.setAttribute('aria-label', open ? T.close : panel.querySelector('b')?.textContent + ' · ' + label);
         }
       }
-      const show = listing || home || help || fare;
+      const show = !call.hidden || listing || home || help || fare;
       if (street.hidden === show) street.hidden = !show;
     },
   };

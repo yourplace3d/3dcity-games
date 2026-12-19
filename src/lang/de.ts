@@ -176,7 +176,7 @@ export const de: Texts = {
   openSupply: '<b>Versorgungsfahrt:</b> schwere Ladung, bergauf langsam. Mehr Lohn ohne neue Delle am Auto.',
   openRush: '<b>Eilauftrag:</b> knappe Zeit. Jede übrige Sekunde zählt dreifach.',
   openClean: '<b>Saubere Fahrt:</b> gut bezahlt. Brichst du unterwegs ein Gesetz, ist der Auftrag weg.',
-  openJobsArrow: 'Der Pfeil zeigt zum nächsten. Alle stehen auf der Karte: tipp auf die kleine Karte.',
+  openJobsArrow: 'Der Pfeil zeigt zur nächsten Station. Tippe auf die Karte, um alle zu sehen. Für einen Fahrgast halte mit dem Auto oder Van an und tippe auf Taxi.',
   gotIt: 'Verstanden',
   skipTour: 'Einführung überspringen',
   skipTourSure: 'Überspringen? Nochmal tippen',

@@ -5,6 +5,25 @@
 The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
+## Find the next job without the menu
+
+[Start in the van trial](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).
+Leave **First flat** alone for now. Get in and finish one ordinary police, fire or fuel job.
+Keep driving. Look at the lower left for a yellow checker, a passenger, a destination and base pay.
+
+- Tap the request to take that fare. Stop in the pickup ring, then stop at the destination.
+  After five quiet seconds the local agent can offer **First flat**. Tap the portrait to read the offer.
+- Or tap **×** and keep doing station jobs. After the second, look for the agent if eligible.
+  After the third, look for another passenger. Leaving a request alone for 14 seconds also works.
+  Closing the small invitation leaves the story decision open. **Later** inside the message postpones it.
+- If you miss a passenger, stop in an ordinary car or van and tap **Taxi** to get a new fare.
+  A bike cannot take a passenger. No request should start a job or move the arrow on its own.
+
+The agent needs open play, two completed deliveries, $200 and no first home. A taxi ride counts as a
+delivery. Opening the menu and accepting a fare grant no housing progress. The two practice starts
+have different progress, so use the van for this check. Run `node tools/dispatch-test.mjs` to replay
+police, fire and fuel jobs in regular Open jobs mode on the stand-in map.
+
 ## What to check in Nuremberg
 
 [Start on Karlstraße with $810, the van, roof details and FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).
@@ -22,7 +41,7 @@ These steps use the temporary van start. Reload to try a different path.
 
 An active supply run hides property and taxi offers. The retry decision applies to a passenger fare.
 The $12,500 company sample begins in chapter 11 with the first ten chapters complete.
-Both samples have the stopped **Taxi** shortcut and timer test. Other starts keep the regular menu.
+The stopped **Taxi** shortcut works in ordinary open play. Only the two samples have the timer test.
 The timer test lets the existing job expire. It never simulates water contact or pays for a trip.
 
 ## Graphics and real FM together
@@ -61,7 +80,7 @@ At rest, tap **First flat** to read the agent's message. Passing a building shou
 Stop for a moment, tap the price at the lower left and use **Close** or get into a car. The keyboard equivalent
 is **B** to open and **B** again for the first available action.
 
-Choose **☰ → Pick up a passenger**. A van can carry the passenger, a scooter cannot. After a swim or a timeout,
+Tap **Taxi** while stopped or choose **☰ → Pick up a passenger**. A van can carry the passenger, a scooter cannot. After a swim or a timeout,
 try the same fare again or dismiss it. The original pickup, destination and base pay stay the same. A successful
 ride pays once. Manual cancellation or leaving the session ends the ride without reserving it.
 

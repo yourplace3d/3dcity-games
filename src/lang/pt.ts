@@ -183,7 +183,7 @@ export const pt: Texts = {
   openSupply: '<b>Carga pesada:</b> muito peso, devagar na subida. Paga mais se o carro chegar sem amassado novo.',
   openRush: '<b>Serviço urgente:</b> pouco tempo no relógio. Cada segundo que sobrar paga três vezes.',
   openClean: '<b>Ficha limpa:</b> paga bem. Quebrou a lei no caminho, perdeu o serviço.',
-  openJobsArrow: 'A seta aponta o mais próximo. Todos estão no mapa: toque no mapinha.',
+  openJobsArrow: 'A seta indica o serviço mais próximo. Toque no mapa para ver todos. Para buscar um passageiro, pare o carro ou a van e toque em Táxi.',
   gotIt: 'Entendi',
   skipTour: 'Pular o tutorial',
   skipTourSure: 'Pular? Toque de novo',

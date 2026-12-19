@@ -4,7 +4,7 @@ import type { GarageUi } from './garageUi';
 import type { DepotUi } from './depotUi';
 import type { CrewUi } from './crewUi';
 import { T, money, metres } from './i18n';
-import { fareAt } from './game/taxi';
+import { fareAt, type Fare } from './game/taxi';
 import { dayOf } from './game/homes';
 import { homeKey } from './game/events';
 import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Route } from './game/staff';
@@ -146,13 +146,13 @@ export class CompanyUi {
     return !!(g.find || g.bell || g.party || g.job || g.order || g.retryFare || g.recovering || g.heat || g.held);
   }
 
-  drive() {
+  drive(quoted?: Fare) {
     const { game, leave, toast } = this.host;
     if (this.busy() || !game.run.over) {
       toast(T.rideBusy);
       return;
     }
-    const ride = fareAt(game.world, game.pos(), game.delivered);
+    const ride = quoted ?? fareAt(game.world, game.pos(), game.delivered);
     leave();
     if (!ride) {
       toast(T.emptyTown);

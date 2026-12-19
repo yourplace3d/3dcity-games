@@ -35,6 +35,9 @@ It keeps the existing qualification, prices and chapter order.
    Drivers can earn in the background without redirecting the player.
 4. **Optional work** waits. First home and the station guide open on tap. Nearby flats show a price at the edge
    after a brief stop. Getting into a vehicle, walking away or changing buildings closes the details.
+5. **Discovery in open play** on #122. After a paid station job, offer one local passenger while driving.
+   The next station job or a completed fare gives the first-flat contact a turn when eligible. Keep the
+   station loop available. A suggestion takes over directions only on acceptance. [Try the sequence](company-trial.md#find-the-next-job-without-the-menu).
 
 ## 1. The idea in one paragraph
 

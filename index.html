@@ -126,6 +126,14 @@
       </div>
       <div class="panel" id="forsale" hidden></div>
       <div class="panel" id="street" hidden>
+        <div id="street-call" hidden>
+          <button id="call-take">
+            <span class="contact contact-agent" aria-hidden="true"></span>
+            <span class="call-copy"><b id="call-title"></b><span id="call-line"></span></span>
+            <span aria-hidden="true">›</span>
+          </button>
+          <button id="call-dismiss" data-ta="aria-label:close">×</button>
+        </div>
         <button id="home-lead" hidden><span class="contact contact-agent" aria-hidden="true"></span><span></span></button>
         <button id="street-taxi" data-t="taxi" data-ta="title:driveFare" hidden>Taxi</button>
         <button id="nearby" aria-expanded="false" aria-controls="forsale" hidden>

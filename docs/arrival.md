@@ -12,6 +12,11 @@ explicit **Later** postpones the next offer. The three illustrations in [contact
 are original generated artwork bundled as one 864 × 288 image, in recipient, courier and agent order.
 Names still come from the regional lists. No image generation or external portrait service runs during play.
 
+The [next-job trial](company-trial.md#find-the-next-job-without-the-menu) can surface the same contact
+after a station job or a paid fare. The menu shows the existing conversation in Story. Opening it or
+accepting a fare does not trigger a flat offer. The contact waits while a passenger is booked, on board
+or waiting for a retry decision.
+
 ## First drive trial
 
 On a PR preview, append `?first5&try=nochristmas` for a parcel or `?first5&try=christmas` for the tree. Each page load starts with empty progress in memory. The language choice lasts within the tab. Open the preview without `first5` for its usual saved progress.

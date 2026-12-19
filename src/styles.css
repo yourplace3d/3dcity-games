@@ -1042,6 +1042,32 @@ body:not(.touch) #hud:has(#minimap[data-corner]:not([data-corner='bl'])) { --str
 #street #home-lead { padding-left: 5px; color: #ffe382; border-color: #ffdc728a; }
 #street #street-taxi { background: var(--yellow); color: #101e2e; border-color: #ffe382; font-weight: 750; }
 #street .contact { width: 34px; height: 34px; border-radius: 9px; }
+#street-call {
+  display: flex; width: min(278px, 100vw - 152px - env(safe-area-inset-left));
+  border-radius: 15px; background: #101e2efa; color: #ffe382;
+  box-shadow: inset 0 0 0 1px #ffdc728a, 0 3px 12px #08152538;
+}
+#street-call button {
+  padding: 8px; background: transparent; box-shadow: none; text-align: left;
+  border: 0; color: inherit; font-size: 21px; font-weight: 500;
+}
+#street-call #call-take { min-width: 0; flex: 1; }
+#street-call #call-dismiss { width: 44px; border-radius: 0 15px 15px 0; border-left: 1px solid #ffffff30; color: white; }
+#street-call button:active { background: #ffffff20; }
+#street-call .contact { flex: none; }
+#street[data-call="taxi"] .contact {
+  background: repeating-conic-gradient(#101e2e 0 25%, #0000 0 50%) center / 12px 12px repeat-x, var(--yellow);
+}
+.call-copy { min-width: 0; flex: 1; display: grid; gap: 2px; font: 550 13px/1.3 system-ui,sans-serif; }
+.call-copy > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#call-title { font-size: 15px; font-weight: 750; }
+#call-line {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: normal; overflow-wrap: anywhere; color: #f3f8ff;
+}
+@media (max-width: 405px) {
+  #street[data-call="taxi"] .contact { display: none; }
+}
 #street svg { width: 18px; height: 18px; fill: none; stroke: #7ce9bb; stroke-width: 2; stroke-linejoin: round; }
 #street [aria-expanded=true] { border-color: #7ce9bb; }
 #street [aria-expanded=true] svg { display: none; }

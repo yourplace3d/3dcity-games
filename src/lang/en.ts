@@ -149,7 +149,7 @@ export const en = {
   openSupply: '<b>Supply run:</b> a heavy load, slow uphill. More pay for a car without a new dent.',
   openRush: '<b>Rush job:</b> a short clock. Every second left over pays three times.',
   openClean: '<b>Clean run:</b> pays well. Break the law on the way and the job is gone.',
-  openJobsArrow: 'The arrow points to the nearest. All of them are on the map: tap the little map.',
+  openJobsArrow: 'The arrow points to the nearest station. Tap the map to see them all. For a passenger, stop in a car or van and tap Taxi.',
   gotIt: 'Got it',
   skipTour: 'Skip the tour',
   skipTourSure: 'Skip? Tap again',

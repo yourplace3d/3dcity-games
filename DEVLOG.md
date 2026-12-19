@@ -62,6 +62,18 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · A passenger after a station job
+
+The owner tried police, fire and fuel jobs in Nuremberg and said “nobody goes into the menu to look
+actively for doing the taxi job”. The [touch test](tools/dispatch-test.mjs) found no passenger request
+after a clean run. In [this trial](docs/company-trial.md#find-the-next-job-without-the-menu), the first
+ordinary station delivery in open play offers a passenger while driving. The next gives the local agent
+a turn if eligible. Only a tap starts the fare or opens the story. Stopped cars and vans also have **Taxi**.
+
+The three-job check passed on stand-in streets. On Nuremberg tiles in Chromium at 613 × 551, a scripted
+van trip showed the quoted passenger, then Sandra after payment. Opening the menu gives no housing progress.
+Check the timing on iPad. Trial only. No changes to the first-flat rules on hold.
+
 ## 19 December 2026 · Trial #122 · Augustinerhof and a clearer iPad test
 
 The owner reported “again a wall i couldn t go through in Nuremberg” and “I don t really know what i

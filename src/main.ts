@@ -648,6 +648,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.events.push((event) => {
         if (!secret && event.kind === 'found') radio.report('found');
         if (event.kind==='delivered' && event.stock!=='in') {
+          if (game && !BAKED && !storyQuiet()) street.delivered(game, event);
           const balance=$('cash');
           balance.classList.remove('paid');
           requestAnimationFrame(()=>balance.classList.add('paid'));
@@ -1805,10 +1806,7 @@ function showBoard(run: Score | null): void {
   if (run && !BAKED) countPlay('result', 'shown');
 }
 
-const street = streetUi($, () => homes?.readInvite());
-$('street-taxi').onclick = () => {
-  if ((vanDemo || companyDemo) && game && passengerCar(game.car) && !$('street-taxi').hidden) company?.drive();
-};
+const street = streetUi($, () => homes?.readInvite(), ride => company?.drive(ride), () => story!.contacts.agent);
 const openJobs = street.suggestJobs;
 
 function closeBoard(): void {
@@ -2405,7 +2403,7 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
-    (vanDemo || companyDemo) && !rival && passengerCar(game.car));
+    !BAKED && !!company && !storyQuiet() && passengerCar(game.car));
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
     game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);

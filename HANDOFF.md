@@ -54,8 +54,8 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 
 **Open, for the owner**
 
-1. **#118: tame the police and quieten the Discord hint** (the owner's playtest, below), then merge it; it is up
-   to `main` and was found good otherwise.
+1. **#118: play the gentler first star and the quieter Discord line on its preview** (built 19 December, below),
+   then merge it; it is up to `main` and was found good otherwise.
 2. **Frame rates on a real iPad were never measured,** neither for #119 nor before. Codex's benchmark
    (`benchmark.html`, Berlin or Tokyo, both graphics modes) is built into preview builds only; #119's preview is gone
    with the merge, so the link in `DEVLOG.md` gives 404 until a pull request's preview carries it again.
@@ -67,7 +67,10 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 **The owner's playtest of #118 (19 December 2026, after it was brought up to `main`)**
 
 "Tested. Is good but the cops are too aggressive and the discord hint is too prominent and maybe too early as
-well". Nothing of it is built yet. Where to look:
+well". The owner's answer on the police: "With only one alert light the cops are catching up too fast and are too
+persistent. That should be level 2 behavior. Level 1 must be almost as nothing happened: they will follow you when
+they see you or try to stop you when you drive towards them, that's it." **Built on #118 the same day, waiting for
+the owner's second look** (what changed: `DEVLOG.md`, the entry "A gentler first star"). How it was before:
 
 - **The police.** #118 moved the chase into `src/game/pursuit.ts` (heat up to `MAX_HEAT` 4, cooling one star in
   `COOL_SECONDS` 13 s out of sight, `STOP_SECONDS` 1.3 to be stopped) and gave it a dashboard of its own (pursuit,

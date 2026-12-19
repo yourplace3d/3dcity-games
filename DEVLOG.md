@@ -4,6 +4,25 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial · A gentler first star and a quieter Discord line (#118)
+
+The owner, after the playtest: "With only one alert light the cops are catching up too fast and are too persistent.
+That should be level 2 behavior. Level 1 must be almost as nothing happened: they will follow you when they see
+you or try to stop you when you drive towards them, that's it." Built on #118 (`src/game/pursuit.ts`,
+`src/game/game.ts`), not live:
+
+- **One star:** no patrol car is sent in; one that sees you (75 m) follows at town speed (50 km/h at most), one you
+  drive at moves into your way and stands. Out of its sight it goes back to its round, and the star goes in 5 s
+  (20 s while still seen). Getting rid of it is no escape: no bonus, no trophy, "the police let it go".
+- **Two stars and more:** the chase one star used to be, with one patrol car fewer sent in at each level.
+  Stopping by a patrol car still gets you caught at any level; the wrong way alone still only follows and warns.
+- **Discord:** one quiet line ("Story help, bugs, ideas: 3DA on Discord") instead of a card with a button, after
+  chapter 3 (the first flat) instead of 2, a minute into a visit instead of 12 s, for 9 s. Its clicks now count
+  under detail `3`, so they read apart from the old card's `2`.
+
+**Next:** the owner plays it again on the preview (`?first5&try=nochristmas,chase`: "Start chase" now starts one
+star). Tests: `tests/police.test.ts` (one star), all 1,011 unit tests, `tools/first-minute-test.mjs`.
+
 ## 19 December 2026 · Playtest · Trial 118 on the iPad
 
 The owner played trial 118, brought up to `main`: "Is good but the cops are too aggressive and the discord hint is

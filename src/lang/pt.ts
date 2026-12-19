@@ -508,8 +508,6 @@ export const pt: Texts = {
   cloudSureNote: 'O jogo deste aparelho fica. A cópia online é apagada.',
   cloudDeleted: 'A cópia online foi apagada.',
   discordName: '3DA no Discord',
-  discordCard: 'Travou num capítulo ou achou um bug? Um Discord pequeno pra ajuda com a história e pro que você mudaria.',
-  discordJoin: 'Entrar no Discord',
   discordLineBefore: 'Ajuda com a história, bugs, ideias: ',
   discordLineAfter: ' (abre numa nova aba).',
   extrasOff: 'Extras desligados: a chave foi esquecida',

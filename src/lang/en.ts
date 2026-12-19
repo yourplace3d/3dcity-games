@@ -486,8 +486,6 @@ export const en = {
   cloudSureNote: 'The game on this device stays. The online copy is deleted.',
   cloudDeleted: 'The online copy is deleted.',
   discordName: '3DA on Discord',
-  discordCard: 'Stuck on a chapter, or found a bug? A small Discord for story help and what you would change.',
-  discordJoin: 'Join the Discord',
   discordLineBefore: 'Story help, bugs, ideas: ',
   discordLineAfter: ' (opens in a new tab).',
   extrasOff: 'Extras off: the key is forgotten',

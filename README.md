@@ -502,8 +502,12 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   four badges). Driving the wrong way down a one-way street costs nothing, unless a police car sees you do
   it: then they follow you, at a distance, and never catch you for that alone. Turn off the street, drive
   the right way again or stop for them, and they let it go with a warning: no fine, and what you carry stays on board (a clean run is
-  gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. More heat brings more police cars. Stay out of their sight and it cools off; stop next to
-  one in a chase and you're caught and fined. Live since 13 December 2026: a patrol car in a chase that
+  gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. One badge
+  is hardly a chase (trial #118, the owner, 19 December 2026: "almost as nothing happened"): no police car is sent,
+  one that sees you follows at town speed, one you drive at moves into your way, and out of their sight it goes
+  in 5 s, with no escape bonus. From two badges they hunt you, and more heat brings more police cars
+  (`src/game/pursuit.ts`). Stay out of their sight and it cools off; stop next to one in a chase and you're
+  caught and fined. Live since 13 December 2026: a patrol car in a chase that
   drives into you is not you ramming it (it steers at the player, and head on into one keeping their lane it
   counted as "You rammed the police" and another badge); it is rammed only when you drove into it at more than
   twice its own speed towards you, so one standing across the road, crossing or creeping still counts

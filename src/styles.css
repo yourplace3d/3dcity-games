@@ -595,12 +595,9 @@ body.touch .msg .bell-go { font-size: 16px; padding: 10px 14px 10px 11px; }
 .toast.story-go .go:active { transform: scale(0.96); }
 .toast.story-go .no { background: none; border: 0; color: var(--dim); font: inherit; text-decoration: underline; cursor: pointer; padding: 6px 0; touch-action: manipulation; }
 body.touch .toast.story-go .go { font-size: 16px; padding: 10px 14px; }
-/* the Discord's card (discord.ts): it can be clicked on a touch screen too, and closed */
-.toast.discord { pointer-events: auto; background: #2a2e35; border-color: #5865f2; }
-.toast.discord .from { color: #9aa3ff; }
-.toast.discord .row { display: flex; gap: 12px; align-items: center; margin-top: 4px; }
-.toast.discord a { color: #fff; background: #5865f2; border-radius: 10px; padding: 6px 12px; text-decoration: none; font-weight: 800; }
-.toast.discord button { background: none; border: 0; color: var(--dim); font: inherit; text-decoration: underline; cursor: pointer; padding: 6px 0; }
+/* the Discord's line (discord.ts): one quiet line like the game's own; only its link takes a tap */
+.toast.discord { font-size: 13px; font-weight: 600; color: var(--dim); }
+.toast.discord a { pointer-events: auto; color: #9aa3ff; padding: 4px 0; }
 #discord-menu a, #discord-start a { color: #9aa3ff; }
 #bring { margin: 10px 0 0; }
 #bring[hidden] { display: none; }

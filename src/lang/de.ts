@@ -491,8 +491,6 @@ export const de: Texts = {
   cloudSureNote: 'Das Spiel auf diesem Gerät bleibt. Die Online-Kopie wird gelöscht.',
   cloudDeleted: 'Die Online-Kopie ist gelöscht.',
   discordName: '3DA auf Discord',
-  discordCard: 'Hängst du in einem Kapitel fest oder hast einen Fehler gefunden? Ein kleiner Discord für Hilfe zur Geschichte und für das, was du ändern würdest.',
-  discordJoin: 'Dem Discord beitreten',
   discordLineBefore: 'Hilfe zur Geschichte, Fehler, Ideen: ',
   discordLineAfter: ' (öffnet einen neuen Tab).',
   extrasOff: 'Extras aus: Der Schlüssel ist vergessen',

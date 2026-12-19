@@ -123,9 +123,9 @@ const SERVICE_OF: Record<Exclude<JobKind, 'plain'>, ServiceKind> = { supply: 'fu
 type Queued = { who: Who; text: string; heading?: string; again?: boolean; from?: string; anywhere?: boolean };
 /** seconds into a visit before chapter 8's tenants write: after the chapter's line has been read */
 const DISPUTE_AFTER_S = 16;
-/** seconds into a visit before the Discord's card, and how long it shows */
-const DISCORD_AFTER_S = 12;
-const DISCORD_CARD_S = 20;
+/** seconds of play into a visit before the Discord's line (after the visit's own lines), and how long it shows */
+const DISCORD_AFTER_S = 60;
+const DISCORD_CARD_S = 9;
 /** seconds into a visit before a person's scene is offered: after the day's chapter has had its turn */
 const SCENE_AFTER_S = 30;
 /**
@@ -570,10 +570,10 @@ export class StoryUi {
     countPlay('story', 'offered');
   }
 
-  /** The Discord's card (`discord.ts`): small, over the game, and it waits for nobody. */
+  /** The Discord's line (`discord.ts`): one line over the game, and it waits for nobody. */
   private inviteDiscord(): void {
     this.shownAt = performance.now();
-    const el = inviteCard(() => el.remove());
+    const el = inviteCard();
     this.host.show(el, DISCORD_CARD_S * 1000);
   }
 

@@ -51,7 +51,7 @@ import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads
 import { Snowfall, snowing, SNOW_LYING } from './snow';
 import { SNOW_COVER } from '../scene/snowCover';
 import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill, type Bonus, type SkillEvent } from './skill';
-import { COOL_SECONDS, MAX_HEAT, STOP_SECONDS, pursuit, type Pursuit } from './pursuit';
+import { COOL_SECONDS, MAX_HEAT, STOP_SECONDS, cooled, oneStar, pursuit, sentFor, type Pursuit } from './pursuit';
 import { besideCar, startSpot } from './startSpot';
 import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
 
@@ -76,6 +76,13 @@ const ARRIVAL_M = 6;
 const FOLLOW_M = 18;
 const FOLLOW_STOP_M = 30;
 const FOLLOW_COOL_S = 6;
+/**
+ * one star (`pursuit.ts`): how near a patrol car has to be to see you (m), the fastest it follows (m/s, about
+ * 50 km/h: any car gets away from it), and how near you have to be driving at it for it to try to stop you (m)
+ */
+const LIGHT_SEE_M = 75;
+const LIGHT_TOP = 14;
+const LIGHT_STOP_M = 60;
 
 /** seconds a funicular's car waits at each end of its track (a train turns back after 2.5) */
 const FUNICULAR_WAIT_S = 8;
@@ -1365,22 +1372,41 @@ export class Game {
     const chase = this.chasing(c);
     // only the wrong way: behind you at a distance and giving way like any driver, never at you
     const follow = chase && this.soft;
+    // one star: it follows you while it sees you, steps into your way when you drive at it, and out of its sight
+    // goes on with its round; the hunt through the streets is for two stars and more
+    const easy = chase && !this.soft && oneStar(this.heat);
+    const hunt = chase && !easy;
     const toMe = Math.hypot(px - c.x, py - c.y);
     let tx: number;
     let ty: number;
     let limit: number;
+    // gives way to what is ahead of it, like any driver
+    let calm = !chase || follow;
     const vf = c.forward;
     const want = railsOf(c.kind) ?? 'drive';
     const transit = want !== 'drive' || c.kind === 'bus';
-    if (chase && toMe < 110 && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py)) {
+    if (chase && toMe < (easy ? LIGHT_SEE_M : 110) && c.under === this.under && !w.solids.blocked(c.x, c.y, px, py)) {
       // in sight: straight at where you'll be
       const [vx, vy] = this.vel();
       const lead = Math.min(1, toMe / 30);
       tx = px + vx * lead;
       ty = py + vy * lead;
-      limit = follow ? (toMe > 40 ? 33 : clamp(this.speed() + (toMe - FOLLOW_M) * 0.5, 0, 33)) : toMe < 14 ? 12 + this.speed() : 33;
+      const sp = this.speed();
+      if (easy) {
+        // driving at it: it moves into your way and stands there. Stop for it and you are caught; drive into it and
+        // it is a chase of two stars (`rammedPolice`); go round it and it only follows
+        const atIt = sp > 3 && toMe < LIGHT_STOP_M && (vx * (c.x - px) + vy * (c.y - py)) / (sp * toMe || 1) > 0.7;
+        if (atIt) limit = Math.min(8, toMe * 0.25);
+        else {
+          // behind you, no faster than town traffic; if you stop it comes up to you
+          limit = sp < 3 ? 6 : toMe > 30 ? LIGHT_TOP : clamp(sp + (toMe - FOLLOW_M) * 0.5, 0, LIGHT_TOP);
+          calm = true;
+        }
+      } else limit = follow ? (toMe > 40 ? 33 : clamp(sp + (toMe - FOLLOW_M) * 0.5, 0, 33)) : toMe < 14 ? 12 + sp : 33;
       c.path = this.attach(c.x, c.y, c.th, 'drive', c.under) ?? c.path;
     } else {
+      // out of sight with one star: back on its round, as if nothing had happened
+      if (easy) calm = true;
       if (!c.path) {
         c.path = this.attach(c.x, c.y, c.th, want, c.under);
         c.ahead = c.path ? [c.path.line] : [];
@@ -1398,7 +1424,7 @@ export class Game {
       const p = c.path;
       const fx = Math.cos(c.th);
       const fy = Math.sin(c.th);
-      const pick: Pick = chase
+      const pick: Pick = hunt
         ? (options, from) => {
             const d = Math.hypot(px - c.x, py - c.y) || 1;
             const score = (o: PathState) => {
@@ -1490,7 +1516,7 @@ export class Game {
         c.ahead = [other ? other.line : p.line];
       }
       const base = SPEED_LIMIT[net.lines[p.line].kind] ?? 8;
-      limit = chase ? Math.min(31, base * 2.3) : c.look === 'funicular' ? c.spec.top : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
+      limit = hunt ? Math.min(31, base * 2.3) : c.look === 'funicular' ? c.spec.top : c.kind === 'train' ? 19 : transit ? Math.min(base, 11) : base;
       // buses and trams wait a moment at each of their stops
       if (transit) {
         if (c.dwell > 0) {
@@ -1508,7 +1534,7 @@ export class Game {
         }
       }
     }
-    this.pilot(c, tx, ty, limit, !chase || follow, chase && !follow, dt);
+    this.pilot(c, tx, ty, limit, calm, !calm, dt);
   }
 
   /** Whether a tram is on double track, on the track of its side of the road and going the way that is run. */
@@ -2295,20 +2321,22 @@ export class Game {
         this.letGo('letGo');
         return;
       }
-    } else if (!seen) {
-      this.heat -= dt / COOL_SECONDS;
+    } else {
+      this.heat = cooled(this.heat, dt, seen);
       if (this.heat <= 0) {
         this.heat = 0;
-        this.onPolice('lostThem');
-        this.emit({ kind: 'lost' });
-        // shaking off the police is driving skill too (the owner, 28 November)
-        this.skillBonus('escape', this.heatTop);
+        if (this.heatTop > 1) {
+          this.onPolice('lostThem');
+          this.emit({ kind: 'lost' });
+          // shaking off the police is driving skill too (the owner, 28 November)
+          this.skillBonus('escape', this.heatTop);
+        } else this.onPolice('letGo'); // one star is no chase to get away from: no bonus, no trophy
         this.heatTop = 0;
       }
     }
-    // more heat, more police
+    // more heat, more police: none sent for one star, only those already about
     this.copT -= dt;
-    if (cops.length < Math.ceil(this.heat) && this.copT <= 0) {
+    if (cops.length < sentFor(this.heat) && this.copT <= 0) {
       this.copT = 1.5;
       this.spawnTraffic('police', this.viewR + 25, this.viewR + 150);
     }

@@ -367,6 +367,17 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 /* homes: the offer after a run, and the panel beside a building that is for sale */
 #result-home { margin: 10px 0 12px; padding: 12px 14px; border: 1px solid rgba(95, 211, 138, 0.45); border-radius: 12px; background: rgba(95, 211, 138, 0.07); display: grid; gap: 6px; }
 #result-home[hidden] { display: none; }
+/* today's run of the city (dayRunUi.ts, a trial): a title, the day's best, the button and what it sends */
+#day-run { margin: 12px 0 4px; padding: 12px 14px; border: 1px solid rgba(255, 212, 0, 0.4); border-radius: 12px; background: rgba(255, 212, 0, 0.06); display: grid; gap: 6px; }
+#day-run[hidden] { display: none; }
+#day-run .day-title { font-size: 16px; }
+#day-run p { margin: 0; }
+#day-run ol { list-style: none; counter-reset: day; margin: 2px 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+#day-run li { counter-increment: day; padding: 3px 8px; border-radius: 8px; }
+#day-run li::before { content: counter(day); display: inline-block; width: 1.6em; color: var(--dim); font-weight: 700; }
+#day-run li.mine { background: rgba(255, 212, 0, 0.12); outline: 1px solid rgba(255, 212, 0, 0.5); }
+#day-run li small { color: var(--yellow); }
+#day-run button { justify-self: start; }
 #result-home p { margin: 0; }
 #result-home b { font-size: 16px; }
 #result-home button.buy { justify-self: start; background: var(--green); color: #1c1f24; border-color: transparent; }

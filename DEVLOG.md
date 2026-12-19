@@ -4,6 +4,14 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Released · Adaptive city graphics (#119)
+
+Trees, roofs near the car and monuments, live at about 10:00 UTC (deploy run 144). Houses whose height is a floor
+count keep their floors under a pitched roof (Zehlendorf's villas had looked one floor high). The owner compared
+five places in the preview: the monuments look better, the rest looks the same, as meant. Frame rates on a physical
+iPad are still unmeasured. [#119](https://github.com/yourplace3d/3dcity-games/pull/119) ·
+[Roofs on floors](docs/zehlendorf-roofs-on-floors.png) · [Handoff](HANDOFF.md)
+
 ## 19 December 2026 · Draft PR 119 · Compare the same drive on an iPad
 
 **Player question.** Does extra city detail cost loading time, frame rate or memory on this device?

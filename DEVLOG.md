@@ -4,6 +4,12 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Proposal · One roadmap, management after the opening
+
+Codex's management roadmap, reviewed and revised: [docs/roadmap.md](docs/roadmap.md). The opening first (#118,
+the 23 December counts), then taxi missions, then the smallest management trial from #76's rules (one tenant, one
+car, one route driven first). **Next:** the owner's answers to its section 7. Nothing built.
+
 ## 19 December 2026 · Playtest · Trial 118 on the iPad
 
 The owner played trial 118, brought up to `main`: "Is good but the cops are too aggressive and the discord hint is

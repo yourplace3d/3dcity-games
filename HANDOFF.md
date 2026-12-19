@@ -31,6 +31,9 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 - **Codex's own notes:** `DEVLOG.md` (a short entry per decision, trial or release), `docs/game-brief.md` (one page:
   a newcomer's satisfying first delivery within five minutes comes first), `docs/arrival.md`, `docs/3da-radio.md`,
   `docs/graphics.md`. `HANDOFF.md` stays for the engineering notes.
+- **The roadmap:** `docs/roadmap.md` (19 December), Codex's management roadmap reviewed and revised with the owner:
+  the opening first, then taxis, then the smallest management trial from #76's rules; the owner's open questions
+  in its section 7 (taxis first? drivers paid while the game is closed? the garage fee?).
 - **Server:** `count_play` is `play_counts_outcomes.sql`'s (migration `play_counts_outcomes`, applied by Codex's
   side by 16 December). Checked on 17 December: it still takes `story` and the Christmas wishes' words; 13
   `journey` rows and 6 `story` rows then.

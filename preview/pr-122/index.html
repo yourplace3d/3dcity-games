@@ -121,18 +121,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-B7q5rOaC.js"></script>
+    <script type="module" crossorigin src="./assets/index-DRNuRI42.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/i18n-CwcKVcGF.js">
-    <link rel="modulepreload" crossorigin href="./assets/events-_3YcVifk.js">
-    <link rel="modulepreload" crossorigin href="./assets/world-DZrgtsVy.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-CvjMJDGZ.js">
+    <link rel="modulepreload" crossorigin href="./assets/events-BnqVsy1y.js">
+    <link rel="modulepreload" crossorigin href="./assets/world-D7pyK8kd.js">
     <link rel="modulepreload" crossorigin href="./assets/names-BtOIIAtg.js">
-    <link rel="modulepreload" crossorigin href="./assets/game-B-mzuty3.js">
+    <link rel="modulepreload" crossorigin href="./assets/game-BJivSMFq.js">
     <link rel="modulepreload" crossorigin href="./assets/places-CVSLdfdX.js">
-    <link rel="modulepreload" crossorigin href="./assets/radio-CB8GD6k0.js">
+    <link rel="modulepreload" crossorigin href="./assets/radio-DuRgtdWT.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-CRzLMJPS.js">
     <link rel="stylesheet" crossorigin href="./assets/radio-C0iyGvfu.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-CPObtTSt.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-6EM6yX8G.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
@@ -219,6 +219,17 @@
         <button id="btn-openjobs" data-t="gotIt">Got it</button>
       </div>
       <div class="panel" id="forsale" hidden></div>
+      <div class="panel" id="street" hidden>
+        <button id="home-lead" hidden><span class="contact contact-agent" aria-hidden="true"></span><span></span></button>
+        <button id="nearby" aria-expanded="false" aria-controls="forsale" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3 21 11 M5 10V21H10V14H14V21H19V10"/></svg><span></span>
+        </button>
+        <button id="job-guide" data-t="openJobs" aria-controls="openjobs" aria-expanded="false" hidden>Open jobs</button>
+      </div>
+      <div class="panel" id="fare-retry" role="group" data-ta="aria-label:taxi" hidden>
+        <b data-t="taxi">Taxi</b><span id="retry-route"></span>
+        <div><button id="retry-yes" data-t="retryFare">Retry fare</button><button id="retry-no" data-t="dismissFare">Dismiss</button></div>
+      </div>
       <button class="panel" id="btn-guess" hidden></button>
       <div id="toasts"></div>
       <div class="panel" id="recovery" role="status" hidden></div>

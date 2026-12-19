@@ -42,7 +42,7 @@ The playable version uses musical rules, authored text and optional device speec
 
 ## Direct station test
 
-Only the PR 118 build offers an opt-in comparison with the former tuner. The ordinary preview still uses 3DA Radio. In a car on the special test link, tap **FM** to request nearby stations from Radio Browser, **Tune** to change stations and **FM** again to stop. Use the device volume. The selection lasts for this page only.
+The former tuner is available through an explicit preview link, including the [combined trial on #122](company-trial.md#graphics-and-real-fm-together). The ordinary preview still uses 3DA Radio. In a car on the special test link, tap **FM** to request nearby stations from Radio Browser, **Tune** to change stations and **FM** again to stop. Use the device volume. The selection lasts for this page only.
 
 The directory receives the rounded game map centre. The browser connects to each broadcaster directly over HTTPS. Both services can see the listener's IP address. Station availability, local rights and device support vary. No audio is stored or relayed. This preview is accessible to anyone with the link. Keep streaming out of production pending rights review.
 

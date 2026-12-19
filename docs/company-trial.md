@@ -5,6 +5,19 @@
 The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
+## Graphics and real FM together
+
+[Start near the Laufer Schlagturm with the van and $810](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45594,11.08338) or
+[try the company with the same graphics and FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow#Nuremberg).
+In the van, tap **FM** to look for real stations. Tap **Tune** to change stations. Tap **FM** again to stop.
+The station list and streams depend on your network. [How the tuner connects](3da-radio.md#direct-station-test).
+
+Both links include [the graphics from #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards).
+Look for façade detail, road texture, tree colours and raised edges around flat roofs and courtyards.
+The game sheds detail under load. Snow is off to make the finishes visible. Reloading resets this sample.
+[Compare the same start with the previous graphics](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,nosnow#49.45594,11.08338).
+For the automated touch check run `ROOFS=1 node tools/street-test.mjs`.
+
 ## Choose a start
 
 Append one of these to the preview address after its final slash.

@@ -10,6 +10,8 @@ import { makeProjector, type LngLat, type Projector } from '../geo/projection';
 import { loadHeightGrid, sampleGrid } from '../geo/terrain';
 import { DATA_ZOOM, fetchTiles, parseTiles, tilesForSquare, type LoadedTile } from '../geo/tiles';
 import { loadRoofSquares } from '../geo/roofSquares';
+import { addGrain } from './surfaceGrain';
+import { FlatRoofs } from './flatRoofs';
 import { BuildingDetail } from './buildingDetail';
 import { limestone, monumentAt, monumentDetail, monumentProfile, monumentsIn, taperShaft } from './monuments';
 import { loadMapRoofs } from '../geo/roofShapesFile';
@@ -440,6 +442,10 @@ export class World {
   static async load(centre: LngLat, texturePx: number, original = false): Promise<World> {
     const trials = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(',');
     const advanced = !original && !trials.includes('classic');
+    const trial = !!import.meta.env.VITE_PREVIEW && advanced;
+    const roofTrial = trial && trials.includes('rooftrial');
+    const detail = roofTrial || (trial && trials.includes('citytrial'));
+    const packed = detail || (trial && trials.includes('batchtrial'));
     // Optional shape files are never on the path to the first playable frame.
     const mapped = advanced && !trials.includes('nobatches') && roofsOn() ? loadMapRoofs(centre, AREA_SIZE_M).catch(() => null) : null;
     const [grid, tiles, cover, roofs] = await Promise.all([
@@ -510,6 +516,7 @@ export class World {
     model.terrain.base.visible = false;
     // parks, gardens and water with sharp edges, not stretched soft
     if (!softGroundWanted()) sharpenGround(model.terrain.surface.material, texturePx);
+    if (detail) addGrain(model.terrain.surface.material, squareProj, false);
     await breathe();
     // windows and doors on the walls (`?try=nowindows` leaves them out in that browser)
     const famous = sightsIn(squareProj, AREA_SIZE_M / 2 + 50);
@@ -517,8 +524,8 @@ export class World {
     const withWindows = windowsOn();
     if (withWindows) {
       model.onBuildings = (mesh) => {
-        styleWindows(mesh.geometry, famous, centre.lat, centre.lon);
-        addWindows(mesh.material);
+        styleWindows(mesh.geometry, famous, centre.lat, centre.lon, packed, detail);
+        addWindows(mesh.material, packed, detail);
       };
     }
     const sites = monuments.length ? shapes.map(s => monumentAt(s.whole ?? s.poly, monuments)) : [];
@@ -571,7 +578,8 @@ export class World {
     const wet: AreaFeature[] = [...data.features.areas, { kind: 'water', polys: basins.map((b) => b.poly) }];
     const water = new WaterMask(wet, data.features.lines, data.features.sea ?? [], AREA_SIZE_M, decks.map((d) => d.poly));
     const river = waterTest(bodies);
-    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river);
+    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river,
+      detail ? material => addGrain(material, squareProj, true) : undefined);
     model.group.add(ribbons);
     await breathe();
     // the homes for sale are the buildings as the map has them, as before passages were cut: an
@@ -610,7 +618,7 @@ export class World {
         blocked: (x, y) => solids.inside(x, y) || water.at(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
       });
       const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y),
-        advanced && !trials.includes('plainleaves') ? centre.lat : undefined);
+        advanced && !trials.includes('plainleaves') ? centre.lat : undefined, detail);
       // the trunks are solid: cars bump off them, people walk round
       solids.addPosts(trees.map((t) => ({ x: t.x, y: t.y, r: TRUNK_R })));
       if (treeShape) { signs.add(treeShape); treeGroup = treeShape; }
@@ -631,8 +639,9 @@ export class World {
       };
       if (mapped) void mapped.then(shapes => { input.mapped = shapes; });
       world.detail = new BuildingDetail(model, layer, mapped ? {
+        flat: roofTrial ? new FlatRoofs(layer,model,input,monuments,!trials.includes('noequipment')) : undefined,
         input, monuments, worker: !trials.includes('noworker'), equipment: !trials.includes('noequipment'),
-        windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon) : undefined,
+        windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon, packed, detail) : undefined,
         tint: (e,n,s) => {
           // as the batched tint above: a piece cut by a passage takes the whole building's centre for both
           if (s.whole) {
@@ -641,7 +650,7 @@ export class World {
           }
           return colours.house(e, n, s, true) ?? colours.at(e,n,s.id,s.tile);
         },
-      } : null);
+      } : null, packed);
       await breathe();
     }
     world.buildings = shapes.filter((b) => b.minHeight <= 2.6);

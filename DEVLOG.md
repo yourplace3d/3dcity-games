@@ -62,6 +62,19 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · Nuremberg with the new graphics and real FM
+
+The owner asked to play everything together on the iPad. [Start beside the van at the gate](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45594,11.08338)
+or [test the company](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow#Nuremberg). These links combine the #120 renderer
+(`4b11d3c`) with #122 gameplay and the opt-in original tuner. Snow is off to see the surfaces.
+Tap **FM** in the vehicle. Reloading starts the sample over. [Test guide](docs/company-trial.md#graphics-and-real-fm-together).
+
+The 613 × 551 touch check failed to find detailed roofs before the port. It now draws them, checks
+FM shuts off when the station directory is empty and completes an interrupted fare with a single payout.
+On the Nuremberg map in Chromium, two nearby roofs and a courtyard received detail. Both lanes
+and the centre through the gate were clear. Hitradio N1 Nürnberg started playing on the third
+station attempt. Test on iPad. Keep the separate comparison on #120 and both trials out of production.
+
 ## 19 December 2026 · Trial #122 · The gate in Nuremberg
 
 The owner reported “Tunnel blocked in nuremberg”. The street layout matches Innere Laufer Gasse at the

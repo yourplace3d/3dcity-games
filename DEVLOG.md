@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 20:57 UTC, by Claude. This block is changed on `main` only
+Last changed 19 December 2026, 21:33 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -29,7 +29,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Waiting for the owner**
 
-- For Claude's two trials (under "In progress"): whether to open a pull request so that they have a preview;
+- For Claude’s [two trials on #124](https://github.com/yourplace3d/3dcity-games/pull/124), decide
   whether to apply the best time's SQL (a preview writes to the same Supabase project as the live game); names
   or none, day or week or all time, and which cities; the start screen's words and which question to post.
 - How the gentler first star and the quiet Discord line feel live.
@@ -39,15 +39,19 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   [Berlin roofs and courtyards](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
+- On 19 December the owner asked to “extend this to the tenants, employees and business partners as well on #122”.
+  [Try chapter 11 with FM in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=fe11ec6#49.45379,11.07449). Get in, give a tenant a lift, read their offer and hand over the keys.
+  Their first payment introduces the depot. Drive a customer’s order and see who asks for the van.
+  [Check the timing on iPad](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#meet-the-first-driver). This sequence is a trial. Reloading resets it.
 - On 19 December after police, fire and fuel jobs, the owner said “nobody goes into the menu to look
-  actively for doing the taxi job”. [Try #122 in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=66dddff#49.45379,11.07449) without opening the menu. Leave **First flat** alone, finish one station job and look for the
+  actively for doing the taxi job”. [Try #122 in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=fe11ec6#49.45379,11.07449) without opening the menu. Leave **First flat** alone, finish one station job and look for the
   passenger at lower left. After the fare, check Sandra’s timing. The menu gives no housing progress.
   [The rotation](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#find-the-next-job-without-the-menu) is a trial. The hold above stands.
 - The owner on 19 December, testing #122 with #120’s graphics and FM on iPad, said “The graphics are good”
   and reported “again a wall i couldn t go through in Nuremberg”. The screenshot matches Augustinerhof.
   In Chromium without traffic, a car and a van cleared both Augustinerhof and the earlier Laufer Schlagturm.
   Use the van link above for the Karlstraße turn, shadow flicker, **First flat**, price and **Taxi**.
-  [The company start](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=66dddff#Nuremberg) skips the first ten chapters. An active supply run hides optional offers.
+  [The company start](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=fe11ec6#Nuremberg) skips the first ten chapters. An active supply run hides optional offers.
   [How to test recovery](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#what-to-check-in-nuremberg).
   Both samples reset on reload. These changes remain on #122.
 - Offline pay, garage fees, sharing a home with a depot, daily caps and ownership changes remain open.
@@ -62,7 +66,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
   production.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
-- Claude, built 19 December on `claude/brave-cori-175uvw` (`63931ec8`), no pull request and so no preview yet:
+- [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`63931ec8`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
   [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and
   [a best time per city](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/best-time-trial.md) (`?try=besttime`), two trials behind their switches, and
   [three questions for posts](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted)

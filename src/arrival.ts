@@ -50,14 +50,20 @@ export function conversation(chapter: number, bought: boolean, cast: Contacts): 
 }
 
 export class Guidance {
+  private moved = false;
+  /** A long stop brings back the gesture. Collecting a parcel mid-drive keeps it hidden. */
+  get teach(): boolean { return !this.moved || this.still >= 8; }
+
   private still = 0;
   private away = 0;
   private distance = Infinity;
-  reset(): void {
+  reset(keepDriving = false): void {
+    if (!keepDriving) this.moved = false;
     this.still = this.away = 0;
     this.distance = Infinity;
   }
   tick(dt: number, speed: number, distance: number): 'steer' | 'map' | null {
+    if (speed > 1) this.moved = true;
     this.still = speed < 0.6 ? this.still + dt : 0;
     if (distance < this.distance) this.distance = distance;
     this.away = Number.isFinite(distance) && distance > this.distance + 25 && speed >= 0.6 ? this.away + dt : 0;

@@ -10,6 +10,25 @@ Codex's management roadmap, reviewed and revised: [docs/roadmap.md](docs/roadmap
 the 23 December counts), then taxi missions, then the smallest management trial from #76's rules (one tenant, one
 car, one route driven first). **Next:** the owner's answers to its section 7. Nothing built.
 
+## 19 December 2026 · Trial · A gentler first star and a quieter Discord line (#118)
+
+The owner, after the playtest: "With only one alert light the cops are catching up too fast and are too persistent.
+That should be level 2 behavior. Level 1 must be almost as nothing happened: they will follow you when they see
+you or try to stop you when you drive towards them, that's it." Built on #118 (`src/game/pursuit.ts`,
+`src/game/game.ts`), not live:
+
+- **One star:** no patrol car is sent in; one that sees you (75 m) follows at town speed (50 km/h at most), one you
+  drive at moves into your way and stands. Out of its sight it goes back to its round, and the star goes in 5 s
+  (20 s while still seen). Getting rid of it is no escape: no bonus, no trophy, "the police let it go".
+- **Two stars and more:** the chase one star used to be, with one patrol car fewer sent in at each level.
+  Stopping by a patrol car still gets you caught at any level; the wrong way alone still only follows and warns.
+- **Discord:** one quiet line ("Story help, bugs, ideas: 3DA on Discord") instead of a card with a button, after
+  chapter 3 (the first flat) instead of 2, a minute into a visit instead of 12 s, for 9 s. Its clicks now count
+  under detail `3`, so they read apart from the old card's `2`.
+
+**Next:** the owner plays it again on the preview (`?first5&try=nochristmas,chase`: "Start chase" now starts one
+star). Tests: `tests/police.test.ts` (one star), all 1,011 unit tests, `tools/first-minute-test.mjs`.
+
 ## 19 December 2026 · Playtest · Trial 118 on the iPad
 
 The owner played trial 118, brought up to `main`: "Is good but the cops are too aggressive and the discord hint is
@@ -65,6 +84,32 @@ simulate native sharing. [Method and limits](docs/graphics.md#benchmark-on-an-ip
 **Evidence.** All 34 matched monument parts lost their housing patterns. Berlin’s aerial scene used 16.8% fewer triangles and 61 fewer draw calls. Close views took more calls. In a separate stress test three of 840 graphics updates exceeded 16.7 ms. The [first-drive test](tools/first-minute-test.mjs) completed nine automated delivery cases. [Methods, data and results](docs/graphics.md)
 
 **Next.** Compare those routes on iPad Safari and a modest Android phone. Watch for a hitch at the end of the descent, then drive across several square boundaries. Check that newcomers can follow the route unaided before expanding the trial. No release decision yet.
+
+## 16 December 2026 · Trial · The car on Filbert Street
+
+At the San Francisco start, a flat for sale covered the car both before and after **Get in**. We reproduced it in a 613 × 551 iPad window. [Trial #118](https://github.com/yourplace3d/3dcity-games/pull/118) now keeps the first car clear like the replacement after a fine. The yellow ring guides the player back on foot. The route arrow appears after entry. Property, bank and garage panels wait until the player leaves the starting spot.
+
+The [browser test](tools/first-minute-test.mjs) covers both views. The [game tests](tests/police.test.ts) cover walking back, a closer patrol and moving the starting car. Next, try the [San Francisco start](https://yourplace3d.github.io/3dcity-games/preview/pr-118/?first5&try=nochristmas#37.80240,-122.40580) on iPad and check the first turn.
+
+## 16 December 2026 · Trial · Reading a chase
+
+The old red marks looked the same for a one-way warning and a pursuit. [Trial #118](https://github.com/yourplace3d/3dcity-games/pull/118) puts the police instruction above cash. Amber means a warning without a fine. Stars show the pursuit level. Blue counts down while out of sight. A red **Move now** shows how long until capture. The [dashboard](src/pursuitUi.ts) reads the [police simulation](src/game/pursuit.ts), so the timers pause and resume with the game. The map shows patrols continuously during pursuit.
+
+The [police tests](tests/police.test.ts) cover sight regained, escape, capture and recovery. The [one-way tests](tests/oneway.test.ts) check that stopping for a warning keeps the job and cash. Next, use the [replay](docs/arrival.md#first-drive-trial) on iPad with FM playing. Check that the player knows when to turn, when to keep moving and how to get back into the car.
+
+## 16 December 2026 · Trial · Getting back on the road
+
+After a fine, an iPad player saw a flat for sale over the replacement car. We reproduced this at 613 × 551. [Trial #118](https://github.com/yourplace3d/3dcity-games/pull/118) centres the camera, rings the car and keeps the recovery instruction beside **Get in**. Navigation resumes on entry. Nearby offers wait for the player to leave the spot. [Recovery tests](tests/police.test.ts) cover both driving and walking away.
+
+**Next playtest.** Pair each new gameplay moment with its HUD. During a chase, can the player see the road and understand the heat? After a setback, can they find the next action? After payment, can they tell the next job from an optional purchase? Check with the radio open, both full screen and in a narrow iPad window. Compare against keyboard play.
+
+The [optional station trial](docs/3da-radio.md#direct-station-test) uses the same FM button. The normal game keeps 3DA Radio.
+
+## 16 December 2026 · Trial · The first five minutes
+
+The steering pad used to appear only after a touch. The Christmas tour jumped from step one to three. The [local tour](docs/arrival.md#first-drive-trial) now shows the first drag, marks the car and names the current action. The courier explains the next job once. [Regression checks](tests/firstDrive.test.ts) cover cue timing, direction, placement and replay isolation.
+
+On iPad, try a first delivery without instructions from another person. Check which way to drag, whether the car stays easy to follow at a junction and whether you know where to go after getting paid. The trial leaves steering physics, clocks and rewards alone.
 
 ## 16 December 2026 · Proposed · The first delivery
 

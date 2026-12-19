@@ -6,6 +6,7 @@
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
 import { Guidance, message, portrait } from './arrival';
+import { dragAngle, dragSpot } from './firstDrive';
 
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
@@ -40,6 +41,9 @@ import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
+import { wireStationTrial } from './radio/stationTrial';
+import { pursuitUi } from './pursuitUi';
+import { pursuitTrial } from './pursuitTrial';
 import { keepClear, type Box } from './clearOf';
 import { OneByOne } from './oneByOne';
 import { LAST_STEP, tourMove } from './tourSteps';
@@ -471,6 +475,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       if (import.meta.env.VITE_TESTING === 'rich' || (import.meta.env.VITE_TESTING && new URLSearchParams(location.search).get('try')?.split(',').includes('rich'))) game.cash = MAX_CASH;
       game.delivered = saved.delivered;
       game.onToast = toast;
+      game.onPolice = chase.notice;
+      game.onRecovery = (text) => {
+        chase.reset();
+        const prompt = $('recovery');
+        prompt.textContent = text;
+        prompt.hidden = false;
+      };
       game.onFlash = (t) => flash(t);
       game.onRide = (t) => flash(t, true);
       game.onSquare = (s) => ($('next').hidden = s !== 'loading');
@@ -543,6 +554,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
+        explainingFlat: () => flatTold ? 'told'
+          : step === LAST_STEP && !BAKED && !storyQuiet() && !!game && !game.run.over && game.delivered <= 1 ? 'wait' : undefined,
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
@@ -721,6 +734,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     guidance.reset();
     recovering = false;
     await game.start(at);
+    chase.reset();
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
     // a place played, for the trophies of places; not one a Where am I? round put the player in
@@ -1257,6 +1271,8 @@ const TOUR: Array<{ keys: string; touch: string }> = [
 let step = -1;
 let tourOutcome: JobOutcome | undefined;
 const guidance = new Guidance();
+/** The courier's line about the flat has been on the tour's card: the homes' own hint is not said again. */
+let flatTold = false;
 let recovering = false;
 /** seconds since the last step was reached */
 let lastFor = 0;
@@ -1308,11 +1324,40 @@ function firstStep(on: boolean): void {
 function endTour(): void {
   step = -1;
   firstStep(false);
+  hideDrive();
+  guidance.reset();
   $('coach').hidden = true;
   try {
     localStorage.setItem(COACHED, '1');
   } catch {
     /* it will show again next time */
+  }
+}
+
+/** Hides the steering marks only. The lesson's progress stays: a moment on foot does not start it over
+ * (it is reset when the step changes and when the tour ends). */
+function hideDrive(): void {
+  $('drive-car').hidden = $('drive-demo').hidden = true;
+}
+
+/** Keep the body of the car visible. The moving thumb is only an example.
+ * The existing pad still receives the gesture anywhere on the left. */
+function showDrive(h: Hud, demo: boolean): void {
+  const car = game?.firstDriveCar(innerWidth, innerHeight);
+  const mark = $('drive-car');
+  const pad = $('drive-demo');
+  mark.hidden = !car;
+  if (car) {
+    const size = Math.max(40, car.length + 20);
+    mark.style.transform = `translate(${car.x}px,${car.y}px) rotate(${car.heading}rad) scale(${size / 60})`;
+    mark.classList.toggle('moving', h.kmh > 5);
+  }
+  const spot = demo && car && $('stick').hidden && h.target
+    ? dragSpot(innerWidth, innerHeight, hudBoxes()) : null;
+  pad.hidden = !spot;
+  if (spot && car) {
+    const angle = dragAngle(h.target?.way ?? null, car.heading, innerWidth, innerHeight);
+    pad.style.transform = `translate(${spot.x}px,${spot.y}px) rotate(${angle}rad) scale(${spot.size / 100})`;
   }
 }
 
@@ -1333,6 +1378,7 @@ function tour(h: Hud, dt: number): void {
   // Nor does a step count before then, so "in a car" is someone who stayed through the load and the descent.
   if (step === 0 && !game?.landed) {
     $('coach').hidden = true;
+    hideDrive();
     return;
   }
   // on to the step the player is at (a package that ran out of time: back to fetching one), each one counted when
@@ -1340,9 +1386,16 @@ function tour(h: Hud, dt: number): void {
   if (tourOutcome === 'late') recovering = true;
   const before = step;
   step = tourOn(step, h);
-  if (step !== before) guidance.reset();
+  if (step !== before) guidance.reset(before === 1 && step === 2);
   if (step === 2 && before !== 2 && recovering && local) journey.mark('retry');
   const last = step === LAST_STEP;
+  // The replacement car comes first, even during the handoff to the second job.
+  if (game?.atRecovery && !game.car) {
+    firstStep(false);
+    hideDrive();
+    $('coach').hidden = true;
+    return;
+  }
   // a place with hardly a street to drive on has no deliveries: say so and stop
   noTarget = step === 1 && !h.target && !h.job ? noTarget + dt : 0;
   if (noTarget > 12) {
@@ -1350,18 +1403,18 @@ function tour(h: Hud, dt: number): void {
     return endTour();
   }
   if (last) {
-    lastFor += dt;
+    if (!h.heat) lastFor += dt;
     if (lastFor > LAST_AFTER + LAST_FOR || (local && game && game.delivered >= 2)) return endTour();
   }
   if (last && lastFor < LAST_AFTER && !(local && game?.delivered === 1 && !game.run.over)) {
     firstStep(false);
+    hideDrive();
     $('coach').hidden = true;
     return;
   }
-  $('coach').hidden = false;
+  $('coach').hidden = h.heat > 0;
   const who = last && lastFor >= LAST_AFTER ? 'courier' : 'recipient';
   const narrative = local && !!game && !game.run.over && game.delivered <= (last ? 1 : 0);
-  put('coach-n', (narrative ? portrait(who) + story!.contacts[who] + ' · ' : '') + T.tourStep(step + 1, TOUR.length));
   const touch = document.body.classList.contains('touch');
   firstStep(step === 0);
   // out of the car in the middle of it all: the next thing is to get back into one
@@ -1380,25 +1433,44 @@ function tour(h: Hud, dt: number): void {
       : null;
   const said = xmasStep ?? TOUR[step];
   const text = away ? (touch ? T.tourWalkBackTouch : T.tourWalkBackKeys) : onFoot ? (touch ? T.tourOnFootTouch : T.tourOnFootKeys) : touch ? said.touch : said.keys;
+  const f = T.firstDrive;
+  const title = onFoot || step === 0 ? T.actGetIn : step === 1 ? f.collect : step === 2 ? f.deliver : who === 'recipient' ? T.delivered : f.next;
+  const phase = !narrative ? '' : step === 1 && !onFoot ? 'pickup' : last ? 'done' : 'drive';
+  const coach = $('coach');
+  if (coach.dataset.phase !== phase) {
+    coach.dataset.phase = phase;
+    invalidateBoxes();
+  }
+  put('coach-n', narrative ? portrait(who) + story!.contacts[who] + ' · ' + title : T.tourStep(step + 1, TOUR.length));
   let body = text;
-  if (narrative && !away && !onFoot && game) {
-    const a = T.arrival;
-    if (step === 0) body = text + ' ' + a.ask;
-    if (step === 1 && (recovering || !game.xmas)) {
-      body = (recovering ? a.retry : a.pickup) + ' ' + (touch ? a.touch : a.keyboard);
-    }
+  const driving = narrative && !onFoot && (step === 1 || step === 2);
+  let demo = false;
+  if (driving && game && h.carHp && h.target) {
+    const speed = game.speed();
+    const active = game.held || document.hidden ? 0 : Math.min(dt, .25);
+    const metres = h.target.road ?? h.target.metres;
+    const cue = guidance.tick(active, speed, metres);
+    const teach = guidance.teach;
+    // Keep the existing analytics definition: movement with a load during the tour.
     if (step === 2) {
-      const speed = game.speed();
       if (speed > 1 && !game.held) journey.mark('moving');
-      const cue = guidance.tick(game.held || document.hidden ? 0 : Math.min(dt, .25), speed, h.target?.road ?? h.target?.metres ?? Infinity);
       if (cue) journey.mark(cue);
-      const drive = touch ? a.touch : a.keyboard;
-      body = cue ? '<b class="y">' + (cue === 'map' ? a.map : drive) + '</b> ' + a.meet
-        : (game.job?.gift === 'tree' ? a.tree + ' ' : '') + a.meet + ' ' + drive;
     }
-    if (last) body = who === 'recipient' ? a.thanks(story!.contacts.courier) : a.work(story!.contacts.agent);
+    demo = touch && teach && !game.held;
+    const line = game.showRoute && h.target.way && metres > 32;
+    if (cue === 'map') body = T.arrival.map;
+    else if (teach) body = touch ? f.drag : f.driveKeys;
+    else if (step === 1) body = recovering ? T.arrival.retry : line ? f.collectLine : f.collectRing;
+    else body = metres <= 32 ? f.close : line ? f.deliverLine : f.deliverRing;
+  } else if (narrative && last) {
+    body = who === 'recipient' ? T.arrival.thanks(story!.contacts.courier)
+      : h.job ? T.arrival.work(story!.contacts.agent) : f.nextLoad(story!.contacts.agent);
+    // both of the courier's lines say a flat comes after the next delivery
+    if (who === 'courier' && !$('coach').hidden) flatTold = true;
   }
   put('coach-text', body);
+  if (driving) showDrive(h, demo && !h.heat);
+  else hideDrive();
   put('coach-skip', last ? T.gotIt : performance.now() < skipAsked ? T.skipTourSure : T.skipTour);
 }
 /**
@@ -1687,31 +1759,17 @@ function put(id: string, html: string): void {
   $(id).innerHTML = html;
 }
 
-/** The first chase in this browser has been told how to get away (the tour no longer says it). */
-const HEAT_TOLD = '3da-heat-told';
-let heatTold = ((): boolean => {
-  try {
-    return localStorage.getItem(HEAT_TOLD) === '1';
-  } catch {
-    return true;
-  }
-})();
+const chase = pursuitUi($('heat'));
+const query = new URLSearchParams(location.search);
+const testChase = import.meta.env.VITE_PREVIEW === 'pr-118' && query.has('first5') && query.get('try')?.split(',').includes('chase')
+  ? pursuitTrial(document.querySelector<HTMLElement>('#hud .stats')!, () => game) : null;
 
 function paint(h: Hud): void {
+  const prompt = $('recovery');
+  if (!prompt.hidden && (!game?.atRecovery || game.car)) prompt.hidden = true;
   put('cash', fmtMoney(h.cash));
-  const heat = $('heat').children;
-  for (let i = 0; i < heat.length; i++) heat[i].classList.toggle('on', i < h.heat);
-  // the badges light up for the first time in a chase: how to cool off, and the fine. Not for the wrong way
-  // alone, where the police only follow and never fine
-  if (h.heat > 0 && !h.soft && !heatTold) {
-    heatTold = true;
-    toast(T.heatFirst, 'info', 7000);
-    try {
-      localStorage.setItem(HEAT_TOLD, '1');
-    } catch {
-      /* it is told once in this visit */
-    }
-  }
+  chase.paint(h.pursuit);
+  testChase?.($('heat').hidden && playing && !secret && !rival && !menuOpen && !mapOpen && !welcoming && !guessing);
   const health = $('health');
   health.style.width = `${h.health}%`;
   health.classList.toggle('low', h.health < 35);
@@ -1776,8 +1834,9 @@ function paint(h: Hud): void {
   const clear = hudBoxes();
   let pointer: Box | undefined;
   const arrow = $('arrow');
-  arrow.hidden = !h.target;
-  if (h.target) {
+  // The yellow ring is the first target. Show the route as soon as the player is in the car.
+  arrow.hidden = !h.target || (h.carHp === null && (step === 0 || !!game?.atArrival));
+  if (h.target && !arrow.hidden) {
     const w = innerWidth;
     const hh = innerHeight;
     const { ndcX, ndcY } = h.target;
@@ -1933,7 +1992,8 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
     changed();
   } else if (e.kind === 'bonus') {
     // below the car when a level comes with it, clear of the banner across the middle
-    pop(`+${e.points} ${T.skillBonus[e.what]}`, [near[0], near[1] + (e.levelUp !== null ? -0.22 : 0.12)], 'big');
+    if (e.what === 'escape') chase.earned(e.points);
+    else pop(`+${e.points} ${T.skillBonus[e.what]}`, [near[0], near[1] + (e.levelUp !== null ? -0.22 : 0.12)], 'big');
     sound.play(e.levelUp !== null ? 'level' : 'bank');
     const s = $('skill');
     s.classList.remove('bump');
@@ -2144,7 +2204,8 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   // the lines that wait their turn: the next one, once nothing else is being said
-  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden, results.pending || !$('result').hidden);
+  waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
+    results.pending || !$('result').hidden || (game.atRecovery && !game.car) || !$('heat').hidden);
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2742,7 +2803,10 @@ else if (linked) {
   void search(linked);
 }
 
-const radio = wireRadio({
+// The live build drops the stream tuner entirely, including the directory endpoints.
+const gameTuner = import.meta.env.VITE_PREVIEW === 'pr-118' && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')
+  ? wireStationTrial : wireRadio;
+const radio = gameTuner({
   power: $<HTMLButtonElement>('btn-radio'),
   bar: $('radio-bar'),
   output: () => sound.radioBus,

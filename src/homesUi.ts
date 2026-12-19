@@ -180,6 +180,12 @@ export interface HomesHost {
   place: () => string;
   /** the first home was just bought (what it is, its rent each day; worn down: no rent until repaired): saving online opens */
   firstHome?: (what: string, rent: string, worn: boolean) => void;
+  /** The courier in the local tour already explains the next delivery. */
+  /**
+   * The tour's say on the flat after the first delivery: 'told', its courier has said it; 'wait', its card will
+   * (hold the hint back, and ask again); nothing, the tour has no say, so the homes give the hint themselves.
+   */
+  explainingFlat?: () => 'told' | 'wait' | undefined;
   /** a card over the game that waits for an answer (the mission's); with no `no`, a single button; `later`: a third button, which answers nothing */
   card?: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string, later?: string) => void;
   /** the side menu with the homes (real estate and trophies) */
@@ -655,8 +661,11 @@ export class HomesUi {
     // no home yet: a word after the first delivery, and the offer after the second
     const d = game.delivered;
     if (d === 1 && !this.noted.has('one')) {
-      this.noted.add('one');
-      this.say(T.oneMoreForFlat);
+      const tour = this.host.explainingFlat?.();
+      if (tour !== 'wait') {
+        this.noted.add('one');
+        if (!tour) this.say(T.oneMoreForFlat);
+      }
     }
     if (d < FIXER_AFTER || game.cash < FIXER_MIN || this.offeredAt === d || d < this.offerFrom || !this.host.card) return;
     if (!game.run.over) {
@@ -2062,12 +2071,12 @@ export class HomesUi {
     const world = this.world;
     let found: Lot | null = null;
     let bank = false;
-    if (world && game.speed() < 1.2 && !game.held) {
+    if (world && game.speed() < 1.2 && !game.held && !game.atArrival) {
       const [px, py] = game.pos();
       bank = this.banks.some((b) => Math.hypot(b.rx - px, b.ry - py) < BANK_ROAD_M || Math.hypot(b.x - px, b.y - py) < BANK_M);
       let best = BESIDE_M;
       // on a job, only the job: nothing to buy until it is done (the owner, 23 November); a party alike
-      if (!game.job && !game.party && !game.find) for (const lot of world.lots) {
+      if (!game.job && !game.party && !game.find && !game.heat) for (const lot of world.lots) {
         if (Math.abs(lot.x - px) > 120 || Math.abs(lot.y - py) > 120) continue;
         const d = distanceTo(lot, px, py);
         if (d < best) {

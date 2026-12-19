@@ -50,10 +50,10 @@ try {
       test.flashed.push(t);
       flash(t, ...rest);
     };
-    const toast = game.onToast;
-    game.onToast = (t, ...rest) => {
-      test.said.push(t);
-      toast(t, ...rest);
+    const announce = game.onPolice;
+    game.onPolice = (notice) => {
+      test.said.push(notice);
+      announce(notice);
     };
     game.cash = 1000;
     // against the way the street goes, from 80 m before its far end
@@ -92,7 +92,9 @@ try {
   console.log('  the street:', JSON.stringify(street));
   await page.waitForFunction(() => game.heat > 0);
   assert.equal(await page.evaluate(() => game.heat), 1, 'one badge: they follow');
-  assert.match((await page.evaluate(() => policeTest.said)).join(' | '), /Wrong way down a one-way street: the police follow you/);
+  assert.equal(await page.evaluate(() => policeTest.said[0]), 'wrongWay');
+  await page.locator('#heat[data-phase="wrong"]').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#heat .stars').isVisible(), false);
   await shot('01-followed');
 
   console.log('They follow at a distance: no knock, no chase');
@@ -114,7 +116,8 @@ try {
   assert.equal(now.cash, 1000, 'nothing paid');
   assert.deepEqual(now.flashed, [], 'no "Caught!"');
   assert.equal(now.inCar, true, 'still in the car');
-  assert.match(now.said, /The police let (you off with a warning: no fine for the wrong way|it go)/);
+  assert.ok(['warning', 'letGo'].includes(now.said));
+  assert.equal(await page.locator('#heat').getAttribute('data-phase'), 'clear');
   await shot('03-let-off');
 
   assert.deepEqual(errors, [], 'no errors on the page');

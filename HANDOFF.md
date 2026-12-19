@@ -4,7 +4,64 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## The arrow keeps out of covered lanes (built 19 December 2026, not live)
+## Live since 19 December 2026, 15:37 UTC: the first five minutes (#118) and the arrow out of covered lanes
+
+By the session "3DA: debugging and optimising" (session_01SDAhzH2XYMS8Lkoi4EZVeC). **Live: `main` at
+`18e88f4`**, "Deploy the game" run 145 (run id 50504773648). The entries further down that say `main` at
+`8ddef09` is live, or that #118 is a draft waiting for a second look, were written before this.
+
+**How it came about.** Asked whether to put the covered-lanes fix live (the entry below), the owner had just
+been passed the note of the session "3DA: what brings players back" that #118 now had a gentler one-star police
+and a quieter Discord line (`ef5cb8a`, after the owner's playtest: "Is good but the cops are too aggressive and
+the discord hint is too prominent and maybe too early as well"), and answered: **"Yes you can do that now
+together with the police and discord fixes"**. Those two changes sit on #118 and need its `src/game/pursuit.ts`,
+so they could not go without it: the owner was told that this puts the whole first-five-minutes trial live, and
+it went in as a whole. The other session was asked first; it knew of no other word from the owner and of no
+reason against `ef5cb8a`, and kept off `main` meanwhile. That session had asked the owner to play the gentler
+police on the preview and had no answer yet: live is the owner's second look.
+
+**What was done**
+
+- On the branch `claude/brave-cori-175uvw`: `main` merged in (`3626667`, the roadmap, notes only), then
+  `codex/first-five-minutes` at `ef5cb8a` merged with a merge commit (`18e88f4`), so GitHub shows #118 as
+  merged. One clash, in `DEVLOG.md`: `main`'s roadmap entry and #118's entry on the first star at the same
+  place; both kept, the roadmap first. `main` fast-forwarded to `18e88f4`.
+- The deploy failed twice at "Find the game's folder on the server" (the FTP server did not answer within 20 s;
+  nothing uploaded, as on 14 December) and went through on the third attempt, about ten minutes after the first.
+
+**Tested, the two together, before the merge**
+
+- `npx tsc --noEmit` clean; `npx vitest run` 87 files, 1,019 tests pass; `npm run build`. The files merged are
+  those tested but for `main`'s notes.
+- `tools/first-minute-test.mjs`: all nine set-ups pass, the first delivery after 18 to 24 s of play in each. The
+  part after them (a tour skipped at the first step) failed once in the long run and passed twice run alone
+  (`ONLY=-1`); it failed the same way on `main` before the merge: the tool waits 2 s for the skip to be counted.
+  `tools/police-test.mjs` passes.
+- `tools/spawn-test.mjs`: the first delivery made in Nuremberg, Berlin and New York (24, 24 and 72 s). In Lisbon
+  the game's own driver sometimes loses the first parcel to its clock and the retry begins: 3 of 9 runs with
+  both changes, 2 of 8 on #118 alone, 1 of 8 on `main` before (too few runs to tell these apart; the old trouble
+  with Lisbon's narrow lanes, not looked into).
+
+**Checked on mindmacher.com/3da after the deploy** (requests to the counters answered here, not sent)
+
+- It serves `index-TQ_ipLha.js`, the name a build of `main` makes here.
+- A fresh visit, the game's own driver: the first delivery made in Berlin (24 s) and New York (30 s) with #118's
+  steps ("Deliver", "Delivered", "Next job"), no error on the page.
+- The door on West 43rd Street near Times Square, from 300 places within 300 m: no way through the covered lane
+  (127 with the roofs left out of the count).
+
+**For whoever comes next**
+
+- The owner has not said how the gentler police and the quieter Discord line feel: ask, and turn the numbers in
+  `src/game/pursuit.ts` and `src/discord.ts` if need be (`DEVLOG.md`, "A gentler first star").
+- The reminder of 23 December in the session on the waiting list reads the counts of 16 to 22 December and asks
+  "whether #118 went live": it did, on 19 December at 15:37 UTC, so those counts are of the old opening until
+  then.
+- "Hold until 23 Dec" (the owner, 17 December) is about three changes to the way to the first flat (the entry of
+  18 December), not about #118; an earlier note of this session put it too widely ("changes to the first run").
+- `docs/roadmap.md` and the brief name #118's trial as the step before taxi missions: it is live now.
+
+## The arrow keeps out of covered lanes (live since 19 December 2026)
 
 By the session "3DA: debugging and optimising" (session_01SDAhzH2XYMS8Lkoi4EZVeC), on the owner's "Fix the arrow
 leading through covered lanes" (19 December 2026). It is the gap this session had reported after the party's
@@ -89,7 +146,7 @@ the rule and without):
   owner was told of this when asked about going live.
 - If the ways round feel too long in Manhattan, `ROOF_COUNTS` is the one number to turn: at 8 a 61 m lane is
   taken where the way round is more than about 430 m longer.
-- Not live: on the branch `claude/brave-cori-175uvw`. Merging into `main` and the deploy need the owner's yes.
+- Live since 19 December 2026, 15:37 UTC, with #118 (the entry above).
 
 ## Handoff from the session "3DA: what brings players back" (14 to 19 December 2026): Codex's work reviewed, #119 live
 

@@ -4,6 +4,16 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
+
+Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with
+the police and discord fixes". Trial 118 went in as a whole, with the gentler first star and the quieter Discord
+line of the entry below. With it: the arrow, the route line and the little map keep out of lanes under buildings
+(the owner: "Fix the arrow leading through covered lanes"; near Times Square a way led through a 61 m lane under
+a block), so a way can be longer, by about 160 m in the middle in Midtown, and its clock allows for it.
+**Next:** the owner's word on how the first star and the Discord line feel live; the counts of the opening from
+19 December on. [#118](https://github.com/yourplace3d/3dcity-games/pull/118) · [Handoff](HANDOFF.md)
+
 ## 19 December 2026 · Proposal · One roadmap, management after the opening
 
 Codex's management roadmap, reviewed and revised: [docs/roadmap.md](docs/roadmap.md). The opening first (#118,

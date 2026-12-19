@@ -16,12 +16,15 @@ import { caughtCost, lessonDue, loadLesson, nearestBank, remindAt, remindDue, re
 import { dayNumber, eventDue, homeKey, loadEvents, renovateLines, renovationCandidates, storeEvents, thanks, type EventNow, type Events, type HomeEvent, type Stage } from './game/events';
 import { after, answer, choiceText, CLOCK_FITS, courtBill, disputeCandidates, fits, kindsFor, LIGHT_LOAD, LOWER_DAYS, lowered, note, officerDone, officerOrder, pickMood, pickupLines, replaceCost, storyLine, tenantsOf, welcome, type Tenants } from './game/dispute';
 import { dailyReady, deliveriesFor, earn, pointsFor, POINTS_MAX, loadDaily, loadPoints, storePoints, FLAT_POINTS, HOUSE_POINTS, type Daily } from './game/homePoints';
+import { managedShare, propertyTeam, wages } from './game/company';
 import { MAX_CASH } from './game/game';
 import { serviceIcon } from './game/services';
 import { pointInRing } from './geo/polygon';
 import { countFirstHome, countPlay } from './linkCount';
 import { claim, claimsIn, metresApart, mustClaim, sync as syncClaims, takenNear, type Lost, type Taken } from './claims';
 import { lang, money, T } from './i18n';
+import { kmBetween } from './game/bank';
+import { CITY_KM } from './game/garage';
 import type { Case } from './lang/en';
 
 /**
@@ -168,6 +171,9 @@ function describe(lot: Lot, what: 'flat' | 'house' | 'building'): string {
 
 export interface HomesHost {
   game: Game;
+  /** the depot's part of a home's panel (`depotUi.ts`), and what it depends on */
+  propertyTeam?: () => number;
+  depot?: { draw: (home: Home, panel: HTMLElement) => void; tag: () => string };
   /** a tenants' task taken on: it becomes the mission followed, until it is done or another is picked */
   track?: (h: Home) => void;
   /** a line over the game; with `tap`, tapping it does that */
@@ -387,7 +393,7 @@ export class HomesUi {
     }
     if (this.pointsNoteT !== null) {
       this.pointsNoteT -= dt;
-      if (this.pointsNoteT <= 0 && !game.job && !game.party && !this.host.quiet?.()) {
+      if (this.pointsNoteT <= 0 && !game.job && !game.order && !game.party && !this.host.quiet?.()) {
         this.pointsNoteT = null;
         this.sayPointsNote();
       }
@@ -491,6 +497,11 @@ export class HomesUi {
     return a.here ? 'here' : 'arrow';
   }
 
+  /** The banks whose symbol is up in this part of town (the home town's), for the big map: where each is, and the road beside it. */
+  bankSpots(): Array<{ x: number; y: number; rx: number; ry: number }> {
+    return this.banks.map((b) => ({ x: b.x, y: b.y, rx: b.rx, ry: b.ry }));
+  }
+
   /** Where the home town is: the first home's place, which the banks and the story go by. */
   homeTownAt(): { lat: number; lon: number } | null {
     return this.plate ? { lat: this.plate.lat, lon: this.plate.lon } : null;
@@ -545,7 +556,8 @@ export class HomesUi {
 
   /** The share of rent kept after upkeep (`upkeepShare`): fewer homes and a higher driving level keep more. */
   private upkeep(): number {
-    return upkeepShare(this.homes.homes.length, drivingLevel(this.host.game.skill?.save?.total ?? 0));
+    const base=upkeepShare(this.homes.homes.length, drivingLevel(this.host.game.skill?.save?.total ?? 0));
+    return managedShare(base,propertyTeam(this.host.propertyTeam?.()??0,this.homes.homes.length));
   }
 
   /** What upkeep takes from a day's rent: the rent before it, less the rent after. */
@@ -634,7 +646,7 @@ export class HomesUi {
     // with the doorbell, the tenants stand at the door in a ring of their own
     game.visit = this.host.doorbell ? null : door;
     if (this.wayTo && this.wayTo === talking && door) {
-      if (!game.job && !game.party) {
+      if (!game.job && !game.order && !game.party) {
         // kept the same, so that the story's arrow can tell it is the home's
         if (!this.homeGuide || this.homeGuide.x !== door.x || this.homeGuide.y !== door.y) this.homeGuide = { ...door };
         game.guide = this.homeGuide;
@@ -644,9 +656,9 @@ export class HomesUi {
       const n = lot && world.roads.nearest(lot.x, lot.y, 200, 'traffic');
       const [px, py] = game.pos();
       // on a job or a party the arrow is theirs: the way to the home waits
-      if (!lot || !n || Math.hypot(lot.x - px, lot.y - py) < 40 || game.job || game.party) {
+      if (!lot || !n || Math.hypot(lot.x - px, lot.y - py) < 40 || game.job || game.order || game.party) {
         if (lot && Math.hypot(lot.x - px, lot.y - py) < 40) this.wayTo = null;
-        if (game.guide && game.guide === this.homeGuide && !game.job && !game.party) game.guide = null;
+        if (game.guide && game.guide === this.homeGuide && !game.job && !game.order && !game.party) game.guide = null;
       } else {
         const [rx, ry] = world.roads.point(n.line, n.s);
         this.homeGuide = { x: rx, y: ry };
@@ -676,7 +688,7 @@ export class HomesUi {
       return;
     }
     // after a run, its result first: the card comes once it has been seen (and not over another card)
-    if (game.job || game.party || this.host.blocked?.()) return;
+    if (game.job || game.order || game.party || this.host.blocked?.()) return;
     this.offeredAt = d;
     const price = this.cheapPrice();
     // where new players stop on the way to a first home: the card, its answer, then the steps below
@@ -1204,15 +1216,20 @@ export class HomesUi {
     this.homes.paidDay = today;
     saveHomes(this.homes);
     const due = this.rentPerVisit();
-    if (due < 1) return 0;
+    if (due < 1) {
+      return 0;
+    }
     // the rent of a home with something to solve waits at it
     const held = this.holdRent();
     const before = this.host.game.cash;
-    this.host.game.cash += due - held;
+    const cost = wages[propertyTeam(this.host.propertyTeam?.()??0,this.homes.homes.length)];
+    this.host.game.cash += Math.max(0,due-held-cost);
     this.host.save();
     // at the most cash one can hold, the rent is not added
     const got = this.host.game.cash - before;
-    if (got < 1 && !held) return 0;
+    if (got < 1 && !held) {
+      return 0;
+    }
     if (arriving && got >= 1) countPlay('rent');
     // rent came in on a return: the mission to the bank may come
     if (arriving && got >= 1 && !this.lesson.rent) this.setLesson({ ...this.lesson, rent: true });
@@ -1261,7 +1278,7 @@ export class HomesUi {
   }
 
   /** "your flat on Königstraße"; while a city is guessed, "your flat", as the street would give it away. */
-  private nameOf(h: Home, c: Case = 'nom'): string {
+  nameOf(h: Home, c: Case = 'nom'): string {
     return this.host.quiet?.() ? T.homeRef(h.kind, '', c) : homeName(h, c);
   }
 
@@ -1477,7 +1494,7 @@ export class HomesUi {
     }
     const [px, py] = game.pos();
     const toDoor = Math.hypot(door.x - px, door.y - py);
-    const ready = !!this.host.card && !this.host.blocked?.() && !this.host.quiet?.() && !game.job && !game.party && !game.find;
+    const ready = !!this.host.card && !this.host.blocked?.() && !this.host.quiet?.() && !game.job && !game.order && !game.party && !game.find;
     if (game.car) {
       this.talked = null;
       const near = toDoor < PARK_NEAR_DOOR_M || distanceTo(lot, px, py) < BESIDE_M;
@@ -1503,6 +1520,23 @@ export class HomesUi {
     game.onSound('door');
     // the voices behind the door: cross over the cold flat, worried over the money
     game.onSound(this.eventOf(h)?.mood === 'tight' ? 'mumbleSad' : 'mumbleAngry');
+  }
+
+  /**
+   * Who can be hired as staff (`staff.ts`): one from each home of the player's in the home town, the first name
+   * of its tenants, with "Lena · your flat on Königstraße" for their message. Flats of one building are one home.
+   */
+  staffPeople(): Array<{ home: string; name: string; from: string }> {
+    const town = this.homeTownAt();
+    if (!town) return [];
+    const out: Array<{ home: string; name: string; from: string }> = [];
+    for (const h of this.homes.homes) {
+      const key = homeKey(h);
+      if (out.some((p) => p.home === key) || kmBetween(h.lat, h.lon, town.lat, town.lon) > CITY_KM) continue;
+      const name = this.tenantsAt(h).names.split(T.and)[0];
+      if (name) out.push({ home: key, name, from: `${name} · ${this.nameOf(h)}` });
+    }
+    return out;
   }
 
   /** A home's tenants: the same until the court's order brings new ones. */
@@ -1541,6 +1575,10 @@ export class HomesUi {
    * A home has been renovated after its walls wore down (for the trophies). The first building's day is
    * also kept when its own repairs end, which is not that: for it, only one seen on this visit counts.
    */
+  hasCollectedRent(): boolean {
+    return !!this.lesson.rent;
+  }
+
   renovatedOnce(): boolean {
     const first = this.homes.homes[0];
     const own = first ? homeKey(first) : '';
@@ -1564,7 +1602,7 @@ export class HomesUi {
   startDispute(): boolean {
     const { game } = this.host;
     if (!this.world || !this.host.card || this.host.quiet?.() || this.host.blocked?.()) return false;
-    if (game.job || game.party || game.find || game.bell || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
+    if (game.job || game.order || game.party || game.find || game.bell || !game.run.over || this.rentLine !== null || wantsJob(this.reno)) return false;
     if (this.events.open.some((e) => e.kind === 'dispute' && e.chapter) || this.playedS - this.cardAtS < 8) return false;
     // one thing at a time in a part of town: a renovation open here is done first
     if (this.events.open.some((e) => this.lotOf(this.homeOfEvent(e)))) return false;
@@ -2076,7 +2114,7 @@ export class HomesUi {
       bank = this.banks.some((b) => Math.hypot(b.rx - px, b.ry - py) < BANK_ROAD_M || Math.hypot(b.x - px, b.y - py) < BANK_M);
       let best = BESIDE_M;
       // on a job, only the job: nothing to buy until it is done (the owner, 23 November); a party alike
-      if (!game.job && !game.party && !game.find && !game.heat) for (const lot of world.lots) {
+      if (!game.job && !game.order && !game.party && !game.find && !game.heat) for (const lot of world.lots) {
         if (Math.abs(lot.x - px) > 120 || Math.abs(lot.y - py) > 120) continue;
         const d = distanceTo(lot, px, py);
         if (d < best) {
@@ -2090,7 +2128,7 @@ export class HomesUi {
     const garage = !bank && !!this.host.garage?.();
     if (bank || garage) found = null;
     this.doorTick();
-    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found}` : '';
+    const shown = garage ? 'garage' : bank ? `bank ${game.cash} ${this.saved}` : found ? `${world!.lots.indexOf(found)} ${game.cash} ${this.saved} ${this.homes.homes.length} ${this.homeOf(found)?.colour ?? ''} ${this.reno?.stage ?? ''} ${this.reno?.fixed ?? ''} ${this.points} ${this.dailyNow()} ${this.host.party?.tag() ?? ''} ${this.taken.get(found)?.others ?? ''} ${this.taken.get(found)?.kind ?? ''} ${this.claiming === found} ${this.host.depot?.tag() ?? ''}` : '';
     if (shown === this.shown) return;
     this.shown = shown;
     if (garage) return;
@@ -2183,6 +2221,7 @@ export class HomesUi {
       }
       // after the buying and the paint, so those keep their look
       partyButton(had);
+      this.host.depot?.draw(had, this.panel);
       return;
     }
     const t = this.takenOf(found);

@@ -21,11 +21,17 @@ import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
 import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
+import { CompanyUi } from './companyUi';
+import { seedCompany } from './companyTrial';
+import { passengerCar } from './game/taxi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
 import { HomesUi, icon as homeSign } from './homesUi';
+import { CrewUi } from './crewUi';
+import { DepotUi } from './depotUi';
+import { homeKey } from './game/events';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
@@ -99,6 +105,9 @@ let game: Game | null = null;
 let homes: HomesUi | null = null;
 /** parties at the player's homes (`partyUi.ts`) */
 let party: PartyUi | null = null;
+let depot: DepotUi | null = null;
+let company: CompanyUi | null = null;
+let companyDemo = false;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
@@ -171,6 +180,7 @@ let placeKnown = false;
 let arrived = false;
 const minimap = new Minimap($<HTMLCanvasElement>('minimap'));
 const bigmap = new Minimap($<HTMLCanvasElement>('bigmap-canvas'), true);
+(window as unknown as { bigmap: Minimap; showMap: (open: boolean) => void }).bigmap = bigmap;
 /** The cards of the stations' jobs: what each asks of the player. */
 const JOB_CARDS = {
   supply: { title: T.jobSupply, text: T.jobSupplyText, rule: T.jobSupplyRule },
@@ -290,9 +300,123 @@ function showMap(open: boolean): void {
     // it opens on the whole square; the streets around it come for zooming out
     bigmap.resetView();
     if (game?.world) bigmap.loadAround(game.world);
+    markTargets();
   }
 }
 
+/**
+ * What the big map lets one tap for the way there (the owner, 6 December 2026: "The depot must be available to
+ * put into navi ... the garage and the owned houses as clickable in the enlarged minimap"): the player's homes in
+ * this part of town, the depot among them, and their garages.
+ */
+interface MapTarget {
+  x: number;
+  y: number;
+  text: string;
+  depot?: boolean;
+  go: () => boolean;
+  said: string;
+}
+let showCompanyStops=false;
+function mapTargets(): MapTarget[] {
+  const out: MapTarget[] = [];
+  if (!game?.world || secret || !homes) return out;
+  const h0 = homes;
+  const board = depot?.depot();
+  const key = board?.depot?.home ?? '';
+  for (const h of h0.mine().homes) {
+    const at = h0.spotOf(h);
+    if (!at) continue;
+    const isDepot = !!key && homeKey(h) === key;
+    out.push({
+      ...at,
+      text: isDepot ? T.mapDepot : T.mapHome,
+      depot: isDepot,
+      said: isDepot ? T.wayDepot : T.wayHome,
+      go: () => {
+        garage?.dropWay();
+        dropNavi();
+        return h0.showWay(h);
+      },
+    });
+  }
+  // the stations and the banks (the owner, 6 December 2026: "Police fire station banks and gas posts maybe should
+  // go in there as well"): their symbols are drawn already, so they get no name
+  const w = game.world;
+  if (showCompanyStops && mapOpen && board?.depot) {
+    for (const order of board.orders) {
+      if (board.done.includes(order.id)) continue;
+      for(const stop of [order.from,order.to]) {
+        const [x,y]=w.proj.toLocal(stop.lon,stop.lat);
+        const text=(stop===order.from?'↑ ':'↓ ')+T.places[stop.kind].name;
+        out.push({x,y,text,said:text,go:()=>wayTo(x,y)});
+      }
+    }
+  }
+  const station = (x: number, y: number, said: string) => {
+    const n = w.roads.nearest(x, y, 150, 'traffic');
+    const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
+    out.push({ x, y, text: '', said, go: () => wayTo(rx, ry) });
+  };
+  for (const st of w.services) station(st.x, st.y, T.wayTo(st.kind));
+  for (const b of h0.bankSpots()) out.push({ x: b.x, y: b.y, text: '', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
+  for (const g of garage?.ownSpots() ?? []) {
+    out.push({
+      ...g,
+      text: T.garage,
+      said: T.wayGarage,
+      go: () => {
+        h0.dropWay();
+        dropNavi();
+        return !!garage?.showWay(g.x, g.y);
+      },
+    });
+  }
+  return out;
+}
+let targets: MapTarget[] = [];
+/** a way asked for on the big map to a station or a bank: the spot on the road beside it, until there */
+let navi: { x: number; y: number } | null = null;
+function dropNavi(): void {
+  if (navi && game?.guide === navi) game.guide = null;
+  navi = null;
+}
+function wayTo(x: number, y: number): boolean {
+  homes?.dropWay();
+  garage?.dropWay();
+  navi = { x, y };
+  return true;
+}
+/** The arrow to the station or bank asked for: held while nothing else is on, gone once there. */
+function naviTick(): void {
+  if (!navi || !game) return;
+  const [px, py] = game.pos();
+  if (Math.hypot(navi.x - px, navi.y - py) < 30) {
+    if (game.guide === navi) game.guide = null;
+    navi = null;
+    return;
+  }
+  if (!game.job && !game.party && !game.find && !game.order) game.guide = navi;
+  else if (game.guide === navi) game.guide = null;
+}
+/** The depot's ring on both maps, and on the big map the names of what can be tapped. */
+function markTargets(): void {
+  if (mapOpen) {
+    const filter=$('btn-company-map');
+    filter.hidden=!depot?.depot().depot || !!secret;
+    filter.textContent=T.company;
+    filter.setAttribute('aria-pressed',String(showCompanyStops));
+  }
+  targets = mapTargets();
+  // a new part of town: the way asked for there is gone
+  if (navi && game && Math.hypot(navi.x - game.pos()[0], navi.y - game.pos()[1]) > 3000) navi = null;
+  const d = targets.find((t) => t.depot) ?? null;
+  minimap.depot = bigmap.depot = d ? { x: d.x, y: d.y } : null;
+  bigmap.labels = targets.filter((t) => t.text).map((t) => ({ x: t.x, y: t.y, text: t.text }));
+}
+let markT = 0;
+
+(window as unknown as { showMap: (open: boolean) => void }).showMap = showMap;
 const controls = new Controls($('pad'), $('knob'), $('btn-action'), $('btn-brake'));
 
 function load(): { cash: number; delivered: number; at?: LngLat } {
@@ -467,6 +591,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   working(dropping ? T.droppingYou : name ? T.loadingPlace(name) : T.loadingStreets);
   try {
     if (!game) {
+      companyDemo=seedCompany(at,name ?? nearCity(at) ?? T.yourHomeTown);
+      if(companyDemo) setMode('jobs');
       game = new Game(canvas, small);
       const saved = load();
       game.cash = saved.cash;
@@ -517,6 +643,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       }
       game.events.push((event) => {
         if (!secret && event.kind === 'found') radio.report('found');
+        if (event.kind==='delivered' && event.stock!=='in') {
+          const balance=$('cash');
+          balance.classList.remove('paid');
+          requestAnimationFrame(()=>balance.classList.add('paid'));
+        }
       });
       game.onJobEnd = (outcome) => {
         if (!secret && outcome === 'delivered') radio.report(game?.job?.gift ?? 'delivered');
@@ -546,7 +677,18 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
+      // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
+      const dep = new DepotUi({ game, toast,
+        ready:()=>!!garage?.drivers().hired,
+        owned:()=>homes?.mine().homes ?? [],
+        canMove:()=>!garage?.drivers().hires.some(h=>h.route.stock) && !company?.book.freight,
+        spend:price=>!!homes?.spend(price),
+        resume:()=>{if(menuOpen)setPause(false);}, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
+      depot = dep;
+      (window as unknown as { depot: DepotUi }).depot = dep;
       homes = new HomesUi({
+        propertyTeam:()=>company?.book.team??0,
+        depot: { draw: (h, panel) => dep.draw(h, panel), tag: () => dep.tag() },
         game,
         track: (h) => story?.followTenants(h),
         toast,
@@ -601,8 +743,29 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
+        // staff (`staff.ts`): drivers from the homes in the home town, on routes driven there
+        homeTown: () => homes?.homeTownAt() ?? null,
+        people: () => homes?.staffPeople() ?? [],
+        // an order from the depot's board, driven: a line for a van (`depot.ts`)
+        lineOf: (id) => dep.lineOf(id),
+        chapterReady:()=>companyDemo || !!story?.reached(11),
+        depotId:()=>dep.depot().depot?.home,
+        depotLevel:()=>dep.depot().depot?.level??1,
+        canShip:(r,amount,units)=>dep.crewShip(r,amount,units),
+        report:(event,route,amount)=>company?.report(event,route,amount),
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
+      {
+        const g = garage;
+        const crew = new CrewUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        (window as unknown as { crew: CrewUi }).crew = crew;
+        company=new CompanyUi({game,garage:g,crew,depot:dep,homes,city:()=>placeName,changed,
+          travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
+          ready:()=>companyDemo || !!story?.reached(11),
+          leave:()=>{setPause(false);openJobs(false);},toast});
+        if(import.meta.env.VITE_PREVIEW) Object.assign(window,{company});
+      }
       story = new StoryUi({
         game,
         homes: () => homes,
@@ -746,7 +909,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -1611,6 +1774,8 @@ function showBoard(run: Score | null): void {
   const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= BUILT;
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
+  $('next-fare').hidden=!run || !!rival || !company || !!secret || !!BAKED;
+  $('next-fare').textContent=T.nextRide;
   drawBoard();
   $('result').hidden = false;
   playing = false;
@@ -1741,6 +1906,7 @@ $('btn-close').addEventListener('click', () => {
   }
   closeBoard();
 });
+$('next-fare').addEventListener('click',()=>{closeBoard();company?.drive();});
 $('btn-scores').addEventListener('click', () => showBoard(null));
 
 // ------------------------------------------------------------------ screen
@@ -1761,7 +1927,7 @@ function put(id: string, html: string): void {
 
 const chase = pursuitUi($('heat'));
 const query = new URLSearchParams(location.search);
-const testChase = import.meta.env.VITE_PREVIEW === 'pr-118' && query.has('first5') && query.get('try')?.split(',').includes('chase')
+const testChase = !!import.meta.env.VITE_PREVIEW && query.has('first5') && query.get('try')?.split(',').includes('chase')
   ? pursuitTrial(document.querySelector<HTMLElement>('#hud .stats')!, () => game) : null;
 
 function paint(h: Hud): void {
@@ -1779,7 +1945,7 @@ function paint(h: Hud): void {
     $('carhp').classList.toggle('low', h.carHp < 35);
   }
   $('speed').hidden = h.carHp === null;
-  if (h.carHp !== null) put('speed', `${Math.round(h.kmh)}<small>km/h</small>`);
+  if (h.carHp !== null) put('speed', `${game?.car && game.car.forward < -0.5 ? 'R ' : ''}${Math.round(h.kmh)}<small>km/h</small>`);
   $('run').hidden = !h.run;
   if (h.run) put('run', `${T.hudRun(Math.min(h.run.n, h.run.of), h.run.of, fmtMoney(h.run.score))}${rival ? ` <small>${T.hudToBeat(fmtMoney(rival.score))}</small>` : ''}`);
   // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
@@ -1793,12 +1959,24 @@ function paint(h: Hud): void {
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
-  const hideJob = !h.job && !h.find && !storyTask && !bellTask;
+  const fare=game?.order?.fare;
+  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !game?.order;
   if ($('job').hidden !== hideJob) {
     $('job').hidden = hideJob;
     invalidateBoxes();
   }
-  if (bellTask) {
+  if (game?.order) {
+    $('job').classList.toggle('late',!!h.job && h.job.left<10);
+    $('job').dataset.kind= fare?'taxi':'supply';
+    const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
+      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
+    const line = [fare && toGoal<12 && passengerCar(game.car)?T.rideStop:label, fmtM(h.job?.road??h.job?.metres??toGoal),h.job?fmtTime(h.job.left):'',game.order.pay?fmtMoney(game.order.pay):''].filter(Boolean).join(' · ');
+    if ($('job').textContent !== line) {
+      $('job').textContent=line;
+      delete last.job;
+      invalidateBoxes();
+    }
+  } else if (bellTask) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'bell';
     put('job', bellTask);
@@ -2206,6 +2384,12 @@ function frame(now: number): void {
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
     results.pending || !$('result').hidden || (game.atRecovery && !game.car) || !$('heat').hidden);
+  naviTick();
+  markT -= dt;
+  if (markT <= 0) {
+    markT = 1;
+    markTargets();
+  }
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2316,8 +2500,10 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (tab === 'story') story?.draw($('pane-story'), playing);
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
+  $('business').hidden=!!secret || !!rival || !company || step>=0 || !!BAKED;
+  if(!$('business').hidden) company?.menu($('business'),companyDemo);
   const jobs = !!game?.run.over;
-  $('btn-switch').hidden = !!secret;
+  $('btn-switch').hidden = !!secret || !!game?.order;
   if (secret) {
     $('pause-line').textContent = T.pauseGuess;
     return;
@@ -2707,15 +2893,35 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     },
     { passive: false },
   );
-  canvas.addEventListener('click', () => {
+  canvas.addEventListener('click', (e) => {
     // the press that moved or zoomed the map is not a tap
     if (moved) {
       moved = false;
       return;
     }
+    // a home, the depot or a garage tapped: the arrow shows the way there once the map is closed
+    const p = local(e);
+    const hit = targets
+      .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
+      .filter((h) => h.d < 24)
+      .sort((a, b) => a.d - b.d)[0];
+    if (hit && game && (game.order || game.job || game.find || game.party || game.bell || !game.run.over)) {
+      showMap(false);
+      toast(game.run.over ? T.rideBusy : T.finishRoute,'info');
+      return;
+    }
+    if (hit && hit.t.go()) {
+      showMap(false);
+      toast(hit.t.said, 'info', 4000);
+      return;
+    }
     showMap(false);
   });
 }
+$('btn-company-map').addEventListener('click',()=>{
+  showCompanyStops=!showCompanyStops;
+  markTargets();
+});
 $('btn-map-close').addEventListener('click', () => showMap(false));
 $('btn-line').addEventListener('click', toggleRoute);
 // a tap beside the card closes it too
@@ -2804,7 +3010,7 @@ else if (linked) {
 }
 
 // The live build drops the stream tuner entirely, including the directory endpoints.
-const gameTuner = import.meta.env.VITE_PREVIEW === 'pr-118' && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')
+const gameTuner = !!import.meta.env.VITE_PREVIEW && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')
   ? wireStationTrial : wireRadio;
 const radio = gameTuner({
   power: $<HTMLButtonElement>('btn-radio'),

@@ -1,8 +1,28 @@
 # Roadmap: from a good first drive to a company of your own
 
 Written 19 December 2026 from Codex's "Gameplay and Management Simulation Roadmap" of the same day, reviewed with
-the owner and revised. A proposal, not a release: nothing here is built unless it says so. Plain words; "estimate"
-marks anything assumed. Read with `README.md`, `HANDOFF.md`, `DEVLOG.md` and `docs/game-brief.md`.
+the owner and revised. The original plan follows the trial status below. Estimates remain provisional.
+Read with `README.md`, `HANDOFF.md`, `DEVLOG.md` and `docs/game-brief.md`.
+
+## Trial status · 19 December
+
+The owner asked for the whole roadmap on a test branch. `codex/roadmap-trial` combines the #118 opening
+with the first-hire decision in #121 and selected systems from #76. **Trial only.** Use the
+[playtest guide](company-trial.md) to start with a clean opening or skip straight to chapter 11.
+
+| Area | Playable in the trial | Check before a release |
+| --- | --- | --- |
+| First drive | Lighter one-star pursuit, quieter invite, payment cue, next fare, low-speed recovery and brake delay | Play on iPad, measure actual frames, check Lisbon and the first flat |
+| Taxi | Hailing passenger, timed drop-off, regional names, fallback streets, daily target and city records | Thin maps, traffic, balance of distance and bonuses |
+| First employee | Tenant, car, proven fare, costs, shift, earnings, recall, chapter 11 | A second player job during the first shift, reload and return |
+| Transport | Proven parcels, depot orders, storage, two stock legs, upgrades, vans and a two-crate truck | Short-session fleet income, depot changes and scarce businesses |
+| Property | Three paid service levels after 5, 8 and 12 homes | Compare net rent before and after each hire |
+| Further travel | One second branch, regional cargo and a playable last leg via city travel | Continuous long-distance travel remains a performance question |
+| Presentation | Company menu, map destinations and order overlay, optional local solar light, existing collectible cars | Physical phones and iPads, especially night contrast and crowded intersections |
+
+The trial records milestones locally. Production counts, online saves and the 23 December review stay separate.
+The owner decisions below remain open for release. No changes to the first-flat sequence or production economy
+have been made.
 
 ## 1. The idea in one paragraph
 
@@ -16,7 +36,7 @@ What stays true throughout: play anywhere, run anywhere (phones, older iPads, de
 driving is fun without any progress attached; short sessions work; free driving is always there; content is made
 in the browser; management gives reasons to drive, it never replaces driving.
 
-## 2. Where things stand (19 December)
+## 2. Starting point before the combined trial (19 December)
 
 - **Live:** the short first delivery, regional names and the new opening of chapters 1 to 3 (#117's deploys),
   3DA Radio, adaptive city graphics and monuments (#119), the wider play counts.
@@ -33,7 +53,7 @@ in the browser; management gives reasons to drive, it never replaces driving.
 - **#76, staff and depot (3 to 6 December), open, not merged, two weeks behind `main`** (35 files, +3,447 lines).
   Working drivers, a depot with orders, the big map's tappable places. See section 6.
 
-## 3. The order of work
+## 3. Original order of work
 
 The management game only matters to players who get far: hiring needs a home, a tenant, a garage and ten
 chapters. Today almost nobody gets there (2 second deliveries in two days). So the order is: **the opening first,
@@ -90,7 +110,7 @@ passenger car are enough. Vans, depots and stock come later.
 one payment per completed fare, no pay for an interrupted ride, no duplicate on reload and a usable car on
 recall. Try it in a village and in the narrow iPad window. Test this before automating parcel and depot jobs.
 
-### Later (one line each, not designed yet)
+### Later systems (now prototyped in the trial)
 
 - Reuse the same hiring and recall steps for proven parcel routes, then van orders from a home depot.
 - Depot levels and bigger vehicles than vans (the owner: "start with vans maybe building up bigger slowly").

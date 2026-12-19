@@ -184,6 +184,8 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 #bigmap-key .dot.sub { border-radius: 2px; }
 #bigmap-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #bigmap-buttons button { font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 11px 8px; min-height: 44px; cursor: pointer; }
+#bigmap-buttons:has(#btn-company-map:not([hidden])) { grid-template-columns: repeat(3, minmax(0,1fr)); }
+#bigmap-buttons #btn-company-map[aria-pressed=true] { color:#78f3c7; border-color:#78f3c7; }
 #bigmap-buttons #btn-map-close { background: var(--yellow); color: #1a1a1a; border-color: transparent; }
 #btn-line[aria-pressed='true'] { border-color: var(--cyan); color: var(--cyan); }
 @media (max-width: 420px) {
@@ -195,6 +197,7 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
   #bigmap-canvas { grid-area: map; }
   #bigmap-top { grid-area: top; display: grid; }
   #bigmap-key { grid-area: key; display: grid; align-content: start; }
+  #bigmap-buttons:has(#btn-company-map:not([hidden])) { grid-template-columns: 1fr; }
   #bigmap-buttons { grid-area: buttons; grid-template-columns: 1fr; }
 }
 /* touch: the left of the screen is the stick, so the map sits under the numbers: under all of them, with
@@ -389,6 +392,12 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 /* a car for sale has one button, not two */
 #forsale .kept.sale { grid-template-columns: 14px 1fr auto; }
 #forsale .kept.sale button { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale button.staff.route { background: #30353e; color: var(--ink); border-color: var(--line); }
+/* the depot's orders board, in its home's panel (`depotUi.ts`): an order is orange, as a supply run's ring */
+#forsale b.depot-head { margin-top: 6px; }
+#forsale button.depot.order { background: #ff8a1f; color: #1c1f24; border-color: transparent; }
+#forsale button.depot.off { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale p.small.depot-done { opacity: 0.55; }
 /* a part of the garage's panel: its own job, what is for sale */
 #forsale b.part { margin-top: 6px; }
 #forsale button.care { background: var(--green); color: #1c1f24; border-color: transparent; }
@@ -976,3 +985,43 @@ body.touch:has(#minimap[data-corner='bl']) #hud #recovery {
   #heat svg { display: none; }
   #heat .pursuit-bottom { gap: 2px; }
 }
+
+/* Company dispatch stays inside the pause sheet. The driving HUD keeps one destination. */
+#business { display:grid; gap:9px; margin:14px 0; text-align:left; font-variant-numeric:tabular-nums; min-width:0; }
+#business button, #business select { min-height:44px; white-space:normal; overflow-wrap:anywhere; margin:0; line-height:1.28; }
+#business small { color:#b9c9d6; font-size:13px; line-height:1.4; }
+#business .fare-start, #next-fare { color:#241b00; background:var(--yellow); font-weight:750; }
+#next-fare { width:100%; min-height:44px; margin:10px 0; }
+#business .biz-open, #business .biz-assign { background:#5de1b6; color:#0a2b29; font-weight:700; }
+#business .biz-light, #business .biz-back { color:#c0d7e4; border:1px solid #415365; background:transparent; }
+#business .biz-title, .biz-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.biz-row { line-height:1.35; font-size:14px; }
+.biz-row strong { text-align:right; }
+.biz-title b { font-size:22px; color:#70e7ba; }
+.biz-nav { display:flex; gap:5px; }
+#business .biz-nav button { flex:1; padding:6px; font-size:14px; }
+#business .biz-nav button[aria-pressed=true] { border-color:#6bf2c0; color:#72ebc0; background:#173535; }
+.biz-ledger,.biz-car { background:#1b2633; padding:13px; border:1px solid #384b5c; border-radius:14px; display:grid; gap:9px; }
+.biz-ledger progress { width:100%; height:7px; accent-color:#62e8b8; }
+#business select { background:#0f1926; color:white; border-radius:9px; border:1px solid #475767; padding:6px; font:inherit; width:100%; }
+#business .biz-route { display:grid; gap:5px; text-align:left; border:1px solid #405669; background:#24374a; }
+#business .biz-route strong { color:#ffdd55; font-size:15px; }
+#business .biz-route small { color:#e4ecfc; font-weight:500; }
+#business .biz-car .biz-back { justify-self:start; }
+#business .cancel-shift { color:#ffa697; }
+#business button:disabled { opacity:.55; }
+#job[data-kind=taxi] { color:#ffdd55; }
+#pane-game:has(.biz-title) > :not(#business) { display:none; }
+@media (max-width:440px), (max-height:620px) {
+  #pause > .card { padding:14px; max-width:100%; }
+  #business .biz-nav button { font-size:13px; }
+  #business .biz-row { font-size:13px; }
+}
+
+body:has(#pause:not([hidden])) #dev-open { display:none; }
+#business .biz-title { position:sticky; top:0; z-index:1; background:#22272e; padding:4px 0; }
+#business button, #business select { touch-action:manipulation; }
+#pause .menu-head { position:sticky; top:0; z-index:3; background:#22272e; }
+#cash.paid { animation:cash-in .58s ease-out; }
+@keyframes cash-in { 35% { color:#fff9cb; text-shadow:0 0 12px #63fab7; transform:translateX(4px); } }
+@media (prefers-reduced-motion:reduce) { #cash.paid { animation:none; } }

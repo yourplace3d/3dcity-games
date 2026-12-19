@@ -16,6 +16,7 @@
       if (lang) memory.set('3da-lang', lang);
     } catch (e) {}
     var temporary = {
+      temporaryTrial: true,
       getItem: function (k) { return memory.has(k) ? memory.get(k) : null; },
       setItem: function (k, v) {
         memory.set(k, String(v));

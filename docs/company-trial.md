@@ -1,0 +1,76 @@
+# Playtest the company
+
+Use the pull request’s Pages preview. The pink PR badge identifies the test build.
+Everything runs in the browser. The preview excludes live counts and online save uploads.
+
+## Choose a start
+
+Append one of these to the preview address after its final slash.
+
+| Start | Suffix |
+| --- | --- |
+| First visit, outside the seasonal run | `?first5&try=nochristmas#Nuremberg` |
+| Company with the optional original radio tuner | `?first5&try=company,nochristmas,radio#Nuremberg` |
+| Chase practice | `?first5&try=chase,nochristmas#Nuremberg` |
+| Keep separate test progress | No suffix |
+
+**Reloading a first5 link resets that run.** The company shortcut provides $12,500, five homes, a garage,
+a car and two vans. It gives you no proven routes. A plain preview starts with its own copy of local progress.
+The original radio needs a tap and stations may be unavailable. Omit `,radio` for generated 3DA Radio.
+
+## Try it on an iPad
+
+1. Start the company version. Get into an ordinary passenger car. Open **☰ → Pick up a passenger**.
+   Stop inside the pickup ring, stay in the same car and stop at the destination before time runs out.
+   Try cancelling a second ride. Only the completed one should be available to hire against.
+2. Open **☰ → Company → Fleet**. Choose a driver under the parked car. Pick the tenant and tap the
+   route showing base pay, wages and take-home pay. A taxi is the first hire. At an ordinary start,
+   fares are available after a run or in open jobs. Hiring opens in chapter 11.
+3. Start another job. Follow your own directions. Look for the employee’s car on its route.
+   Check the ledger, recall the driver and find the car available again. Employees add cash only.
+4. Choose **Depot** and name a home. Drive supplier → depot, then depot → customer.
+   The first trip adds a crate. The sale pays. Assign one van to each proven leg. Direct orders use
+   neither stored goods nor a reserved slot. Tap the big map’s order filter for pickup and drop-off stops.
+5. Under **Property staff**, try a caretaker. Check the wage and compare next visit’s rent.
+   Three personal fares in a day pay a $100 bonus once. Check the best base fare for this city.
+6. Upgrade the depot and load another crate. Visit a town over 25 km away through the city picker
+   without reloading. Open a second branch in **Company → Depot**. Travel back, send regional goods,
+   travel to the branch and drive the last leg. Cancelling leaves the consignment ready for another try.
+   The middle leg uses city travel. A continuous road between cities is outside this prototype.
+7. Try the solar lighting switch and stop beside a wall to try the car recovery button.
+   Check phone portrait and landscape, iPad narrow and full screen, and desktop keys.
+
+## Provisional rules
+
+- A home can house a tenant and serve as the depot. One assignment per tenant and car. Both route ends
+  must be within 25 km of home. Ten distinct routes each for taxi, ordinary delivery and business work.
+- Drivers keep 40% of the base. The empty return pays zero. Time and skill bonuses belong to the player.
+  Four employees at most are simulated as cars nearby. More distant trips use active play time.
+  Recall or reload discards partial progress. The day’s paid amounts survive an ordinary preview reload.
+  No back pay. Idle cars retain the $100 fee. A working car is exempt.
+- Depot levels have 4, 8 and 12 slots and daily team limits of $600, $900 and $1,200. Upgrades cost
+  $800 and $1,600. A level-three truck moves two units when both fit. An empty depot can move once its
+  stock jobs, stock drivers and outbound consignment are cleared. An active personal stock leg reserves
+  a slot or crate. The daily cash ceiling can clip a payment. Cash stops at the game's wallet limit.
+- Property services at 5, 8 and 12 homes cost $25, $65 and $125 per rent day. They reduce upkeep by
+  25%, 50% and 75% respectively. Only one service level applies. The second branch costs $1,500.
+- These are trial settings. The owner can change them before release. Local solar time follows longitude.
+  Region-based cargo is illustrative. No live economic feed or timezone database is needed.
+
+## Evidence to collect
+
+Run `node tools/company-model.mjs` for assumed short, medium and long trips. A $150 base every 100 s
+gives $450 personally in five minutes. With 60 s empty returns one driver yields $180, three yield $540.
+At one hour the same player gets $5,400 before bonuses. One driver reaches $600 and a level-three
+fleet can reach $1,200. Check the short-session advantage of several drivers in actual play before release.
+These are scenarios, not measurements of players.
+
+Run `npm test` and `VITE_PREVIEW=pr-local npm run build`. With Playwright and Chromium available,
+run `node tools/company-test.mjs`. Set `CHROME` for a system binary and `LOCALE=de-DE` or `LOCALE=pt-BR`
+for another language. The browser check uses a synthetic map, moves vehicles to test stops and disables
+continuous rendering after startup. It checks state transitions and layouts. Measure driving, timing and
+frame rates separately on physical devices using `benchmark.html`.
+
+The preview stores observed firsts in `3da-company` alongside the daily ledger, with `3da-staff` and
+`3da-depot` for assignments and inventory. Existing progress can mark a first when first observed.
+The sample game and other previews do not supply analytics for the 23 December opening review.

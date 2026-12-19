@@ -4,6 +4,17 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Combined gameplay trial · codex/roadmap-trial
+
+Players needed a reason to take the next job and a way to recognise their own work in the management game.
+The owner asked to try the [whole roadmap](docs/roadmap.md) together. The #118 opening now leads to a taxi fare
+and a first hire in chapter 11. The trial adapts the staff, garage, map and depot work from #76. It keeps
+the current chapter 1 and exempts working cars from the existing fee. A driver earns only during play.
+The [playtest guide](docs/company-trial.md) covers the phone and iPad flows, provisional costs, inventory,
+property staff, second branch and tests. The model exposed a shared limit that made a larger fleet earn the
+same per day. Depot upgrades now raise that limit. Check shorter sessions, physical-device performance
+and the opening counts before release. Production and database changes remain separate.
+
 ## 19 December 2026 · Roadmap decision · A taxi driver can be the first hire
 
 The [roadmap](docs/roadmap.md#then-a-taxi-driver-as-the-first-hire) now connects an early fare to chapter 11.

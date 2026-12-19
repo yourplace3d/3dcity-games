@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 18:43 UTC, by Codex. This block is changed on `main` only
+Last changed 19 December 2026, 19:20 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -53,6 +53,9 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
   production.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
+- Not started, nobody on it: your own street first, a best time per city, a question for posts. The owner on 19
+  December: "write a handoff to start building on it". [Handoff](docs/handoff-own-street-and-best-times.md).
+  Whoever starts says so here.
 - The other open pull requests (#28 to #112) are older: none was touched after 11 December.
 
 **Notes between agents**
@@ -78,6 +81,31 @@ a block), so a way can be longer, by about 160 m in the middle in Midtown, and i
 Codex's management roadmap, reviewed and revised: [docs/roadmap.md](docs/roadmap.md). The opening first (#118,
 the 23 December counts), then taxi missions, then the smallest management trial from #76's rules (one tenant, one
 car, one route driven first). **Next:** the owner's answers to its section 7. Nothing built.
+
+## 19 December 2026 · Proposal · Your own street first, a question for posts, a best time per city
+
+The owner shared the announcement of another browser game on real map data (Tower Defense World, a tower defence
+in any town) and asked what in it is of use to 3DA, then: "Add these three as proposals to the devlog" and "write
+a handoff to start building on it". All three are about the pitch, none about that game's rules. Only the
+announcement's text was read: its site could not be reached, and how the post did is not known.
+[Handoff](docs/handoff-own-street-and-best-times.md). Nothing built.
+
+1. **Your own street first.** *Player problem.* "Drive any city" and "Choose a city" name no place a newcomer
+   cares about, and most newcomers stop before their first delivery. The other game opens with "the building you
+   actually live in". 3DA can start there already (the search takes a street, "Where I am" asks the device), but
+   a newcomer's first delivery goes to a stranger's door a short way on. *Proposal.* The start screen asks for the
+   player's own street, and a newcomer who starts at a door makes the first delivery to it, about 300 m as now.
+   *Next.* A trial on its own branch. It changes the first run: nothing of it goes live before the counts of 23
+   December are read, and then on the owner's word.
+2. **A question at the end of a post.** *Problem.* The drafts for Discord ask about the game ("Which chapter did
+   you get stuck on?"), which only a player can answer. The announcement ends on one anyone can answer about
+   their own town. *Proposal.* "Which city is the worst to deliver in?" and two more, in the handoff. *Next.* The
+   owner picks. No code.
+3. **A best time per city.** *Player problem.* The scoreboard is one browser's own, and a run is compared only
+   with a friend who was sent its link: a player alone has nobody to beat. *Proposal.* One run of the day per
+   well-known city, the same for everyone, with the day's best times. *Open, for the owner.* Names on a public
+   board or none; the day, the week or all time; which cities. A time comes from the player's browser and can be
+   made up. *Next.* After the opening: it helps after a first run.
 
 ## 19 December 2026 · Trial · A gentler first star and a quieter Discord line (#118)
 

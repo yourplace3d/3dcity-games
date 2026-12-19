@@ -436,8 +436,8 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   renderer skips groups of buildings outside the view. A worker prepares nearby roofs and small regional
   details, with a fallback in the game thread. Signs clear the visible roofs. Slower devices can draw less
   scenery and smaller shadows automatically. Compare eight places including five monuments in
-  [the PR preview](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html) or
-  [benchmark the same drive twice](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html).
+  [the PR preview](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html) or
+  [benchmark the same drive twice](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html).
   [Measurements and controls](docs/graphics.md).
 - **Roofs in the colours of the place.** Where OpenStreetMap records a building's colour or material it gets
   that colour, toned down. A building with nothing recorded takes the colour of one of its nearest recorded

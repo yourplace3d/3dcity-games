@@ -5,9 +5,10 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
+const lab = Number(process.env.LAB || 0);
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-const server = await preview({
+const server = process.env.TEST_URL ? null : await preview({
   build: { outDir: process.env.BUILD_DIR || 'dist/graphics-test' },
   preview: { host: '127.0.0.1', port: 0 },
   logLevel: 'error',
@@ -28,7 +29,10 @@ try {
   });
   await page.route('**/*.supabase.co/**', r => r.abort());
   page.setDefaultTimeout(90000);
-  await page.goto(server.resolvedUrls.local[0] + 'trees.html' + (process.env.SNOW ? '?try=snow' : ''));
+  const url = new URL(process.env.TEST_URL || server.resolvedUrls.local[0]+'trees.html');
+  if (lab) url.searchParams.set('lab',String(lab));
+  if (process.env.SNOW) url.searchParams.set('try','snow');
+  await page.goto(url.href);
   const ready = async () => {
     await page.waitForFunction(() => ['yes', 'error'].includes(document.body.dataset.ready));
     assert.equal(await page.getAttribute('body', 'data-ready'), 'yes', 'map loaded');
@@ -44,7 +48,8 @@ try {
     });
     assert.ok(result.triangles > 0 && result.calls > 0 && result.width > 0 && result.height > 0);
     assert.ok(!result.overflows, 'controls fit on screen');
-    assert.equal(result.drive.includes('classic'), mode === 'original');
+    const flags = [['classic',''],['','batchtrial'],['batchtrial','citytrial']][lab];
+    assert.equal(new URL(result.drive).searchParams.get('try'), [flags[mode === 'original'?0:1],process.env.SNOW?'snow':'nosnow'].filter(Boolean).join(','));
     console.log(tag, result.triangles, result.calls, result.width, result.height);
     if (shots) await page.screenshot({ path: shots + '/' + tag + '.png' });
     results[tag] = result;
@@ -54,7 +59,7 @@ try {
   const count = await page.locator('#place option').count();
   assert.ok(count >= 8);
   for (let i = 0; i < count; i++) {
-    if (i) {
+    if (i || lab) {
       await page.selectOption('#place', { index: i });
       await ready();
       await page.tap('#optimized');
@@ -67,6 +72,9 @@ try {
     await page.tap('#original');
     const before = await capture('before' + i, 'original');
     // Giza deliberately uses the full aerial mesh to fit a 230 metre footprint.
+    if (lab === 1 && (i === 3 || i === 4)) assert.ok(after.calls < before.calls);
+    if (lab === 2) assert.equal(after.triangles,before.triangles);
+    if (lab) continue;
     if (i !== 5) assert.ok(after.triangles < before.triangles, 'reduced triangle count in scene ' + i);
     else assert.notEqual(after.triangles, before.triangles);
     if (i === 0) {
@@ -89,5 +97,5 @@ try {
   if (shots) writeFileSync(shots + '/counts.json', JSON.stringify(results, null, 2));
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

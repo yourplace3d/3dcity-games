@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+if (process.env.LAB) process.env.VITE_PREVIEW = 'pr-test';
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error',
   plugins: [{ name: 'blank-page', configureServer(s) {
@@ -19,11 +20,12 @@ try {
     ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
   const page = await browser.newPage();
   await page.route('**/*.supabase.co/**', r => r.abort());
-  await page.goto(server.resolvedUrls.local[0] + 'probe.html?try=nosnow' + (process.env.WORKER ? '' : ',noworker'));
+  await page.goto(server.resolvedUrls.local[0] + 'probe.html?try=nosnow' + (process.env.LAB ? ',batchtrial' : '') + (process.env.WORKER ? '' : ',noworker'));
   const result = await page.evaluate(async () => {
     const { World, areaCentre } = await import('/src/game/world.ts');
-    const { Raycaster, Vector3 } = await import('/node_modules/three/build/three.module.js');
+    const { Raycaster, Vector3, PerspectiveCamera, DirectionalLight } = await import('/node_modules/three/build/three.module.js');
     const w = await World.load(areaCentre({ lat: 52.434, lon: 13.259 }), 1024);
+    const camera = new PerspectiveCamera(), light = new DirectionalLight();
     const icon = document.createElement('canvas'), ray = new Raycaster();
     let checked = 0, under = 0, rims = 0, clipped = 0;
     for (const { x, y } of w.lots) {
@@ -36,6 +38,7 @@ try {
         if (performance.now() > timeout) throw new Error('Detail failed to settle');
         await new Promise(resolve => setTimeout(resolve, 0));
       } while (true);
+      w.detail.prepare(camera, light);
       ray.set(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
       const objects = [...w.detail.active].map(j => j.detail.mesh).filter(Boolean);
       if (w.detail.equipmentCount) objects.push(w.detail.equipment);

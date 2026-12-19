@@ -82,3 +82,7 @@ small{font-size:11px;padding:5px 10px}
   .actions .primary{flex-basis:100%}
   #results{gap:10px}
 }
+#comparisons{display:flex;gap:4px;padding:4px;background:#1a2c36;border-radius:14px}
+#comparisons a{display:grid;place-items:center;flex:1;min-height:44px;font-size:15px;color:var(--muted);border-radius:11px}
+#comparisons [aria-current]{background:#364d5a;color:#fff}
+#change{color:var(--yellow);font-weight:600}

@@ -259,7 +259,7 @@ const PATCH = 125;
  * is four draws, and those off screen are skipped. A tree throws no real shadow (that doubled the cost of
  * drawing it): a soft dark patch lies where its shadow would fall.
  */
-export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number, latitude?: number): TreeGroup | null {
+export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number, latitude?: number, detail = false): TreeGroup | null {
   if (!trees.length) return null;
   const group = new TreeGroup();
   group.name = 'trees';
@@ -273,7 +273,7 @@ export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number
   // A gradual latitude blend keeps colour changes small across map edges.
   // Both full geometry and aerial cards read the same instance colours.
   const warmth = latitude === undefined ? 0 : Math.max(0, Math.min(1, (46-Math.abs(latitude))/22));
-  for (const list of patches.values()) patchMesh(group, list, ground, warmth);
+  for (const list of patches.values()) patchMesh(group, list, ground, warmth, detail);
   return group;
 }
 
@@ -299,7 +299,7 @@ const SUN_RUN = 0.55 / 0.78;
 /** shared by every square: a square's dispose must leave them be */
 for (const g of [crownGeo, firGeo, shadeGeo, trunkGeo]) g.dispose = () => {};
 
-function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: number) => number, warmth: number): void {
+function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: number) => number, warmth: number, detail: boolean): void {
   const meshes: Parameters<TreeGroup['addPatch']>[2] = [];
   let highest = -Infinity, width = 0;
   const round = trees.filter((t) => !t.fir);
@@ -320,6 +320,11 @@ function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: numbe
       crowns.setMatrixAt(k, m);
       colour.copy(LEAVES[Math.floor(t.r1 * 977) % LEAVES.length]).offsetHSL(0, 0, (t.r2 - 0.5) * 0.06);
       if (warmth) colour.offsetHSL(warmth * (0.025 + 0.06*t.r2), 0.09*warmth, -0.035*warmth);
+      // Reuse the same per-tree sample on both sides of the impostor switch.
+      if (detail) {
+        const shade = (t.r1 * 31 % 1) - 0.5;
+        colour.offsetHSL(0.085 * shade, 0.05, -0.07 * shade);
+      }
       crowns.setColorAt(k, colour);
     });
     meshes.push([crowns, 'leaf']);
@@ -334,6 +339,7 @@ function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: numbe
       m.compose(new Vector3(t.x, g + h * 0.15, -t.y), q, new Vector3(r, h * 0.62, r));
       cones.setMatrixAt(k, m);
       colour.copy(NEEDLES[Math.floor(t.r1 * 977) % NEEDLES.length]);
+      if (detail) colour.offsetHSL(0.04 * (t.r2 - 0.5), 0.03, (t.r1 - 0.5) * 0.06);
       cones.setColorAt(k, colour);
     });
     meshes.push([cones, 'fir']);

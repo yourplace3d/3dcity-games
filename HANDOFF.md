@@ -4,6 +4,50 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The debugging session's work after #117 and #119: all still in place (19 December 2026)
+
+Written by session_01SDAhzH2XYMS8Lkoi4EZVeC ("3DA: debugging and optimising"). Asked on 14 December whether to
+deploy the fix for the first person's summer clothes in snow, the owner answered on 19 December: "Fix this and
+look where we stand a lot changed in the meantime". Nothing was deployed by this session for it: **the fix was
+already on `main` and went live on 19 December 2026, about 10:00 UTC, with #119** (deploy run 50473452792),
+which was built on this session's branch. `main` at `8ddef09` and the branch `claude/brave-cori-175uvw` with
+`main` merged in have the same files; the live game serves the script file of that build (`index-BeuZVMxR.js`).
+
+**What was looked at on `8ddef09`**
+
+That is the launcher, the opening's cast, 3DA Radio and the adaptive graphics on top of the entries below.
+
+- `npx tsc --noEmit` clean; `npx vitest run`: 86 files, 986 tests pass; `npm run build` builds.
+- **The start car** (`tools/spawn-test.mjs` on the build): from the start in Nuremberg's old town where the car
+  once stood in a wall, from Berlin, New York and Lisbon, the game's own driver made the first delivery (about
+  20, 25, 27 and 72 s).
+- **A party's door:** of the 100 homes within 260 m of Times Square none has its door under a roof or in a
+  building and a car reaches every one, on the build and on the live game. The devlog of 18 December says of the
+  new roofs: "The original map still determines driving, collision shapes, passages, doors and ownership."
+- **The people:** with `?try=snow` the first people of a visit are dressed for it, on the build (two visits) and
+  on the live game (three); a picture from above looks as it did on 14 December.
+- **The first minute** (`tools/first-minute-test.mjs`): the eight parcel set-ups 16 to 30 s. The Christmas
+  set-up took 16 to 21 s in four runs of five. In one, the game's own driver lost the tree to its clock and
+  delivered after 185 s, so `late` was counted and the tool's check of the counted steps failed there. Run alone
+  three times after that, it passed each time. Not found why; the tool takes over nine minutes now.
+- **Draws.** Standing in a street in the middle of Berlin (`#52.52,13.405`, a headless browser): 113 draws and
+  912 thousand triangles on 14 December, about 270 draws and 955 thousand triangles on 19 December. The devlog
+  says of #119 that close views take more calls; what that does on a tablet or a phone is for a real one to
+  tell.
+- Not run again: `tools/doorbell-test.mjs` and `tools/arrow-people-test.mjs`, which failed on 13 December on
+  `main` as on the branch.
+
+**Still open from this session, none asked for** (details in the two entries below)
+
+- The arrow and the route line can lead through a covered lane where that is the shorter way.
+- Party doors in walled courtyards in Nuremberg's old town (17 of 819 homes), and a car that stops a little
+  short of a door with no walk asked (10 of 540 homes in Edinburgh).
+- A first delivery's home up a lane too narrow for the game's own driver (Lisbon, Travessa do Arco da Graça).
+- For players who have delivered before, a first way can still run against a one-way street.
+- The review's bigger changes 2 to 7 (the entry of 13 December). Changes to the first run are on hold until 23
+  December on the owner's word (the entry of 18 December below), and #118 is a trial of the first five minutes:
+  ask before touching the first run.
+
 ## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (18 December 2026)
 
 Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its handoff of 7 December (further
@@ -183,8 +227,8 @@ and 0.9 to 1.12 times as broad as the usual.
 - **The first person of a visit can be dressed for summer while it snows** (the fourth of those four wore a cap,
   which nobody gets with snow): `Game.winter()` reads what `Game.snow()` works out when the picture is drawn,
   and whoever is put in the street before the first picture is drawn gets a summer look. Put right on the branch
-  in the commit after this one ("The first person of a visit is dressed for the snow too"); **that commit is not
-  on `main` and not live**, and can go with the next deploy the owner asks for.
+  in the commit after this one ("The first person of a visit is dressed for the snow too"); **live since 19
+  December 2026** with #119, which was built on this branch (the entry of 19 December above).
 
 ## Handoff from the session "3DA: debugging and optimising" (13 December 2026): the first minute
 

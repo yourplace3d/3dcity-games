@@ -80,8 +80,8 @@ BEFORE YOU PRINT: MEASURE THESE
 -------------------------------
 The model uses guesses here. Measure the phones and change the numbers at the
 top of corner-case.scad:
-  - iPhone 18 Pro: length, width, thickness, picture border, camera.
-    (The model uses the 17 Pro: 150.0 x 71.9 x 8.75 mm, border 2.65 mm.)
+  - iPhone 18 Pro: picture border and camera. (Its size, 150.0 x 71.9 x 8.75 mm,
+    is confirmed from Apple's page. The border is taken as 2.65 mm.)
   - iPhone 16 Pro camera bump (taken as 38 x 38 x 4.5 mm).
   - Places and sizes of the buttons, sockets and speaker holes on both phones.
     (The openings are wide on purpose.)

@@ -109,7 +109,7 @@ from 35°. The black from the seat is now about 1.4 mm.
 
 ## What is NOT known: measure before printing
 
-- **The iPhone 18 Pro:** length, width, thickness, corner radius, its picture's border, its camera. The model uses the 17 Pro's (150.0 × 71.9 × 8.75 mm, border 2.65 mm). Measure it. The border decides where the standing picture sits.
+- **The iPhone 18 Pro:** its size is confirmed from Apple's compare page: 150.0 × 71.9 × 8.75 mm, the numbers the model already used. Still not known: corner radius, its picture's border (taken as 2.65 mm), its camera. The border decides where the standing picture sits.
 - **The standing phone's camera:** the model takes a plateau across the whole width, 30 mm long, as on the 17 Pro. The window is 36 mm long. The 18 Pro may differ.
 - **The 16 Pro's camera bump:** taken as 38 × 38 mm, 4.5 mm high, 3 mm from the left end and from the seam edge. Measure.
 - **Buttons and sockets on both phones** (`BTN_LEFT`, `BTN_RIGHT`, `BTN_H`, `SOCK_*`, `SPK_*`): from memory. Measure from the top end of each phone. The pockets are wide on purpose.

@@ -47,10 +47,10 @@ L_WID = 71.5;      // width
 T_LIE = 8.25;      // thickness
 B_LIE = 2.45;      // picture's edge to the outside of the frame (seam-figure.py)
 
-/* [Standing phone: iPhone 18 Pro. TO BE MEASURED: these are the 17 Pro's numbers] */
-S_LEN = 150.0;     // length (to be measured)
-S_WID = 71.9;      // width (to be measured)
-T_STAND = 8.75;    // thickness (to be measured)
+/* [Standing phone: iPhone 18 Pro. Size from Apple's compare page (150.0 x 71.9 x 8.75). Border and camera still TO BE MEASURED] */
+S_LEN = 150.0;     // length (Apple's spec)
+S_WID = 71.9;      // width (Apple's spec)
+T_STAND = 8.75;    // thickness (Apple's spec)
 B_STAND = 2.65;    // picture's edge to the outside of the frame (to be measured)
 
 /* [Both phones: NOT MEASURED, best guess] */

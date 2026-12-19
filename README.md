@@ -498,6 +498,13 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   a server, to go on with it on another device, and can delete it there again; without a name nothing
   is sent (`src/cloud.ts`). The card says so under the button. A saved game not played for six months is
   deleted; 20,000 saved games at most for now, 150,000 characters each (`docs/supabase/saves_limits.sql`).
+  **A trial, not live** (`?try=besttime`, read only in a pull request's preview or on a developer's machine;
+  [docs/best-time-trial.md](docs/best-time-trial.md)): one run of three a day in each well-known city, the same
+  for everyone, with the day's best runs. With it on, asking how a city's day stands sends the city's name
+  (and, once that browser has sent a run, its random number); a finished run of the day is sent only after a
+  press on its button, which says so: its places, its score and time, and a random number made and kept in
+  that browser, which an online save does not carry. No name. The live game sends none of this, and the
+  server's side of it (`docs/supabase/day_runs.sql`) is not applied (`src/dayRun.ts`).
 - **Heat.** Knocking people over, taking someone's car and ramming traffic or the police raise it (up to
   four badges). Driving the wrong way down a one-way street costs nothing, unless a police car sees you do
   it: then they follow you, at a distance, and never catch you for that alone. Turn off the street, drive
@@ -859,6 +866,13 @@ bridge pass the cars on it.
   is counted, and that the first ring and its drop-off are a short way on. Those eight are a plain run whatever
   the day; a ninth is a Christmas run (the tree on the car, its clock waiting, its way a short one). Then the
   tour skipped (two taps, and the steps after still counted) and left, and a browser that has done the tour.
+- `tools/day-run-test.mjs`: the trial of a day's run (`?try=besttime`) in a browser on real map tiles (Berlin),
+  its two functions answered by a stand-in that keeps a day as the SQL does: nothing of it without the switch
+  nor for a newcomer, the first of the day makes their run the day's on a press, the next player plays the same
+  three deliveries and is told their place, at Christmas "Set today's run" is a plain run of three, and the
+  built game (after `npm run build`, as the live one is built) switches nothing on for the word.
+  `tools/day-run-sql-test.mjs` runs `docs/supabase/day_runs.sql` in a scratch PostgreSQL (never the game's own):
+  what a browser reaches, a day's rules, what is refused, and the same sums as the game's.
 - `tools/first-delivery.mjs`: how far a player's very first delivery is, on real map tiles: from street corners
   in a town (`PLACES`, `SPOTS`), a plain run and a Christmas run laid out as the game lays them, for a player
   who has never delivered and for one who has; the way to the ring, its drop-off's way, the tree's way, what

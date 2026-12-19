@@ -16,6 +16,8 @@ const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports
 /** a special car as it is first spoken of: plain words, no makes */
 const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé', round: 'a small round old car', truck: 'a rubbish truck', roadster: 'a light yellow roadster' };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+/** "1st", "2nd", "3rd", "4th", "11th", "22nd": a place on a board */
+const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 /** "three deliveries", for a run of that many */
 const deliveries = (n: number) => `${COUNT[n] ?? n} ${n === 1 ? 'delivery' : 'deliveries'}`;
@@ -174,6 +176,26 @@ export const en = {
   boardEmpty: 'No runs yet. Three deliveries make a run; what they earn, less any fines, is the score.',
   newRun: 'New run',
   scoresKept: 'Scores are kept on this device.',
+  // today's run of a city, the same for everyone (dayRunUi.ts): a trial, and these words are drafts
+  dayRunStands: (city: string, runs: number, score: string, time: string) => `Today’s run in ${city}: ${runs} ${runs === 1 ? 'run' : 'runs'}, best ${score} in ${time}`,
+  dayRunMine: (city: string, rank: number, runs: number) => `Today’s run in ${city}: you are ${nth(rank)} of ${runs}`,
+  dayRank: (rank: number, runs: number, city: string) => `${nth(rank)} of ${runs} in ${city} today`,
+  dayRunSet: (city: string) => `You set today’s run in ${city}`,
+  dayRunNone: (city: string) => `No run in ${city} yet today`,
+  dayRunFirst: (city: string) => `Someone set today’s run in ${city} before you`,
+  dayRunNewDay: 'A new day has begun: that was yesterday’s run',
+  dayRunFull: (city: string) => `Today’s board in ${city} is full`,
+  dayRunBestStays: (score: string, time: string) => `Your best today stays ${score} in ${time}.`,
+  dayRunPlay: 'Play today’s run',
+  dayRunAgain: 'Play it again',
+  dayRunSetBtn: 'Set today’s run',
+  dayRunMake: 'Make it today’s run',
+  dayRunSetText: 'Three deliveries from the city’s start. Finished, they are today’s run for everyone.',
+  dayRunMakeText: 'The run you just finished can be it: the same three deliveries for everyone here today.',
+  dayRunYou: 'you',
+  dayRunNote: 'A finished run of the day is sent: its places, score and time, and a random number kept in this browser. No name, nothing about you or your device.',
+  dayRunToast: (city: string) => `Today’s run in ${city}: the same three deliveries for everyone`,
+  dayRunSetToast: (city: string) => `Three deliveries: finished, they are today’s run in ${city}`,
 
   // ---------------------------------------------------------------- the screens around the game (main.ts)
   jobSupply: 'Supply run',

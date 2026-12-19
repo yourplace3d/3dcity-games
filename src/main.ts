@@ -11,6 +11,8 @@ import { dragAngle, dragSpot } from './firstDrive';
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
+import { dayRunOn } from './dayRun';
+import { DayRunUi, paintDayRun } from './dayRunUi';
 import { journey, cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
@@ -165,6 +167,35 @@ let busy = false;
 let placeName = '';
 /** the run someone sent that is being played: its name, score and time are the ones to beat */
 let rival: Challenge | null = null;
+/**
+ * today's run of a well-known city, the same for everyone, in a run's result and under "Scoreboard" (`dayRunUi.ts`):
+ * a trial, there only with `?try=besttime` in a preview of a pull request or on a developer's machine
+ */
+const dayRun: DayRunUi | null = dayRunOn() && !BAKED
+  ? new DayRunUi({
+      starts: PLACES.map(([, lat, lon]) => ({ lat, lon })),
+      delivered: () => game?.delivered ?? load().delivered,
+      play: playDayRun,
+      money: (n) => fmtMoney(n),
+      time: (s) => fmtTime(s),
+      toast: (text) => toast(text, 'info'),
+      paint: (view) => paintDayRun($('day-run'), view, () => void dayRun?.press()),
+    })
+  : null;
+/**
+ * A press on its button: the place loaded and the course played from its start, as a run someone sent is, with
+ * nobody's name to beat (`go`); a course without deliveries is a plain run of the game's own. The run that began.
+ */
+async function playDayRun(city: string, course: Course): Promise<object | null> {
+  $('result').hidden = true;
+  fresh = null;
+  openJobs(false);
+  setPause(false);
+  save();
+  setScreen('start');
+  await go(course.start, city, DayRunUi.asSent(city, course));
+  return game && playing && !game.run.over ? game.run : null;
+}
 /** the place has a name to announce, not only coordinates */
 let placeKnown = false;
 /** the name has been shown since this place was loaded */
@@ -741,6 +772,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     if (!dropping) trophies.visit(at.lat, at.lon);
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found
     if (!BAKED && !dropping && !here) countCity(at);
+    // today's run of the city (a trial): nothing is asked about where the visitor is, nor in a Where am I? round
+    dayRun?.placed(at, here || dropping);
     // Christmas: the first place of a visit begins with the Christmas run, the tree on the car beside the player,
     // whatever way of playing was chosen (the owner, 8 December: "Each player who starts the game again starts
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
@@ -769,7 +802,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     else if (linkParty || linkInvite) game.openPlay();
     else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
-    rival = sent;
+    // today's run is played as a run sent, with nobody's name to beat
+    rival = dayRun?.starting(sent) ? null : sent;
     const known = name ?? nearCity(at);
     placeName = known ?? `${at.lat.toFixed(2)}, ${at.lon.toFixed(2)}`;
     placeKnown = !!known;
@@ -1612,6 +1646,8 @@ function showBoard(run: Score | null): void {
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
   drawBoard();
+  // the scoreboard on its own: today's run of the city last played
+  if (!run) dayRun?.board();
   $('result').hidden = false;
   playing = false;
   controls.enabled = false;
@@ -1651,6 +1687,8 @@ function runEnded(score: number, seconds: number): void {
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
   if (!BAKED) countPlay('run');
+  // how the city's run of today stands, for the result (a trial, `dayRunUi.ts`)
+  if (ended && course) dayRun?.ended({ run: ended, score, seconds, course, friend: !!rival });
   // a Christmas wish's run, finished
   if (wishRun && ended === wishRun && !BAKED) countPlay('invite', 'xmas-done');
   wishRun = null;

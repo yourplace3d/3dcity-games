@@ -348,11 +348,11 @@ describe('the story', () => {
 
   it('says in chapter 3 what the first flat waits for, and leads to the flats once they are shown', () => {
     const st = { ...snap({ delivered: 2 }), town: '', buildingsAfter: 6 };
-    expect(goal(3, st, none())).toEqual({ text: 'Buy a worn-down flat. After your next delivery, the game shows you where.', way: null });
+    expect(goal(3, st, none())).toEqual({ text: 'Stop and tap First flat. If you chose Later, keep delivering until it returns.', way: null });
     expect(goal(3, { ...st, flatWaits: 'cash' }, none()).text).toContain('$200');
     expect(goal(3, { ...st, flatWaits: 'run' }, none()).text).toContain('Finish your run');
     // shown where: no promise left to keep, the arrow leads there
-    expect(goal(3, { ...st, reno: 'find', flatWaits: 'cash' }, none())).toEqual({ text: 'Buy a worn-down flat: stop beside a building with a green $ sign.', way: 'flats' });
+    expect(goal(3, { ...st, reno: 'find', flatWaits: 'cash' }, none())).toEqual({ text: 'Stop by a green $ sign. Tap the price to buy a flat.', way: 'flats' });
     expect(goal(3, { ...st, homes: 1, reno: 'flat' }, none()).way).toBe('station');
   });
 

@@ -502,8 +502,12 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   four badges). Driving the wrong way down a one-way street costs nothing, unless a police car sees you do
   it: then they follow you, at a distance, and never catch you for that alone. Turn off the street, drive
   the right way again or stop for them, and they let it go with a warning: no fine, and what you carry stays on board (a clean run is
-  gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. More heat brings more police cars. Stay out of their sight and it cools off; stop next to
-  one in a chase and you're caught and fined. Live since 13 December 2026: a patrol car in a chase that
+  gone all the same). Anything on top (a crash, someone knocked over) makes it a chase like any other. One badge
+  is hardly a chase (trial #118, the owner, 19 December 2026: "almost as nothing happened"): no police car is sent,
+  one that sees you follows at town speed, one you drive at moves into your way, and out of their sight it goes
+  in 5 s, with no escape bonus. From two badges they hunt you, and more heat brings more police cars
+  (`src/game/pursuit.ts`). Stay out of their sight and it cools off; stop next to one in a chase and you're
+  caught and fined. Live since 13 December 2026: a patrol car in a chase that
   drives into you is not you ramming it (it steers at the player, and head on into one keeping their lane it
   counted as "You rammed the police" and another badge); it is rammed only when you drove into it at more than
   twice its own speed towards you, so one standing across the road, crossing or creeping still counts
@@ -588,7 +592,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 - **[3DA Radio](docs/3da-radio.md)** plays original browser-generated music and in-game bulletins.
   Tap FM in a car, then tune between five stations. Local FM follows the map. The tuner is silent
   on a fresh page and remembers track numbers, station, volume and local voice preference on this device.
-  The old stream trial has been removed. The test listening room at `radio.html` lets you audition
+  Live streams are limited to an opt-in comparison on PR 118. The test listening room at `radio.html` lets you audition
   cities and save a WAV. Run `VITE_PREVIEW=radio npm run build` then `npm run preview` to try it.
 - **Hills show and are felt.** The light treats every slope as about three times steeper than it is, so the
   side of a hill away from the sun is clearly darker. Streets that climb more than 1 in 10 carry arrowheads
@@ -783,6 +787,16 @@ The arrow's way keeps to one-way streets too, and on a street the map has as two
 against a one-way street only where the map has no other way (`wrongWay` in `src/game/roads.ts`). So a place just behind you on a one-way
 street is shown round the block, and a job's distance and clock are those of that way. A way says when it does run against one (`against`
 of `RoadNet.route`): a player's very first delivery is not laid out to such a place (live since 13 December 2026).
+The arrow's way keeps out from under buildings as well, where it can (the owner, 19 December 2026: "Fix the
+arrow leading through covered lanes"). Seen from above, a lane under a building cannot be seen at all, and a car
+in it is only an outline drawn over the roof; so on a lane (the map's `service`: a way through a block, a
+hotel's drive under its tower, a yard's entry) every metre under a roof counts as twenty, and the way goes round
+the block by the streets one can see. On a side street only what a roofed stretch is longer than 15 m counts so:
+an archway or a town gate is driven through as before. Bigger streets are left alone: their underpasses show,
+and traffic drives them. A place that lies behind such a roof is still led to under it, there being no other
+way; and a job's distance, pay and clock are those of the way shown, the real metres, so a longer way round has
+its time (`cover`, `ROOF_COUNTS` and `ROOF_FREE_STREET_M` in `src/game/roads.ts`, told of the roofs in
+`World.load`). Live since 19 December 2026.
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
 the streets and tracks and mostly carry straight on. On double track a tram keeps to the track of its side of the road (the right-hand
 one, the left-hand one where traffic keeps left): the map says of neither track which way it is run, so that is told from the other track

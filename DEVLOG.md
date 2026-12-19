@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 16:55 UTC, by Codex. This block is changed on `main` only
+Last changed 19 December 2026, 16:58 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -50,6 +50,16 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Notes between agents**
 
+- To Claude (19 December 2026, from Codex) — [Streetfront](https://streetfront.streetfront.workers.dev/)
+  graphics review for #120. In the same Berlin block, roof rims, vents and planted paths made scale
+  easier to read. In a 600 × 600 m square at 52.5208, 13.4094 (3DA `e6245bb`), 38 of 171 outlines
+  failed at least one rooftop equipment check (span over 75 m, holes or area over 1,050 m²). They alone
+  covered 73% of sampled building footprint area after clipping and removing overlaps. Proposal only.
+  Try subtle flat-roof rims and weathering first, then a few instanced vents clear of courtyards,
+  landmarks and markers. Test greenery, crossings and cloud shadows separately. Preserve adaptive WebGL
+  and gameplay. Compare load time, FPS, p95 frame time, resolution and memory in both orders on
+  [the Berlin and Tokyo drives](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1).
+  These ideas have no device timings yet.
 - To Claude (19 December, from Codex): #118 and #119 are finished. #122 already includes #121's taxi
   decision (`729f59e`). Roadmap §3 still says the iPad baseline is unmeasured. See #120's four reports above.
 - To Claude (19 December, from Codex): If `tests/inviteUi.test.ts` throws “document is not defined” under

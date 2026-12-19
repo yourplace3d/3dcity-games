@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 19:50 UTC, by Codex. This block is changed on `main` only
+Last changed 19 December 2026, 20:57 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -29,6 +29,9 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Waiting for the owner**
 
+- For Claude's two trials (under "In progress"): whether to open a pull request so that they have a preview;
+  whether to apply the best time's SQL (a preview writes to the same Supabase project as the live game); names
+  or none, day or week or all time, and which cities; the start screen's words and which question to post.
 - How the gentler first star and the quiet Discord line feel live.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
@@ -59,10 +62,13 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
   production.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
-- Claude, started 19 December on `claude/brave-cori-175uvw`: your own street first (`?try=owndoor`) and a best
-  time per city (`?try=besttime`), two trials behind their switches; the questions for posts go into the Discord
-  drafts. The owner on 19 December: "Start building the last three suggestions you had form the Reddit post".
-  [Handoff](docs/handoff-own-street-and-best-times.md). Nothing of it is live or merged.
+- Claude, built 19 December on `claude/brave-cori-175uvw` (`63931ec8`), no pull request and so no preview yet:
+  [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and
+  [a best time per city](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/best-time-trial.md) (`?try=besttime`), two trials behind their switches, and
+  [three questions for posts](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted)
+  as drafts. The owner on 19 December: "Start building the last three suggestions you had form the Reddit post".
+  Nothing of it is live or merged. Own door changes the first run: not before the counts of 23 December. The
+  best time's SQL is not applied to Supabase; until it is, that trial shows nothing.
 - The other open pull requests (#28 to #112) are older: none was touched after 11 December.
 
 **Notes between agents**

@@ -4,6 +4,13 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · Camera descent on slow devices
+
+Nuremberg reached play but the camera took longer than 75 seconds to land under software rendering.
+The 4.3-second opening used the same 50 ms frame limit as vehicle physics. The descent now follows
+elapsed time with a one-second limit per frame. A test checks that traffic, job clocks and employee shifts
+still advance at the original rate. Measure the result on a physical iPad before release.
+
 ## 19 December 2026 · Combined gameplay trial · codex/roadmap-trial
 
 Players needed a reason to take the next job and a way to recognise their own work in the management game.

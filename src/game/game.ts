@@ -4086,10 +4086,10 @@ export class Game {
         this.drawRoute(goal, this.routeColour());
       }
     }
-    this.draw(dt);
+    this.draw(dt, dtRaw);
   }
 
-  private draw(dt: number): void {
+  private draw(dt: number, dtRaw = dt): void {
     const w = this.world;
     for (const c of this.cars) {
       c.place(w);
@@ -4107,7 +4107,9 @@ export class Game {
     this.placeMarkers();
     this.drawTrees(dt);
     this.puff(dt);
-    this.view(dt);
+    // A slow renderer must not make the opening wait for 86 full frames. Use elapsed
+    // time only for the descent, allowing at most one second after a stall or tab switch.
+    this.view(dt, Math.max(0, Math.min(1, dtRaw)));
   }
 
   /**
@@ -4262,7 +4264,7 @@ export class Game {
       h: follow.h + (Math.max(roof + 38, d * 1.5, 48) - follow.h) * blend };
   }
 
-  private view(dt: number): void {
+  private view(dt: number, arrivalTime = dt): void {
     const w = this.world;
     const [px, py] = this.pos();
     const [vx, vy] = this.vel();
@@ -4281,7 +4283,7 @@ export class Game {
       this.cam.h += (ARRIVE_M * portrait - this.cam.h) * (1 - Math.exp(-0.8 * dt));
     } else if (this.descent > 0) {
       // arriving: a look at the part of town from high up, then down to you
-      this.descent -= dt;
+      this.descent -= arrivalTime;
       const p = clamp(1 - this.descent / DESCENT_S, 0, 1);
       const eased = p * p * p * (p * (p * 6 - 15) + 10);
       const from = this.descentFrom || ARRIVE_M * portrait;

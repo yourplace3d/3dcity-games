@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 19:14 UTC, by Claude. This block is changed on `main` only
+Last changed 19 December 2026, 19:50 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -36,11 +36,15 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   [Berlin roofs and courtyards](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
+- On 19 December after police, fire and fuel jobs, the owner said “nobody goes into the menu to look
+  actively for doing the taxi job”. [Try #122 in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=66dddff#49.45379,11.07449) without opening the menu. Leave **First flat** alone, finish one station job and look for the
+  passenger at lower left. After the fare, check Sandra’s timing. The menu gives no housing progress.
+  [The rotation](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#find-the-next-job-without-the-menu) is a trial. The hold above stands.
 - The owner on 19 December, testing #122 with #120’s graphics and FM on iPad, said “The graphics are good”
   and reported “again a wall i couldn t go through in Nuremberg”. The screenshot matches Augustinerhof.
   In Chromium without traffic, a car and a van cleared both Augustinerhof and the earlier Laufer Schlagturm.
-  [Retest the van on Karlstraße](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=a7a5bfe#49.45379,11.07449) for the turn, shadow flicker, **First flat**, price and **Taxi**.
-  [The company start](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=a7a5bfe#Nuremberg) skips the first ten chapters. An active supply run hides optional offers.
+  Use the van link above for the Karlstraße turn, shadow flicker, **First flat**, price and **Taxi**.
+  [The company start](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=66dddff#Nuremberg) skips the first ten chapters. An active supply run hides optional offers.
   [How to test recovery](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#what-to-check-in-nuremberg).
   Both samples reset on reload. These changes remain on #122.
 - Offline pay, garage fees, sharing a home with a depot, daily caps and ownership changes remain open.

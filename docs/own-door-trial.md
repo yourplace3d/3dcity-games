@@ -82,10 +82,14 @@ on the earth, so a way that crosses into the next part of town still ends at it.
   - finding the start took 33 ms at the most.
 - **Played in the browser** (`tools/own-door-test.mjs`, Chromium, one street in Berlin, the game's own driver):
   the start screen's words in the three languages; a street searched, put down 243 m off, the ring after 75 m
-  and the door 239 m on, the first "Delivered" after 21 s of play; the Christmas tree at the door after 22 s;
-  coordinates in a link; a town searched; a player with deliveries; and without the switch, where nothing
-  changes.
+  and the door 239 m on, the first "Delivered" after 21 s of play; the Christmas tree at the door after 22 s
+  (a second run: 23 s and 20 s); coordinates in a link; a town searched; a player with deliveries; and without
+  the switch, where nothing changes.
 - **Unit tests:** `tests/ownDoor.test.ts` (21) and `tests/places.test.ts`.
+- **Without the switch, on the tree that holds both trials:** all 1,089 unit tests, and in the browser
+  `tools/christmas-test.mjs`, `tools/first-minute-test.mjs` (nine set-ups) and `tools/spawn-test.mjs`. The
+  Christmas check failed once, at its last step, while other checks loaded the same machine, and passed when
+  run again.
 
 **Not checked:** a real player, a phone or an iPad, a search against the live place services (they cannot be
 reached from the cloud session, so the browser check answers them itself), whether the search's "street or

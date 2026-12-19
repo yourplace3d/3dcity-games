@@ -5,6 +5,13 @@ or Codex. Read [AGENTS.md](../AGENTS.md) and the **Now** block of [DEVLOG.md](..
 proposals are the devlog's entry of 19 December, "Your own street first, a question for posts, a best time per
 city".
 
+**Built since, on 19 December** (the owner: "Start building the last three suggestions you had form the Reddit
+post"): both trials on `claude/brave-cori-175uvw`, each behind its own switch, not live and not merged. Read
+[the own-door trial](own-door-trial.md) and [the best-time trial](best-time-trial.md) for what was built and
+what is open; the questions are in [the Discord drafts, section 7](discord-first-posts.md). Two things differ
+from the plan below: both trials share one branch, as the session could push to that one only, and the best
+time was built before the owner answered its open points, with a provisional answer to each.
+
 ## Where it comes from, and what the owner said
 
 The owner shared the announcement of another browser game on real map data (Tower Defense World: a tower defence

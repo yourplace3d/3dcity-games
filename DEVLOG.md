@@ -69,6 +69,53 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial · A best time per city: today's run (`?try=besttime`)
+
+The third of the proposals below, built on `claude/brave-cori-175uvw` behind a switch that works only in a preview
+and on a developer's machine. Not live, not merged, and **its SQL is not applied**: until the owner has it applied
+to the Supabase project, the trial shows nothing, in a preview too.
+[What it is, what is sent, and what is open](docs/best-time-trial.md).
+
+- **With the switch,** each of the game's 60 well-known cities has one run of three a day, the same three
+  deliveries for everyone, and the day's best runs as score and time: in a run's result and under "Scoreboard".
+  No names. The first finished run sent is the day's course, and a run is sent only after a press on a button
+  that says so.
+- **Provisional, so that it can be played:** no names, the best of the UTC day, those 60 cities. None of the
+  three is decided.
+- **A time comes from the player's browser.** The server refuses what cannot be (a score above a run's most, a
+  time under the course in straight lines); it cannot tell a run that was driven from one that was made up.
+- **Checked:** 42 unit tests; in a browser on Berlin tiles with a stand-in for the two functions
+  (`tools/day-run-test.mjs`), where the player was moved by hand from ring to ring; the SQL in a scratch
+  PostgreSQL in the container (`tools/day-run-sql-test.mjs`). Never against Supabase, never by a player.
+
+**Next, for the owner:** names or none; day, week or all time; which cities; and whether to apply
+`docs/supabase/day_runs.sql`. A preview writes to the same Supabase project as the live game.
+
+## 19 December 2026 · Trial · Your own street first (`?try=owndoor`), and three questions for posts
+
+The owner: "Start building the last three suggestions you had form the Reddit post" (the proposal below). Built
+on `claude/brave-cori-175uvw`, behind a switch that works only in a preview and on a developer's machine. Not
+live, not merged; it changes the first run, so not before the counts of 23 December are read.
+[What it does, the numbers and what is open](docs/own-door-trial.md).
+
+- **With the switch,** the start screen asks for the player's own street, and a player who has never delivered
+  and names a street, a house or coordinates is put down about 300 m of road from it. The first delivery ends at
+  that place: one ring on the way in a plain run, the tree in a Christmas run. Everyone else, and every place
+  where no such way can be laid, gets today's start.
+- **Measured, laid out and not driven,** at 24 street corners each in eight towns: laid to the door at 190 of 192,
+  none against a one-way street, ring and delivery together 295 to 304 m in the middle of each town and 448 m at
+  the longest. In the browser, on one street in Berlin with the game's own driver, the first "Delivered" came
+  after 21 s of play. No player has tried it.
+- **Without the switch** nothing changes: all 1,089 unit tests, and the Christmas, first-minute and spawn checks
+  in the browser.
+- **Three questions anyone can answer about their own town** are drafted in German and English in
+  [the Discord drafts, section 7](docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted).
+  None is posted.
+
+**Next, for the owner:** play it on a preview once the branch has a pull request; pick the words and a question;
+say whether a link's coordinates should count as a door. Counting who starts at a door needs a change on the
+server and is not built.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with

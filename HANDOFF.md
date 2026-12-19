@@ -4,6 +4,72 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Two trials behind switches: your own street first and a best time per city (19 December 2026, not live)
+
+By session_01SDAhzH2XYMS8Lkoi4EZVeC, on the owner's "Start building the last three suggestions you had form the
+Reddit post" (the devlog's proposal of 19 December). On `claude/brave-cori-175uvw`: `30b4f9d8` (own door, and the
+questions for posts), `66f60950` (best time), merged in `e6f49c92`. No pull request yet, so no preview: the owner
+has played neither. Both switches are read once as the page opens and only in a preview or on a developer's
+machine (`isPreview() || import.meta.env.DEV`); the built live game ignores them. For the owner's side of it read
+[docs/own-door-trial.md](docs/own-door-trial.md) and [docs/best-time-trial.md](docs/best-time-trial.md); this
+entry is what a next session needs on top.
+
+**Your own street first, `?try=owndoor`** (`src/game/ownDoor.ts`, `src/game/game.ts`, `src/christmasUi.ts`,
+`src/places.ts`, `src/main.ts`)
+
+- `findPlace` now says whether a place is a street or a house (`Found.door`: Photon's `housenumber`, `street`,
+  `osm_key` highway or building, type house or street; Nominatim's `place_rank` 26 and up). Typed coordinates,
+  a link's coordinates and "Where I am" count as a door too. `go()` carries it as its fifth argument.
+- `startForDoor` finds the door's ring on the nearest street (within `OWN_DOOR_STREET_M` 200 m) and a place to
+  start 240 to 380 m of road from it, then 200 to 480 m in a second go (`OWN_ASKS`). `placeAway` is the search
+  for such a place; `ChristmasUi.startAway` (a wish with an address) now uses it too, with its own numbers.
+- `Game.startFromDoor` moves the start and keeps the door; `Game.doorRing` lays the one ring on the way and plans
+  its drop-off at the door (`Plan.door`, `Job.door`); `take()` says the door's words and gives no shop's cargo.
+  In a Christmas run `ChristmasUi.course({ door })` makes the door the tree's home.
+- **Why these numbers.** The way is a newcomer's first delivery of today (269 to 306 m in the middle, the
+  owner's rule of 13 December). The wider second go, the 200 m to a street and the 48 tries are estimates; the
+  tries were turned until a stand-in town of one-way blocks left no start unfound (24 tries: 8 of 400, 40: 1,
+  60: 0).
+- **Two things the streets taught, both with a test.** (1) On a one-way street `RoadNet.route` can begin with a
+  few metres back to the corner just passed without calling the way `against`; a start is only taken where the
+  way sets off ahead of the car (`setsOffAhead` in `placeAway`). (2) The place named lies up to 375 m from the
+  middle of the part of town loaded (the grid, `areaCentre`), so a start 300 m from it can be where the next part
+  loads at once (`RECENTRE_M` 450). A plan made in the last part is void (`Plan.in`), and the first browser run
+  lost the door that way. So the door is a place on the earth (`Game.ownDoor.at`), `take()` plans a door's
+  drop-off again in the new part, and `startForDoor` takes a start where the next part is not asked for (`calm`)
+  before any other.
+- **Tested.** `tests/ownDoor.test.ts` (21), `tests/places.test.ts`. `tools/own-door-test.mjs` (seven parts on
+  Berlin tiles; it answers the place search itself, as Photon and Nominatim cannot be reached from a cloud
+  session). `tools/first-delivery.mjs` gained an own-door block: 24 street corners each in Berlin, Hamburg,
+  Nuremberg, Lisbon, New York, Paris, Tübingen and São Paulo, laid to the door at 190 of 192 for a plain run and
+  for the tree, none against a one-way street. That tool switches the next-part check off while it lays runs out
+  and on again while a door's start is found (`asking`), or the `calm` rule would not be measured.
+- **Open.** The words; whether a link's coordinates should count as a door; counting (it would need a value in
+  `count_play` on the server, the owner's to change); nothing of it before the counts of 23 December.
+
+**A best time per city, `?try=besttime`** (`src/dayRun.ts`, `src/dayRunUi.ts`, hooks in `src/main.ts`,
+`docs/supabase/day_runs.sql`)
+
+- One run of three a day in each of the 60 well-known cities, the first finished run sent being the day's
+  course, with the day's best runs and no names. A run is sent only on a button's press.
+- **The SQL is not applied.** Until it is, the two functions do not exist, the game reads that as no answer and
+  the trial shows nothing. A preview talks to the same Supabase project (`3da-waitlist`) as the live game:
+  applying the SQL is the owner's word, and runs sent from a preview would be kept there.
+- `3da-day-id` and `3da-day-city` are in `PRIVATE` in `src/cloud.ts`, so an online save does not carry them.
+- **Tested.** `tests/dayRun.test.ts` (42), one in `tests/cloud.test.ts`; `tools/day-run-test.mjs` (Berlin tiles,
+  a stand-in for the two functions, the player moved by hand from ring to ring); `tools/day-run-sql-test.mjs`
+  against a scratch PostgreSQL 16 in the container. Never against Supabase.
+- **Open.** Names, day or week or all time, which cities, whether the first player's run should be the day's.
+
+**Both together:** `npx tsc --noEmit` clean, 89 test files with 1,089 tests, the build; in the browser on the
+merged tree `tools/christmas-test.mjs`, `tools/own-door-test.mjs`, `tools/day-run-test.mjs`, `tools/first-minute-test.mjs` (nine set-ups) and
+`tools/spawn-test.mjs` pass. The Christmas check failed once before the merge, at its last step (out of season,
+a 60 s wait for the camera to come down), while other checks loaded the same machine; it passed on the merged
+tree. Not checked: a phone, a real player, anything against Supabase.
+
+**For the next session.** A fork's worktree under `.claude/worktrees/` is not part of the repository: never
+`git add -A` here. `tools/*.mjs` start their server in the directory they are run from.
+
 ## A gentler first star and a quiet Discord line (live since 19 December 2026, 15:37 UTC, with #118)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E ("3DA: what brings players back"), on the owner's playtest of #118 and their

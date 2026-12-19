@@ -4,6 +4,23 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Preview only · Fewer building draws on PR 120
+
+**Device evidence.** Four paired iPad Pro M5 runs of the released graphics held 60 FPS at full
+resolution. In the larger Tokyo test the last frame used 83 draws instead of 50 and geometry rose
+from 47.44 to 50.60 MiB. The [baseline and results](docs/graphics.md#graphics-lab-on-pr-120)
+record loading, descent and limits.
+
+**Trial.** Keep [PR 120](https://github.com/yourplace3d/3dcity-games/pull/120) open. Its
+[Buildings test](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1)
+compares the release with grouped geometry and compact window data. Seven fixed samples per route
+in Chromium averaged 62.4 → 42.7 draws in Berlin and 81.3 → 51.0 in Tokyo. Finish geometry fell
+by 1.38 and 4.22 MiB respectively. The [separate surface comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=2)
+tests façade trim, foliage and ground detail. The original comparison stays available.
+
+**Next.** Compare both orders on a physical iPad and a slower Android phone before considering a
+release. Check the drive averages, p95, descent, resolution and loading together. No live change.
+
 ## 19 December 2026 · Preview only · Keep the iPad test available
 
 GitHub removed the preview when [PR 119](https://github.com/yourplace3d/3dcity-games/pull/119)

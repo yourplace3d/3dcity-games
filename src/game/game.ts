@@ -4092,6 +4092,7 @@ export class Game {
     if (this.render) {
       w.updateGraphics?.(s.x, s.y, s.h, this.camera.position.y, this.canvas.height * s.h / (2 * halfH),
         s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading, undefined, this.scenery.level);
+      w.detail?.prepare(this.camera, this.sun);
       this.renderer.render(this.scene, this.camera);
     }
   }

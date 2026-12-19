@@ -1,7 +1,7 @@
 import type { InstancedMesh, Object3D } from 'three';
 
-export const modes = ['Original', 'Optimized'] as const;
-export type Mode = typeof modes[number];
+import { lab, modes, type Mode } from './comparison';
+export type { Mode } from './comparison';
 export const driveMs = 24_000;
 export const distance = 360;
 export const descentMs = 4500;
@@ -101,6 +101,9 @@ export interface Pass {
   jobs: number;
   triangles: number;
   calls: number;
+  // Absent in reports saved before per-frame counters were introduced.
+  meanCalls?: number;
+  meanTriangles?: number;
 }
 export interface Result {
   version: string;
@@ -123,6 +126,8 @@ export const measurements: [string, (p: Pass) => string][] = [
   ['Drive FPS', p => p.drive.fps.toFixed(1)],
   ['Geometry memory', p => mb(p.final)],
   ['Mean resolution', p => Math.round(p.meanScale*100)+'%'],
+  ['Mean draw calls', p => p.meanCalls?.toFixed(1) ?? '—'],
+  ['Mean triangles', p => p.meanTriangles == null ? '—' : Math.round(p.meanTriangles).toLocaleString('en-US')],
   ['City load', p => Math.round(p.loadMs)+' ms'],
   ['Descent FPS', p => p.descent.fps.toFixed(1)],
   ['Frame time · p95', p => p.drive.p95.toFixed(1)+' ms'],
@@ -141,10 +146,10 @@ export function report(r: Result, device: string) {
     '3DA · Drive test · '+r.version+' · '+r.when,
     routes[r.route].place+' · '+distance+' m · '+driveMs/1000+' s each · '+r.viewport,
     ...(device.trim() ? ['Device: '+device.trim()] : []),
-    'Graphics replay v1 · adaptive WebGL · no traffic, HUD or snow',
+    'Graphics replay '+(lab ? 'v2 · lab '+lab : 'v1')+' · adaptive WebGL · no traffic, HUD or snow',
     'Shared map preparation: '+Math.round(r.preparationMs)+' ms',
     'Run order: '+r.passes.map(p => p.mode).join(' → '),
-    '', 'Original / Optimized',
+    '', modes.join(' / '),
     ...measurements.map(([title,value]) => title+': '+value(a)+' / '+value(b)),
     ...r.passes.flatMap(p => [
       '',p.mode+' · '+p.buildings+' buildings · '+p.jobs+' roof worker jobs',

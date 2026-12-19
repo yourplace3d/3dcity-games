@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Color, DodecahedronGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial } from 'three';
+import { DirectionalLight, PerspectiveCamera, Color, DodecahedronGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial } from 'three';
 import { makeProjector } from '../src/geo/projection';
 import { distantTrees, projectCrown } from '../src/game/treeImpostor';
 import { treeMesh } from '../src/game/trees';
@@ -118,7 +118,7 @@ const mapped: MapRoofs = {
   within: (w,s,e,n) => [{ lon: (e+w)/2, lat: (n+s)/2, shape: 'gabled' }],
   square: () => null,
 };
-function fixture(count = 2, at?: Array<[number, number]>, equipment = false) {
+function fixture(count = 2, at?: Array<[number, number]>, equipment = false, packed = false) {
   const specs: BuildingSpec[] = (at ?? Array.from({ length: count }, (_,i): [number, number] => [i < 1 ? 12 : 300 + 24 * i, 12]))
     .map(([x, y]) => ({ poly: house(x, y), height: 10, minHeight: 0, estimated: false }));
   const build = buildBuildings(specs, () => 4, 0, 1);
@@ -129,12 +129,46 @@ function fixture(count = 2, at?: Array<[number, number]>, equipment = false) {
   const detail = new BuildingDetail(model, { mesh, build, specs }, {
     input: { proj: makeProjector({ lat: 52.51, lon: 13.41 }), mapped },
     monuments: [], equipment, tint: () => new Color('white'),
-  });
+  },packed);
   const cells = group.children[0] as Group;
   return { detail, group, cells, mesh, build, paint, specs };
 }
 
 describe('building detail while driving', () => {
+  it('updates paint on joined roofs, restores flat faces and disposes the batch', () => {
+    const { detail, cells, mesh, group, build, paint, specs } = fixture(0, [[10,12],[135,12]],false,true);
+    const camera = new PerspectiveCamera(65,1,1,1000), sun = new DirectionalLight();
+    camera.position.set(70,80,170);
+    camera.lookAt(70,0,-12);
+    for (let i=0;i<10;i++) detail.update(100,12,90,1,true,true);
+    detail.prepare(camera,sun);
+    expect(detail.details).toBe(2);
+    const visible = () => cells.children.filter(m=>m.visible) as Mesh[];
+    expect(visible()).toHaveLength(1);
+    const joined = visible()[0].geometry;
+    expect(joined.attributes.position).not.toBe(build.geometry.attributes.position);
+    for (const spec of specs) paint.set(spec.poly,new Color('red'));
+    build.geometry.attributes.color.needsUpdate = true;
+    detail.update(100,12,90,1,true,true);
+    detail.prepare(camera,sun);
+    expect(joined.attributes.color.getY(0)).toBe(0);
+    let freed = false;
+    joined.addEventListener('dispose',()=>{freed = true;});
+    detail.update(-80,12,90,1,true,true);
+    detail.prepare(camera,sun);
+    expect(freed).toBe(true);
+    expect(detail.details).toBe(1);
+    const part = visible().find(m=>m.geometry.attributes.position !== build.geometry.attributes.position)!;
+    const storage = part.geometry.attributes.position.array;
+    expect(storage.byteLength).toBe(storage.buffer.byteLength);
+    detail.update(100,12,300,1,true,true);
+    detail.prepare(camera,sun);
+    expect(visible()[0].geometry.drawRange.count).toBe(build.geometry.index!.count);
+    detail.dispose();
+    expect(mesh.visible).toBe(true);
+    expect(group.children).toHaveLength(0);
+  });
+
   it('clears the whole icon when a raised roof appears and restores its base when removed', () => {
     const { detail, specs, build } = fixture();
     specs[0].floors = true;

@@ -5,6 +5,8 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
 
+const lab = Number(process.env.LAB || 0);
+const names = [['Original','Optimized'],['Current','Compact'],['Compact','Detail']][lab];
 const wk = !!process.env.WEBKIT;
 const shots = process.env.SHOTS;
 if (shots) await mkdir(shots,{recursive:true});
@@ -12,7 +14,8 @@ const server = process.env.TEST_URL ? null : await preview({
   build: {outDir: process.env.BUILD_DIR || 'dist/pr119'},
   preview: { host:'127.0.0.1',port:0 }, logLevel:'error',
 });
-const url = process.env.TEST_URL || server.resolvedUrls.local[0]+'benchmark.html';
+const url = new URL(process.env.TEST_URL || server.resolvedUrls.local[0]+'benchmark.html');
+if (lab) url.searchParams.set('lab',String(lab));
 let browser;
 try {
   browser = await (wk ? webkit : chromium).launch({
@@ -22,7 +25,7 @@ try {
   const page = await browser.newPage({ viewport:wk ? {width:820,height:1180}:{width:1180,height:820},hasTouch:true });
   const errors = [], starts = [];
   page.on('pageerror',e=>{errors.push(e.message); console.log('error',e.message)});
-  page.on('console',m=>{ if (m.type()==='error') console.log(m.text().slice(0,200)); });
+  page.on('console',m=>{ if (/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST/i.test(m.text())) errors.push(m.text()); if (m.type()==='error') console.log(m.text().slice(0,200)); });
   page.on('framenavigated', f=>{ if (f.parentFrame()) {starts.push(f.url()); console.log(f.url());} });
   await page.route('**/*.supabase.co/**', r=>{errors.push('online request');return r.abort()});
   await page.addInitScript(()=>{
@@ -33,7 +36,8 @@ try {
     }}});
   });
   const snap = async name=>{if(shots) await page.screenshot({path:shots+'/'+name+'.png'})};
-  await page.goto(url);
+  await page.goto(url.href);
+  assert.equal(await page.textContent('#order'), names.join(' → '));
   if(wk) await page.tap('.tokyo');
   await snap('ready');
   await page.tap('#start');
@@ -53,16 +57,21 @@ try {
   assert.equal(await page.evaluate(()=>window.copied),text);
   assert.ok(text.includes(wk?'Setagaya':'Zehlendorf') && text.includes('Test tablet'));
   assert.doesNotMatch(text,/NaN|Infinity|undefined/);
-  const passes = await page.evaluate(()=>JSON.parse(localStorage.getItem('3da-drive-test-v1')).passes);
+  const passes = await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).passes,lab?'3da-drive-lab-'+lab:'3da-drive-test-v1');
+  assert.deepEqual(passes.map(p=>p.mode),names);
+  assert.ok(text.includes(names.join(' / ')));
+  assert.ok(await page.isVisible('#change'));
   for (const p of passes) {
+    assert.ok(p.meanCalls>0 && p.meanTriangles>0);
     assert.ok(p.firstMs>=p.loadMs && p.loadMs>0 && p.drive.ms>=24000 && p.descent.ms>=4500);
     assert.ok(p.initial>0 && p.final>0 && p.triangles>0 && p.drive.fps>0);
     assert.ok([1024,2048].includes(p.shadow) && p.minScale>0 && p.meanScale<=1.001);
   }
-  assert.equal(passes[0].jobs,0);
+  assert.ok(lab ? passes[0].jobs>0 : passes[0].jobs===0);
   assert.ok(passes[1].jobs>0);
   assert.equal(starts.length,3);
-  assert.ok(starts[1].includes('classic')&&!starts[2].includes('classic'));
+  const expected = [['classic,nosnow','nosnow'],['nosnow','batchtrial,nosnow'],['batchtrial,nosnow','citytrial,nosnow']];
+  assert.deepEqual(starts.slice(1).map(url=>new URL(url).searchParams.get('try')),expected[lab]);
   const [file]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
   assert.equal(await readFile(await file.path(),'utf8'),text);
   await page.reload();
@@ -72,13 +81,13 @@ try {
   await page.tap('#copy');
   assert.ok(await page.isVisible('#text'));
   await page.tap('#back');
-  assert.equal(await page.textContent('#order'),'Optimized → Original');
+  assert.equal(await page.textContent('#order'),[...names].reverse().join(' → '));
   await page.tap('#start');
   await page.tap('#stop');
   assert.equal(await page.locator('iframe').count(),0);
   assert.match(await page.textContent('#notice'),/stopped/);
   await page.tap('#start');
-  await page.waitForFunction(()=>document.querySelector('#stage').textContent.includes('Optimized'));
+  await page.waitForFunction(name=>document.querySelector('#stage').textContent.includes(name),names[1]);
   await page.setViewportSize({width:375,height:812});
   await page.waitForSelector('#trial',{state:'hidden'});
   assert.match(await page.textContent('#notice'),/size/);

@@ -11,8 +11,9 @@
   <main>
     <header><span><b>3DA</b> Drive benchmark</span><a href="./trees.html">Compare graphics →</a></header>
     <section id="setup">
+      <nav id="comparisons" aria-label="Choose a comparison"></nav>
       <h1>One drive, two versions.</h1>
-      <p class="lead">Compare loading time, frame rate and geometry memory on this device. Both drives run automatically.</p>
+      <p class="lead"></p>
       <div id="cities" role="group" aria-label="Test route">
         <button aria-pressed="true" class="berlin"><span>Berlin</span>Zehlendorf</button>
         <button aria-pressed="false" class="tokyo"><span>Tokyo</span>Setagaya</button>
@@ -23,7 +24,7 @@
       <button id="previous" hidden>View last result</button>
       <details>
         <summary>What does this measure?</summary>
-        <p>We request the map once before timing either version. Each loads a fresh scene, descends and follows the same streets. Original uses the classic graphics in this preview. Optimized uses the new graphics. Running again reverses the order.</p>
+        <p>We request the map once before timing either version. Each loads a fresh scene, descends and follows the same streets. Mean draw calls and triangles are averaged over driving frames. Running again reverses the order.</p>
         <p>The real game renderer adjusts resolution. We keep the weather clear and leave out live traffic, steering, missions and the game HUD for repeatability. Your FPS while playing may differ.</p>
         <p>Memory covers geometry buffers attached to the scene. Safari does not expose total tab memory. Results stay here until you choose to share them.</p>
       </details>
@@ -32,6 +33,7 @@
     <section id="results" hidden>
       <div class="summary"><h1 id="where"></h1><button id="back">New test</button></div>
       <p id="when"></p>
+      <p id="change" hidden></p>
       <table>
         <thead><tr><th scope="col">Measurement</th><th scope="col">Original</th><th scope="col">Optimized</th></tr></thead>
         <tbody id="mainRows"></tbody>

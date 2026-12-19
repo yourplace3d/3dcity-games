@@ -1,10 +1,90 @@
 # City graphics trial
 
-19 December 2026 · [PR 119 preview](https://github.com/yourplace3d/3dcity-games/pull/119) · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
+19 December 2026 · [PR 119 release](https://github.com/yourplace3d/3dcity-games/pull/119) · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
 
 A player should recognise a place during the descent and be able to follow a delivery route immediately.
 The comparison covers eight locations, including five monuments. The original roads, map footprints, collision
 shapes, doors used for deliveries, home ownership and vehicle physics remain authoritative.
+
+## Graphics lab on PR 120
+
+The [draft](https://github.com/yourplace3d/3dcity-games/pull/120) hosts three independent comparisons.
+Closing or merging it removes the Pages preview. Leave it open for device tests. A follow-up release
+needs separate review. The live game does not enable these trials.
+
+| Test | First column | Second column | Fixed camera |
+| --- | --- | --- | --- |
+| [PR 119](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html) | Original, classic buildings and trees | Optimized, the release from PR 119 | [Eight places](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html) |
+| [Buildings](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1) | Current, the PR 119 renderer | Compact, grouped draws and smaller window buffers | [Compare buildings](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=1) |
+| [Surfaces](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=2) | Compact | Detail, the same buildings with extra surface detail | [Compare surfaces](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=2) |
+
+**Current** and **Optimized** select the same path in this build. **Drive here** in a fixed view keeps
+the selected rendering mode. The comparison links never change the live game or its player progress.
+
+### iPad baseline from the released renderer
+
+Four paired reports on 19 December 2026, iPad Pro 11″ M5, build `benchmark-CdkIUDdo`. All values
+are Original → Optimized regardless of run order. Berlin B ran Optimized first. The small viewport
+was 580×522 CSS pixels (870×783 rendered), the larger one 1130×698 (1695×1047 rendered). Both had DPR 2.
+
+| Route | Map prep, ms | First view, s | City load, ms | Descent FPS | Slowest drive frame, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Berlin A | 835 | 0.90 → 0.74 | 402 → 363 | 60.0 → 58.7 | 18 → 18 |
+| Berlin B | 20 | 0.47 → 0.50 | 351 → 367 | 60.0 → 60.0 | 18 → 20 |
+| Tokyo small | 893 | 0.68 → 0.65 | 524 → 516 | 60.0 → 59.8 | 18 → 24 |
+| Tokyo large | 287 | 0.71 → 0.71 | 548 → 536 | 60.0 → 58.2 | 32 → 22 |
+
+| Route | Buildings | Finish triangles | Finish calls | Finish geometry, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Berlin A and B | 2,118 | 658,688 → 585,186 | 37 → 59 | 27.24 → 28.19 |
+| Tokyo small | 9,073 | 958,061 → 725,846 | 48 → 79 | 47.44 → 50.60 |
+| Tokyo large | 9,073 | 959,251 → 729,325 | 50 → 83 | 47.44 → 50.60 |
+
+Every 24 s drive returned 1,440 frames, 60.0 FPS, 100% render scale, 17 ms p95 and zero frames
+over 50 ms. Shadow maps stayed at 2048 px. At this ceiling the test cannot show GPU headroom.
+The descent dipped to 58.2 on the larger Tokyo run. First view varied with order and cache state.
+More calls and more geometry memory justified a separate trial. These reports predate Compact and Detail.
+
+### Building trial
+
+`?try=batchtrial` uses [one building index](../src/game/buildingBatch.ts) for 125 m cells. It packs
+shadow-only, shared and camera-only triangles in order and selects the corresponding range per pass.
+The index changes when the visible set or roof replacements change. Nearby roof jobs can share
+one mesh. A size guard includes the extra joined index and reserved equipment in a 2 MiB limit
+before falling back to separate roof meshes. The worker, repainting, roof marker heights and overhead
+mesh stay in use. Signed 16-bit window attributes replace 32-bit floats at 1/4096 precision.
+The trade-off is CPU copying and buffer uploads during visibility or roof changes. Check the slowest
+frames and repeated square changes on actual devices.
+
+[Fixed samples](../tools/building-batch-test.mjs) in software Chromium, 1130×698 CSS pixels, one
+settled sample every four seconds from 0 to 24 s, with the synchronous roof builder to remove worker
+timing variation. These are counts from Current → Compact. A moving replay may finish with different
+roof jobs and adaptive resolution.
+
+| Route | Seven-sample mean calls | Finish calls | Finish triangles | Finish geometry, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Berlin | 62.4 → 42.7 | 61 → 40 | 587,032 → 572,814 | 28.19 → 26.81 |
+| Tokyo | 81.3 → 51.0 | 83 → 53 | 729,365 → 703,062 | 50.60 → 46.38 |
+
+At 8 and 24 seconds in each city, no pixel changed by more than 10 levels in any 8-bit RGB channel.
+The Berlin marker test with the worker found zero covered centres out of 893 hits and zero clipped
+edges out of 6,064 hits. These checks cover selected views and exclude device timing.
+
+### Surface trial
+
+`?try=citytrial` builds on Compact. It adds sills in the central and northern European style and
+lintels in the East Asian style, using existing regional weights. These details are estimates.
+Protected landmarks keep bare walls. Nearby trees and distant cards use the same varied canopy colour.
+Asphalt and terrain share one [generated texture](../src/game/surfaceGrain.ts), a 128×128 single-channel
+tile using about 21.3 KiB with mipmaps. The extra texture sample and wall shading cost GPU time.
+No external image download or extra geometry is needed.
+
+For subsequent changes, keep the same reference route and change one layer at a time. Compare both
+orders at the same viewport. A proposed review threshold is a repeatable rise over 5% in median first
+view or 10% in geometry memory. Collect several paired runs before drawing conclusions. Aim to keep
+60 FPS on capable devices and playable 30 FPS on slower devices, checking p95, stalls, descent and
+resolution together. These are review targets. Physical Safari and Android validation of both new
+modes, including longer drives across squares, is still outstanding.
 
 ## Benchmark on an iPad
 
@@ -15,11 +95,11 @@ shapes, doors used for deliveries, home ownership and vehicle physics remain aut
    includes the 95th percentile frame time, the slowest frame, the share over 50 ms and final shadow size.
 3. Optionally add the iPad model and iPadOS version. Tap **Copy results** and paste into the chat, use
    **Share results** where supported, or attach the **Save .txt** file. The report can be selected by hand.
-   Only the last completed pair is kept in preview storage, without the device note. Nothing is sent automatically.
+   Each comparison keeps its own last result in preview storage, without the device note. Nothing is sent automatically.
 4. For a second sample, save the first report, then run the same route again. The order reverses to help
    reveal cache or thermal effects. A background tab, screen resize or context loss invalidates a run.
 
-The [replay](../src/benchmark/replay.ts) runs the preview's classic and optimized renderers in fresh,
+The [replay](../src/benchmark/replay.ts) runs the selected pair of renderers in fresh,
 sequential frames. Both use the game's WebGL settings, adaptive resolution, identical golden sedan,
 4.5-second descent and 360 m street path over 24 seconds. The path follows rounded OpenStreetMap
 centreline points in a single map square. The game camera is scripted by wall time. Live traffic,
@@ -32,6 +112,8 @@ browser cache behaviour can still vary. **City load** measures renderer construc
 download and shared preparation. The [measurements](../src/benchmark/metrics.ts) use completed frame
 intervals divided by elapsed time, keep slow intervals and time-weight the linear resolution scale.
 Frame intervals come from browser animation callbacks, which can be capped by the device.
+Mean draw calls and triangles are arithmetic means over completed driving frames. The separately
+labelled finish count is a single frame at the route end. Older saved reports lack these means.
 
 Safari does not expose total tab memory. **Geometry memory** counts CPU array buffers of attached
 scene geometry and instances at the finish, including hidden levels of detail. Shared buffers count once.
@@ -43,6 +125,9 @@ To reproduce, build with `VITE_PREVIEW=pr-120 npm run build -- --outDir dist/pr1
 installed, run `node tools/drive-benchmark-test.mjs` for Berlin or set `WEBKIT=1` for Tokyo.
 `CHROME_PATH` can select an installed Chromium. The script checks real downloads, simulates native
 sharing and clipboard access, then checks the manual fallback, interruption and recovery.
+Set `LAB=1` for Buildings or `LAB=2` for Surfaces with either this script or `tools/graphics-test.mjs`.
+Use `LAB=1 WORKER=1 node tools/roof-marker-check.mjs` to check icon clearance. Run
+`node tools/building-batch-test.mjs` for the fixed samples and pixel comparisons.
 
 ## Try it on a tablet
 

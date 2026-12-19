@@ -1,4 +1,5 @@
 import { Color, DirectionalLight, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { graphicsFlags, lab, modes } from './benchmark/comparison';
 import { serviceIcon } from './game/services';
 import { World, areaCentre } from './game/world';
 import { snowing, SNOW_LYING } from './game/snow';
@@ -32,11 +33,17 @@ sun.shadow.radius = 2.6;
 scene.add(sun, sun.target, new HemisphereLight('#dceaff', '#c8b29a', 1.4));
 const camera = new PerspectiveCamera(42,1,2,4000);
 const trials = new URLSearchParams(location.search).get('try')?.split(',') ?? [];
-if (!trials.includes('snow')) history.replaceState(null, '', location.pathname + '?try=' + [...trials, 'nosnow'].join(','));
+el('original').textContent = modes[0];
+el('optimized').textContent = modes[1];
+if (lab) (el('test') as HTMLAnchorElement).href = './benchmark.html?lab='+lab;
 const garage = serviceIcon('garage');
 let world: World | undefined;
 let close = false, original = false, busy = false;
-let place = places[0];
+if (lab) {
+  select.selectedIndex = 3;
+  close = true;
+}
+let place = places[select.selectedIndex];
 
 let revision = 0;
 async function draw() {
@@ -70,16 +77,17 @@ async function draw() {
   // Give the same progressive builder a frame per job. Draw once after it
   // settles, cancelling a stale view if the owner turns the tablet or changes cities.
   do {
-    w.updateGraphics(x,y,h,camera.position.y,focal,tilt,1,false,original);
+    w.updateGraphics(x,y,h,camera.position.y,focal,tilt,1,false,!lab && original);
     if (!w.detail?.pending) break;
     await new Promise(requestAnimationFrame);
     if (current !== revision) return;
   } while (true);
+  w.detail?.prepare(camera,sun);
   renderer.render(scene,camera);
   const info = renderer.info.render;
   el('triangles').textContent = info.triangles.toLocaleString('en-US');
   el('calls').textContent = String(info.calls);
-  el('caption').textContent = (original ? 'Original' : 'Optimized') + '  ·  ' + (close ? 'Close view' : 'Overview');
+  el('caption').textContent = modes[original ? 0 : 1] + '  ·  ' + (close ? 'Close view' : 'Overview');
   el('zoom').textContent = close ? 'Zoom out' : 'Zoom in';
   el('original').setAttribute('aria-pressed', String(original));
   el('optimized').setAttribute('aria-pressed', String(!original));
@@ -95,14 +103,19 @@ async function load() {
   const notice = el('notice');
   notice.hidden = false;
   notice.textContent = 'Building the city…';
-  el('hint').textContent = place.hint;
-  (el('play') as HTMLAnchorElement).href = './?fps&try=' + (original ? 'classic,' : '') +
-    (trials.includes('snow') ? 'snow' : 'nosnow') + '#' + place.lat + ',' + place.lon;
+  el('hint').textContent = lab === 1 ? 'Check the roofs, windows and shadows while comparing draw calls.' :
+    lab === 2 ? 'Look at the wall trim, tree colours and street surfaces. Zoom out to check the distance view.' : place.hint;
+  const flags = graphicsFlags(modes[original ? 0 : 1], trials.includes('snow'));
+  const query = new URLSearchParams(location.search);
+  const extra = trials.filter(t => !['classic','citytrial','batchtrial','snow','nosnow'].includes(t));
+  query.set('try', [...extra,flags].join(','));
+  history.replaceState(null, '', '?'+query);
+  (el('play') as HTMLAnchorElement).href = './?fps&try='+flags+'#'+place.lat+','+place.lon;
   const controls = document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('button,select');
   controls.forEach(c => c.disabled = true);
   if (world) { scene.remove(world.model.group); world.dispose(); world = undefined; }
   try {
-    world = await World.load(areaCentre(place),2048,original);
+    world = await World.load(areaCentre(place),2048,!lab && original);
     if (place.marker && world.lots.length) {
       // The same real lot and icon in both views. Register before jobs arrive.
       const [x,y] = world.proj.toLocal(place.lon,place.lat);

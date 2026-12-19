@@ -1155,6 +1155,11 @@ export class HomesUi {
     return !!this.bankGuide && this.host.game.guide === this.bankGuide;
   }
 
+  /** This passive reminder can share the street with a message. Chosen directions stay exclusive. */
+  bankReminderOnly(): boolean {
+    return this.remindArrow > 0 && !this.bankWay && this.lesson.stage === 'done' && this.bankArrow();
+  }
+
   private bankTick(): void {
     const { game } = this.host;
     if (!this.world || !this.homes.homes.length) return;

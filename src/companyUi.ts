@@ -5,6 +5,7 @@ import type { DepotUi } from './depotUi';
 import type { CrewUi } from './crewUi';
 import { T, money, metres } from './i18n';
 import { fareAt, type Fare } from './game/taxi';
+import { WorkContacts } from './workContacts';
 import { dayOf } from './game/homes';
 import { homeKey } from './game/events';
 import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Route } from './game/staff';
@@ -60,12 +61,14 @@ const today = () => dayOf(Date.now());
 
 export class CompanyUi {
   book = loadBook();
+  readonly contacts: WorkContacts;
   private view: 'home' | 'depot' | 'staff' = 'home';
   private active = 0;
   private refresh = 0;
 
   constructor(private host: Host) {
     const { game } = host;
+    this.contacts = new WorkContacts(host, ride => this.drive(ride));
     game.events.push((e) => {
       if (e.kind !== 'delivered') return;
       if (e.order === 'freight' && this.book.freight) {
@@ -134,6 +137,7 @@ export class CompanyUi {
     if (event === 'hire') this.book.hires++;
     if (event === 'recall') this.book.recalls++;
     if (event === 'trip') {
+      if (r.fare && amount > 0) this.contacts.paid(r, amount);
       this.book.trips++;
       this.book.last = { base: r.pay, wage: Math.round(r.pay * WAGE), net: amount };
     }

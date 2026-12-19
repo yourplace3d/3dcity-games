@@ -79,6 +79,8 @@ export interface StoryHost {
   openStory: () => void;
   /** something covers the game (a card, the menu, the map, the tour): messages wait */
   blocked: () => boolean;
+  /** Leave a new contact or the first driver's outbound trip room before a repeat scene. */
+  introducing?: () => boolean;
   /** no story now: a city is being guessed, or a friend's run or party from a link is played */
   quiet: () => boolean;
   /** close the menu, and load the home town beside the first home, or the part of town of the home `to` */
@@ -165,6 +167,7 @@ export class StoryUi {
   private carS = 0;
   /** `playedS` when something was last said over the game, for `goOnTick`; and when it may look for room again */
   private saidAtS = 0;
+  private repeatAfter = 0;
   private goOnRetryS = 0;
   /** homes the player had at the last look, to see the first one bought */
   private homesBefore = -1;
@@ -205,6 +208,7 @@ export class StoryUi {
    */
   arrived(): void {
     this.playedS = 0;
+    this.repeatAfter = 0;
     this.visitSaid = false;
     this.goOnSaid = false;
     this.saidAtS = 0;
@@ -476,6 +480,7 @@ export class StoryUi {
     if (this.host.quiet()) return;
     const covered = this.host.blocked();
     if (!covered) this.playedS += dt;
+    if (this.story.open > FIND_CHAPTER && this.host.introducing?.()) this.repeatAfter = this.playedS + SCENE_AFTER_S;
     this.everyT -= dt;
     if (this.everyT <= 0) {
       this.everyT = 0.5;
@@ -645,6 +650,8 @@ export class StoryUi {
   /** Mira asks: a customer's car is gone. In the home town, when nothing else is on, once a day until played. */
   private offerFind(asked = false): boolean {
     const { game } = this.host;
+    // The original chapter and an explicit request still have their normal priority.
+    if (!asked && this.story.open > FIND_CHAPTER && (this.playedS < this.repeatAfter || this.host.introducing?.())) return false;
     const today = this.today();
     // asked for from the Story tab in chapter 9: again, even after "Not now" today
     const due = asked ? this.story.open === FIND_CHAPTER && !!this.story.opened : findDue(this.story, today);
@@ -802,11 +809,7 @@ export class StoryUi {
     this.visitSaid = true;
     if (n === 6) this.enqueue(SCENES.housewarming());
     if (n === 7) this.enqueue(SCENES.building(s));
-    // a tenant asks to drive: their message, from their home
-    if (n === 11) {
-      const who = this.driverFree();
-      if (who) this.note('tenants', who.from, T.staffAsk, true);
-    }
+    // The prospective driver now speaks on the street once a real ride or shift is available.
     if (this.waitsHome(n)) this.awayLine(n);
     else this.goalLine(n);
   }

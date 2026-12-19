@@ -1058,6 +1058,42 @@ body:not(.touch) #hud:has(#minimap[data-corner]:not([data-corner='bl'])) { --str
 #street[data-call="taxi"] .contact {
   background: repeating-conic-gradient(#101e2e 0 25%, #0000 0 50%) center / 12px 12px repeat-x, var(--yellow);
 }
+#street #work-peek {
+  color: #96ffda; border-color: #7ce9bb83; max-width: 150px; overflow-wrap: anywhere;
+}
+[data-call="tenant"], [data-contact="tenant"] {
+  --badge: #a9d8ff;
+  --symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101e2e' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 20V4h10v16H4m3-12h4m-4 4h3'/%3E%3Ccircle cx='17' cy='12' r='3'/%3E%3Cpath d='M12 21v-2a5 4 0 0 1 10 0v2'/%3E%3C/svg%3E");
+}
+[data-call="driver"], [data-contact="driver"] {
+  --badge: #ffe382;
+  --symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101e2e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Cpath d='m12 12 9 9m-6-6 3-3m0 6 2-2'/%3E%3C/svg%3E");
+}
+[data-call="employee"], [data-contact="employee"] {
+  --badge: #85efbc;
+  --symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101e2e' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 21V3h14v18l-3-2-4 2-4-2zM8 8h8m-8 5 3 2 5-4'/%3E%3C/svg%3E");
+}
+[data-call="partner"], [data-contact="partner"] {
+  --badge: #ffc595;
+  --symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101e2e' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 10l2-6h14l2 6zM5 10v10h14V10M9 10l1-6m5 6-1-6M9 20v-6h5v6'/%3E%3C/svg%3E");
+}
+#street:is([data-call="tenant"],[data-call="driver"],[data-call="employee"],[data-call="partner"]) .contact,
+#mission[data-contact] .kicker::before {
+  background: var(--badge) var(--symbol) center / 74% no-repeat;
+}
+#mission[data-contact] .card .kicker {
+  display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0;
+  font-size: 15px; color: var(--badge); overflow-wrap: anywhere;
+}
+#mission[data-contact] .kicker::before {
+  content: ''; flex: 0 0 36px; height: 36px; border-radius: 10px;
+}
+#work-terms {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0;
+  background: #203349; padding: 10px; font-size: 12px; color: #ccdaeb; border-radius: 11px;
+}
+#work-terms strong { display: block; font-size: 17px; color: white; }
+#work-terms span:last-child strong { color: #85efbc; }
 .call-copy { min-width: 0; flex: 1; display: grid; gap: 2px; font: 550 13px/1.3 system-ui,sans-serif; }
 .call-copy > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #call-title { font-size: 15px; font-weight: 750; }

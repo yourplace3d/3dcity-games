@@ -62,6 +62,19 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · Meet the driver as a passenger
+
+The owner asked to “extend this to the tenants, employees and business partners as well on #122”.
+In [the trial](docs/company-trial.md#meet-the-first-driver) a tenant needs a lift. A proven taxi fare,
+a parked vehicle and chapter 11 let them ask for the keys. Their first payment introduces a depot.
+A shop order you complete can then introduce a second driver. Each choice takes a tap.
+
+The [touch check](tools/contacts-test.mjs) first found no tenant call. On Nuremberg tiles in German
+Chromium at 613 × 551 we moved the player between stops and let Anna drive in traffic. A repeat car
+search paused her first trip. With that repeat deferred she paid $114 after about 84 seconds of play.
+An automatic bank hint also held back the message. [Tests](tests/workContacts.test.ts) now distinguish
+it from a route the player chose. Check the timing on iPad. Trial only, with the held flat rules intact.
+
 ## 19 December 2026 · Trial #122 · A passenger after a station job
 
 The owner tried police, fire and fuel jobs in Nuremberg and said “nobody goes into the menu to look

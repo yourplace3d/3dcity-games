@@ -5,6 +5,32 @@
 The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
+## Meet the first driver
+
+[Start chapter 11 on Karlstraße in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).
+This temporary sample gives you five homes, a garage, a car and two vans. It starts with no proven route.
+Reloading starts over. Try the whole sequence without opening the menu.
+
+1. Get in. Tap the tenant's name at lower left, read the destination and accept the ride.
+   Stop at the pickup and destination. The person is drawn from your actual tenants in this town.
+2. After five quiet seconds, look for the same name with a key. Check the car, base, wage and your
+   share. Try **Later**, stop and tap the name again. **Hand over keys** starts the shift.
+3. Keep playing in town. The worker has to finish a real trip before you get a receipt. It waits during
+   your jobs, police trouble and retries. The amount is what reached your wallet, including any cap.
+4. Read the driver's message. **Make this your depot** uses the named home if you have no depot.
+   A local business can then offer one of today's open orders. Read the goods, route and price.
+   Further orders that day stay small until you tap the customer’s name at a stop.
+5. Drive that order yourself. A different free tenant can ask to use a parked van on that line.
+   You can still pick another driver or vehicle, or recall a driver, under **Company → Fleet**.
+
+The small **×** and the 14-second timeout leave the contact available at a stop while it still applies.
+Earlier in the regular story a tenant can ask for a lift after repairs. Hiring waits for chapter 11.
+If you already proved a fare in town, you can get the keys offer directly. A busy home, an unavailable
+vehicle or a competing task can delay an introduction. No shop order means no offer.
+
+Run `node tools/contacts-test.mjs` to exercise the contacts on the stand-in map. The script moves
+vehicles between stops and finishes the first employee fare while the player has another route.
+
 ## Find the next job without the menu
 
 [Start in the van trial](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).

@@ -116,6 +116,12 @@ Only once the opening holds players better (the counts after 23 December say so)
 both stops and can recognise their own car taking someone there. A home, a tenant, a garage and one suitable
 car or van are enough. Depots and stock come later.
 
+**Trial #122, 19 December.** [Meet the first driver](company-trial.md#meet-the-first-driver) through
+a tenant's request for a lift. A completed local fare lets the player consider a specific shift.
+The driver's first paid trip introduces the depot, then a business offers an actual order. A proven
+delivery line can introduce another employee. These contacts share one street slot. The player
+confirms each decision. Keep the garage and Company screens for choosing alternatives and recall.
+
 1. **Choose a route you have driven.** Offer a completed ride inside the home town, for example the station to
    the market. If none qualifies, offer a short local fare to drive now. Free driving stays available.
 2. **Hire a tenant as a taxi driver.** At the garage, choose the tenant, car and route. Show the driver's

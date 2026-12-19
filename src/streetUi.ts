@@ -1,16 +1,23 @@
 import type { Game, GameEvent } from './game/game';
 import { fareAt, passengerCar, type Fare } from './game/taxi';
 import { T, money } from './i18n';
+import type { WorkOffer } from './workContacts';
 
 /** Only the deliberate tap expands a listing. Never carry that consent to a different door. */
 export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
-  drive: (ride?: Fare) => void, agent: () => string) {
+  drive: (ride?: Fare) => void, agent: () => string,
+  suggest: () => WorkOffer | undefined, readWork: (offer: WorkOffer) => void) {
   const panel = byId('forsale');
   const street = byId('street');
   const nearby = byId('nearby');
   const lead = byId('home-lead');
   const taxi = byId('street-taxi');
   const call = byId('street-call');
+  const peek = byId('work-peek');
+  const shown = new Set<string>();
+  let work: WorkOffer | undefined;
+  let checkIn = 0;
+  let showing = 0;
   const retry = byId('fare-retry');
   const guide = byId('job-guide');
   const jobs = byId('openjobs');
@@ -30,8 +37,53 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
 
   function dismiss() {
     pending = null;
+    work = undefined;
+    peek.hidden = true;
     call.hidden = true;
     delete street.dataset.call;
+  }
+
+  function openWork() {
+    const offer = work;
+    dismiss();
+    checkIn = 0;
+    if (offer?.valid()) readWork(offer);
+  }
+  peek.onclick = openWork;
+
+  // An introduction gets the same single slot as the station follow-up. Once
+  // read, dismissed or timed out it becomes a small, stopped-only contact.
+  function introductions(dt: number, free: boolean, stopped: boolean) {
+    if (!free || pending) {
+      if (work) dismiss();
+      checkIn = 0;
+      return;
+    }
+    checkIn -= Math.min(dt, 0.1);
+    if (checkIn <= 0) {
+      checkIn = 1;
+      if (work && !work.valid()) dismiss();
+      if (!work) {
+        work = suggest();
+        if (work) {
+          peek.textContent = work.sender + ' ›';
+          if (!shown.has(work.key)) {
+            shown.add(work.key);
+            showing = 14;
+            byId('call-title').textContent = work.sender;
+            byId('call-line').textContent = work.summary;
+            street.dataset.call = work.kind;
+            call.hidden = false;
+          }
+        }
+      }
+    }
+    if (!work) return;
+    if (!call.hidden && (showing -= Math.min(dt, 0.1)) <= 0) {
+      call.hidden = true;
+      delete street.dataset.call;
+    }
+    peek.hidden = !call.hidden || !stopped;
   }
   function showCall(game: Game, dt: number, canDrive: boolean, invite: boolean) {
     if (!pending) return;
@@ -64,6 +116,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
   }
   byId('call-dismiss').onclick = dismiss;
   byId('call-take').onclick = () => {
+    if (work && !call.hidden) return openWork();
     const g = current, p = pending;
     if (!g || !p || call.hidden || g.held || g.bell || g.offersPaused || !g.run.over ||
         g.run !== p.run || g.world !== p.world || g.car !== p.car) return;
@@ -121,6 +174,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
       // the previous car's controls cannot be tapped while the next frame loads.
       expand(false);
       dismiss();
+      checkIn = 0;
       showJobs(false);
       nearby.hidden = lead.hidden = taxi.hidden = guide.hidden = street.hidden = true;
       lot = undefined;
@@ -131,7 +185,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
       if (!on) showJobs(false);
     },
 
-    paint(game: Game, dt: number, blocked: boolean, invite: boolean, canDrive: boolean) {
+    paint(game: Game, dt: number, blocked: boolean, invite: boolean, canDrive: boolean, local: boolean) {
       current = game;
       const ride = game.retryFare;
       const offer = !blocked && game.canAnswerFare && ride?.fare;
@@ -142,7 +196,8 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
         if (route.textContent !== text) route.textContent = text;
       }
 
-      const available = !blocked && game.landed && !game.held && !game.offersPaused && !game.bell && game.speed() < 1.2;
+      const idle = !blocked && game.landed && !game.held && !game.offersPaused && !game.bell;
+      const available = idle && game.speed() < 1.2;
       const next = available && !game.atArrival && !panel.hidden ? panel.dataset.lot : undefined;
       if (!available || next !== lot || car !== game.car) {
         if (panel.hasAttribute('data-open')) expand(false);
@@ -157,8 +212,10 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
         if (blocked || !game.landed || open || service || !jobs.hidden) dismiss();
         else showCall(game, dt, canDrive, invite);
       }
+      introductions(dt, local && idle && game.run.over && !invite &&
+        !game.special && !open && !service && jobs.hidden, still >= 0.55);
       // Avoid swapping a stationary button for a different action under a finger.
-      const ready = still >= 0.55 && !pending;
+      const ready = still >= 0.55 && !pending && call.hidden;
       const home = ready && invite && !open && !service;
       const fare = canDrive && ready && game.run.over && !open && !service && jobs.hidden;
       const listing = ready && lot !== undefined && jobs.hidden;
@@ -175,7 +232,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
           nearby.setAttribute('aria-label', open ? T.close : panel.querySelector('b')?.textContent + ' · ' + label);
         }
       }
-      const show = !call.hidden || listing || home || help || fare;
+      const show = !call.hidden || !peek.hidden || listing || home || help || fare;
       if (street.hidden === show) street.hidden = !show;
     },
   };

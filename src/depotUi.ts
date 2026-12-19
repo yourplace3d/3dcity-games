@@ -68,6 +68,28 @@ export class DepotUi {
     return this.state;
   }
 
+  /** A driver can introduce a local depot. Never move an existing one from a message. */
+  introduce(home: Home): void {
+    if (!this.state.depot && this.host.ready?.() && this.host.owned?.().includes(home) && this.inTown(home)) {
+      this.name(home);
+    }
+  }
+
+  /** Quote an actual open line, using the same two businesses and goods as the board. */
+  request() {
+    const d = this.state.depot;
+    if (!d || !this.host.ready?.() || !this.inside(d, 0) || this.state.day !== dayOf(Date.now())) return;
+    const order = open(this.state).find(o => this.inside(o.from, 0) && this.inside(o.to, 0));
+    if (!order) return;
+    return {
+      order,
+      goods: this.goods(order),
+      accept: () => {
+        if (this.request()?.order === order) this.drive(order);
+      },
+    };
+  }
+
   /** What the panel shows depends on this: drawn again when it changes. */
   tag(): string {
     const o = this.host.game.order;

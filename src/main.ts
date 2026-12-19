@@ -22,6 +22,7 @@ import { drawHomes, homeTowns, isCoords } from './homesList';
 import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { CompanyUi } from './companyUi';
+import type { WorkOffer } from './workContacts';
 import { seedAfterRun, seedCompany } from './companyTrial';
 import { streetUi } from './streetUi';
 import { passengerCar } from './game/taxi';
@@ -760,7 +761,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         depotId:()=>dep.depot().depot?.home,
         depotLevel:()=>dep.depot().depot?.level??1,
         canShip:(r,amount,units)=>dep.crewShip(r,amount,units),
-        report:(event,route,amount)=>company?.report(event,route,amount),
+        report: (event, route, amount) => {
+          company?.report(event, route, amount);
+          if (event === 'hire' && garage && !storyQuiet()) {
+            const hire = garage.drivers().hires.at(-1);
+            if (hire?.route === route) story?.record(T.shiftLog(hire.name, garage.routeName(route)));
+          }
+        },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
@@ -782,6 +789,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
         blocked: () => offersBlocked() || step >= 0,
+        introducing: () => !$('street-call').hidden ||
+          (!!company && !company.book.milestones.taxiShift && !!garage?.drivers().hires.some(h => h.route.fare)),
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
@@ -1137,6 +1146,8 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   note.hidden = !offer && title !== T.repairMission;
   if (!note.hidden) note.replaceChildren(message('agent', story!.contacts.agent, offer ? T.arrival.offer : T.goal3Repair));
   $('mission-title').textContent = title;
+  $('work-terms').hidden = true;
+  $('mission').removeAttribute('data-contact');
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
   $('btn-mission-no').textContent = no;
@@ -1806,7 +1817,27 @@ function showBoard(run: Score | null): void {
   if (run && !BAKED) countPlay('result', 'shown');
 }
 
-const street = streetUi($, () => homes?.readInvite(), ride => company?.drive(ride), () => story!.contacts.agent);
+function readWork(offer: WorkOffer) {
+  missionCard(offer.title, offer.body, offer.yes, T.later, yes => {
+    if (!yes || !offer.valid()) return;
+    offer.accept();
+  }, offer.from);
+  $('mission').dataset.contact = offer.kind;
+  const terms = $('work-terms');
+  if (offer.terms) {
+    const values = offer.terms;
+    terms.replaceChildren(...[T.revenue, T.wages, T.profit].map((label, i) => {
+      const column = document.createElement('span');
+      const amount = document.createElement('strong');
+      amount.textContent = money(values[i]);
+      column.append(label, amount);
+      return column;
+    }));
+    terms.hidden = false;
+  }
+}
+const street = streetUi($, () => homes?.readInvite(), ride => company?.drive(ride), () => story!.contacts.agent,
+  () => company?.contacts.next(), readWork);
 const openJobs = street.suggestJobs;
 
 function closeBoard(): void {
@@ -2402,8 +2433,9 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  const localJobs = !BAKED && !!company && !storyQuiet();
   street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
-    !BAKED && !!company && !storyQuiet() && passengerCar(game.car));
+    localJobs && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
     game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);

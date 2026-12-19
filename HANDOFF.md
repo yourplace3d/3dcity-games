@@ -21,9 +21,11 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
   (`src/geo/roofShapesFile.ts`); monuments (Arc de Triomphe, Brandenburg Gate and three more) shaped in stone
   without house windows. The owner, comparing in the preview: no difference seen at the Tiergarten or in Tokyo (it
   is meant to be cheaper, not different), "the monuments definitely look better".
-- **#118, the first five minutes (Codex), still a draft, and now in conflict with `main`** (GitHub: `dirty`). It
-  needs the owner's playtest on the iPad (`?first5&try=nochristmas`, `?first5&try=christmas` on its preview), then
-  to be brought up to `main`. Its preview link: yourplace3d.github.io/3dcity-games/preview/pr-118/.
+- **#118, the first five minutes (Codex), still a draft, brought up to `main`** (`b72af90`, 19 December: #117 and
+  #119 merged into it, conflicts in `game.ts`, `first-minute-test.mjs`, `DEVLOG.md` and `README.md` resolved; it
+  merges cleanly again). **Playtested by the owner the same day: "Is good but the cops are too aggressive and the
+  discord hint is too prominent and maybe too early as well"** (below, under "The owner's playtest of #118").
+  Its preview: yourplace3d.github.io/3dcity-games/preview/pr-118/ (`?first5&try=nochristmas`, `?first5&try=christmas`).
 - **#117 (3DA Radio), and Codex's new opening of chapters 1 to 3, live since 16 December** (deploys 141 to 143,
   by Codex). The radio makes its own regional music in the browser, opt-in by FM in a car; no outside service.
 - **Codex's own notes:** `DEVLOG.md` (a short entry per decision, trial or release), `docs/game-brief.md` (one page:
@@ -52,7 +54,8 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 
 **Open, for the owner**
 
-1. **Playtest #118 on the iPad**, then bring it up to `main` (it conflicts now) and merge.
+1. **#118: tame the police and quieten the Discord hint** (the owner's playtest, below), then merge it; it is up
+   to `main` and was found good otherwise.
 2. **Frame rates on a real iPad were never measured,** neither for #119 nor before. Codex's benchmark
    (`benchmark.html`, Berlin or Tokyo, both graphics modes) is built into preview builds only; #119's preview is gone
    with the merge, so the link in `DEVLOG.md` gives 404 until a pull request's preview carries it again.
@@ -60,6 +63,24 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
    from `main`. It pushed to that branch while the merge was being made.
 4. **Read the story's counts from 20 December** (the side quest of 13 December, below): the opening changed on 16
    December, so compare the days before and after it apart, beside the new `journey` counts.
+
+**The owner's playtest of #118 (19 December 2026, after it was brought up to `main`)**
+
+"Tested. Is good but the cops are too aggressive and the discord hint is too prominent and maybe too early as
+well". Nothing of it is built yet. Where to look:
+
+- **The police.** #118 moved the chase into `src/game/pursuit.ts` (heat up to `MAX_HEAT` 4, cooling one star in
+  `COOL_SECONDS` 13 s out of sight, `STOP_SECONDS` 1.3 to be stopped) and gave it a dashboard of its own (pursuit,
+  escape, stop). The numbers are the ones `main` had; what the trial changed is how the chase is shown and run in
+  `game.ts`. The browser check agrees with the owner: once, the game's own driver was caught by the police during
+  the Christmas run of `tools/first-minute-test.mjs` (the intermittent failure in the commit `b72af90`). Ask the
+  owner what felt too much (caught too soon, chased for a wrong-way stretch, too many cars) before turning numbers.
+- **The Discord hint.** `src/discord.ts` and `src/storyUi.ts`: a card that comes `DISCORD_AFTER_S` (12) seconds into
+  a visit once `CARD_AFTER` (2) chapters are done, for `DISCORD_CARD_S` (20) seconds, besides a line on the start
+  screen (`#discord-start`) and in the menu (`#discord-menu`). With Codex's new opening the first two chapters are
+  done after the first two deliveries, so the card now comes within the first minutes of a newcomer's play. Later
+  (more chapters done, or a second visit) and smaller (a line, not a card) is what "too prominent and maybe too
+  early" points to; clicks on it are counted (`count_play` kind `discord`) to judge the change by.
 
 **Side quests, still to be remembered:** a funicular's car waiting on its track; trains turning back at tunnel
 mouths (both in the handoff of 13 December). From the ChatGPT chat the owner shared on 14 December: a taxi job (a

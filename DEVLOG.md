@@ -4,6 +4,12 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Playtest · Trial 118 on the iPad
+
+The owner played trial 118, brought up to `main`: "Is good but the cops are too aggressive and the discord hint is
+too prominent and maybe too early as well". **Next:** a gentler chase, and the Discord card later and smaller,
+before #118 is merged. Where to look: [the handoff](HANDOFF.md).
+
 ## 19 December 2026 · Released · Adaptive city graphics (#119)
 
 Trees, roofs near the car and monuments, live at about 10:00 UTC (deploy run 144). Houses whose height is a floor

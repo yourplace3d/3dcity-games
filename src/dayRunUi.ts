@@ -17,6 +17,13 @@
  * (`dayRunNote`): the brief was to send the first run of a day unasked, and this asks first, so that nothing but
  * a city's name leaves the browser without a button.
  *
+ * A name, if the player wants one on the board (the owner, 19 December 2026: "Names can be entered self"): a field
+ * over each of those buttons, optional, which begins with the name they gave their own runs, so that nobody is
+ * asked twice, and can be changed or emptied. What it holds at the press goes with that run and nothing else
+ * does; with a name in it the line under the button says that everyone who opens the city's run that day sees
+ * it (`dayRunNoteName`). A name is written into the page as text, never as markup, and only after it has been
+ * through `cleanDayName` here, whatever the server sent.
+ *
  * Which run can become a day's course: a plain run of three of the game's own (`plainRun`: not a Christmas run,
  * which is the tree, the presents and the sled to one home), in a place loaded as the city itself (`ownStart`),
  * and not one that held the player's first deliveries, whose first leg is a short one (`firstDelivery.ts`): the
@@ -24,7 +31,7 @@
  */
 
 import type { Challenge } from './challenge';
-import { ahead, cityStart, dayCity, DAY_LEGS, dayStanding, keepCity, lastCity, ownStart, packCourse, plainRun, possible, runMs, sendDayRun, unpackCourse, type DayTime, type Sent, type Standing } from './dayRun';
+import { ahead, cityStart, cleanDayName, dayCity, DAY_LEGS, DAY_NAME_MAX, dayName, dayStanding, keepCity, keepDayName, lastCity, ownStart, packCourse, plainRun, possible, runMs, sendDayRun, unpackCourse, type DayTime, type Sent, type Standing } from './dayRun';
 import type { Course } from './game/game';
 import type { LngLat } from './geo/projection';
 import { T } from './i18n';
@@ -42,6 +49,10 @@ export interface DayRunHost {
   play: (city: string, course: Course) => Promise<object | null>;
   money: (n: number) => string;
   time: (seconds: number) => string;
+  /** the name the player gave their own runs (`lastName` in `scores.ts`), '' if none: what the name field begins with */
+  name: () => string;
+  /** a new name sent with a run of the day is kept for their own runs too (`keepName`) */
+  keepName: (name: string) => void;
   toast: (text: string) => void;
   /** what is on the screen changed: null for nothing to show */
   paint: (view: DayView | null) => void;
@@ -55,11 +66,14 @@ export interface DayView {
   title: string;
   /** a line under it, where there is something to add */
   line: string;
-  /** the day's best runs, best first; `you`: the player's own */
-  best: Array<{ text: string; you: boolean }>;
+  /** the day's best runs, best first; `name`: the one its player gave, '' for none; `you`: the player's own */
+  best: Array<{ name: string; text: string; you: boolean }>;
   button: { text: string; act: 'play' | 'set' | 'make' } | null;
-  /** what a finished run of the day sends */
+  /** what the name field over the button begins with; null where there is no button, and so no field */
+  name: string | null;
+  /** what a finished run of the day sends: with no name in the field, and with one */
   note: string;
+  noteNamed: string;
 }
 
 /** A run of three that has just ended. */
@@ -86,8 +100,8 @@ export class DayRunUi {
   private own = false;
   /** a place has been loaded on this page */
   private placedHere = false;
-  /** the run of the day in play: `packed` null for a plain run that is to set it */
-  private playing: { run: object; city: string; day: string; packed: number[] | null } | null = null;
+  /** the run of the day in play: `packed` null for a plain run that is to set it; `name`: what the field held at the press */
+  private playing: { run: object; city: string; day: string; packed: number[] | null; name: string } | null = null;
   /** the course a press on the button is starting, until its place is loaded (`starting`) */
   private startingCourse: Course | null = null;
   private state: State = { kind: 'none' };
@@ -144,8 +158,8 @@ export class DayRunUi {
     const run: DayTime = { score: e.score, seconds: e.seconds };
     // the day's run, played from the button: sent, and its place said
     if (mine?.packed) {
-      const { packed, day } = mine;
-      void this.send(mine.city, day, packed, e.score, e.seconds).then((s) => {
+      const { packed, day, name } = mine;
+      void this.send(mine.city, day, packed, e.score, e.seconds, name).then((s) => {
         if (ask !== this.asked) return;
         if (s) this.set({ kind: 'sent', s, run });
         // not sent (it cannot have been) or no answer: how the day stands, if the server says
@@ -159,7 +173,7 @@ export class DayRunUi {
       if (s.packed || !packed) return this.set({ kind: 'stands', s, make: null });
       // a plain run played to set the day's: the button was pressed for it, so it is sent now
       if (mine) {
-        void this.send(city, s.day, packed, e.score, e.seconds).then((sent) => {
+        void this.send(city, s.day, packed, e.score, e.seconds, mine.name).then((sent) => {
           if (ask !== this.asked) return;
           this.set(sent ? { kind: 'sent', s: sent, run } : { kind: 'stands', s, make: null });
         });
@@ -191,11 +205,18 @@ export class DayRunUi {
     this.stands(city, null);
   }
 
-  /** The button under the lines. */
-  async press(): Promise<void> {
+  /**
+   * The button under the lines. `typed`: what the name field over it holds now. That name, cleaned, goes with the
+   * run this press sends or starts, and no other does; it is kept for the next time, also when the field was
+   * emptied, and for the player's own runs where it is a name they did not have there already.
+   */
+  async press(typed?: string): Promise<void> {
     const st = this.state;
     const view = this.view();
     if (!view?.button || st.kind === 'none') return;
+    const name = cleanDayName(typed ?? view.name ?? '');
+    keepDayName(name);
+    if (name && name !== cleanDayName(this.host.name())) this.host.keepName(name);
     const { s } = st;
     const act = view.button.act;
     if (act === 'make' && st.kind === 'stands' && st.make) {
@@ -203,7 +224,7 @@ export class DayRunUi {
       const packed = packCourse(e.course);
       if (!packed) return;
       const ask = this.asked;
-      const sent = await this.send(s.city, s.day, packed, e.score, e.seconds);
+      const sent = await this.send(s.city, s.day, packed, e.score, e.seconds, name);
       if (ask !== this.asked) return;
       // no answer: the lines go, rather than a button that does nothing
       this.set(sent ? { kind: 'sent', s: sent, run: { score: e.score, seconds: e.seconds } } : { kind: 'none' });
@@ -221,7 +242,7 @@ export class DayRunUi {
       this.startingCourse = null;
     }
     if (!run) return;
-    this.playing = { run, city: s.city, day: s.day, packed: s.packed };
+    this.playing = { run, city: s.city, day: s.day, packed: s.packed, name };
     this.host.toast(s.packed ? T.dayRunToast(T.cityNames[s.city] ?? s.city) : T.dayRunSetToast(T.cityNames[s.city] ?? s.city));
   }
 
@@ -236,33 +257,33 @@ export class DayRunUi {
     const same = (a: DayTime, b: DayTime): boolean => !ahead(a, b) && !ahead(b, a);
     // the player's own among the best: the first that is level with theirs, at their place
     const at = s.mine && s.rank !== null && s.rank <= s.best.length && same(s.best[s.rank - 1], s.mine) ? s.rank - 1 : -1;
-    const best = s.best.map((t, i) => ({ text: say(t), you: i === at }));
-    const note = T.dayRunNote;
+    const best = s.best.map((t, i) => ({ name: t.name, text: say(t), you: i === at }));
+    /** the lines with a button, and so with the name field over it, or with neither */
+    const lines = (title: string, line: string, button: DayView['button']): DayView => ({ title, line, best, button, name: button ? dayName(host.name()) : null, note: T.dayRunNote, noteNamed: T.dayRunNoteName });
     const play = { text: s.mine ? T.dayRunAgain : T.dayRunPlay, act: 'play' as const };
+    const setIt = { text: T.dayRunSetBtn, act: 'set' as const };
     const stands = s.packed && s.best.length ? T.dayRunStands(city, s.runs, host.money(s.best[0].score), host.time(s.best[0].seconds)) : '';
     if (st.kind === 'sent') {
       const { taken, set, why } = st.s;
       if (taken && s.mine && s.rank !== null) {
         // a run that did not better their own of today: that one stays
         const stays = ahead(s.mine, st.run) ? T.dayRunBestStays(host.money(s.mine.score), host.time(s.mine.seconds)) : '';
-        return { title: set ? T.dayRunSet(city) : T.dayRank(s.rank, s.runs, city), line: stays, best, button: play, note };
+        return lines(set ? T.dayRunSet(city) : T.dayRank(s.rank, s.runs, city), stays, play);
       }
       const title = why === 'day' ? T.dayRunNewDay : why === 'full' ? T.dayRunFull(city) : T.dayRunFirst(city);
-      return s.packed
-        ? { title, line: stands, best, button: why === 'full' ? null : play, note }
-        : { title, line: T.dayRunSetText, best, button: { text: T.dayRunSetBtn, act: 'set' }, note };
+      return s.packed ? lines(title, stands, why === 'full' ? null : play) : lines(title, T.dayRunSetText, setIt);
     }
-    if (!s.packed) {
-      return st.make
-        ? { title: T.dayRunNone(city), line: T.dayRunMakeText, best, button: { text: T.dayRunMake, act: 'make' }, note }
-        : { title: T.dayRunNone(city), line: T.dayRunSetText, best, button: { text: T.dayRunSetBtn, act: 'set' }, note };
-    }
-    return { title: s.mine && s.rank !== null ? T.dayRunMine(city, s.rank, s.runs) : stands, line: '', best, button: play, note };
+    if (!s.packed) return st.make ? lines(T.dayRunNone(city), T.dayRunMakeText, { text: T.dayRunMake, act: 'make' }) : lines(T.dayRunNone(city), T.dayRunSetText, setIt);
+    return lines(s.mine && s.rank !== null ? T.dayRunMine(city, s.rank, s.runs) : stands, '', play);
   }
 }
 
-/** The lines in the page: a title, a line, the day's best, the button and the note under it. */
-export function paintDayRun(el: HTMLElement, view: DayView | null, press: () => void): void {
+/**
+ * The lines in the page: a title, a line, the day's best, and with a button the name field over it and the note
+ * under it. Everything is written as text (`textContent`, a field's `value`): a name is never read as markup.
+ * `press`: the button was pressed, with what the name field held.
+ */
+export function paintDayRun(el: HTMLElement, view: DayView | null, press: (name: string) => void): void {
   el.hidden = !view;
   el.replaceChildren();
   if (!view) return;
@@ -279,24 +300,45 @@ export function paintDayRun(el: HTMLElement, view: DayView | null, press: () => 
     const ol = add('ol', '');
     for (const b of view.best) {
       const li = document.createElement('li');
-      li.textContent = b.text;
+      // the name in a box of its own direction: one written from right to left does not turn the numbers after it
+      const who = document.createElement('bdi');
+      who.textContent = b.name || T.noName;
+      who.className = b.name ? 'who' : 'who anon';
+      const what = document.createElement('b');
+      what.textContent = b.text;
+      li.append(who, what);
       if (b.you) {
         li.className = 'mine';
         const you = document.createElement('small');
         you.textContent = T.dayRunYou;
-        li.append(' ', you);
+        li.append(you);
       }
       ol.append(li);
     }
   }
   if (view.button) {
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.maxLength = DAY_NAME_MAX;
+    name.placeholder = T.yourNameOpt;
+    name.autocomplete = 'off';
+    name.enterKeyHint = 'done';
+    name.setAttribute('aria-label', T.yourNameOpt);
+    name.value = view.name ?? '';
+    el.append(name);
     const b = add('button', view.button.text);
     b.type = 'button';
     b.dataset.act = view.button.act;
     b.addEventListener('click', () => {
       b.disabled = true;
-      press();
+      press(name.value);
     });
-    add('p', view.note, 'small');
+    // what is sent, by whether a name will go with it
+    const note = add('p', '', 'small');
+    const say = (): void => {
+      note.textContent = cleanDayName(name.value) ? view.noteNamed : view.note;
+    };
+    name.addEventListener('input', say);
+    say();
   }
 }

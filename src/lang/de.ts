@@ -221,6 +221,7 @@ export const de: Texts = {
   dayRunMakeText: 'Deine Runde von eben kann es sein: dieselben drei Lieferungen für alle, die heute hier spielen.',
   dayRunYou: 'du',
   dayRunNote: 'Eine beendete Tagesrunde wird gesendet: ihre Orte, Punktzahl und Zeit sowie eine Zufallszahl, die in diesem Browser bleibt. Kein Name, nichts über dich oder dein Gerät.',
+  dayRunNoteName: 'Eine beendete Tagesrunde wird gesendet: ihre Orte, Punktzahl und Zeit, eine Zufallszahl, die in diesem Browser bleibt, und der Name oben. Den Namen sehen alle, die heute die Tagesrunde dieser Stadt öffnen. Sonst nichts über dich oder dein Gerät.',
   dayRunToast: (city) => `Tagesrunde in ${city}: dieselben drei Lieferungen für alle`,
   dayRunSetToast: (city) => `Drei Lieferungen: Danach sind sie die Tagesrunde in ${city}`,
 

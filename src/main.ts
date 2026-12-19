@@ -200,8 +200,10 @@ const dayRun: DayRunUi | null = dayRunOn() && !BAKED
       play: playDayRun,
       money: (n) => fmtMoney(n),
       time: (s) => fmtTime(s),
+      name: lastName,
+      keepName,
       toast: (text) => toast(text, 'info'),
-      paint: (view) => paintDayRun($('day-run'), view, () => void dayRun?.press()),
+      paint: (view) => paintDayRun($('day-run'), view, (name) => void dayRun?.press(name)),
     })
   : null;
 /**

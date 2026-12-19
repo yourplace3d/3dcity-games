@@ -24,9 +24,10 @@ const STAMP = '3da-save-at';
 const DIRTY = '3da-save-dirty';
 /**
  * Never sent: the save code itself, when it was last sent, a tester's private key, and what the trial of a day's
- * run keeps (`dayRun.ts`): this browser's random number for the day's boards and the city last asked for.
+ * run keeps (`dayRun.ts`): this browser's random number for the day's boards, the city last asked for, and the
+ * name last left in the field over its send button.
  */
-const PRIVATE = new Set([CODE, STAMP, DIRTY, '3da-full-key', '3da-day-id', '3da-day-city']);
+const PRIVATE = new Set([CODE, STAMP, DIRTY, '3da-full-key', '3da-day-id', '3da-day-city', '3da-day-name']);
 /** the most a saved game may hold (characters); the server takes up to 150,000 */
 const LIMIT = 120000;
 

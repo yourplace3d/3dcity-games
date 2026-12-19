@@ -238,6 +238,7 @@ export const pt: Texts = {
   dayRunMakeText: 'A corrida que você acabou de fazer pode ser ela: as mesmas três entregas para todo mundo aqui hoje.',
   dayRunYou: 'você',
   dayRunNote: 'Uma corrida do dia terminada é enviada: os lugares, a pontuação e o tempo, e um número aleatório guardado neste navegador. Nenhum nome, nada sobre você ou seu aparelho.',
+  dayRunNoteName: 'Uma corrida do dia terminada é enviada: os lugares, a pontuação e o tempo, um número aleatório guardado neste navegador e o nome acima. Todo mundo que abrir hoje a corrida do dia desta cidade vê o nome. Nada mais sobre você ou seu aparelho.',
   dayRunToast: (city) => `Corrida do dia em ${city}: as mesmas três entregas para todo mundo`,
   dayRunSetToast: (city) => `Três entregas: ao terminar, elas viram a corrida do dia em ${city}`,
 

@@ -3,8 +3,9 @@
  *
  * A trial. The devlog's proposal of 19 December 2026, "A best time per city": a player alone has nobody to beat,
  * as the scoreboard is this browser's own and a run is compared only with a friend who was sent its link. The
- * owner, 19 December 2026: "Start building the last three suggestions you had form the Reddit post". Its three
- * open points have answers for the trial only, not decided: no names (a rank and the day's best runs), the best
+ * owner, 19 December 2026: "Start building the last three suggestions you had form the Reddit post". Of its three
+ * open points the owner decided one the same day, "Names can be entered self so yes all else best practice": a
+ * name, optional, typed by the player themselves (`cleanDayName`). The other two are built as they were: the best
  * of the day (the day in UTC, as the server's counts), the well-known cities only. `docs/best-time-trial.md`.
  *
  * Off unless the address says `?try=besttime` in a preview of a pull request or on a developer's machine
@@ -17,12 +18,14 @@
  *
  * What is sent, and when. Asking how a city's day stands sends the city's name (one of the game's own list)
  * and, once this browser has sent a run, its random number. A finished run is sent only after a button with the
- * line under it that says so: its places, its score and time, and that random number (`3da-day-id`, made in
+ * line under it that says so: its places, its score and time, that random number (`3da-day-id`, made in
  * this browser the first time a run is sent; the server keeps a fingerprint of it, to know a second run by the
- * same browser). No name, nothing typed, nothing about the device. Never from "Where I am" or a Where am I?
- * round, where not even the city is asked for; and only a run begun from the city's own start (its button, or
- * its name typed) can become a day's course, so that the streets round a visitor's own address are never handed
- * to everyone.
+ * same browser), and the name in the field over the button, if the player left one there: the server hands it,
+ * with the run, to everyone who opens the city's run that day while that run is among the day's best five, and
+ * the line says that everyone can see it. Nothing else typed, nothing about the device. Never from "Where I
+ * am" or a Where am I? round, where not even the city is asked for; and only a run begun from the city's own
+ * start (its button, or its name typed) can become a day's course, so that the streets round a visitor's own
+ * address are never handed to everyone.
  *
  * What a time is worth. It comes from the player's browser. The server refuses what cannot be (`possible`, the
  * same bounds here and there) and counts one run a browser a day, its best. That stops a typed-in number, not
@@ -65,10 +68,44 @@ export const DAY_FAR_M = 6000;
 export const DAY_CITY_M = 16000;
 /** the day's best runs shown */
 export const DAY_BEST = 5;
+/** a name on the day's board is this long at the most (characters): as a name on the player's own board */
+export const DAY_NAME_MAX = 16;
+/** and no more than this much of what was typed is looked at for one (characters) */
+export const DAY_NAME_READ = 64;
+/**
+ * What a name on the day's board is made of, beside the space and `. _ -`: the letters and digits of English, and
+ * beyond them every character from À on that is a letter of some script, as near as a short list can say it:
+ * everything up to the end of the half-width letters (U+FFDC) and the Chinese characters after them, less the
+ * blocks of punctuation, symbols and emoji, the characters nobody sees (joiners, marks that turn the direction of
+ * writing, fillers) and private ones, and less the signs inside the Latin, Greek, Cyrillic, Armenian, Hebrew,
+ * Arabic and Syriac blocks. So no `<`, `&`, quote or slash, no emoji, nothing invisible. Measured against
+ * Unicode 17 (19 December 2026): none of what is kept is a control, a format or a space character; 531 are signs
+ * of other scripts that are no letters (a Devanagari full stop, the Thai baht sign), which mean nothing to a
+ * browser, and 5,146 are numbers that are no character yet. The server keeps the same list (`day_name` in `docs/supabase/day_runs.sql`; `tests/dayRun.test.ts`
+ * fails when the two differ), written out there as here so that neither depends on what a browser or a database
+ * holds to be a letter.
+ */
+export const DAY_NAME_KEEPS: ReadonlyArray<readonly [number, number]> = [
+  [0x30, 0x39], [0x41, 0x5a], [0x61, 0x7a], [0xc0, 0xd6], [0xd8, 0xf6], [0xf8, 0x2c1], [0x2c6, 0x2d1],
+  [0x2e0, 0x2e4], [0x2ec, 0x2ec], [0x2ee, 0x2ee], [0x300, 0x34e], [0x350, 0x374], [0x376, 0x37d], [0x37f, 0x383],
+  [0x386, 0x386], [0x388, 0x3f5], [0x3f7, 0x481], [0x483, 0x559], [0x560, 0x588], [0x590, 0x5bd], [0x5bf, 0x5bf],
+  [0x5c1, 0x5c2], [0x5c4, 0x5c5], [0x5c7, 0x5f2], [0x620, 0x669], [0x66e, 0x6d3], [0x6d5, 0x6dc], [0x6df, 0x6e8],
+  [0x6ea, 0x6fc], [0x6ff, 0x6ff], [0x710, 0x7f5], [0x7fb, 0x7fd], [0x800, 0x82f], [0x83f, 0x85d], [0x85f, 0x887],
+  [0x889, 0x88f], [0x892, 0x8e1], [0x8e3, 0x115e], [0x1161, 0x167f], [0x1681, 0x17b3], [0x17b6, 0x180a], [0x1810, 0x1fff],
+  [0x2c00, 0x2dff], [0x3005, 0x3007], [0x3021, 0x302f], [0x3031, 0x3035], [0x3038, 0x303c], [0x3040, 0x3163], [0x3165, 0x318f],
+  [0x31a0, 0x31bf], [0x31f0, 0x31ff], [0x3400, 0x4dbf], [0x4e00, 0xa48f], [0xa4d0, 0xd7ff], [0xf900, 0xfd3d], [0xfd50, 0xfdce],
+  [0xfdf0, 0xfdfb], [0xfe70, 0xfefe], [0xff10, 0xff19], [0xff21, 0xff3a], [0xff41, 0xff5a], [0xff66, 0xff9f], [0xffa1, 0xffdc],
+  [0x20000, 0x323af],
+];
+/** what counts as a space in a name: the space, tab and line ends, and the spaces of other widths and scripts */
+export const DAY_NAME_SPACES: readonly number[] = [0x9, 0xa, 0xb, 0xc, 0xd, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000];
+/** `. _ -`: kept in a name, and no name on their own */
+const NAME_MARKS: readonly number[] = [0x2d, 0x2e, 0x5f];
 
 const E5 = 1e5;
 const ID = '3da-day-id';
 const CITY = '3da-day-city';
+const NAME = '3da-day-name';
 
 /**
  * Whether the trial is on: `try=besttime` in the address, and only in a preview of a pull request or on a
@@ -199,10 +236,47 @@ export function mostARunPays(metres: number = DAY_LEG_M): number {
   return sum;
 }
 
-/** A run on the day's board: what it earned and how long it took. Nobody's name. */
+/**
+ * A name as the day's board takes it, from whatever was typed: spaces of every kind are one space, and none at
+ * either end; only what a name is made of stays (`DAY_NAME_KEEPS`, and `. _ -`); 16 characters at the most; and
+ * '' where no letter or digit is left. The server does the same to whatever it is sent (`day_name` in the SQL,
+ * step for step), and what the server hands out goes through here again before it is shown.
+ */
+export function cleanDayName(raw: string): string {
+  let out = '';
+  let n = 0;
+  let read = 0;
+  /** a space is owed before the next character kept */
+  let gap = false;
+  let named = false;
+  for (const ch of raw) {
+    if (read++ >= DAY_NAME_READ) break;
+    const c = ch.codePointAt(0) as number;
+    if (DAY_NAME_SPACES.includes(c)) {
+      gap = n > 0;
+      continue;
+    }
+    const mark = NAME_MARKS.includes(c);
+    if (!mark && !DAY_NAME_KEEPS.some(([a, b]) => c >= a && c <= b)) continue;
+    const more = gap ? 2 : 1;
+    if (n + more > DAY_NAME_MAX) break;
+    out += (gap ? ' ' : '') + ch;
+    n += more;
+    gap = false;
+    named ||= !mark;
+  }
+  return named ? out : '';
+}
+
+/** A run: what it earned and how long it took. */
 export interface DayTime {
   score: number;
   seconds: number;
+}
+
+/** A run on the day's board: with the name its player gave it, '' where they gave none. */
+export interface DayRow extends DayTime {
+  name: string;
 }
 
 /** The milliseconds a run is sent and compared with, as two runs are compared (`beats`). */
@@ -223,9 +297,9 @@ export interface Standing {
   /** how many browsers have a run on the board */
   runs: number;
   /** the best of them, best first */
-  best: DayTime[];
+  best: DayRow[];
   /** this browser's best today and where it stands, if it has sent one */
-  mine: DayTime | null;
+  mine: DayRow | null;
   rank: number | null;
 }
 
@@ -238,7 +312,11 @@ export interface Sent extends Standing {
 }
 
 const whole = (v: unknown, most: number): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= most;
-const time = (v: unknown): DayTime | null => (Array.isArray(v) && v.length === 2 && whole(v[0], DAY_MAX_SCORE) && whole(v[1], DAY_MAX_MS) ? { score: v[0], seconds: v[1] / 1000 } : null);
+/** a run as the server writes it: [score, milliseconds, name or null]. The name is cleaned here again, whatever came */
+const row = (v: unknown): DayRow | null =>
+  Array.isArray(v) && v.length === 3 && whole(v[0], DAY_MAX_SCORE) && whole(v[1], DAY_MAX_MS) && (v[2] === null || typeof v[2] === 'string')
+    ? { score: v[0], seconds: v[1] / 1000, name: cleanDayName(v[2] ?? '') }
+    : null;
 
 /** The server's answer read strictly: null for anything that is not one, so that nothing half understood is shown. */
 export function readStanding(city: string, json: unknown): Standing | null {
@@ -247,9 +325,9 @@ export function readStanding(city: string, json: unknown): Standing | null {
   if (typeof j.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(j.day)) return null;
   if (j.course !== null && !isPacked(j.course)) return null;
   if (!whole(j.runs, 1e6) || !Array.isArray(j.best)) return null;
-  const best = j.best.slice(0, DAY_BEST).map(time);
+  const best = j.best.slice(0, DAY_BEST).map(row);
   if (best.some((b) => !b)) return null;
-  const mine = j.mine == null ? null : time(j.mine);
+  const mine = j.mine == null ? null : row(j.mine);
   if (j.mine != null && !mine) return null;
   const rank = j.rank == null ? null : j.rank;
   if (rank !== null && (!whole(rank, 1e6) || rank < 1)) return null;
@@ -257,7 +335,7 @@ export function readStanding(city: string, json: unknown): Standing | null {
   if (j.course ? j.runs < 1 || best.length < 1 : j.runs > 0 || best.length > 0) return null;
   if (best.length > j.runs) return null;
   if ((mine === null) !== (rank === null)) return null;
-  return { city, day: j.day, packed: j.course as Packed | null, runs: j.runs, best: best as DayTime[], mine, rank: rank as number | null };
+  return { city, day: j.day, packed: j.course as Packed | null, runs: j.runs, best: best as DayRow[], mine, rank: rank as number | null };
 }
 
 /** The same for the answer to a run sent. */
@@ -297,6 +375,25 @@ export function playerId(make: boolean): string | null {
   }
 }
 
+/**
+ * The name the field over a send button begins with: what the player last left there, '' if they emptied it;
+ * before they have pressed one, the name they gave their own runs (`fallback`: `lastName` in `scores.ts`), so
+ * that nobody is asked twice.
+ */
+export function dayName(fallback: string): string {
+  const had = kept(NAME);
+  return cleanDayName(had ?? fallback);
+}
+
+/** Keep what the field held at a press: also '', for someone who took their name out. */
+export function keepDayName(name: string): void {
+  try {
+    localStorage.setItem(NAME, cleanDayName(name));
+  } catch {
+    /* nothing kept in this browser */
+  }
+}
+
 /** The city whose run of the day was last in play here, for the scoreboard opened from the start screen. */
 export function lastCity(): string | null {
   const c = kept(CITY);
@@ -328,17 +425,19 @@ export async function dayStanding(city: string): Promise<Standing | null> {
 }
 
 /**
- * A finished run sent for a city's day: the course it went, its score and its time. Null where it cannot have
- * been (`possible`, `courseOk`: not sent at all), where the server refuses it or does not answer, or the trial is off.
+ * A finished run sent for a city's day: the course it went, its score and its time, and the name its player left
+ * in the field (`name`, cleaned; none is sent where it is ''). Null where it cannot have been (`possible`,
+ * `courseOk`: not sent at all), where the server refuses it or does not answer, or the trial is off.
  */
-export async function sendDayRun(city: string, day: string, course: Packed, score: number, seconds: number): Promise<Sent | null> {
+export async function sendDayRun(city: string, day: string, course: Packed, score: number, seconds: number, name = ''): Promise<Sent | null> {
   const centre = cityCentre(city);
   const ms = runMs(seconds);
   if (!ON || !centre || !isPacked(course) || !courseOk(course, centre) || !possible(course, score, ms)) return null;
   const player = playerId(true);
   if (!player) return null;
   try {
-    return readSent(city, await call<unknown>('day_run_send', { city, day, player, score, ms, course }, false, WAIT));
+    const named = cleanDayName(name);
+    return readSent(city, await call<unknown>('day_run_send', { city, day, player, score, ms, course, ...(named ? { name: named } : {}) }, false, WAIT));
   } catch {
     return null;
   }

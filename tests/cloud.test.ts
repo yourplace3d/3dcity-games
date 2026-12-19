@@ -130,18 +130,20 @@ describe('online saving', () => {
     expect(data).toEqual(original);
   });
 
-  it('does not carry what the trial of a day’s run keeps: this browser’s random number and the city last asked for', async () => {
+  it('does not carry what the trial of a day’s run keeps: this browser’s random number, the city last asked for and the name left for its board', async () => {
     const fetch = vi.fn().mockResolvedValue(response('2026-11-17T10:00:00.000Z'));
     vi.stubGlobal('fetch', fetch);
     const cloud = await import('../src/cloud');
     data.set('3da-day-id', 'c'.repeat(40));
     data.set('3da-day-city', 'Berlin');
+    data.set('3da-day-name', 'Ada of the board');
     data.set('drive-it-3d', JSON.stringify({ cash: 20 }));
     expect(await cloud.push()).toBe(true);
     const sent = JSON.parse(fetch.mock.calls[0][1].body).data as Record<string, string>;
     expect(sent['drive-it-3d']).toBe(JSON.stringify({ cash: 20 }));
     expect(Object.keys(sent).filter((k) => k.startsWith('3da-day'))).toEqual([]);
     expect(JSON.stringify(sent)).not.toContain('c'.repeat(40));
+    expect(JSON.stringify(sent)).not.toContain('Ada of the board');
   });
 
   it('imports a linked save and preserves private keys and unrelated storage', async () => {

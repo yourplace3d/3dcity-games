@@ -197,6 +197,7 @@ export const en = {
   dayRunMakeText: 'The run you just finished can be it: the same three deliveries for everyone here today.',
   dayRunYou: 'you',
   dayRunNote: 'A finished run of the day is sent: its places, score and time, and a random number kept in this browser. No name, nothing about you or your device.',
+  dayRunNoteName: 'A finished run of the day is sent: its places, score and time, a random number kept in this browser, and the name above. Everyone who opens this city’s run today can see the name. Nothing else about you or your device.',
   dayRunToast: (city: string) => `Today’s run in ${city}: the same three deliveries for everyone`,
   dayRunSetToast: (city: string) => `Three deliveries: finished, they are today’s run in ${city}`,
 

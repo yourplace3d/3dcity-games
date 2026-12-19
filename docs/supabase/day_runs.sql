@@ -1,15 +1,30 @@
 -- Today's run: one run of three a day in each well-known city, the same for everyone, with the day's best
 -- runs (src/dayRun.ts, src/dayRunUi.ts, docs/best-time-trial.md). Written 19 December 2026 for a TRIAL.
 --
--- NOT APPLIED to the Supabase project. The game calls its two functions only with `?try=besttime` in a
--- preview of a pull request or on a developer's machine; until this is applied they answer "no such
--- function" there and the game shows nothing. Applying it adds three tables and seven functions and changes
--- nothing that is there. It needs public.code_hash() from saves_and_rooms.sql.
+-- NOT APPLIED to the Supabase project as this was written: it has never run there, and it is written to be
+-- applied in one go to a project that has none of it. The game calls its two functions only with
+-- `?try=besttime` in a preview of a pull request or on a developer's machine; until this is applied they
+-- answer "no such function" there and the game shows nothing. Applying it adds three tables (day_cities,
+-- day_runs, day_times) and eight functions (day_hop, day_course, day_metres, day_course_ok, day_name,
+-- day_standing, and the two a browser may call: day_run, day_run_send) and changes nothing that is there. It
+-- needs public.code_hash() from saves_and_rooms.sql.
 --
 -- What it keeps. For a city and a day (UTC): the course of the first finished run sent, and for each browser
--- that sent a run on it one row: the fingerprint of the browser's random number, its best score and its time.
--- No name, nothing a person typed, no address, nothing about the device. Rows older than a week are deleted
--- when a new day's course is set. Browsers reach none of the tables, only day_run() and day_run_send().
+-- that sent a run on it one row: the fingerprint of the browser's random number, its best score, its time, and
+-- the name its player typed for the board, if they typed one. Nothing else a person typed, no address,
+-- nothing about the device. Rows older than a week are deleted when a new day's course is set. Browsers reach
+-- none of the tables, only day_run() and day_run_send().
+--
+-- Names (the owner, 19 December 2026: "Names can be entered self"). A name is optional and typed by the player;
+-- day_run() hands it to everyone who asks for that city's day, with each of the best five. day_name() cleans
+-- whatever is sent: spaces of every kind become one space, none at either end; only letters and digits of the
+-- scripts it lists and `. _ -` stay; 16 characters at the most; nothing left, or no letter or digit left, is no
+-- name. A browser's later run replaces its name, also with none, so a player can change it or take it off.
+-- NOTHING HERE KNOWS A RUDE WORD: there is no filter. To blank a name by hand, on every day and in every city:
+--   update public.day_times set name = null where name = 'the name';
+-- (the run stays, and nothing remembers that its name was blanked: that browser's next run can bring it again)
+-- and to read the names of today:
+--   select city, name, score, ms from public.day_times where day = (now() at time zone 'utc')::date and name is not null order by city, score desc;
 --
 -- What a time here is worth. It comes from the player's browser. day_run_send() refuses what cannot be: a
 -- course that is not a run of three in that city, a score above what a run of three can pay, a time shorter
@@ -76,11 +91,13 @@ create table public.day_runs (
 alter table public.day_runs enable row level security;
 revoke all on public.day_runs from anon, authenticated;
 
--- A browser's best run on a day's course: the fingerprint of its random number, never the number.
+-- A browser's best run on a day's course: the fingerprint of its random number, never the number, and the name
+-- its player gave it for the board, as day_name() left it; null for none.
 create table public.day_times (
   city text not null,
   day date not null,
   player_hash text not null check (player_hash ~ '^[0-9a-f]{64}$'),
+  name text check (name is null or char_length(name) between 1 and 16),
   score integer not null check (score between 0 and 6000),
   ms integer not null check (ms between 1 and 86400000),
   created_at timestamptz not null default now(),
@@ -136,10 +153,58 @@ language sql immutable set search_path = '' as $$
                     where public.day_hop(a[i] / 1e5, a[i + 1] / 1e5, a[i + 2] / 1e5, a[i + 3] / 1e5) > 2400);
 $$;
 
+-- A name for the day's board, from whatever was sent; null for none (`cleanDayName` in src/dayRun.ts, step for
+-- step). Of the first 64 characters: a space of any kind (the list below, and U+2000 to U+200A) is one space
+-- between what is kept, never at either end; kept are `. _ -` and the characters of `keep`; the name ends where
+-- the next character would make it longer than 16; and it is a name only with a letter or digit in it.
+-- `keep` is written out as numbers (Unicode code points) so that it does not depend on what this database
+-- holds to be a letter: the letters and digits of English, and from U+00C0 to U+FFDC and in the Chinese
+-- characters after them everything but the blocks of punctuation, symbols and emoji, the characters nobody
+-- sees, private ones, and the signs inside the Latin, Greek, Cyrillic, Armenian, Hebrew, Arabic and Syriac
+-- blocks. The same list is `DAY_NAME_KEEPS` in src/dayRun.ts; tests/dayRun.test.ts fails when they differ, and
+-- tools/day-run-sql-test.mjs asks both about every character there is. The numbers are code points where the
+-- database is kept in UTF-8, as a Supabase project is.
+create function public.day_name(raw text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare
+  keep constant int4multirange := '{
+    [48,57], [65,90], [97,122], [192,214], [216,246], [248,705], [710,721], [736,740], [748,748],
+    [750,750], [768,846], [848,884], [886,893], [895,899], [902,902], [904,1013], [1015,1153], [1155,1369],
+    [1376,1416], [1424,1469], [1471,1471], [1473,1474], [1476,1477], [1479,1522], [1568,1641], [1646,1747], [1749,1756],
+    [1759,1768], [1770,1788], [1791,1791], [1808,2037], [2043,2045], [2048,2095], [2111,2141], [2143,2183], [2185,2191],
+    [2194,2273], [2275,4446], [4449,5759], [5761,6067], [6070,6154], [6160,8191], [11264,11775], [12293,12295], [12321,12335],
+    [12337,12341], [12344,12348], [12352,12643], [12645,12687], [12704,12735], [12784,12799], [13312,19903], [19968,42127], [42192,55295],
+    [63744,64829], [64848,64974], [65008,65019], [65136,65278], [65296,65305], [65313,65338], [65345,65370], [65382,65439], [65441,65500],
+    [131072,205743]
+  }';
+  s text := left(raw, 64);
+  ch text;
+  c integer;
+  n integer := 0;
+  gap boolean := false;
+  named boolean := false;
+  res text := '';
+begin
+  for i in 1..coalesce(char_length(s), 0) loop
+    ch := substr(s, i, 1);
+    c := ascii(ch);
+    if c in (9, 10, 11, 12, 13, 32, 133, 160, 5760, 8232, 8233, 8239, 8287, 12288) or c between 8192 and 8202 then
+      gap := n > 0;
+    elsif c in (45, 46, 95) or c <@ keep then
+      exit when n + 1 + gap::integer > 16;
+      res := res || case when gap then ' ' else '' end || ch;
+      n := n + 1 + gap::integer;
+      gap := false;
+      named := named or c not in (45, 46, 95);
+    end if;
+  end loop;
+  return case when named then res end;
+end $$;
+
 -- How a city's day stands: its course (null while it has none), how many browsers have a run on it, the best
--- five as [score, ms], best first, and for the browser asking its own best and its place. Best first is a
--- higher score, then a shorter time: as the game compares two runs (`beats` in src/challenge.ts). No
--- fingerprints in the answer.
+-- five as [score, ms, name], best first, the name null where its player gave none, and for the browser asking
+-- its own best and its place. Best first is a higher score, then a shorter time: as the game compares two runs
+-- (`beats` in src/challenge.ts). No fingerprints in the answer.
 create function public.day_standing(p_city text, p_day date, p_hash text) returns jsonb
 language sql security definer stable set search_path = '' as $$
   select jsonb_build_object(
@@ -147,10 +212,10 @@ language sql security definer stable set search_path = '' as $$
     'course', (select r.course from public.day_runs r where r.city = p_city and r.day = p_day),
     'runs', (select count(*) from public.day_times t where t.city = p_city and t.day = p_day),
     'best', coalesce((
-      select jsonb_agg(jsonb_build_array(b.score, b.ms) order by b.score desc, b.ms asc, b.updated_at asc)
-      from (select t.score, t.ms, t.updated_at from public.day_times t where t.city = p_city and t.day = p_day
+      select jsonb_agg(jsonb_build_array(b.score, b.ms, b.name) order by b.score desc, b.ms asc, b.updated_at asc)
+      from (select t.score, t.ms, t.name, t.updated_at from public.day_times t where t.city = p_city and t.day = p_day
             order by t.score desc, t.ms asc, t.updated_at asc limit 5) b), '[]'::jsonb),
-    'mine', (select jsonb_build_array(m.score, m.ms) from public.day_times m
+    'mine', (select jsonb_build_array(m.score, m.ms, m.name) from public.day_times m
              where m.city = p_city and m.day = p_day and m.player_hash = p_hash),
     'rank', (select 1 + (select count(*) from public.day_times t where t.city = p_city and t.day = p_day
                          and (t.score > m.score or (t.score = m.score and t.ms < m.ms)))
@@ -169,16 +234,19 @@ begin
 end $$;
 
 -- A finished run for a city's day. The first one sent on a day is that day's course there; after it only runs
--- on that course count, one a browser, its best. Answers how the day stands now, with `taken` (it counts),
--- `set` (it set the day's course) and, where it does not count, `why`: 'day' the day has turned since the
--- run began, 'course' the day's course is another one (somebody set it first), 'full' 2,000 browsers have a
--- run there today. What cannot be is refused with an error.
-create function public.day_run_send(city text, day date, player text, score integer, ms integer, course jsonb)
+-- on that course count, one a browser, its best. `name`: what its player typed for the board, left out or
+-- null for none; cleaned here whatever was sent (day_name), and a browser's row takes the name of its latest
+-- run that counts, also where that run is not its best, so that a name can be changed or taken off. Answers
+-- how the day stands now, with `taken` (it counts), `set` (it set the day's course) and, where it does not
+-- count, `why`: 'day' the day has turned since the run began, 'course' the day's course is another one
+-- (somebody set it first), 'full' 2,000 browsers have a run there today. What cannot be is refused with an error.
+create function public.day_run_send(city text, day date, player text, score integer, ms integer, course jsonb, name text default null)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
   h text := public.code_hash(day_run_send.player);
+  nm text := public.day_name(day_run_send.name);
   today date := (now() at time zone 'utc')::date;
   c public.day_cities%rowtype;
   a integer[] := public.day_course(day_run_send.course);
@@ -217,18 +285,21 @@ begin
      and (select count(*) from public.day_times t where t.city = c.name and t.day = today) >= 2000 then
     return public.day_standing(c.name, today, h) || refused || jsonb_build_object('why', 'full');
   end if;
-  -- one row a browser: a second run changes it only when it is ahead of the first
-  insert into public.day_times (city, day, player_hash, score, ms)
-  values (c.name, today, h, day_run_send.score, day_run_send.ms)
+  -- one row a browser: a second run changes its score and time only when it is ahead of the first
+  insert into public.day_times (city, day, player_hash, name, score, ms)
+  values (c.name, today, h, nm, day_run_send.score, day_run_send.ms)
   on conflict (city, day, player_hash) do update set score = excluded.score, ms = excluded.ms, updated_at = now()
     where excluded.score > public.day_times.score
        or (excluded.score = public.day_times.score and excluded.ms < public.day_times.ms);
+  -- and its name is the one that came with its latest run, ahead or not: so a name is changed, or taken off
+  update public.day_times t set name = nm
+  where t.city = c.name and t.day = today and t.player_hash = h and t.name is distinct from nm;
   return public.day_standing(c.name, today, h) || jsonb_build_object('taken', true, 'set', fresh);
 end $$;
 
 revoke all on function public.day_hop(double precision, double precision, double precision, double precision),
   public.day_course(jsonb), public.day_metres(integer[]), public.day_course_ok(integer[], double precision, double precision),
-  public.day_standing(text, date, text), public.day_run(text, text),
-  public.day_run_send(text, date, text, integer, integer, jsonb) from public, anon, authenticated;
+  public.day_name(text), public.day_standing(text, date, text), public.day_run(text, text),
+  public.day_run_send(text, date, text, integer, integer, jsonb, text) from public, anon, authenticated;
 -- the two a browser may call; nothing in the game signs anyone in, so not the signed-in role
-grant execute on function public.day_run(text, text), public.day_run_send(text, date, text, integer, integer, jsonb) to anon;
+grant execute on function public.day_run(text, text), public.day_run_send(text, date, text, integer, integer, jsonb, text) to anon;

@@ -373,10 +373,15 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 #day-run .day-title { font-size: 16px; }
 #day-run p { margin: 0; }
 #day-run ol { list-style: none; counter-reset: day; margin: 2px 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
-#day-run li { counter-increment: day; padding: 3px 8px; border-radius: 8px; }
-#day-run li::before { content: counter(day); display: inline-block; width: 1.6em; color: var(--dim); font-weight: 700; }
+#day-run li { counter-increment: day; display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 8px; }
+#day-run li::before { content: counter(day); flex: none; width: 1.2em; color: var(--dim); font-weight: 700; }
+/* the name its player gave the run, or "No name": cut short where the line is too narrow for it */
+#day-run li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#day-run li .who.anon { color: var(--dim); font-weight: 500; }
+#day-run li b { flex: none; font-weight: 600; }
 #day-run li.mine { background: rgba(255, 212, 0, 0.12); outline: 1px solid rgba(255, 212, 0, 0.5); }
-#day-run li small { color: var(--yellow); }
+#day-run li small { flex: none; color: var(--yellow); }
+#day-run input { justify-self: start; width: min(100%, 16em); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #181b20; color: var(--ink); font: inherit; font-size: 16px; }
 #day-run button { justify-self: start; }
 #result-home p { margin: 0; }
 #result-home b { font-size: 16px; }

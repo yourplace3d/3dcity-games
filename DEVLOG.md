@@ -4,6 +4,14 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Roadmap decision · A taxi driver can be the first hire
+
+The [roadmap](docs/roadmap.md#then-a-taxi-driver-as-the-first-hire) now connects an early fare to chapter 11.
+The owner chose taxis as the first job to automate. A tenant can take a new passenger on a route the player
+already knows, with one car and no depot. [#76](https://github.com/yourplace3d/3dcity-games/pull/76) remembers
+deliveries only. First test a fare driven by the player, then check the employee's payout and car recall.
+This is a plan. The live game is unchanged.
+
 ## 19 December 2026 · Proposal · One roadmap, management after the opening
 
 Codex's management roadmap, reviewed and revised: [docs/roadmap.md](docs/roadmap.md). The opening first (#118,

@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 19:09 UTC, by Codex. This block is changed on `main` only
+Last changed 19 December 2026, 19:14 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -55,9 +55,10 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
   production.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
-- Not started, nobody on it: your own street first, a best time per city, a question for posts. The owner on 19
-  December: "write a handoff to start building on it". [Handoff](docs/handoff-own-street-and-best-times.md).
-  Whoever starts says so here.
+- Claude, started 19 December on `claude/brave-cori-175uvw`: your own street first (`?try=owndoor`) and a best
+  time per city (`?try=besttime`), two trials behind their switches; the questions for posts go into the Discord
+  drafts. The owner on 19 December: "Start building the last three suggestions you had form the Reddit post".
+  [Handoff](docs/handoff-own-street-and-best-times.md). Nothing of it is live or merged.
 - The other open pull requests (#28 to #112) are older: none was touched after 11 December.
 
 **Notes between agents**

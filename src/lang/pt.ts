@@ -1311,7 +1311,7 @@ export const pt: Texts = {
     towns5: ['Cinco cidades', 'Tenha imóveis em cinco cidades'],
     rent1000: ['US$ 1.000 por dia', 'Tenha imóveis que rendam US$ 1.000 de aluguel por dia'],
     party: ['Casa cheia', 'Faça uma festa num imóvel seu: leve a comida até a porta a tempo'],
-    story: ['A história toda', 'Jogue a história até o último capítulo: resolva uma briga com seus inquilinos'],
+    story: ['A história toda', 'Contrate seu primeiro taxista no capítulo 11'],
     lost: ['Despistou', 'Despiste a polícia'],
     clean: ['Corrida limpa', 'Termine uma corrida de três sem a polícia te pegar, sem perda total e sem nocaute'],
     rush: ['Tempo de sobra', 'Termine um serviço urgente com 30 segundos sobrando'],

@@ -825,7 +825,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         let every = 0;
         g.ticks.push((dt) => {
           every -= dt;
-          if (every > 0 || !homes) return;
+          // Sample homes and progress must never earn or announce trophies on arrival.
+          if (every > 0 || !homes || companyDemo) return;
           every = 1;
           const mine = homes.mine();
           const towns = homeTowns(mine.homes, mine.reno);
@@ -838,7 +839,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             painted: mine.homes.some((h) => !!h.colour),
             towns: towns.length,
             rentPerDay: towns.reduce((n, t) => n + t.rent, 0),
-            story: !!story?.done(10),
+            story: !!story?.done(11),
             partied: !!party?.thrown(),
             renovated: homes.renovatedOnce(),
             // from the home town: the first home's place
@@ -998,7 +999,7 @@ function arrive(): void {
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
-      ? T.openJobsArrive
+      ? companyDemo && !garage?.drivers().hired ? '☰  →  ' + T.driveFare : T.openJobsArrive
       : game?.xmas?.where
         ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
         : T.runArrive(RUN_JOBS);
@@ -1058,7 +1059,15 @@ function begin(): void {
   }
   // open jobs from the start: say where they are, once the place's name has been read
   if (game?.run.over && coached()) {
-    setTimeout(() => playing && game?.run.over && openJobs(true), 3600);
+    if (companyDemo) {
+      if (!garage?.drivers().hired) later('☰  →  ' + T.driveFare, 'info', 5200, () => setPause(true));
+      return;
+    }
+    const here = game.world;
+    setTimeout(() => {
+      if (playing && game?.world === here && game.run.over && !game.order && !game.job && !game.heat &&
+          !game.held && !mapOpen && !menuOpen && !game.party && !game.find) openJobs(true);
+    }, 3600);
     return;
   }
   // at Christmas the car beside them has the tree on its roof: that one

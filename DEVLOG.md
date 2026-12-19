@@ -12,7 +12,7 @@ elapsed time with a one-second limit per frame. A test checks that traffic, job 
 still advance at the original rate. The revised Nuremberg run completed the fully rendered descent on
 software graphics. Measure the result on a physical iPad before release. During a loaded test run an
 invite form timer fired after its test DOM was removed. Its test now finishes pending focus callbacks
-before teardown.
+before teardown. The company shortcut now leads straight to its taxi action, keeping the open-jobs card and trophies for sample homes off the driving screen.
 
 ## 19 December 2026 · Combined gameplay trial · codex/roadmap-trial
 

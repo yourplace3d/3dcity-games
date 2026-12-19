@@ -1285,7 +1285,7 @@ export const en = {
     towns5: ['Five towns', 'Own homes in five towns'],
     rent1000: ['$1,000 a day', 'Own homes that pay $1,000 rent a day'],
     party: ['Full house', 'Throw a party at a home of yours: bring the food to the door in time'],
-    story: ['The whole story', 'Play the story to its last chapter: settle a dispute with your tenants'],
+    story: ['The whole story', 'Hire your first taxi driver in chapter 11'],
     lost: ['Shaken off', 'Lose the police'],
     clean: ['A clean run', 'Finish a run of three without being caught, wrecked or knocked out'],
     rush: ['Time to spare', 'Finish a rush job with 30 seconds left'],

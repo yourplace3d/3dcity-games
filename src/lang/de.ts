@@ -1256,7 +1256,7 @@ export const de: Texts = {
     towns5: ['Fünf Städte', 'Besitze Immobilien in fünf Städten'],
     rent1000: ['1.000 $ am Tag', 'Besitze Immobilien, die 1.000 $ Miete am Tag bringen'],
     party: ['Volles Haus', 'Gib eine Party in einer deiner Immobilien: Bring das Essen rechtzeitig an die Tür'],
-    story: ['Die ganze Geschichte', 'Spiel die Geschichte bis zum letzten Kapitel: Kläre einen Streit mit deinen Mietern'],
+    story: ['Die ganze Geschichte', 'Stell in Kapitel 11 deinen ersten Taxifahrer ein'],
     lost: ['Abgehängt', 'Häng die Polizei ab'],
     clean: ['Eine saubere Runde', 'Schaff eine Dreierrunde, ohne erwischt zu werden, Totalschaden oder K.o.'],
     rush: ['Zeit übrig', 'Schaff einen Eilauftrag mit 30 Sekunden Rest'],

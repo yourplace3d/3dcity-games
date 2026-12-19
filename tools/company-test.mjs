@@ -51,6 +51,7 @@ try {
   await page.evaluate(() => {
     game.world.needsRecentre = () => null;
   });
+  assert.ok(await page.locator('#openjobs').isHidden());
   await menu();
   await shot('offers');
   assert.equal(await page.locator('.fare-start').isEnabled(), true);

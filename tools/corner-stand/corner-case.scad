@@ -12,6 +12,7 @@
 //   "assembly"  both cases clipped, with two phone dummies in them (for looking)
 //   "lying"     the lying case, as printed
 //   "standing"  the standing case, as printed
+//   "plate"     both cases side by side on one plate, as printed: one print job
 //   "seamtest"  the 30 mm test slice of the seam (a lying piece and a standing piece, as printed)
 //   "section"   the assembly cut across the seam (for the picture)
 //   "printed_pair"  both cases as printed, side by side (for the picture only)
@@ -440,6 +441,10 @@ else if (part == "standing") standing_printed();
 else if (part == "seamtest") {
     translate([0, 0, 0]) translate([0, 4.5, 0]) lying_case();
     translate([0, 40, 0]) translate([0, 6, -W_PL0]) standing_local();
+}
+else if (part == "plate") {             // both cases on ONE plate, as printed: one print job (175 mm deep, fits 180 x 180)
+    lying_printed();
+    translate([0, UN_OUT + SILL_END + 5, 0]) standing_printed();
 }
 else if (part == "printed_pair") {      // for the picture only: both cases as printed, side by side
     color("#9db8b0") translate([-80, 0, 0]) lying_printed();

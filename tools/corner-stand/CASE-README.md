@@ -12,6 +12,7 @@ Every "ok" below is a check **in the model**. None of it says that a phone fits 
 | `corner-case.scad` | The model. Every measure is a named parameter at the top, with a comment. |
 | `corner-case-lying.stl` | The lying case (L), as printed: flat on its floor. 153.9 × 89.0 × 13.4 mm. |
 | `corner-case-standing.stl` | The standing case (S), as printed: flat on its back plate. 154.3 × 81.2 × 10.9 mm. |
+| `corner-case-plate.stl` | Both cases on one plate, as printed: one print job. 154.3 × 175.1 mm (tight on a 180 mm bed: no skirt or brim). Made with `part="plate"`. |
 | `corner-case-seam-test.stl` | The 30 mm test slice of the seam: **two small parts on one bed**, a lying piece and a standing piece. Print this first. |
 | `corner-case-views.png` | The picture above. |
 | `corner-case-check.py` | Runs all the checks below again, from the meshes. |

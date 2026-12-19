@@ -12,6 +12,12 @@ corner-case-seam-test.stl   Test slice of the seam, 30 mm long. TWO small parts
 corner-case-lying.stl       Lying case "L" (iPhone 16 Pro). 153.9 x 89.0 x 13.4 mm.
 corner-case-standing.stl    Standing case "S" (iPhone 18 Pro). 154.3 x 81.2 x 10.9 mm.
 
+corner-case-plate.stl       BOTH cases on one plate: ONE print job.
+                            154.3 x 175.1 mm. It fits a 180 x 180 mm bed with
+                            2.5 mm to spare front and back: turn off skirt and
+                            brim if they do not fit. If you skip the test slice,
+                            the click is untested: it may be too hard or loose.
+
 Both cases fit a 180 x 180 mm bed. Print each one exactly as the STL file
 lies. Do not rotate it.
   - L lies on its floor.

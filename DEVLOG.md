@@ -4,11 +4,18 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 19 December 2026 · Draft PR 119 · Compare the same drive on an iPad
+## 19 December 2026 · Preview only · Keep the iPad test available
+
+GitHub removed the preview when [PR 119](https://github.com/yourplace3d/3dcity-games/pull/119)
+merged. [The benchmark preview](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html)
+uses the game from that merge, `8ddef09`. Keep the preview draft open while collecting device results.
+Closing or merging it removes the test page. This follow-up only updates documentation links.
+
+## 19 December 2026 · PR 119 · Compare the same drive on an iPad
 
 **Player question.** Does extra city detail cost loading time, frame rate or memory on this device?
 
-**Trial.** The [preview benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html)
+**Trial.** The [preview benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html)
 replays a 360 m street route in Berlin or Tokyo with both graphics modes. It reports map preparation
 separately, times first view and driving, and shows adaptive resolution alongside FPS. Safari keeps total
 tab memory private, so the report gives geometry buffer sizes and texture counts. Results can be copied,
@@ -26,7 +33,7 @@ simulate native sharing. [Method and limits](docs/graphics.md#benchmark-on-an-ip
 
 **Decision.** Keep three things separate. The original map still determines driving, collision shapes, passages, doors and ownership. Visible geometry can change with distance, and signs clear that geometry. Measured frame times determine how much optional scenery to draw. [Tailfin](https://github.com/felixpy/tailfin) suggested a way to think about streaming detail. 3DA keeps its existing Three.js WebGL requirements.
 
-**Trial.** The [roof builder](src/game/roofJob.ts) runs one local group at a time in a worker, with the same calculation available on the game thread. Added regional rooftop details, water shading and canopy colour variation. The [eight-place comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html) includes a sample garage sign in Zehlendorf, rooftop vents in Tokyo, the Great Pyramid, the Washington Monument and the Buenos Aires Obelisk.
+**Trial.** The [roof builder](src/game/roofJob.ts) runs one local group at a time in a worker, with the same calculation available on the game thread. Added regional rooftop details, water shading and canopy colour variation. The [eight-place comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html) includes a sample garage sign in Zehlendorf, rooftop vents in Tokyo, the Great Pyramid, the Washington Monument and the Buenos Aires Obelisk.
 
 **Evidence.** On 1,296 Zehlendorf lots the [marker check](tools/roof-marker-check.mjs) found 645 buried centres before the fix and zero afterwards. With rooftop objects enabled, all 893 centres and 6,064 rim samples over detailed geometry cleared it in both modes. All 42 matched monument parts were free of housing patterns. The 95th percentile for adding a group on the game thread fell from 3.5 to 1.0 ms in Zehlendorf and 10.4 to 1.3 ms in Tokyo. One of 840 worker-mode graphics updates exceeded 16.7 ms. Warm median load changes ranged from −70 to +24 ms. [Methods, limits and measurements](docs/graphics.md)
 
@@ -34,7 +41,7 @@ simulate native sharing. [Method and limits](docs/graphics.md#benchmark-on-an-ip
 
 **Browser review.** Linux WebKit painted the place selector almost white behind the light lettering. The closed selector now draws its own background and arrow and keeps the browser’s native picker. The WebKit and Chromium checks include touch controls, eight fixed locations and both shadow resolutions. On 12 square loads in Berlin and Tokyo, all 12 workers shut down and tracked roof buffers returned to zero.
 
-**Next.** Check [the playable preview](https://yourplace3d.github.io/3dcity-games/preview/pr-119/?fps) on physical iPad Safari and Android. Watch the sign while zooming, then compare steering, frame times and memory over several square changes. Keep [PR 119](https://github.com/yourplace3d/3dcity-games/pull/119) in draft pending device feedback.
+**Next.** Check [the playable preview](https://yourplace3d.github.io/3dcity-games/preview/pr-120/?fps) on physical iPad Safari and Android. Watch the sign while zooming, then compare steering, frame times and memory over several square changes.
 
 ## 16 December 2026 · Local trial · Recognising a city on the first drive
 

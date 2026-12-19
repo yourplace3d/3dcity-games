@@ -8,7 +8,7 @@ shapes, doors used for deliveries, home ownership and vehicle physics remain aut
 
 ## Benchmark on an iPad
 
-1. Open the [drive benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html)
+1. Open the [drive benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html)
    in Safari. Choose Berlin or Tokyo. Tap **Run both drives** and keep the tab visible in one orientation.
    Allow about a minute plus loading. Avoid screen recording while measuring.
 2. Read **Drive FPS** together with **Mean resolution**. Lower resolution can raise FPS. **More measurements**
@@ -39,14 +39,14 @@ The detailed view includes a second sample before descent and the final texture 
 includes texture bytes, GPU copies, unused capacity outside these arrays, workers or the rest of the tab.
 These are snapshots. They cannot establish peak RAM or rule out a leak.
 
-To reproduce, build with `VITE_PREVIEW=pr-119 npm run build -- --outDir dist/pr119`. With Playwright
+To reproduce, build with `VITE_PREVIEW=pr-120 npm run build -- --outDir dist/pr119`. With Playwright
 installed, run `node tools/drive-benchmark-test.mjs` for Berlin or set `WEBKIT=1` for Tokyo.
 `CHROME_PATH` can select an installed Chromium. The script checks real downloads, simulates native
 sharing and clipboard access, then checks the manual fallback, interruption and recovery.
 
 ## Try it on a tablet
 
-Open [the comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html). Change **Original** to **Optimized** without moving the camera.
+Open [the comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html). Change **Original** to **Optimized** without moving the camera.
 **Zoom in** brings back full-size trees. The monument and house examples use a tilted close view
 so their profiles can be compared. Normal driving still looks down. **Drive here** starts the selected
 version at that place with the game's FPS display. Online map access is needed. The comparison page

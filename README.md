@@ -796,7 +796,7 @@ an archway or a town gate is driven through as before. Bigger streets are left a
 and traffic drives them. A place that lies behind such a roof is still led to under it, there being no other
 way; and a job's distance, pay and clock are those of the way shown, the real metres, so a longer way round has
 its time (`cover`, `ROOF_COUNTS` and `ROOF_FREE_STREET_M` in `src/game/roads.ts`, told of the roofs in
-`World.load`). Built 19 December 2026, not live yet.
+`World.load`). Live since 19 December 2026.
 There are no traffic lights or level-crossing barriers, and bus and tram lines are not the real routes: vehicles follow
 the streets and tracks and mostly carry straight on. On double track a tram keeps to the track of its side of the road (the right-hand
 one, the left-hand one where traffic keeps left): the map says of neither track which way it is run, so that is told from the other track

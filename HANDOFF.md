@@ -4,6 +4,68 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: connecting and getting online (Supabase, waiting list)" (18 December 2026)
+
+Written on the owner's "Handoff" by session_01SDAhzGaCW8qR45aAFdkhtu. Since its handoff of 7 December (further
+down) it answered questions from the play counts, read the first week of #100's counts, looked at what Codex built
+on 16 December, and checked the counts for a suspected bug. **Nothing in the game or the database was changed by
+it.** As before, no play counts are in this note: they went to the owner in the chat.
+
+- **The way to the first flat, read for 8 to 14 December** (the reminder of 8 December fired on 15 December, the
+  owner was told in the chat, a push sent). Most new players stop **before** the first-home card: before their
+  first delivery above all, then between the deliveries and the end of the run (the card waits for the run's end).
+  From the card on, few are lost. For almost all of that week a newcomer's first run was the Christmas run (live
+  8 December, 18:41 UTC), and the short first delivery went live only on 13 December, 17:41 UTC.
+- **The three changes of the entry "The way to the first flat" are on hold, on the owner's word of 17 December**
+  ("Hold until 23 Dec"):
+  1. *The run's last drop-off at the cheap flats*: **dropped** for now. The drive it saves lost nobody, it would
+     clash with the Christmas run's sled leg until 26 December, and it rearranges the run that Codex's first-drive
+     trial (#118) is about.
+  2. *One green ring at the station nearest the flat*: still the candidate, the only step after the card that lost
+     players (bought, not repaired). Codex's cues after buying (below) aim at the same players; a week of them first.
+  3. *A small rent before the repair*: unchanged; it changes the owner's rule, so it needs their yes.
+  - **Reminder set:** 23 December 2026, 14:00 UTC, into this session (`send_later`, trigger
+    `trig_016wXfvh9wtzREzScpDMZt3w`): read 16 to 22 December of `journey` beside `new`, chapters 1 to 3 and the
+    `firsthome` steps, compare with 8 to 14 December, check whether #118 went live, and ask the owner: change 2,
+    change 3 or neither.
+  - **Saving (step 4 of that entry):** saves made in the same days were not fewer than first homes bought, so no
+    change to saving is proposed. Counts cannot be tied to players. Safari's week-long clearing of a save's code
+    still stands (#103's reminder card is the proposal).
+- **What Codex built (16 December, live: deploy runs 141 to 143):** the first three chapters told by a recipient,
+  a courier and an agent named from the starting region (`docs/arrival.md`, `src/arrival.ts`); the first flat dark
+  on the map until repaired, a look at the building on buying and on the repair (`Game.revealHome`); one retry of a
+  first parcel lost to its clock; a new launcher and first-drive guidance (`35cb018`); 3DA Radio (#117). Not live:
+  #118 (the first five minutes, a preview for playtests) and the branch `docs/3da-devlog` (a devlog and a game
+  brief whose target is a first delivery within a five-minute visit).
+- **The counting function changed under this session's files.** Codex's `docs/supabase/play_counts_outcomes.sql`
+  (kinds `journey` and `duration`, `result` `finished`, more `tour` words) is on the server: migration
+  `play_counts_outcomes`, version `20261216141829`. md5 of the live `count_play` body on 17 December:
+  `6493d73f167672b36a719810984df64a`. **A later change to `count_play` starts from the live text**
+  (`pg_get_functiondef`) and checks that md5, not `play_counts_firsthome.sql`'s or `play_counts_firstminute.sql`'s.
+  `journey` is counted once a page for a local newcomer tour (`newJourney`, `src/linkCount.ts`); its query is in
+  `docs/arrival.md`.
+- **"We may have a bug" (18 December): none found in the counts.** A day with few finished runs and no homes bought
+  came when one returning player who had made most of the purchases stopped playing; such days happened before.
+  How it was told apart, so it need not be worked out again:
+  - `home_claims` has `bought_at` and `claimed_at`: a claim whose `bought_at` is weeks before `claimed_at` is an old
+    home synced to the server for the first time, not a purchase, and has no `home` count. Purchases and claims
+    agreed on every day from 12 to 17 December.
+  - A visit (`new`/`back`) is counted only once the page is touched; tour `1` once a city's first frame is drawn.
+    Their ratio is the first thing to look at when loading is suspected. 15 December was low on it (the build of
+    14 December evening was live and was played that day); it was normal again by 17 December. Not found why.
+  - `journey` and the older counts agree (first deliveries as chapter 1, tour `4` and `journey` `first`).
+  The owner was asked what made them think of a bug; not answered yet.
+- **Other questions answered in the chat (numbers there only):** how many played the story and how many finished
+  it (chapters 9 and 10 have been stored only since 8 December, 13:40 UTC; before that the server dropped them, and
+  before 3 December chapter 8 was the end); the weekly numbers of 14 December.
+- **Scheduled on this account, firing into this session:** the weekly numbers on Mondays (`trig_01P5vHB2DyS2zryUxisWf9G1`:
+  waiting list, link tallies, saves; read only). The waiting list stays empty because nothing in the live game
+  writes to it: its wiring is on the parked branch `claude/waitlist-wiring`.
+- **What cost time:** this session's worker was restarted several times mid-turn; a tool call it reports as "did
+  not run" has to be sent again. `gh pr …` is refused here (GraphQL): `gh api` works, and the deploy runs are under
+  `actions/workflows/pages.yml/runs` (the repository's other workflows run hundreds of times a day, so the plain
+  runs list hides them).
+
 ## A party's door under the open sky; people with faces, hats and bags (live since 14 December 2026)
 
 Written by session_01SDAhzH2XYMS8Lkoi4EZVeC ("3DA: debugging and optimising"), after the entry below. The owner

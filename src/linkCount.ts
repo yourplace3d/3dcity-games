@@ -204,7 +204,7 @@ export function countVisit(query: URLSearchParams): void {
  * - "start" waits for the first package's clock to run: at Christmas that is when the car first moves with the tree,
  *   not the moment of getting in.
  * - "result": the result of a run on the screen ("shown"), then "again" ("New run" pressed on it) or "on" (the other
- *   way out of it: on with the story or the open jobs). Of "shown", the rest left the page at the card.
+ *   way out of it: on with the story or the open jobs). An unobserved exit does not prove abandonment.
  */
 export function countPlay(kind: 'start' | 'run' | 'home' | 'rent' | 'guess' | 'chapter' | 'tour' | 'invite' | 'story' | 'result', detail = ''): void {
   send(kind, detail);
@@ -245,23 +245,35 @@ export function timeSpan(seconds: number): string {
   return seconds < 60 ? 'under1' : seconds < 300 ? '1to5' : seconds < 1200 ? '5to20' : 'over20';
 }
 
-/**
- * The time played in this visit, counted once when the page is first hidden or closed (a later
- * return to the same page is not counted again). `seconds` gives the time spent driving or walking.
- */
-export function countTime(seconds: () => number): void {
-  let touched = false;
+/** Each threshold once per touched page, across app switches and bfcache restores.
+ * Only active game frames advance this clock. No session identifier is needed. */
+export const DURATION = ['touched', '1m', '5m', '20m'] as const;
+export function countTime(
+  touch = person,
+  record: (kind: 'time' | 'duration', detail: string) => void = (kind, detail) => send(kind, detail),
+): (dt: number) => void {
+  let seconds = 0;
+  let next = 0;
+  const thresholds = [0, 60, 300, 1200];
+  const advance = () => {
+    while (next < thresholds.length && seconds >= thresholds[next]) record('duration', DURATION[next++]);
+  };
+  void touch.then(advance);
+  // Keep the historical first-hide series compatible with existing dashboards.
   let sent = false;
-  void person.then(() => (touched = true));
   const leave = (): void => {
-    if (sent || !touched) return;
+    if (sent || !next) return;
     sent = true;
-    send('time', timeSpan(seconds()));
+    record('time', timeSpan(seconds));
   };
   if (typeof addEventListener === 'function') {
     addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leave());
   }
+  return (dt) => {
+    seconds += dt;
+    if (next && next < thresholds.length && seconds >= thresholds[next]) advance();
+  };
 }
 
 // ---------------------------------------------------------------- the way to a first home
@@ -289,6 +301,8 @@ const countedHere = new Set<string>();
 
 /** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
 export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
+  if (step === 'bought' || step === 'otherflat') journey.mark('keys');
+  if (step === 'repaired') journey.mark('repair');
   if (step === 'later') return send('firsthome', step);
   const key = `firsthome:${step}`;
   let before = countedHere.has(key);
@@ -304,3 +318,21 @@ export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
   if (!before) send('firsthome', step);
   else if (step === 'offered') send('firsthome', 'again');
 }
+
+/** One anonymous sequence per page starting the local tutorial. No saved identifier. */
+export const JOURNEY = ['begin','moving','steer','map','timeout','retry','first','second','keys','repair','story','jobs'] as const;
+type Milestone = typeof JOURNEY[number];
+export function newJourney(report: (word: Milestone) => void) {
+  const seen = new Set<Milestone>();
+  function mark(word: Milestone) {
+    if (seen.has(word) || (word !== 'begin' && !seen.has('begin'))) return;
+    if (seen.has('first') && ['moving','steer','map','timeout','retry'].includes(word)) return;
+    if (word === 'repair' && !seen.has('keys')) return;
+    // Record which continuation was presented at the first result accepted.
+    if ((word === 'story' || word === 'jobs') && (seen.has('story') || seen.has('jobs'))) return;
+    seen.add(word);
+    report(word);
+  }
+  return { start: () => mark('begin'), mark, delivery: () => mark(seen.has('first') ? 'second' : 'first') };
+}
+export const journey = newJourney(word => send('journey', word));

@@ -1,0 +1,24 @@
+# The first three chapters
+
+The local tour introduces a recipient, a courier and a property agent named from the starting city's regional lists. The Story menu reconstructs their conversation from the existing chapter and home state. An optional contacts field preserves the three names while travelling. Old saves use the first home or current city when entering the early chapters. The savings meter starts at the qualification threshold and switches to the offer amount after acceptance. An individual flat may cost less. The existing ten-minute trophy, rent rules, day gates and challenge scoring are unchanged.
+
+For an ordinary local first run, one timed-out parcel can be collected again at its original ring with its original terms. If the car is still there, very far away or on a new map square, the usual nearby pickup takes precedence. Seasonal runs and shared courses keep their predefined routes. The home camera yields to movement, jobs, a change of city, recording and reduced motion.
+
+## Measuring the opening
+
+The proposed play_counts_outcomes.sql migration adds accepted event names. The existing server ignores new names until the migration is applied. Previews never contribute counts.
+
+Each page that begins a local newcomer tour sends journey/begin once. Later events are counted at most once per word on that page. Movement and guidance require the visible tour. The map hint indicates sustained excess distance from the closest point so far. It may reflect a valid detour. The first and second deliveries count completed jobs, including after skipping the hints. Keys count a first purchase, and repair requires keys on that page. Story and jobs describe the continuation label presented on the first accepted result. They are not independent choices on the same screen.
+
+Compare complete UTC days with similar traffic and season. Page reloads and midnight boundaries affect ratios. These counts cannot measure return visits by individual players.
+
+```sql
+select day, sum(n) filter (where detail='begin') as starts,
+       sum(n) filter (where detail='first') as first_deliveries,
+       sum(n) filter (where detail='second') as second_deliveries,
+       sum(n) filter (where detail='keys') as purchases,
+       sum(n) filter (where detail='repair') as repairs
+from public.play_counts
+where kind='journey'
+group by day order by day desc;
+```

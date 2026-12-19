@@ -26,7 +26,7 @@
  */
 
 import type { JobKind } from './services';
-import type { Names } from './names';
+import { readContacts, type Contacts, type Names } from './names';
 import type { Stage } from './events';
 import { FIXER_MIN } from './renovation';
 import { money, T } from '../i18n';
@@ -137,6 +137,7 @@ export interface Story {
   turn: number;
   /** the people's names, drawn once from the home town */
   names?: Names;
+  contacts?: Contacts;
   /** "The story so far": each choice made, and how it went, newest last */
   sofar: Array<{ day: string; text: string }>;
   /** the people's scenes offered, with the last day each was: offered once a day until played */
@@ -217,6 +218,7 @@ export function readStory(raw: string | null): Story {
     if (k.played && typeof k.played === 'object') for (const [key, d] of Object.entries(k.played)) if (isDay(d)) played[key] = d;
     const sofar = Array.isArray(k.sofar) ? k.sofar.flatMap((l) => (l && isDay(l.day) && typeof l.text === 'string' ? [{ day: l.day, text: l.text.slice(0, 200) }] : [])).slice(-SOFAR_MAX) : [];
     const names = readNames(k.names);
+    const contacts = readContacts(k.contacts);
     const base = readBase(k.base);
     const r = k.resume as Story['resume'] | undefined;
     const resume = r && typeof r === 'object' && Number.isInteger(r.n) && r.n >= 1 && r.n <= BUILT && isDay(r.opened) ? { n: r.n, opened: r.opened, ...(readBase(r.base) ? { base: readBase(r.base)! } : {}) } : null;
@@ -238,6 +240,7 @@ export function readStory(raw: string | null): Story {
       pending,
       turn: typeof k.turn === 'number' && Number.isInteger(k.turn) && k.turn >= 0 ? k.turn % 3 : 0,
       ...(names ? { names } : {}),
+      ...(contacts ? { contacts } : {}),
       sofar,
       offered,
       played,

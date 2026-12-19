@@ -789,3 +789,16 @@ describe('one mission at a time: the story waits while a home leads', () => {
     expect(leads(setup(at(9)))).toBe(true);
   });
 });
+
+it('keeps the first contacts after moving from Berlin to Tokyo before buying a home', () => {
+  const {ui, game, homes, inner} = setup(none(), {homes: [], here: [], reno: null});
+  Object.assign(homes, {homeTownAt: () => null});
+  game.delivered = 0;
+  Object.assign(game.world, {centre: {lat: 52.52, lon: 13.405}});
+  inner.look();
+  const first = ui.contacts;
+  expect(inner.story.contacts).toEqual(first);
+  Object.assign(game.world, {centre: {lat: 35.6812, lon: 139.7671}});
+  inner.look();
+  expect(ui.contacts).toEqual(first);
+});

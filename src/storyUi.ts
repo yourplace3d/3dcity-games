@@ -1,3 +1,4 @@
+import { conversation, message } from './arrival';
 /**
  * The story on screen (`game/story.ts` holds its rules): the chapter lines in the game's own voice, the
  * people's messages, each on a paper of their own (Mira's till receipt, Theo's pager, Ana's notebook, the
@@ -14,7 +15,7 @@ import { BUILDINGS_AFTER, dayOf, type Home } from './game/homes';
 import { isCoords } from './homesList';
 import { loadParties } from './game/party';
 import { loadGarage } from './game/garage';
-import { namesFor } from './game/names';
+import { contactsFor, namesFor, type Contacts } from './game/names';
 import { countPlay } from './linkCount';
 import { cardDue, inviteCard, loadSeen } from './discord';
 import type { JobKind, ServiceKind } from './game/services';
@@ -263,6 +264,12 @@ export class StoryUi {
   /** Whether the pump's car to find has been played, once at least: garages are for sale from then on (`garageUi.ts`). */
   played(): boolean {
     return said(this.story, FIND_SCENE);
+  }
+
+  get contacts(): Contacts {
+    if (this.story.contacts) return this.story.contacts;
+    const at = this.host.homes()?.homeTownAt() ?? this.host.game.world?.centre ?? { lat: 0, lon: 0 };
+    return contactsFor(at, this.story.names);
   }
 
   /** The chapter open now, or the next one waiting; 0 before the story begins. */
@@ -706,7 +713,11 @@ export class StoryUi {
     if (began) story = begin(s, today);
     // the people's names, from the home town's place (the first home's), once there is one
     const at = this.host.homes()?.homeTownAt();
-    if (!story.names && at) story = { ...story, names: namesFor(at.lat, at.lon) };
+    // Meet the opening contacts before owning a home. Keep them through travel and reloads.
+    if (!story.contacts && story.open <= 3 && (at || this.host.game.world?.centre)) {
+      story = { ...story, contacts: this.contacts };
+    }
+    if (!story.names && at) story = { ...story, names: namesFor(at.lat, at.lon, Object.values(story.contacts ?? {})) };
     // the first home bought, in play: the neighbour says welcome
     if (this.homesBefore === 0 && s.homes > 0 && !said(story, 'neighbour-welcome')) {
       const lines = SCENES.neighbourWelcome(s.reno === 'flat');
@@ -895,7 +906,7 @@ export class StoryUi {
   /** The story's people's names, which no tenant shares. */
   peopleNames(): string[] {
     const n = this.story.names;
-    return n ? [n.pump, n.flame, n.shield, n.neighbour, ...n.friends] : [];
+    return n ? [n.pump, n.flame, n.shield, n.neighbour, ...n.friends, ...Object.values(this.story.contacts ?? {})] : [];
   }
 
   /** A package for the first flat was taken: the first person of the stations writes. */
@@ -1233,6 +1244,16 @@ export class StoryUi {
       const to = this.elsewhere(n);
       text.textContent = !story.opened ? T.opensNext(n - 1) : to ? T.happensAt(this.waitsAt(to), g.text) : g.text;
       now.append(head, title, text);
+      if (n <= 3 && !to && story.opened) {
+        const thread = document.createElement('details');
+        thread.className = 'arrival-thread';
+        const label = document.createElement('summary');
+        label.textContent = T.messages;
+        thread.append(label);
+        const cast = this.contacts;
+        for (const [who, body] of conversation(n, this.snapshot().homes > 0, cast)) thread.append(message(who, cast[who], body));
+        now.append(thread);
+      }
       const go = this.goOn(playing);
       if (go) {
         const b = document.createElement('button');

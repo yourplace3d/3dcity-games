@@ -4,6 +4,54 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A gentler first star and a quiet Discord line (live since 19 December 2026, 15:37 UTC, with #118)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E ("3DA: what brings players back"), on the owner's playtest of #118 and their
+answer: "With only one alert light the cops are catching up too fast and are too persistent. That should be level
+2 behavior. Level 1 must be almost as nothing happened: they will follow you when they see you or try to stop you
+when you drive towards them, that's it", and "Fix discord as well". Built on #118 as `ef5cb8a`; it went live with
+#118 (the entry below). The owner has not played it yet.
+
+**The police** (`src/game/pursuit.ts`, `src/game/game.ts`)
+
+- `oneStar(heat)`: heat above 0 and at most 1. Then in `drive()` a patrol car that sees you (`LIGHT_SEE_M` 75 m,
+  the same distance as `law`'s sight check) follows at most `LIGHT_TOP` 14 m/s (about 50 km/h), keeping
+  `FOLLOW_M` behind, and gives way like traffic (`pilot`'s `avoid`). Driven at (you faster than 3 m/s, nearer than
+  `LIGHT_STOP_M` 60 m, heading within about 45° of it) it slows to `min(8, distance × 0.25)` and stands in your way,
+  not giving way. Out of sight it takes its round's turns again (`hunt` is false), at the street's own speed.
+- `cooled(heat, dt, seen)`: above one star as before (13 s a star, only out of sight); the last star goes in
+  `LIGHT_COOL_SECONDS` 5 out of sight, `LIGHT_SEEN_COOL_SECONDS` 20 in sight. Exact over a step that crosses from
+  two stars into one; the dashboard's clock is `coolSeconds(heat)`.
+- `sentFor(heat)`: patrol cars sent in, `ceil(heat) − 1`; so none for one star, and every level one fewer than
+  before (four stars: three).
+- A chase that never went above one star ends with "The police let it go" (`letGo`), no escape bonus, no `lost`
+  event (so no "lost them" trophy).
+- Unchanged: stopping by a patrol car for 1.3 s is caught and fined at any level (a quarter of the cash, $50 at
+  least); the wrong way alone (`soft`) only follows and warns; driving into a patrol car that stands in your way
+  is ramming it (`rammedPolice`), so it is two stars.
+- Why these numbers: estimates, chosen so that any car outruns a follower and a star seen by nobody is gone before
+  the next junction. Not measured against a player. The one to turn first if it is still too much: `LIGHT_TOP`;
+  if too little, `LIGHT_COOL_SECONDS`.
+- "Start chase" (`?try=chase`, `src/pursuitTrial.ts`) still sets heat 1, so it now starts the light follow.
+
+**The Discord line** (`src/discord.ts`, `src/storyUi.ts`, `src/styles.css`)
+
+- One line, "Story help, bugs, ideas: 3DA on Discord" (the existing `discordLineBefore` and `discordName`), no
+  heading, no button, no "Not now"; only the link takes a tap. `discordCard` and `discordJoin` are gone from the
+  three languages.
+- After chapter 3, the first flat (`CARD_AFTER` 3, was 2), 60 s of play into a visit (was 12), for 9 s (was 20).
+  Still once per browser (`3da-discord`). Its clicks count under detail `3`, so they read apart from the old
+  card's `2`.
+
+**Tested:** `tests/police.test.ts` (one star: none sent, cooling, giving up in sight, following and falling behind,
+two stars racing, standing in the way and catching a player who stops; the dashboard test now at three stars),
+all unit tests, the type check, and all nine set-ups of `tools/first-minute-test.mjs` with the part after them.
+Not checked: how it feels on a real iPad; a chase in a real town by a person.
+
+**Also by this session on 19 December:** `docs/roadmap.md`, Codex's management roadmap reviewed and revised with
+the owner (the opening, then taxis, then the smallest management trial from #76's rules). Codex's #121 has since
+moved it on, on its branch (a taxi driver as the first hire; it says the owner chose taxis).
+
 ## Live since 19 December 2026, 15:37 UTC: the first five minutes (#118) and the arrow out of covered lanes
 
 By the session "3DA: debugging and optimising" (session_01SDAhzH2XYMS8Lkoi4EZVeC). **Live: `main` at
@@ -165,7 +213,8 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
   (`src/geo/roofShapesFile.ts`); monuments (Arc de Triomphe, Brandenburg Gate and three more) shaped in stone
   without house windows. The owner, comparing in the preview: no difference seen at the Tiergarten or in Tokyo (it
   is meant to be cheaper, not different), "the monuments definitely look better".
-- **#118, the first five minutes (Codex), still a draft, brought up to `main`** (`b72af90`, 19 December: #117 and
+- **#118, the first five minutes (Codex), live since 19 December, 15:37 UTC** (merged as `18e88f4`, deploy run 145;
+  the entry at the top). Before that: brought up to `main` (`b72af90`, 19 December: #117 and
   #119 merged into it, conflicts in `game.ts`, `first-minute-test.mjs`, `DEVLOG.md` and `README.md` resolved; it
   merges cleanly again). **Playtested by the owner the same day: "Is good but the cops are too aggressive and the
   discord hint is too prominent and maybe too early as well"** (below, under "The owner's playtest of #118").
@@ -203,8 +252,8 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 
 **Open, for the owner**
 
-1. **#118: play the gentler first star and the quieter Discord line on its preview** (built 19 December, below),
-   then merge it; it is up to `main` and was found good otherwise.
+1. **How the gentler first star and the quieter Discord line feel, now that they are live** (#118, live since
+   19 December, 15:37 UTC; built the same day, below). The owner played the preview of #118 before them only.
 2. **Frame rates on a real iPad were never measured,** neither for #119 nor before. Codex's benchmark
    (`benchmark.html`, Berlin or Tokyo, both graphics modes) is built into preview builds only; #119's preview is gone
    with the merge, so the link in `DEVLOG.md` gives 404 until a pull request's preview carries it again.
@@ -218,8 +267,8 @@ the game as well, on branches named `codex/…`, and this session reviewed and f
 "Tested. Is good but the cops are too aggressive and the discord hint is too prominent and maybe too early as
 well". The owner's answer on the police: "With only one alert light the cops are catching up too fast and are too
 persistent. That should be level 2 behavior. Level 1 must be almost as nothing happened: they will follow you when
-they see you or try to stop you when you drive towards them, that's it." **Built on #118 the same day, waiting for
-the owner's second look** (what changed: `DEVLOG.md`, the entry "A gentler first star"). How it was before:
+they see you or try to stop you when you drive towards them, that's it." **Built on #118 the same day and live with
+it since 15:37 UTC; the owner's word on how it feels is still to come** (what changed: `DEVLOG.md`, the entry "A gentler first star"). How it was before:
 
 - **The police.** #118 moved the chase into `src/game/pursuit.ts` (heat up to `MAX_HEAT` 4, cooling one star in
   `COOL_SECONDS` 13 s out of sight, `STOP_SECONDS` 1.3 to be stopped) and gave it a dashboard of its own (pursuit,

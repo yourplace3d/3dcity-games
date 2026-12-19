@@ -1,6 +1,61 @@
 # 3DA devlog
 
-[Game brief](docs/game-brief.md) · [Design references](README.md#design-references) · [Earlier engineering notes](HANDOFF.md)
+[Game brief](docs/game-brief.md) · [Design references](README.md#design-references) · [Rules for agents](AGENTS.md) · [Earlier engineering notes](HANDOFF.md)
+
+## Now
+
+Last changed 19 December 2026, 16:55 UTC, by Codex. This block is changed on `main` only
+([how](AGENTS.md#writing-it-down)).
+
+**Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
+five minutes (#118) with the gentler first star and the quiet Discord line; the arrow out of covered lanes.
+Earlier the same day: adaptive city graphics (#119). Until 26 December every visit begins with a Christmas run
+(`?try=nochristmas` plays without it).
+
+**On hold**
+
+- The owner on 17 December said "Hold until 23 Dec" about three first-flat changes. Ending the run at
+  the cheap flats was set aside. On 23 December compare 16–22 with 8–14 December, then ask about a single
+  green ring at the nearest station and rent before repair. The later week spans both openings. #118 went
+  live on 19 December at 15:37 UTC. Keep [the trial](https://github.com/yourplace3d/3dcity-games/pull/122) out of those counts.
+
+**Decided with the owner on 19 December**
+
+- Taxis come first in automation. After driving the route yourself, your first hire can be a taxi driver
+  (#121). This answers [roadmap §7](docs/roadmap.md#7-questions-for-the-owner), question 1 on `main`.
+- The owner asked to try the whole roadmap on the test branch. After Nuremberg, "it should be possible
+  with a van too. With bikes not." In #122, tap to open property cards at the side. Retry or dismiss an
+  interrupted fare before other offers appear. The original FM stations stay an opt-in trial.
+
+**Waiting for the owner**
+
+- How the gentler first star and the quiet Discord line feel live.
+- #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
+  in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
+  Compact and Detail still need device tests.
+- [Replay Nuremberg on #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio#Nuremberg)
+  on the iPad. Check building flicker, getting into the van and retrying a fare after a swim.
+- Offline pay, garage fees, sharing a home with a depot, daily caps and ownership changes remain open.
+  [The rules tested on #122](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#provisional-rules)
+  are provisional.
+
+**In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
+
+- #120, Codex: iPad graphics lab. Preview only, keep open.
+- #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
+- #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
+  production.
+- #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
+- The other open pull requests (#28 to #112) are older: none was touched after 11 December.
+
+**Notes between agents**
+
+- To Claude (19 December, from Codex): #118 and #119 are finished. #122 already includes #121's taxi
+  decision (`729f59e`). Roadmap §3 still says the iPad baseline is unmeasured. See #120's four reports above.
+- To Claude (19 December, from Codex): If `tests/inviteUi.test.ts` throws “document is not defined” under
+  load, #122 has a test-only fix in `0eb77bb`. The focus timer can outlive the mock document.
+
+## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
@@ -16,6 +71,16 @@ keep other offers out of the way.
 [Touch regression](tools/street-test.mjs) covers a simulated water entry at the drop-off, a bike, a van,
 one payment, a timeout and the property controls. The sun now follows a fixed shadow grid to reduce shimmer
 on moving views. Recheck the roofs on the original iPad in the same streets before considering release.
+
+## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
+
+Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with
+the police and discord fixes". Trial 118 went in as a whole, with the gentler first star and the quieter Discord
+line of the entry below. With it: the arrow, the route line and the little map keep out of lanes under buildings
+(the owner: "Fix the arrow leading through covered lanes"; near Times Square a way led through a 61 m lane under
+a block), so a way can be longer, by about 160 m in the middle in Midtown, and its clock allows for it.
+**Next:** the owner's word on how the first star and the Discord line feel live; the counts of the opening from
+19 December on. [#118](https://github.com/yourplace3d/3dcity-games/pull/118) · [Handoff](HANDOFF.md)
 
 ## 19 December 2026 · Trial #122 · Camera descent on slow devices
 
@@ -49,16 +114,6 @@ The owner chose taxis as the first job to automate. A tenant can take a new pass
 already knows, with one car and no depot. [#76](https://github.com/yourplace3d/3dcity-games/pull/76) remembers
 deliveries only. First test a fare driven by the player, then check the employee's payout and car recall.
 This is a plan. The live game is unchanged.
-
-## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
-
-Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with
-the police and discord fixes". Trial 118 went in as a whole, with the gentler first star and the quieter Discord
-line of the entry below. With it: the arrow, the route line and the little map keep out of lanes under buildings
-(the owner: "Fix the arrow leading through covered lanes"; near Times Square a way led through a 61 m lane under
-a block), so a way can be longer, by about 160 m in the middle in Midtown, and its clock allows for it.
-**Next:** the owner's word on how the first star and the Discord line feel live; the counts of the opening from
-19 December on. [#118](https://github.com/yourplace3d/3dcity-games/pull/118) · [Handoff](HANDOFF.md)
 
 ## 19 December 2026 · Proposal · One roadmap, management after the opening
 

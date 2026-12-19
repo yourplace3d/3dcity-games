@@ -52,16 +52,18 @@ in the browser; management gives reasons to drive, it never replaces driving.
 
 - **Live:** the short first delivery, regional names and the new opening of chapters 1 to 3 (#117's deploys),
   3DA Radio, adaptive city graphics and monuments (#119), the wider play counts.
-- **#118, the first five minutes (Codex), a draft, up to `main` and merging cleanly.** The owner played it:
-  "Is good but the cops are too aggressive and the discord hint is too prominent and maybe too early". Both are
-  built on it (`ef5cb8a7`): one star is now a light follow and the old chase starts at two; the Discord hint is
-  one quiet line after the first flat. **Waiting for the owner's second play.**
+- **#118, the first five minutes (Codex), live since 19 December, 15:37 UTC** (deploy run 145, with the arrow
+  out of covered lanes). The owner played its preview: "Is good but the cops are too aggressive and the discord
+  hint is too prominent and maybe too early". Both were changed before it went live (`ef5cb8a7`): one star is now
+  a light follow and the old chase starts at two; the Discord hint is one quiet line after the first flat.
+  **Waiting for the owner's word on how they feel live.**
 - **The opening's numbers** (17 and 18 December, event counts, not players followed one by one): 29 newcomer
   journeys started, 9 first deliveries, 2 second deliveries. Too few to prove much, but they say where players are
   lost: before the first delivery, and between the first and the second.
-- **The hold:** changes to the first run wait until **23 December** (the owner, 17 December). That day,
-  16 to 22 December is read beside 8 to 14 December (the reminder is set; see `HANDOFF.md`). Mind the Christmas run,
-  the counters that are new since 16 December, and the different deploy dates.
+- **The hold:** the changes to the way to the first flat (a green ring, rent before the repair) wait until
+  **23 December** (the owner, 17 December). That day, 16 to 22 December is read beside 8 to 14 December (the
+  reminder is set; see `HANDOFF.md`). Mind the Christmas run, the counters new since 16 December, and that #118
+  went live on the 19th, so those days hold both openings.
 - **#76, staff and depot (3 to 6 December), open, not merged, two weeks behind `main`** (35 files, +3,447 lines).
   Working drivers, a depot with orders, the big map's tappable places. See section 6.
 
@@ -74,7 +76,7 @@ tested on its own and can be taken back.
 
 ### Now: the first five minutes (#118)
 
-1. The owner's second play of the gentler police and the quieter Discord line; then merge #118.
+1. The owner's word on the gentler police and the quieter Discord line, live since 19 December (#118 is merged).
 2. Frame rates on a real iPad (#120's benchmark), never measured so far.
 3. 23 December: read the counts, then decide the first home's next step (the green ring at the nearest station,
    rent before repair, or neither: `HANDOFF.md`).

@@ -2,7 +2,20 @@
 
 *Written 26 November 2026, while the trees were a trial on branch `claude/project-thread-nxkr8f`.*
 
-## What the game has
+## Aerial view trial · 16 December 2026
+
+The [graphics trial](graphics.md) switches a 125 m patch to lit overhead cards only if the
+highest tree is over 300 m below the camera and the largest crown projects to less than 16
+render pixels. A tilt, a gap of 250 m or less, or a size of 20 pixels or more restores full
+geometry. Instance transforms, colours and trunk collisions stay in place. Five shared
+32 × 32 textures, including mipmaps, need about 27 KiB of texels. The game makes them in
+memory from its own geometry. Use `?try=noimpostors` to force the original trees.
+
+In Chromium the 9,031-tree benchmark fell from 446,228 to 36,126 triangles at 1,100 m,
+including two for the ground. The views at 90 m and with a tilted camera were pixel-identical
+to their full-detail counterparts. [Browser test](../tools/tree-impostor-test.mjs)
+
+## Original tree system
 
 Trees from the map alone (`src/game/trees.ts`), worldwide, with no extra data or hosting:
 

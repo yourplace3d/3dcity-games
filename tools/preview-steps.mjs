@@ -32,6 +32,12 @@ export default async function steps(page, { size, out, note }) {
     await press('#coach-skip');
   };
   await skip();
+  // The initial screenshot keeps the seasonal game. Boarding the Christmas car takes
+  // its tree immediately, so use a normal parcel run for the two movable ring scenes.
+  await page.evaluate(() => {
+    if (window.game.xmas) window.game.newRun();
+  });
+  await page.waitForFunction(() => window.game.pickups.length > 0);
   for (const scene of ['top-ring', 'top-edge']) {
     const set = await page.evaluate(placeScene, scene);
     // the tour's next card, once in a car
@@ -70,12 +76,20 @@ function placeScene(scene) {
   // the car put there, and the game stepped until the camera is over it and at its height (`view` moves it)
   const settle = (x, y) => {
     Object.assign(g.cam, { x, y });
-    for (let i = 0; i < 500; i++) {
-      Object.assign(g.car, { x, y, vx: 0, vy: 0, th: 0 });
-      const h0 = g.cam.h;
-      g.update(0.02, input);
-      g.view(0.02);
-      if (i >= 5 && Math.abs(g.cam.h - h0) < 0.02 && Math.hypot(g.cam.x - x, g.cam.y - y) < 0.05) break;
+    // update already advances the camera. Skip drawing the intermediate frames so the
+    // browser can capture the settled view without waiting for hundreds of GPU jobs.
+    const render = g.render;
+    g.render = false;
+    try {
+      for (let i = 0; i < 500; i++) {
+        Object.assign(g.car, { x, y, vx: 0, vy: 0, th: 0 });
+        const h0 = g.cam.h;
+        g.update(0.02, input);
+        // The initial aerial hold also has a constant height.
+        if (g.landed && i >= 5 && Math.abs(g.cam.h - h0) < 0.02 && Math.hypot(g.cam.x - x, g.cam.y - y) < 0.05) break;
+      }
+    } finally {
+      g.render = render;
     }
     g.camera.updateMatrixWorld();
   };
@@ -96,6 +110,11 @@ function placeScene(scene) {
     return best;
   };
   const lay = (m, x, y) => (m.at = g.world.proj.toLngLat(x, y));
+  // Keep the car from collecting a parcel while we measure the camera at each street.
+  const measureAt = (x, y) => {
+    g.pickups.forEach((m, i) => lay(m, x + i * 20, y + 260 + i * 40));
+    settle(x, y);
+  };
   if (scene === 'top-edge') {
     // the car on a street south of the middle; every package far to the north, the nearest 260 m off
     let car = null;
@@ -105,8 +124,7 @@ function placeScene(scene) {
       if (from(mid) < 200 && (!car || from(mid) < from(car))) car = mid;
     }
     if (!car) return { error: 'no street near the middle' };
-    g.pickups.forEach((m, i) => lay(m, car[0] + i * 20, car[1] + 260 + i * 40));
-    settle(car[0], car[1]);
+    measureAt(car[0], car[1]);
     const t = g.hud().target;
     return { metres: t ? Math.round(t.metres) : null };
   }
@@ -120,7 +138,7 @@ function placeScene(scene) {
     const k = (g.world.groundY(g.car.x, g.car.y) - o.y) / (p.y - o.y);
     return [o.x + (p.x - o.x) * k - g.car.x, -(o.z + (p.z - o.z) * k) - g.car.y];
   };
-  settle(g.car.x, g.car.y);
+  measureAt(g.car.x, g.car.y);
   const off0 = offset();
   // a spot on a street for the car, near the middle of the square, with another street where the ring goes
   let spot = null;
@@ -136,7 +154,7 @@ function placeScene(scene) {
   }
   if (!spot) return { error: 'no two streets at the right spacing' };
   // the camera stands higher where buildings are tall: measured again with the car there, the ring laid there
-  settle(spot.x, spot.y);
+  measureAt(spot.x, spot.y);
   const off = offset();
   const s = onStreet(spot.x + off[0], spot.y + off[1]);
   const ring = s && s.d < 2 ? [s.x, s.y] : [spot.x + off[0], spot.y + off[1]];

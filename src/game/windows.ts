@@ -168,6 +168,8 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
   const pos = geometry.getAttribute('position');
   const foot = geometry.getAttribute('aFoot');
   const hag = geometry.getAttribute('aHag');
+  // Only painted slopes need a ridge axis. Actual slopes use the spare w for eaves.
+  const ridge = geometry.getAttribute('aRidge') as BufferAttribute | undefined;
   const n = pos.count;
   const a = new Float32Array(n * 4);
   const b = new Float32Array(n * 4);
@@ -191,6 +193,9 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
       z1 = Math.max(z1, z);
       high = Math.max(high, hag.getX(to));
       to++;
+    }
+    if (ridge && !ridge.getX(from) && !ridge.getY(from) && ridge.getW(from) > 0) {
+      high = Math.min(high, ridge.getW(from));
     }
     const ground = (x1 - x0) * (z1 - z0);
     // the middle of the footprint on the earth (scene z runs south): the same building, whichever
@@ -334,7 +339,7 @@ const ROOMS = `
 export function addWindows(mat: MeshStandardMaterial): void {
   const before = mat.onBeforeCompile;
   const rooms = roomsOn();
-  mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-2' : 'bldg-ao-windows-4');
+  mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-3' : 'bldg-ao-windows-5');
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.vertexShader = shader.vertexShader
@@ -352,7 +357,9 @@ export function addWindows(mat: MeshStandardMaterial): void {
         '#include <color_fragment>',
         `#include <color_fragment>
 vec3 winGlow = vec3(0.0);
-if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5) {
+// A real slope has no painted axis. Stop the windows below its eaves.
+if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5 &&
+    (vRidge.w <= 0.0 || dot(vRidge.xy, vRidge.xy) > 0.5 || (floor(vHag / vWinA.y) + vWinB.y) * vWinA.y < vRidge.w - 0.15)) {
   // along the wall and up it, counted in bays and floors; along the wall from the building's middle,
   // half a bay on, so that a bay (and on the ground floor a door) sits in the middle of a front
   vec2 along = normalize(vec2(-vWinNrm.z, vWinNrm.x));

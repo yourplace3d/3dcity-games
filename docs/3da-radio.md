@@ -1,6 +1,6 @@
 # 3DA Radio · first playable specification
 
-**Scope** — Test branch only. Replace the old directory and third-party stream trial in this branch. Leave production, player progress, game rules, analytics and Supabase alone. The goal is to hear the place you drive through and hear your own successes become local headlines.
+**Released 16 December 2026** in [#117](https://github.com/yourplace3d/3dcity-games/pull/117). Players can opt into music and local game bulletins. The listening room and simulated stalls remain preview tools. The goal is to hear the place you drive through and hear your own successes become local headlines.
 
 ## Player experience
 

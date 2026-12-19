@@ -220,3 +220,35 @@ export function clipPolygonToRect(
     .filter((h) => h.length >= 3 && Math.abs(signedArea(h)) >= minArea);
   return { outer: withOrientation(outer, true), holes: holes.map((h) => withOrientation(h, false)) };
 }
+
+/**
+ * Drop repeated points and points on a straight wall (common where a neighbour's
+ * corner attaches). The roof triangulation skips such points, so walls keeping
+ * them would leave hairline gaps along the roof edge. Same exact test as earcut's.
+ * Also drops hairline spikes (an edge that folds back on itself within ~1°), which
+ * would become back-to-back slivers of wall.
+ */
+export function cleanRing(ring: Array<[number, number]>, minEdge = 0.005): Array<[number, number]> {
+  const r = ring.slice();
+  let changed = true;
+  while (changed && r.length >= 3) {
+    changed = false;
+    for (let k = 0; k < r.length && r.length >= 3; k++) {
+      const p = r[(k - 1 + r.length) % r.length];
+      const q = r[k];
+      const n = r[(k + 1) % r.length];
+      // repeated, or closer than `minEdge` — such points also make spike angles noisy
+      const same = (q[0] === n[0] && q[1] === n[1]) || Math.hypot(n[0] - q[0], n[1] - q[1]) < minEdge;
+      const cross = (q[1] - p[1]) * (n[0] - q[0]) - (q[0] - p[0]) * (n[1] - q[1]);
+      const straight = cross === 0;
+      const dot = (q[0] - p[0]) * (n[0] - q[0]) + (q[1] - p[1]) * (n[1] - q[1]);
+      const spike = dot < 0 && Math.abs(cross) < 0.017 * Math.hypot(q[0] - p[0], q[1] - p[1]) * Math.hypot(n[0] - q[0], n[1] - q[1]);
+      if (same || straight || spike) {
+        r.splice(k, 1);
+        changed = true;
+        k--;
+      }
+    }
+  }
+  return r;
+}

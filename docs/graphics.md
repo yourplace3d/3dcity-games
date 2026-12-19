@@ -1,10 +1,48 @@
 # City graphics trial
 
-18 December 2026 · [PR 119 preview](https://github.com/yourplace3d/3dcity-games/pull/119) · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
+19 December 2026 · [PR 119 preview](https://github.com/yourplace3d/3dcity-games/pull/119) · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
 
 A player should recognise a place during the descent and be able to follow a delivery route immediately.
 The comparison covers eight locations, including five monuments. The original roads, map footprints, collision
 shapes, doors used for deliveries, home ownership and vehicle physics remain authoritative.
+
+## Benchmark on an iPad
+
+1. Open the [drive benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html)
+   in Safari. Choose Berlin or Tokyo. Tap **Run both drives** and keep the tab visible in one orientation.
+   Allow about a minute plus loading. Avoid screen recording while measuring.
+2. Read **Drive FPS** together with **Mean resolution**. Lower resolution can raise FPS. **More measurements**
+   includes the 95th percentile frame time, the slowest frame, the share over 50 ms and final shadow size.
+3. Optionally add the iPad model and iPadOS version. Tap **Copy results** and paste into the chat, use
+   **Share results** where supported, or attach the **Save .txt** file. The report can be selected by hand.
+   Only the last completed pair is kept in preview storage, without the device note. Nothing is sent automatically.
+4. For a second sample, save the first report, then run the same route again. The order reverses to help
+   reveal cache or thermal effects. A background tab, screen resize or context loss invalidates a run.
+
+The [replay](../src/benchmark/replay.ts) runs the preview's classic and optimized renderers in fresh,
+sequential frames. Both use the game's WebGL settings, adaptive resolution, identical golden sedan,
+4.5-second descent and 360 m street path over 24 seconds. The path follows rounded OpenStreetMap
+centreline points in a single map square. The game camera is scripted by wall time. Live traffic,
+parked vehicles, snow, steering, missions and the normal HUD are excluded to isolate graphics.
+This does not measure a complete gameplay session or predict FPS on other devices.
+
+The preparatory step requests the map, terrain and roof data using the ordinary cache. Network and
+browser cache behaviour can still vary. **City load** measures renderer construction and Game.start.
+**First view** continues through the next animation frame after the first render. Both exclude page
+download and shared preparation. The [measurements](../src/benchmark/metrics.ts) use completed frame
+intervals divided by elapsed time, keep slow intervals and time-weight the linear resolution scale.
+Frame intervals come from browser animation callbacks, which can be capped by the device.
+
+Safari does not expose total tab memory. **Geometry memory** counts CPU array buffers of attached
+scene geometry and instances at the finish, including hidden levels of detail. Shared buffers count once.
+The detailed view includes a second sample before descent and the final texture count. Neither sample
+includes texture bytes, GPU copies, unused capacity outside these arrays, workers or the rest of the tab.
+These are snapshots. They cannot establish peak RAM or rule out a leak.
+
+To reproduce, build with `VITE_PREVIEW=pr-119 npm run build -- --outDir dist/pr119`. With Playwright
+installed, run `node tools/drive-benchmark-test.mjs` for Berlin or set `WEBKIT=1` for Tokyo.
+`CHROME_PATH` can select an installed Chromium. The script checks real downloads, simulates native
+sharing and clipboard access, then checks the manual fallback, interruption and recovery.
 
 ## Try it on a tablet
 

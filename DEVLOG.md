@@ -4,6 +4,22 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Draft PR 119 · Compare the same drive on an iPad
+
+**Player question.** Does extra city detail cost loading time, frame rate or memory on this device?
+
+**Trial.** The [preview benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html)
+replays a 360 m street route in Berlin or Tokyo with both graphics modes. It reports map preparation
+separately, times first view and driving, and shows adaptive resolution alongside FPS. Safari keeps total
+tab memory private, so the report gives geometry buffer sizes and texture counts. Results can be copied,
+shared or saved. The benchmark stays out of the production build.
+
+**Checks.** Chromium and Linux WebKit completed the two passes on real map data. Both produced matching
+text for the download, clipboard and share payload. [Automated checks](tools/drive-benchmark-test.mjs)
+simulate native sharing. [Method and limits](docs/graphics.md#benchmark-on-an-ipad).
+
+**Next.** Compare both orders on a physical iPad and review the reports before changing the quality thresholds.
+
 ## 18 December 2026 · Draft PR 119 · Keep signs visible as the roofs arrive
 
 **Player problem.** A villa with a floor count now keeps both floors under a pitched roof. Its garage or service sign could disappear inside the new slope. Building many nearby roofs could also interrupt steering.

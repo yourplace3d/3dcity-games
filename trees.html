@@ -27,6 +27,7 @@
     .seg{display:flex;gap:4px;padding:4px;background:#0e191e;border-radius:15px}
     .seg button{flex:1;background:transparent}
     button[aria-pressed=true],a{background:#ffdc54;color:#18242b}
+    #test{background:transparent;color:#ffdc54;min-height:44px;padding:10px;font-size:15px;margin-top:-10px}
     button:disabled,select:disabled{opacity:.55}
     button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
     dl{margin:0;display:grid;grid-template-columns:1.4fr 1fr;border-top:1px solid #42535b;padding-top:16px}
@@ -69,6 +70,7 @@
     </nav>
     <dl aria-live="polite"><div><dt>Triangles</dt><dd id="triangles">—</dd></div><div><dt>Draw calls</dt><dd id="calls">—</dd></div></dl>
     <a id="play" href="./">Drive here →</a>
+    <a id="test" href="./benchmark.html">Benchmark both versions →</a>
   </aside>
 </main>
 <script type="module" src="/src/treesPreview.ts"></script>

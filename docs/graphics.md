@@ -21,6 +21,27 @@ needs separate review. The live game does not enable these trials.
 **Current** and **Optimized** select the same path in this build. **Drive here** in a fixed view keeps
 the selected rendering mode. The comparison links never change the live game or its player progress.
 
+### Streetfront comparison in Berlin
+
+On 19 December we compared [Streetfront](https://streetfront.streetfront.workers.dev/) and 3DA
+at the same block in Berlin. Roof rims, vents and planted paths helped us judge scale from above.
+The comparison informs the artwork. All rendering and geometry here use 3DA's own map data and code.
+
+In a **600 × 600 m** square centred on **52.5208, 13.4094** in 3DA `e6245bb`, **38 of 171** outlines
+exceeded a rooftop equipment limit. Their span was over 75 m, their area over 1,050 m² or they
+contained holes. After clipping footprints to the square and removing overlaps, those 38 covered
+**73% of the sampled building footprint area**. This describes one block. It measures footprint
+coverage, which can differ from visible roof area at a given zoom.
+
+**Trial order.** Start with subtle flat-roof rims and weathering. Try a few instanced vents only
+where they clear courtyards, protected landmarks and gameplay markers. Test greenery, crossings
+and cloud shadows separately. Keep adaptive WebGL, gameplay and the default renderer intact.
+
+**How to compare.** Check the Berlin block from overhead and at street level. Repeat the
+[Berlin and Tokyo drives](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1)
+with each mode first, holding the viewport constant. Record loading, driving FPS, p95 frame time,
+render scale and geometry memory. The earlier iPad measurements exclude these proposals.
+
 ### iPad baseline from the released renderer
 
 Four paired reports on 19 December 2026, iPad Pro 11″ M5, build `benchmark-CdkIUDdo`. All values

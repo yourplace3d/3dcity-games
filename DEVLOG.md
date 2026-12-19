@@ -74,6 +74,12 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Graphics review · Berlin roofs on #120
+
+Flat roofs offer few clues to the scale of a city block. The [Streetfront comparison](docs/graphics.md#streetfront-comparison-in-berlin)
+records the sample and proposed order of tests. The owner asked Codex to “continue with graphics”.
+Test roof detail in the graphics lab first and leave production unchanged.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with

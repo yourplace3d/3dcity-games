@@ -4,6 +4,7 @@ import { attachBuildingBuffers, tintBuildings, type BuildingSpec, type BuildingT
 import type { CityModel } from '../scene/cityModel';
 import { snowOn } from '../scene/snowCover';
 import { BOX_LIMIT, type RoofBox } from './roofEquipment';
+import type { FlatRoofs } from './flatRoofs';
 import { RoofQueue } from './roofQueue';
 import { roofSamples, type RoofShapesInput } from './roofShapes';
 import { monumentAt, type Monument } from './monuments';
@@ -19,6 +20,7 @@ interface Job {
   cost?: number;
 }
 interface Options {
+  flat?: FlatRoofs;
   worker?: boolean;
   equipment?: boolean;
   input: RoofShapesInput;
@@ -36,6 +38,13 @@ const middle = (n: number) => (Math.floor(n / PATCH) + 0.5) * PATCH;
  * have additional vertex data. Neither renderer is used for gameplay. */
 export class BuildingDetail {
   private queue: RoofQueue<Job>;
+  get flatCount() { return this.options?.flat?.count ?? 0; }
+  get courtyardCount() { return this.options?.flat?.courts ?? 0; }
+  private visibleVents = 0;
+  get ventCount() { return this.visibleVents; }
+  set showFlatRoofs(enabled: boolean) {
+    if (this.options?.flat) this.options.flat.enabled = enabled;
+  }
   get workerJobs() { return this.queue.completed; }
   private equipment?: InstancedMesh<BoxGeometry, MeshStandardMaterial>;
   private equipmentLevel = 0;
@@ -53,11 +62,13 @@ export class BuildingDetail {
   trackMarker(mesh: Mesh, radius: number) {
     const base = mesh.position.y;
     this.markers.set(mesh, { base, radius });
+    if (this.options?.flat) this.equipmentDirty = true;
     this.lift(mesh, base, radius);
   }
 
   forgetMarker(mesh: Mesh) {
     this.markers.delete(mesh);
+    if (this.options?.flat) this.equipmentDirty = true;
   }
 
   private lift(mesh: Mesh, base: number, radius: number) {
@@ -137,6 +148,7 @@ export class BuildingDetail {
       cell.ids.push(i);
       while (j < source.length && source[j] < build.starts[i + 1]) j += 3;
       this.ranges[i + 1] = j;
+      options?.flat?.consider(i,l,b,r,t);
       if (!options || s.height > 30 || poly.holes.length || poly.outer.length > 64 ||
           r - l > 75 || t - b > 75 || monumentAt(poly, options.monuments)) continue;
       const k = key(Math.floor(x / PATCH), Math.floor(y / PATCH));
@@ -308,7 +320,7 @@ export class BuildingDetail {
     const version = (this.layer.build.geometry.attributes.color as BufferAttribute).version;
     const limit = low ? 4 : 12;
     // Reserve room for the shared instance transforms and colours even when hidden.
-    const budget = (low ? 2 : 6) * 1024 * 1024 - (this.options.equipment ? 12 * BOX_LIMIT * 76 : 0);
+    const budget = (low ? 2 : 6) * 1024 * 1024 - (this.options.equipment ? this.boxCapacity * 76 : 0);
     const radius = low ? 120 : 180;
     for (const job of this.active) {
       if (!roofs || job.distance > radius + 50) this.release(job);
@@ -322,6 +334,11 @@ export class BuildingDetail {
         this.release(job);
       }
     }
+    const flat = this.options.flat;
+    if (flat?.update(this.group,this.ranges,this.replaced,x,y,
+        near && roofs && height < (flat.count ? 275 : 240) && level < 2,
+        loading || (this.options.input.mapped === undefined && performance.now()<this.fallbackAt),
+        level === 0, this.paintVersion !== version)) this.equipmentDirty = true;
     this.paintVersion = version;
     const show = on || (near && roofs && height < 275 && this.active.size > 0);
     if (!show) {
@@ -366,28 +383,45 @@ export class BuildingDetail {
     return this.equipmentLevel === 0 || (this.equipmentLevel === 1 && job.distance < 90);
   }
 
+  private *visibleBoxes() {
+    this.visibleVents = 0;
+    for (const job of this.active) if (this.showEquipment(job)) yield* job.detail!.boxes;
+    const flat = this.options?.flat;
+    if (!flat) return;
+    // Keep an entire vent clear, even when a sign is added during play.
+    outer: for (let i=0;i<flat.boxes.length;i+=3) {
+      const box = flat.boxes[i];
+      for (const [mesh,{radius}] of this.markers) {
+        if (Math.hypot(box.x-mesh.position.x,box.y+mesh.position.z)<radius+3.2) continue outer;
+      }
+      this.visibleVents++;
+      yield box;
+      yield flat.boxes[i+1];
+      yield flat.boxes[i+2];
+    }
+  }
+
+  private get boxCapacity() { return 12 * BOX_LIMIT + (this.options?.flat?.capacity ?? 0); }
+
   /** One draw for the whole neighbourhood. Repack only on a visible set change. */
   private repack() {
     this.equipmentDirty = false;
     let k = 0;
     const pose = new Object3D(), colour = new Color();
-    for (const job of this.active) {
-      if (!this.showEquipment(job)) continue;
-      for (const box of job.detail!.boxes) {
-        if (!this.equipment) {
-          const material = new MeshStandardMaterial({ roughness: 0.85 });
-          snowOn(material, true);
-          this.equipment = new InstancedMesh(new BoxGeometry(), material, 12 * BOX_LIMIT);
-          this.equipment.receiveShadow = true;
-          this.group.add(this.equipment);
-        }
-        pose.position.set(box.x, box.elevation, -box.y);
-        pose.rotation.set(box.pitch, box.yaw, 0, 'YXZ');
-        pose.scale.set(box.width, box.height, box.depth);
-        pose.updateMatrix();
-        this.equipment.setMatrixAt(k, pose.matrix);
-        this.equipment.setColorAt(k++, colour.setHex(box.colour));
+    for (const box of this.visibleBoxes()) {
+      if (!this.equipment) {
+        const material = new MeshStandardMaterial({ roughness: 0.85 });
+        snowOn(material, true);
+        this.equipment = new InstancedMesh(new BoxGeometry(), material, this.boxCapacity);
+        this.equipment.receiveShadow = true;
+        this.group.add(this.equipment);
       }
+      pose.position.set(box.x, box.elevation, -box.y);
+      pose.rotation.set(box.pitch, box.yaw, 0, 'YXZ');
+      pose.scale.set(box.width, box.height, box.depth);
+      pose.updateMatrix();
+      this.equipment.setMatrixAt(k, pose.matrix);
+      this.equipment.setColorAt(k++, colour.setHex(box.colour));
     }
     const mesh = this.equipment;
     if (!mesh) return;
@@ -433,7 +467,7 @@ export class BuildingDetail {
     // A second index for the combined mesh must also fit the low quality
     // budget. The new index is never larger than the original 32-bit indices.
     const extra = parts.reduce((sum,d) => sum + d.b!.geometry.index!.array.byteLength,0);
-    const reserve = this.options?.equipment ? 12 * BOX_LIMIT * 76 : 0;
+    const reserve = this.options?.equipment ? this.boxCapacity * 76 : 0;
     const merge = parts.length > 1 && this.bytes + extra + reserve <= 2 * 1024 * 1024;
     for (const d of parts) {
       if (merge && d.mesh!.visible) d.mesh!.geometry.dispose();
@@ -462,6 +496,7 @@ export class BuildingDetail {
     this.clearSlopes();
     this.batch?.dispose();
     this.queue.dispose();
+    this.options?.flat?.dispose();
     this.equipment?.geometry.dispose();
     this.equipment?.material.dispose();
     this.equipment?.dispose();

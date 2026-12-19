@@ -20,14 +20,15 @@ try {
     ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {}) });
   const page = await browser.newPage();
   await page.route('**/*.supabase.co/**', r => r.abort());
-  await page.goto(server.resolvedUrls.local[0] + 'probe.html?try=nosnow' + (process.env.LAB ? ',batchtrial' : '') + (process.env.WORKER ? '' : ',noworker'));
+  await page.goto(server.resolvedUrls.local[0] + 'probe.html?try=nosnow' + (process.env.LAB==='3' ? ',rooftrial' : process.env.LAB ? ',batchtrial' : '') + (process.env.WORKER ? '' : ',noworker'));
   const result = await page.evaluate(async () => {
     const { World, areaCentre } = await import('/src/game/world.ts');
     const { Raycaster, Vector3, PerspectiveCamera, DirectionalLight } = await import('/node_modules/three/build/three.module.js');
-    const w = await World.load(areaCentre({ lat: 52.434, lon: 13.259 }), 1024);
+    const roofTrial = location.search.includes('rooftrial');
+    const w = await World.load(areaCentre(roofTrial ? { lat: 52.5185713, lon: 13.4094147 } : { lat: 52.434, lon: 13.259 }), 1024);
     const camera = new PerspectiveCamera(), light = new DirectionalLight();
     const icon = document.createElement('canvas'), ray = new Raycaster();
-    let checked = 0, under = 0, rims = 0, clipped = 0;
+    let checked = 0, under = 0, rims = 0, clipped = 0, flatChecks = 0;
     for (const { x, y } of w.lots) {
       const marker = w.mark(icon, x, y);
       const mesh = w.signs.children.at(-1);
@@ -41,6 +42,8 @@ try {
       w.detail.prepare(camera, light);
       ray.set(new Vector3(x, 500, -y), new Vector3(0, -1, 0));
       const objects = [...w.detail.active].map(j => j.detail.mesh).filter(Boolean);
+      const flat = w.model.group.getObjectByName('flat roof finishes');
+      if (flat?.visible) { objects.push(flat); flatChecks++; }
       if (w.detail.equipmentCount) objects.push(w.detail.equipment);
       const hits = ray.intersectObjects(objects, true);
       if (hits.length) {
@@ -57,12 +60,13 @@ try {
       }
       marker.remove();
     }
-    const result = { lots: w.lots.length, checked, under, rims, clipped, workerJobs: w.detail.workerJobs };
+    const result = { lots: w.lots.length, flatChecks, checked, under, rims, clipped, workerJobs: w.detail.workerJobs };
     w.dispose();
     return result;
   });
   console.log(result);
   assert.equal(result.workerJobs > 0, !!process.env.WORKER);
+  if (process.env.LAB==='3') assert.ok(result.flatChecks>0);
   assert.ok(result.checked > 0);
   assert.equal(result.under, 0);
   assert.equal(result.clipped, 0);

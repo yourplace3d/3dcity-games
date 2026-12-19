@@ -74,6 +74,16 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Preview only · Large flat roofs and courtyards (#120)
+
+“Start with the large flat roofs and courtyards on PR 120.” Broad roofs looked featureless from the car.
+[Compare Berlin Mitte](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
+with and without light parapets, weathering and inset vents. Five mapped courtyard openings stay clear.
+[Three fixed Chromium views](docs/graphics.md#large-flat-roofs-and-courtyards) each added one draw.
+The Linux WebKit replay added 0.13 MiB of geometry at the finish. Next, run the
+[paired iPad drive](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
+twice in opposite orders and check a modest phone. Keep the draft open. Live gameplay is unchanged.
+
 ## 19 December 2026 · Graphics review · Berlin roofs on #120
 
 Flat roofs offer few clues to the scale of a city block. The [Streetfront comparison](docs/graphics.md#streetfront-comparison-in-berlin)

@@ -10,8 +10,10 @@ describe('same drive comparison', () => {
     expect(pair('?lab=42')).toBe(0);
     expect(pair('?lab=1&try=nosnow')).toBe(1);
     expect(pair('?lab=2')).toBe(2);
+    expect(pair('?lab=3')).toBe(3);
     expect(comparisons.map(c=>c.modes.map(m=>graphicsFlags(m)))).toEqual([
       ['classic,nosnow','nosnow'], ['nosnow','batchtrial,nosnow'], ['batchtrial,nosnow','citytrial,nosnow'],
+      ['citytrial,nosnow','rooftrial,nosnow'],
     ]);
   });
 

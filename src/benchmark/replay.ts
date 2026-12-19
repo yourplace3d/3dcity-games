@@ -68,6 +68,7 @@ export async function replay(route: Route, mode: Mode | 'prepare') {
     draw(0,0);
     const firstMs = (await frame())-start;
     const initial = geometryBytes(game.scene);
+    let roofMs = 0, peakRoofs = 0, peakCourts = 0, peakVents = 0;
     let scaleTime = 0, minScale = 1, totalCalls = 0, totalTriangles = 0;
     async function sample(phase: 'Descending' | 'Driving', duration: number, offset: number) {
       const intervals: number[] = [];
@@ -83,6 +84,13 @@ export async function replay(route: Route, mode: Mode | 'prepare') {
         intervals.push(dt);
         if (phase === 'Driving') {
           const { ratio, fullRatio, calls, triangles } = game.drawn();
+          const detail = game.world.detail;
+          if (detail?.flatCount) {
+            roofMs += dt;
+            peakRoofs = Math.max(peakRoofs,detail.flatCount);
+            peakCourts = Math.max(peakCourts,detail.courtyardCount);
+            peakVents = Math.max(peakVents,detail.ventCount);
+          }
           totalCalls += calls;
           totalTriangles += triangles;
           minScale = Math.min(minScale, ratio/fullRatio);
@@ -109,6 +117,7 @@ export async function replay(route: Route, mode: Mode | 'prepare') {
     send({ type: 'done', pass: {
       mode, loadMs, firstMs, drive, descent, initial, final: geometryBytes(game.scene),
       textures, geometries, shadow, width, height, minScale, meanScale: scaleTime/drive.ms, triangles, calls,
+      roofTime: roofMs/drive.ms, peakRoofs, peakCourts, peakVents,
       meanCalls: totalCalls/drive.frames, meanTriangles: totalTriangles/drive.frames,
       buildings: game.world.buildingCount, jobs: game.world.detail?.workerJobs ?? 0,
     }});

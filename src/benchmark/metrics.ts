@@ -20,6 +20,10 @@ export const routes = [
     points: [[-67,-206],[-73,-203],[-106,-183],[-137,-162],[-167,-140],[-178,-130],[-192,-99],
       [-198,-96],[-198,-80],[-183,-43],[-181,-14],[-169,19],[-167,36],[-163,63],[-158,87],[-153,109],[-137,179]],
   },
+  {
+    place: 'Berlin · Mitte', centre: { lat: 52.5175171, lon: 13.4078201 },
+    points: [[308,212],[224,147],[170,104],[134,76],[84,35],[42,2],[34,-5],[39,-16],[44,-30]],
+  },
 ] as const;
 export type Route = typeof routes[number];
 
@@ -102,6 +106,10 @@ export interface Pass {
   triangles: number;
   calls: number;
   // Absent in reports saved before per-frame counters were introduced.
+  roofTime?: number;
+  peakRoofs?: number;
+  peakCourts?: number;
+  peakVents?: number;
   meanCalls?: number;
   meanTriangles?: number;
 }
@@ -140,6 +148,13 @@ export const measurements: [string, (p: Pass) => string][] = [
   ['Shadow map side', p => p.shadow+' px'],
 ];
 
+if (lab === 3) measurements.push(
+  ['Time with roof detail', p => Math.round((p.roofTime ?? 0)*100)+'%'],
+  ['Peak detailed roofs', p => String(p.peakRoofs ?? 0)],
+  ['Peak courtyard openings', p => String(p.peakCourts ?? 0)],
+  ['Peak vents', p => String(p.peakVents ?? 0)],
+);
+
 export function report(r: Result, device: string) {
   const [a,b] = modes.map(mode => r.passes.find(p => p.mode === mode)!);
   return [
@@ -156,6 +171,7 @@ export function report(r: Result, device: string) {
       p.drive.frames+' drive frames in '+Math.round(p.drive.ms)+' ms · '+p.descent.frames+' descent frames in '+Math.round(p.descent.ms)+' ms',
       'Finish: '+p.triangles+' triangles, '+p.calls+' calls, '+p.geometries+' geometries',
     ]),
+    ...(lab === 3 ? ['', 'Roof counts cover the nearby detail batch. Time is the share of the drive with that batch active.'] : []),
     '', 'First view includes city load through the frame after the first render. Map data was requested before both runs.',
     'Resolution is relative to full render scale. Frame times cover the drive only. Geometry memory is measured at the finish.', memoryNote,
   ].join('\n');

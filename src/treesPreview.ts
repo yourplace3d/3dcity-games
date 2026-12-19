@@ -5,7 +5,13 @@ import { World, areaCentre } from './game/world';
 import { snowing, SNOW_LYING } from './game/snow';
 import { SNOW_COVER } from './scene/snowCover';
 
-const places = [
+const berlinRoofs = [
+  { title: 'Berlin · Mitte rooftops', lat: 52.5185713, lon: 13.4094147, tilt: 0.82, distance: 210, hint: 'Follow the light rim round the inner walls. Switch between Detail and Roofs to compare the roof finish and vents.' },
+  { title: 'Berlin · Five courtyards', lat: 52.5187377, lon: 13.413958, distance: 215, hint: 'Look down into the five courtyard openings. The roof edges follow the walls and the vents stay clear.' },
+  { title: 'Berlin · Driving height', lat: 52.518326, lon: 13.40882, distance: 100.5, hint: 'Compare the roof surface and vents at normal driving height. Zoom out to check the switch to the plain overview.' },
+];
+interface Place { title: string; lat: number; lon: number; hint: string; tilt?: number; yaw?: number; lift?: number; marker?: boolean; distance?: number }
+const places: Place[] = [
   { title: 'Berlin · Tiergarten', lat: 52.5145, lon: 13.3501, hint: 'Compare the tree crowns from above. Zoom in to see the original trees and the effect of skipping distant buildings.' },
   { title: 'Paris · Arc de Triomphe', lat: 48.8738, lon: 2.295, tilt: 1.05, yaw: 2.65, lift: 12, hint: 'Look at the arch, the sculpted stonework and the small blocks that used to have doors and windows.' },
   { title: 'Berlin · Brandenburg Gate', lat: 52.5163, lon: 13.3777, tilt: 1.05, yaw: 3.37, lift: 9, hint: 'Compare the columns, the side wings and the four horses above the central passage.' },
@@ -14,6 +20,7 @@ const places = [
   { title: 'Giza · Great Pyramid', lat: 29.9792, lon: 31.1342, tilt: 1.02, yaw: 0.68, lift: 12, distance: 440, hint: 'Follow the four faces from the original footprint to the peak. The game compresses tall structures.' },
   { title: 'Washington · Monument', lat: 38.8895, lon: -77.0353, tilt: 1.06, yaw: 2.15, lift: 31, distance: 125, hint: 'Compare the taper and cap. The small entrance beside the shaft keeps its own roof.' },
   { title: 'Buenos Aires · Obelisk', lat: -34.6037, lon: -58.3816, tilt: 1.06, yaw: 2.16, lift: 15, hint: 'See how the five mapped sections meet at a single point above the avenue.' },
+  ...(lab === 3 ? berlinRoofs : []),
 ];
 const el = (id: string) => document.getElementById(id)!;
 const select = el('place') as HTMLSelectElement;
@@ -40,7 +47,7 @@ const garage = serviceIcon('garage');
 let world: World | undefined;
 let close = false, original = false, busy = false;
 if (lab) {
-  select.selectedIndex = 3;
+  select.selectedIndex = lab === 3 ? places.length-berlinRoofs.length : 3;
   close = true;
 }
 let place = places[select.selectedIndex];
@@ -51,6 +58,10 @@ async function draw() {
   const current = ++revision;
   document.body.dataset.ready = "loading";
   const w = world;
+  if (lab === 3 && w.detail) {
+    w.detail.showFlatRoofs = !original;
+    links(original);
+  }
   const [x,y] = w.proj.toLocal(place.lon,place.lat);
   const width = Math.max(canvas.clientWidth,1), height = Math.max(canvas.clientHeight,1);
   const scale = Math.min(1.5, devicePixelRatio, 1080/height, 1440/width);
@@ -59,7 +70,10 @@ async function draw() {
   camera.updateProjectionMatrix();
   const tilt = close ? place.tilt ?? 0 : 0;
   const yaw = close ? place.yaw ?? Math.PI/2 : Math.PI/2;
-  const h = close ? (place.distance ?? 90) * Math.max(1,1/camera.aspect) : 1100;
+  // The roof trial returns to its plain overview above 240 m. A narrow
+  // screen should crop the sides of the close view instead of switching it off.
+  const distance = (place.distance ?? 90) * Math.max(1,1/camera.aspect);
+  const h = close ? (lab === 3 && select.selectedIndex>=places.length-berlinRoofs.length ? Math.min(232,distance) : distance) : 1100;
   const ground = w.groundY(x,y), at = ground + (close ? place.lift ?? 0 : 0);
   camera.position.set(x - Math.cos(yaw)*Math.sin(tilt)*h, at + Math.cos(tilt)*h, -y + Math.sin(yaw)*Math.sin(tilt)*h);
   camera.up.set(Math.cos(yaw),0,-Math.sin(yaw));
@@ -93,7 +107,19 @@ async function draw() {
   el('optimized').setAttribute('aria-pressed', String(!original));
   document.body.dataset.workerJobs = String(w.detail?.workerJobs ?? 0);
   document.body.dataset.equipment = String(w.detail?.equipmentCount ?? 0);
+  document.body.dataset.roofs = String(w.detail?.flatCount ?? 0);
+  document.body.dataset.courts = String(w.detail?.courtyardCount ?? 0);
+  document.body.dataset.vents = String(w.detail?.ventCount ?? 0);
   document.body.dataset.ready = 'yes';
+}
+
+function links(baseline: boolean) {
+  const flags = graphicsFlags(modes[baseline ? 0 : 1], trials.includes('snow'));
+  const query = new URLSearchParams(location.search);
+  const extra = trials.filter(t => !['classic','rooftrial','citytrial','batchtrial','snow','nosnow'].includes(t));
+  query.set('try', [...extra,flags].join(','));
+  history.replaceState(null, '', '?'+query);
+  (el('play') as HTMLAnchorElement).href = './?fps&try='+flags+'#'+place.lat+','+place.lon;
 }
 
 async function load() {
@@ -105,12 +131,8 @@ async function load() {
   notice.textContent = 'Building the city…';
   el('hint').textContent = lab === 1 ? 'Check the roofs, windows and shadows while comparing draw calls.' :
     lab === 2 ? 'Look at the wall trim, tree colours and street surfaces. Zoom out to check the distance view.' : place.hint;
-  const flags = graphicsFlags(modes[original ? 0 : 1], trials.includes('snow'));
-  const query = new URLSearchParams(location.search);
-  const extra = trials.filter(t => !['classic','citytrial','batchtrial','snow','nosnow'].includes(t));
-  query.set('try', [...extra,flags].join(','));
-  history.replaceState(null, '', '?'+query);
-  (el('play') as HTMLAnchorElement).href = './?fps&try='+flags+'#'+place.lat+','+place.lon;
+  // The roof comparison reuses the loaded model. Timed drives remain independent.
+  links(lab !== 3 && original);
   const controls = document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('button,select');
   controls.forEach(c => c.disabled = true);
   if (world) { scene.remove(world.model.group); world.dispose(); world = undefined; }
@@ -146,7 +168,8 @@ for (const mode of ['original','optimized']) {
   el(mode).onclick = () => {
     if (world && original === (mode === 'original')) return;
     original = mode === 'original';
-    void load();
+    if (world && lab === 3) void draw();
+    else void load();
   };
 }
 new ResizeObserver(draw).observe(el('map'));

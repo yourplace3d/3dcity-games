@@ -48,9 +48,12 @@ try {
     });
     assert.ok(result.triangles > 0 && result.calls > 0 && result.width > 0 && result.height > 0);
     assert.ok(!result.overflows, 'controls fit on screen');
-    const flags = [['classic',''],['','batchtrial'],['batchtrial','citytrial']][lab];
+    const flags = [['classic',''],['','batchtrial'],['batchtrial','citytrial'],['citytrial','rooftrial']][lab];
     assert.equal(new URL(result.drive).searchParams.get('try'), [flags[mode === 'original'?0:1],process.env.SNOW?'snow':'nosnow'].filter(Boolean).join(','));
-    console.log(tag, result.triangles, result.calls, result.width, result.height);
+    result.roofs = Number(await page.getAttribute('body','data-roofs'));
+    result.courts = Number(await page.getAttribute('body','data-courts'));
+    result.vents = Number(await page.getAttribute('body','data-vents'));
+    console.log(tag,result.roofs,result.courts,result.vents, result.triangles, result.calls, result.width, result.height);
     if (shots) await page.screenshot({ path: shots + '/' + tag + '.png' });
     results[tag] = result;
     return result;
@@ -58,7 +61,16 @@ try {
   await ready();
   const count = await page.locator('#place option').count();
   assert.ok(count >= 8);
-  for (let i = 0; i < count; i++) {
+  if (lab === 3) {
+    assert.equal(await page.locator('#place').evaluate(el=>el.selectedIndex),8);
+    assert.match(await page.getAttribute('#test','href'),/lab=3/);
+    await page.tap('#zoom');
+    const far = await capture('overview','optimized');
+    assert.equal(far.roofs,0);
+    await page.tap('#zoom');
+    await ready();
+  }
+  for (let i = lab===3 ? 8 : 0; i < count; i++) {
     if (i || lab) {
       await page.selectOption('#place', { index: i });
       await ready();
@@ -73,6 +85,11 @@ try {
     const before = await capture('before' + i, 'original');
     // Giza deliberately uses the full aerial mesh to fit a 230 metre footprint.
     if (lab === 1 && (i === 3 || i === 4)) assert.ok(after.calls < before.calls);
+    if (lab === 3) {
+      assert.ok(after.roofs>0 && after.vents>0 && after.calls<=before.calls+2);
+      assert.equal(before.roofs,0);
+      if (i===9) assert.ok(after.courts>=5);
+    }
     if (lab === 2) assert.equal(after.triangles,before.triangles);
     if (lab) continue;
     if (i !== 5) assert.ok(after.triangles < before.triangles, 'reduced triangle count in scene ' + i);
@@ -92,6 +109,15 @@ try {
       await page.setViewportSize(landscape);
     }
     if (process.env.SNOW) break;
+  }
+  if (lab===3) {
+    for (const [width,height] of [[820,1180],[390,844]]) {
+      await page.setViewportSize({width,height});
+      await page.selectOption('#place',{index:width===820?8:9});
+      await ready();
+      await page.tap('#optimized');
+      assert.ok((await capture('vertical-'+width,'optimized')).roofs>0);
+    }
   }
   assert.deepEqual(errors, []);
   if (shots) writeFileSync(shots + '/counts.json', JSON.stringify(results, null, 2));

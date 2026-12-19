@@ -6,7 +6,7 @@ import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
 
 const lab = Number(process.env.LAB || 0);
-const names = [['Original','Optimized'],['Current','Compact'],['Compact','Detail']][lab];
+const names = [['Original','Optimized'],['Current','Compact'],['Compact','Detail'],['Detail','Roofs']][lab];
 const wk = !!process.env.WEBKIT;
 const shots = process.env.SHOTS;
 if (shots) await mkdir(shots,{recursive:true});
@@ -38,7 +38,8 @@ try {
   const snap = async name=>{if(shots) await page.screenshot({path:shots+'/'+name+'.png'})};
   await page.goto(url.href);
   assert.equal(await page.textContent('#order'), names.join(' → '));
-  if(wk) await page.tap('.tokyo');
+  if(lab===3) assert.equal(await page.getAttribute('#mitte','aria-pressed'),'true');
+  else if(wk) await page.tap('.tokyo');
   await snap('ready');
   await page.tap('#start');
   await page.waitForFunction(()=>document.querySelector('#phase').textContent.startsWith('Driving') || document.querySelector('#trial').hidden, null, {timeout:140000});
@@ -55,7 +56,7 @@ try {
   console.log(text);
   assert.equal(await page.evaluate(()=>window.shared),text);
   assert.equal(await page.evaluate(()=>window.copied),text);
-  assert.ok(text.includes(wk?'Setagaya':'Zehlendorf') && text.includes('Test tablet'));
+  assert.ok(text.includes(lab===3?'Mitte':wk?'Setagaya':'Zehlendorf') && text.includes('Test tablet'));
   assert.doesNotMatch(text,/NaN|Infinity|undefined/);
   const passes = await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).passes,lab?'3da-drive-lab-'+lab:'3da-drive-test-v1');
   assert.deepEqual(passes.map(p=>p.mode),names);
@@ -70,7 +71,12 @@ try {
   assert.ok(lab ? passes[0].jobs>0 : passes[0].jobs===0);
   assert.ok(passes[1].jobs>0);
   assert.equal(starts.length,3);
-  const expected = [['classic,nosnow','nosnow'],['nosnow','batchtrial,nosnow'],['batchtrial,nosnow','citytrial,nosnow']];
+  const expected = [['classic,nosnow','nosnow'],['nosnow','batchtrial,nosnow'],['batchtrial,nosnow','citytrial,nosnow'],['citytrial,nosnow','rooftrial,nosnow']];
+  if(lab===3) {
+    assert.equal(passes[0].peakRoofs,0);
+    assert.ok(passes[1].roofTime>=0 && passes[1].roofTime<=1);
+    assert.ok(text.includes('Peak courtyard openings'));
+  }
   assert.deepEqual(starts.slice(1).map(url=>new URL(url).searchParams.get('try')),expected[lab]);
   const [file]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
   assert.equal(await readFile(await file.path(),'utf8'),text);

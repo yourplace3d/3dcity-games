@@ -11,6 +11,7 @@ import { loadHeightGrid, sampleGrid } from '../geo/terrain';
 import { DATA_ZOOM, fetchTiles, parseTiles, tilesForSquare, type LoadedTile } from '../geo/tiles';
 import { loadRoofSquares } from '../geo/roofSquares';
 import { addGrain } from './surfaceGrain';
+import { FlatRoofs } from './flatRoofs';
 import { BuildingDetail } from './buildingDetail';
 import { limestone, monumentAt, monumentDetail, monumentProfile, monumentsIn, taperShaft } from './monuments';
 import { loadMapRoofs } from '../geo/roofShapesFile';
@@ -441,8 +442,9 @@ export class World {
   static async load(centre: LngLat, texturePx: number, original = false): Promise<World> {
     const trials = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(',');
     const advanced = !original && !trials.includes('classic');
-    const trial = advanced && !!import.meta.env.VITE_PREVIEW;
-    const detail = trial && trials.includes('citytrial');
+    const trial = !!import.meta.env.VITE_PREVIEW && advanced;
+    const roofTrial = trial && trials.includes('rooftrial');
+    const detail = roofTrial || (trial && trials.includes('citytrial'));
     const packed = detail || (trial && trials.includes('batchtrial'));
     // Optional shape files are never on the path to the first playable frame.
     const mapped = advanced && !trials.includes('nobatches') && roofsOn() ? loadMapRoofs(centre, AREA_SIZE_M).catch(() => null) : null;
@@ -637,6 +639,7 @@ export class World {
       };
       if (mapped) void mapped.then(shapes => { input.mapped = shapes; });
       world.detail = new BuildingDetail(model, layer, mapped ? {
+        flat: roofTrial ? new FlatRoofs(layer,model,input,monuments,!trials.includes('noequipment')) : undefined,
         input, monuments, worker: !trials.includes('noworker'), equipment: !trials.includes('noequipment'),
         windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon, packed, detail) : undefined,
         tint: (e,n,s) => {

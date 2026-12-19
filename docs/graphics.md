@@ -3,12 +3,12 @@
 19 December 2026 · [PR 119 release](https://github.com/yourplace3d/3dcity-games/pull/119) · [Devlog](../DEVLOG.md) · [Game brief](game-brief.md)
 
 A player should recognise a place during the descent and be able to follow a delivery route immediately.
-The comparison covers eight locations, including five monuments. The original roads, map footprints, collision
+The original comparison covers eight locations, including five monuments. The original roads, map footprints, collision
 shapes, doors used for deliveries, home ownership and vehicle physics remain authoritative.
 
 ## Graphics lab on PR 120
 
-The [draft](https://github.com/yourplace3d/3dcity-games/pull/120) hosts three independent comparisons.
+The [draft](https://github.com/yourplace3d/3dcity-games/pull/120) hosts four independent comparisons.
 Closing or merging it removes the Pages preview. Leave it open for device tests. A follow-up release
 needs separate review. The live game does not enable these trials.
 
@@ -17,6 +17,7 @@ needs separate review. The live game does not enable these trials.
 | [PR 119](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html) | Original, classic buildings and trees | Optimized, the release from PR 119 | [Eight places](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html) |
 | [Buildings](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1) | Current, the PR 119 renderer | Compact, grouped draws and smaller window buffers | [Compare buildings](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=1) |
 | [Surfaces](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=2) | Compact | Detail, the same buildings with extra surface detail | [Compare surfaces](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=2) |
+| [Roofs](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3) | Detail | Roofs, with large flat roofs and courtyard edges | [Berlin Mitte](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3) |
 
 **Current** and **Optimized** select the same path in this build. **Drive here** in a fixed view keeps
 the selected rendering mode. The comparison links never change the live game or its player progress.
@@ -37,10 +38,50 @@ coverage, which can differ from visible roof area at a given zoom.
 where they clear courtyards, protected landmarks and gameplay markers. Test greenery, crossings
 and cloud shadows separately. Keep adaptive WebGL, gameplay and the default renderer intact.
 
-**How to compare.** Check the Berlin block from overhead and at street level. Repeat the
-[Berlin and Tokyo drives](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1)
-with each mode first, holding the viewport constant. Record loading, driving FPS, p95 frame time,
-render scale and geometry memory. The earlier iPad measurements exclude these proposals.
+### Large flat roofs and courtyards
+
+**Preview only, 19 December 2026.** [Open Berlin Mitte](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
+and tap **Detail** and **Roofs**. The map, lighting, camera and other surfaces stay fixed. Choose
+**Five courtyards** to look straight down into the block or **Driving height** to inspect the finish
+near the car. **Zoom out** returns to the plain overview. **Drive here** keeps the selected renderer.
+
+[Run the paired drive](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
+on Berlin Mitte. Both fresh loads use the same 360 m path through the original neighbourhood.
+Zehlendorf and Setagaya remain available. Under **More measurements**, check the time with roof
+detail and the peak counts of nearby roofs, openings and visible vent units. Counts refer to the
+loaded batch, which can extend beyond the screen. A zero for Detail is expected. Copy both reports
+after running in both orders. The iPad M5 results below predate this trial.
+
+[The trial](../src/game/flatRoofs.ts) uses the existing building tops and courtyard rings. A low
+parapet follows the outer and inner walls. A translucent mineral finish reuses the ground grain.
+Vents are visual estimates, seeded from the building and aligned with long walls. A clearance
+circle must fit inside the footprint and miss every opening. Signs displace vents. The trial skips
+sights, painted homes, slopes, raised-only and incomplete roofs. A building split by a road passage
+gets one perimeter. The passage, building height, doors, collisions and map data stay unchanged.
+
+- Consider roofs above 1,050 m², over 75 m across or with interior openings. Skip very small,
+  narrow, complex or enormous shapes. Reconsider nearby roofs after 25 m of travel.
+- Add detail under 240 m and drop it by 275 m, with a 145 m neighbourhood radius, up to 24 outlines
+  and a budget of 640 edges. A square change pauses new work. Under pressure, drop vents first,
+  then the entire overlay. No extra data requests, shadow casters, GPU features or dependencies.
+- Reuse one indexed draw with 4,480 vertices and 21,760 indices of capacity (125.6 KiB).
+  Up to 16 vent units share the equipment draw, with 48 extra instance slots (3.6 KiB).
+  When equipment would otherwise be empty, it can require its own draw. Buffers stay available
+  across camera switches and are disposed with the square.
+
+**Fixed views in Chromium** at 1180 × 820 CSS pixels, 844 × 820 canvas, after the jobs settled.
+Only the large-roof layer changed. Counts include the entire render.
+
+| Berlin view | Triangles, Detail → Roofs | Draws, Detail → Roofs |
+| --- | ---: | ---: |
+| Mitte rooftops | 810,460 → 812,640 | 78 → 79 |
+| Five courtyards | 754,424 → 757,121 | 65 → 66 |
+| Driving height | 791,574 → 793,512 | 57 → 58 |
+
+A Linux WebKit portrait run at 820 × 1180 ended at 33.14 → 33.27 MiB of geometry and 18 → 18
+textures. A 630-lot Berlin marker sweep in Chromium found zero clips. These are software-rendered
+checks. Adaptive scale and shadow resolution differed during the WebKit passes. Measure loading,
+FPS, frame times and memory again in iPad Safari and on a modest phone before a release decision.
 
 ### iPad baseline from the released renderer
 
@@ -146,7 +187,9 @@ To reproduce, build with `VITE_PREVIEW=pr-120 npm run build -- --outDir dist/pr1
 installed, run `node tools/drive-benchmark-test.mjs` for Berlin or set `WEBKIT=1` for Tokyo.
 `CHROME_PATH` can select an installed Chromium. The script checks real downloads, simulates native
 sharing and clipboard access, then checks the manual fallback, interruption and recovery.
-Set `LAB=1` for Buildings or `LAB=2` for Surfaces with either this script or `tools/graphics-test.mjs`.
+Set `LAB=1` for Buildings, `LAB=2` for Surfaces or `LAB=3` for Roofs with either this script or
+`tools/graphics-test.mjs`. Set `BUILD_DIR=dist/pr119` for the build above. Lab 3 uses Berlin Mitte
+in both browsers. `LAB=3 WORKER=1 node tools/roof-marker-check.mjs` checks signs in the same square.
 Use `LAB=1 WORKER=1 node tools/roof-marker-check.mjs` to check icon clearance. Run
 `node tools/building-batch-test.mjs` for the fixed samples and pixel comparisons.
 

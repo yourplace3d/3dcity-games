@@ -12,7 +12,7 @@ function app() {
   comparisons.forEach((c,i) => {
     const link = document.createElement('a');
     link.href = './benchmark.html' + (i ? '?lab='+i : '');
-    link.textContent = ['PR 119','Buildings','Surfaces'][i];
+    link.textContent = ['PR 119','Buildings','Surfaces','Roofs'][i];
     link.title = c.modes.join(' / ');
     if (i === lab) link.setAttribute('aria-current','page');
     el('comparisons').append(link);
@@ -22,7 +22,11 @@ function app() {
   const headings = document.querySelectorAll('thead th');
   modes.forEach((mode,i) => headings[i+1].textContent = mode);
 
-  let index = 0;
+  let index = lab === 3 ? 2 : 0;
+  if (lab === 3) {
+    el('cities').classList.add('three');
+    button('mitte').hidden = false;
+  }
   let latest: Result | undefined;
   try {
     const saved: Result = JSON.parse(localStorage.getItem(key) || 'null');

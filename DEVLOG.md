@@ -4,6 +4,52 @@
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · Nuremberg street and taxi playtest
+
+The iPad playtest exposed two interruptions. On narrow streets a property card covered the car, and after
+a swim a chapter invitation replaced the passenger. [Replay that starting point](docs/company-trial.md#replay-the-nuremberg-feedback)
+with three deliveries, $810 and a van. Property details and chapter three now open on tap. Three illustrated
+contacts keep local names. Cars and vans can take fares and work taxi routes. A failed fare waits for the
+player to retry or dismiss it. [Mission priorities](docs/roadmap.md#what-gets-the-screen-and-directions)
+keep other offers out of the way.
+
+[Touch regression](tools/street-test.mjs) covers a simulated water entry at the drop-off, a bike, a van,
+one payment, a timeout and the property controls. The sun now follows a fixed shadow grid to reduce shimmer
+on moving views. Recheck the roofs on the original iPad in the same streets before considering release.
+
+## 19 December 2026 · Trial #122 · Camera descent on slow devices
+
+Nuremberg reached play but the camera took longer than 75 seconds to land under software rendering.
+The 4.3-second opening used the same 50 ms frame limit as vehicle physics. The descent now follows
+elapsed time with a one-second limit per frame. A test checks that traffic, job clocks and employee shifts
+still advance at the original rate. The revised Nuremberg run completed the fully rendered descent on
+software graphics. Measure the result on a physical iPad before release. During a loaded test run an
+invite form timer fired after its test DOM was removed. Its test now finishes pending focus callbacks
+before teardown. The company shortcut now leads straight to its taxi action, keeping the open-jobs card and trophies for sample homes off the driving screen.
+
+## 19 December 2026 · Combined gameplay trial · codex/roadmap-trial
+
+Players needed a reason to take the next job and a way to recognise their own work in the management game.
+The owner asked to try the [whole roadmap](docs/roadmap.md) together. The #118 opening now leads to a taxi fare
+and a first hire in chapter 11. The trial adapts the staff, garage, map and depot work from #76. It keeps
+the current chapter 1 and exempts working cars from the existing fee. A driver earns only during play.
+The [playtest guide](docs/company-trial.md) covers the phone and iPad flows, provisional costs, inventory,
+property staff, second branch and tests. The model exposed a shared limit that made a larger fleet earn the
+same per day. Depot upgrades now raise that limit. Check shorter sessions, physical-device performance
+and the opening counts before release. Production and database changes remain separate.
+
+[Trial #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio#Nuremberg)
+also includes the covered-lane routing update from main. The first Nuremberg simulation produced one $240 fare,
+$96 wages and a $144 payout before the empty return. This is a scripted example, not a balance measurement.
+
+## 19 December 2026 · Roadmap decision · A taxi driver can be the first hire
+
+The [roadmap](docs/roadmap.md#then-a-taxi-driver-as-the-first-hire) now connects an early fare to chapter 11.
+The owner chose taxis as the first job to automate. A tenant can take a new passenger on a route the player
+already knows, with one car and no depot. [#76](https://github.com/yourplace3d/3dcity-games/pull/76) remembers
+deliveries only. First test a fare driven by the player, then check the employee's payout and car recall.
+This is a plan. The live game is unchanged.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with

@@ -97,6 +97,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('arriving on a slow device', () => {
+  it('lands after about four real seconds without fast-forwarding gameplay or jumping after a stall', async () => {
+    const { g } = await town(0);
+    Object.assign(g, { descent: 4.3 });
+    let played = 0;
+    g.ticks.push(dt => { played += dt; });
+    g.update(35, idle);
+    expect(g.landed).toBe(false);
+    for (let i = 0; i < 32; i++) g.update(0.1, idle);
+    expect(g.landed).toBe(false);
+    g.update(0.2, idle);
+    expect(g.landed).toBe(true);
+    expect(played).toBeCloseTo(34 * 0.05);
+  });
+});
+
 describe('the arrow leads by road', () => {
   it('to the package nearest by road, not to the one straight across the river', async () => {
     const { g } = await town(0);

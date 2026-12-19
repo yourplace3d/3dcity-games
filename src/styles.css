@@ -184,6 +184,8 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 #bigmap-key .dot.sub { border-radius: 2px; }
 #bigmap-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #bigmap-buttons button { font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 11px 8px; min-height: 44px; cursor: pointer; }
+#bigmap-buttons:has(#btn-company-map:not([hidden])) { grid-template-columns: repeat(3, minmax(0,1fr)); }
+#bigmap-buttons #btn-company-map[aria-pressed=true] { color:#78f3c7; border-color:#78f3c7; }
 #bigmap-buttons #btn-map-close { background: var(--yellow); color: #1a1a1a; border-color: transparent; }
 #btn-line[aria-pressed='true'] { border-color: var(--cyan); color: var(--cyan); }
 @media (max-width: 420px) {
@@ -195,6 +197,7 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
   #bigmap-canvas { grid-area: map; }
   #bigmap-top { grid-area: top; display: grid; }
   #bigmap-key { grid-area: key; display: grid; align-content: start; }
+  #bigmap-buttons:has(#btn-company-map:not([hidden])) { grid-template-columns: 1fr; }
   #bigmap-buttons { grid-area: buttons; grid-template-columns: 1fr; }
 }
 /* touch: the left of the screen is the stick, so the map sits under the numbers: under all of them, with
@@ -389,13 +392,19 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 /* a car for sale has one button, not two */
 #forsale .kept.sale { grid-template-columns: 14px 1fr auto; }
 #forsale .kept.sale button { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale button.staff.route { background: #30353e; color: var(--ink); border-color: var(--line); }
+/* the depot's orders board, in its home's panel (`depotUi.ts`): an order is orange, as a supply run's ring */
+#forsale b.depot-head { margin-top: 6px; }
+#forsale button.depot.order { background: #ff8a1f; color: #1c1f24; border-color: transparent; }
+#forsale button.depot.off { background: #30353e; color: var(--ink); border-color: var(--line); }
+#forsale p.small.depot-done { opacity: 0.55; }
 /* a part of the garage's panel: its own job, what is for sale */
 #forsale b.part { margin-top: 6px; }
 #forsale button.care { background: var(--green); color: #1c1f24; border-color: transparent; }
 #forsale .paints { display: flex; flex-wrap: wrap; gap: 6px; }
 #forsale .paints button.swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); background: #30353e; color: var(--ink); text-align: center; font-weight: 700; }
 #forsale .paints button.swatch.on { border-color: var(--yellow); box-shadow: 0 0 0 2px #16181c inset; }
-@media (max-width: 640px) { #forsale { right: auto; left: 50%; transform: translateX(-50%); top: calc(210px + env(safe-area-inset-top)); width: min(300px, calc(100vw - 32px)); font-size: 13px; } }
+
 /* a card over the game */
 .over { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(12, 14, 17, 0.72); }
 .over[hidden] { display: none; }
@@ -813,7 +822,12 @@ body.touch:has(#minimap[data-corner='bl']) #hud #recovery {
 }
 
 /* The first three chapters share a small contact strip and a savings goal. */
-.contact { width: 38px; height: 38px; flex: none; border-radius: 50%; }
+.contact {
+  display: inline-block; width: 38px; height: 38px; flex: none; border-radius: 10px;
+  background: #294052 url('./contacts.webp') 0 50% / 300% 100% no-repeat;
+}
+.contact-courier { background-position: 50% 50%; }
+.contact-agent { background-position: 100% 50%; }
 #coach-n { display: flex; align-items: center; gap: 9px; }
 #coach-n .contact { width: 32px; height: 32px; }
 #savings { display: grid; gap: 4px; color: #ffdf80; font-weight: 650; }
@@ -976,3 +990,141 @@ body.touch:has(#minimap[data-corner='bl']) #hud #recovery {
   #heat svg { display: none; }
   #heat .pursuit-bottom { gap: 2px; }
 }
+
+/* Company dispatch stays inside the pause sheet. The driving HUD keeps one destination. */
+#business { display:grid; gap:9px; margin:14px 0; text-align:left; font-variant-numeric:tabular-nums; min-width:0; }
+#business button, #business select { min-height:44px; white-space:normal; overflow-wrap:anywhere; margin:0; line-height:1.28; }
+#business small { color:#b9c9d6; font-size:13px; line-height:1.4; }
+#business .fare-start, #next-fare { color:#241b00; background:var(--yellow); font-weight:750; }
+#next-fare { width:100%; min-height:44px; margin:10px 0; }
+#business .biz-open, #business .biz-assign { background:#5de1b6; color:#0a2b29; font-weight:700; }
+#business .biz-light, #business .biz-back { color:#c0d7e4; border:1px solid #415365; background:transparent; }
+#business .biz-title, .biz-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.biz-row { line-height:1.35; font-size:14px; }
+.biz-row strong { text-align:right; }
+.biz-title b { font-size:22px; color:#70e7ba; }
+.biz-nav { display:flex; gap:5px; }
+#business .biz-nav button { flex:1; padding:6px; font-size:14px; }
+#business .biz-nav button[aria-pressed=true] { border-color:#6bf2c0; color:#72ebc0; background:#173535; }
+.biz-ledger,.biz-car { background:#1b2633; padding:13px; border:1px solid #384b5c; border-radius:14px; display:grid; gap:9px; }
+.biz-ledger progress { width:100%; height:7px; accent-color:#62e8b8; }
+#business select { background:#0f1926; color:white; border-radius:9px; border:1px solid #475767; padding:6px; font:inherit; width:100%; }
+#business .biz-route { display:grid; gap:5px; text-align:left; border:1px solid #405669; background:#24374a; }
+#business .biz-route strong { color:#ffdd55; font-size:15px; }
+#business .biz-route small { color:#e4ecfc; font-weight:500; }
+#business .biz-car .biz-back { justify-self:start; }
+#business .cancel-shift { color:#ffa697; }
+#business button:disabled { opacity:.55; }
+/* A short task line above the trip figures. Street actions stay on the left,
+   out of the way of the car and the right-hand touch controls. */
+#hud #job > small { display: block; font-size: 12px; color: #b7cde0; font-variant-numeric: tabular-nums; }
+#hud #job[data-kind=taxi] { border-left: 4px solid var(--yellow); text-align: left; }
+#job[data-kind=taxi] > span { display: block; color: #ffe382; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#hud #job.late > small { color: #ff998b; }
+#hud { --street-base: calc(16px + env(safe-area-inset-bottom)); }
+body:not(.touch) #hud, #hud:has(#minimap[data-corner='bl']) { --street-base: calc(202px + env(safe-area-inset-bottom)); }
+body:not(.touch) #hud:has(#minimap[data-corner]:not([data-corner='bl'])) { --street-base: calc(16px + env(safe-area-inset-bottom)); }
+#hud :is(#street, #fare-retry, #openjobs, #forsale) {
+  left: calc(12px + env(safe-area-inset-left)); bottom: var(--street-base);
+  right: auto; top: auto; transform: none; text-align: left;
+}
+#hud #street {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; padding: 0;
+  width: fit-content; max-width: calc(100vw - 150px - env(safe-area-inset-left));
+  border: none; background: none; backdrop-filter: none; box-shadow: none;
+}
+#street button, #fare-retry button {
+  pointer-events: auto; touch-action: manipulation; cursor: pointer; min-height: 44px;
+  background: #101e2ef2; color: #f3f8ff; border: 1px solid #ffffff47; border-radius: 13px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 12px;
+  font: 650 14px/1.2 system-ui,sans-serif; box-shadow: 0 3px 12px #08152538;
+}
+#street #home-lead { padding-left: 5px; color: #ffe382; border-color: #ffdc728a; }
+#street .contact { width: 34px; height: 34px; border-radius: 9px; }
+#street svg { width: 18px; height: 18px; fill: none; stroke: #7ce9bb; stroke-width: 2; stroke-linejoin: round; }
+#street [aria-expanded=true] { border-color: #7ce9bb; }
+#street [aria-expanded=true] svg { display: none; }
+#street [aria-expanded=true]::before { content: '×'; font-size: 20px; }
+#hud #fare-retry, #hud #openjobs, #hud #forsale {
+  width: min(300px, 44vw); background: #101e2efa; padding: 13px;
+  max-height: calc(100dvh - var(--street-base) - 125px - env(safe-area-inset-top));
+  border-radius: 16px; font-size: 14px; line-height: 1.4; overflow-y: auto;
+  touch-action: pan-y; overscroll-behavior: contain; pointer-events: auto;
+}
+#hud #forsale[data-lot]:not([data-open]) { display: none; }
+/* A touch drawer owns its space until it closes. Keep the trial tool and
+   old notifications clear of task headings and purchasing controls. */
+#hud :is(#forsale, #openjobs, #fare-retry) { z-index: 3; }
+#hud #street { z-index: 4; }
+#hud :is(#forsale[data-open], #forsale:not([data-lot]):not([hidden]), #openjobs:not([hidden])) ~ #toasts { visibility: hidden; }
+body:has(#mission:not([hidden]), #firsthome:not([hidden]), #forsale[data-open], #forsale:not([data-lot]):not([hidden]),
+  #openjobs:not([hidden]), #fare-retry:not([hidden])) #dev-open { visibility: hidden; }
+@media (max-width: 640px) {
+  body:not(.touch) #hud { --street-base: calc(16px + env(safe-area-inset-bottom)); }
+  #hud .job ~ #toasts { max-width: calc(100vw - 144px); }
+  #hud #job[data-kind=taxi] { max-width: min(45vw, 260px); }
+}
+@media (min-width: 540px) and (max-width: 860px) {
+  #mission .card, #firsthome .card { max-width: min(340px, calc(50vw - 24px)); }
+  #mission .card .row button, #firsthome .card .row button { padding-inline: 10px; font-size: 14px; }
+}
+#hud #forsale[data-lot], #hud #openjobs {
+  bottom: calc(var(--street-base) + 52px);
+  max-height: max(100px, calc(100dvh - var(--street-base) - 182px - env(safe-area-inset-top)));
+}
+#hud #forsale > b:first-child { color: #7ce9bb; font-size: 16px; }
+#hud #forsale button:not(.swatch) { min-height: 44px; }
+#hud #fare-retry { border-left: 4px solid var(--yellow); }
+#fare-retry b { color: #ffe382; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }
+#retry-route { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin: 3px 0 10px; }
+#fare-retry > div { display: flex; gap: 6px; }
+#fare-retry button { padding: 6px 9px; border-radius: 10px; font-size: 13px; flex: 1; }
+#fare-retry #retry-yes { flex: 1.4; background: var(--yellow); color: #101e2e; border: 0; }
+body:has(#mission:not([hidden]), #firsthome:not([hidden])) :is(#touch, #hud) { visibility: hidden; }
+#mission, #firsthome {
+  place-items: end start; background: linear-gradient(80deg, #04132096, #04132038);
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+#mission .card, #firsthome .card {
+  width: min(360px, 100%); background: #101e2efa; border: 1px solid #aec5da50;
+  padding: 17px; font-size: 15px; touch-action: pan-y;
+}
+#mission .card h2, #firsthome .card h2 { font-size: 22px; letter-spacing: -.025em; }
+#mission .card .kicker { font-size: 11px; line-height: 1.4; color: #8dece2; }
+#mission .arrival-message, #firsthome .arrival-message {
+  grid-template-columns: 84px 1fr; grid-template-rows: 1fr auto; align-items: end;
+  padding: 0 10px 0 0; border-radius: 12px; overflow: hidden; margin: 12px 0;
+  background: #1d3348; font-size: 14px;
+}
+:is(#mission, #firsthome) .arrival-message .contact { align-self: center; width: 84px; height: 84px; border-radius: 10px; }
+:is(#mission, #firsthome) .arrival-message strong { padding-top: 8px; font-size: 15px; }
+:is(#mission, #firsthome) .arrival-message > span:last-child { padding-bottom: 10px; }
+:is(#mission, #firsthome) .row { margin: 14px 0 0; }
+:is(#mission, #firsthome) .row button { min-height: 44px; }
+:is(#mission, #firsthome) .row .primary { flex-grow: 1; }
+@media (max-width: 540px) {
+  #hud #fare-retry, #hud #openjobs, #hud #forsale { width: calc(100vw - 148px); max-width: 268px; font-size: 13px; padding: 10px; }
+  #fare-retry > div { flex-wrap: wrap; }
+  #fare-retry button { min-width: min-content; }
+}
+@media (max-height: 490px) {
+  #hud #fare-retry { max-height: calc(100dvh - var(--street-base) - 10px); }
+  #hud:has(#minimap[data-corner='bl']), body:not(.touch) #hud { --street-base: calc(10px + env(safe-area-inset-bottom)); }
+  #mission .card, #firsthome .card { padding: 12px; font-size: 14px; }
+  #mission .arrival-message, #firsthome .arrival-message { margin: 6px 0; }
+}
+#pane-game:has(.biz-title) > :not(#business) { display:none; }
+@media (max-width:440px), (max-height:620px) {
+  #pause > .card { padding:14px; max-width:100%; }
+  #business .biz-nav button { font-size:13px; }
+  #business .biz-row { font-size:13px; }
+}
+
+body:has(#pause:not([hidden])) #dev-open { display:none; }
+#business .biz-title { position:sticky; top:0; z-index:1; background:#22272e; padding:4px 0; }
+#business button, #business select { touch-action:manipulation; }
+#pause .menu-head { position:sticky; top:0; z-index:3; background:#22272e; }
+#cash.paid { animation:cash-in .58s ease-out; }
+@keyframes cash-in { 35% { color:#fff9cb; text-shadow:0 0 12px #63fab7; transform:translateX(4px); } }
+@media (prefers-reduced-motion:reduce) { #cash.paid { animation:none; } }

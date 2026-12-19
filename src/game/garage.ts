@@ -44,7 +44,7 @@ export const SPOTS = 3;
 export const CITY_KM = 25;
 /** what a garage costs (the owner, 29 November: "I'd say 5000") */
 export const GARAGE_PRICE = 5000;
-/** the day's fee for each car kept (the owner: "per day like 100") */
+/** Daily parking fee. Cars out on a shift are exempt. */
 export const FEE = 100;
 /** the most garages owned, and cars kept, in all: far more cities than anyone plays */
 const OWNED_MAX = 100;
@@ -241,12 +241,14 @@ export function park(g: Garage, make: Make, lat: number, lon: number, now: numbe
 /**
  * The fee a garage is owed for today: `FEE` for each car kept there since before today, once for a day the
  * player is in its city. Nothing where today's is paid, nothing for a car parked today, and nothing for
- * days away: like rent, it is counted by the days one comes back.
+ * days away: like rent, it is counted by the days one comes back. `working`: a car out on a route with a
+ * driver, which costs nothing. `fee`: for each car, `FEE` unless given.
  */
-export function feeDue(g: Garage, own: Own, now: number): number {
+export function feeDue(g: Garage, own: Own, now: number, working: (id: number) => boolean = () => false, fee = FEE): number {
   const today = dayOf(now);
   if (own.paid === today) return 0;
-  return carsOf(g, own).filter((c) => dayOf(c.at) !== today).length * FEE;
+  // a car out on a route with a driver costs no fee (`staff.ts`; the owner, 3 December 2026)
+  return carsOf(g, own).filter((c) => dayOf(c.at) !== today && !working(c.id)).length * fee;
 }
 
 /** Today's fee is paid at a garage: its cars can be taken out again. */

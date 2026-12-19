@@ -308,7 +308,7 @@ export class DoorbellUi {
     // at the door
     if (d > LEFT_M) this.left = true;
     if (game.speed() > 3) this.walkSaid = false;
-    const free = !game.job && !game.party && !game.find && !this.host.blocked();
+    const free = !game.job && !game.order && !game.party && !game.find && !this.host.blocked();
     const where = r.door ? atDoor(d, !!game.car, game.speed()) : null;
     if (where === 'here' && this.left && free) this.meet(r, h);
     else if (where === 'walk' && free && !this.walkSaid && (shows || r.answered)) {

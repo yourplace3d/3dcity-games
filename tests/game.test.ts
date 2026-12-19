@@ -23,6 +23,8 @@ interface Internals {
   mine: Car | null;
   blowT: number;
   blown: Car | null;
+  clock: number;
+  interruptFare: (why: 'caught' | 'late' | 'dropped') => void;
   frozen: number;
   routePts: Array<[number, number]> | null;
   dry: [number, number];
@@ -120,6 +122,53 @@ describe('city changes', () => {
 
     expect(inside(g).dry).toEqual([-250, 10]);
     expect(inside(g).sinking?.shore).toEqual([-250, 10]);
+  });
+});
+
+describe('fare recovery', () => {
+  const ride = { id: 'ride', pick: {lon: 0, lat: 0}, drop: {lon: 2, lat: 1}, pay: 180, say: '',
+    fare: { passenger: 'Ria', destination: 'Market' } };
+
+  it('reserves the original ride before pickup and waits for recovery and police to clear', () => {
+    const g = game();
+    g.startOrder(ride);
+    expect(g.offersPaused).toBe(true);
+    inside(g).interruptFare('caught');
+    expect(g.order).toBeNull();
+    expect(g.retryFare).toEqual(ride);
+    inside(g).frozen = 1;
+    g.answerFare(true);
+    expect(g.order).toBeNull();
+    inside(g).frozen = 0;
+    g.heat = 1;
+    g.answerFare(false);
+    expect(g.retryFare).toEqual(ride);
+    g.heat = 0;
+    g.answerFare(true);
+    g.answerFare(false);
+    expect(g.order).toEqual(ride);
+    expect(g.job).toBeNull();
+    expect(g.retryFare).toBeNull();
+    expect(g.delivered).toBe(0);
+  });
+
+  it('leaves a quiet interval after dismissal and clears pending choices on mode changes', () => {
+    const g = game();
+    g.startOrder(ride);
+    inside(g).interruptFare('dropped');
+    g.answerFare(false);
+    expect(g.retryFare).toBeNull();
+    expect(g.offersPaused).toBe(true);
+    inside(g).clock += 5;
+    expect(g.offersPaused).toBe(false);
+    g.startOrder(ride);
+    inside(g).interruptFare('dropped');
+    g.openPlay();
+    expect(g.canAnswerFare).toBe(false);
+    expect(g.offersPaused).toBe(false);
+    g.startOrder(ride);
+    g.endOrder();
+    expect(g.retryFare).toBeNull();
   });
 });
 
@@ -378,6 +427,37 @@ describe('a slide on a touch screen', () => {
     }
     expect(most).toBeGreaterThan((150 * Math.PI) / 180);
     expect(moves).toContain('spin');
+  });
+
+  it('stops at the kerb before reversing, with a direct reverse on the stick', async () => {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const car = g.cars[0];
+    g.seat(car);
+    Object.assign(car,{th:0,vx:0.2,vy:0});
+    const driver = g as unknown as Steer;
+    driver.steerMine(car,stick(0,0,true),0.02);
+    expect([car.vx,car.controls.throttle]).toEqual([0,0]);
+    for (let i=0;i<13;i++) driver.steerMine(car,stick(0,0,true),0.02);
+    expect(car.controls.throttle).toBe(-1);
+    driver.steerMine(car,stick(-1,0,false),0.02);
+    expect(car.controls.throttle).toBe(-1);
+  });
+
+  it('recovers the same car at rest but never while driving', async () => {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const car = g.cars[0];
+    g.seat(car);
+    inside(g).frozen=0;
+    Object.assign(car,{x:233,y:3,th:0,vx:10,vy:0,hp:72});
+    expect(g.straighten()).toBe(false);
+    car.vx=0;
+    expect(g.straighten()).toBe(true);
+    expect(g.car).toBe(car);
+    expect([car.y,car.hp]).toEqual([0,72]);
   });
 
   it('brakes as before going straight, or slowly', async () => {

@@ -90,14 +90,17 @@ describe('the card of the first flat, put off', () => {
       syncSpecial: () => undefined,
       talkingHome: () => null,
       cheapPrice: () => 400,
-    }) as { missionTick: () => void };
+    }) as { missionTick: () => void; readInvite: () => void };
     /** the deliveries at which the card came, delivering up to `to` and saying "Later" each time */
     const cameAt: number[] = [];
     for (let d = 2; d <= 30; d++) {
       game.delivered = d;
       const before = cards.length;
       // looked at many times between two deliveries, as the game does
-      for (let i = 0; i < 5; i++) ui.missionTick();
+      for (let i = 0; i < 5; i++) {
+        ui.missionTick();
+        ui.readInvite();
+      }
       if (cards.length > before) {
         expect(cards.length).toBe(before + 1);
         cameAt.push(d);

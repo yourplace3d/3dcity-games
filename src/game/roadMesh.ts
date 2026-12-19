@@ -279,6 +279,7 @@ export async function buildRoadMeshes(
   pause: () => Promise<void>,
   wet: (x: number, y: number) => boolean = () => false,
   river: (x: number, y: number) => boolean = () => false,
+  styleAsphalt?: (material: MeshStandardMaterial) => void,
 ): Promise<Group> {
   const kerb = new Strip();
   const fill = new Strip();
@@ -412,8 +413,10 @@ export async function buildRoadMeshes(
   }
   await pause();
   const g = new Group();
+  const asphalt = fill.mesh(PALETTE.roadFill, 5);
+  styleAsphalt?.(asphalt.material);
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
-  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), ...shade.map((st, k) => st.mesh(SHADES[k], 6)));
+  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), asphalt, paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), ...shade.map((st, k) => st.mesh(SHADES[k], 6)));
   for (const [parts, color] of [[concrete, '#d9d3c7'], [earth, PALETTE.forest], [dark, '#121417']] as const) {
     if (!parts.length) continue;
     const mesh = new Mesh(mergeGeometries(parts), new MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 }));

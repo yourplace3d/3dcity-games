@@ -67,6 +67,28 @@ describe('windows', () => {
     expect(new Set(drawn[0]).size).toBeGreaterThan(20);
   });
 
+  it('packs signed window values within half a quantization step', () => {
+    const raw = walls(here,houses), compact = walls(here,houses);
+    styleWindows(raw,[],here.lat,here.lon);
+    styleWindows(compact,[],here.lat,here.lon,true);
+    for (const key of ['aWinA','aWinB']) {
+      const a = raw.attributes[key].array, b = compact.attributes[key].array;
+      expect(b.byteLength).toBe(a.byteLength/2);
+      expect(Math.max(...Array.from(a,(x,i)=>Math.abs(x-b[i]/4096)))).toBeLessThan(0.000123);
+    }
+  });
+
+  it('keeps regional trim off landmarks and uses the existing local style for homes', () => {
+    for (const [at,trim] of [[here,0.125],[{lat:35.65,lon:139.65},0.25]] as const) {
+      const g = walls(at,[{at,w:10,d:10,high:8}]);
+      styleWindows(g,[],at.lat,at.lon,true,true);
+      expect(g.attributes.aWinB.getZ(0)/4096 % 1).toBe(trim);
+      styleWindows(g,[{x:0,y:0}],at.lat,at.lon,true,true);
+      expect(g.attributes.aWinA.getX(0)).toBe(0);
+      expect(g.attributes.aWinB.getZ(0)).toBe(0);
+    }
+  });
+
   it('a sight stays bare', () => {
     const g = walls(here, [houses[2]]);
     const [e, n] = makeProjector(here).toLocal(houses[2].at.lon, houses[2].at.lat);

@@ -1,7 +1,7 @@
 import type { InstancedMesh, Object3D } from 'three';
 
-export const modes = ['Original', 'Optimized'] as const;
-export type Mode = typeof modes[number];
+import { lab, modes, type Mode } from './comparison';
+export type { Mode } from './comparison';
 export const driveMs = 24_000;
 export const distance = 360;
 export const descentMs = 4500;
@@ -19,6 +19,10 @@ export const routes = [
     place: 'Tokyo · Setagaya', centre: { lat: 35.6472332, lon: 139.6514574 },
     points: [[-67,-206],[-73,-203],[-106,-183],[-137,-162],[-167,-140],[-178,-130],[-192,-99],
       [-198,-96],[-198,-80],[-183,-43],[-181,-14],[-169,19],[-167,36],[-163,63],[-158,87],[-153,109],[-137,179]],
+  },
+  {
+    place: 'Berlin · Mitte', centre: { lat: 52.5175171, lon: 13.4078201 },
+    points: [[308,212],[224,147],[170,104],[134,76],[84,35],[42,2],[34,-5],[39,-16],[44,-30]],
   },
 ] as const;
 export type Route = typeof routes[number];
@@ -101,6 +105,13 @@ export interface Pass {
   jobs: number;
   triangles: number;
   calls: number;
+  // Absent in reports saved before per-frame counters were introduced.
+  roofTime?: number;
+  peakRoofs?: number;
+  peakCourts?: number;
+  peakVents?: number;
+  meanCalls?: number;
+  meanTriangles?: number;
 }
 export interface Result {
   version: string;
@@ -123,6 +134,8 @@ export const measurements: [string, (p: Pass) => string][] = [
   ['Drive FPS', p => p.drive.fps.toFixed(1)],
   ['Geometry memory', p => mb(p.final)],
   ['Mean resolution', p => Math.round(p.meanScale*100)+'%'],
+  ['Mean draw calls', p => p.meanCalls?.toFixed(1) ?? '—'],
+  ['Mean triangles', p => p.meanTriangles == null ? '—' : Math.round(p.meanTriangles).toLocaleString('en-US')],
   ['City load', p => Math.round(p.loadMs)+' ms'],
   ['Descent FPS', p => p.descent.fps.toFixed(1)],
   ['Frame time · p95', p => p.drive.p95.toFixed(1)+' ms'],
@@ -135,22 +148,30 @@ export const measurements: [string, (p: Pass) => string][] = [
   ['Shadow map side', p => p.shadow+' px'],
 ];
 
+if (lab === 3) measurements.push(
+  ['Time with roof detail', p => Math.round((p.roofTime ?? 0)*100)+'%'],
+  ['Peak detailed roofs', p => String(p.peakRoofs ?? 0)],
+  ['Peak courtyard openings', p => String(p.peakCourts ?? 0)],
+  ['Peak vents', p => String(p.peakVents ?? 0)],
+);
+
 export function report(r: Result, device: string) {
   const [a,b] = modes.map(mode => r.passes.find(p => p.mode === mode)!);
   return [
     '3DA · Drive test · '+r.version+' · '+r.when,
     routes[r.route].place+' · '+distance+' m · '+driveMs/1000+' s each · '+r.viewport,
     ...(device.trim() ? ['Device: '+device.trim()] : []),
-    'Graphics replay v1 · adaptive WebGL · no traffic, HUD or snow',
+    'Graphics replay '+(lab ? 'v2 · lab '+lab : 'v1')+' · adaptive WebGL · no traffic, HUD or snow',
     'Shared map preparation: '+Math.round(r.preparationMs)+' ms',
     'Run order: '+r.passes.map(p => p.mode).join(' → '),
-    '', 'Original / Optimized',
+    '', modes.join(' / '),
     ...measurements.map(([title,value]) => title+': '+value(a)+' / '+value(b)),
     ...r.passes.flatMap(p => [
       '',p.mode+' · '+p.buildings+' buildings · '+p.jobs+' roof worker jobs',
       p.drive.frames+' drive frames in '+Math.round(p.drive.ms)+' ms · '+p.descent.frames+' descent frames in '+Math.round(p.descent.ms)+' ms',
       'Finish: '+p.triangles+' triangles, '+p.calls+' calls, '+p.geometries+' geometries',
     ]),
+    ...(lab === 3 ? ['', 'Roof counts cover the nearby detail batch. Time is the share of the drive with that batch active.'] : []),
     '', 'First view includes city load through the frame after the first render. Map data was requested before both runs.',
     'Resolution is relative to full render scale. Frame times cover the drive only. Geometry memory is measured at the finish.', memoryNote,
   ].join('\n');

@@ -1,13 +1,32 @@
-import { descentMs, distance, driveMs, measurements, memoryNote, modes, report, routes, type Mode, type Pass, type Result, type Signal } from './metrics';
+import { descentMs, distance, driveMs, measurements, memoryNote, report, routes, type Mode, type Pass, type Result, type Signal } from './metrics';
+
+import { comparisons, graphicsFlags, lab, modes } from './comparison';
 
 const el = (id: string) => document.getElementById(id)!;
 const button = (id: string) => el(id) as HTMLButtonElement;
-const key = '3da-drive-test-v1';
+const key = lab ? '3da-drive-lab-'+lab : '3da-drive-test-v1';
 const version = [import.meta.env.VITE_PREVIEW || 'local', import.meta.url.split('/').pop()?.split('.')[0]].join(' · ');
 const viewport = () => innerWidth+'×'+innerHeight+' CSS px · DPR '+devicePixelRatio;
 
 function app() {
-  let index = 0;
+  comparisons.forEach((c,i) => {
+    const link = document.createElement('a');
+    link.href = './benchmark.html' + (i ? '?lab='+i : '');
+    link.textContent = ['PR 119','Buildings','Surfaces','Roofs'][i];
+    link.title = c.modes.join(' / ');
+    if (i === lab) link.setAttribute('aria-current','page');
+    el('comparisons').append(link);
+  });
+  document.querySelector('.lead')!.textContent = comparisons[lab].explanation;
+  if (lab) document.querySelector<HTMLAnchorElement>('header a')!.href = './trees.html?lab='+lab;
+  const headings = document.querySelectorAll('thead th');
+  modes.forEach((mode,i) => headings[i+1].textContent = mode);
+
+  let index = lab === 3 ? 2 : 0;
+  if (lab === 3) {
+    el('cities').classList.add('three');
+    button('mitte').hidden = false;
+  }
   let latest: Result | undefined;
   try {
     const saved: Result = JSON.parse(localStorage.getItem(key) || 'null');
@@ -100,7 +119,7 @@ function app() {
       };
       const timeout = setTimeout(() => finish('The test took too long. Check your connection and retry.'),120_000);
       window.addEventListener('message',onMessage);
-      frame.src = './benchmark.html?route='+route+'&pass='+mode+'&try='+(mode === modes[0] ? 'classic,' : '')+'nosnow';
+      frame.src = './benchmark.html?route='+route+'&pass='+mode+'&try='+graphicsFlags(mode)+(lab ? '&lab='+lab : '');
       el('view').append(frame);
     });
 
@@ -158,8 +177,17 @@ function app() {
       th.textContent = name;
       tr.append(th);
       for (const mode of modes) tr.insertCell().textContent = value(result.passes.find(p => p.mode === mode)!);
-      (i < 4 ? el('mainRows') : rows).append(tr);
+      (i < 5 ? el('mainRows') : rows).append(tr);
     });
+    const [a,b] = modes.map(mode => result.passes.find(p => p.mode === mode)!);
+    const changes = el('change');
+    changes.hidden = !a.meanCalls || !b.meanCalls;
+    const percent = (after: number, before: number) => {
+      const delta = 100 * (after/before-1);
+      return (delta > 0 ? '+' : '') + delta.toFixed(1)+'%';
+    };
+    if (a.meanCalls && b.meanCalls) changes.textContent = b.mode+' vs '+a.mode+' · '+
+      percent(b.meanCalls,a.meanCalls)+' mean draw calls · '+percent(b.final,a.final)+' geometry memory';
     expand(false);
     manual.open = false;
     update();

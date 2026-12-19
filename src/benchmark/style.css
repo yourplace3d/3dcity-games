@@ -24,6 +24,8 @@ footer{font-size:12px}
 #cities{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-block:8px}
 #cities button{position:relative;text-align:left;overflow:hidden;padding:0 18px 15px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;height:clamp(142px,25vh,214px);background-size:cover;background-position:center;border:2px solid #41545c;border-radius:20px;isolation:isolate;font-weight:500;color:#e3edef}
 #cities button::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#07141c20 5%,#07141c2b 34%,#07141cf5);z-index:-1}
+#cities.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#cities #mitte{background-image:url(./mitte.webp);order:-1}
 #cities .berlin{background-image:url(./berlin.webp)}
 #cities .tokyo{background-image:url(./tokyo.webp)}
 #cities span{display:block;color:white;font-size:30px;font-weight:730;letter-spacing:-1px}
@@ -81,4 +83,14 @@ small{font-size:11px;padding:5px 10px}
   .actions{gap:8px;flex-wrap:wrap}
   .actions .primary{flex-basis:100%}
   #results{gap:10px}
+}
+#comparisons{display:flex;gap:4px;padding:4px;background:#1a2c36;border-radius:14px}
+#comparisons a{display:grid;place-items:center;flex:1;min-height:44px;font-size:15px;color:var(--muted);border-radius:11px}
+#comparisons [aria-current]{background:#364d5a;color:#fff}
+#change{color:var(--yellow);font-weight:600}
+@media(max-width:570px){
+  #cities.three{grid-template-columns:1fr 1fr}
+  #cities.three button{height:110px}
+  #cities #mitte{grid-column:span 2}
+  #comparisons a{font-size:13px}
 }

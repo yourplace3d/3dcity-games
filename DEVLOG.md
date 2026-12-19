@@ -62,6 +62,30 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Checks for the graphics trial (#120)
+
+Under load the joined-roof test stopped after ten frames. The first roof alone can pause the queue
+for twelve. Wait for the queue to settle before checking that both roofs are present. The invitation
+test also fired after teardown, so the trial uses #123’s test fix. Run the paired drive check with
+`SMALL=1 LAB=3` for the owner’s 613 × 551 play window. The [published Mitte replay](docs/graphics.md#large-flat-roofs-and-courtyards)
+passed at this size. No change to the published renderer.
+
+## 19 December 2026 · Preview only · Large flat roofs and courtyards (#120)
+
+“Start with the large flat roofs and courtyards on PR 120.” Broad roofs looked featureless from the car.
+[Compare Berlin Mitte](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
+with and without light parapets, weathering and inset vents. Five mapped courtyard openings stay clear.
+[Three fixed Chromium views](docs/graphics.md#large-flat-roofs-and-courtyards) each added one draw.
+The Linux WebKit replay added 0.13 MiB of geometry at the finish. Next, run the
+[paired iPad drive](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
+twice in opposite orders and check a modest phone. Keep the draft open. Live gameplay is unchanged.
+
+## 19 December 2026 · Graphics review · Berlin roofs on #120
+
+Flat roofs offer few clues to the scale of a city block. The [Streetfront comparison](docs/graphics.md#streetfront-comparison-in-berlin)
+records the sample and proposed order of tests. The owner asked Codex to “continue with graphics”.
+Test roof detail in the graphics lab first and leave production unchanged.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with
@@ -103,6 +127,30 @@ The owner played trial 118, brought up to `main`: "Is good but the cops are too 
 too prominent and maybe too early as well". **Next:** a gentler chase, and the Discord card later and smaller,
 before #118 is merged. Where to look: [the handoff](HANDOFF.md).
 
+## 19 December 2026 · Preview only · Fewer building draws on PR 120
+
+**Device evidence.** Four paired iPad Pro M5 runs of the released graphics held 60 FPS at full
+resolution. In the larger Tokyo test the last frame used 83 draws instead of 50 and geometry rose
+from 47.44 to 50.60 MiB. The [baseline and results](docs/graphics.md#graphics-lab-on-pr-120)
+record loading, descent and limits.
+
+**Trial.** Keep [PR 120](https://github.com/yourplace3d/3dcity-games/pull/120) open. Its
+[Buildings test](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=1)
+compares the release with grouped geometry and compact window data. Seven fixed samples per route
+in Chromium averaged 62.4 → 42.7 draws in Berlin and 81.3 → 51.0 in Tokyo. Finish geometry fell
+by 1.38 and 4.22 MiB respectively. The [separate surface comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=2)
+tests façade trim, foliage and ground detail. The original comparison stays available.
+
+**Next.** Compare both orders on a physical iPad and a slower Android phone before considering a
+release. Check the drive averages, p95, descent, resolution and loading together. No live change.
+
+## 19 December 2026 · Preview only · Keep the iPad test available
+
+GitHub removed the preview when [PR 119](https://github.com/yourplace3d/3dcity-games/pull/119)
+merged. [The benchmark preview](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html)
+uses the game from that merge, `8ddef09`. Keep the preview draft open while collecting device results.
+Closing or merging it removes the test page. This follow-up only updates documentation links.
+
 ## 19 December 2026 · Released · Adaptive city graphics (#119)
 
 Trees, roofs near the car and monuments, live at about 10:00 UTC (deploy run 144). Houses whose height is a floor
@@ -111,11 +159,11 @@ five places in the preview: the monuments look better, the rest looks the same, 
 iPad are still unmeasured. [#119](https://github.com/yourplace3d/3dcity-games/pull/119) ·
 [Roofs on floors](docs/zehlendorf-roofs-on-floors.png) · [Handoff](HANDOFF.md)
 
-## 19 December 2026 · Draft PR 119 · Compare the same drive on an iPad
+## 19 December 2026 · PR 119 · Compare the same drive on an iPad
 
 **Player question.** Does extra city detail cost loading time, frame rate or memory on this device?
 
-**Trial.** The [preview benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-119/benchmark.html)
+**Trial.** The [preview benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html)
 replays a 360 m street route in Berlin or Tokyo with both graphics modes. It reports map preparation
 separately, times first view and driving, and shows adaptive resolution alongside FPS. Safari keeps total
 tab memory private, so the report gives geometry buffer sizes and texture counts. Results can be copied,
@@ -133,7 +181,7 @@ simulate native sharing. [Method and limits](docs/graphics.md#benchmark-on-an-ip
 
 **Decision.** Keep three things separate. The original map still determines driving, collision shapes, passages, doors and ownership. Visible geometry can change with distance, and signs clear that geometry. Measured frame times determine how much optional scenery to draw. [Tailfin](https://github.com/felixpy/tailfin) suggested a way to think about streaming detail. 3DA keeps its existing Three.js WebGL requirements.
 
-**Trial.** The [roof builder](src/game/roofJob.ts) runs one local group at a time in a worker, with the same calculation available on the game thread. Added regional rooftop details, water shading and canopy colour variation. The [eight-place comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-119/trees.html) includes a sample garage sign in Zehlendorf, rooftop vents in Tokyo, the Great Pyramid, the Washington Monument and the Buenos Aires Obelisk.
+**Trial.** The [roof builder](src/game/roofJob.ts) runs one local group at a time in a worker, with the same calculation available on the game thread. Added regional rooftop details, water shading and canopy colour variation. The [eight-place comparison](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html) includes a sample garage sign in Zehlendorf, rooftop vents in Tokyo, the Great Pyramid, the Washington Monument and the Buenos Aires Obelisk.
 
 **Evidence.** On 1,296 Zehlendorf lots the [marker check](tools/roof-marker-check.mjs) found 645 buried centres before the fix and zero afterwards. With rooftop objects enabled, all 893 centres and 6,064 rim samples over detailed geometry cleared it in both modes. All 42 matched monument parts were free of housing patterns. The 95th percentile for adding a group on the game thread fell from 3.5 to 1.0 ms in Zehlendorf and 10.4 to 1.3 ms in Tokyo. One of 840 worker-mode graphics updates exceeded 16.7 ms. Warm median load changes ranged from −70 to +24 ms. [Methods, limits and measurements](docs/graphics.md)
 
@@ -141,7 +189,7 @@ simulate native sharing. [Method and limits](docs/graphics.md#benchmark-on-an-ip
 
 **Browser review.** Linux WebKit painted the place selector almost white behind the light lettering. The closed selector now draws its own background and arrow and keeps the browser’s native picker. The WebKit and Chromium checks include touch controls, eight fixed locations and both shadow resolutions. On 12 square loads in Berlin and Tokyo, all 12 workers shut down and tracked roof buffers returned to zero.
 
-**Next.** Check [the playable preview](https://yourplace3d.github.io/3dcity-games/preview/pr-119/?fps) on physical iPad Safari and Android. Watch the sign while zooming, then compare steering, frame times and memory over several square changes. Keep [PR 119](https://github.com/yourplace3d/3dcity-games/pull/119) in draft pending device feedback.
+**Next.** Check [the playable preview](https://yourplace3d.github.io/3dcity-games/preview/pr-120/?fps) on physical iPad Safari and Android. Watch the sign while zooming, then compare steering, frame times and memory over several square changes.
 
 ## 16 December 2026 · Local trial · Recognising a city on the first drive
 

@@ -2,9 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Mesh } from 'three';
 import { areaCentre } from '../src/game/world';
 import { makeProjector } from '../src/geo/projection';
+import { pair, graphicsFlags, comparisons } from '../src/benchmark/comparison';
 import { driveMs, drivePath, frameStats, geometryBytes, routes } from '../src/benchmark/metrics';
 
 describe('same drive comparison', () => {
+  it('keeps the previous comparison and separates batching from appearance', () => {
+    expect(pair('?lab=42')).toBe(0);
+    expect(pair('?lab=1&try=nosnow')).toBe(1);
+    expect(pair('?lab=2')).toBe(2);
+    expect(pair('?lab=3')).toBe(3);
+    expect(comparisons.map(c=>c.modes.map(m=>graphicsFlags(m)))).toEqual([
+      ['classic,nosnow','nosnow'], ['nosnow','batchtrial,nosnow'], ['batchtrial,nosnow','citytrial,nosnow'],
+      ['citytrial,nosnow','rooftrial,nosnow'],
+    ]);
+  });
+
   for (const route of routes) it('keeps the replay in the prepared square in '+route.place, () => {
     const path = drivePath(route.points);
     const p = makeProjector(route.centre);

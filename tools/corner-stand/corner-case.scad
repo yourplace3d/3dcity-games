@@ -13,6 +13,8 @@
 //   "lying"     the lying case, as printed
 //   "standing"  the standing case, as printed
 //   "plate"     both cases side by side on one plate, as printed: one print job
+//   "one"       ONE rigid piece: both cases joined at 100 degrees, nothing to clip. Printed as it stands, floor down
+//   "one_assembly"  the one piece with two phone dummies in it (for looking)
 //   "seamtest"  the 30 mm test slice of the seam (a lying piece and a standing piece, as printed)
 //   "section"   the assembly cut across the seam (for the picture)
 //   "printed_pair"  both cases as printed, side by side (for the picture only)
@@ -129,6 +131,16 @@ GROOVE_EXTRA = 0.3;
 // The sill goes on this far beyond the groove
 SILL_TAIL = 3.5;
 
+/* [The one-piece version (part = "one")] */
+// The base goes on this far behind the standing plate (a heel, so it does not tip back)
+ONE_HEEL = 10;
+// The back feet sit this far behind the seam in the one-piece version
+ONE_FOOT_Y_BACK = 14;
+// Thin posts in the standing camera window. They only carry the print: CUT THEM AWAY afterwards. Their width, and how many
+ONE_POST = 1.6; ONE_POSTS = 2;
+// Ribs behind the standing plate, from the heel up the plate (they stay; they stiffen the corner): height, thickness, places
+ONE_RIB_H = 25; ONE_RIB_T = 2.4; ONE_RIB_X = [-75.5, -24, 0, 24, 48, 75.5];
+
 /* [Marks] */
 LABEL_SIZE = 5; LABEL_DEPTH = 0.6;
 
@@ -139,6 +151,7 @@ SLICE = 30;
 SECTION_X = 25;
 
 $fn = 32;
+ONE = (part == "one" || part == "one_asm" || part == "one_assembly" || part == "one_section" || part == "one_check");
 eps = 0.01;
 
 // ======================= derived: the seam (as in seam-figure.py) =======================
@@ -149,7 +162,7 @@ Pb = [Pa[0] - B_STAND * s, Pa[1] - B_STAND * c];   // standing phone's lower edg
 Pw = [Pb[0] - WALL * s, Pb[1] - WALL * c];    // the wall's underside rests on the sill here
 function sill(u) = Pw[1] - (u - Pw[0]) * s / c;
 SEAMU = CLR;                                  // the lying pocket ends here; the sill starts here
-SILL_END = Pw[0] + (T_STAND + BACK + PLAY) * c + SILL_TAIL;
+SILL_END = Pw[0] + (T_STAND + BACK + PLAY) * c + (ONE ? ONE_HEEL : SILL_TAIL);
 
 // ======================= derived: lying case =======================
 HX = L_LEN / 2 + CLR_X;                       // pocket half length
@@ -209,7 +222,7 @@ module outerL2d() hull() {
     for (sx = [-1, 1]) translate([sx * (XL - RO), -UN_OUT + RO]) circle(RO);
     translate([-XL, SEAMU - eps]) square([2 * XL, eps]);
 }
-function feet_l() = [[-FOOT_X, FOOT_Y_FRONT], [FOOT_X, FOOT_Y_FRONT], [-FOOT_X, FOOT_Y_BACK], [FOOT_X, FOOT_Y_BACK]];
+function feet_l() = [[-FOOT_X, FOOT_Y_FRONT], [FOOT_X, FOOT_Y_FRONT], [-FOOT_X, ONE ? ONE_FOOT_Y_BACK : FOOT_Y_BACK], [FOOT_X, ONE ? ONE_FOOT_Y_BACK : FOOT_Y_BACK]];
 BUMP_HX1 = -L_LEN / 2 + BUMP_L_IN + BUMP_L + BUMP_ROOM;      // camera hole: right edge
 BUMP_HU0 = -(BUMP_L_IN + BUMP_L + BUMP_ROOM);                // camera hole: far-from-seam edge
 
@@ -273,7 +286,7 @@ module sill_block() difference() {
     rotate([90, 0, 90]) linear_extrude(height = 2 * XL, center = true)
         polygon([[SEAMU, 0], [SILL_END, 0], [SILL_END, sill(SILL_END)], [SEAMU, sill(SEAMU)]]);
     // the groove, slanted like the standing case's back plate
-    to_stand() translate([-XL - 1, -(TONGUE + GROOVE_EXTRA), -GRV1]) cube([2 * XL + 2, TONGUE + GROOVE_EXTRA + 8, GRV1 - GRV0]);
+    if (!ONE) to_stand() translate([-XL - 1, -(TONGUE + GROOVE_EXTRA), -GRV1]) cube([2 * XL + 2, TONGUE + GROOVE_EXTRA + 8, GRV1 - GRV0]);
     // pockets in the sill's face for the side button and Camera Control
     for (b = BTN_RIGHT) {
         xc = -L_LEN / 2 + b[0]; hl = b[1] / 2 + BTN_EXTRA + BTN_UNSURE;
@@ -300,10 +313,10 @@ module lying_case() {
             clip_lying() slab(0, FLOOR) floor2d();
             clip_lying() lying_walls();
             clip_lying() sill_block();
-            clip_lying() key_block();
+            if (!ONE) clip_lying() key_block();
         }
         for (f = feet_l()) translate([f[0], f[1], -eps]) cylinder(d = FOOT_D, h = FOOT_DEPTH + eps);
-        label_cut("L  100°", 0, 3.5);
+        label_cut(ONE ? "100°" : "L  100°", 0, 3.5);
     }
 }
 
@@ -401,6 +414,67 @@ module label_cut_local(txt, x, v) {
     translate([x, v, -eps]) linear_extrude(LABEL_DEPTH + eps) mirror([1, 0]) text(txt, size = LABEL_SIZE, halign = "center", valign = "center");
 }
 
+// ======================= the one-piece version =======================
+// The standing part is fused to the sill. No tongue, no groove, no click. It is printed as it stands: the standing plate
+// leans back only 10 degrees. So: no top wall (it would hang in the air), windows with a pointed top, openings in the
+// right end wall with a 45 degree roof, and thin posts in the camera window (cut them away after printing).
+module peak_window(x0, v0, w, h) {          // a window whose top is a point (prints without a bridge)
+    pk = w * 0.6;
+    translate([x0, v0]) polygon([[0, 0], [w, 0], [w, h - pk], [w / 2, h], [0, h - pk]]);
+}
+module plate_windows_one2d() {
+    n_x = 6; n_y = 3;
+    x00 = -(n_x * PITCH_X - (PITCH_X - WIN_X)) / 2;
+    for (i = [0 : n_x - 1], j = [0 : n_y - 1]) {
+        x0 = x00 + i * PITCH_X; v0 = 8 + j * PITCH_Y;
+        if (!ovl(x0, x0 + WIN_X, -SXO - 1, CAM_X1 + 3)) peak_window(x0, v0, WIN_X, WIN_Y + 2);
+    }
+}
+module cam_posts2d() {                      // the posts that carry the top of the camera window while printing
+    x0 = -SXH + RING; x1 = CAM_X1;
+    if (ONE_POSTS > 0) for (i = [1 : ONE_POSTS]) translate([x0 + (x1 - x0) * i / (ONE_POSTS + 1) - ONE_POST / 2, 0]) square([ONE_POST, V_TOP]);
+}
+module plate_one2d() difference() {
+    intersection() { plate_outer2d(); union() { outerS2d(); translate([-XL, -TONGUE]) square([2 * XL, TONGUE + 1]); } }
+    plate_windows_one2d();
+    difference() { cam_win_s2d(); cam_posts2d(); }
+}
+module ring_one2d() difference() {
+    union() { outerS2d(); translate([-XL, -0.1]) square([2 * XL, 0.2]); }   // 0.1 mm into the sill, so the two fuse
+
+    pocketS2d();
+    btn_rects_standing();
+    translate([-SXO - 1, V_HI - RPS]) square([2 * SXO + 2, 40]);     // no top wall, and no rounded top corners of the walls
+}
+// an opening in the right end wall, from W = w0 out to the front, with a roof that rises 45 degrees outwards
+module notch_one(vc, w, w0) {
+    v0 = vc - w / 2; v1 = vc + w / 2; wt = W_WTOP + 1; d = wt - w0;
+    translate([SXH - 0.1, 0, 0]) rotate([90, 0, 90]) linear_extrude(WALL_L + 1)
+        polygon([[v0, w0], [v1, w0], [v1 + d, wt], [v0, wt]]);
+}
+module standing_one_local() {
+    wmid = -T_STAND / 2;
+    slab(W_PL0, W_PL1) plate_one2d();
+    difference() {
+        slab(W_PL1, W_WTOP) ring_one2d();
+        notch_one(VC_S, SOCK_W, wmid - SOCK_H / 2);
+        for (m = [-1, 1]) notch_one(VC_S + m * SPK_OFF, SPK_LEN, wmid - SPK_H / 2);
+    }
+}
+function plate_back(v) = [Pw[0] + v * s - W_PL0 * c, Pw[1] + v * c + W_PL0 * s];   // a point on the plate's back (y, z)
+module one_ribs() {
+    for (x = ONE_RIB_X) translate([x, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = ONE_RIB_T, center = true)
+        polygon([plate_back(-2), plate_back(ONE_RIB_H), [SILL_END, sill(SILL_END)], [SILL_END, sill(SILL_END) - 2]]);
+}
+module one_piece() union() { lying_case(); to_stand() standing_one_local(); one_ribs(); }
+module one_assembly() {
+    color("#9db8b0") one_piece();
+    color("#2b3433") phone_lying();
+    color("#2b3433") phone_standing();
+    color("#2fd0a5") picture_lying();
+    color("#2fd0a5") picture_standing();
+}
+
 // as printed: back plate on the bed
 module standing_printed() translate([0, TONGUE, -W_PL0]) standing_local();
 module lying_printed() translate([0, UN_OUT, 0]) lying_case();
@@ -449,6 +523,15 @@ else if (part == "plate") {             // both cases on ONE plate, as printed: 
 else if (part == "printed_pair") {      // for the picture only: both cases as printed, side by side
     color("#9db8b0") translate([-80, 0, 0]) lying_printed();
     color("#d9b27c") translate([80, 0, 0]) standing_printed();
+}
+else if (part == "one") translate([0, UN_OUT, 0]) one_piece();
+else if (part == "one_assembly") one_assembly();
+else if (part == "one_asm") one_piece();        // the one piece in the table frame (for measuring)
+else if (part == "one_section") difference() { one_assembly(); translate([SECTION_X, -300, -50]) cube([400, 600, 200]); }
+else if (part == "one_check") union() {      // must be empty: the phone dummies must not cut into the piece or each other
+    intersection() { one_piece(); phone_lying(); }
+    intersection() { one_piece(); phone_standing(); }
+    intersection() { phone_lying(); phone_standing(); }
 }
 else if (part == "section")
     difference() { assembly(); translate([SECTION_X, -300, -50]) cube([400, 600, 200]); }

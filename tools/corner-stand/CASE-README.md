@@ -12,6 +12,7 @@ Every "ok" below is a check **in the model**. None of it says that a phone fits 
 | `corner-case.scad` | The model. Every measure is a named parameter at the top, with a comment. |
 | `corner-case-lying.stl` | The lying case (L), as printed: flat on its floor. 153.9 × 89.0 × 13.4 mm. |
 | `corner-case-standing.stl` | The standing case (S), as printed: flat on its back plate. 154.3 × 81.2 × 10.9 mm. |
+| `corner-case-one.stl` | **The one-piece version**: both cases as one rigid piece. See below. |
 | `corner-case-plate.stl` | Both cases on one plate, as printed: one print job. 154.3 × 175.1 mm (tight on a 180 mm bed: no skirt or brim). Made with `part="plate"`. |
 | `corner-case-seam-test.stl` | The 30 mm test slice of the seam: **two small parts on one bed**, a lying piece and a standing piece. Print this first. |
 | `corner-case-views.png` | The picture above. |
@@ -26,6 +27,20 @@ openscad -D 'part="seamtest"' -o corner-case-seam-test.stl corner-case.scad
 ```
 
 `part="assembly"` shows both cases clipped, with two phone dummies in them. `part="section"` cuts it across the seam.
+
+## The one-piece version
+
+`corner-case-one.stl` (`part="one"`) is both cases as **one rigid piece**. Nothing to clip, no click, no test slice.
+
+![The one-piece version](corner-case-one-views.png)
+
+- **How it prints:** as it stands, the lying floor on the bed. 154.3 × 98.4 mm on the bed, **82 mm tall**. The standing plate leans back only 10°, so it needs no supports.
+- **What changed to make that possible:** the standing part has no top wall (it would hang in the air; the phone leans back and stays by its weight). Its windows have pointed tops. The openings in its right wall have a 45° roof. A 10 mm heel and six ribs behind the plate stiffen the corner; they stay.
+- **Cut away after printing:** the two thin posts in the standing camera window (1.6 mm wide). They only carry the window's top while printing. The camera cannot go in while they are there.
+- **Bridges:** the four foot recesses, the letters "100°" underneath, and the top of the camera window (three spans of about 10 mm between the posts).
+- **The seam is the same** as in the two-part version: 100°, 1.2 mm of air, the standing picture 0.75 mm below the lying glass.
+- **Checked in the model:** one closed solid; the phone dummies do not cut into it (with the posts cut away); no large overhangs. **Not checked:** anything printed, how stiff the 2.5 mm plate is in real PETG, whether a real phone fits.
+- **The cost:** it cannot be taken apart, and the angle cannot be changed after printing.
 
 ## How to print
 

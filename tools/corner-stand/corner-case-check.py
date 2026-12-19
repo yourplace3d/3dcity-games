@@ -46,9 +46,9 @@ if keep:
     os.makedirs(keep, exist_ok=True)
 
 
-def render(part):
-    f = os.path.join(tmp, part + ".stl")
-    r = subprocess.run(["openscad", "-D", f'part="{part}"', "-o", f, SCAD], capture_output=True, text=True)
+def render(part, extra=(), name=None):
+    f = os.path.join(tmp, (name or part) + ".stl")
+    r = subprocess.run(["openscad", "-D", f'part="{part}"', *extra, "-o", f, SCAD], capture_output=True, text=True)
     empty = "top level object is empty" in r.stderr
     return (None if empty or not os.path.exists(f) else f), r.stderr
 
@@ -184,6 +184,34 @@ F = 3 * E_PETG * I * defl / F_ROOT_LEN ** 3
 wedge = (1 + 0.3) / (1 - 0.3)                             # 45 degree flank, friction 0.3: both guesses
 print(f"        a finger {FT} wide, {F_ROOT_LEN} long, {BACK} thick pushed out {defl:.2f} mm: bending strain {1.5 * FT * defl / F_ROOT_LEN ** 2 * 100:.1f} %, "
       f"spring force {F:.1f} N, so about {2 * F * wedge:.0f} N to pull the pair out (or push it in). The spec wants 10 N or more. Guess: print the slice.")
+
+print('6. the ONE-PIECE version (part = "one"): printed as it stands, floor down')
+f1, _ = render("one")
+m = trimesh.load(f1)
+size = m.bounds[1] - m.bounds[0]
+ok(m.is_watertight and m.is_winding_consistent and len(m.split(only_watertight=False)) == 1, f"one piece: watertight, one solid, volume {m.volume:.0f} mm3")
+ok(abs(m.bounds[0][2]) < 1e-6 and size[0] <= 180 and size[1] <= 180, f"one piece: {size[0]:.1f} x {size[1]:.1f} mm on the bed, {size[2]:.1f} mm tall")
+n = m.face_normals
+tri = m.triangles
+steep = (n[:, 2] < -math.cos(math.radians(45))) & (tri[:, :, 2].max(axis=1) > 0.01)
+print("        undersides steeper than 45 deg (bridges and small ledges), by height:")
+levels = {}
+for i in np.where(steep)[0]:
+    levels.setdefault(round(float(tri[i, :, 2].min()), 1), []).append(i)
+for z, idx in sorted(levels.items()):
+    pts = tri[idx].reshape(-1, 3)
+    print(f"          z={z:5.1f}  area {m.area_faces[idx].sum():6.1f} mm2  x {pts[:, 0].min():6.1f}..{pts[:, 0].max():6.1f}")
+big = sum(m.area_faces[idx].sum() for z, idx in levels.items() if z > 2 and z < 70)
+ok(big < 60, f"between the bed and the camera window's top there are only small ledges ({big:.0f} mm2 in all)")
+f2, err = render("one_check", extra=("-D", "ONE_POSTS=0"))
+v = 0.0 if f2 is None else abs(trimesh.load(f2).volume)
+ok(v < 0.01, f"both phone dummies in the one piece, posts cut away: overlap {v:.4f} mm3")
+f3, _ = render("one_asm", extra=("-D", "ONE_POSTS=0"))
+Oc = section(f3, X0)
+ok(Lp.distance(Sp) > 0.5 and Oc.intersection(Lp).area < 1e-4 and Oc.intersection(Sp).area < 1e-4,
+   "the cut at x = 25: phones as in the two-part version (same 100 deg, same air), no overlap with the piece")
+if keep:
+    os.system(f"cp {f1} {keep}/")
 
 print()
 if fails:

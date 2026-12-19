@@ -4,6 +4,23 @@ CORNER CASE: HOW TO PRINT
 Status: this is a model only. Nothing has been printed yet. The click and the
 fit of the phones are NOT tested.
 
+ONE-PIECE VERSION (no clip, no test print)
+------------------------------------------
+File:          corner-case-one.stl. Both cases as one rigid piece.
+Size:          154.3 x 98.4 mm on the bed, 82 mm tall.
+How it lies:   exactly as the file lies: the flat floor on the bed, the
+               standing plate rising behind. Do not rotate it.
+Settings:      PETG, matt black, 0.4 mm nozzle, 0.2 mm layers, NO supports,
+               3 or more perimeters. A brim helps the tall plate stay down.
+After print:   CUT AWAY the two thin posts in the camera window of the standing
+               plate (left end, seen from the front). Then stick on the four
+               rubber feet.
+Bridges:       the four foot recesses, the letters "100" underneath, and the top
+               of the camera window (three spans of about 10 mm).
+Not tested:    nothing is printed yet. Measure the phones first (see the end).
+
+The files below are the two-part version (two cases that clip together).
+
 FILES
 -----
 corner-case-seam-test.stl   Test slice of the seam, 30 mm long. TWO small parts

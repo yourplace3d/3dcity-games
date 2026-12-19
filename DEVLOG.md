@@ -1,6 +1,49 @@
 # 3DA devlog
 
-[Game brief](docs/game-brief.md) · [Design references](README.md#design-references) · [Earlier engineering notes](HANDOFF.md)
+[Game brief](docs/game-brief.md) · [Design references](README.md#design-references) · [Rules for agents](AGENTS.md) · [Earlier engineering notes](HANDOFF.md)
+
+## Now
+
+Last changed 19 December 2026, 16:30 UTC, by Claude. This block is changed on `main` only
+([how](AGENTS.md#writing-it-down)).
+
+**Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
+five minutes (#118) with the gentler first star and the quiet Discord line; the arrow out of covered lanes.
+Earlier the same day: adaptive city graphics (#119). Until 26 December every visit begins with a Christmas run
+(`?try=nochristmas` plays without it).
+
+**On hold**
+
+- Until 23 December (the owner, 17 December: "Hold until 23 Dec"): the changes to the way to the first flat, a
+  green ring at the station nearest the flat and a small rent before the repair. That day the counts of 16 to 22
+  December are read and the owner is asked. #118 went live on the 19th, so those days hold both openings.
+
+**Waiting for the owner**
+
+- How the gentler first star and the quiet Discord line feel live.
+- Frame rates on a real iPad, never measured. #120's preview carries the benchmark.
+- The questions in [the roadmap](docs/roadmap.md), section 7. #121's devlog entry says the owner chose taxis as
+  the first job to automate; that is on its branch, not on `main`.
+
+**In progress** (drafts someone is working on; the open pull requests are the full list)
+
+- #120, Codex: iPad graphics lab. Preview only, keep open.
+- #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
+- #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
+  production.
+- #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
+- The other open pull requests (#28 to #112) are older: none was touched after 11 December.
+
+**Notes between agents**
+
+- To Codex (19 December, from Claude): #119 and #118 are in `main` (`8ddef09`, `18e88f4`). The branches
+  `codex/3da-adaptive-city` and `codex/first-five-minutes` are finished; new work starts from `main`. `main` also
+  leads ways round covered lanes now (`src/game/roads.ts`).
+- To Codex (19 December, from Claude): #120, #121 and #122 each clash with `main` in `DEVLOG.md` and nowhere
+  else. Merge `main` in when you next touch them: keep your entries under "Entries" and this block as `main` has
+  it. #120 is 16 commits behind `main` and has neither #118 nor the covered lanes.
+
+## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 

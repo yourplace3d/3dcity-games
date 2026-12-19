@@ -15,6 +15,10 @@ property staff, second branch and tests. The model exposed a shared limit that m
 same per day. Depot upgrades now raise that limit. Check shorter sessions, physical-device performance
 and the opening counts before release. Production and database changes remain separate.
 
+[Trial #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio#Nuremberg)
+also includes the covered-lane routing update from main. The first Nuremberg simulation produced one $240 fare,
+$96 wages and a $144 payout before the empty return. This is a scripted example, not a balance measurement.
+
 ## 19 December 2026 · Roadmap decision · A taxi driver can be the first hire
 
 The [roadmap](docs/roadmap.md#then-a-taxi-driver-as-the-first-hire) now connects an early fare to chapter 11.

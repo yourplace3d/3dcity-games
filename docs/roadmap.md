@@ -7,7 +7,9 @@ Read with `README.md`, `HANDOFF.md`, `DEVLOG.md` and `docs/game-brief.md`.
 ## Trial status · 19 December
 
 The owner asked for the whole roadmap on a test branch. `codex/roadmap-trial` combines the #118 opening
-with the first-hire decision in #121 and selected systems from #76. **Trial only.** Use the
+with the first-hire decision in #121 and selected systems from #76. The #118 opening and covered-lane
+routing have since reached main. [Test the company in #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio#Nuremberg).
+**Trial only.** Use the
 [playtest guide](company-trial.md) to start with a clean opening or skip straight to chapter 11.
 
 | Area | Playable in the trial | Check before a release |

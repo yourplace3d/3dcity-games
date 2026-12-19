@@ -4,6 +4,93 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The arrow keeps out of covered lanes (built 19 December 2026, not live)
+
+By the session "3DA: debugging and optimising" (session_01SDAhzH2XYMS8Lkoi4EZVeC), on the owner's "Fix the arrow
+leading through covered lanes" (19 December 2026). It is the gap this session had reported after the party's
+door was moved under the open sky on 14 December: the door was now in the open, but the arrow, the route line
+and the little map could still lead there through a lane under a building, where that was the shorter way: near
+Times Square, from West 44th Street through a 61 m lane under a block to the door on West 43rd. Seen from above
+such a lane cannot be seen at all, and a car in it is only an outline drawn over the roof.
+
+**What changed**
+
+- `src/game/roads.ts`: the road network is told where its lines run under a roof (`RoadNet.cover`, called in
+  `World.load` once `world.roofs` is there), and every way by road counts those metres for more than they are:
+  on a lane (the map's `service`) each roofed metre counts as 20 (`ROOF_COUNTS`); on a side street (`minor`)
+  only what a roofed stretch is longer than 15 m (`ROOF_FREE_STREET_M`); on bigger streets nothing. All ways in
+  the game go through `field` and `route` (the arrow, the route line, the little map, where rings and drop-offs
+  are laid, the game's own driver), so all of them follow.
+- What a way says of itself stays true: `metres` are the real metres of the way shown (the roofed metres count
+  for more only in choosing it), so a job's distance, pay and clock, a party's clock (`partyClock`) and the
+  choice of its food place go by the way that is driven; a longer way round has its time. `against` (a way
+  against a one-way street) is now kept per node in the field (`RouteField.against`) rather than told from the
+  count being more than the metres, which a roof would now make true as well.
+- `src/game/passages.ts`: `Roofs.within`, whether any roof is near a box, so that `cover` only samples the
+  stretches of road that can be under one. `src/game/world.ts`: the one call.
+- `tests/roads.test.ts`: 8 new tests (round the block rather than through a roofed lane; the lane taken where no
+  roof is over it, and where the network was told of none; a 5 m gateway driven through and a 10 m one not,
+  against 280 m round; under a roof to a place behind one; round to a place further up the same lane beyond the
+  roof; a side street through a 12 m arch and round a 60 m roof; bigger streets keep their underpass; a way
+  against a one-way street still told apart from one under a roof).
+
+**Why these numbers.** Roofed stretches of road a car may take were counted in five towns (1 m steps, the middle
+square of each): New York (Midtown) 36 stretches and 2,323 m, nearly all of it lanes, many long (through-block
+lanes of 61 m, service ways of 149 to 496 m under towers); Nuremberg 120 and 1,009 m; Edinburgh 111 and 979 m;
+Berlin (Mitte) 53 and 460 m, all lanes; Lisbon 29 and 255 m. On streets the roofed stretches are mostly short
+(archways, town gates, a house built over the street: in Lisbon 12 of 17 are under 10 m), and those belong to
+the town and show from above as a street going on either side; on lanes they are ways into the inside of a
+block. Bigger streets' underpasses (a 68 m one on a secondary road in Nuremberg) are drawn and driven by
+traffic. Hence: lanes always, side streets beyond 15 m, bigger streets never. Twenty times: a 5 m gateway (95 m
+more) is still driven through where the way round is long, a 61 m lane (1,159 m more) hardly ever.
+
+**Measured** (400 ways in each town between places in the open on streets with traffic, 120 to 700 m apart, with
+the rule and without):
+
+- New York: ways under a roofed lane or side street for 5 m or more 29 before, 4 now (those 4 lead to places
+  that have no other way in); 28 ways changed, longer by 159 m in the middle, 9 in 10 by less than 504 m, the
+  most 674 m; metres under a lane's roof in all 2,559 before, 346 now.
+- Berlin: 11 before, 1 now; 9 changed, each longer by 12 m. Edinburgh: 21 and 16; 6 changed, by 100 m in the
+  middle, the most 191 m. Nuremberg: 37 and 31; 6 changed, by 16 m in the middle, the most 78 m. Lisbon: 62 and
+  62, none changed: its roofs are short arches over side streets, driven through as before.
+- Nowhere did a way become impossible, run against a one-way street where it had not, or get shorter.
+- The door on West 43rd Street itself, from 300 places on streets within 300 m of it: 127 ways ran through the
+  61 m lane before, none now. Those 127 are longer by 497 m in the middle, the most 952 m: West 43rd is a
+  one-way street, so the way in the open from West 44th is down the avenue to 42nd Street, a block along it, up
+  the next avenue and back along West 43rd (one way of 299 m became 796 m; the picture shown to the owner). That
+  is the town's one-way grid, and the clock allows for it. A player may still drive through the lane: a few
+  metres inside it the arrow leads on through, the way back out and round then counting for more.
+- Cost: telling the network of its roofs takes 12 to 16 ms when a square of map is loaded (33 to 120 ms before
+  only stretches near a roof were sampled; the result is the same). Working out a field and a way is as fast as
+  before (200 of each on a grid of streets in node, three runs each: best 3.0 to 4.0 s now, 3.3 to 3.6 s
+  before).
+
+**Tested**
+
+- `npx tsc --noEmit` clean; `npx vitest run` 86 files, 994 tests pass; `npm run build`.
+- `tools/spawn-test.mjs` on the build: the first delivery made in Nuremberg, Berlin, New York and Lisbon (27,
+  24, 78 and 24 s). New York's first run is uneven with and without this change: of 9 runs with it 4 took 51 to
+  87 s and the others about 30 s; of 8 runs on a build of `main` 5 took 63 to 150 s. Not looked into (the first
+  run is on hold until 23 December).
+- `tools/first-minute-test.mjs`: all nine set-ups pass, the first delivery after 15 to 22 s of play in each (the
+  Christmas one after 21 s, the tree's way 304 m). The part after them, a tour skipped at the first step, failed
+  once and passed once on this code, and failed on a build of `main` as well: the tool waits 2 s for the skip to
+  be counted (`tours` in the tool) and it was not there in time on this machine. Not from this change; not
+  looked into.
+- Party doors of the 100 homes within 260 m of Times Square: none with trouble, as before.
+
+**What stays, and what to know**
+
+- A place that lies behind a roof is still led to under it (4 of 400 ways in New York), and short archways over
+  streets are driven through (Lisbon, Nuremberg's gates): both meant.
+- The rule is for every way, a newcomer's first one too. Nothing of the first run's layout was touched
+  (`firstDelivery.ts`), but where it lays its ring and drop-off goes by ways, and those now go round roofed
+  lanes. Changes to the first run are on hold until 23 December on the owner's word to another session; the
+  owner was told of this when asked about going live.
+- If the ways round feel too long in Manhattan, `ROOF_COUNTS` is the one number to turn: at 8 a 61 m lane is
+  taken where the way round is more than about 430 m longer.
+- Not live: on the branch `claude/brave-cori-175uvw`. Merging into `main` and the deploy need the owner's yes.
+
 ## Handoff from the session "3DA: what brings players back" (14 to 19 December 2026): Codex's work reviewed, #119 live
 
 Written on the owner's "write a handoff" by session_01SDAhzEu4XYHTEvAgqUSt1E, the session that wrote the handoff

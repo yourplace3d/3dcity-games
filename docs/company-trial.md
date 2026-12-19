@@ -1,6 +1,8 @@
 # Playtest the company
 
-Use the pull request’s Pages preview. The pink PR badge identifies the test build.
+[Company and original radio](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio#Nuremberg) · [First drive](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=nochristmas#Nuremberg) · [Persistent trial](https://yourplace3d.github.io/3dcity-games/preview/pr-122/)
+
+The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
 ## Choose a start

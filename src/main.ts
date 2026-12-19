@@ -109,6 +109,7 @@ let party: PartyUi | null = null;
 let depot: DepotUi | null = null;
 let company: CompanyUi | null = null;
 let companyDemo = false;
+let vanDemo = false;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
@@ -593,6 +594,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   try {
     const afterRun = !game && seedAfterRun();
     if (!game) {
+      vanDemo = afterRun;
       companyDemo=seedCompany(at,name ?? nearCity(at) ?? T.yourHomeTown);
       if (companyDemo || afterRun) setMode('jobs');
       game = new Game(canvas, small);
@@ -1004,7 +1006,7 @@ function arrive(): void {
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
-      ? companyDemo && !garage?.drivers().hired ? '☰  →  ' + T.driveFare : T.openJobsArrive
+      ? companyDemo ? T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
       : game?.xmas?.where
         ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
         : T.runArrive(RUN_JOBS);
@@ -1064,10 +1066,7 @@ function begin(): void {
   }
   // open jobs from the start: say where they are, once the place's name has been read
   if (game?.run.over && coached()) {
-    if (companyDemo) {
-      if (!garage?.drivers().hired) later('☰  →  ' + T.driveFare, 'info', 5200, () => setPause(true));
-      return;
-    }
+    if (companyDemo || vanDemo) return;
     const here = game.world;
     setTimeout(() => {
       if (playing && game?.world === here && game.run.over && !game.order && !game.job && !game.heat &&
@@ -1807,6 +1806,9 @@ function showBoard(run: Score | null): void {
 }
 
 const street = streetUi($, () => homes?.readInvite());
+$('street-taxi').onclick = () => {
+  if ((vanDemo || companyDemo) && game && passengerCar(game.car) && !$('street-taxi').hidden) company?.drive();
+};
 const openJobs = street.suggestJobs;
 
 function closeBoard(): void {
@@ -2402,7 +2404,8 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
-  street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite);
+  street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
+    (vanDemo || companyDemo) && !rival && passengerCar(game.car));
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
     game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);
@@ -2523,7 +2526,7 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
   $('business').hidden=!!secret || !!rival || !company || step>=0 || !!BAKED;
-  if(!$('business').hidden) company?.menu($('business'),companyDemo);
+  if (!$('business').hidden) company?.menu($('business'), companyDemo || vanDemo);
   const jobs = !!game?.run.over;
   $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare;
   if (secret) {

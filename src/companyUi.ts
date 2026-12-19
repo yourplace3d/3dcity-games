@@ -179,6 +179,17 @@ export class CompanyUi {
         button(T.dismissFare, () => answer(false), 'cancel-shift'),
       );
     } else if (game.order) {
+      // Only the two disposable preview starts can shorten a clock. Let the
+      // normal simulation interrupt the fare and reserve the actual passenger.
+      if (import.meta.env.VITE_PREVIEW && demo && game.order.fare && game.job?.order === 'ride') {
+        const ride = game.job;
+        const timeout = button(T.testTimeout, () => {
+          if (game.job === ride) ride.left = 0;
+          this.host.leave();
+        });
+        timeout.id = 'trial-timeout';
+        root.append(timeout);
+      }
       root.append(
         button(
           game.order.fare ? T.endRide : T.orderOff,

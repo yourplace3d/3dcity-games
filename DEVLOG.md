@@ -62,6 +62,19 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 19 December 2026 · Trial #122 · Augustinerhof and a clearer iPad test
+
+The owner reported “again a wall i couldn t go through in Nuremberg” and “I don t really know what i
+should have tested.” The screenshot matches Karlstraße. A clipped copy of the same approach moved
+the tunnel entrance two metres behind the wall. [The regression](tests/tunnels.test.ts) failed before
+the fix. A sedan and a van now clear it both ways in Chromium with steering and no traffic.
+
+The company shortcut skips the first ten chapters. An active supply run suppresses optional offers.
+[Start beside the van](docs/company-trial.md#what-to-check-in-nuremberg) for the portrait, property
+price and passenger. Both temporary samples add a stopped **Taxi** button and a menu test to expire
+the fare clock. The touch test covered timeout and a single payment. On the Nuremberg map we put
+the van in water and recovered the original fare. Check the turn and shadow motion on iPad. Trial only.
+
 ## 19 December 2026 · Trial #122 · Nuremberg with the new graphics and real FM
 
 The owner asked to play everything together on the iPad. [Start beside the van at the gate](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45594,11.08338)

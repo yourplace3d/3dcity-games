@@ -71,6 +71,7 @@ try {
   });
   await page.touchscreen.tap(309, 210);
   await visible('home-lead');
+  await hidden('street-taxi');
   await hidden('mission');
   await hidden('forsale');
   await shot('invite');
@@ -108,7 +109,15 @@ try {
       if (!game.car) game.seat(game.place('van', x, y, 0));
       Object.assign(game.car, { x, y, vx: 0, vy: 0 });
     }, key);
-  const ride = await fare();
+  await visible('street-taxi');
+  await shot('taxi-ready');
+  await page.tap('#street-taxi');
+  await page.waitForFunction(() => game.order?.fare);
+  const ride = await page.evaluate(() => game.order);
+  await page.waitForSelector('#street-taxi', { state: 'hidden' });
+  await page.tap('#btn-menu');
+  await hidden('trial-timeout');
+  await page.tap('#btn-menu-close');
   await stop('pick');
   await page.waitForFunction(() => game.job?.order === 'ride');
   await hidden('home-lead');
@@ -127,6 +136,7 @@ try {
   await hidden('fare-retry');
   await hidden('mission');
   await visible('fare-retry');
+  await hidden('street-taxi');
   await shot('retry');
   for (const [width, height] of [
     [360, 740],
@@ -191,9 +201,8 @@ try {
   await fare();
   await stop('pick');
   await page.waitForFunction(() => game.job?.order === 'ride');
-  await page.evaluate(() => {
-    game.job.left = 0;
-  });
+  await page.tap('#btn-menu');
+  await page.tap('#trial-timeout');
   await visible('retry-no');
   await page.tap('#retry-no');
   await page.waitForTimeout(1300);
@@ -236,6 +245,7 @@ try {
   await page.keyboard.press('b');
   await visible('forsale');
   await checkEdge('forsale');
+  await hidden('street-taxi');
   await shot('property');
   assert.ok(
     await page.evaluate(() => {

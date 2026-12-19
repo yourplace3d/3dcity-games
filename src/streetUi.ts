@@ -7,6 +7,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
   const street = byId('street');
   const nearby = byId('nearby');
   const lead = byId('home-lead');
+  const taxi = byId('street-taxi');
   const retry = byId('fare-retry');
   const guide = byId('job-guide');
   const jobs = byId('openjobs');
@@ -54,7 +55,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
       // the previous car's controls cannot be tapped while the next frame loads.
       expand(false);
       showJobs(false);
-      nearby.hidden = lead.hidden = guide.hidden = street.hidden = true;
+      nearby.hidden = lead.hidden = taxi.hidden = guide.hidden = street.hidden = true;
       lot = undefined;
       still = 0;
     },
@@ -63,7 +64,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
       if (!on) showJobs(false);
     },
 
-    paint(game: Game, dt: number, blocked: boolean, invite: boolean) {
+    paint(game: Game, dt: number, blocked: boolean, invite: boolean, practice: boolean) {
       current = game;
       const ride = game.retryFare;
       const offer = !blocked && game.canAnswerFare && ride?.fare;
@@ -87,11 +88,13 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
       const open = panel.hasAttribute('data-open');
       const service = !panel.hidden && panel.dataset.lot === undefined;
       const home = ready && invite && !open && !service;
+      const fare = practice && ready && game.run.over && !open && !service && jobs.hidden;
       const listing = ready && lot !== undefined && jobs.hidden;
       const help = ready && game.run.over && !home && !service && !open && (performance.now() < helpUntil || !jobs.hidden);
       if (!help && !jobs.hidden) showJobs(false);
       if (guide.hidden === help) guide.hidden = !help;
       if (lead.hidden === home) lead.hidden = !home;
+      if (taxi.hidden === fare) taxi.hidden = !fare;
       if (nearby.hidden === listing) nearby.hidden = !listing;
       if (listing) {
         const label = open ? T.close : (panel.dataset.label ?? T.forSale);
@@ -100,7 +103,7 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void) {
           nearby.setAttribute('aria-label', open ? T.close : panel.querySelector('b')?.textContent + ' · ' + label);
         }
       }
-      const show = listing || home || help;
+      const show = listing || home || help || fare;
       if (street.hidden === show) street.hidden = !show;
     },
   };

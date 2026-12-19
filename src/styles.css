@@ -1040,6 +1040,7 @@ body:not(.touch) #hud:has(#minimap[data-corner]:not([data-corner='bl'])) { --str
   font: 650 14px/1.2 system-ui,sans-serif; box-shadow: 0 3px 12px #08152538;
 }
 #street #home-lead { padding-left: 5px; color: #ffe382; border-color: #ffdc728a; }
+#street #street-taxi { background: var(--yellow); color: #101e2e; border-color: #ffe382; font-weight: 750; }
 #street .contact { width: 34px; height: 34px; border-radius: 9px; }
 #street svg { width: 18px; height: 18px; fill: none; stroke: #7ce9bb; stroke-width: 2; stroke-linejoin: round; }
 #street [aria-expanded=true] { border-color: #7ce9bb; }

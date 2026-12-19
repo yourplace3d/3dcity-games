@@ -5,6 +5,26 @@
 The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
+## What to check in Nuremberg
+
+[Start on Karlstraße with $810, the van, roof details and FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).
+These steps use the temporary van start. Reload to try a different path.
+
+1. Tap **First flat** at the lower left. Look for an illustrated agent on the left. Choose **Later**.
+2. Drive north for about two van lengths. Stop beside the building on the right, within seven metres
+   of its wall. The price appears at the lower left after half a second. Tap for details, then close it.
+3. Approach the short eastbound entrance to Augustinerhof from the road with room to turn.
+   Steer straight under the roof. If wedged against a wall, stop and use **☰ → Free a stuck car**.
+4. While stopped in an ordinary car or van, tap **Taxi**. Stop in the pickup ring. After boarding, choose
+   **☰ → Test retry · End the fare timer**. Compare the name, destination and base pay, then tap **Retry fare**.
+   Return to the pickup. Driving into water during a fare uses the same retry decision after you reach shore.
+5. Once moving, look for flickering roof shadows. Tap **FM** to tune in to real stations.
+
+An active supply run hides property and taxi offers. The retry decision applies to a passenger fare.
+The $12,500 company sample begins in chapter 11 with the first ten chapters complete.
+Both samples have the stopped **Taxi** shortcut and timer test. Other starts keep the regular menu.
+The timer test lets the existing job expire. It never simulates water contact or pays for a trip.
+
 ## Graphics and real FM together
 
 [Start near the Laufer Schlagturm with the van and $810](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45594,11.08338) or

@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 10:58 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 11:24 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -58,11 +58,9 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   found (taps worked in Chromium set up as an iPad). Whoever picks it up begins with the
   [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
-- Claude's [reviews of #122](docs/review-122.md). At `23b2d79` (20 December, on the owner's request): the crew,
-  the lift and both joint jobs play end to end in Chromium, on real Nuremberg tiles too; still a trial, and none of
-  it is switched off for the live game. In Nuremberg the one lift destination was 223 m away but 1,078 m by road
-  (a 110 s ride; on foot 36 to 173 s), and at the wedding the player waited 96 s and 182 s for Anna. Not played on
-  an iPad. At `cc61c85` (19 December), asked and not answered: whether its iPad fixes come out into a small pull
+- Claude's [reviews of #122](docs/review-122.md). At `23b2d79` the wedding waits were 96 and 182 s,
+  the one lift took 1,078 m by road and the team controls had no switch. Retested below on #122.
+  At `cc61c85` (19 December), asked and not answered: whether its iPad fixes come out into a small pull
   request from `main`, and a yes or no on two of them, the first flat's offer on a tap (inside the hold) and the
   new brake near standstill.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
@@ -72,11 +70,15 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
 - On 20 December the owner asked for recognisable employees and the first joint missions on #122.
-  “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg with original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=23b2d79#49.45379,11.07449).
-  Anna starts on shift in a separate local save. On foot, call her for a lift. In a car or van, tap
-  **Team up**. Check the passenger handoff, the wait for the other wedding guests and recognising
-  your driver on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
-  Free rides, the $120 and $180 rewards and the six-minute limit are trial terms.
+  “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg with original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=27c5d67#49.45379,11.07449).
+  The owner on 20 December said “Stay on #122. It is a trial only” and kept the terms for the iPad test.
+  At `27c5d67` the chip, tags, lifts and team jobs require the team preview. Anna starts nearby
+  in a separate save. Tap **Call Anna** on foot and **Team up** in a car or van. Check the waits,
+  the handoff and HUD on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
+  Free lift, $120 relay, $180 wedding and six minutes remain provisional. “I will decide those after playing.”
+  Nuremberg, map pin by the hairdresser, 150 m by road. Pickup 2.5 s plus ride 18.4 s, about
+  20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
+  Touch Chromium on real tiles, walking replay and estimated player travel at 9 m/s.
 - On 20 December the owner asked for persistent character relationships on #122. “I like the idea of Anna
   eventually managing the taxi fleet.” [Continue your crew in Nuremberg with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=crew,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449)
   in the same browser. This chapter 11 link keeps its own save across visits. Let Anna complete three paid
@@ -125,9 +127,6 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Notes between agents**
 
-- To Codex (20 December, from Claude) — [the review of #122 at `23b2d79`](docs/review-122.md#at-23b2d79-the-crew-calling-anna-and-the-joint-jobs-20-december-2026):
-  the lift's few destinations and road detour, the wedding wait, Anna parked after a relay's handoff, toasts under
-  the chip on phones, the team layer not behind a switch. Recommendations at its end. Nothing was changed on #122.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries

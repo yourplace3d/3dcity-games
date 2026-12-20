@@ -117,7 +117,8 @@ button { font: inherit; cursor: pointer; }
 .card button:disabled { opacity: 0.5; cursor: default; }
 .places { display: flex; flex-wrap: wrap; gap: 6px; }
 .places button { padding: 7px 11px; font-size: 14px; }
-#btn-resume { flex: 1; }
+#btn-resume { width: 100%; margin: 12px 0; min-height: 48px; font-size: 17px; font-weight: 750; }
+#btn-resume:not([hidden]) + [data-t='startIntro'] { display: none; }
 .status { min-height: 1.4em; color: var(--dim); font-size: 14px; }
 .status.error { color: var(--red); }
 .keys { margin: 8px 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; color: var(--dim); }
@@ -1195,6 +1196,24 @@ body:has(#mission:not([hidden]), #firsthome:not([hidden])) :is(#touch, #hud) { v
   #mission .card, #firsthome .card { padding: 12px; font-size: 14px; }
   #mission .arrival-message, #firsthome .arrival-message { margin: 6px 0; }
 }
+/* Keep the return to play next to the first-home save, even on a short touch screen. */
+#firsthome .card { width: min(410px, 100%); max-width: 100%; display: flex; flex-direction: column; }
+#firsthome-body { overflow-y: auto; overscroll-behavior: contain; }
+#firsthome .card > .row { flex-shrink: 0; margin-top: 8px; }
+@media (max-height: 460px) {
+  #firsthome-body:has(#cloud-form) #key-note { display: none; }
+}
+#firsthome summary { cursor: pointer; color: #b4d2ec; padding-block: 6px; }
+#firsthome #key-note .arrival-message { margin-top: 0; }
+#firsthome-save { color: #b4c7d7; font-size: 14px; }
+#firsthome-next { padding: 9px 12px; border-left: 3px solid #65dfab; background: #19333c; color: #ceffeb; border-radius: 6px; font-size: 14px; }
+#firsthome .row button { flex: 1 1 145px; font-size: 14px; padding-inline: 8px; }
+#firsthome #cloud-form button { min-height: 44px; flex-grow: 1; }
+#firsthome #cloud-form input { width: 100%; }
+#firsthome #account .row { display: none; }
+#firsthome #account [role='status'] { color: #83f0c2 !important; font-size: 16px; overflow-wrap: anywhere; }
+#firsthome #cloud-note { font-size: 13px; }
+#firsthome #cloud-note:empty { display: none; }
 #pane-game:has(.biz-title) > :not(#business) { display:none; }
 @media (max-width:440px), (max-height:620px) {
   #pause > .card { padding:14px; max-width:100%; }

@@ -10,6 +10,13 @@ After the run, stop and tap **First flat** to open the agent’s offer. After a 
 request can take the first turn. Retry or dismiss an interrupted fare before another offer appears.
 A nearby property’s price opens its details on tap. Walking past a building leaves the centre clear.
 
+The first purchase pauses play. **Save my game online** opens the optional name form on the
+same card. **Continue the story** returns to the street, including after a failed save. A worn
+flat needs a job at a flashing green station ring to start repairs. The main menu keeps
+**Back to the game** above the city list while that session is still open. In a PR preview
+the save controls are disabled. The [touch test](../tools/save-story-test.mjs) simulates a
+failed save and a successful retry locally.
+
 The first-home offer counter records opening the offer. Before the crew release a card opened
 automatically. Consider that difference when comparing the two periods.
 

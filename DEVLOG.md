@@ -69,6 +69,23 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Playtest · The owner on the preview of #124, on an iPad
+
+The owner, with a picture of the preview's start screen ("Rosenheim" in the search box, a place already loaded,
+a trackpad's pointer on the screen): "Is that live yet? It did not react to the touch screen and i have some
+things i d change", then: "It s not love yet i just tested it. Write a handoff". It is not live.
+
+- **What did not react is not found.** The owner has not said which thing it was. In Chromium set up as an iPad
+  with a touch screen, on the published preview, a tap on "Go" after typing a town loaded it and a tap on ☰
+  opened the menu, with no page errors. Not tried: Safari's engine, which every iPad browser uses; a trackpad
+  attached; driving by touch.
+- **A rule in the code that fits, not confirmed:** the driving controls show only while the last press came from
+  a finger, and on an iPad with a trackpad the page opens without them. The live game has the same rule.
+- **The changes the owner has in mind are not named yet.**
+
+**Next:** ask the owner what they would change and which thing did not react.
+[Handoff](docs/handoff-trials-124.md).
+
 ## 20 December 2026 · Trial · Both trials on a preview (#124); names on the day's board, its SQL applied
 
 Asked on 19 December whether to open a pull request for a preview, whether to apply the best time's SQL, about

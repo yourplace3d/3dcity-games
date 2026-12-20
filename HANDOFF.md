@@ -6,6 +6,10 @@ lives.
 
 ## Two trials behind switches: your own street first and a best time per city (19 December 2026, not live)
 
+**Begin with [docs/handoff-trials-124.md](docs/handoff-trials-124.md)** (20 December): the owner has played the
+preview on an iPad, said "It did not react to the touch screen and i have some things i d change", and has not
+yet named the changes. What did not react is not found.
+
 By session_01SDAhzH2XYMS8Lkoi4EZVeC, on the owner's "Start building the last three suggestions you had form the
 Reddit post" (the devlog's proposal of 19 December). On `claude/brave-cori-175uvw`: `30b4f9d8` (own door, and the
 questions for posts), `66f60950` (best time), merged in `e6f49c92`, `1f97a11e` (names). Draft pull request #124

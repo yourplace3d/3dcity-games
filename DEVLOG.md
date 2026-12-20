@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 08:33 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 08:48 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -34,6 +34,11 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   [today's run in Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin) play on the preview. Suggested and not decided:
   keep the start screen's two lines as the trial has them; post "Which city is the worst to deliver in?" first.
   Still open: whether a link's coordinates should count as a door.
+- The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
+  i have some things i d change", then "Write a handoff". **Which thing did not react, and what they would
+  change, is not said yet**; what did not react is not found (taps worked in Chromium set up as an iPad).
+  Whoever picks it up begins with the
+  [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
@@ -68,7 +73,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
   production.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
-- [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`57a40b22`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
+- [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`97018ae4`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
   [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and
   [a best time per city](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/best-time-trial.md) (`?try=besttime`), two trials behind their switches, and
   [three questions for posts](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted)

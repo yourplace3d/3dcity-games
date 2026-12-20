@@ -1,8 +1,10 @@
 // A player from before the move to mindmacher.com/3da (29 November 2026) and their game, in a browser. A
 // browser keeps each address's store apart, so the old address (yourplace3d.github.io/3dcity-games) hands the
 // game over in the link (tools/site/forwarder.html) and the new one takes it (tools/carry-in.js). Someone who
-// comes back by a mindmacher.com link never passes the old address: this plays what they find, and the way
-// back from the start screen ("Bring your game over").
+// comes back by a mindmacher.com link never passes the old address: this plays what they find. Until 20
+// December 2026 the start screen told them to fetch the game ("Bring your game over"); the owner did not
+// want a player to fetch anything by hand, so that line is gone and this checks that it is. A game still
+// comes along by itself through the old address.
 //
 // Both addresses are stood in for: the old one is answered with the forwarder, the new one with the built
 // game, so each has the store of its own that a real browser gives it. The map is the stand-in one.
@@ -69,7 +71,12 @@ const here = (page) => page.evaluate(() => ({
   save: localStorage.getItem('drive-it-3d'),
   day: localStorage.getItem('3da-visit-day'),
   homesButton: !document.querySelector('#btn-homes').hidden,
-  line: document.querySelector('#bring') && !document.querySelector('#bring').hidden ? document.querySelector('#bring').textContent.trim() : null,
+  // anything on the start screen that speaks of an earlier game or the old address, in any of the languages
+  line: (() => {
+    const said = /Bring your game over|old address|earlier game|herüberholen|alten Adresse|früheres Spiel|endereço antigo|jogo de antes/i;
+    const hit = [...document.querySelectorAll('#start *')].find((e) => e.children.length === 0 && said.test(e.textContent ?? ''));
+    return document.querySelector('#bring') ? '#bring is on the page' : hit ? hit.textContent.trim() : null;
+  })(),
 }));
 /** Begin to play in the first city, then leave the page for the address given. */
 async function playThenGo(page, to) {
@@ -95,21 +102,21 @@ try {
     assert.equal(s.homes, 1, 'the flat is there');
     assert.ok(s.homesButton, '"Your homes" shows on the start screen');
     assert.ok(!s.at.includes('carry'), 'the carried part is off the address');
-    assert.equal(s.line, null, 'no line about bringing a game over for a player who has their home');
+    assert.equal(s.line, null, 'nothing about an earlier game on the start screen');
     await page.context().close();
   }
 
-  console.log('2. By a mindmacher.com link: the start screen has nothing of the earlier game, and says how to get it');
+  console.log('2. By a mindmacher.com link: the start screen has nothing of the earlier game, and asks nothing about it');
   {
     const page = await fresh();
     await playedBefore(page);
     await page.goto(NEW);
     await landed(page);
     const s = await here(page);
-    console.log(`  homes ${s.homes}, saved game ${s.save}, the line: ${s.line}`);
+    console.log(`  homes ${s.homes}, saved game ${s.save}, a line about an earlier game: ${s.line}`);
     assert.equal(s.homes, 0, 'no home here yet');
-    assert.match(s.line ?? '', /Bring your game over/, 'the start screen offers to bring the game over');
-    await shot(page, 'bring-line');
+    assert.equal(s.line, null, 'the start screen says nothing about an old address or a game to fetch');
+    await shot(page, 'start-no-line');
 
     console.log('3. Having begun to play here, then the old address (a bookmark): the earlier game is still taken');
     await playThenGo(page, OLD);
@@ -119,31 +126,11 @@ try {
     assert.equal(t.homes, 1, 'an untouched game here gives way to the earlier one');
     assert.equal(JSON.parse(t.save).delivered, 34, 'with its deliveries');
     assert.ok(t.day >= ymd(Date.now() - DAY), 'today stays counted as visited: not counted twice');
+    assert.equal(t.line, null, 'and still nothing about it on the start screen');
     await page.context().close();
   }
 
-  console.log('4. The line pressed: through the old address and back, with the game');
-  {
-    const page = await fresh();
-    await playedBefore(page);
-    await page.goto(NEW);
-    await landed(page);
-    await page.locator('#bring a').click();
-    await landed(page);
-    await page.waitForFunction(() => !document.querySelector('#btn-homes').hidden);
-    const s = await here(page);
-    assert.equal(s.homes, 1, 'the flat is here');
-    assert.ok(!/bring|carry/.test(s.at), `nothing of it left in the address (${s.at})`);
-    assert.match(s.line ?? '', /here again/, 'and the start screen says so');
-    await page.waitForFunction(() => { const r = document.querySelector('#bring').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 5000 });
-    await shot(page, 'bring-back');
-    await page.reload();
-    await landed(page);
-    assert.equal((await here(page)).line, null, 'said once');
-    await page.context().close();
-  }
-
-  console.log('5. Deliveries made here, no home: the line asks before it replaces them');
+  console.log('4. Deliveries made here, no home: the old address by itself leaves the game here alone');
   {
     const page = await fresh();
     await playedBefore(page);
@@ -152,43 +139,14 @@ try {
     await page.evaluate(() => localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 640, delivered: 2 })));
     await page.reload();
     await landed(page);
-    let asked = '';
-    page.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
-    await page.locator('#bring a').click();
-    await page.waitForTimeout(500);
-    assert.match(asked, /replace|takes the place/i, 'it says the game here is replaced');
-    assert.ok((await here(page)).at.startsWith(NEW), 'said no: still here');
-    assert.equal(JSON.parse((await here(page)).save).delivered, 2, 'and the game here as it was');
-    // the old address by itself (a bookmark) leaves a game with deliveries alone
+    assert.equal((await here(page)).line, null, 'no line for a player with deliveries and no home');
     await page.goto(OLD);
     await landed(page);
     assert.equal(JSON.parse((await here(page)).save).delivered, 2, 'a bookmark of the old address does not replace a game played here');
-    page.once('dialog', (d) => void d.accept());
-    await page.locator('#bring a').click();
-    await landed(page);
-    await page.waitForFunction(() => !document.querySelector('#btn-homes').hidden);
-    assert.equal(JSON.parse((await here(page)).save).delivered, 34, 'said yes: the earlier game is here');
     await page.context().close();
   }
 
-  console.log('6. Never played at the old address: the line finds nothing and says so, once');
-  {
-    const page = await fresh();
-    await page.goto(NEW);
-    await landed(page);
-    await page.locator('#bring a').click();
-    await landed(page);
-    const s = await here(page);
-    assert.match(s.line ?? '', /No earlier game/, 'it says none was found');
-    assert.ok(!/bring|carry/.test(s.at), 'nothing left in the address');
-    await shot(page, 'bring-none');
-    await page.reload();
-    await landed(page);
-    assert.equal((await here(page)).line, null, 'and does not offer again');
-    await page.context().close();
-  }
-
-  console.log('7. A home bought here: no line, and the old address changes nothing');
+  console.log('5. A home bought here: the old address changes nothing');
   {
     const page = await fresh();
     await playedBefore(page);
@@ -198,16 +156,16 @@ try {
     await page.evaluate((h) => { localStorage.setItem('3da-homes', h); localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 90, delivered: 6 })); }, mine);
     await page.reload();
     await landed(page);
-    assert.equal((await here(page)).line, null, 'no line for a player with a home here');
     await page.goto(`${OLD}?bringover=1`);
     await landed(page);
     const s = await here(page);
     assert.equal(s.homes, 2, 'the homes here are kept');
     assert.equal(JSON.parse(s.save).delivered, 6, 'and the game here');
+    assert.ok(!/bring|carry/.test(s.at), 'the address is tidied');
     await page.context().close();
   }
 
-  console.log('8. A link someone posts, made up to look like the way back: it replaces no game that was played');
+  console.log('6. A link someone posts, made up to look like the old way back: it replaces no game that was played');
   {
     const page = await fresh();
     await page.goto(NEW);
@@ -224,21 +182,39 @@ try {
     await page.context().close();
   }
 
-  console.log('9. In German');
+  console.log('7. A tab from before the line went, its link pressed after the update: the game still comes, and nothing breaks');
   {
-    const page = await fresh('de-DE');
+    const page = await fresh();
+    await playedBefore(page);
+    await page.goto(NEW);
+    await landed(page);
+    // what the old start screen left in the tab as its link was pressed, with deliveries made here
+    await page.evaluate(() => { localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 640, delivered: 2 })); sessionStorage.setItem('3da-bring-ask', '1'); });
+    await page.goto(`${OLD}?bringover=1`);
+    await landed(page);
+    await page.waitForFunction(() => !document.querySelector('#btn-homes').hidden);
+    const s = await here(page);
+    assert.equal(s.homes, 1, 'the flat is here');
+    assert.equal(JSON.parse(s.save).delivered, 34, 'with the earlier game');
+    assert.ok(!/bring|carry/.test(s.at), `nothing of it left in the address (${s.at})`);
+    assert.equal(s.line, null, 'and the start screen says nothing about it');
+    await page.context().close();
+  }
+
+  console.log('8. In German and in Portuguese: no such line either');
+  for (const locale of ['de-DE', 'pt-BR']) {
+    const page = await fresh(locale);
     await playedBefore(page);
     await page.goto(NEW);
     await landed(page);
     const s = await here(page);
-    console.log(`  ${s.line}`);
-    assert.match(s.line ?? '', /Spiel herüberholen/, 'the line is in German');
-    await shot(page, 'bring-line-de');
+    console.log(`  ${locale}: ${s.line}`);
+    assert.equal(s.line, null, `nothing about an earlier game in ${locale}`);
     await page.context().close();
   }
 
   assert.deepEqual(errors, [], 'no errors on the page');
-  console.log('Bring-over checks passed');
+  console.log('Carry-over checks passed');
 } finally {
   await browser.close();
 }

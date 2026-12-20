@@ -86,6 +86,8 @@ try {
   await finish();
   await answer('driver');
   assert.equal(await page.evaluate(() => garage.drivers().hires[0]?.name), fare.passenger);
+  assert.ok(await page.evaluate(() => !company.team && document.querySelector('#team-hud').hidden &&
+    !document.querySelector('.team-tag, .team-locate')), 'a normal crew cannot use the team trial');
   await leg('out');
   await answer('employee', false);
   await leg('back');

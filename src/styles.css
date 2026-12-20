@@ -1276,7 +1276,21 @@ body:has(#pause:not([hidden])) #dev-open { display:none; }
 #team-hud .team-switch button { font-size:13px; }
 body:has(.team-sheet) #dev-open { visibility:hidden; }
 body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, #toasts, #hint, #job, #arrow) { visibility:hidden; }
-#hud:has(#team-hud:not([hidden])) #job[data-kind=story] { visibility:hidden; }
+#team-hud .team-sheet > button.team-lift small { color:#17293b; }
+@media (max-width:640px) {
+  #hud { --team-top:calc(124px + env(safe-area-inset-top)); }
+  #hud:has(#job[data-kind=story]:not([hidden])) {
+    --team-top:calc(120px + env(safe-area-inset-top) + var(--job-height,44px));
+  }
+  #hud #team-hud:not([hidden]) { top:var(--team-top); }
+  #hud:has(#team-hud:not([hidden])) #toasts {
+    top:calc(var(--team-top) + var(--team-hud-height,54px) + 10px);
+  }
+  #hud #team-hud .team-sheet { max-height:calc(100dvh - var(--team-top) - 30px - env(safe-area-inset-bottom)); }
+}
+@media (min-width:940px) and (min-height:540px) {
+  body.touch #hud #team-hud:has(.team-sheet) { left:calc(160px + env(safe-area-inset-left)); }
+}
 @media (max-width:480px) {
   #hud #team-hud { max-width:calc(100vw - 128px); top:calc(122px + env(safe-area-inset-top)); }
   #team-hud .team-chip { font-size:13px; }

@@ -70,24 +70,52 @@ try {
         maxJump = Math.max(maxJump,Math.hypot(pos[0]-t.partner.x,pos[1]-t.partner.y));
         pos = [t.partner.x,t.partner.y];
       }
-      return [t.trip.phase, game.clock - first, maxJump];
+      return [t.trip.phase, game.clock - first, maxJump, t.elapsed];
     },until);
     console.log('employee',result);
     assert.equal(result[0],until);
     assert.ok(result[2] <= .56,'crew car stayed on a continuous path');
+    return result[3];
   };
   await wait('#team-call');
+  // A reader should have time to find the call button before the cab sets off.
+  await page.evaluate(()=>{
+    for(let i=0;i<100;i++) game.update(.05,{moveX:0,moveY:0,steer:0,throttle:0,brake:false,handbrake:false});
+  });
   const first = await scene();
   console.log(first.name,first.menu);
   assert.ok(first.menu.includes(first.name));
   await page.touchscreen.tap(309,210);
   await page.tap('#team-call');
-  await wait('.team-lift');
+  await wait('.team-sheet');
+  console.log('offered',await page.locator('#team-hud').innerText());
+  await wait('button.team-lift');
+  assert.ok(await page.locator('button.team-lift').evaluateAll(bs=>bs.every(b=>b.querySelector('small')?.textContent)));
+  // Quote the same curb from the big map without replacing the existing guide.
+  const goal = await page.evaluate(()=>game.guide);
+  const [u,v] = await page.evaluate(()=>{
+    const [x,y]=company.team.drive.destinations(garage.drivers().hires[0])[0].point;
+    return [.5+x/(2*game.world.half),.5-y/(2*game.world.half)];
+  });
+  await page.tap('.team-map');
+  await wait('#bigmap-canvas');
+  const box=await page.locator('#bigmap-canvas').boundingBox();
+  await page.touchscreen.tap(box.x+u*box.width,box.y+v*box.width);
+  await wait('button.team-lift');
+  assert.ok(await page.evaluate(()=>!!company.team.pin));
+  assert.deepEqual(await page.evaluate(()=>game.guide),goal);
   await shot('phone');
   await page.tap('.team-lift');
-  await frames('board');
+  console.log('quote',await page.evaluate(()=>company.team.drive.active?.drop));
+  const walking=real && await page.evaluate((await import('./walk-to-stop.mjs')).walkToStop);
+  const pickup=await frames('board');
   await wait('#team-board');
   await shot('curb');
+  await page.evaluate(()=>{
+    document.querySelector('#team-board').addEventListener('click',()=>{
+      window.boardedAt=company.team.drive.active.elapsed;
+    },{capture:true,once:true});
+  });
   await page.tap('#team-board');
   await wait('#btn-radio');
   assert.equal(await page.evaluate(()=>game.passengerIn?.driver),'staff');
@@ -95,7 +123,12 @@ try {
   assert.equal(await page.locator('#radio-bar .mix').count(),0,'original stream tuner');
   assert.equal(await page.locator('#radio-bar .next').count(),1);
   await shot('ride');
-  await frames('done');
+  const finish=await frames('done');
+  if(walking) {
+    const ride=finish-await page.evaluate(()=>window.boardedAt);
+    console.log('lift comparison', {...walking,pickup,ride,total:pickup+ride});
+    assert.ok(pickup+ride<walking.walkSeconds);
+  }
   const post = await scene();
   assert.equal(post.ledger.lifts,1);
   assert.equal(post.cash,first.cash);
@@ -105,12 +138,28 @@ try {
     game.seat(game.place('sedan',x,y,0));
   });
   await page.waitForFunction(()=>document.querySelector('#team-call')&&!document.body.classList.contains('team-lift'));
+  // Match the review's player model. Drive the employee in real game time.
+  // Position the player's car at each stop after road metres / 9 m/s.
   const advance = async () => {
-    await page.evaluate(()=>{
-      window.lastDispatch = company.team.drive.active;
-      const {x,y}=game.teamTarget;
+    const result=await page.evaluate(()=>{
+      const {x,y}=game.teamTarget, net=game.world.roads;
+      const t=window.lastDispatch=company.team.drive.active;
+      const field=net.field(x,y);
+      const path=field && net.route(field,...game.pos());
+      if(!path) throw new Error('Unreachable player stop');
+      const [px,py]=game.pos();
+      const keys={moveX:0,moveY:0,steer:0,throttle:0,brake:false,handbrake:false};
+      const began=t.elapsed;
+      while(t.elapsed-began<path.metres/9 && company.team.drive.active && !game.held){
+        Object.assign(game.car,{x:px,y:py,vx:0,vy:0});
+        game.update(.05,keys);
+        if(t.elapsed>360) break;
+      }
       Object.assign(game.car,{x,y,vx:0,vy:0});
+      return {road:path.metres,arrival:t.elapsed};
     });
+    console.log('player',result);
+    return result.arrival;
   };
   for (const [task,bonus] of [['relay',120],['wedding',180]]) {
     await page.tap('#team-call');
@@ -125,10 +174,14 @@ try {
     console.log(task, position, drop);
     if (real) assert.equal(leavesArea,false,'keep the Nuremberg crew nearby after this job');
     const cash = (await scene()).cash;
-    await advance();
-    await frames('finish');
-    await advance();
-    await frames('done');
+    const atPickup=await advance();
+    const collected=await frames('finish');
+    if (task==='relay') assert.equal(await page.evaluate(()=>!!company.team.drive.active?.released), true);
+    const atDrop=await advance();
+    const complete=await frames('done');
+    const waitSeconds = task==='relay' ? collected-atPickup : complete-atDrop;
+    console.log(task,'wait (s)',waitSeconds);
+    if(real) assert.ok(waitSeconds<=20,'excessive wait for '+task);
     assert.equal((await scene()).cash,cash+bonus);
   }
   await page.tap('#team-call');
@@ -144,6 +197,8 @@ try {
   await wait('#business .crew-face');
   await page.locator('#business .team-locate').first().tap();
   await wait('.team-tag.marked');
+  const {checkLayout}=await import('./team-layout.mjs');
+  assert.deepEqual(await checkLayout(page),[]);
   assert.deepEqual(errors,[]);
   console.log('Lift, FM control, relay, wedding, cancel, reload and locate passed');
 } catch (e) {

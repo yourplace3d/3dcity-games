@@ -38,6 +38,8 @@ export interface CrewHost {
   toast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void;
   /** a city being guessed, the tour, a friend's run: no drivers about meanwhile */
   quiet?: () => boolean;
+  /** The sample shift gives a new arrival time to read the lift choices. */
+  welcomeCab?: boolean;
   /** the drivers at work, and the cars kept */
   staff: () => Staff;
   kept: () => readonly KeptCar[];
@@ -65,6 +67,7 @@ export class CrewUi {
   /** drivers whose route found no way in this part of town: not tried again until another is loaded */
   private readonly noWay = new Set<number>();
   private syncT = 0;
+  private welcomed = false;
   /** Distant drivers use elapsed game time only. Never catch up from wall time. */
   private remote = new Map<number, { hire: Hire; left: number }>();
   private previous = new Map<number, Hire>();
@@ -224,13 +227,20 @@ export class CrewUi {
             look: kept.painted ? 'painted' : (kept.look ?? ''),
           });
     car.driver = 'staff';
-    this.road.set(h.car, { hire: h, car, out, back, leg: 'out', i: 1, stuck: 0, dwell: h.route.fare ? 1.4 : 0 });
+    const welcome = this.host.welcomeCab && !this.welcomed && h.route.fare && !game.car &&
+      Math.hypot(game.me.x - x0, game.me.y - y0) < 35;
+    if (welcome) this.welcomed = true;
+    this.road.set(h.car, { hire: h, car, out, back, leg: 'out', i: 1, stuck: 0, dwell: welcome ? 30 : h.route.fare ? 1.4 : 0 });
   }
 
   /** Along the leg: a point a little way ahead, on the right of the road; at its end, the trip is done or begins again. */
   private steer(r: OnRoad, dt: number): void {
     const c = r.car;
     if (c.gone) return;
+    if (r.dwell > 1.4) {
+      const g = this.host.game;
+      if (g.car || Math.hypot(g.me.x - c.x, g.me.y - c.y) > 35) r.dwell = 0;
+    }
     if (r.dwell > 0) {
       r.dwell -= dt;
       c.vx = c.vy = c.controls.throttle = 0;

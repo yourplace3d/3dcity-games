@@ -205,10 +205,14 @@ try {
   await page.tap('#trial-timeout');
   await visible('retry-no');
   await page.tap('#retry-no');
-  await page.waitForTimeout(1300);
+  // The five-second grace uses game time. SwiftShader can run far below
+  // real time, especially with other browser checks running alongside it.
+  await page.waitForFunction(() => game.offersAfter - game.clock < 3.8);
+  assert.ok(await page.evaluate(() => game.offersAfter > game.clock));
   await hidden('home-lead');
   await hidden('mission');
   await hidden('fare-retry');
+  await page.waitForFunction(() => game.clock >= game.offersAfter);
   await visible('home-lead');
   await page.tap('#home-lead');
   await visible('mission');

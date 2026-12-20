@@ -146,6 +146,12 @@ export class Minimap {
     return { x: css / 2 + (x - this.mid[0]) / k, y: css / 2 - (y - this.mid[1]) / k };
   }
 
+  /** Inverse of screenOf after pan and zoom. */
+  pointAt(x: number, y: number): [number, number] {
+    const centre = Math.max(1,this.canvas.clientWidth) / 2;
+    return [this.mid[0]+(x-centre)*this.perPx(),this.mid[1]-(y-centre)*this.perPx()];
+  }
+
   /** Move the big map with a finger by (dx, dy) CSS pixels. */
   pan(dx: number, dy: number): void {
     const k = this.perPx();

@@ -287,13 +287,14 @@ function lineButton(): void {
  * couldn't tell where they were from the little map alone, least of all on a phone. The game
  * waits while it is open, so there is time to look.
  */
+let pickingLift: ((point:[number,number])=>void) | undefined;
 function showMap(open: boolean): void {
   if (open && (!game?.world || !playing || paused || guessing || welcoming)) return;
   mapOpen = open;
   $('bigmap').hidden = !open;
   controls.enabled = playing && !open && !paused && !guessing && !welcoming;
   // a home shown from the side menu blinks on the map; the line under the place says so
-  if (!open) bigmap.spot = null;
+  if (!open) { bigmap.spot = null; pickingLift = undefined; }
   const spot = open ? bigmap.spot : null;
   // the arrow stops pointing 40 m from the home (`HomesUi.missionTick`)
   const near = !!spot && !!game && Math.hypot(spot.x - game.pos()[0], spot.y - game.pos()[1]) < 40;
@@ -771,9 +772,14 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
       {
         const g = garage;
-        const crew = new CrewUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        const crew = new CrewUi({ game, toast, welcomeCab: teamTrial(), quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
         (window as unknown as { crew: CrewUi }).crew = crew;
         company=new CompanyUi({game,garage:g,crew,depot:dep,homes,city:()=>placeName,changed,
+          pickMap: chosen => {
+            pickingLift = chosen;
+            showMap(true);
+            $('bigmap-note').textContent = T.teamMapTip;
+          },
           record: text => story?.record(text),
           travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
           ready:()=>companyDemo || !!story?.reached(11),
@@ -2117,6 +2123,7 @@ function paint(h: Hud): void {
     }
   }
 
+  teamPointer = pointer;
   // names over the well-known sights in the picture, clear of the game's boxes and of the lines at the top
   // (`arrowClear.ts`): on a phone a name lay across the line of the job, and one near the side ran off the screen
   const box = $('sights');
@@ -2167,6 +2174,7 @@ function paint(h: Hud): void {
 
 /** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
 let arrowSide = 0;
+let teamPointer: Box | undefined;
 /** The names over the sights: what each says, its size on the screen, and the side it was on the frame before (`nameOver`). */
 const names = new WeakMap<Element, { text: string; far: boolean; w: number; h: number; side: number }>();
 
@@ -2448,8 +2456,8 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   const localJobs = !BAKED && !!company && !storyQuiet();
-  company?.team.paint(!localJobs || screenBusy() || step >= 0);
-  document.body.classList.toggle('team-lift', company?.team.drive.active?.trip.task === 'lift');
+  company?.team?.paint(!localJobs || screenBusy() || step >= 0,teamPointer);
+  document.body.classList.toggle('team-lift', company?.team?.drive.active?.trip.task === 'lift');
   street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
     localJobs && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said
@@ -2972,6 +2980,13 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     }
     // a home, the depot or a garage tapped: the arrow shows the way there once the map is closed
     const p = local(e);
+    if (pickingLift) {
+      const chosen=pickingLift;
+      const at=bigmap.pointAt(p.x,p.y);
+      showMap(false);
+      chosen(at);
+      return;
+    }
     const hit = targets
       .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
       .filter((h) => h.d < 24)

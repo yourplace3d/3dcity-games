@@ -1,3 +1,6 @@
+import type { Box } from './clearOf';
+import type { Pt } from './geo/polygon';
+import type { Stop } from './game/teamRoutes';
 import type { Game } from './game/game';
 import type { CrewUi } from './crewUi';
 import type { GarageUi } from './garageUi';
@@ -45,6 +48,8 @@ interface Host {
   record: (text: string) => void;
   toast: (t: string, k?: 'info' | 'good' | 'bad') => void;
   available: () => boolean;
+  places: () => Stop[];
+  pickMap: (chosen: (at: Pt) => void) => void;
 }
 
 export class TeamUi {
@@ -55,6 +60,7 @@ export class TeamUi {
   private names = true;
   private open = false;
   private selected?: Hire;
+  private pin?: Pt;
   private tracked?: Hire;
   private layout = '';
   private status = el('span','','team-line');
@@ -63,6 +69,14 @@ export class TeamUi {
 
   constructor(private host: Host) {
     this.drive = new TeamDrive(host);
+    const sizes = new ResizeObserver(entries => {
+      for (const e of entries) {
+        const height = e.borderBoxSize?.[0]?.blockSize ?? e.target.getBoundingClientRect().height;
+        document.getElementById('hud')!.style.setProperty('--'+e.target.id+'-height',Math.ceil(height)+'px');
+      }
+    });
+    sizes.observe(this.hud);
+    sizes.observe(document.getElementById('job')!);
     try { this.names = localStorage.getItem('3da-name-tags') !== 'off'; } catch { /* browser storage disabled */ }
   }
 
@@ -80,7 +94,7 @@ export class TeamUi {
     return tag;
   }
 
-  private drawTags(active?: Hire) {
+  private drawTags(active?: Hire, pointer?: Box) {
     const {crew,game,garage} = this.host;
     const hires = garage.drivers().hires;
     for (const [h,tag] of this.labels) {
@@ -108,6 +122,12 @@ export class TeamUi {
       px = Math.max(61,Math.min(innerWidth-61,px));
       py = Math.max(61,Math.min(innerHeight-48,py));
       for (const [a,b] of used) if (Math.abs(px-a)<104 && Math.abs(py-b)<34) py += 35;
+      // Name tags move every frame. Use the current pointer box, including its
+      // distance, without remeasuring DOM elements or invalidating the HUD cache.
+      if (pointer && px+65 > pointer.left && px-65 < pointer.right &&
+          py > pointer.top-5 && py-36 < pointer.bottom+5) {
+        py = pointer.top > 51 ? pointer.top-6 : pointer.bottom+42;
+      }
       used.push([px,py]);
       tag.classList.toggle('marked',marked);
       tag.classList.toggle('far',outside);
@@ -140,14 +160,24 @@ export class TeamUi {
     if (!crew.vehicle(h)) panel.append(el('p',T.crewFar));
     else if (!h.route.fare) panel.append(el('p',T.teamNoTaxi));
     else if (!game.car) {
-      const stops = this.drive.destinations(h);
-      panel.append(el('small',stops.length ? T.teamTip : T.teamNoRoad));
+      const stops = this.drive.destinations(h,this.pin);
+      panel.append(el('small',this.pin && stops[0]?.name!==T.teamPin ? T.teamPinSlow :
+        stops.length ? T.teamTip : T.teamWalk));
       for (const stop of stops) {
         const b = btn(T.teamLift + ' → ' + stop.name, () => {
           if (this.drive.start(h,'lift',stop)) this.open = false;
         }, 'team-lift');
+        b.append(el('small',metres(stop.metres)+' · '+T.teamSeconds(Math.ceil(stop.seconds))));
         panel.append(b);
       }
+      panel.append(btn(T.teamMap,()=>{
+        this.open=false;
+        this.host.pickMap(point=>{
+          this.pin=point;
+          this.open=true;
+          this.layout='';
+        });
+      },'team-map'));
       panel.append(el('small',T.teamNeedCar));
     } else {
       if (passengerCar(game.car)) {
@@ -173,7 +203,7 @@ export class TeamUi {
     return panel;
   }
 
-  paint(blocked: boolean) {
+  paint(blocked: boolean, pointer?: Box) {
     const {game,crew,garage} = this.host;
     const active = this.drive.active;
     const hires = garage.drivers().hires;
@@ -184,7 +214,7 @@ export class TeamUi {
       return;
     }
     this.tags.hidden = false;
-    this.drawTags(active?.driver);
+    this.drawTags(active?.driver,pointer);
     if (this.tracked && !hires.includes(this.tracked)) this.tracked = undefined;
     if (!this.selected || !hires.includes(this.selected)) this.selected = hires.find(h=>h.route.fare) ?? hires[0];
     const h = active?.driver ?? this.selected;
@@ -202,7 +232,7 @@ export class TeamUi {
       else {
         const chip = btn('',()=>{
           if (active) { if (board) this.drive.board(); }
-          else this.open = true;
+          else {this.pin=undefined;this.open = true;}
         },'team-chip');
         chip.id = board ? 'team-board' : 'team-call';
         chip.classList.toggle('board',board);
@@ -231,6 +261,7 @@ export class TeamUi {
     if (active) {
       const { phase, task, driverReady } = active.trip;
       const waiting = crew.waiting(h);
+      const eta = T.teamEta(h.name,Math.max(1,Math.ceil(active.driverSeconds-active.elapsed)));
       const there = !!game.teamTarget && Math.hypot(x-game.teamTarget.x,y-game.teamTarget.y)<8 && game.speed()<2;
       title = task === 'lift' ? h.name : task === 'relay' ? T.teamRelay : T.teamWedding;
       status = T.teamCome;
@@ -241,12 +272,14 @@ export class TeamUi {
         title = T.teamPassenger(h.name);
         status = '→ ' + active.drop.name;
       } else if (phase === 'meet') {
-        title = h.name + ' · ' + d;
+        title = waiting ? h.name : eta;
         status = there ? T.teamWait(h.name) : T.teamMeet;
       } else {
-        if (task === 'wedding') title = driverReady ? waiting ? T.teamAtVenue(h.name) : T.teamPicked(h.name) : T.teamComing(h.name);
+        if (task==='relay' && phase==='finish' && active.elapsed-(active.handoff ?? 0)<4) title=h.name+' · '+T.teamHanded;
+        if (task === 'wedding') title = waiting && driverReady ? T.teamAtVenue(h.name) : eta;
         status = phase === 'collect' ? T.teamGuests : task === 'relay' ? T.teamLast(active.drop.name) :
-          active.trip.guestsDelivered || there ? T.teamWait(h.name) : T.teamVenue(active.drop.name);
+          active.trip.guestsDelivered || there ? T.teamWait(h.name) :
+          driverReady && !waiting && active.elapsed-(active.collected ?? 0)<5 ? T.teamOnBoard : T.teamVenue(active.drop.name);
       }
     }
     if (this.chosen.textContent !== title) this.chosen.textContent = title;

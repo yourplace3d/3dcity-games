@@ -62,6 +62,26 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial #122 · Shorter trips with Anna
+
+The owner wrote “Stay on #122. It is a trial only” and kept the free lift, $120 relay, $180 wedding
+and six minutes for the iPad test. [Claude’s review](https://github.com/yourplace3d/3dcity-games/blob/main/docs/review-122.md#at-23b2d79-the-crew-calling-anna-and-the-joint-jobs-20-december-2026)
+found a long detour and waits of up to 182 seconds. [Call Anna](docs/company-trial.md#call-anna-and-drive-together)
+for a stop on the map or at the arrow. The list shows distance and time for rides faster than walking.
+Anna collects guests near the venue and returns to work at the relay handoff. Only the team preview
+has these controls. Any police light still cancels a trip.
+
+Nuremberg, map pin by the hairdresser, 150 m by road. Pickup 2.5 s plus ride 18.4 s, about
+20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
+Touch Chromium used real tiles, a walking replay and a player driving estimate of 9 m/s. Chapter 11
+had a hidden task line and the map requested streets only 16 m before the edge in a drive-away check.
+The line, chip and toasts now fit four test sizes. The pointer cleared Anna’s tag at 1180 × 820.
+The map requested the next streets with 156 m left in the same check.
+TypeScript, 1,104 tests and both builds passed. The team check passed on both maps. The street
+test timed out once awaiting the flat invitation. It now follows the game clock for the five-second
+grace period and passed four runs in a row.
+Next, try the timing and FM on the owner’s iPad. Nothing merged or deployed to the live game.
+
 ## 20 December 2026 · Trial #122 · Call Anna and drive together
 
 The owner wrote “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg](docs/company-trial.md#call-anna-and-drive-together)

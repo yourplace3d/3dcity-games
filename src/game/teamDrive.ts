@@ -4,7 +4,8 @@ import type { GarageUi } from '../garageUi';
 import { MAX_CASH, type Game } from './game';
 import type { Hire } from './staff';
 import type { Relationships } from './relationships';
-import { fareAt, passengerCar } from './taxi';
+import { passengerCar } from './taxi';
+import { curb, dist, liftOptions, sharedStops, type Stop } from './teamRoutes';
 import { TeamTrip, type Assignment } from './team';
 import { T, money } from '../i18n';
 
@@ -16,31 +17,14 @@ interface Host {
   record: (text: string) => void;
   toast: (text: string, kind?: 'good' | 'info' | 'bad') => void;
   available: () => boolean;
-}
-
-export interface Stop { point: Pt; name: string }
-
-const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-
-/** Use a drivable curb, avoiding tunnels, water and points through a wall. */
-function curb(game: Game, p: Pt, range: number): Pt | null {
-  const w = game.world, roads = w.roads;
-  const n = roads.nearest(...p, range, 'drive');
-  if (!n) return null;
-  const road = roads.lines[n.line];
-  if (road.tunnel || road.passage) return null;
-  for (const by of [0, 4, -4, 9, -9]) {
-    const [x,y] = roads.point(n.line, Math.max(0, Math.min(road.len, n.s + by)));
-    if (Math.max(Math.abs(x), Math.abs(y)) < w.half - 40 && dist([x,y], p) <= range &&
-        !w.inWater(x,y) && w.free(x,y,1.1)) return [x,y];
-  }
-  return null;
+  places?: () => Stop[];
 }
 
 export class TeamDrive {
   private ring?: { remove: () => void };
   private current?: {
     trip: TeamTrip; driver: Hire; pick: Pt; drop: Stop; world: Game['world']; run: Game['run'];
+    released: boolean; driverSeconds: number; handoff?: number; collected?: number;
     car: Game['car']; partner: NonNullable<Game['car']>; elapsed: number;
   };
   get active() { return this.current; }
@@ -66,20 +50,14 @@ export class TeamDrive {
       (!g.offersPaused || (g.atRecovery && !g.car));
   }
 
-  destinations(h: Hire) {
+  destinations(h: Hire, pin?: Pt) {
     const { game, garage } = this.host;
-    const pos = game.pos();
-    const local = (p: {lon: number; lat: number}) => game.world.proj.toLocal(p.lon, p.lat);
-    const stops: Stop[] = [];
-    const add = (point: Pt, name: string) => {
-      if (dist(pos,point) < 40 || stops.some(s => dist(s.point,point) < 30)) return;
-      const at = curb(game,point,70);
-      if (at && dist(pos,at) >= 35) stops.push({point: at, name});
-    };
-    for (const garageSpot of garage.owned()) add(local(garageSpot), T.garage);
-    add(local(h.route.to), h.route.fare ?? T.taxiCorner);
-    add(local(h.route.from), T.teamStart);
-    return stops;
+    const car = this.host.crew.vehicle(h);
+    if (!car) return [];
+    const fixed = garage.owned().map(spot=>({
+      point:game.world.proj.toLocal(spot.lon,spot.lat), name:T.garage
+    }));
+    return liftOptions(game,h,car,[...fixed,...(this.host.places?.() ?? [])],pin);
   }
 
   private target(point: Pt) {
@@ -96,28 +74,17 @@ export class TeamDrive {
     const lift = task === 'lift';
     if (!partner || (lift ? !!g.car : !passengerCar(g.car) || !g.car || g.car.hp <= 0)) return false;
     const world = g.world;
-    const local = (p: {lat:number; lon:number}) => world.proj.toLocal(p.lon,p.lat);
-    const endpoints = [local(driver.route.from),local(driver.route.to)];
-    const guestsAt = (from: Pt, to: Pt) => {
-      const car: Pt = [partner.x, partner.y];
-      const detour = (p: Pt) => dist(car,p) + dist(p,to);
-      return endpoints.filter(p => dist(p,from) >= 20 && dist(p,to) >= 45)
-        .sort((a,b) => detour(a) - detour(b))[0];
-    };
-    // Prefer a nearby finish so the next booking can use the same local crew.
-    // In a small village keep the longer trip if it is the only one available.
-    const seek = (near: boolean) => fareAt(world, g.pos(), g.delivered + (task === 'wedding' ? 3 : 1),
-      (from, to) => (near && !!world.needsRecentre(...local(to))) ||
-        (task === 'wedding' && !guestsAt(local(from),local(to))), task);
-    const job = lift ? null : seek(true) ?? seek(false);
-    const pick = job ? local(job.pick) : lift ? curb(g,g.pos(),36) : null;
-    const drop = job ? {point:local(job.drop), name:job.destination} : destination;
-    const first = task === 'wedding' && pick && drop ? guestsAt(pick,drop.point) : pick;
+    const job = task==='lift' ? null : sharedStops(g,partner,task,
+      g.delivered + (task==='wedding' ? 3 : 1));
+    const pick = job?.pick ?? (lift ? curb(g,g.pos(),36) : null);
+    const drop = job?.drop ?? destination;
+    const first = job?.guests ?? pick;
     if (!pick || !drop || !first || dist(pick,drop.point)<25 || !crew.divert(driver,first,task === 'relay' ? 'shared' : 'stop')) {
       this.host.toast(T.teamNoRoad, 'info');
       return false;
     }
-    this.current = { trip:new TeamTrip(task), driver, pick, drop, world, run:g.run, car:g.car, partner, elapsed:0 };
+    this.current = { trip:new TeamTrip(task), driver, pick, drop, world, run:g.run, car:g.car, partner, elapsed:0,
+      released:false, driverSeconds:job?.driverSeconds ?? 0 };
     this.target(pick);
     return true;
   }
@@ -160,7 +127,7 @@ export class TeamDrive {
     this.ring?.remove();
     this.ring = undefined;
     this.current = undefined;
-    if (g.world === c.world) crew.resume(c.driver);
+    if (g.world === c.world && !c.released) crew.resume(c.driver);
   }
 
   cancel(why = T.teamCancelled) {
@@ -186,8 +153,16 @@ export class TeamDrive {
     const paid = trip.step({ interrupted, playerHere, driverHere: waiting && (trip.task !== 'wedding' || collected),
       driverAtGuests: waiting && !collected });
     if (trip.phase === 'cancelled') return this.cancel();
-    if (!collected && trip.driverReady && !crew.divert(h,c.drop.point,'shared')) return this.cancel(T.teamNoRoad);
+    if (!collected && trip.driverReady) {
+      c.collected = c.elapsed;
+      if (!crew.divert(h,c.drop.point,'shared')) return this.cancel(T.teamNoRoad);
+    }
     if (before !== trip.phase && trip.phase === 'finish') {
+      if (trip.task === 'relay') {
+        c.released = true;
+        c.handoff = c.elapsed;
+        crew.resume(h);
+      }
       this.target(c.drop.point);
       g.onSound('door');
     }

@@ -7,27 +7,42 @@ Everything runs in the browser. The preview excludes live counts and online save
 
 ## Call Anna and drive together
 
-[Start in Nuremberg with Anna on shift and original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449). This is a separate chapter 11 save.
-Keep using the same browser to see completed trips. Your normal crew save also has the new controls
-once you have hired a local taxi driver. Only the team link supplies a driver.
+[Open Nuremberg with Anna on shift and original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).
+Look for the pink **PR #122** badge. This link uses a separate chapter 11 save. Return in the same
+browser to see your shared history. Only the team trial enables the chip, tags, lifts and joint jobs.
 
-1. On foot, tap **Call Anna** under your cash. Choose **Pick me up** and a destination. Wait by
-   the green ring. Tap **Get in with Anna** when she stops. She drives and lets you out at the other
-   end. Tap **FM** in the cab for the original stream tuner.
-2. Get behind the wheel of a car or van. Tap **Team up** and choose **Passenger relay**.
-   Stop together at the ring. Once Anna hands over the passenger, drive the final leg yourself.
-3. For **Wedding convoy**, collect your group while Anna collects hers. Stop at the venue.
-   Once your guests get out you can pull clear. The job pays when both groups arrive.
-4. Open **Company → Fleet** to check your shared history or locate someone. Nearby cars show the
-   employee’s portrait, name and vehicle number. Turn off **Name tags** in the crew panel to show
-   only a selected or active driver. The 16 AI-generated [portraits](../src/crew.webp) ship with
-   the game. Several names can share a face.
+1. Anna waits up to 30 seconds if you start nearby on foot. Tap **Call Anna** under your cash.
+   Look for **Arrow destination**, pick another stop or tap **Choose on map** and touch a street.
+   The pin leaves the original guide in place. Each offer
+   shows road distance and estimated ride time. We include the approach when comparing with a straight
+   walk at full speed. That deliberately leaves out some rides where buildings slow a real walker.
+2. Tap **Pick me up**, stand by the green ring and tap **Get in with Anna** when she stops.
+   Tap **FM** in her cab for the original internet stations. She lets you out beside the car.
+3. Drive a car or van. Tap **Team up → Passenger relay** and stop at the ring. Anna heads back
+   to work as soon as she hands over the passenger. Finish the last leg yourself to get paid.
+4. For **Wedding convoy**, pick up your group. Anna picks hers up near the venue by road.
+   Check her arrival estimate on the chip. Stop at the venue to let your guests out. You can
+   pull clear while she finishes. Both groups must arrive.
+5. Check **Company → Fleet** for shared history or to locate someone. Turn off **Name tags** to
+   show only a selected or active driver. The 16 AI-generated [portraits](../src/crew.webp) ship
+   with the game. Several names can share a face.
 
-Trial terms are a free lift, $120 for the relay and $180 for the wedding. The driver's regular
-route earns nothing during the detour or the return to work. A joint job never counts as a paid solo
-fare for promotion. Use **×** to end a trip. Changing vehicles mid-job, recalling the driver, a police
-chase, leaving the loaded area or six minutes of play will also end it without pay. Reloading keeps
-completed work only. Try the handoff and the wait at the venue on iPad before agreeing the terms.
+Trial terms remain a free lift, $120 for the relay, $180 for the wedding and six minutes of play.
+No regular route earnings during a diversion or the drive back. Joint jobs do not count towards
+promotion. **Any police light** ends the trip without pay, even before a chase starts. So do ×,
+changing or losing your car, recalling the driver, leaving the loaded area and running out of time.
+Reloading keeps only completed work.
+
+**Nuremberg check, 20 December 2026.** At the start we saw the hairdresser. The original arrow
+destination would be slower than walking, so it was absent. We tapped the map near the hairdresser
+and got a 150 m road trip. Pickup 2.5 s plus ride 18.4 s, about
+20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
+In touch Chromium on real tiles, Anna drove in game time. We replayed a clear walking path with the
+game’s walking controls. For joint jobs we moved the player to each stop after road distance divided
+by 9 m/s, as in [Claude’s review](https://github.com/yourplace3d/3dcity-games/blob/main/docs/review-122.md#at-23b2d79-the-crew-calling-anna-and-the-joint-jobs-20-december-2026).
+The player’s road distances were 32 m to the handoff and 524 m for the last leg. For the wedding
+it was 32 m to pickup and 883 m to the venue. These waits depend on where Anna is and how you drive.
+Physical iPad play and final terms are still open.
 
 ## From passenger to taxi fleet manager
 

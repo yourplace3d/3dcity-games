@@ -68,7 +68,7 @@ const DESCENT_S = 3.4;
 const TRAFFIC = 13;
 const PEOPLE = 26;
 const PARKED = 70;
-const WALK_SPEED = 6.2;
+export const WALK_SPEED = 6.2;
 /** how much room someone on foot takes (m): the player, and the people in the street */
 const ME_R = 0.4;
 const PERSON_R = 0.35;
@@ -1231,7 +1231,12 @@ export class Game {
     const [x, y] = this.pos();
     // Shared jobs use two cars and stops on this square. Keep it until the trip ends,
     // unless the player actually leaves the loaded streets.
-    if (this.teamTarget && (this.passengerIn || Math.max(Math.abs(x),Math.abs(y)) < this.world.half - 24)) return;
+    if (this.teamTarget) {
+      const margin = this.world.half - Math.max(Math.abs(x),Math.abs(y));
+      const nearStop = Math.hypot(x-this.teamTarget.x,y-this.teamTarget.y) < 120;
+      // Leave time to load streets when driving away. Keep a nearby stop on this square.
+      if (this.passengerIn || margin > (nearStop ? 24 : 160)) return;
+    }
     const next = this.world.needsRecentre(x, y);
     if (!next) return;
     this.loading = true;
@@ -3228,7 +3233,12 @@ export class Game {
     return m.field ?? null;
   }
 
-  /** The way to the drop-off, as a yellow line on the road ahead of you. */
+  /** Same selection as the HUD, including a guided home, bank or story task. */
+  navigationPoint(): Pt | null {
+    if (this.guide) return [this.guide.x,this.guide.y];
+    const target = this.goal();
+    return target ? this.local(target) : null;
+  }
   /** Where you're headed: the drop-off, or else the nearest package. */
   private goal(): Marker | null {
     if (this.bell) {

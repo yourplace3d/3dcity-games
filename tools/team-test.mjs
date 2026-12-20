@@ -199,6 +199,24 @@ try {
   await wait('.team-tag.marked');
   const {checkLayout}=await import('./team-layout.mjs');
   assert.deepEqual(await checkLayout(page),[]);
+  // Recall the only driver after the passenger has changed cars.
+  await page.goto('about:blank');
+  await visit();
+  await page.evaluate(()=>game.seat(game.place('sedan',...game.pos(),0)));
+  await page.tap('#team-call');
+  await page.tap('.team-relay');
+  await advance();
+  await frames('finish');
+  const before = await page.evaluate(()=>{
+    garage.bringBack(garage.drivers().hires[0].car);
+    return game.cash;
+  });
+  await page.waitForFunction(()=>garage.drivers().hires.length===0 && !crew.onRoad().length);
+  assert.ok(await page.locator('.team-end').isVisible(),'last leg stays on screen after recall');
+  await advance();
+  await frames('done');
+  assert.equal((await scene()).cash,before+120);
+  assert.equal((await scene()).ledger.relays,2);
   assert.deepEqual(errors,[]);
   console.log('Lift, FM control, relay, wedding, cancel, reload and locate passed');
 } catch (e) {

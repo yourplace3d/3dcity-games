@@ -152,6 +152,19 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Release decision · Finish the relay after a recall (#128)
+
+The owner — “fix the relay bug in a separate PR”. [Claude’s review, item 3](docs/review-122.md#found-live)
+found a $0 finish when a driver was recalled after handing over the passenger. The last leg now
+stays on screen and pays $120 once at delivery, even if the driver leaves or changes cars.
+Recall before handoff still ends the job. The six-minute clock and player checks still apply.
+
+The [regression tests](tests/teamDrive.test.ts) failed on both driver changes before the fix.
+The [touch check](tools/team-test.mjs) recalls the only driver and finishes the delivery.
+The owner — “Ok let s put #128 live and update Now accordingly. I ll test the lifts on #122 on my iPad.”
+[The relay fix](https://github.com/yourplace3d/3dcity-games/pull/128) is approved for release.
+Keep the lift trial separate on #122. See [Now](#now) for deployment status.
+
 ## 20 December 2026 · Released · The start screen without "Bring your game over" (#129)
 
 Live since 16:01 UTC (deploy run 148, `main` at `4fc5460`). The owner, told that the line would stay: "No what is

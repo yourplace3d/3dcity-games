@@ -207,7 +207,7 @@ export class TeamUi {
     const {game,crew,garage} = this.host;
     const active = this.drive.active;
     const hires = garage.drivers().hires;
-    if (blocked || !game.landed || !hires.length) {
+    if (blocked || !game.landed || (!hires.length && !active?.released)) {
       this.hud.hidden = this.tags.hidden = true;
       this.open = false;
       this.layout = '';

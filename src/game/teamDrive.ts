@@ -143,11 +143,11 @@ export class TeamDrive {
     const {driver:h, trip, partner} = c;
     c.elapsed += dt;
     const interrupted = this.interrupted() || c.world !== g.world || c.run !== g.run || c.car !== g.car ||
-      (g.car !== null && g.car.hp <= 0) || !garage.drivers().hires.includes(h) ||
-      partner !== crew.vehicle(h) || c.elapsed > 360;
+      (g.car !== null && g.car.hp <= 0) || c.elapsed > 360 ||
+      (!c.released && (!garage.drivers().hires.includes(h) || partner !== crew.vehicle(h)));
     const target = trip.phase === 'finish' ? c.drop.point : c.pick;
     const playerHere = dist(g.pos(),target) < 8 && g.speed() < 2;
-    const waiting = crew.waiting(h);
+    const waiting = !c.released && crew.waiting(h);
     const before = trip.phase;
     const collected = trip.driverReady;
     const paid = trip.step({ interrupted, playerHere, driverHere: waiting && (trip.task !== 'wedding' || collected),

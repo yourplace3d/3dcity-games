@@ -152,6 +152,17 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Fix for review · Finish the relay after a recall
+
+The owner — “fix the relay bug in a separate PR”. [Claude’s review, item 3](docs/review-122.md#found-live)
+found a $0 finish when a driver was recalled after handing over the passenger. The last leg now
+stays on screen and pays $120 once at delivery, even if the driver leaves or changes cars.
+Recall before handoff still ends the job. The six-minute clock and player checks still apply.
+
+The [regression tests](tests/teamDrive.test.ts) failed on both driver changes before the fix.
+The [touch check](tools/team-test.mjs) recalls the only driver and finishes the delivery.
+Awaiting the owner’s word on release. The lift trial stays separate on #122.
+
 ## 20 December 2026 · Release decision · Continue the story after saving a first home
 
 The owner — “Ok let s put #126 live as well”. The release uses the same game files as

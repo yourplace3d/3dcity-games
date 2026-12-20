@@ -129,14 +129,19 @@ describe('TeamDrive in a loaded town', () => {
     expect(history.shared).toHaveBeenCalledWith(driver, 'lift');
     expect(crew.resume).toHaveBeenCalledOnce();
   });
-  it('releases the driver at handoff and pays only once at delivery', () => {
-    const { drive, driver, game, meet, tick, crew, history, stop } = fixture();
+  it.each(['back on shift', 'recalled', 'in a new car'])('pays once after handoff with the driver %s', (change) => {
+    const { drive, driver, game, meet, tick, crew, garage, partner, history, stop } = fixture();
     expect(drive.start(driver, 'relay')).toBe(true);
     const drop = drive.active!.drop.point;
     meet();
     expect(crew.resume).toHaveBeenCalledOnce();
     expect(game.cash).toBe(80);
     expect(drive.active?.trip.phase).toBe('finish');
+    if (change === 'recalled') garage.drivers = () => ({ hires: [] });
+    if (change === 'in a new car') crew.vehicle.mockReturnValue({ ...partner });
+    tick();
+    expect(drive.active?.trip.phase).toBe('finish');
+    expect(game.cash).toBe(80);
     stop(drop);
     tick();
     tick();
@@ -145,6 +150,16 @@ describe('TeamDrive in a loaded town', () => {
     expect(game.onSave).toHaveBeenCalledOnce();
     expect(crew.resume).toHaveBeenCalledOnce();
     expect(game.teamTarget).toBeNull();
+  });
+  it('still enforces the six-minute deadline after handoff', () => {
+    const { drive, driver, game, meet, tick, crew, history } = fixture();
+    expect(drive.start(driver, 'relay')).toBe(true);
+    meet();
+    tick(360);
+    expect(drive.active).toBeUndefined();
+    expect(history.shared).not.toHaveBeenCalled();
+    expect(game.cash).toBe(80);
+    expect(crew.resume).toHaveBeenCalledOnce();
   });
   it('picks a separate curb on the approach to the reception and credits both groups once', () => {
     const { drive, driver, crew, game, stop, tick, history } = fixture();

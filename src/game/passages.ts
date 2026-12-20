@@ -216,8 +216,7 @@ function beyond(pts: Pt[], d: number): Pt | null {
  * The part of a line between two arc lengths. With `past`, carried on straight past the line's ends
  * where they lie outside it: a bridge that starts right on a building's wall left a sliver of the
  * building across the street, thinner than a hair and as tall as the building, and a car stopped at
- * it. (Not for passages: their corridors stay as they were, and some outlines in Hong Kong could no
- * longer be cut with the longer ones.)
+ * it. The same can happen at the ends of a mapped building passage.
  */
 function slice(pts: Pt[], s0: number, s1: number, past = false): Pt[] {
   const out: Pt[] = [];
@@ -302,6 +301,8 @@ export function keepPassages(lines: LineFeature[], buildings: CarvableBuilding[]
  */
 interface Cut {
   roofed: Geom[];
+  // Shorter cuts for the few outlines (e.g. in Hong Kong) the clipper rejects with extended ends.
+  original?: Geom[];
   open: Geom[];
   under: Geom[];
 }
@@ -479,11 +480,20 @@ function* cutsInSteps(buildings: CarvableBuilding[], lines: LineFeature[], groun
         // a little past the walls on both sides, so the opening is clean
         const part = slice(l.pts, r.s0 - STEP - 1, r.s1 + STEP + 1, sky);
         if (part.length < 2) continue;
-        const cut = cuts.get(i) ?? { roofed: [], open: [], under: [] };
+        const cut: Cut = cuts.get(i) ?? { roofed: [], open: [], under: [] };
         // under a bridge, its whole deck: a strip of the building left standing between a street and
         // its pavement, a line of its own, was a wall along the bridge
         if (sky) cut.open.push(...band(part, w + 2 * DECK_SIDE_M));
-        else (open ? cut.under : cut.roofed).push(...band(part, w));
+        else if (open) cut.under.push(...band(part, w));
+        else {
+          // A street split at the two walls can start centimetres inside one of them
+          // (Laufer Schlagturm). Its approach doesn't enter far enough to qualify for
+          // a cut of its own. Carry just the tagged passage's cut up to 1.5 m past it.
+          const longer = l.passage ? slice(l.pts, r.s0 - STEP - 1, r.s1 + STEP + 1, true) : part;
+          if (longer.length > part.length) cut.original ??= cut.roofed.slice();
+          cut.original?.push(...band(part, w));
+          cut.roofed.push(...band(longer, w));
+        }
         cuts.set(i, cut);
         opened.add(i);
       }
@@ -549,7 +559,9 @@ const unite = (geoms: Geom[]): MultiPolygon => polygonClipping.union(geoms[0], .
  */
 function cutOne<B extends CarvableBuilding>(b: B, cut: Cut): B[] | null {
   const pieces = cutAll(b, { roofed: [...cut.roofed, ...cut.under], open: cut.open });
-  return pieces || (!cut.open.length && !cut.under.length) || !cut.roofed.length ? pieces : cutAll(b, { roofed: cut.roofed, open: [] });
+  if (pieces) return pieces;
+  if (cut.original) return cutOne(b, { ...cut, roofed: cut.original, original: undefined });
+  return (cut.open.length || cut.under.length) && cut.roofed.length ? cutAll(b, { roofed: cut.roofed, open: [] }) : null;
 }
 
 function cutAll<B extends CarvableBuilding>(b: B, cut: Pick<Cut, 'roofed' | 'open'>): B[] | null {

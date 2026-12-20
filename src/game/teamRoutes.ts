@@ -1,5 +1,6 @@
 import type { Pt } from '../geo/polygon';
 import { T } from '../i18n';
+import { liftWalk } from './liftWalk';
 import { CrewPath } from './crewPath';
 import { WALK_SPEED, type Game } from './game';
 import type { Hire } from './staff';
@@ -13,6 +14,7 @@ export interface Quote extends Stop {
   metres: number;
   seconds: number;
   wait: number;
+  walk: number;
 }
 
 export const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -60,58 +62,86 @@ function approach(game: Game, cab: Cab, to: Pt) {
   return pts && forecast(cab, pts);
 }
 
-export function liftOptions(game: Game, driver: Hire, car: Cab, fixed: Stop[], pin?: Pt) {
+// Yield after each route so the sheet can paint between checks. A rejected
+// candidate still costs a route search, so it gets a turn too.
+export function* liftOptions(game: Game, driver: Hire, car: Cab, fixed: Stop[], pin?: Pt) {
   const w = game.world,
     pos = game.pos();
   const pickup = curb(game, pos, 36);
   const arrival = pickup && approach(game, car, pickup);
+  if (!pickup || !arrival) return;
+  const walking = liftWalk(w, pos);
+  const wait = Math.max(arrival.seconds, walking(pickup) / WALK_SPEED);
+  if (!Number.isFinite(wait) || wait >= 360) return;
   const choices: Quote[] = [];
-  if (!pickup || !arrival) return choices;
-  const wait = Math.max(arrival.seconds, dist(pos, pickup) / WALK_SPEED);
   const seen: Pt[] = [];
-  const add = (point: Pt, name: string) => {
-    if (dist(pos, point) < 40 || choices.length >= 5 || choices.some((s) => s.name === name && name !== T.mapHome))
+  const add = (point: Pt, name: string): Quote | undefined => {
+    if (
+      dist(pos, point) < 40 ||
+      choices.length >= 5 ||
+      choices.some((s) => s.name === name && name !== T.mapHome)
+    )
       return;
     const at = curb(game, point, 50);
     if (!at || dist(pos, at) < 35 || seen.some((p) => dist(p, at) < 12)) return;
     seen.push(at);
-    const walk = dist(pos, at) / WALK_SPEED; // even a completely unobstructed walk
-    if (wait + dist(pickup, at) / 11 >= walk) return;
     const path = road(game, pickup, at);
-    if (!path || wait + path.metres / 11 >= walk) return;
+    if (!path || wait + path.metres / 11 >= 360) return;
     const { seconds } = forecast(arrival.car, path.pts);
-    if (seconds + wait < walk) choices.push({ point: at, name, seconds, wait, metres: Math.round(path.metres) });
+    const total = seconds + wait;
+    if (total >= 360) return;
+    // Keep the walk budget for close calls. Always check a requested stop.
+    if (name !== T.teamPin && name !== T.teamGoal && total > (1.5 * dist(pos, at)) / WALK_SPEED) return;
+    const walk = walking(at) / WALK_SPEED;
+    if (Math.ceil(total) >= Math.floor(walk)) return;
+    const quote = { point: at, name, seconds, wait, walk, metres: Math.round(path.metres) };
+    choices.push(quote);
+    return quote;
   };
-  if (pin) add(pin, T.teamPin);
+  if (pin) yield add(pin, T.teamPin);
   const arrow = game.navigationPoint();
-  if (arrow) add(arrow, T.teamGoal);
-  for (const s of fixed) add(s.point, s.name);
+  if (arrow) yield add(arrow, T.teamGoal);
+  for (const s of fixed) if (s.name !== T.teamBank) yield add(s.point, s.name);
+  const banks = fixed
+    .filter((s) => s.name === T.teamBank)
+    .sort((a, b) => dist(pos, a.point) - dist(pos, b.point));
+  for (const bank of banks.slice(0, 2)) yield add(bank.point, bank.name);
   const local = (p: { lon: number; lat: number }) => w.proj.toLocal(p.lon, p.lat);
-  add(local(driver.route.to), driver.route.fare ?? T.taxiCorner);
-  add(local(driver.route.from), T.teamStart);
-  const nearby = [...w.stops.filter((s) => s.name), ...w.places]
-    .map((p) => ({
-      point: [p.x, p.y] as Pt,
-      name: 'name' in p ? p.name : T.places[p.kind].name,
-      metres: dist([p.x, p.y], pos),
-    }))
-    .filter((p) => p.metres >= 120 && p.metres <= 650)
-    .sort((a, b) => a.metres - b.metres);
-  for (const p of nearby) {
-    if (choices.length >= 4 || seen.length >= 24) break;
-    add(p.point, p.name);
+  yield add(local(driver.route.to), driver.route.fare ?? T.taxiCorner);
+  yield add(local(driver.route.from), T.teamStart);
+  // One field to the pickup ranks streets across the whole neighbourhood.
+  // A one-way street may be different going out. Only the outbound route
+  // and crew simulation in add() can qualify a stop for the list.
+  if (choices.length >= 4) return;
+  const field = w.roads.field(...pickup);
+  const nearby = [...w.stops.filter((s) => s.name), ...w.places].flatMap((p) => {
+    const point: Pt = [p.x, p.y];
+    const metres = dist(point, pos);
+    if (metres < 120 || metres > 650) return [];
+    const back = field && w.roads.route(field, ...point, 0);
+    const benefit = metres / WALK_SPEED - (back?.metres ?? Infinity) / 10;
+    return [{ point, name: 'name' in p ? p.name : T.places[p.kind].name, metres, benefit }];
+  });
+  const closest = [...nearby].sort((a, b) => a.metres - b.metres);
+  nearby.sort((a, b) => b.benefit - a.benefit);
+  for (let i = 0; i < nearby.length && choices.length < 4 && seen.length < 24; i++) {
+    for (const p of [closest[i], nearby[i]]) {
+      if (choices.length >= 4 || seen.length >= 24) break;
+      yield add(p.point, p.name);
+    }
   }
+  if (choices.length < 4 && !choices.some((s) => s.name === T.teamBank))
+    for (const bank of banks.slice(2)) yield add(bank.point, bank.name);
   // A sparse map may have no named places. Offer a reachable stop along this street.
   if (!choices.length && !nearby.length) {
     const n = w.roads.nearest(...pickup, 8, 'drive');
     if (n)
       for (const offset of [300, -300, 150, -150]) {
         const at = Math.min(w.roads.lines[n.line].len, Math.max(0, n.s + offset));
-        add(w.roads.point(n.line, at), T.taxiCorner);
+        yield add(w.roads.point(n.line, at), T.taxiCorner);
         if (choices.length) break;
       }
   }
-  return choices;
 }
 // A stop a short way back along the actual approach. A close point across a river
 // or behind a one-way junction can otherwise cost several minutes.

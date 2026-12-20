@@ -30,18 +30,25 @@ const el = (id: string): El => {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   counted.length = 0;
   vi.stubGlobal('document', { getElementById: el, activeElement: null });
   vi.stubGlobal('location', { protocol: 'https:', origin: 'https://example.test', pathname: '/3da/', search: '', hash: '' });
 });
 afterEach(() => {
-  vi.unstubAllGlobals();
+  // openMaker focuses a field after 50 ms. Run it while the test DOM still exists.
+  try {
+    vi.runOnlyPendingTimers();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });
 
 /** The card's "Make the link", and the lookup (if any) done. */
 async function make(): Promise<void> {
   el('maker-form').on.submit({ preventDefault: () => undefined });
-  await new Promise((r) => setTimeout(r, 0));
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 describe('the Christmas wish card counts the links made (`xmas-made`)', () => {

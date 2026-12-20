@@ -63,7 +63,7 @@ export interface MapRoofs {
 }
 
 /** A building's own recorded shape: of the points recorded, the one its outline holds (the first, by place, of several). */
-function ownShape(mapped: MapRoofs, proj: Projector, whole: Polygon): MappedShape | undefined {
+export function ownShape(mapped: MapRoofs, proj: Projector, whole: Polygon): MappedShape | undefined {
   const [x0, y0, x1, y1] = ringBounds(whole.outer);
   const sw = proj.toLngLat(x0, y0);
   const ne = proj.toLngLat(x1, y1);

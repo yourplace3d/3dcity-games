@@ -429,6 +429,22 @@ describe('a slide on a touch screen', () => {
     expect(moves).toContain('spin');
   });
 
+  it('stops at the kerb before reversing, with a direct reverse on the stick', async () => {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const car = g.cars[0];
+    g.seat(car);
+    Object.assign(car,{th:0,vx:0.2,vy:0});
+    const driver = g as unknown as Steer;
+    driver.steerMine(car,stick(0,0,true),0.02);
+    expect([car.vx,car.controls.throttle]).toEqual([0,0]);
+    for (let i=0;i<13;i++) driver.steerMine(car,stick(0,0,true),0.02);
+    expect(car.controls.throttle).toBe(-1);
+    driver.steerMine(car,stick(-1,0,false),0.02);
+    expect(car.controls.throttle).toBe(-1);
+  });
+
   it('recovers the same car at rest but never while driving', async () => {
     vi.spyOn(World, 'load').mockResolvedValue(world());
     const g = game();

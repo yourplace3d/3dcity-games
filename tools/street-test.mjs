@@ -1,5 +1,6 @@
 // Exercise a real preview build with deterministic map tiles and no external writes.
 // Run with node tools/street-test.mjs. Pass CHROME=/usr/bin/chromium if needed.
+// ROOFS=1 also checks the combined graphics and direct FM trial.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
@@ -24,12 +25,21 @@ page.on('pageerror', (e) => {
 });
 page.setDefaultTimeout(65000);
 await fakeMap(page);
+const roofs = process.env.ROOFS === '1';
+let searches = 0;
+if (roofs) {
+  // No external traffic. Simulate an empty station directory to exercise safe shutoff.
+  await page.route('https://*.api.radio-browser.info/**', route => {
+    searches++;
+    return route.fulfill({ json: [] });
+  });
+}
 const shot = async (n) => {
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + n + '.png' });
 };
 try {
   const base = server.resolvedUrls.local[0];
-  await page.goto(base + '?first5&try=afterrun,nochristmas,radio#Nuremberg');
+  await page.goto(base + '?first5&try=afterrun,nochristmas,radio' + (roofs ? ',rooftrial,nosnow' : '') + '#Nuremberg');
   await page.waitForFunction(
     () => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#btn-anyway')?.offsetParent,
   );
@@ -68,6 +78,24 @@ try {
   await page.tap('#btn-action', { timeout: 5000 });
   console.log('entered', await page.evaluate(() => [game.car?.kind, game.hud().hint, document.body.className]));
   await page.waitForFunction(() => game.car?.kind === 'van', null, { timeout: 5000 });
+  if (roofs) {
+    // The test pauses drawing during touch interactions. Draw one close view
+    // through the normal camera, including the adaptive building batch.
+    const count = await page.evaluate(() => {
+      game.render = true;
+      game.watch(1/60);
+      game.render = false;
+      return game.world.detail?.flatCount;
+    });
+    assert.ok(count > 0, 'flat roof details in the van view');
+    await visible('btn-radio');
+    assert.equal(searches, 0);
+    await page.tap('#btn-radio');
+    await page.waitForFunction(() => document.getElementById('btn-radio').getAttribute('aria-pressed') === 'false');
+    assert.ok(searches > 0, 'a tap starts a direct FM search');
+    assert.equal(await page.locator('#radio-bar').isVisible(), false);
+    console.log('roof details and FM fallback passed', count);
+  }
   const fare = async () => {
     await page.tap('#btn-menu');
     await page.tap('.fare-start');

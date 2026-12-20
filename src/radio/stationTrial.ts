@@ -1,4 +1,4 @@
-/** The original direct-stream tuner, for an explicit test on PR 118 only.
+/** The original direct-stream tuner, for explicit preview tests only.
  * No relay, recording, directory click reports or persistent enablement. */
 import { T } from '../i18n';
 import type { LngLat } from '../geo/projection';

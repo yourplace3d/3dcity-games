@@ -153,6 +153,18 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial #122 · Compare a lift with walking around the block
+
+The owner — “improve the lifts on #122”. [Claude’s review](docs/review-122.md#found-live) found one
+offer in Nuremberg. [Call Anna](docs/company-trial.md#call-anna-and-drive-together) now checks nearby
+and farther stops. Each shows time including pickup alongside a walk to the same curb. The estimate
+accounts for buildings and water. A [stale offer](tests/teamDrive.test.ts) is checked again on tap.
+
+On real Nuremberg tiles the start offered four rides. The shop pin took 74.0 s with Anna against
+81.4 s on foot in [touch Chromium](tools/team-test.mjs). Try the list and original FM on iPad.
+Prices and deadlines stand. [#128](https://github.com/yourplace3d/3dcity-games/pull/128) handles
+relay recall separately. This trial stays off the live game.
+
 ## 20 December 2026 · Release decision · Continue the story after saving a first home
 
 The owner — “Ok let s put #126 live as well”. The release uses the same game files as
@@ -194,6 +206,129 @@ checked that preview switches did not grant cash or enable external radio. Berli
 took the game driver 22 s in English portrait, 24 s in German landscape and 21 s with the Christmas
 tree. Street and team tests passed on the stand-in map. Check the timing on a physical iPad.
 
+## 20 December 2026 · Trial #122 · Shorter trips with Anna
+
+The owner wrote “Stay on #122. It is a trial only” and kept the free lift, $120 relay, $180 wedding
+and six minutes for the iPad test. [Claude’s review](https://github.com/yourplace3d/3dcity-games/blob/main/docs/review-122.md#at-23b2d79-the-crew-calling-anna-and-the-joint-jobs-20-december-2026)
+found a long detour and waits of up to 182 seconds. [Call Anna](docs/company-trial.md#call-anna-and-drive-together)
+for a stop on the map or at the arrow. The list shows distance and time for rides faster than walking.
+Anna collects guests near the venue and returns to work at the relay handoff. Only the team preview
+has these controls. Any police light still cancels a trip.
+
+Nuremberg, map pin by the hairdresser, 150 m by road. Pickup 2.5 s plus ride 18.4 s, about
+20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
+Touch Chromium used real tiles, a walking replay and a player driving estimate of 9 m/s. Chapter 11
+had a hidden task line and the map requested streets only 16 m before the edge in a drive-away check.
+The line, chip and toasts now fit four test sizes. The pointer cleared Anna’s tag at 1180 × 820.
+The map requested the next streets with 156 m left in the same check.
+TypeScript, 1,104 tests and both builds passed. The team check passed on both maps. The street
+test timed out once awaiting the flat invitation. It now follows the game clock for the five-second
+grace period and passed four runs in a row.
+Next, try the timing and FM on the owner’s iPad. Nothing merged or deployed to the live game.
+
+## 20 December 2026 · Trial #122 · Call Anna and drive together
+
+The owner wrote “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg](docs/company-trial.md#call-anna-and-drive-together)
+with Anna on shift in a separate save. Find staff by face, name and car number. Ride in their actual
+taxi, hand off a passenger or share a wedding booking. Remember completed work in Fleet. The free lift,
+$120 and $180 rewards and six-minute limit are trial terms. No pay for a diverted shift.
+
+On Nuremberg streets the first driver circled a narrow turn. Crew detours now follow the road path
+to a stop. A dense tile could also hide all the nearby stops. Check local destinations before the
+usual list. A wedding drop-off now counts even if traffic pushes the waiting car away. TypeScript, 1,089 tests and both builds passed. [Touch Chromium](tools/team-test.mjs)
+at 613 × 551 drove Anna with accelerated simulation, moved the player’s car to stops, checked both
+rewards, cancellation, reload, locate and the FM controls. Still to check on iPad are the wait,
+driving both legs by hand, station playback and how clearly you see your colleague.
+
+## 20 December 2026 · Trial #122 · From passenger to taxi fleet manager
+
+The owner: “I like the idea of Anna eventually managing the taxi fleet.”
+
+[Try a returning crew](docs/company-trial.md#from-passenger-to-taxi-fleet-manager) in a separate local
+chapter 11 save. Remember who rode with you, their first destination, paid work and returning customers.
+After three paid taxi trips that driver can ask to manage the fleet. They keep driving at the same wage
+and suggest someone for an uncovered route you drove. You decide every hire. The timing and terms are
+for testing. Credit follows the actual driver even when two people share the same route.
+
+Chromium with touch at 613 × 551 on Nuremberg tiles kept Anna’s trip to the hairdresser across two
+reopens. She proposed Julia for the second taxi. The Portuguese shop and English company checks used
+the stand-in map. Tests moved cars to stops. TypeScript, 1,077 tests and both builds passed. Check
+the timing and touch targets on a physical iPad. No production change.
+
+## 19 December 2026 · Trial #122 · Meet the driver as a passenger
+
+The owner asked to “extend this to the tenants, employees and business partners as well on #122”.
+In [the trial](docs/company-trial.md#meet-the-first-driver) a tenant needs a lift. A proven taxi fare,
+a parked vehicle and chapter 11 let them ask for the keys. Their first payment introduces a depot.
+A shop order you complete can then introduce a second driver. Each choice takes a tap.
+
+The [touch check](tools/contacts-test.mjs) first found no tenant call. On Nuremberg tiles in German
+Chromium at 613 × 551 we moved the player between stops and let Anna drive in traffic. A repeat car
+search paused her first trip. With that repeat deferred she paid $114 after about 84 seconds of play.
+An automatic bank hint also held back the message. [Tests](tests/workContacts.test.ts) now distinguish
+it from a route the player chose. Check the timing on iPad. Trial only, with the held flat rules intact.
+
+## 19 December 2026 · Trial #122 · A passenger after a station job
+
+The owner tried police, fire and fuel jobs in Nuremberg and said “nobody goes into the menu to look
+actively for doing the taxi job”. The [touch test](tools/dispatch-test.mjs) found no passenger request
+after a clean run. In [this trial](docs/company-trial.md#find-the-next-job-without-the-menu), the first
+ordinary station delivery in open play offers a passenger while driving. The next gives the local agent
+a turn if eligible. Only a tap starts the fare or opens the story. Stopped cars and vans also have **Taxi**.
+
+The three-job check passed on stand-in streets. On Nuremberg tiles in Chromium at 613 × 551, a scripted
+van trip showed the quoted passenger, then Sandra after payment. Opening the menu gives no housing progress.
+Check the timing on iPad. Trial only. No changes to the first-flat rules on hold.
+
+## 19 December 2026 · Trial #122 · Augustinerhof and a clearer iPad test
+
+The owner reported “again a wall i couldn t go through in Nuremberg” and “I don t really know what i
+should have tested.” The screenshot matches Karlstraße. A clipped copy of the same approach moved
+the tunnel entrance two metres behind the wall. [The regression](tests/tunnels.test.ts) failed before
+the fix. A sedan and a van now clear it both ways in Chromium with steering and no traffic.
+
+The company shortcut skips the first ten chapters. An active supply run suppresses optional offers.
+[Start beside the van](docs/company-trial.md#what-to-check-in-nuremberg) for the portrait, property
+price and passenger. Both temporary samples add a stopped **Taxi** button and a menu test to expire
+the fare clock. The touch test covered timeout and a single payment. On the Nuremberg map we put
+the van in water and recovered the original fare. Check the turn and shadow motion on iPad. Trial only.
+
+## 19 December 2026 · Trial #122 · Nuremberg with the new graphics and real FM
+
+The owner asked to play everything together on the iPad. [Start beside the van at the gate](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow#49.45594,11.08338)
+or [test the company](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow#Nuremberg). These links combine the #120 renderer
+(`4b11d3c`) with #122 gameplay and the opt-in original tuner. Snow is off to see the surfaces.
+Tap **FM** in the vehicle. Reloading starts the sample over. [Test guide](docs/company-trial.md#graphics-and-real-fm-together).
+
+The 613 × 551 touch check failed to find detailed roofs before the port. It now draws them, checks
+FM shuts off when the station directory is empty and completes an interrupted fare with a single payout.
+On the Nuremberg map in Chromium, two nearby roofs and a courtyard received detail. Both lanes
+and the centre through the gate were clear. Hitradio N1 Nürnberg started playing on the third
+station attempt. Test on iPad. Keep the separate comparison on #120 and both trials out of production.
+
+## 19 December 2026 · Trial #122 · The gate in Nuremberg
+
+The owner reported “Tunnel blocked in nuremberg”. The street layout matches Innere Laufer Gasse at the
+Laufer Schlagturm. With traffic removed, the game still found a wall across the west entrance. The mapped
+passage starts just inside the building. For a tagged passage, extend the opening up to 1.5 m past the
+road endpoints within that same building. Keep the original cut as a fallback if polygon clipping fails.
+
+A two-lane test failed before the change. On the Nuremberg map in Chromium, a sedan and van each drove
+through in both directions at full health with traffic removed. No physical iPad check yet. Trial only.
+
+## 19 December 2026 · Trial #122 · Nuremberg street and taxi playtest
+
+The iPad playtest exposed two interruptions. On narrow streets a property card covered the car, and after
+a swim a chapter invitation replaced the passenger. [Replay that starting point](docs/company-trial.md#replay-the-nuremberg-feedback)
+with three deliveries, $810 and a van. Property details and chapter three now open on tap. Three illustrated
+contacts keep local names. Cars and vans can take fares and work taxi routes. A failed fare waits for the
+player to retry or dismiss it. [Mission priorities](docs/roadmap.md#what-gets-the-screen-and-directions)
+keep other offers out of the way.
+
+[Touch regression](tools/street-test.mjs) covers a simulated water entry at the drop-off, a bike, a van,
+one payment, a timeout and the property controls. The sun now follows a fixed shadow grid to reduce shimmer
+on moving views. Recheck the roofs on the original iPad in the same streets before considering release.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with
@@ -203,6 +338,39 @@ line of the entry below. With it: the arrow, the route line and the little map k
 a block), so a way can be longer, by about 160 m in the middle in Midtown, and its clock allows for it.
 **Next:** the owner's word on how the first star and the Discord line feel live; the counts of the opening from
 19 December on. [#118](https://github.com/yourplace3d/3dcity-games/pull/118) · [Handoff](HANDOFF.md)
+
+## 19 December 2026 · Trial #122 · Camera descent on slow devices
+
+Nuremberg reached play but the camera took longer than 75 seconds to land under software rendering.
+The 4.3-second opening used the same 50 ms frame limit as vehicle physics. The descent now follows
+elapsed time with a one-second limit per frame. A test checks that traffic, job clocks and employee shifts
+still advance at the original rate. The revised Nuremberg run completed the fully rendered descent on
+software graphics. Measure the result on a physical iPad before release. During a loaded test run an
+invite form timer fired after its test DOM was removed. Its test now finishes pending focus callbacks
+before teardown. The company shortcut now leads straight to its taxi action, keeping the open-jobs card and trophies for sample homes off the driving screen.
+
+## 19 December 2026 · Combined gameplay trial · codex/roadmap-trial
+
+Players needed a reason to take the next job and a way to recognise their own work in the management game.
+The owner asked to try the [whole roadmap](docs/roadmap.md) together. The #118 opening now leads to a taxi fare
+and a first hire in chapter 11. The trial adapts the staff, garage, map and depot work from #76. It keeps
+the current chapter 1 and exempts working cars from the existing fee. A driver earns only during play.
+The [playtest guide](docs/company-trial.md) covers the phone and iPad flows, provisional costs, inventory,
+property staff, second branch and tests. The model exposed a shared limit that made a larger fleet earn the
+same per day. Depot upgrades now raise that limit. Check shorter sessions, physical-device performance
+and the opening counts before release. Production and database changes remain separate.
+
+[Trial #122](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio#Nuremberg)
+also includes the covered-lane routing update from main. The first Nuremberg simulation produced one $240 fare,
+$96 wages and a $144 payout before the empty return. This is a scripted example, not a balance measurement.
+
+## 19 December 2026 · Roadmap decision · A taxi driver can be the first hire
+
+The [roadmap](docs/roadmap.md#then-a-taxi-driver-as-the-first-hire) now connects an early fare to chapter 11.
+The owner chose taxis as the first job to automate. A tenant can take a new passenger on a route the player
+already knows, with one car and no depot. [#76](https://github.com/yourplace3d/3dcity-games/pull/76) remembers
+deliveries only. First test a fare driven by the player, then check the employee's payout and car recall.
+This is a plan. The live game is unchanged.
 
 ## 19 December 2026 · Proposal · One roadmap, management after the opening
 

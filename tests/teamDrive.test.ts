@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TeamDrive } from '../src/game/teamDrive';
+import { liftWalk } from '../src/game/liftWalk';
 import { RoadNet } from '../src/game/roads';
 import { makeProjector } from '../src/geo/projection';
 import { T } from '../src/i18n';
@@ -31,7 +32,7 @@ function fixture() {
     services: [],
     stops: [],
     banks: [],
-    free: () => true,
+    free: (_x: number, _y: number) => true,
     inWater: () => false,
     needsRecentre: () => false,
   };
@@ -96,6 +97,12 @@ function fixture() {
 }
 
 describe('TeamDrive in a loaded town', () => {
+  it('counts the diversion to a bridge and falls back conservatively if no walk is found', () => {
+    const bank = (_x: number, y: number) => y < 25 || y > 45;
+    const bridge = (x: number, y: number) => bank(x, y) || (x >= 75 && x <= 85);
+    expect(liftWalk({ free: bridge }, [0, 0])([0, 80])).toBeGreaterThan(150);
+    expect(liftWalk({ free: bank }, [0, 0])([0, 80])).toBe(80);
+  });
   it('quotes the arrow and drops a route endpoint where walking wins', () => {
     const { game, drive, driver } = fixture();
     Object.assign(game, { car: null });
@@ -109,6 +116,55 @@ describe('TeamDrive in a loaded town', () => {
     Object.assign(game, { car: null });
     expect(drive.destinations(driver, [310, 0])[0].point[0]).toBeCloseTo(310);
     expect(game.navigationPoint()).toEqual([260, 0]);
+  });
+  it('offers the arrow around a block, but leaves it out when there is a walking shortcut', () => {
+    const { game, driver, drive } = fixture();
+    Object.assign(game, { car: null });
+    game.world.roads = new RoadNet(
+      [
+        {
+          kind: 'minor',
+          pts: [
+            [0, 0],
+            [90, 0],
+            [90, 100],
+            [0, 100],
+          ],
+          widthM: 6,
+          bridge: false,
+        },
+      ],
+      750,
+    );
+    game.navigationPoint = () => [0, 100];
+    const block = (x: number, y: number) => Math.abs(x) >= 80 || y < 8 || y > 92;
+    game.world.free = block;
+    const stop = drive.destinations(driver)[0];
+    expect(stop).toMatchObject({ name: T.teamGoal, metres: 280 });
+    expect(stop.walk).toBeGreaterThan(stop.wait + stop.seconds);
+    expect(stop.walk).toBeLessThan(280 / 6.2);
+    game.world.free = (x, y) => block(x, y) || Math.abs(x) < 2;
+    expect(drive.destinations(driver).some((s) => s.name === T.teamGoal)).toBe(false);
+  });
+  it('includes the driver approach and declines even a fast ride if the taxi is too far away', () => {
+    const { game, drive, driver, partner, crew } = fixture();
+    Object.assign(game, { car: null });
+    const offer = drive.destinations(driver)[0];
+    partner.x = -500;
+    expect(drive.destinations(driver).some((s) => s.name === T.teamGoal)).toBe(false);
+    expect(drive.start(driver, 'lift', offer)).toBe(false);
+    expect(crew.divert).not.toHaveBeenCalled();
+  });
+  it('looks beyond a cluster of short detours for a useful lift', () => {
+    const { game, drive, driver } = fixture();
+    Object.assign(game, { car: null, navigationPoint: () => null });
+    game.world.places = Array.from({ length: 28 }, (_, i) => ({
+      kind: 'restaurant',
+      x: 80 + i * 13,
+      y: 100,
+    }));
+    game.world.places.push({ kind: 'restaurant', x: 480, y: 0 });
+    expect(drive.destinations(driver).some((s) => s.point[0] === 480)).toBe(true);
   });
   it('boards only at the curb and returns to work without paying a lift', () => {
     const { drive, game, driver, crew, history, tick, partner } = fixture();

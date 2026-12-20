@@ -1149,6 +1149,7 @@ export class Game {
     for (const m of this.pickups.splice(0)) this.scene.remove(m.mesh);
     if (this.job) this.scene.remove(this.job.to.mesh);
     this.job = null;
+    this.brakeHold = 0;
     this.order = null;
     this.party = null;
     this.stopFind('dropped');
@@ -2356,7 +2357,12 @@ export class Game {
     me.hp = Math.min(100, me.hp + 1.5 * dt);
   }
 
+  private brakeHold=0;
   private steerMine(c: Car, input: Input, dt: number): void {
+    // At 6 m/s a brake press stops the car in about 0.3 s. Give touch users a moment to
+    // release at the kerb before reversing. Pointing the stick backwards is still immediate.
+    if(!input.brake || c.forward>0.4) this.brakeHold=0;
+    else this.brakeHold+=dt;
     const k = c.controls;
     k.handbrake = input.handbrake;
     if (input.stick) {
@@ -2389,7 +2395,11 @@ export class Game {
       // keys are all or nothing: turn the wheel over a moment, not at once
       k.steer += clamp(input.steer - k.steer, -7 * dt, 7 * dt);
     }
-    if (input.brake) k.throttle = -1;
+    if (input.brake) {
+      const hold=c.forward<=0.4 && c.forward>=-0.4 && this.brakeHold<0.24;
+      k.throttle=hold ? 0 : -1;
+      if(hold) c.vx=c.vy=0;
+    }
   }
 
   // ------------------------------------------------------------------ the law
@@ -4405,6 +4415,7 @@ export class Game {
     if (this.render) {
       w.updateGraphics?.(s.x, s.y, s.h, this.camera.position.y, this.canvas.height * s.h / (2 * halfH),
         s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading, undefined, this.scenery.level);
+      w.detail?.prepare(this.camera, this.sun);
       this.renderer.render(this.scene, this.camera);
     }
   }

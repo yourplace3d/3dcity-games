@@ -624,12 +624,24 @@ export class RoadNet {
     const [ix, iy] = this.heading({ line: id, s: end ? l.len : 0, dir: end ? -1 : 1 });
     // the road the tunnel goes on as: met end to end, running on out the way the tunnel comes
     const on = new Set<number>();
+    const approaches: [number, number][] = [];
     for (const c of l.ends[end]) {
       const o = this.lines[c.line];
       if (c.s > 3 && c.s < o.len - 3) continue;
       const [ox, oy] = this.heading({ line: c.line, s: c.s < 3 ? 0 : o.len, dir: c.s < 3 ? 1 : -1 });
-      if (ox * ix + oy * iy < -0.7) on.add(c.line);
+      if (ox * ix + oy * iy < -0.7) {
+        on.add(c.line);
+        if (o.drive && !o.tunnel) approaches.push([c.line, c.s < 3 ? 0 : o.pts.length - 2]);
+      }
     }
+    // At a tile edge a second copy of the approach can end just outside JOIN_M.
+    // Treat only a segment lying on that same approach as a duplicate. Counting
+    // it as a crossing moved the entrance 2 m behind the wall at Augustinerhof.
+    const duplicate = (o: RoadLine, i: number) => approaches.some(([line, seg]) => {
+      const a = this.lines[line];
+      return a.kind === o.kind && a.w === o.w &&
+        this.project(line, seg, ...o.pts[i]).d < 0.5 && this.project(line, seg, ...o.pts[i + 1]).d < 0.5;
+    });
     const most = Math.min(40, l.len / 2);
     for (let k = 0; k <= most; k++) {
       const [x, y] = this.point(id, end ? l.len - k : k);
@@ -637,7 +649,7 @@ export class RoadNet {
       this.each(x, y, 25, (line, i) => {
         const o = this.lines[line];
         if (!clear || line === id || o.tunnel || !o.drive || on.has(line)) return;
-        if (this.project(line, i, x, y).d < o.w / 2 + l.w / 2 + 0.5) clear = false;
+        if (this.project(line, i, x, y).d < o.w / 2 + l.w / 2 + 0.5 && !duplicate(o, i)) clear = false;
       });
       if (clear) return k;
     }

@@ -85,6 +85,7 @@ const GRILLE = 5;
  * These are rough habits of older streets, and wrong for many a building: every town is mixed.
  */
 interface Habit {
+  trim?: 'sill' | 'lintel';
   /** south, west, north, east */
   box: [number, number, number, number];
   /** the glass in a bay, left and right edge, and in a floor, bottom and top */
@@ -103,7 +104,7 @@ const HABITS: Habit[] = [
   // Italy: the same habits
   { box: [36.5, 7.5, 46.5, 18.5], glass: [0.3, 0.68, 0.16, 0.86], bay: [3, 0.9], odds: [0.05, 0.5, 0.15, 0] },
   // central and northern Europe: squarer, a split of bars, few shutters
-  { box: [46.5, 6, 71, 19], glass: [0.26, 0.72, 0.3, 0.78], bay: [3, 0.9], odds: [0.35, 0.08, 0, 0] },
+  { trim: 'sill', box: [46.5, 6, 71, 19], glass: [0.26, 0.72, 0.3, 0.78], bay: [3, 0.9], odds: [0.35, 0.08, 0, 0] },
   // eastern Europe and northern Asia: a rigid grid of square, plain windows
   { box: [41, 19, 70, 180], glass: [0.2, 0.8, 0.3, 0.74], bay: [3, 0.1], odds: [0.15, 0, 0, 0] },
   // North America: sash windows, some shutters
@@ -115,7 +116,7 @@ const HABITS: Habit[] = [
   // South Asia: grilles here and there
   { box: [5, 60, 36, 93], glass: [0.28, 0.72, 0.3, 0.78], bay: [3, 1], odds: [0, 0.05, 0.05, 0.2] },
   // East Asia: wide windows close together, a strip of balcony
-  { box: [18, 100, 46, 146], glass: [0.16, 0.84, 0.34, 0.76], bay: [2.6, 0.5], odds: [0, 0, 0.15, 0] },
+  { trim: 'lintel', box: [18, 100, 46, 146], glass: [0.16, 0.84, 0.34, 0.76], bay: [2.6, 0.5], odds: [0, 0, 0.15, 0] },
   // South-East Asia: wide openings, some shutters
   { box: [-11, 92, 18, 142], glass: [0.18, 0.82, 0.3, 0.78], bay: [2.8, 0.7], odds: [0, 0.15, 0.05, 0.05] },
 ];
@@ -148,7 +149,7 @@ function habitsAt(lat: number, lon: number): Array<{ habit: Habit; share: number
  * `lat`, `lon`: the square's middle on the earth, for the habits of the region and for the place of
  * each building, which picks its pattern.
  */
-export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number; y: number }>, lat = 0, lon = 0): void {
+export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number; y: number }>, lat = 0, lon = 0, compact = false, detail = false): void {
   const habits = habitsAt(lat, lon);
   const proj = makeProjector({ lat, lon });
   /** The habit a building follows: one of the region's, picked by the building's own number. */
@@ -171,8 +172,9 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
   // Only painted slopes need a ridge axis. Actual slopes use the spare w for eaves.
   const ridge = geometry.getAttribute('aRidge') as BufferAttribute | undefined;
   const n = pos.count;
-  const a = new Float32Array(n * 4);
-  const b = new Float32Array(n * 4);
+  const Storage = compact ? Int16Array : Float32Array;
+  const a = new Storage(n * 4);
+  const b = new Storage(n * 4);
   let from = 0;
   while (from < n) {
     // a building's points lie together, and all carry the middle of its footprint
@@ -243,6 +245,17 @@ export function styleWindows(geometry: BufferGeometry, sights: Array<{ x: number
         A = [3.3 + r2 * 1.1, floor, 0.3, 0.66];
         B = [0.34, 0.76, r1 < 0.5 ? BARS : r1 < 0.75 ? SHUTTERS : PLAIN, r3];
       }
+    }
+    // Reserve fractions between pattern IDs for local trim. Their distance
+    // from the integer is well below the half-step thresholds in the shader.
+    if (detail && !bare && high >= 2.4 && high <= 26 && ground <= 2200 && habit?.trim) {
+      B[2] += habit.trim === 'sill' ? 0.125 : 0.25;
+    }
+    // Signed fixed-point covers the glass band overshoot (-0.01) through
+    // pattern 5 with submillimetre bay precision. Encode once per building.
+    if (compact) for (let i = 0; i < 4; i++) {
+      A[i] = Math.round(A[i] * 4096);
+      B[i] = Math.round(B[i] * 4096);
     }
     for (let k = from; k < to; k++) {
       a.set(A, k * 4);
@@ -336,10 +349,10 @@ const ROOMS = `
 `;
 
 /** Add windows and doors to the buildings' material, on top of what it already does. */
-export function addWindows(mat: MeshStandardMaterial): void {
+export function addWindows(mat: MeshStandardMaterial, compact = false, detail = false): void {
   const before = mat.onBeforeCompile;
   const rooms = roomsOn();
-  mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-3' : 'bldg-ao-windows-5');
+  mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-3' : 'bldg-ao-windows-5') + (compact ? '-short' : '') + (detail ? '-trim' : '');
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.vertexShader = shader.vertexShader
@@ -350,6 +363,9 @@ export function addWindows(mat: MeshStandardMaterial): void {
         // there, so they stay put when the next square (with its own middle) loads
         '#include <begin_vertex>\nvWinA = aWinA;\nvWinB = aWinB;\nvWinRel = (modelMatrix * vec4(transformed.x - aFoot.x, 0.0, transformed.z - aFoot.y, 0.0)).xz;\nvWinNrm = normalize(mat3(modelMatrix) * objectNormal);\nvWinWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
       );
+    if (compact) shader.vertexShader = shader.vertexShader
+      .replace('vWinA = aWinA;', 'vWinA = aWinA / 4096.0;')
+      .replace('vWinB = aWinB;', 'vWinB = aWinB / 4096.0;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;\nvarying vec3 vWinWorld;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += winGlow;')
@@ -379,6 +395,16 @@ if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5 &&
   // a door in every fourth bay of the ground floor; a banded front has a glass ground floor instead
   float doorBay = step(mod(floor(u), 4.0), 0.5) * step(v, 1.0) * (1.0 - band);
   float door = smoothstep(0.28 - eu, 0.28 + eu, fu) * (1.0 - smoothstep(0.7 - eu, 0.7 + eu, fu)) * (1.0 - smoothstep(0.72 - ev, 0.72 + ev, fv));
+${detail ? `
+  // A stone sill below the glass or a lintel above it. The two edges soften
+  // together as the floor shrinks, and the ground-floor doors stay clear.
+  float trim = kind - floor(kind + 0.5);
+  float lintel = step(0.19, trim);
+  float line = mix(vWinB.x - 0.034, vWinB.y + 0.038, lintel);
+  float ledge = (1.0 - smoothstep(0.033, 0.033 + ev, abs(fv-line))) *
+                (1.0 - smoothstep(0.34 + 0.07*lintel, 0.34 + 0.07*lintel + eu, abs(fu-0.5)));
+  float relief = mix(-0.45, 0.32, smoothstep(line-ev,line+ev,fv));
+  diffuseColor.rgb *= 1.0 + relief * ledge * step(0.06,trim) * (1.0-doorBay) * far;` : ''}
   // the glass: a little lighter or bluer from one building to the next
   vec3 glass = mix(vec3(0.11, 0.14, 0.19), vec3(0.2, 0.27, 0.34), vWinB.w);
   float pane = win * (1.0 - doorBay) * far;

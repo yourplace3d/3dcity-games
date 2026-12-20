@@ -20,6 +20,24 @@ failed save and a successful retry locally.
 The first-home offer counter records opening the offer. Before the crew release a card opened
 automatically. Consider that difference when comparing the two periods.
 
+## Street invitations in trial #122
+
+[Three deliveries complete in Nuremberg](company-trial.md#replay-the-nuremberg-feedback) starts with the
+first-flat contact available. A tap opens the conversation. Eligibility is checked again on tap. Only an
+explicit **Later** postpones the next offer. The three illustrations in [contacts.webp](../src/contacts.webp)
+are original generated artwork bundled as one 864 × 288 image, in recipient, courier and agent order.
+Names still come from the regional lists. No image generation or external portrait service runs during play.
+
+The [next-job trial](company-trial.md#find-the-next-job-without-the-menu) can surface the same contact
+after a station job or a paid fare. The menu shows the existing conversation in Story. Opening it or
+accepting a fare does not trigger a flat offer. The contact waits while a passenger is booked, on board
+or waiting for a retry decision.
+
+Once the first flat is repaired, a local tenant can ask for a lift. The
+[chapter 11 trial](company-trial.md#meet-the-first-driver) brings the tenant back as a prospective driver.
+The story records accepted hires. The next eligible repeat of the stolen-car scene waits through the
+first shift and for 30 seconds of free play after a contact. Chapter 9 and garage requests still work.
+
 ## First drive trial
 
 On a PR preview, append `?first5&try=nochristmas` for a parcel or `?first5&try=christmas` for the tree. Each page load starts with empty progress in memory. The language choice lasts within the tab. Open the preview without `first5` for its usual saved progress.

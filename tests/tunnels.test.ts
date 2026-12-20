@@ -101,6 +101,29 @@ describe('tunnels for cars on the network', () => {
     expect(inAt).toBeGreaterThan(m0 + 100 - 5);
   });
 
+  it('enters before the wall at Augustinerhof despite a shorter copy of the approach in a neighbouring tile', () => {
+    const lane = (pts: LineFeature['pts'], tunnel = false): LineFeature => ({ ...road(pts, tunnel), kind: 'service', widthM: 3.5 });
+    const streets = [
+      lane([[-7.78, 0.77], [0, 0]]),
+      lane([[0, 0], [16.34, 0]], true),
+      lane([[16.34, 0], [29.18, 0.4]]),
+      lane([[-7.78, 0.77], [-2.72, 0.39]]),
+    ];
+    const net = new RoadNet(streets, 750);
+    const t = new Tunnels(net);
+    // The van's centre is still 2.7 m outside when its nose meets the facade.
+    const van = car(-2.8, 0.3, 5, -0.5);
+    t.step(van);
+    expect(van.under).toBe(true);
+    expect(net.lines[1].mouth).toEqual([0, 0]);
+    // An actual crossing of the same width must still set the entrance back.
+    const across = lane([[0, -16], [0, 16]]);
+    const crossing = new RoadNet([...streets, across], 750);
+    const single = new RoadNet([...streets.slice(0, 3), across], 750);
+    expect(crossing.lines[1].mouth[0]).toBeGreaterThanOrEqual(4);
+    expect(crossing.lines[1].mouth).toEqual(single.lines[1].mouth);
+  });
+
   it('follow one tunnel through its pieces, not a branch off it underground', () => {
     const net = new RoadNet([road([[0, 0], [100, 0]]), road([[100, 0], [200, 0]], true), road([[200, 0], [300, 0]], true), road([[300, 0], [400, 0]]), road([[200, 0], [240, 60]], true), road([[240, 60], [240, 200]])], 750);
     expect(net.tunnelRun(1).sort()).toEqual([1, 2]);

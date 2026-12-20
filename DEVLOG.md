@@ -69,6 +69,24 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Proposal · One scoreboard, one number: what a player is worth
+
+The owner, after the preview of the best-time trial: "The scoreboard idea is important but we need a different
+approach. Do a brainstorm on that i d say maybe houses or flats bought or jobs done can be a measurement . The
+idea of importing the old game saves is an old one but impractical it will be an extra step in losing active
+players. This needs also a solution". Later the same day: "I would put this live now. We can also do different
+scoreboards in the end but for now one very easy comparable will do. It got too complex. Worst like i said is
+importing save games. I d go for just a money count maybe."
+
+*Player problem.* As on 19 December, a player alone has nobody to beat. The day's run of a city does not answer
+it yet: 60 boards a day are far more than the runs finished in a day, so nearly every board would be empty, and
+no run was ever sent to the trial. *Proposal.* One board for everyone and one number: cash, savings and what the
+homes cost. Money held alone would fall with every home bought. The number is worked out from the game as the
+browser has it and sent by itself, so no save is imported and a player from before the board stands on it from
+their next visit. [The brainstorm](docs/scoreboard-one-number.md), with the measures side by side and what it
+takes. **Next:** the owner's word on its four open points (worth or money held, sent by itself, when, names).
+Nothing built. Suggested with it: the best-time trial is set aside, not removed.
+
 ## 20 December 2026 · Playtest · The owner on the preview of #124, on an iPad
 
 The owner, with a picture of the preview's start screen ("Rosenheim" in the search box, a place already loaded,

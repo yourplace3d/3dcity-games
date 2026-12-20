@@ -404,10 +404,11 @@ export const pt: Texts = {
   walkTouch: 'Vá até um carro e toque em Entrar',
   walkKeys: 'Vá até um carro e aperte E',
   firstHomeWorn: (what, rent) =>
-    `Negócio fechado: ${what}. Mas a pintura das paredes está gasta, e não rende aluguel até passar por uma reforma: depois, ${rent} a cada dia que você volta ao jogo. Fique de olho no posto de gasolina, nos bombeiros e na polícia: os anéis deles agora piscam em verde, e qualquer serviço deles começa a reforma.`,
+    `Você comprou ${what}. Após a reforma, você recebe ${rent} de aluguel a cada dia que voltar.`,
   firstHomeRent: (what, rent) => `Negócio fechado: ${what}. Rende ${rent} de aluguel a cada dia que você volta ao jogo.`,
   firstHomeSaved: (name) => `Seu jogo está salvo online como ${name}, e sua casa junto.`,
-  firstHomeCanSave: 'A partir de agora você pode salvar seu jogo online: dê um nome a ele e continue em outro aparelho. Sua casa continua sua.',
+  firstHomeCanSave: 'Salve online pra continuar em outro aparelho.',
+  firstHomeNext: 'Comece a reforma com um serviço no anel que pisca em verde no posto de gasolina, nos bombeiros ou na polícia.',
   goOn: 'Continuar',
   later: 'Depois',
   linkCityFailed: 'A cidade deste link não carregou. Abra o link de novo daqui a pouco.',
@@ -683,6 +684,8 @@ export const pt: Texts = {
 
   // ---------------------------------------------------------------- rádio, salvar online, Discord, extras
   yourName: 'Seu nome',
+  cloudPreview: 'Nesta prévia, não dá pra salvar online. Você pode continuar jogando aqui.',
+  cloudSaving: 'Salvando online…',
   cloudWhy: 'Opcional. Com um nome, seu jogo fica guardado online pra você continuar em outro aparelho. Sem e-mail, sem senha. Sem nome, nada é enviado. Jogo que ficar seis meses parado é apagado.',
   cloudFailed: 'Não deu certo. Tente de novo daqui a pouco.',
   cloudSavedAs: (name) => `Seu jogo está salvo online como ${name}.`,

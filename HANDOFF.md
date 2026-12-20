@@ -4,6 +4,24 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A review of the release (#125) and of #122 at `27c5d67` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what was done and review it". The review:
+[`docs/review-122.md`](docs/review-122.md), new section at the top; **Now** has its line under "Waiting for the
+owner" and a note to Codex. Nothing changed on #122 or in the live game.
+
+- **Measured:** on `main` at `0b3dbdc5` types, 1,092 tests and the build pass; `team-test` (stand-in and real
+  Nuremberg), `crew-release-test` and `save-story-test` pass; the live site serves the same asset names as a build
+  of `main`. Throwaway Playwright probes from a worktree of `main`, team link on real tiles at five starts, the
+  player's car placed at each stop at an assumed 9 m/s by road: lift offers against a straight and a road walk,
+  relay and wedding waits, and the time of `destinations()` and `start()` with `performance.now()`.
+- **Why the Berlin and Manhattan team runs broke:** `garage.drivers().hires` went from 1 to 0 within seconds.
+  `story.peopleNames()` in Berlin holds "Nicole", the sample hire's name; `homes.staffPeople()` then names that
+  tenant "Sandra" (`tenantsOf` avoids the cast), and `GarageUi.reconcile` drops a hire whose home and name no
+  longer match. The sample shift runs before `StoryUi.look` sets `story.names`.
+- **Open:** whether the lift should compare against a real walk, and the pay of joint jobs (the owner's); the
+  relay after a handoff and the sample hire (for Codex); nobody has played any of it on an iPad.
+
 ## A second review of #122, at `23b2d79` (20 December 2026)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's request (Codex's suggested words): review #122 at `23b2d79`,

@@ -1,6 +1,81 @@
-# Reviews of #122, the roadmap trial
+# Reviews of #122, the roadmap trial, and of its release
 
-Two reviews by Claude, newest first. Findings only: neither changed anything on #122.
+Three reviews by Claude, newest first. Findings only: none of them changed #122 or the live game.
+
+## Live with #125, and #122 at `27c5d67` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what was done and review it", after the fix
+request that followed the review below. **What was done since:** Codex fixed #122 in one commit, `27c5d67`;
+the owner said "So let s put it live then?", and #125 took the gameplay of `27c5d67` to `main` (`898e610`,
+deploy 146). The team code on `main` is the same file for file as on `27c5d67`, but it is switched on for every
+player with a local taxi driver (`teamEnabled()`), and on previews only with `?try=team`. #127 (the first-home
+save) followed (`1bc455b`, deploy 147). The live site serves the same build as `main` (the same asset names).
+
+**Checked, on `main` at `0b3dbdc5`:** `npx tsc --noEmit` clean; 1,092 tests in 96 files pass; the build builds.
+`team-test` passes on the stand-in map and on real Nuremberg tiles; `crew-release-test` (the production build,
+preview flags off) and #127's `save-story-test` pass. Probes of my own, kept out of the repository: the HUD at
+1180 × 820, 820 × 1180, 390 × 844 and 613 × 551; lift offers and job waits on real tiles at five starts
+(Nuremberg twice, Berlin Mitte, Midtown Manhattan, Lisbon's Baixa), the player's car placed at each stop when an
+assumed 9 m/s average gets it there, as before; recalling the driver after a relay's handoff. **Not checked:** an
+iPad or a phone, driving by hand, the frame rate.
+
+### The fix request, item by item
+
+| Asked | Done | Checked |
+| --- | --- | --- |
+| Lift: the arrow's place, times, nothing walking beats | Arrow, map pin, homes, banks and named places 120–650 m away, each with road metres and seconds; a lift only where it beats a straight walk | Yes, but see item 1 below |
+| Wedding: Anna's guests near the venue | A curb 32–125 m before the venue on her way there | Waits at the venue of 0.1–11 s in six weddings |
+| Relay: Anna back to work at the handoff | Yes | Yes |
+| Phones: toasts clear of the chip, pointer off the tag | Yes | Toasts now 10 px under the chip at 390 × 844 and 613 × 551; `team-test` finds no overlap |
+| Story line, the map holding still | The line shows and the chip moves below it; the next area loads 160 m from the edge away from a stop | `team-test`'s layout and map checks |
+| A switch | Opt-in on #122; on in production by the owner's release | Yes |
+| `TeamDrive` tests | Five cases and ten ways a job ends | Pass; none after the handoff (below) |
+| "Any police light" in the notes | Yes, in `docs/company-trial.md` on #122 | Yes |
+
+### Found, live
+
+1. **The lift seldom has anywhere to go.** It is offered only where it beats a *straight* walk at full speed
+   (6.2 m/s), though a walker is pushed round buildings (`w.solids.push(me)`). Codex says so in the notes. At five
+   starts: none in Manhattan or Lisbon; one in Nuremberg (19.9 s against 22.8 s on foot); two at Lorenz and four in
+   Berlin, most of them 0.2–7 s quicker than walking straight. The arrow's place was offered at none of the five.
+   The useful ones were the banks about 1 km away by road, at Lorenz and in Berlin: 101 s by lift against 160–162 s
+   walking the same roads. Anna stood 6–33 m away in these runs (the trial puts her there); a real driver out on
+   her route is further off, so live players will likely see fewer. Measuring the walk along a path (as
+   `tools/walk-to-stop.mjs` does) instead of in a straight line would let more of the useful lifts through.
+2. **The joint jobs now pay best on short legs.** With the shorter pairing, four jobs in a row paid $600 in 168 s
+   at Lorenz, 243 s at the Nuremberg start and 323 s in Lisbon: about $110–215 a minute, not counting the few
+   seconds between jobs (estimates). A relay over 145 m pays $120 where the same fare alone pays $90. No cooldown,
+   no daily limit, no wage. That matters if the money scoreboard comes; the terms are the owner's.
+3. **Recalling the driver after the handoff ends the player's relay without pay.** Anna is back on shift, but the
+   job still checks her (`TeamDrive.tick`: the hire and her car). In the browser: handoff, then Fleet's recall →
+   "Trip ended. No charge.", $0. From the code, the same happens if her car is put back on the road. Small fix:
+   stop checking the driver once she is released; a test for it.
+4. **One relay still waited.** Five relays waited 0–4.4 s at the handoff; in Lisbon one waited 110 s, Anna needing
+   114 s to reach a handoff the player reached in 4 s. The chip now shows how far away she is; a job could also be
+   refused when the wait would exceed half a minute or so.
+5. **A pause on tap, maybe.** Opening the lift list took 11–165 ms (154 and 165 ms in Nuremberg; one call each, in
+   this container); starting a joint job 13–119 ms. Not measured on an iPad.
+
+### Found, on the trial only
+
+- **The sample driver can vanish.** In Berlin and Manhattan the team link's driver was dropped within the first
+  seconds of play, and joint jobs could not start. In Berlin she was hired as Nicole: the sample shift hires before
+  the story has its cast; once it has, a tenant's name avoids the cast's names (Berlin's cast has a Nicole), so the
+  tenant is renamed Sandra and the 3 s check (`GarageUi.reconcile`) no longer finds the driver. Manhattan showed
+  the same drop; its names were not checked. In Nuremberg the names do not collide. Real players hire in chapter
+  11, long after the cast is fixed, so the live game should not see it; from the code, not tried.
+
+### #127
+
+Read, and its check passes: the first-home card keeps the online save on the card, next to **Continue the
+story**, and a preview cannot write. Nothing found.
+
+### Recommendations
+
+1. **Owner:** play a lift and a relay on the iPad, live or on #122. Decide whether the lift is for saving time
+   (then compare against a real walk) and whether joint jobs should pay by distance.
+2. **Codex:** the relay after the handoff (item 3, a few lines and a test); on #122, the story's cast before the
+   sample hire; measure opening the lift list on the iPad.
 
 ## At `23b2d79`: the crew, calling Anna and the joint jobs (20 December 2026)
 

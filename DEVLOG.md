@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 08:48 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 09:14 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -29,15 +29,24 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Waiting for the owner**
 
-- For Claude’s [two trials on #124](https://github.com/yourplace3d/3dcity-games/pull/124): how
-  [your own street](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?first5&try=owndoor,nochristmas) and
-  [today's run in Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin) play on the preview. Suggested and not decided:
+- For Claude’s [trial of your own street on #124](https://github.com/yourplace3d/3dcity-games/pull/124): how
+  [it plays on the preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?first5&try=owndoor,nochristmas). Suggested and not decided:
   keep the start screen's two lines as the trial has them; post "Which city is the worst to deliver in?" first.
   Still open: whether a link's coordinates should count as a door.
+- **The scoreboard.** The owner on 20 December, about #124's
+  [run of the day](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin): "The scoreboard idea is important but we need a different
+  approach", and that importing old saved games "will be an extra step in losing active players". Later: "I would
+  put this live now. We can also do different scoreboards in the end but for now one very easy comparable will
+  do. It got too complex. Worst like i said is importing save games. I d go for just a money count maybe."
+  Claude's [brainstorm](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/scoreboard-one-number.md)
+  suggests one board for everyone with one number, what a player is worth (cash, savings and what the homes
+  cost), worked out in the browser and sent by itself, so that no save is imported. **Proposed, not decided,
+  nothing built.** Open: worth or money held alone; sent without a button; before or after the counts of 23
+  December; names. The run of the day stays a trial on #124 as it is.
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
-  i have some things i d change", then "Write a handoff". **Which thing did not react, and what they would
-  change, is not said yet**; what did not react is not found (taps worked in Chromium set up as an iPad).
-  Whoever picks it up begins with the
+  i have some things i d change", then "Write a handoff". The scoreboard (above) reads as one of those things.
+  **Which thing did not react, and what else they would change, is not said yet**; what did not react is not
+  found (taps worked in Chromium set up as an iPad). Whoever picks it up begins with the
   [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)

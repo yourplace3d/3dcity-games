@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="12.2">
+<meta name="corner-version" content="12.3">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -161,8 +161,9 @@ body.phone.table #mon .alternate{background:transparent;border:1px solid #ffffff
 body.phone.table #mon:not(.other-modes) .alternate{display:none}
 #mon #more-modes{display:none}
 body.phone.table #mon #more-modes{display:inline-flex}
-body:not(.case-back.paired) #p-swap,body.case-floor #p-eye{display:none!important}
-body.case-back.paired #mon #p-swap{display:inline-flex;order:-1}
+body:not(.table) #p-role,body.case-floor #p-eye{display:none!important}
+body.phone.table #mon #p-role{display:inline-flex;order:-2;background:var(--lime);color:var(--g)}
+body.case-back #mon #p-eye{order:-1}
 </style>
 </head>
 <body>
@@ -177,8 +178,8 @@ body.case-back.paired #mon #p-swap{display:inline-flex;order:-1}
   </div>
 
   <div class="btns">
-   <a class="btn" href="?v=12.2#phone-floor-case-100-30-15-0-4">Printed case · iPhone 16 pad</a>
-   <a class="btn" href="?v=12.2#phone-back-case-100-30-15-0-4">Printed case · iPhone 18 tracker</a>
+   <a class="btn" href="?v=12.3#phone-floor-case-100-30-15-0-4">Printed case · iPhone 16 pad</a>
+   <a class="btn" href="?v=12.3#phone-back-case-100-30-15-0-4">Printed case · iPhone 18 tracker</a>
   </div>
   <div class="top">
    <div id="stage">
@@ -210,7 +211,7 @@ body.case-back.paired #mon #p-swap{display:inline-flex;order:-1}
      <span class="ph nud">Seam gap <button type="button" id="p-gl" aria-label="Smaller gap">&#9664;</button><output id="p-gap"></output><button type="button" id="p-gr" aria-label="Bigger gap">&#9654;</button></span>
      <span class="ph nud">Angle <button type="button" id="p-al" aria-label="Smaller angle">&#9664;</button><output id="p-ang"></output><button type="button" id="p-ar" aria-label="Bigger angle">&#9654;</button></span>
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
-     <button type="button" class="btn ph" id="p-swap">Swap views</button>
+     <button type="button" class="btn ph" id="p-role">Switch roles</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
      <button type="button" class="btn ph" id="more-modes" aria-expanded="false">Other game modes</button>
@@ -384,28 +385,41 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
 const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
 const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
-const BASE = new URL(location.pathname + '?v=12.2', location.href).href;
+const BASE = new URL(location.pathname + '?v=12.3', location.href).href;
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = load();
 let G = null;            // layout in metres
 let view = 'room';       // room | screens
 let mon = null;          // left | right | null
-let printed = false, swapped = false, viewRevision = 0, lastView = 0;
-const picture = () => printed && swapped ? 1 - mi() : mi();
-function swapLabel(toggle = false) {
-  if (toggle && printed && mon === 'back') {
-    swapped = !swapped;
-    viewRevision++;
-    syncViews();
-  }
-  return $('p-swap').textContent = swapped ? 'Restore views' : 'Swap views';
+let printed = false, roleRevision = 0, lastRole = 0;
+const tablePhone = () => mon === 'floor' || mon === 'back';
+// The channel is unordered. Count switches within this pairing so a retry never flips twice.
+function applyRoles(revision) {
+  if (!tablePhone() || revision <= roleRevision) return;
+  const change = (revision - roleRevision) % 2;
+  roleRevision = revision;
+  if (plays()) setPad(false, true);
+  if (game) stopGame();
+  stopTracking();
+  remote = null;
+  if (change) mon = mon === 'floor' ? 'back' : 'floor';
+  const hash = location.hash.replace(/^#phone-(floor|back)/, '#phone-' + mon);
+  history.replaceState(null, '', hash);
+  try { localStorage.setItem('corner-v12-last', hash.slice(1)); } catch(e) {}
+  if (printed) loadPhone('corner-case-' + mon);
+  document.body.classList.toggle('case-floor', printed && mon === 'floor');
+  document.body.classList.toggle('case-back', printed && mon === 'back');
+  own = phoneOwn(); layout(); phoneUi(true);
+  $('mon-t').textContent = roleTitle();
+  pokeMon();
 }
-function syncViews() {
-  lastView = performance.now();
-  send({swapped, viewRevision});
+function switchRoles() {
+  if (pairing || !tablePhone()) return;
+  applyRoles(roleRevision + 1);
+  send({roles:true});
 }
-$('p-swap').onclick = () => swapLabel(true);
+$('p-role').onclick = switchRoles;
 let phone = false;       // this window is one phone of a pair
 
 const canvas = $('c');
@@ -779,10 +793,11 @@ canvas.addEventListener('wheel', e => { if (view!=='room' || mon) return; e.prev
 
 /* ---------- one screen per window (#left / #right) ---------- */
 let monTimer = 0;
+function roleTitle() { return printed ? (mi() === 0 ? 'Flat · Gamepad' : 'Standing · Eye tracker') : table() ? (mi() === 0 ? 'Flat · Gamepad' : 'Standing · Map') : (mi() === 0 ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); }
 function route() {
   let h = location.hash.slice(1);
   // Repair links saved from the original side-by-side default. Explicit monitor routes stay available.
-  if (/^phone-(left|right)-in-90-30-0-0-4$/.test(h) && !['12.1','12.2'].includes(new URLSearchParams(location.search).get('v'))) {
+  if (/^phone-(left|right)-in-90-30-0-0-4$/.test(h) && !['12.1','12.2','12.3'].includes(new URLSearchParams(location.search).get('v'))) {
     h = h.startsWith('phone-left') ? 'phone-floor-tab-100-30-15-0-4' : 'phone-back-tab-100-30-15-0-4';
     history.replaceState(null, '', '#' + h);
   }
@@ -792,9 +807,7 @@ function route() {
   if (caseRoute !== printed || (printed && mon !== pm[1])) {
     stopTracking(); unpair();
     printed = caseRoute;
-    swapped = false;
     loadPhone(printed ? 'corner-case-' + pm[1] : 'corner-v12-phone');
-    swapLabel();
   }
   document.body.classList.toggle('case-floor', printed && pm[1] === 'floor');
   document.body.classList.toggle('case-back', printed && pm[1] === 'back');
@@ -809,7 +822,7 @@ function route() {
     try { localStorage.setItem('corner-v12-last', h); } catch(e) {}
     own = phoneOwn(); rebuild(); phoneUi(true);
   } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); updLinks(); }
-  if (mon) { $('mon-t').textContent = printed ? (mi() === 0 ? '16 · Flat pad' : '18 · Upright tracker') : table() ? (mi() === 0 ? 'Flat · Gamepad' : 'Standing · Map') : (mi() === 0 ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
+  if (mon) { $('mon-t').textContent = roleTitle(); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
 }
 function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
 $('mon').addEventListener('pointerdown', pokeMon);
@@ -928,6 +941,7 @@ async function startTracking() {
   const b = $('p-eye');
   if (trk) { stopTracking(); return; }
   b.textContent = 'Starting camera…';
+  const trackingRole = mon;
   let stream;
   try {
     if (!own || (!table() && !own.portrait)) throw Object.assign(new Error('turn'), {name:'Turn'});
@@ -943,6 +957,10 @@ async function startTracking() {
     let lm;
     try { lm = await mp.FaceLandmarker.createFromOptions(files, opts('GPU')); }
     catch(e) { lm = await mp.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    if (trackingRole !== mon) {
+      lm.close(); stream.getTracks().forEach(t => t.stop()); video.remove();
+      b.textContent = 'Eye tracking'; return;
+    }
     // a phone lying sideways with the rotation lock on starts with the picture turned a quarter
     trk = {video, stream, lm, eye:G.eye.clone(), raw:null, seen:0, last:-1, n:0, miss:0, rot: table() && own.portrait ? (own.rot === -1 ? 3 : 1) : 0};
     document.body.classList.add('trk');
@@ -1090,9 +1108,9 @@ function newPeer() {
   ch.onopen = () => { if (peer === p) paired(); };
   ch.onmessage = e => { try { const m = JSON.parse(e.data);
     if (peer !== p) return;
-    if (printed && mon === 'floor' && typeof m.swapped === 'boolean' && m.viewRevision >= viewRevision) {
-      swapped = m.swapped;
-      viewRevision = m.viewRevision;
+    if (tablePhone() && Number.isSafeInteger(m.rolesAt)) {
+      if (m.rolesAt < roleRevision) return;
+      if (m.rolesAt > roleRevision) applyRoles(m.rolesAt);
     }
     if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3 || m.p) gameMsg(m); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
@@ -1209,8 +1227,7 @@ function stopPairing(keep) {
   if (pr.resume) startTracking();
 }
 function paired() {
-  if (printed && mon === 'floor') { swapped = false; viewRevision = 0; }
-  if (printed && mon === 'back') syncViews();
+  roleRevision = 0;
   stopPairing(true);
   document.body.classList.add('paired');
   $('p-pair').textContent = 'Paired ✓ (tap to unpair)'; $('p-pair').setAttribute('aria-pressed', 'true');
@@ -1255,9 +1272,9 @@ const cellOff = v => v - CELL*Math.round(v/CELL);         // from the middle of 
 // how far a house has risen: flat while its far wall is still in front of the car, up once the car is level with it
 const rise = r => { const t = Math.min(1, Math.max(0, (r + .045)/.057)); return 1 - t*t*(3 - 2*t); };
 const clk = () => performance.timeOrigin + performance.now();
-function send(m) { if (peer && peer.ch.readyState === 'open') { try { peer.ch.send(JSON.stringify(m)); } catch(e) {} } }
+function send(m) { if (peer && peer.ch.readyState === 'open') { try { peer.ch.send(JSON.stringify(tablePhone() ? {...m, rolesAt:roleRevision} : m)); } catch(e) {} } }
 // the channel may drop a message: say it four times, as long as it still holds
-const sendSure = (m, ok = () => true) => { for (const ms of [0, 120, 350, 800]) setTimeout(() => { if (ok()) send(m); }, ms); };
+const sendSure = (m, ok = () => true) => { const rev = roleRevision, target = peer; for (const ms of [0, 120, 350, 800]) setTimeout(() => { if (peer === target && rev === roleRevision && ok()) send(m); }, ms); };
 function setText(id, s) { const el = $(id); if (el.textContent !== s) el.textContent = s; }
 // the page turned so that it reads upright from where you sit, when the rotation lock keeps it upright on a phone lying sideways
 function uprightLayer(el) {
@@ -1575,7 +1592,7 @@ function place(T, now) {
   if (F.arrow.visible) { F.arrow.position.set(cx + near[0]/nd*.038, .003, cz + near[1]/nd*.038); F.arrow.rotation.y = Math.atan2(-near[1], near[0]); }
   // the far end of the town goes into the sky, on the phone that looks into the distance
   if (city.fog && mon) {
-    const q = G.scr[picture()], e = shown.lengthSq() ? shown : G.eye, deep = z => -(town.position.z + z*town.scale.x - e.z)*q.vn.z - (town.position.y - e.y)*q.vn.y + e.x*q.vn.x;
+    const q = G.scr[mi()], e = shown.lengthSq() ? shown : G.eye, deep = z => -(town.position.z + z*town.scale.x - e.z)*q.vn.z - (town.position.y - e.y)*q.vn.y + e.x*q.vn.x;
     if (table() && mi() === 0) { city.fog.near = 1e3; city.fog.far = 1e3 + 1; }
     else { const n = deep(-.9); city.fog.near = n; city.fog.far = Math.max(deep(-1.5), n + .05); }
   }
@@ -1736,7 +1753,7 @@ function desk(now, area) {
   return {eye, anchor, scale:area/G.W, open:true, tilt:seat - down*Math.PI/180};
 }
 function frame3da(now) {
-  const q = G.scr[picture()];
+  const q = G.scr[mi()];
   const pose = game.mirror && game.snap?.desk || desk(now, game.area);
   return {glass: [{pa: arr(q.pa), pb: arr(q.pb), pc: arr(q.pc)}], ...pose};
 }
@@ -1804,7 +1821,7 @@ function layoutReal() {
 }
 // this phone's glass as the frame lies on it: its right along the seam to your right, its up away from the seam
 function frameReal(now) {
-  const q = G.scr[picture()], tb = table(), tall = tb && own && own.portrait;
+  const q = G.scr[mi()], tb = table(), tall = tb && own && own.portrait;
   const L = tall ? q.H : q.W, Sh = tall ? q.W : q.H;
   const pa = tb ? q.mid.clone().addScaledVector(q.ex, -L/2).addScaledVector(q.ey, -Sh/2) : q.pa;
   const pb = tb ? pa.clone().addScaledVector(q.ex, L) : q.pb, pc = tb ? pa.clone().addScaledVector(q.ey, Sh) : q.pc;
@@ -1837,7 +1854,7 @@ window.cornerHost = {
   split: () => realOn() && game.split,
   pad: () => { const p = realOn() && game.padIn; return p && performance.now() - p.at < 400 ? p : null; },
   // the phone this page is on
-  get swapViews() { return printed && mon === 'back' ? swapLabel : undefined; },
+  get switchRoles() { return tablePhone() ? () => setTimeout(switchRoles, 0) : undefined; },
   where: () => table() ? (mi() === 1 ? 'standing' : 'lying') : '',
   // how far the glass's corners, island and bars reach in from the frame's top, right, bottom and left: this
   // page's own, turned with the frame
@@ -1956,8 +1973,8 @@ function frame(now) {
   }
   renderer.setScissorTest(false);
   if (mon) {
-    const i = picture();
-    if (printed && mon === 'back' && peer && now - lastView > 500) syncViews();
+    const i = mi();
+    if (peer && tablePhone() && roleRevision && now - lastRole > 500) { lastRole = now; send({roles:true}); }
     if (trk) trackStep(now);
     if (pad) padStep(now);
     if (game) (game.kind === '3da' ? step3da : game.mirror ? mirrorStep : gameStep)(now);

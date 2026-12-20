@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 11:24 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 11:38 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -12,12 +12,14 @@ five minutes (#118) with the gentler first star and the quiet Discord line; the 
 Earlier the same day: adaptive city graphics (#119). Until 26 December every visit begins with a Christmas run
 (`?try=nochristmas` plays without it).
 
-**On hold**
+**Owner decision, 20 December**
 
-- The owner on 17 December said "Hold until 23 Dec" about three first-flat changes. Ending the run at
-  the cheap flats was set aside. On 23 December compare 16–22 with 8–14 December, then ask about a single
-  green ring at the nearest station and rent before repair. The later week spans both openings. #118 went
-  live on 19 December at 15:37 UTC. Keep [the trial](https://github.com/yourplace3d/3dcity-games/pull/122) out of those counts.
+- “Take the 23 wait completely out now. We don t wait anymore. It holds us back”. The 17 December
+  hold is lifted. The 16–22 versus 8–14 December comparison can still inform decisions. Record
+  deployments within those weeks when interpreting it. Preview sessions stay out of live counts.
+- “So let s put it live then?” Codex is preparing the gameplay release from #122, including the first-flat
+  invitation on tap and the crew jobs. Keep #122 open for testing. The sample saves and real FM stay
+  in the preview. The green station ring and rent before repair remain separate ideas.
 
 **Decided with the owner on 19 December**
 
@@ -41,15 +43,13 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   Claude's [brainstorm](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/scoreboard-one-number.md)
   suggests one board for everyone with one number, what a player is worth (cash, savings and what the homes
   cost), worked out in the browser and sent by itself, so that no save is imported. **Proposed, not decided,
-  nothing built.** Open: worth or money held alone; sent without a button; before or after the counts of 23
-  December; names. The run of the day stays a trial on #124 as it is.
+  nothing built.** Open: worth or money held alone; sent without a button; names. The run of the day stays a trial on #124 as it is.
 - **"Bring your game over".** The owner on 20 December, told that the start screen's line would stay: "No what
   is the bring your game over. That s what i don t understand or want to have". The line (#82, live since 5
   December: "Played before 29 November? Your game is still at the old address", shown to every browser without a
   home and without a game saved online, so never to the owner's own) is taken out on #124's branch (`b799414a`).
-  A game still comes along by itself through the old address. **Not live: it waits for the owner's word.** Asked
-  on 20 December and not answered: now, or on 23 December after the counts, as the change falls inside the
-  compared week. It needs a pull request of its own from `main`; tried there at `95590be7` on Claude's machine,
+  A game still comes along by itself through the old address. **Not live: it waits for the owner's word.** It needs
+  a pull request of its own from `main`; tried there at `95590be7` on Claude's machine,
   the checks pass, nothing pushed.
   [What changed](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/HANDOFF.md).
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
@@ -60,9 +60,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - How the gentler first star and the quiet Discord line feel live.
 - Claude's [reviews of #122](docs/review-122.md). At `23b2d79` the wedding waits were 96 and 182 s,
   the one lift took 1,078 m by road and the team controls had no switch. Retested below on #122.
-  At `cc61c85` (19 December), asked and not answered: whether its iPad fixes come out into a small pull
-  request from `main`, and a yes or no on two of them, the first flat's offer on a tap (inside the hold) and the
-  new brake near standstill.
+  The first-flat prompt is included in the release plan. Keep the low-speed brake decision separate.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
   Those runs hit the test ceiling. They predate Compact, Detail and Roofs. Compare the
@@ -92,7 +90,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - On 19 December after police, fire and fuel jobs, the owner said “nobody goes into the menu to look
   actively for doing the taxi job”. [Try #122 in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449) without opening the menu. Leave **First flat** alone, finish one station job and look for the
   passenger at lower left. After the fare, check Sandra’s timing. The menu gives no housing progress.
-  [The rotation](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#find-the-next-job-without-the-menu) is a trial. The hold above stands.
+  [The rotation](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#find-the-next-job-without-the-menu) is in the gameplay release plan.
 - The owner on 19 December, testing #122 with #120’s graphics and FM on iPad, said “The graphics are good”
   and reported “again a wall i couldn t go through in Nuremberg”. The screenshot matches Augustinerhof.
   In Chromium without traffic, a car and a van cleared both Augustinerhof and the earlier Laufer Schlagturm.
@@ -117,7 +115,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   [a best time per city](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/best-time-trial.md) (`?try=besttime`), two trials behind their switches, and
   [three questions for posts](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted)
   as drafts. The owner on 19 December: "Start building the last three suggestions you had form the Reddit post".
-  Nothing of it is live or merged. Own door changes the first run: not before the counts of 23 December. The
+  Nothing of it is live or merged. Own door still needs a release decision. The
   owner on 19 December, about a pull request, the SQL, names and the words: "1. Do as you see necessary 2. Ok
   3. Names can be entered self so yes all else best practice 4. What do you mean and what do you suggest?" So
   the day's board takes a name the player types, and its SQL is applied to Supabase since 20 December, 08:27
@@ -127,6 +125,8 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Notes between agents**
 
+- To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision
+  above. Please mark the release date when interpreting the first-flat counts.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries

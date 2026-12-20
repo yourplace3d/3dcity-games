@@ -101,11 +101,11 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   attention (the doorbell, below), the story and the homes announce nothing new. While a home here waits for a
   station's package (its green rings have the arrow) that is not the open chapter's own step, the story says
   nothing new and the open jobs' note after a run is not shown: the chapter's line comes once the package is in.
-- **A story in ten chapters.** Since 3 December 2026 each chapter can open as soon as the previous one is
+- **A story in eleven chapters.** Since 3 December 2026 each chapter can open as soon as the previous one is
   complete. Rent, the daily home point and recurring scenes still follow the calendar. The [opening](docs/arrival.md)
   takes the player through Arrival, Making rent and A roof over your head (the first flat). Next come Safe money
   (the bank), The regulars (a job at each kind of station), Housewarming (a party), The whole building,
-  Landlord (the tenants' dispute), A stolen car and Your own garage. The [chapter rules](src/game/story.ts)
+  Landlord (the tenants' dispute), A stolen car, Your own garage and Your first hire. The [chapter rules](src/game/story.ts)
   track progress and [the Story tab](src/storyUi.ts) shows the next task. When chapter 5 opens, earlier
   station jobs count for contacts who have already written. The player still needs a job for each of the others.
   The opening contacts keep names from the starting region, even after a language change. Later, each
@@ -273,6 +273,12 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   otherwise a street.
 - **Where a part of town has no such station on the map, one is made up**, at a spot worked out from its
   position on the earth: the same on every visit and for every player. Its symbol has a dashed ring.
+- **Taxi and company.** After a run, take a local fare in a car or van. Finish it yourself before
+  handing the route to a tenant in chapter 11. The first employee needs a home, a garage and a spare
+  passenger car or van. Tap a taxi driver's name on foot to request a lift, or in your own vehicle
+  for a passenger relay or wedding convoy. A driver can propose managing the fleet after three paid
+  taxi trips. Approve each assignment or recall a driver in **Company → Fleet**.
+  See [company rules](docs/roadmap.md#company-gameplay--20-december-2026).
 - **A garage is bought, and keeps your cars** (the owner, 29 November). A garage has a car under a roof on
   its sign, on its roof and on both maps. It comes from the map's car dealers and repair garages and carries
   no name; where a part of town has none, one is made up, with a dashed ring.
@@ -290,7 +296,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   - **Keeping cars:** stop beside your garage in any car you got hold of and park it: it is yours from then
     on. Three spots. A kept car can be taken out there: it stands on the street and you sit in it. Nothing
     has to be parked back: left anywhere, or wrecked, it is at the garage again.
-  - **The day's fee:** $100 for each car kept, for each day you are in that city, as rent comes in for each
+  - **The day's fee:** $100 for each parked car, with working cars exempt, for each day you are in that city, as rent comes in for each
     day you come back; nothing for days away, and nothing on the day a car is parked. It is taken as you
     arrive, or when you stop at the garage. **Where the money does not reach, the cars stay yours and stay
     in until that day's fee is paid**; selling one there is still possible.
@@ -399,7 +405,8 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   bring?") the guest fetches that instead; the host makes one link per guest. Neither has any button in the game.
 - **Flats first.** A first home is a flat; houses open with your 3rd home, whole buildings with your 6th.
   A house or whole building you own can be painted, from the panel beside it. A player with no home who
-  has the cash for a flat gets a private mission that shows a part of town nearby where flats are cheap.
+  has the cash for a flat can tap **First flat** to hear about nearby homes. Stop beside a building
+  and tap its price to see the details.
 - **One owner per home** (the owner's decision of 5 December 2026; `src/claims.ts`, server side in
   `docs/supabase/home_claims.sql`, on the server since 5 December 2026, 19:59 UTC). Before a
   purchase the game asks the server; a house or whole building another player owns shows a grey mark and
@@ -494,7 +501,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   or where they are. Whether a browser was here before is a date kept in it (`3da-visit-day`) that is never
   sent. Test browsers and the developer's own machine are not counted (`src/linkCount.ts`,
   `docs/supabase/play_counts.sql`). Saving
-  online is offered on the start screen once the player owns a home (`?try=nosaving` in the address hides it in that browser). Saving is optional: a player who enters a name on the start screen has their name and game kept on
+  online is offered on the first-home card and on the start screen once the player owns a home (`?try=nosaving` in the address hides it in that browser). Saving is optional: a player who enters a name on the start screen has their name and game kept on
   a server, to go on with it on another device, and can delete it there again; without a name nothing
   is sent (`src/cloud.ts`). The card says so under the button. A saved game not played for six months is
   deleted; 20,000 saved games at most for now, 150,000 characters each (`docs/supabase/saves_limits.sql`).

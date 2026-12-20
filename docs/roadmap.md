@@ -1,8 +1,28 @@
 # Roadmap: from a good first drive to a company of your own
 
 Written 19 December 2026 from Codex's "Gameplay and Management Simulation Roadmap" of the same day, reviewed with
-the owner and revised. The original plan follows the trial status below. Estimates remain provisional.
-Read with `README.md`, `HANDOFF.md`, `DEVLOG.md` and `docs/game-brief.md`.
+the owner and revised. The dated update below takes precedence over the original plan.
+
+## Company gameplay · 20 December 2026
+
+The owner lifted the December wait. The first-flat offer opens on tap. In open play, a local
+passenger can call between station jobs. A car or van can take a fare. Retrying an interrupted
+fare keeps the passenger and the destination.
+
+- **First hire.** Drive a taxi route yourself, then hire a tenant with a spare car or van in your
+  home town in chapter 11. The driver takes 40% of the base fare. Earnings accrue during active play.
+  Working cars are exempt from the $100 daily garage fee. Recall the driver to use the vehicle.
+- **Work together.** Call a nearby taxi driver for a free lift on foot. Only trips expected to beat
+  walking appear. In a car or van, take a $120 passenger relay or a $180 wedding convoy. The limit
+  is six minutes. Any police light ends the job. Completed team jobs count separately from the
+  three paid taxi trips that qualify a driver to propose managing the fleet.
+- **Company.** A home can house a tenant and serve as the depot. A van can work proven lines.
+  Depot upgrades take storage from 4 to 8 to 12 units and the daily staff limit from $600 to $900
+  to $1,200. Property services become available at 5, 8 and 12 homes. A second branch uses city
+  travel and a final delivery by the player. These are the initial settings from the trial.
+- **Progress.** Players keep their own game. The sample shift, test balance and external radio are
+  confined to [the separate #122 preview](https://github.com/yourplace3d/3dcity-games/pull/122).
+  The public game uses 3DA Radio. See the [devlog](../DEVLOG.md) for deployment status.
 
 ## Trial status · 19 December
 
@@ -22,7 +42,7 @@ routing have since reached main. [Test the company in #122](https://yourplace3d.
 | Further travel | One second branch, regional cargo and a playable last leg via city travel | Continuous long-distance travel remains a performance question |
 | Presentation | Company menu, map destinations and order overlay, optional local solar light, existing collectible cars | Physical phones and iPads, especially night contrast and crowded intersections |
 
-The trial records milestones locally. Production counts, online saves and the 23 December review stay separate.
+The trial records milestones locally. Production counts and online saves stay separate.
 The owner decisions below remain open for release. The trial changes how players open the first-flat invitation.
 It keeps the existing qualification, prices and chapter order.
 
@@ -63,10 +83,8 @@ in the browser; management gives reasons to drive, it never replaces driving.
 - **The opening's numbers** (17 and 18 December, event counts, not players followed one by one): 29 newcomer
   journeys started, 9 first deliveries, 2 second deliveries. Too few to prove much, but they say where players are
   lost: before the first delivery, and between the first and the second.
-- **The hold:** the changes to the way to the first flat (a green ring, rent before the repair) wait until
-  **23 December** (the owner, 17 December). That day, 16 to 22 December is read beside 8 to 14 December (the
-  reminder is set; see `HANDOFF.md`). Mind the Christmas run, the counters new since 16 December, and that #118
-  went live on the 19th, so those days hold both openings.
+- The owner lifted the hold on 20 December. When comparing 16–22 with 8–14 December, account for
+  the Christmas run and both releases. A green station ring and rent before repairs are separate ideas.
 - **#76, staff and depot (3 to 6 December), open, not merged, two weeks behind `main`** (35 files, +3,447 lines).
   Working drivers, a depot with orders, the big map's tappable places. See section 6.
 

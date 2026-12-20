@@ -364,10 +364,11 @@ export const en = {
   walkTouch: 'Walk to a car and tap Get in',
   walkKeys: 'Walk to a car and press E',
   firstHomeWorn: (what: string, rent: string) =>
-    `It's yours: ${what}. But the colours on its walls are worn down, and it pays no rent until it is repaired: then ${rent} each day you come back to the game. Look out for the fuel, fire and police stations: their rings flash green now, and any of their jobs starts the repairs.`,
+    `You own ${what}. After repairs it pays ${rent} each day you return.`,
   firstHomeRent: (what: string, rent: string) => `It's yours: ${what}. It pays ${rent} rent each day you come back to the game.`,
   firstHomeSaved: (name: string) => `Your game is saved online as ${name}, and your home with it.`,
-  firstHomeCanSave: 'From now on you can save your game online: give it a name and go on with it on another device. Your home stays yours.',
+  firstHomeCanSave: 'Save online to play on another device.',
+  firstHomeNext: 'Start repairs with a job at a flashing green ring. Look for fuel, fire or police stations.',
   goOn: 'Go on',
   later: 'Later',
   linkCityFailed: 'The city in this link didn’t load. Open the link again in a moment.',
@@ -627,6 +628,8 @@ export const en = {
 
   // ---------------------------------------------------------------- radio, saving online, Discord, extras
   yourName: 'Your name',
+  cloudPreview: 'Online saving is off in this preview. You can keep playing here.',
+  cloudSaving: 'Saving online…',
   cloudWhy: 'Optional. With a name, your game is kept online so you can go on with it on another device. No email, no password. Without a name nothing is sent. A game not played for six months is deleted.',
   cloudFailed: 'That didn’t go through. Please try again in a moment.',
   /** `name` comes in as markup */

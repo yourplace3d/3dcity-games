@@ -9,7 +9,7 @@ import { WorkContacts } from './workContacts';
 import { dayOf } from './game/homes';
 import { homeKey } from './game/events';
 import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Hire } from './game/staff';
-import { teamTrial, crewTrial } from './companyTrial';
+import { teamEnabled, crewTrial } from './companyTrial';
 import { TeamUi, face } from './teamUi';
 import { MANAGER_TRIPS, personId } from './game/relationships';
 import {
@@ -76,7 +76,7 @@ export class CompanyUi {
   constructor(private host: Host) {
     const { game } = host;
     this.contacts = new WorkContacts(host, ride => this.drive(ride));
-    if (teamTrial()) this.team = new TeamUi({...host, history: this.contacts.history, places: () => {
+    if (teamEnabled()) this.team = new TeamUi({...host, history: this.contacts.history, places: () => {
       const homes = host.homes;
       const stops = homes.mine().homes.flatMap(home => {
         const spot = homes.spotOf(home);

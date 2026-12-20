@@ -2,6 +2,12 @@ import { dayOf, packHomes, type Home } from './game/homes';
 import { none as emptyStory } from './game/story';
 import type { At } from './game/staff';
 
+/** Production uses actual hires. The crew-only preview still tests the fleet in isolation.
+ * Never use this for sample progress, temporary cash or the welcome cab. */
+export function teamEnabled(): boolean {
+  return !import.meta.env.VITE_PREVIEW || teamTrial();
+}
+
 // The persistent crew trial has a dedicated namespace, separate from ordinary preview progress.
 export function teamTrial(): boolean {
   return !!import.meta.env.VITE_PREVIEW && !!(window.localStorage as Storage & { teamTrial?: boolean }).teamTrial;

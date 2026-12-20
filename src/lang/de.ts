@@ -391,10 +391,11 @@ export const de: Texts = {
   walkTouch: 'Geh zu einem Auto und tipp auf Einsteigen',
   walkKeys: 'Geh zu einem Auto und drück E',
   firstHomeWorn: (what, rent) =>
-    `Es gehört dir: ${what}. Aber die Farbe an den Wänden ist abgenutzt, und bis zur Renovierung bringt es keine Miete: danach ${rent} an jedem Tag, an dem du wieder spielst. Halt Ausschau nach Tankstellen, Feuerwachen und der Polizei: Ihre Ringe blinken jetzt grün, und jeder ihrer Aufträge bringt die Renovierung voran.`,
+    `Dir gehört jetzt ${what}. Nach der Renovierung bekommst du ${rent} Miete an jedem Tag, an dem du spielst.`,
   firstHomeRent: (what, rent) => `Es gehört dir: ${what}. Es bringt ${rent} Miete an jedem Tag, an dem du wieder spielst.`,
   firstHomeSaved: (name) => `Dein Spiel ist online als ${name} gespeichert, und dein Zuhause mit dazu.`,
-  firstHomeCanSave: 'Ab jetzt kannst du dein Spiel online speichern: Gib ihm einen Namen und spiel auf einem anderen Gerät weiter. Dein Zuhause bleibt deins.',
+  firstHomeCanSave: 'Speichere online, um auf einem anderen Gerät weiterzuspielen.',
+  firstHomeNext: 'Starte die Renovierung mit einem Auftrag am grün blinkenden Ring bei Tankstelle, Feuerwehr oder Polizei.',
   goOn: 'Weiter',
   later: 'Später',
   linkCityFailed: 'Die Stadt in diesem Link hat nicht geladen. Öffne den Link gleich noch einmal.',
@@ -633,6 +634,8 @@ export const de: Texts = {
   forRunAndCash: (worth, cash) => `+${worth} für die Runde · ${cash} bar`,
   // ---------------------------------------------------------------- Radio, online speichern, Discord, Extras
   yourName: 'Dein Name',
+  cloudPreview: 'In dieser Vorschau ist das Online-Speichern aus. Du kannst hier weiterspielen.',
+  cloudSaving: 'Spiel wird online gespeichert…',
   cloudWhy: 'Freiwillig. Mit einem Namen wird dein Spiel online gespeichert, damit du auf einem anderen Gerät weiterspielen kannst. Keine E-Mail, kein Passwort. Ohne Namen wird nichts gesendet. Ein Spiel, das sechs Monate nicht gespielt wird, wird gelöscht.',
   cloudFailed: 'Das hat nicht geklappt. Bitte versuch es gleich noch einmal.',
   cloudSavedAs: (name) => `Dein Spiel ist online als ${name} gespeichert.`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAST_STEP, tourMove, type TourFacts } from '../src/tourSteps';
+import { LAST_STEP, deliveryCardTime, tourMove, type TourFacts } from '../src/tourSteps';
 
 const facts = (f: Partial<TourFacts> = {}): TourFacts => ({ inCar: false, job: false, ...f });
 
@@ -18,6 +18,12 @@ function counted(visit: TourFacts[], from = 0): string[] {
 }
 
 describe("the tour's steps, as counted", () => {
+  it('keeps the first delivery confirmation readable through a slow frame or police lights', () => {
+    expect(deliveryCardTime(2, 0, 0, 5)).toBe(0);
+    expect(deliveryCardTime(LAST_STEP, 1, 0, 5)).toBe(1.25);
+    expect(deliveryCardTime(LAST_STEP, 1, 1, 0.1)).toBe(1);
+    expect(deliveryCardTime(LAST_STEP, 1, 0, 0.1)).toBeCloseTo(1.1);
+  });
   it('a plain run: in a car, a package on board, the first delivery, one after the other', () => {
     expect(tourMove(0, facts())).toEqual({ step: 0, reached: [], late: false });
     expect(tourMove(0, facts({ inCar: true }))).toEqual({ step: 1, reached: [1], late: false });

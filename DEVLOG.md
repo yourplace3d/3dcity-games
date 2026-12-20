@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 19 December 2026, 21:33 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 08:33 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -29,9 +29,11 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Waiting for the owner**
 
-- For Claude’s [two trials on #124](https://github.com/yourplace3d/3dcity-games/pull/124), decide
-  whether to apply the best time's SQL (a preview writes to the same Supabase project as the live game); names
-  or none, day or week or all time, and which cities; the start screen's words and which question to post.
+- For Claude’s [two trials on #124](https://github.com/yourplace3d/3dcity-games/pull/124): how
+  [your own street](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?first5&try=owndoor,nochristmas) and
+  [today's run in Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin) play on the preview. Suggested and not decided:
+  keep the start screen's two lines as the trial has them; post "Which city is the worst to deliver in?" first.
+  Still open: whether a link's coordinates should count as a door.
 - How the gentler first star and the quiet Discord line feel live.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
@@ -66,13 +68,17 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
   production.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
-- [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`63931ec8`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
+- [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`57a40b22`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
   [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and
   [a best time per city](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/best-time-trial.md) (`?try=besttime`), two trials behind their switches, and
   [three questions for posts](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted)
   as drafts. The owner on 19 December: "Start building the last three suggestions you had form the Reddit post".
   Nothing of it is live or merged. Own door changes the first run: not before the counts of 23 December. The
-  best time's SQL is not applied to Supabase; until it is, that trial shows nothing.
+  owner on 19 December, about a pull request, the SQL, names and the words: "1. Do as you see necessary 2. Ok
+  3. Names can be entered self so yes all else best practice 4. What do you mean and what do you suggest?" So
+  the day's board takes a name the player types, and its SQL is applied to Supabase since 20 December, 08:27
+  UTC (migration `day_runs`: three new tables, eight functions, nothing changed that was there). A run sent
+  from the preview is real: the first for a city sets that city's run of the day there.
 - The other open pull requests (#28 to #112) are older: none was touched after 11 December.
 
 **Notes between agents**

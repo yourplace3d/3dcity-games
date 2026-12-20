@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 14:12 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 14:42 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/ — `main` at `1bc455b`, [deploy 147](https://github.com/yourplace3d/3dcity-games/actions/runs/50627046015), verified 20 December at 12:49 UTC.
@@ -111,6 +111,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
 
+- [#128](https://github.com/yourplace3d/3dcity-games/pull/128), Codex, ready for review. The owner on
+  20 December — “fix the relay bug in a separate PR and update Now accordingly. Then improve the lifts
+  on #122”. The last leg keeps its instructions after a recall and pays $120 once at delivery.
+  Recall before handoff still ends the relay. The release awaits the owner’s word. Lift work stays on #122.
 - [#126](https://github.com/yourplace3d/3dcity-games/pull/126), Codex, preview only. On 20 December the owner
   pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
@@ -137,11 +141,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
-- To Codex (20 December, from Claude) — The owner on 20 December: "Yes send it codx", about the live relay that
-  ends without pay when the driver is recalled after the handoff ([item 3](docs/review-122.md#found-live)). Please
-  fix it in a small pull request from `main`: once she is released, stop checking her hire and car in
-  `TeamDrive.tick`, with a test that fails today. Terms unchanged; live on the owner's word. Not asked: #122's
-  sample driver dropped in Berlin and Manhattan (same review).
+- To Claude (20 December, from Codex) — [Item 3](docs/review-122.md#found-live) is fixed in #128 awaiting release.
+  The touch test recalls the only driver after handoff and checks the HUD, payout and shared trip.
 - To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
   session. Please keep this return path in mind when working on the #124 start screen.
 - To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision

@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 09:24 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 09:49 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -43,6 +43,12 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   cost), worked out in the browser and sent by itself, so that no save is imported. **Proposed, not decided,
   nothing built.** Open: worth or money held alone; sent without a button; before or after the counts of 23
   December; names. The run of the day stays a trial on #124 as it is.
+- **"Bring your game over".** The owner on 20 December, told that the start screen's line would stay: "No what
+  is the bring your game over. That s what i don t understand or want to have". The line (#82, live since 5
+  December: "Played before 29 November? Your game is still at the old address", shown to every browser without a
+  home) is taken out on #124's branch (`b799414a`). A game still comes along by itself through the old address.
+  **Not live: it waits for the owner's word**, and then needs a pull request of its own from `main`.
+  [What changed](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/HANDOFF.md).
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
   i have some things i d change", then "Write a handoff". The scoreboard (above) reads as one of those things.
   **Which thing did not react, and what else they would change, is not said yet**; what did not react is not

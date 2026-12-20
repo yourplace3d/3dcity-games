@@ -43,8 +43,10 @@
   }
   if (!real) return;
   // The recurring crew playtest starts empty and has its own save across visits.
-  var crew = (new URLSearchParams(location.search).get('try') || '').split(',').includes('crew');
-  var pre = (crew ? '3da-preview-crew/' : '3da-preview/') + name + '/';
+  var flags = (new URLSearchParams(location.search).get('try') || '').split(',');
+  var team = flags.includes('team');
+  var crew = team || flags.includes('crew');
+  var pre = (team ? '3da-preview-team/' : crew ? '3da-preview-crew/' : '3da-preview/') + name + '/';
   var copied = '3da-preview-copied/' + name;
   var ours = function (k) {
     return k.indexOf('3da-preview') !== 0 && (k.indexOf('3da-') === 0 || k === 'drive-it-3d');
@@ -71,6 +73,7 @@
   }
   var store = {
     crewTrial: crew,
+    teamTrial: team,
     getItem: function (k) { return real.getItem(pre + k); },
     setItem: function (k, v) { real.setItem(pre + k, String(v)); },
     removeItem: function (k) { real.removeItem(pre + k); },
@@ -124,18 +127,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-QznuI6gM.js"></script>
+    <script type="module" crossorigin src="./assets/index-DQkWxQ5R.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/i18n-TuukX47w.js">
-    <link rel="modulepreload" crossorigin href="./assets/events-BKGj3usp.js">
-    <link rel="modulepreload" crossorigin href="./assets/world-C1VIfbCI.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-BPSOvmHj.js">
+    <link rel="modulepreload" crossorigin href="./assets/events-D6DTC1Yi.js">
+    <link rel="modulepreload" crossorigin href="./assets/world-BruefVS7.js">
     <link rel="modulepreload" crossorigin href="./assets/names-BtOIIAtg.js">
-    <link rel="modulepreload" crossorigin href="./assets/game-D6VA3uCi.js">
+    <link rel="modulepreload" crossorigin href="./assets/game-BAShNHal.js">
     <link rel="modulepreload" crossorigin href="./assets/places-CVSLdfdX.js">
-    <link rel="modulepreload" crossorigin href="./assets/radio-DzNQCVpn.js">
+    <link rel="modulepreload" crossorigin href="./assets/radio-D0z3TcH0.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-CRzLMJPS.js">
     <link rel="stylesheet" crossorigin href="./assets/radio-C0iyGvfu.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-Dp73hbP1.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-BsGjuCgL.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
@@ -244,6 +247,8 @@
         <div><button id="retry-yes" data-t="retryFare">Retry fare</button><button id="retry-no" data-t="dismissFare">Dismiss</button></div>
       </div>
       <button class="panel" id="btn-guess" hidden></button>
+      <div id="team-tags" hidden aria-hidden="true"></div>
+      <div id="team-hud" class="panel" hidden></div>
       <div id="toasts"></div>
       <div class="panel" id="recovery" role="status" hidden></div>
       <div class="panel" id="coach" hidden><small id="coach-n"></small><p id="coach-text"></p><button id="coach-skip" data-t="skipTour">Skip the tour</button></div>

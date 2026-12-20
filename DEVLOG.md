@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 09:57 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 10:21 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -64,6 +64,12 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   [Berlin roofs and courtyards](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
+- On 20 December the owner asked for recognisable employees and the first joint missions on #122.
+  “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg with original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=23b2d79#49.45379,11.07449).
+  Anna starts on shift in a separate local save. On foot, call her for a lift. In a car or van, tap
+  **Team up**. Check the passenger handoff, the wait for the other wedding guests and recognising
+  your driver on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
+  Free rides, the $120 and $180 rewards and the six-minute limit are trial terms.
 - On 20 December the owner asked for persistent character relationships on #122. “I like the idea of Anna
   eventually managing the taxi fleet.” [Continue your crew in Nuremberg with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=crew,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449)
   in the same browser. This chapter 11 link keeps its own save across visits. Let Anna complete three paid

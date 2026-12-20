@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 12:32 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 12:46 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/ — `main` at `898e610`, [deploy 146](https://github.com/yourplace3d/3dcity-games/actions/runs/50622582634), verified 20 December at 12:05 UTC.
@@ -15,6 +15,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Owner decision, 20 December**
 
+- “Ok let s put #126 live as well”. [#127](https://github.com/yourplace3d/3dcity-games/pull/127) merged at `1bc455b`
+  with the game files from #126. Deployment is in progress. Keep the #126 preview open.
 - “Take the 23 wait completely out now. We don t wait anymore. It holds us back”. The 17 December
   hold is lifted. The 16–22 versus 8–14 December comparison can still inform decisions. Record
   deployments within those weeks when interpreting it. Preview sessions stay out of live counts.
@@ -108,7 +110,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
   starts after three deliveries. Buy the first flat, open the save form and tap **Continue the story**.
-  Online saving stays off in previews. A release decision is still open.
+  Online saving stays off in previews. The approved release uses the same game files.
 - [#123](https://github.com/yourplace3d/3dcity-games/pull/123) isolates the invitation timer test fix from #122. Ready for review.
 - #120, Codex, iPad graphics lab. [Large flat roofs and courtyards](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards) are on preview. Keep open.
 - #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.

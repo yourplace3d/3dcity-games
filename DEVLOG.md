@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 14:42 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 14:56 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/ — `main` at `1bc455b`, [deploy 147](https://github.com/yourplace3d/3dcity-games/actions/runs/50627046015), verified 20 December at 12:49 UTC.
@@ -75,16 +75,16 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   [Berlin roofs and courtyards](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
-- On 20 December the owner asked for recognisable employees and the first joint missions on #122.
-  “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg with original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=27c5d67#49.45379,11.07449).
-  The owner on 20 December said “Stay on #122. It is a trial only” and kept the terms for the iPad test.
-  At `27c5d67` the chip, tags, lifts and team jobs require the team preview. Anna starts nearby
-  in a separate save. Tap **Call Anna** on foot and **Team up** in a car or van. Check the waits,
-  the handoff and HUD on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
-  The release starts with a free lift, $120 relay, $180 wedding and six minutes. Revisit after play.
-  Nuremberg, map pin by the hairdresser, 150 m by road. Pickup 2.5 s plus ride 18.4 s, about
-  20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
-  Touch Chromium on real tiles, walking replay and estimated player travel at 9 m/s.
+- The owner on 20 December — “improve the lifts on #122 and send me the link so I can test it in
+  Nuremberg on my iPad with the real radio”. [Try #122 with Anna and FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=e92da85#49.45379,11.07449)
+  at `e92da85`. On foot, tap **Call Anna** and try **Shop** or **Choose on map**. In the cab tap **FM**.
+  Each offer compares the whole trip including pickup to walking around obstacles to the same curb.
+  The pin and arrow get checked first. In touch Chromium on Nuremberg tiles we saw four lifts, up from
+  one. To the shop pin Anna took 74.0 s against 81.4 s in a walking replay. Check the list, timing
+  and FM on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
+  The owner — “Stay on #122. It is a trial only”. This preview has its own save. The relay fix stays in #128.
+- The owner on 20 December — “I love the idea of calling Anna to pick me up.” Tap **Team up** in a car
+  or van. The current terms are a free lift, $120 relay, $180 wedding and six minutes. Revisit after play.
 - On 20 December the owner asked for persistent character relationships on #122. “I like the idea of Anna
   eventually managing the taxi fleet.” [Continue your crew in Nuremberg with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=crew,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449)
   in the same browser. This chapter 11 link keeps its own save across visits. Let Anna complete three paid
@@ -124,7 +124,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 - #120, Codex, iPad graphics lab. [Large flat roofs and courtyards](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards) are on preview. Keep open.
 - #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
 - #122, Codex, stays open as a separate preview for the sample crew, FM and experiments.
-  #125 brings the gameplay to main with normal player progress.
+  [Lift comparison](https://github.com/yourplace3d/3dcity-games/actions/runs/50640307247) published for iPad testing. #125 brought the earlier gameplay to main with normal player progress.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
 - [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`97018ae4`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
   [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and

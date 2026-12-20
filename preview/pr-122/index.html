@@ -42,7 +42,9 @@
     return;
   }
   if (!real) return;
-  var pre = '3da-preview/' + name + '/';
+  // The recurring crew playtest starts empty and has its own save across visits.
+  var crew = (new URLSearchParams(location.search).get('try') || '').split(',').includes('crew');
+  var pre = (crew ? '3da-preview-crew/' : '3da-preview/') + name + '/';
   var copied = '3da-preview-copied/' + name;
   var ours = function (k) {
     return k.indexOf('3da-preview') !== 0 && (k.indexOf('3da-') === 0 || k === 'drive-it-3d');
@@ -58,7 +60,7 @@
       .map(function (k) { return k.slice(pre.length); });
   };
   try {
-    if (real.getItem(copied) === null) {
+    if (!crew && real.getItem(copied) === null) {
       all().forEach(function (k) {
         if (k && ours(k)) real.setItem(pre + k, real.getItem(k));
       });
@@ -68,6 +70,7 @@
     /* a full store: the preview starts with what it could copy */
   }
   var store = {
+    crewTrial: crew,
     getItem: function (k) { return real.getItem(pre + k); },
     setItem: function (k, v) { real.setItem(pre + k, String(v)); },
     removeItem: function (k) { real.removeItem(pre + k); },
@@ -121,18 +124,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-DR28tBRT.js"></script>
+    <script type="module" crossorigin src="./assets/index-QznuI6gM.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/i18n-mdaCJBN0.js">
-    <link rel="modulepreload" crossorigin href="./assets/events-DpK8PYgu.js">
-    <link rel="modulepreload" crossorigin href="./assets/world-DtdF7eyt.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-TuukX47w.js">
+    <link rel="modulepreload" crossorigin href="./assets/events-BKGj3usp.js">
+    <link rel="modulepreload" crossorigin href="./assets/world-C1VIfbCI.js">
     <link rel="modulepreload" crossorigin href="./assets/names-BtOIIAtg.js">
-    <link rel="modulepreload" crossorigin href="./assets/game-CK8dTcsl.js">
+    <link rel="modulepreload" crossorigin href="./assets/game-D6VA3uCi.js">
     <link rel="modulepreload" crossorigin href="./assets/places-CVSLdfdX.js">
-    <link rel="modulepreload" crossorigin href="./assets/radio-DkURqQQY.js">
+    <link rel="modulepreload" crossorigin href="./assets/radio-DzNQCVpn.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-CRzLMJPS.js">
     <link rel="stylesheet" crossorigin href="./assets/radio-C0iyGvfu.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-DIxiuaAr.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-Dp73hbP1.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>

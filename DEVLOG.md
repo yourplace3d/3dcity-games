@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 09:49 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 09:57 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -55,6 +55,9 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   found (taps worked in Chromium set up as an iPad). Whoever picks it up begins with the
   [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
+- Claude's [review of #122](docs/review-122.md) at `cc61c85` (19 December): safe as a trial, not to be merged as it
+  is. Asked, not answered: whether its iPad fixes come out into a small pull request from `main`, and a yes or no
+  on two of them, the first flat's offer on a tap (inside the hold) and the new brake near standstill.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
   Those runs hit the test ceiling. They predate Compact, Detail and Roofs. Compare the

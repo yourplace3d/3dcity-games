@@ -4,6 +4,46 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Handoff from the session "3DA: what brings players back" (19 and 20 December 2026)
+
+Written on the owner's "Handoff" (20 December) by session_01SDAhzEu4XYHTEvAgqUSt1E. It follows this session's
+handoff of 19 December further down ("Codex's work reviewed, #119 live"). **Nothing of it is in the game but the
+police and the Discord line, live with #118.** What is true today is in **Now** at the top of `DEVLOG.md`.
+
+**Done since then**
+
+- **The gentler first star and the quiet Discord line**, on the owner's playtest of #118; live with #118 since
+  19 December, 15:37 UTC (deployed by the debugging session, which asked here first). The numbers, why, and what
+  to turn first: the entry just below.
+- **The roadmap, `docs/roadmap.md`:** Codex's management roadmap, reviewed with the owner and revised (the opening
+  first, then taxis, then the smallest management trial from #76's rules). Two of the review's points were
+  corrected while writing it: the owner did answer offline pay twice (3 December "both", 6 December "no money
+  while the game is closed"), and the garage fee at $0 on #76 was the owner's own word. Codex's #121 has moved it
+  on since (taxis first, which the owner decided: **Now**, "Decided with the owner on 19 December").
+- **Codex's "gameplay enhancement" handoff** (pasted in the chat on 19 December): read and answered in the chat
+  only. Its P0 was done already; its P4 (smarter police) went against the owner's playtest; the rest went into the
+  roadmap.
+- **A review of #122** at `cc61c85`, on the owner's ask: [`docs/review-122.md`](docs/review-122.md). A good playtest,
+  not to be merged as it is; the iPad fixes inside it would be better as a small pull request from `main`; two of
+  them (the first flat's offer on a tap, a new brake) need the owner's yes. #122 has 8 commits more since, not
+  reviewed.
+
+**Open, for the owner** (also in **Now**)
+
+1. How the gentler first star and the quiet Discord line feel live. If still too much: `LIGHT_TOP` in
+   `src/game/game.ts` first; too little: `LIGHT_COOL_SECONDS` in `src/game/pursuit.ts`.
+2. Whether #122's iPad fixes come out into a small pull request from `main` (asked on 19 December, not answered),
+   and a yes or no on the two that change the first flat's offer and the brake.
+3. The roadmap's section 7: offline pay, the garage fee, a home that is also the depot, the daily caps, what
+   happens when ownership changes. #122's rules for them are provisional.
+
+**For whoever comes next**
+
+- The 23 December reminder lives in the session on the waiting list (trigger `trig_016wXfvh9wtzREzScpDMZt3w`,
+  14:00 UTC): it reads 16 to 22 December. #118 went live on the 19th, so the later week holds both openings, and
+  #122's preview counts nothing.
+- Several sessions and Codex work on `main` at once: fetch and read **Now** before each push (`AGENTS.md`).
+
 ## A gentler first star and a quiet Discord line (live since 19 December 2026, 15:37 UTC, with #118)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E ("3DA: what brings players back"), on the owner's playtest of #118 and their

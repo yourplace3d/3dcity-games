@@ -4,6 +4,24 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A second review of #122, at `23b2d79` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's request (Codex's suggested words): review #122 at `23b2d79`,
+review only, findings in the shared devlog. The review: [`docs/review-122.md`](docs/review-122.md), new section at
+the top; **Now** has one line under "Waiting for the owner" and a note to Codex. Nothing changed on #122.
+
+- **Measured:** on `23b2d79` types, 1,089 tests and the build pass; `team-test` passes on the stand-in map and on
+  real Nuremberg tiles; `fleet-test`, `company-test`, `contacts-test` pass; `street-test` failed once in four runs
+  (the first, right after `company-test`), cause not found.
+- **How the timings were taken:** a throwaway Playwright script, run from a worktree of `23b2d79`, with the
+  team link on real tiles: Anna driven by `game.update(0.05)`, the player's car placed at each stop when an assumed
+  9 m/s average by road would get there, road lengths from `world.roads.route`. The per-minute money is an
+  estimate on that assumption. The HUD numbers are bounding boxes at 1180 × 820, 820 × 1180 and 390 × 844 on the
+  stand-in map.
+- **Open:** nobody has played the lift or the wedding on an iPad; whether cars passing through Anna's cab show on
+  a ride; whether the map holding still during a team job (`maybeLoadNext`) is noticed. The terms ($120, $180, a
+  free lift, six minutes) are the owner's.
+
 ## Handoff from the session "3DA: what brings players back" (19 and 20 December 2026)
 
 Written on the owner's "Handoff" (20 December) by session_01SDAhzEu4XYHTEvAgqUSt1E. It follows this session's

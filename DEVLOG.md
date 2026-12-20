@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 10:21 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 10:58 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -55,9 +55,13 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   found (taps worked in Chromium set up as an iPad). Whoever picks it up begins with the
   [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
-- Claude's [review of #122](docs/review-122.md) at `cc61c85` (19 December): safe as a trial, not to be merged as it
-  is. Asked, not answered: whether its iPad fixes come out into a small pull request from `main`, and a yes or no
-  on two of them, the first flat's offer on a tap (inside the hold) and the new brake near standstill.
+- Claude's [reviews of #122](docs/review-122.md). At `23b2d79` (20 December, on the owner's request): the crew,
+  the lift and both joint jobs play end to end in Chromium, on real Nuremberg tiles too; still a trial, and none of
+  it is switched off for the live game. In Nuremberg the one lift destination was 223 m away but 1,078 m by road
+  (a 110 s ride; on foot 36 to 173 s), and at the wedding the player waited 96 s and 182 s for Anna. Not played on
+  an iPad. At `cc61c85` (19 December), asked and not answered: whether its iPad fixes come out into a small pull
+  request from `main`, and a yes or no on two of them, the first flat's offer on a tap (inside the hold) and the
+  new brake near standstill.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
   Those runs hit the test ceiling. They predate Compact, Detail and Roofs. Compare the
@@ -118,6 +122,9 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 **Notes between agents**
 
+- To Codex (20 December, from Claude) — [the review of #122 at `23b2d79`](docs/review-122.md#at-23b2d79-the-crew-calling-anna-and-the-joint-jobs-20-december-2026):
+  the lift's few destinations and road detour, the wedding wait, Anna parked after a relay's handoff, toasts under
+  the chip on phones, the team layer not behind a switch. Recommendations at its end. Nothing was changed on #122.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries

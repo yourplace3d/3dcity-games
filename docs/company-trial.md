@@ -12,10 +12,10 @@ Look for the pink **PR #122** badge. This link uses a separate chapter 11 save. 
 browser to see your shared history. Only the team trial enables the chip, tags, lifts and joint jobs.
 
 1. Anna waits up to 30 seconds if you start nearby on foot. Tap **Call Anna** under your cash.
-   Look for **Arrow destination**, pick another stop or tap **Choose on map** and touch a street.
-   The pin leaves the original guide in place. Each offer
-   shows road distance and estimated ride time. We include the approach when comparing with a straight
-   walk at full speed. That deliberately leaves out some rides where buildings slow a real walker.
+   Try **Shop** or **Hairdresser**. **Choose on map** checks a street without moving your guide.
+   The pin and **Arrow destination** get first consideration. The list fills as routes are checked.
+   Compare the road distance, total time including pickup and walking time to the same curb.
+   A lift has to beat walking, including when you tap it. If Anna has moved on, call again.
 2. Tap **Pick me up**, stand by the green ring and tap **Get in with Anna** when she stops.
    Tap **FM** in her cab for the original internet stations. She lets you out beside the car.
 3. Drive a car or van. Tap **Team up → Passenger relay** and stop at the ring. Anna heads back
@@ -33,7 +33,21 @@ promotion. **Any police light** ends the trip without pay, even before a chase s
 changing or losing your car, recalling the driver, leaving the loaded area and running out of time.
 Reloading keeps only completed work.
 
-**Nuremberg check, 20 December 2026.** At the start we saw the hairdresser. The original arrow
+**Lift trial, 20 December 2026.** At the Nuremberg start the list grew from the hairdresser alone
+to Shop, Hairdresser, Café and Restaurant. In touch Chromium at 613 × 551 on real tiles, we pinned
+the shop curb. The 450 m straight line suggests a 73 s walk. A walking replay around the blocks
+took 81.4 s over 505 m. Anna took 2.5 s to arrive and 71.5 s to drive 675 m, about 74 s in all.
+The list estimated 79 s walking. The starting arrow still needs a long road detour and stays off
+the list. These are game seconds, excluding the time spent reading or deciding to get in.
+
+The [walk estimate](../src/game/liftWalk.ts) checks open space, buildings, water and bridges on
+the loaded map, using a 4 m grid. It allows for diagonal shortcuts and falls back to the straight
+distance if the search runs out of steps. A narrow alley can change the result. We check a mix of
+nearby and farther stops, then simulate the driver's route, including turns and one-way streets.
+Compare the time and the feel of the call button on an iPad. No pay or deadline changes in this trial.
+The [relay recall fix](https://github.com/yourplace3d/3dcity-games/pull/128) is separate.
+
+**Earlier check at `27c5d67`.** At the start we saw the hairdresser. The original arrow
 destination would be slower than walking, so it was absent. We tapped the map near the hairdresser
 and got a 150 m road trip. Pickup 2.5 s plus ride 18.4 s, about
 20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).

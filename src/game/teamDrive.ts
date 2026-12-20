@@ -51,13 +51,17 @@ export class TeamDrive {
   }
 
   destinations(h: Hire, pin?: Pt) {
+    return Array.from(this.search(h,pin)).filter(s => s !== undefined);
+  }
+
+  *search(h: Hire, pin?: Pt) {
     const { game, garage } = this.host;
     const car = this.host.crew.vehicle(h);
-    if (!car) return [];
+    if (!car) return;
     const fixed = garage.owned().map(spot=>({
       point:game.world.proj.toLocal(spot.lon,spot.lat), name:T.garage
     }));
-    return liftOptions(game,h,car,[...fixed,...(this.host.places?.() ?? [])],pin);
+    yield* liftOptions(game,h,car,[...fixed,...(this.host.places?.() ?? [])],pin);
   }
 
   private target(point: Pt) {
@@ -73,6 +77,12 @@ export class TeamDrive {
     const partner = crew.vehicle(driver);
     const lift = task === 'lift';
     if (!partner || (lift ? !!g.car : !passengerCar(g.car) || !g.car || g.car.hp <= 0)) return false;
+    // The cab stays on shift while the sheet is open. Recheck just this
+    // curb before diverting it, in case the pickup now takes too long.
+    if (lift && destination && !liftOptions(g,driver,partner,[],destination.point).next().value) {
+      this.host.toast(T.teamWalk, 'info');
+      return false;
+    }
     const world = g.world;
     const job = task==='lift' ? null : sharedStops(g,partner,task,
       g.delivered + (task==='wedding' ? 3 : 1));

@@ -135,6 +135,40 @@ export class TeamUi {
     }
   }
 
+  private listLifts(panel: HTMLElement, h: Hire) {
+    const { game } = this.host;
+    const tip = el('small',T.teamChecking);
+    const end = el('small',T.teamNeedCar);
+    panel.append(tip,end);
+    const pin = this.pin, world = game.world, results = this.drive.search(h,pin);
+    let found = false;
+    const more = () => {
+      if (!this.open || !panel.isConnected || this.hud.hidden || world !== game.world) return;
+      const until = performance.now() + 6;
+      do {
+        const next = results.next();
+        if (next.done) {
+          panel.setAttribute('aria-busy','false');
+          if (!found) tip.textContent = pin ? T.teamPinSlow : T.teamWalk;
+          return;
+        }
+        const stop = next.value;
+        if (!stop) continue;
+        if (!found) tip.textContent = pin && stop.name !== T.teamPin ? T.teamPinSlow : T.teamTip;
+        found = true;
+        const b = btn(T.teamLift + ' → ' + stop.name, () => {
+          this.open = false;
+          if (world === game.world) this.drive.start(h,'lift',stop);
+        }, 'team-lift');
+        b.append(el('small',metres(stop.metres)+' · '+T.teamSeconds(Math.ceil(stop.wait + stop.seconds), Math.floor(stop.walk))));
+        panel.insertBefore(b,end);
+      } while (performance.now() < until);
+      requestAnimationFrame(more);
+    };
+    panel.setAttribute('aria-busy','true');
+    requestAnimationFrame(more);
+  }
+
   private panel(h: Hire, staff: Hire[]) {
     const { game, crew, history } = this.host;
     const panel = el('div','','team-sheet');
@@ -160,16 +194,6 @@ export class TeamUi {
     if (!crew.vehicle(h)) panel.append(el('p',T.crewFar));
     else if (!h.route.fare) panel.append(el('p',T.teamNoTaxi));
     else if (!game.car) {
-      const stops = this.drive.destinations(h,this.pin);
-      panel.append(el('small',this.pin && stops[0]?.name!==T.teamPin ? T.teamPinSlow :
-        stops.length ? T.teamTip : T.teamWalk));
-      for (const stop of stops) {
-        const b = btn(T.teamLift + ' → ' + stop.name, () => {
-          if (this.drive.start(h,'lift',stop)) this.open = false;
-        }, 'team-lift');
-        b.append(el('small',metres(stop.metres)+' · '+T.teamSeconds(Math.ceil(stop.seconds))));
-        panel.append(b);
-      }
       panel.append(btn(T.teamMap,()=>{
         this.open=false;
         this.host.pickMap(point=>{
@@ -178,7 +202,7 @@ export class TeamUi {
           this.layout='';
         });
       },'team-map'));
-      panel.append(el('small',T.teamNeedCar));
+      this.listLifts(panel,h);
     } else {
       if (passengerCar(game.car)) {
         for (const task of ['relay','wedding'] as const) {

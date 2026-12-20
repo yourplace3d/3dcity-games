@@ -87,10 +87,15 @@ try {
   assert.ok(first.menu.includes(first.name));
   await page.touchscreen.tap(309,210);
   await page.tap('#team-call');
-  await wait('.team-sheet');
+  await wait('.team-sheet[aria-busy="false"]');
   console.log('offered',await page.locator('#team-hud').innerText());
   await wait('button.team-lift');
-  assert.ok(await page.locator('button.team-lift').evaluateAll(bs=>bs.every(b=>b.querySelector('small')?.textContent)));
+  const offers = await page.locator('button.team-lift small').allTextContents();
+  if (real) assert.ok(offers.length >= 2, 'look beyond the closest shops in Nuremberg');
+  for (const offer of offers) {
+    const times = [...offer.matchAll(/(\d+) s\b/g)].map(m=>Number(m[1]));
+    assert.ok(times.length === 2 && times[0] < times[1], 'pickup and ride beat walking: '+offer);
+  }
   // Quote the same curb from the big map without replacing the existing guide.
   const goal = await page.evaluate(()=>game.guide);
   const [u,v] = await page.evaluate(()=>{
@@ -105,7 +110,7 @@ try {
   assert.ok(await page.evaluate(()=>!!company.team.pin));
   assert.deepEqual(await page.evaluate(()=>game.guide),goal);
   await shot('phone');
-  await page.tap('.team-lift');
+  await page.locator('button.team-lift').first().tap();
   console.log('quote',await page.evaluate(()=>company.team.drive.active?.drop));
   const walking=real && await page.evaluate((await import('./walk-to-stop.mjs')).walkToStop);
   const pickup=await frames('board');

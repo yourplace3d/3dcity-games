@@ -153,6 +153,18 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial #122 · Compare a lift with walking around the block
+
+The owner — “improve the lifts on #122”. [Claude’s review](docs/review-122.md#found-live) found one
+offer in Nuremberg. [Call Anna](docs/company-trial.md#call-anna-and-drive-together) now checks nearby
+and farther stops. Each shows time including pickup alongside a walk to the same curb. The estimate
+accounts for buildings and water. A [stale offer](tests/teamDrive.test.ts) is checked again on tap.
+
+On real Nuremberg tiles the start offered four rides. The shop pin took 74.0 s with Anna against
+81.4 s on foot in [touch Chromium](tools/team-test.mjs). Try the list and original FM on iPad.
+Prices and deadlines stand. [#128](https://github.com/yourplace3d/3dcity-games/pull/128) handles
+relay recall separately. This trial stays off the live game.
+
 ## 20 December 2026 · Release decision · Continue the story after saving a first home
 
 The owner — “Ok let s put #126 live as well”. The release uses the same game files as

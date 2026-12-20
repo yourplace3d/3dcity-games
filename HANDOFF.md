@@ -4,7 +4,7 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## "Bring your game over" taken off the start screen (20 December 2026, on `claude/brave-cori-175uvw`, not live)
+## "Bring your game over" taken off the start screen (20 December 2026; live since 16:01 UTC by #129)
 
 By session_01SDAhzH2XYMS8Lkoi4EZVeC. The owner, 20 December: "The idea of importing the old game saves is an old
 one but impractical it will be an extra step in losing active players", and, told that the line would stay: "No
@@ -53,9 +53,12 @@ what is the bring your game over. That s what i don t understand or want to have
 - **Who sees the line** (checked on the live game, 20 December, after the owner's "But it isn t live is it?"
   with a picture of their own start screen without it): a browser with no game shows it, in German too; a
   browser whose game is saved online does not, and the owner's is. The removal is not live; the line is.
-- **Asked of the owner, not answered:** whether to take it off the live game. Asked at first as "now, or on
-  23 December after the counts"; the owner has since lifted that wait ("Take the 23 wait completely out now.
-  We don t wait anymore. It holds us back", in **Now**), so the day no longer matters: it needs their yes.
+- **Live since 20 December 2026, 16:01 UTC.** The owner, asked whether to take it off the live game: "Yes take
+  it off now". It went as #129 from `main` (squash-merged at `4fc5460`, "Deploy the game" run 148). How it was
+  checked live, and a fault found beside it that is not from this change (the frame loop throws at
+  `radio.update` while start-up waits for a saved game), are in the entry at the top of `HANDOFF.md` on `main`.
+  This branch still holds the same change as `b799414a`. When `main` is merged in: take `main`'s notes, and in
+  `index.html` `main`'s row of buttons without the `#bring` paragraph under it.
 
 ## Two trials behind switches: your own street first and a best time per city (19 December 2026, not live)
 

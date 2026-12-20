@@ -37,7 +37,7 @@ h1{font-size:24px;line-height:1.15;margin:0 0 10px}
 </main>
 <script>
 // The newest version of the corner page (the corner-version meta tag in index.html) when this check was written.
-var NEWEST = 12.2;
+var NEWEST = 12.3;
 var R = Math.random().toString(36).slice(2, 8);
 var TESTS = [
   ['The plain address, as this device opens it', './', 'default'],
@@ -46,8 +46,8 @@ var TESTS = [
   ['The ?v=2 address, asked again from the server', './?v=2', 'reload'],
   ['The ?v=5 address (the codes of 13 December), as this device opens it', './?v=5', 'default'],
   ['The ?v=5 address, asked again from the server', './?v=5', 'reload'],
-  ['The ?v=12.2 address (the newest codes), as this device opens it', './?v=12.2', 'default'],
-  ['The ?v=12.2 address, asked again from the server', './?v=12.2', 'reload'],
+  ['The ?v=12.3 address (the newest codes), as this device opens it', './?v=12.3', 'default'],
+  ['The ?v=12.3 address, asked again from the server', './?v=12.3', 'reload'],
   ['An address never used before', './?t=' + R, 'no-store']
 ];
 function versionOf(html) {

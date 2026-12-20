@@ -13,7 +13,7 @@ if (!process.argv[2] || !/^\d+(?:\.\d+)?$/.test(version || '')) { console.error(
 const pr = process.argv[4] || (version === '11' ? '115' : '');
 if (!/^[1-9]\d*$/.test(pr) || (version.startsWith('12') && pr === '115')) throw Error('Supply the separate preview PR number for V12');
 const SITE = `https://yourplace3d.github.io/3dcity-games/preview/pr-${pr}/corner/?v=${version}`;
-const codes = version === '12.2' ? [
+const codes = version === '12.3' ? [
   ['iPhone 16 · Gamepad', 'Flat · Camera on the left', SITE + '#phone-floor-case-100-30-15-0-4'],
   ['iPhone 18 · Eye tracking', 'Upright · Camera on the left', SITE + '#phone-back-case-100-30-15-0-4']
 ] : [['Flat phone · Gamepad', 'Steering and brakes', SITE + '#phone-floor-tab-100-30-15-0-4'], ['Standing phone · Map', 'Road ahead and menu', SITE + '#phone-back-tab-100-30-15-0-4']];

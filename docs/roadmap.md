@@ -128,6 +128,12 @@ such as Anna can propose managing taxis after three paid fares. She keeps drivin
 free tenant and vehicle for a route the player proved. The player approves each assignment. Try
 the pacing on iPad before deciding the threshold, responsibilities or pay for release.
 
+**Trial #122, 20 December.** [Call Anna and drive together](company-trial.md#call-anna-and-drive-together).
+Recognise a colleague on the street by the same portrait, name and car number as in Fleet.
+Call your taxi driver for a lift, take over a passenger or share a wedding booking. Remember trips
+together separately from solo earnings. Check whether meeting and waiting for the driver feels
+worthwhile before adding more joint jobs.
+
 1. **Choose a route you have driven.** Offer a completed ride inside the home town, for example the station to
    the market. If none qualifies, offer a short local fare to drive now. Free driving stays available.
 2. **Hire a tenant as a taxi driver.** At the garage, choose the tenant, car and route. Show the driver's

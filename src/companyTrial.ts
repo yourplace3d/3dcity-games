@@ -3,6 +3,10 @@ import { none as emptyStory } from './game/story';
 import type { At } from './game/staff';
 
 // The persistent crew trial has a dedicated namespace, separate from ordinary preview progress.
+export function teamTrial(): boolean {
+  return !!import.meta.env.VITE_PREVIEW && !!(window.localStorage as Storage & { teamTrial?: boolean }).teamTrial;
+}
+
 export function crewTrial(): boolean {
   return !!import.meta.env.VITE_PREVIEW && !!(window.localStorage as Storage & { crewTrial?: boolean }).crewTrial;
 }

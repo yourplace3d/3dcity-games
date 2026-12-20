@@ -20,7 +20,7 @@ export const passengerCar = (car?: { kind: string; look?: string; special?: stri
   car.special !== 'truck' && !['scooter', 'pickup', 'truck', 'ambulance', 'fire'].includes(car.look ?? '');
 
 export function fareAt(w: World, pos: [number, number], sequence: number,
-  covered?: (from: At, to: At) => boolean): Fare | null {
+  covered?: (from: At, to: At) => boolean, shared?: 'lift' | 'relay' | 'wedding'): Fare | null {
   const net = w.roads;
   const onMap = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) < w.half - 50;
   // If the player stops beside a foot passage or a blocked kerb, try the next street over.
@@ -71,7 +71,17 @@ export function fareAt(w: World, pos: [number, number], sequence: number,
     }
     if (roads.length >= 50) break;
   }
-  for (const pool of [targets, roads]) {
+  // Tile order can put every local stop outside the first 40. For joint trips
+  // check nearby stops first, especially places that can host a reception.
+  const pools = [targets, roads];
+  if (shared) {
+    const local = candidates.filter(p => Math.hypot(p.x,p.y) < 400)
+      .sort((a,b) => Math.hypot(a.x-x,a.y-y) - Math.hypot(b.x-x,b.y-y)).slice(0,40);
+    pools.unshift(local);
+    if (shared === 'wedding') pools.unshift(local.filter(p => 'kind' in p &&
+      (p.kind === 'restaurant' || p.kind === 'cafe' || p.kind === 'bar')));
+  }
+  for (const pool of pools) {
     for (let i = 0; i < Math.min(12, pool.length); i++) {
       const p = pool[(i + sequence) % pool.length];
       const stop = net.nearest(p.x, p.y, 45, 'drive');

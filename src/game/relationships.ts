@@ -29,6 +29,9 @@ export interface Person {
   receipt: number;
   deferred: boolean;
   referrals: number;
+  lifts: number;
+  relays: number;
+  weddings: number;
 }
 
 export interface Customer {
@@ -56,7 +59,8 @@ export class Relationships {
         if (!id || !name || this.people.some(x => x.id === id)) continue;
         this.people.push({ id, name, lift: text(p.lift, 64), fareAt: count(p.fareAt), hired: count(p.hired),
           taxi: count(p.taxi), deliveries: count(p.deliveries), net: count(p.net), receipt: count(p.receipt),
-          deferred: p.deferred === true, referrals: count(p.referrals) });
+          deferred: p.deferred === true, referrals: count(p.referrals),
+          lifts: count(p.lifts), relays: count(p.relays), weddings: count(p.weddings) });
       }
       if (this.people.some(p => p.id === data.manager && p.taxi >= MANAGER_TRIPS)) this.manager = data.manager;
       if (Array.isArray(data.customers)) for (const c of data.customers.slice(0, MAX_SHOPS)) {
@@ -88,7 +92,7 @@ export class Relationships {
     const old = this.find(who);
     if (old) this.people.splice(this.people.indexOf(old), 1);
     const p = old ?? { id: personId(who), name: who.name, lift: '', fareAt: 0, hired: 0, taxi: 0,
-      deliveries: 0, net: 0, receipt: 0, deferred: false, referrals: 0 };
+      deliveries: 0, net: 0, receipt: 0, deferred: false, referrals: 0, lifts: 0, relays: 0, weddings: 0 };
     this.people.unshift(p);
     if (this.people.length > MAX_PEOPLE) this.people.splice(this.people.at(-1)?.id === this.manager ? -2 : -1, 1);
     return p;
@@ -115,6 +119,15 @@ export class Relationships {
       if (++p.taxi === 1) p.receipt = net;
     } else p.deliveries++;
     p.net += net;
+    this.save();
+  }
+
+  shared(h: Hire, assignment: 'lift' | 'relay' | 'wedding') {
+    const p = this.remember(h);
+    p.hired ||= 1;
+    if (assignment === 'lift') p.lifts++;
+    else if (assignment === 'relay') p.relays++;
+    else p.weddings++;
     this.save();
   }
 

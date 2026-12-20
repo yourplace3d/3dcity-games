@@ -1209,3 +1209,83 @@ body:has(#pause:not([hidden])) #dev-open { display:none; }
 #cash.paid { animation:cash-in .58s ease-out; }
 @keyframes cash-in { 35% { color:#fff9cb; text-shadow:0 0 12px #63fab7; transform:translateX(4px); } }
 @media (prefers-reduced-motion:reduce) { #cash.paid { animation:none; } }
+
+/* Company radio. Keep faces in the same position in the roster, at the curb and on a call. */
+.crew-face {
+  display:inline-block; flex:none; width:38px; height:38px; border-radius:50%;
+  background:#243845 url('./crew.webp') no-repeat; background-size:400% 400%;
+  box-shadow:0 0 0 1px #ffffff42; vertical-align:middle;
+}
+#mission[data-contact] .kicker:has(.crew-face)::before { display:none; }
+#mission-kicker .crew-face { width:58px; height:58px; border-radius:15px; }
+#business .biz-row:has(.crew-face) { display:flex; align-items:center; gap:9px; }
+#business .biz-row .crew-face + span { flex:1; }
+#business .team-locate { min-height:44px; color:#8effdb; }
+#team-tags { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1; }
+.team-tag {
+  position:absolute; top:0; left:0; display:flex; align-items:center; gap:5px;
+  padding:3px 7px 3px 3px; border-radius:18px; background:#0b1c2bef; color:white;
+  box-shadow:0 2px 6px #0006; font-size:12px; border:1px solid #fff9;
+}
+.team-tag strong { max-width:66px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.team-tag small { color:#bcd6e9; }
+.team-tag .crew-face { width:23px; height:23px; }
+.team-tag.marked { border:2px solid #75ffd3; }
+.team-tag:not(.far)::after { content:''; position:absolute; top:100%; left:calc(50% - 5px);
+  border:5px solid transparent; border-top-color:#fff; }
+.team-tag.far { color:#99ffdf; background:#122737de; }
+#hud #team-hud {
+  top:calc(126px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left));
+  display:flex; align-items:center; padding:0; max-width:calc(100vw - 138px);
+  pointer-events:auto; border:1px solid #8cebc35e; border-radius:18px;
+  box-shadow:0 4px 16px #04132745; background:#0d1d2df5; z-index:6;
+}
+#team-hud button {
+  display:flex; gap:9px; align-items:center; margin:0; text-align:left; font:inherit; font-size:14px;
+  min-height:44px; color:white; background:transparent; border:none; padding:6px; cursor:pointer;
+  touch-action:manipulation; border-radius:12px; line-height:1.2;
+}
+#team-hud button:active { background:#ffffff19; }
+#team-hud button:disabled { opacity:1; cursor:default; }
+#team-hud .team-chip { padding-right:11px; min-width:0; }
+#team-hud .team-chip > span:last-child { overflow-wrap:anywhere; max-width:180px; }
+#team-hud .team-chip strong { color:#8ff9d1; font-weight:750; }
+#team-hud .team-line { display:block; font-size:12px; margin-top:3px; color:#eef6ff; }
+#team-hud button.board, #team-hud .team-lift { color:#111d2a; background:#ffd036; font-weight:750; }
+#team-hud button.board :is(strong, .team-line) { color:inherit; }
+#team-hud .team-end, #team-hud header button { font-size:23px; min-width:44px; justify-content:center; }
+#team-hud .team-sheet {
+  display:grid; gap:9px; padding:13px; width:min(298px,calc(100vw - 160px)); min-width:0;
+  max-height:calc(100dvh - 192px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto; touch-action:pan-y; overscroll-behavior:contain;
+}
+.team-sheet header, .team-sheet footer, .team-switch { display:flex; gap:9px; align-items:center; }
+.team-sheet header .crew-face { height:54px; width:54px; border-radius:15px; }
+.team-sheet header > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.team-sheet header strong { font-size:19px; }
+.team-sheet small, .team-sheet p { color:#ccdfed; font-size:13px; line-height:1.35; display:block; }
+.team-sheet p { margin:0; }
+#team-hud .team-sheet > button { padding:10px 12px; display:block; }
+#team-hud .team-sheet > button:not(.team-lift) { background:#20384b; color:#ffe388; }
+#team-hud .team-sheet > button small { margin-top:4px; }
+#team-hud footer { border-top:1px solid #ffffff2a; gap:2px; padding-top:4px; }
+#team-hud footer button { flex:1; justify-content:center; font-size:13px; color:#9cf4db; }
+#team-hud button[aria-pressed=true] { background:#17463e; color:#90fbd6; }
+#team-hud .team-switch { overflow-x:auto; min-width:0; gap:5px; touch-action:pan-x; }
+#team-hud .team-switch .crew-face { width:28px; height:28px; }
+#team-hud .team-switch button { font-size:13px; }
+body:has(.team-sheet) #dev-open { visibility:hidden; }
+body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, #toasts, #hint, #job, #arrow) { visibility:hidden; }
+#hud:has(#team-hud:not([hidden])) #job[data-kind=story] { visibility:hidden; }
+@media (max-width:480px) {
+  #hud #team-hud { max-width:calc(100vw - 128px); top:calc(122px + env(safe-area-inset-top)); }
+  #team-hud .team-chip { font-size:13px; }
+  #team-hud .team-chip .crew-face { height:31px; width:31px; }
+  #team-hud .team-sheet { width:calc(100vw - 139px); padding:9px; }
+  #team-hud .team-sheet header .crew-face { width:38px; height:38px; }
+}
+@media (max-height:460px) {
+  #hud #team-hud { top:calc(102px + env(safe-area-inset-top)); }
+  #hud #team-hud:has(.team-sheet) { top:calc(5px + env(safe-area-inset-top)); }
+  #team-hud .team-sheet { max-height:calc(100dvh - 44px - env(safe-area-inset-top)); }
+}

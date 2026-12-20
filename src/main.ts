@@ -23,9 +23,10 @@ import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { CompanyUi } from './companyUi';
 import type { WorkOffer } from './workContacts';
-import { crewTrial, seedAfterRun, seedCompany } from './companyTrial';
+import { crewFace } from './teamUi';
+import { teamTrial, crewTrial, seedAfterRun, seedCompany } from './companyTrial';
 import { streetUi } from './streetUi';
-import { passengerCar } from './game/taxi';
+import { passengerCar, fareAt } from './game/taxi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
@@ -776,6 +777,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           record: text => story?.record(text),
           travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
           ready:()=>companyDemo || !!story?.reached(11),
+          available:()=>!storyQuiet() && step<0 && !!homes?.atHomeTown() && (companyDemo || !!story?.reached(11)),
           leave:()=>{setPause(false);openJobs(false);},toast});
         if(import.meta.env.VITE_PREVIEW) Object.assign(window,{company});
       }
@@ -787,7 +789,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
         blocked: () => offersBlocked() || step >= 0,
-        introducing: () => !$('street-call').hidden ||
+        introducing: () => teamTrial() || !$('street-call').hidden ||
           (!!company && !company.book.milestones.taxiShift && !!garage?.drivers().hires.some(h => h.route.fare)),
         quiet: storyQuiet,
         goHome,
@@ -949,6 +951,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
+    if (teamTrial() && companyDemo && garage && !garage.drivers().hired) {
+      const world = game.world;
+      const ride = fareAt(world,game.pos(),game.delivered,
+        (_,to) => !!world.needsRecentre(...world.proj.toLocal(to.lon,to.lat)), 'lift') ??
+        fareAt(world,game.pos(),game.delivered);
+      if (ride) garage.sampleShift(ride);
+    }
     const known = name ?? nearCity(at);
     placeName = known ?? `${at.lat.toFixed(2)}, ${at.lon.toFixed(2)}`;
     placeKnown = !!known;
@@ -1014,7 +1023,8 @@ function arrive(): void {
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
-      ? companyDemo ? crewTrial() && garage?.routes().some(r => r.fare) ? T.crewReturn : T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
+      ? teamTrial() && companyDemo && garage?.drivers().hires[0] ? T.teamHello(garage.drivers().hires[0].name)
+      : companyDemo ? crewTrial() && garage?.routes().some(r => r.fare) ? T.crewReturn : T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
       : game?.xmas?.where
         ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
         : T.runArrive(RUN_JOBS);
@@ -1104,7 +1114,7 @@ function screenBusy(): boolean {
   return !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden;
 }
 function offersBlocked(): boolean {
-  return !!game?.offersPaused || screenBusy();
+  return !!game?.offersPaused || screenBusy() || !!$('team-hud').querySelector('.team-sheet');
 }
 
 /** the card with the four names is up and the game waits behind it */
@@ -1822,6 +1832,10 @@ function readWork(offer: WorkOffer) {
     offer.accept();
   }, offer.from);
   $('mission').dataset.contact = offer.kind;
+  if (game && offer.kind !== 'partner') {
+    const {lat,lon} = game.world.centre;
+    $('mission-kicker').prepend(crewFace(offer.sender,lat,lon));
+  }
   const terms = $('work-terms');
   if (offer.terms) {
     const values = offer.terms;
@@ -1999,7 +2013,7 @@ function paint(h: Hud): void {
   // Until 13 December 2026 always a straight line, which across a river or a railway read far too short
   const toGoal = h.target ? h.target.road ?? h.target.metres : 0;
   const toDoor = h.job ? fmtM(h.job.road ?? h.job.metres) : '';
-  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
+  const storyTask = !game?.teamTarget && !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
@@ -2064,7 +2078,8 @@ function paint(h: Hud): void {
   let pointer: Box | undefined;
   const arrow = $('arrow');
   // The yellow ring is the first target. Show the route as soon as the player is in the car.
-  arrow.hidden = !h.target || (h.carHp === null && (step === 0 || !!game?.atArrival));
+  arrow.hidden = !h.target || (!!game?.teamTarget && h.target.metres < 8) ||
+    (!game?.teamTarget && h.carHp === null && (step === 0 || !!game?.atArrival));
   if (h.target && !arrow.hidden) {
     const w = innerWidth;
     const hh = innerHeight;
@@ -2382,7 +2397,7 @@ function frame(now: number): void {
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
   radio.update(secret ? null : game?.world?.centre ?? null,
-    playing && !!game?.car && !game.held && !mapOpen && !paused && !guessing && !welcoming && !party?.songOn());
+    playing && !!(game?.car || game?.passengerIn) && !game.held && !mapOpen && !paused && !guessing && !welcoming && !party?.songOn());
   if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
     sound.hear(null);
     sound.song(false);
@@ -2433,6 +2448,8 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   const localJobs = !BAKED && !!company && !storyQuiet();
+  company?.team.paint(!localJobs || screenBusy() || step >= 0);
+  document.body.classList.toggle('team-lift', company?.team.drive.active?.trip.task === 'lift');
   street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
     localJobs && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said

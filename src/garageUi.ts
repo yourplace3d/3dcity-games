@@ -39,7 +39,8 @@ import { dayOf } from './game/homes';
 import { serviceIcon, type JobKind } from './game/services';
 import { careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, special, type GemId, type SpecialId } from './game/specials';
 import type { PlaceKind } from './game/cargo';
-import { passengerCar } from './game/taxi';
+import { passengerCar, type Fare } from './game/taxi';
+import { teamTrial } from './companyTrial';
 import { canDrive, fits, teamLimit, tripPay, driverOf, hire, loadStaff, noteRoute, release, tripDone, routeKm, routesNear, storeStaff, type At, type Hire, type Route, type Staff } from './game/staff';
 import type { Resident } from './game/relationships';
 import type { World } from './game/world';
@@ -775,6 +776,16 @@ export class GarageUi {
     const near = (a: LngLat) => town && kmBetween(a.lat, a.lon, town.lat, town.lon) <= CITY_KM;
     if (!fare && !stock && (!near(r.from) || !near(r.to))) return;
     this.keepStaff(noteRoute(this.staff, { from: { lat: r.from.lat, lon: r.from.lon }, to: { lat: r.to.lat, lon: r.to.lon }, kind, pay: r.pay, at: Date.now(), ...(line ? { line } : {}), ...(fare ? {fare} : {}), ...(stock ? {stock, depot:this.host.depotId?.()} : {}) }));
+  }
+
+  /** Only the isolated team preview starts with a proven route and a driver already at work. */
+  sampleShift(ride: Fare) {
+    if (!teamTrial() || this.staff.hired || this.staff.routes.length) return;
+    const who = this.free()[0], car = this.kept()[0];
+    if (!who || !car) return;
+    this.noteRoute({ from: ride.pick, to: ride.drop, pay: ride.pay }, 'plain', null, ride.destination);
+    const route = this.routes()[0];
+    if (route) this.hireOn(car, who, route);
   }
 
   /** Whether a garage of the player's is in the home town: drivers work there, for now. */

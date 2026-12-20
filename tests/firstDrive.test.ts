@@ -76,15 +76,19 @@ it('keeps the crew trial across sessions without importing or overwriting ordina
     removeItem: (k: string) => values.delete(k),
     key: (i: number) => [...values.keys()][i] ?? null,
   };
-  const open = () => {
+  const open = (mode = 'crew') => {
     const page = { localStorage: real as Storage };
     new Function('window','location','document', script.replace('__PREVIEW__','"pr-12"'))(
-      page, {search: '?try=crew,radio'}, {createElement: () => ({}), head: {appendChild() {}}},
+      page, {search: '?try=' + mode + ',radio'}, {createElement: () => ({}), head: {appendChild() {}}},
     );
     return page.localStorage;
   };
   expect(open().getItem('3da-story')).toBeNull();
   open().setItem('3da-story', 'fleet');
+  expect(open().getItem('3da-story')).toBe('fleet');
+  expect(open('team').getItem('3da-story')).toBeNull();
+  open('team').setItem('3da-story', 'joint');
+  expect(open('team').getItem('3da-story')).toBe('joint');
   expect(open().getItem('3da-story')).toBe('fleet');
   open().clear();
   expect(values.get('3da-story')).toBe('live');

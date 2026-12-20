@@ -5,6 +5,30 @@
 The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
+## Call Anna and drive together
+
+[Start in Nuremberg with Anna on shift and original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449). This is a separate chapter 11 save.
+Keep using the same browser to see completed trips. Your normal crew save also has the new controls
+once you have hired a local taxi driver. Only the team link supplies a driver.
+
+1. On foot, tap **Call Anna** under your cash. Choose **Pick me up** and a destination. Wait by
+   the green ring. Tap **Get in with Anna** when she stops. She drives and lets you out at the other
+   end. Tap **FM** in the cab for the original stream tuner.
+2. Get behind the wheel of a car or van. Tap **Team up** and choose **Passenger relay**.
+   Stop together at the ring. Once Anna hands over the passenger, drive the final leg yourself.
+3. For **Wedding convoy**, collect your group while Anna collects hers. Stop at the venue.
+   Once your guests get out you can pull clear. The job pays when both groups arrive.
+4. Open **Company → Fleet** to check your shared history or locate someone. Nearby cars show the
+   employee’s portrait, name and vehicle number. Turn off **Name tags** in the crew panel to show
+   only a selected or active driver. The 16 AI-generated [portraits](../src/crew.webp) ship with
+   the game. Several names can share a face.
+
+Trial terms are a free lift, $120 for the relay and $180 for the wedding. The driver's regular
+route earns nothing during the detour or the return to work. A joint job never counts as a paid solo
+fare for promotion. Use **×** to end a trip. Changing vehicles mid-job, recalling the driver, a police
+chase, leaving the loaded area or six minutes of play will also end it without pay. Reloading keeps
+completed work only. Try the handoff and the wait at the venue on iPad before agreeing the terms.
+
 ## From passenger to taxi fleet manager
 
 [Continue your crew in Nuremberg with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=crew,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449). Use the same browser each time.

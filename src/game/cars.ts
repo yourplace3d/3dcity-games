@@ -265,6 +265,8 @@ export class Car {
   sink = 0;
   /** down in a tunnel (`tunnels.ts`): out of sight, and out of reach of anything up on the ground */
   under = false;
+  /** A dispatched employee advances once per frame on the road graph. */
+  guided = false;
 
   constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number; len?: number }, readonly look: CarLook = '') {
     // a car of its own make: the looks of its kind, with its own top speed, pull and length
@@ -299,6 +301,10 @@ export class Car {
   }
 
   step(dt: number, world: World): void {
+    if (this.guided && this.driver === 'staff') {
+      world.tunnels?.step(this);
+      return;
+    }
     const c = this.controls;
     const dead = this.hp <= 0;
     let fx = Math.cos(this.th);

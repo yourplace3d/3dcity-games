@@ -574,6 +574,9 @@ export class Game {
   held = false;
   /** A spot an add-on sends the player to (a mission's): the arrow points there, unless a package is on board. */
   guide: { x: number; y: number } | null = null;
+  /** A shared job has a temporary target separate from story and custom directions. */
+  teamTarget: { x: number; y: number } | null = null;
+  passengerIn: Car | null = null;
   /** a door to walk to, on foot (a home's tenants who want to talk): a small green ring there */
   visit: { x: number; y: number } | null = null;
   private readonly visitMesh = markerMesh(RING.home);
@@ -687,7 +690,7 @@ export class Game {
 
   /** Priority for unsolicited missions. Doorbells can still complete their own visit. */
   get offersPaused(): boolean {
-    return !!(this.recovering || this.heat || this.retryFare || this.order || this.job || this.find || this.party ||
+    return !!(this.teamTarget || this.recovering || this.heat || this.retryFare || this.order || this.job || this.find || this.party ||
       this.clock < this.offersAfter || (this.atRecovery && !this.car));
   }
 
@@ -1099,6 +1102,7 @@ export class Game {
     this.clearSkids();
     this.reveal = null;
     this.firstLeg = null;
+    this.teamTarget = this.passengerIn = null;
     this.world = world;
     this.scene.add(world.model.group);
     // the car where a car fits, and the player beside it (`startSpot.ts`)
@@ -1225,6 +1229,9 @@ export class Game {
   private maybeLoadNext(): void {
     if (this.loading || this.clock < this.retryAt) return;
     const [x, y] = this.pos();
+    // Shared jobs use two cars and stops on this square. Keep it until the trip ends,
+    // unless the player actually leaves the loaded streets.
+    if (this.teamTarget && (this.passengerIn || Math.max(Math.abs(x),Math.abs(y)) < this.world.half - 24)) return;
     const next = this.world.needsRecentre(x, y);
     if (!next) return;
     this.loading = true;
@@ -2063,7 +2070,7 @@ export class Game {
           if (c === this.car) this.offence(1, T.knockedOver);
         }
       }
-      if (!this.car && this.frozen <= 0 && !apart(this.me)) {
+      if (!this.car && !this.passengerIn && this.frozen <= 0 && !apart(this.me)) {
         const n = touch(this.me, 0.4);
         if (n) {
           const closing = c.vx * n[0] + c.vy * n[1];
@@ -2085,11 +2092,13 @@ export class Game {
   }
 
   pos(): [number, number] {
-    return this.car ? [this.car.x, this.car.y] : [this.me.x, this.me.y];
+    const p = this.car ?? this.passengerIn ?? this.me;
+    return [p.x, p.y];
   }
 
   private vel(): [number, number] {
-    return this.car ? [this.car.vx, this.car.vy] : [this.me.vx, this.me.vy];
+    const p = this.car ?? this.passengerIn ?? this.me;
+    return [p.vx, p.vy];
   }
 
   speed(): number {
@@ -2118,6 +2127,7 @@ export class Game {
 
   /** Get into the car beside you, or out of the one you're in. */
   action(): void {
+    if (this.passengerIn) return;
     if (this.insideS > 0) return;
     if (this.frozen > 0) return;
     // an add-on may take the press for something of its own
@@ -2654,6 +2664,7 @@ export class Game {
   }
 
   private jobs(dt: number): void {
+    if (this.teamTarget && !this.job && !this.order) return;
     if (this.retryFare || (!this.order && !this.job && !this.party && !this.find && !this.bell && this.run.over && this.clock < this.offersAfter)) return;
     const w = this.world;
     const [px, py] = this.pos();
@@ -3231,10 +3242,11 @@ export class Game {
     // a way asked for (a home, the bank, a station): the little map shows it too, not the nearest package
     // (the owner, 28 November 2026: at the tenants' home, the arrow to the pump showed instead). Not on a run of
     // three: one mission at a time, and the run is it (a way asked for in the menu puts the run down first)
-    if (this.guide && !this.order && !this.retryFare && !this.party && this.run.over) {
-      if (this.guideMark?.for !== this.guide) {
-        const at = this.world.proj.toLngLat(this.guide.x, this.guide.y);
-        this.guideMark = { for: this.guide, m: { at, mesh: new Group(), colour: RING.home } };
+    const guide = this.teamTarget ?? this.guide;
+    if (guide && !this.order && !this.retryFare && !this.party && this.run.over) {
+      if (this.guideMark?.for !== guide) {
+        const at = this.world.proj.toLngLat(guide.x, guide.y);
+        this.guideMark = { for: guide, m: { at, mesh: new Group(), colour: RING.home } };
       }
       return this.guideMark.m;
     }
@@ -3918,7 +3930,7 @@ export class Game {
     for (const m of [...this.pickups, ...(this.job ? [this.job.to] : []), ...(this.findRing ? [this.findRing] : []), ...(this.findDrop ? [this.findDrop] : [])]) {
       const [x, y] = this.local(m);
       const inside = Math.abs(x) < this.world.half && Math.abs(y) < this.world.half;
-      m.mesh.visible = inside;
+      m.mesh.visible = inside && !this.teamTarget;
       const sel = m === chosen;
       if (this.pickups.includes(m)) {
         const own = this.ringNow(m);
@@ -3991,7 +4003,9 @@ export class Game {
     if (this.frozen > 0) this.frozen -= dt;
     const live = this.frozen <= 0;
 
-    if (this.auto && live) this.autopilot(dt);
+    if (this.passengerIn) {
+      this.me.vx = this.me.vy = 0;
+    } else if (this.auto && live) this.autopilot(dt);
     else if (this.car && !this.sinking) this.steerMine(this.car, input, dt);
     else if (this.car) Object.assign(this.car.controls, { throttle: 0, steer: 0, handbrake: false });
     else if (live && this.insideS > 0) this.insideS = Math.max(0, this.insideS - dt);
@@ -4075,7 +4089,7 @@ export class Game {
     }
     if (this.sinking) this.sink(dt);
     this.sweep();
-    if (!this.car && live && w.inWater(this.me.x, this.me.y)) {
+    if (!this.car && !this.passengerIn && live && w.inWater(this.me.x, this.me.y)) {
       this.onToast(T.splash, 'bad');
       this.onSound('splash');
       this.toRoad(0, 0);
@@ -4144,9 +4158,9 @@ export class Game {
         c.lights.forEach((l, i) => ((l.material as MeshStandardMaterial).emissiveIntensity = on < 0 ? 0.25 : on === i ? 3 : 0.1));
       }
     }
-    this.me.mesh.visible = !this.car && this.insideS <= 0;
+    this.me.mesh.visible = !this.car && !this.passengerIn && this.insideS <= 0;
     const mine = this.mine;
-    this.mineRing.visible = !this.car && !this.atRecovery && !!mine && !mine.gone && mine.hp > 0;
+    this.mineRing.visible = !this.car && !this.passengerIn && !this.atRecovery && !!mine && !mine.gone && mine.hp > 0;
     if (mine && this.mineRing.visible) this.mineRing.position.set(mine.x, w.groundY(mine.x, mine.y) + 0.6, -mine.y);
     this.me.mesh.position.set(this.me.x, w.groundY(this.me.x, this.me.y), -this.me.y);
     this.me.mesh.rotation.y = this.me.th;
@@ -4321,7 +4335,7 @@ export class Game {
     this.cam.x += (px + vx * lead - this.cam.x) * k;
     this.cam.y += (py + vy * lead - this.cam.y) * k;
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
-    let h = (this.car ? 60 + speed * 2.7 : 40) * portrait;
+    let h = (this.car || this.passengerIn ? 60 + speed * 2.7 : 40) * portrait;
     h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
     if (this.atRecovery && this.frozen > 0) this.cam.h = Math.max(this.cam.h, h);
     if (this.rising) {
@@ -4597,8 +4611,9 @@ export class Game {
     } else if (this.find) {
       const t = this.findTarget();
       if (t) best = { x: t.x, y: t.y, d: Math.hypot(t.x - px, t.y - py), kind: t.drop ? 'drop' : 'guide', colour: t.drop ? DROP : RING.supply };
-    } else if (this.guide && !this.order && !this.retryFare && !this.party && this.run.over) {
-      best = { ...this.guide, d: Math.hypot(this.guide.x - px, this.guide.y - py), kind: 'guide', colour: RING.home };
+    } else if ((this.teamTarget || this.guide) && !this.order && !this.retryFare && !this.party && this.run.over) {
+      const guide = this.teamTarget ?? this.guide!;
+      best = { ...guide, d: Math.hypot(guide.x - px, guide.y - py), kind: 'guide', colour: RING.home };
     } else {
       // the same package the way on the road leads to: the nearest by road
       const m = this.nearestPickup();
@@ -4638,7 +4653,7 @@ export class Game {
         break;
       }
     }
-    if (this.atRecovery && this.frozen > 0) hint = '';
+    if (this.passengerIn || (this.atRecovery && this.frozen > 0)) hint = '';
     return {
       cash: this.cash,
       heat: Math.ceil(this.heat),
@@ -4688,7 +4703,7 @@ export class Game {
   }
 
   /** Where a place on the map is on the screen (-1 … 1 each way). */
-  private onScreen(x: number, y: number, up = 0): [number, number] {
+  onScreen(x: number, y: number, up = 0): [number, number] {
     const v = new Vector3(x, this.world.groundY(clamp(x, -this.world.half, this.world.half), clamp(y, -this.world.half, this.world.half)) + up, -y).project(this.camera);
     return [v.x, v.y];
   }

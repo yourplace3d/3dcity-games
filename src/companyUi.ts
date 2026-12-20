@@ -10,6 +10,7 @@ import { dayOf } from './game/homes';
 import { homeKey } from './game/events';
 import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Hire } from './game/staff';
 import { crewTrial } from './companyTrial';
+import { TeamUi, face } from './teamUi';
 import { MANAGER_TRIPS, personId } from './game/relationships';
 import {
   markStage,
@@ -37,6 +38,7 @@ interface Host {
   city: () => string;
   travel: (at: { lat: number; lon: number }, name?: string) => void;
   ready: () => boolean;
+  available: () => boolean;
   leave: () => void;
   changed: () => void;
   record: (text: string) => void;
@@ -65,6 +67,7 @@ const today = () => dayOf(Date.now());
 export class CompanyUi {
   book = loadBook();
   readonly contacts: WorkContacts;
+  readonly team: TeamUi;
   private view: 'home' | 'depot' | 'staff' = 'home';
   private active = 0;
   private refresh = 0;
@@ -72,6 +75,7 @@ export class CompanyUi {
   constructor(private host: Host) {
     const { game } = host;
     this.contacts = new WorkContacts(host, ride => this.drive(ride));
+    this.team = new TeamUi({...host, history: this.contacts.history});
     game.events.push((e) => {
       if (e.kind !== 'delivered') return;
       if (e.tenant && e.fare) this.contacts.lifted(e.tenant, e.fare);
@@ -162,7 +166,7 @@ export class CompanyUi {
 
   private busy() {
     const { game: g } = this.host;
-    return !!(g.find || g.bell || g.party || g.job || g.order || g.retryFare || g.recovering || g.heat || g.held);
+    return !!(g.teamTarget || g.find || g.bell || g.party || g.job || g.order || g.retryFare || g.recovering || g.heat || g.held);
   }
 
   drive(quoted?: Fare) {
@@ -186,7 +190,9 @@ export class CompanyUi {
     const { game, ready, garage } = this.host;
     root.replaceChildren();
     if (demo) root.append(el('small', crewTrial() ? T.crewSave : T.trialHint));
-    if (game.retryFare?.fare && game.canAnswerFare) {
+    if (this.team.drive.active) {
+      root.append(button(T.teamStop, () => { this.team.drive.cancel(); this.host.leave(); },'cancel-shift'));
+    } else if (game.retryFare?.fare && game.canAnswerFare) {
       const ride = game.retryFare;
       const answer = (retry: boolean) => {
         game.answerFare(retry);
@@ -373,7 +379,12 @@ export class CompanyUi {
       title.style.paddingLeft = '9px';
       card.append(title);
       if (h) {
+        title.prepend(face(h));
         const near = crew.onRoad().some((s) => s.car === car.id);
+        if (near && this.team.drive.free()) card.append(button(T.teamLocate + ' · ' + h.name, () => {
+          this.team.locate(h);
+          this.host.leave();
+        }, 'team-locate'));
         const p = this.contacts.history.find(h);
         if (p) {
           const lead = this.contacts.manager();
@@ -382,6 +393,8 @@ export class CompanyUi {
             profile.classList.add('is-lead');
             profile.append(el('strong', T.managerTitle), row(T.assignments, String(p.referrals)));
           }
+          if (p.lifts || p.relays || p.weddings)
+            profile.append(row(T.teamStats,p.lifts + ' · ' + (p.relays + p.weddings)));
           if (p.lift) profile.append(el('small', T.firstRideWith(p.lift)));
           if (h.route.fare || p.taxi) profile.append(row(T.crewFares, String(p.taxi)));
           if (!h.route.fare || p.deliveries) profile.append(row(T.crewDeliveries, String(p.deliveries)));

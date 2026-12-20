@@ -27,6 +27,14 @@ describe('career history', () => {
     expect(readStaff(JSON.stringify({hires: [anna]})).hires[0]).toEqual(anna);
   });
 
+  it('remembers joint jobs separately from taxi salary and promotion progress', () => {
+    const history = new Relationships(null);
+    history.shared(anna,'lift');
+    history.shared(anna,'relay');
+    history.shared(anna,'wedding');
+    expect(restore(history).find(anna)).toMatchObject({lifts:1,relays:1,weddings:1,taxi:0,net:0});
+  });
+
   it('keeps a regional customer for that shop only, counting completed deliveries', () => {
     const history = new Relationships(null);
     const shop = { kind: 'bakery' as const, lat: 49.45, lon: 11.07 };

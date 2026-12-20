@@ -76,6 +76,14 @@ describe('the first employee', () => {
     expect(route?.passenger).toBeTruthy();
     expect(fareAt(town(2), [0, 0], 0)).toBeNull();
     expect(fareAt(town(0), [0, 0], 0)).toBeNull();
+
+    // A dense map can have a whole tile of faraway businesses before the first local one.
+    const dense = town(6);
+    dense.places.push(...Array.from({length:42}, () => ({kind:'school' as const,x:540,y:0})),
+      {kind:'bakery',x:200,y:0}, {kind:'restaurant',x:260,y:0});
+    const far = (_: typeof home, p: typeof home) => dense.proj.toLocal(p.lon,p.lat)[0] > 420;
+    const shared = fareAt(dense, [0,0], 0, far, 'wedding');
+    expect(shared?.metres).toBeCloseTo(228);
   });
   it('expands the fleet limit without erasing today’s earnings or doubling a truck payment', () => {
     expect([1, 2, 3].map(teamLimit)).toEqual([600, 900, 1200]);

@@ -62,6 +62,20 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial #122 · Call Anna and drive together
+
+The owner wrote “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg](docs/company-trial.md#call-anna-and-drive-together)
+with Anna on shift in a separate save. Find staff by face, name and car number. Ride in their actual
+taxi, hand off a passenger or share a wedding booking. Remember completed work in Fleet. The free lift,
+$120 and $180 rewards and six-minute limit are trial terms. No pay for a diverted shift.
+
+On Nuremberg streets the first driver circled a narrow turn. Crew detours now follow the road path
+to a stop. A dense tile could also hide all the nearby stops. Check local destinations before the
+usual list. A wedding drop-off now counts even if traffic pushes the waiting car away. TypeScript, 1,089 tests and both builds passed. [Touch Chromium](tools/team-test.mjs)
+at 613 × 551 drove Anna with accelerated simulation, moved the player’s car to stops, checked both
+rewards, cancellation, reload, locate and the FM controls. Still to check on iPad are the wait,
+driving both legs by hand, station playback and how clearly you see your colleague.
+
 ## 20 December 2026 · Trial #122 · From passenger to taxi fleet manager
 
 The owner: “I like the idea of Anna eventually managing the taxi fleet.”

@@ -18,6 +18,7 @@ import type { Hire, Staff } from './game/staff';
 import type { World } from './game/world';
 import type { Pt } from './geo/polygon';
 import { carMixAt, taxiOf } from './game/carRegions';
+import { CrewPath } from './game/crewPath';
 import { routeKm } from './game/staff';
 
 /** how fast a driver goes at most (m/s): steady, not racing */
@@ -55,6 +56,7 @@ interface OnRoad {
   i: number;
   stuck: number;
   dwell: number;
+  diversion?: { path: CrewPath; arrived: boolean; returning?: boolean };
 }
 
 export class CrewUi {
@@ -77,6 +79,44 @@ export class CrewUi {
   /** The drivers' cars on the road now, for tests and add-ons. */
   onRoad(): Array<{ car: number; name: string; leg: 'out' | 'back'; x: number; y: number }> {
     return [...this.road.values()].map((r) => ({ car: r.hire.car, name: r.hire.name, leg: r.leg, x: r.car.x, y: r.car.y }));
+  }
+
+  vehicle(h: Hire) {
+    const r = this.road.get(h.car);
+    return r?.hire === h && !r.car.gone && r.car.hp > 0 ? r.car : null;
+  }
+
+  /** Keep the actual car on the road. No shift income until it rejoins at its pickup. */
+  divert(h: Hire, target: Pt, mode: 'stop' | 'shared' | 'return' = 'stop') {
+    const r = this.road.get(h.car);
+    if (!r || r.hire !== h || !this.world || r.car.gone) return false;
+    const field = this.world.roads.field(...target);
+    const route = field && this.world.roads.route(field, r.car.x, r.car.y, Infinity, r.car.under);
+    const near = Math.hypot(target[0] - r.car.x, target[1] - r.car.y) < 5;
+    if (!near && (!route || route.pts.length < 2)) return false;
+    const path = near ? [target] : route!.pts;
+    const end = path.at(-1)!;
+    if (Math.hypot(end[0]-target[0],end[1]-target[1]) > 6) return false;
+    r.diversion = { path: new CrewPath(r.car,path,mode === 'shared'), arrived: false, returning: mode === 'return' };
+    r.car.guided = true;
+    r.stuck = r.dwell = 0;
+    r.i = 1;
+    return true;
+  }
+
+  waiting(h: Hire) {
+    const r = this.road.get(h.car);
+    return r?.hire === h && !!r.diversion?.arrived;
+  }
+
+  resume(h: Hire) {
+    const r = this.road.get(h.car);
+    if (!r || r.hire !== h || !r.diversion) return;
+    r.leg = 'back';
+    if (!this.divert(h, r.out[0], 'return')) {
+      this.takeOff(h.car);
+      this.refresh();
+    }
   }
 
   private tick(dt: number): void {
@@ -194,6 +234,17 @@ export class CrewUi {
     if (r.dwell > 0) {
       r.dwell -= dt;
       c.vx = c.vy = c.controls.throttle = 0;
+      return;
+    }
+    if (r.diversion) {
+      if (!r.diversion.arrived && r.diversion.path.step(c,dt)) {
+        r.diversion.arrived = true;
+        if (r.diversion.returning) {
+          c.guided = false;
+          delete r.diversion;
+          this.arrived(r);
+        }
+      }
       return;
     }
     const pts = r.leg === 'out' ? r.out : r.back;

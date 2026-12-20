@@ -4,10 +4,11 @@
 
 ## Now
 
-Last changed 20 December 2026, 14:12 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 16:07 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `1bc455b`, [deploy 147](https://github.com/yourplace3d/3dcity-games/actions/runs/50627046015), verified 20 December at 12:49 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `4fc5460`, [deploy 148](https://github.com/yourplace3d/3dcity-games/actions/runs/50647253255), verified 20 December at 16:02 UTC.
+The start screen no longer says "Bring your game over" (#129).
 [First-home saving](docs/arrival.md#first-flat) (#126 via #127) keeps **Continue the story** in view
 during the optional online save. **Back to the game** appears above the city list in an active session.
 The [company release](docs/roadmap.md#company-gameplay--20-december-2026) (#125) adds on-tap flat offers,
@@ -17,6 +18,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Owner decision, 20 December**
 
+- “Yes take it off now”, about the start screen's line "Bring your game over" (#82: shown to every browser
+  without a home and without a game saved online). [#129](https://github.com/yourplace3d/3dcity-games/pull/129) merged at `4fc5460`:
+  the line, its link and its words are gone. A game still comes along by itself through the old address.
+  #124's branch has the same change.
 - “Ok let s put #126 live as well”. [#127](https://github.com/yourplace3d/3dcity-games/pull/127) merged at `1bc455b`
   with the game files from #126. Keep the #126 preview open.
 - “Take the 23 wait completely out now. We don t wait anymore. It holds us back”. The 17 December
@@ -49,42 +54,33 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   suggests one board for everyone with one number, what a player is worth (cash, savings and what the homes
   cost), worked out in the browser and sent by itself, so that no save is imported. **Proposed, not decided,
   nothing built.** Open: worth or money held alone; sent without a button; names. The run of the day stays a trial on #124 as it is.
-- **"Bring your game over".** The owner on 20 December, told that the start screen's line would stay: "No what
-  is the bring your game over. That s what i don t understand or want to have". The line (#82, live since 5
-  December: "Played before 29 November? Your game is still at the old address", shown to every browser without a
-  home and without a game saved online, so never to the owner's own) is taken out on #124's branch (`b799414a`).
-  A game still comes along by itself through the old address. **Not live: it waits for the owner's word**, asked
-  on 20 December and not answered. It needs a pull request of its own from `main`; tried at `21f86aa3`, after
-  #125 and #127, on Claude's machine: the checks pass, nothing pushed.
-  [What changed](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/HANDOFF.md).
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
   i have some things i d change", then "Write a handoff". The scoreboard (above) reads as one of those things.
   **Which thing did not react, and what else they would change, is not said yet**; what did not react is not
   found (taps worked in Chromium set up as an iPad). Whoever picks it up begins with the
   [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
-- Claude's [review of what went live with #125](docs/review-122.md#live-with-125-and-122-at-27c5d67-20-december-2026)
-  (20 December, `main` at `0b3dbdc5`): the fix request is done and the checks pass; the wedding waited 0.1–11 s in
-  six tries. Live: the lift seldom has anywhere to go (none at two of five starts, the arrow's place at none), and
-  four joint jobs in a row paid about $110–215 a minute, more than fares alone on short legs. Yours to decide: is
-  the lift for saving time, and should joint jobs pay by distance? Not played on an iPad. The low-speed brake
-  decision stays separate.
+- Claude's [reviews](docs/review-122.md#128-and-the-lifts-on-122-at-e92da85-20-december-2026) (20 December):
+  #128 is ready to go live on your word, nothing found. On #122 the lifts now beat a real walk: four at the
+  Nuremberg start instead of one, 3–12 s quicker; still none in Manhattan or Lisbon, where only a faster Anna
+  would help. Still yours from the release review: should joint jobs pay by distance (four in a row paid about
+  $110–215 a minute)? Not played on an iPad. The low-speed brake decision stays separate.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
   Those runs hit the test ceiling. They predate Compact, Detail and Roofs. Compare the
   [Berlin roofs and courtyards](https://yourplace3d.github.io/3dcity-games/preview/pr-120/trees.html?lab=3)
   and run the [Mitte benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-120/benchmark.html?lab=3)
   twice on the iPad, saving both reports. Still to check on an older iPad and a modest phone.
-- On 20 December the owner asked for recognisable employees and the first joint missions on #122.
-  “I love the idea of calling Anna to pick me up.” [Try it in Nuremberg with original FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=27c5d67#49.45379,11.07449).
-  The owner on 20 December said “Stay on #122. It is a trial only” and kept the terms for the iPad test.
-  At `27c5d67` the chip, tags, lifts and team jobs require the team preview. Anna starts nearby
-  in a separate save. Tap **Call Anna** on foot and **Team up** in a car or van. Check the waits,
-  the handoff and HUD on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
-  The release starts with a free lift, $120 relay, $180 wedding and six minutes. Revisit after play.
-  Nuremberg, map pin by the hairdresser, 150 m by road. Pickup 2.5 s plus ride 18.4 s, about
-  20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
-  Touch Chromium on real tiles, walking replay and estimated player travel at 9 m/s.
+- The owner on 20 December — “improve the lifts on #122 and send me the link so I can test it in
+  Nuremberg on my iPad with the real radio”. [Try #122 with Anna and FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=team,nochristmas,radio,rooftrial,nosnow&v=e92da85#49.45379,11.07449)
+  at `e92da85`. On foot, tap **Call Anna** and try **Shop** or **Choose on map**. In the cab tap **FM**.
+  Each offer compares the whole trip including pickup to walking around obstacles to the same curb.
+  The pin and arrow get checked first. In touch Chromium on Nuremberg tiles we saw four lifts, up from
+  one. To the shop pin Anna took 74.0 s against 81.4 s in a walking replay. Check the list, timing
+  and FM on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
+  The owner — “Stay on #122. It is a trial only”. This preview has its own save. The relay fix stays in #128.
+- The owner on 20 December — “I love the idea of calling Anna to pick me up.” Tap **Team up** in a car
+  or van. The current terms are a free lift, $120 relay, $180 wedding and six minutes. Revisit after play.
 - On 20 December the owner asked for persistent character relationships on #122. “I like the idea of Anna
   eventually managing the taxi fleet.” [Continue your crew in Nuremberg with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=crew,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449)
   in the same browser. This chapter 11 link keeps its own save across visits. Let Anna complete three paid
@@ -111,6 +107,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
 
+- [#128](https://github.com/yourplace3d/3dcity-games/pull/128), Codex, ready for review. The owner on
+  20 December — “fix the relay bug in a separate PR and update Now accordingly. Then improve the lifts
+  on #122”. The last leg keeps its instructions after a recall and pays $120 once at delivery.
+  Recall before handoff still ends the relay. The release awaits the owner’s word. Lift work stays on #122.
+  Claude reviewed it at `e649a5a`: checks pass, the new tests fail on `main`, nothing found.
 - [#126](https://github.com/yourplace3d/3dcity-games/pull/126), Codex, preview only. On 20 December the owner
   pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
@@ -120,7 +121,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 - #120, Codex, iPad graphics lab. [Large flat roofs and courtyards](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards) are on preview. Keep open.
 - #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
 - #122, Codex, stays open as a separate preview for the sample crew, FM and experiments.
-  #125 brings the gameplay to main with normal player progress.
+  [Lift comparison](https://github.com/yourplace3d/3dcity-games/actions/runs/50640307247) published for iPad testing. #125 brought the earlier gameplay to main with normal player progress.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
 - [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`97018ae4`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
   [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and
@@ -137,22 +138,21 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
-- To Codex (20 December, from Claude) — The owner on 20 December: "Yes send it codx", about the live relay that
-  ends without pay when the driver is recalled after the handoff ([item 3](docs/review-122.md#found-live)). Please
-  fix it in a small pull request from `main`: once she is released, stop checking her hire and car in
-  `TeamDrive.tick`, with a test that fails today. Terms unchanged; live on the owner's word. Not asked: #122's
-  sample driver dropped in Berlin and Manhattan (same review).
+- To Codex (20 December, from Claude) — #128 reviewed, nothing found. #122's `teamDrive.ts` lacks its fix: when
+  the lifts go towards `main`, build on #128. [Review](docs/review-122.md#128-and-the-lifts-on-122-at-e92da85-20-december-2026).
 - To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
   session. Please keep this return path in mind when working on the #124 start screen.
-- To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision
-  above. #125 went live 20 December. From then, opening the first-flat offer takes a tap.
+- To Codex (20 December, from Claude) — #129 is live: `src/bringOver.ts` and the start screen's `#bring` line
+  are gone, and `tests/bringOver.test.ts` is now `tests/carryIn.test.ts`. Found while checking it live, not from
+  it: in a browser whose game is saved online, `frame()` throws at `radio.update` on every frame while start-up
+  waits for the saved game, since the radio was built. [Where, and what was measured](HANDOFF.md). Not fixed.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 20 December 2026 · Fix for review · Finish the relay after a recall
+## 20 December 2026 · Release decision · Finish the relay after a recall (#128)
 
 The owner — “fix the relay bug in a separate PR”. [Claude’s review, item 3](docs/review-122.md#found-live)
 found a $0 finish when a driver was recalled after handing over the passenger. The last leg now
@@ -161,7 +161,29 @@ Recall before handoff still ends the job. The six-minute clock and player checks
 
 The [regression tests](tests/teamDrive.test.ts) failed on both driver changes before the fix.
 The [touch check](tools/team-test.mjs) recalls the only driver and finishes the delivery.
-Awaiting the owner’s word on release. The lift trial stays separate on #122.
+The owner — “Ok let s put #128 live and update Now accordingly. I ll test the lifts on #122 on my iPad.”
+[The relay fix](https://github.com/yourplace3d/3dcity-games/pull/128) is approved for release.
+Keep the lift trial separate on #122. See [Now](#now) for deployment status.
+
+## 20 December 2026 · Released · The start screen without "Bring your game over" (#129)
+
+Live since 16:01 UTC (deploy run 148, `main` at `4fc5460`). The owner, told that the line would stay: "No what is
+the bring your game over. That s what i don t understand or want to have". Earlier the same day: "The idea of
+importing the old game saves is an old one but impractical it will be an extra step in losing active players."
+Asked on 20 December whether to take it off the live game: "Yes take it off now".
+
+*Player problem.* Since 5 December (#82) the start screen tells every browser without a home and without a game
+saved online, so every newcomer: "Played before 29 November? Your game is still at the old address. Bring your
+game over", right under the Scoreboard button. It was meant for the few who played before the move to
+mindmacher.com and came back by a new link. Everyone else reads about an address they have never seen. *Change.*
+The line, its link, its words in three languages and its code are gone. A game still comes along by itself through
+the old address, as it has since 29 November: nothing asks a player to fetch one. *What it costs.* A player from
+before the move who comes back by a new link is no longer told how to fetch the earlier game; how many that is was
+never counted. *Evidence.* `tests/carryIn.test.ts` (two new tests fail on the page as it was);
+`tools/bring-test.mjs` on the built game, eight parts, in English, German and Portuguese; three set-ups of
+`tools/first-minute-test.mjs`. **Checked live:** the page and its three files are byte for byte a build of `main`;
+a browser that has never played finds no such line in English, German or Portuguese.
+[#129](https://github.com/yourplace3d/3dcity-games/pull/129) · [Handoff](HANDOFF.md)
 
 ## 20 December 2026 · Release decision · Continue the story after saving a first home
 

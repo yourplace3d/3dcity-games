@@ -1,6 +1,55 @@
 # Reviews of #122, the roadmap trial, and of its release
 
-Three reviews by Claude, newest first. Findings only: none of them changed #122 or the live game.
+Reviews by Claude, newest first. Findings only: none of them changed a branch or the live game.
+
+## #128, and the lifts on #122 at `e92da85` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what Codex did and review it". Findings only:
+nothing was changed on either branch.
+
+### #128: the relay after a recall
+
+`e649a5a`, one commit from `main`, 5 files, +50 −6. Once Anna has handed over the passenger, `TeamDrive.tick`
+stops checking her hire and her car (`c.released`), and the chip stays up even when she was the only driver. A
+recall before the handoff still ends the job; the six-minute limit and the player's own checks stand.
+
+- **Checked:** types, 1,095 tests and the build pass; it merges into today's `main` without a conflict. The two new
+  driver cases fail on `main`'s `teamDrive.ts` and pass with the fix. `team-test` (stand-in map, with its new
+  recall after the handoff) and `crew-release-test` pass. My recall probe from the review below, run again on
+  #128: the relay goes on after the recall, pays $120 once ("Passenger relay completed with Anna · +$120"), the
+  arrow clears, and no second job can start without a driver.
+- **Verdict:** ready, nothing found. Going live is the owner's word.
+
+### #122 at `e92da85`: the lifts
+
+On the owner's "improve the lifts on #122". A lift is now measured against a walk round buildings and water to the
+same curb (a search on a 4 m grid, `src/game/liftWalk.ts`), pickup included, and the list fills a few entries
+per frame instead of all at once. Types, 1,111 tests and the build pass. The same five starts as below, on real
+tiles:
+
+| Start | Lifts at `27c5d67` | Lifts now | Quicker than the walk by |
+| --- | --- | --- | --- |
+| Nuremberg, the trial's start | 1 | 4 | 3–12 s |
+| Nuremberg, Lorenz | 2 | 3 | 9–12 s |
+| Berlin Mitte | 4 | 4 | 2 s, 2 s, 30 s, 31 s |
+| Midtown Manhattan | 0 | 0 | |
+| Lisbon, Baixa | 0 | 0 | |
+
+- **Better where it counts:** in Nuremberg the lifts now save seconds that matter, and the list says so
+  ("~69 s total · ~81 s walk").
+- **The arrow's place** was offered at none of the five starts.
+- **Filling the list** took 112–204 ms in all at the two Nuremberg starts, in 15–52 steps of at most 20–22 ms,
+  with nothing else running; before, one block of 154–165 ms. At most about one dropped frame. Not measured on
+  an iPad.
+- **Where there are none:** Anna drives at most 11 m/s and the player walks at 6.2 m/s, so a lift must be nearly
+  as direct as the walk. One-way grids (Manhattan) and hills (Lisbon) leave nothing. If lifts should work there
+  too, the lever is Anna's speed; that is the owner's call.
+- **For later:** #122's `teamDrive.ts` does not have #128's fix. Whichever reaches `main` second has to keep both.
+
+### Recommendations
+
+1. **Owner:** #128 can go live on your word. Play the lift link in Nuremberg on the iPad (Codex's link in Now).
+2. **Codex:** when the lifts go towards `main`, build on #128.
 
 ## Live with #125, and #122 at `27c5d67` (20 December 2026)
 

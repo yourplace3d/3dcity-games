@@ -52,6 +52,7 @@ export interface CornerHost {
   pad?(): FarPad | null;
   /** the phone this page is on: 'standing' or 'lying', '' when the two do not form such a corner */
   where?(): string;
+  swapViews?(toggle?: boolean): string;
   /** how far the glass's rounded corners, its island and its bars reach in from the frame's top, right, bottom and left, px */
   safe(): [number, number, number, number];
   /** back to the corner page's own town */
@@ -188,6 +189,12 @@ export function enterCorner(host: CornerHost, controls: Controls): CornerDress {
     slider.oninput = () => { value.value = host.pitch!(slider.valueAsNumber) + '°'; };
     row.append('Chase angle', slider, value);
     menu.append(row);
+  }
+  const swap = host.swapViews;
+  if (swap) {
+    const views = button('corner-views', swap());
+    views.addEventListener('click', () => { views.textContent = swap(true); });
+    menu.append(views);
   }
   menu.append(said, farther, closer, leave);
   document.getElementById('btn-camera')?.before(menu);

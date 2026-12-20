@@ -13,7 +13,10 @@ if (!process.argv[2] || !/^\d+(?:\.\d+)?$/.test(version || '')) { console.error(
 const pr = process.argv[4] || (version === '11' ? '115' : '');
 if (!/^[1-9]\d*$/.test(pr) || (version.startsWith('12') && pr === '115')) throw Error('Supply the separate preview PR number for V12');
 const SITE = `https://yourplace3d.github.io/3dcity-games/preview/pr-${pr}/corner/?v=${version}`;
-const codes = [['Flat phone · Gamepad', 'Steering and brakes', SITE + '#phone-floor-tab-100-30-15-0-4'], ['Standing phone · Map', 'Road ahead and menu', SITE + '#phone-back-tab-100-30-15-0-4']];
+const codes = version === '12.2' ? [
+  ['iPhone 16 · Gamepad', 'Flat · Camera on the left', SITE + '#phone-floor-case-100-30-15-0-4'],
+  ['iPhone 18 · Eye tracking', 'Upright · Camera on the left', SITE + '#phone-back-case-100-30-15-0-4']
+] : [['Flat phone · Gamepad', 'Steering and brakes', SITE + '#phone-floor-tab-100-30-15-0-4'], ['Standing phone · Map', 'Road ahead and menu', SITE + '#phone-back-tab-100-30-15-0-4']];
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 920, height: 560 }, deviceScaleFactor: 2 });
 await p.setContent(`<body style="margin:0;background:#fff;font-family:Inter,Helvetica,Arial,sans-serif"><div style="display:flex;justify-content:space-around;padding:56px 40px 0">${codes.map((c, i) => `<div style="text-align:center"><div id="q${i}" style="width:328px;height:328px;margin:0 auto"></div><h2 style="margin:26px 0 6px;font-size:24px">${c[0]}</h2><p style="margin:0;color:#444;font-size:16px">${c[1]}</p></div>`).join('')}</div><p style="text-align:center;color:#666;font-size:14px;margin-top:34px">Version ${version}</p></body>`);
 await p.addScriptTag({ content: lib });

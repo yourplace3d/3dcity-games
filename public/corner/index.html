@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Corner 3D">
 <meta name="theme-color" content="#00463c">
-<meta name="corner-version" content="12.1">
+<meta name="corner-version" content="12.2">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Corner screen 3D</title>
 <meta name="claude:search" content="An interactive prototype of a corner display: two flat screens joined at an angle show a 3D city block that seems to stand inside or behind them, like the anamorphic corner billboards. Walk around a simulated desk, stand at the sweet spot, switch on head tracking, and show each screen's image full screen to try it on two real monitors. Also runs on two iPhones of any model, each opened from its own link or QR code, with nudges to line the seam up, full screen from the home screen and eye tracking with the front camera. Includes the off-axis projection code for three.js.">
@@ -161,6 +161,8 @@ body.phone.table #mon .alternate{background:transparent;border:1px solid #ffffff
 body.phone.table #mon:not(.other-modes) .alternate{display:none}
 #mon #more-modes{display:none}
 body.phone.table #mon #more-modes{display:inline-flex}
+body:not(.case-back.paired) #p-swap,body.case-floor #p-eye{display:none!important}
+body.case-back.paired #mon #p-swap{display:inline-flex;order:-1}
 </style>
 </head>
 <body>
@@ -174,6 +176,10 @@ body.phone.table #mon #more-modes{display:inline-flex}
    <a class="btn ghost" href="#phones">Show QR codes</a>
   </div>
 
+  <div class="btns">
+   <a class="btn" href="?v=12.2#phone-floor-case-100-30-15-0-4">Printed case · iPhone 16 pad</a>
+   <a class="btn" href="?v=12.2#phone-back-case-100-30-15-0-4">Printed case · iPhone 18 tracker</a>
+  </div>
   <div class="top">
    <div id="stage">
     <canvas id="c" aria-label="3D view of two screens at a corner showing a city block"></canvas>
@@ -204,6 +210,7 @@ body.phone.table #mon #more-modes{display:inline-flex}
      <span class="ph nud">Seam gap <button type="button" id="p-gl" aria-label="Smaller gap">&#9664;</button><output id="p-gap"></output><button type="button" id="p-gr" aria-label="Bigger gap">&#9654;</button></span>
      <span class="ph nud">Angle <button type="button" id="p-al" aria-label="Smaller angle">&#9664;</button><output id="p-ang"></output><button type="button" id="p-ar" aria-label="Bigger angle">&#9654;</button></span>
      <button type="button" class="btn ph" id="p-grid" aria-pressed="false">Grid</button>
+     <button type="button" class="btn ph" id="p-swap">Swap views</button>
      <button type="button" class="btn ph" id="p-eye" aria-pressed="false">Eye tracking</button>
      <button type="button" class="btn ph" id="p-pair" aria-pressed="false">Pair the phones</button>
      <button type="button" class="btn ph" id="more-modes" aria-expanded="false">Other game modes</button>
@@ -377,13 +384,28 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const dec = x => x[0] === 'm' ? -(+x.slice(1)) : +x, enc = v => v < 0 ? 'm' + (-v) : '' + v;
 const ART = 'https://claude.ai/artifact/9ybvPtZHYCEzfrLAAe9FEq';
 const onClaude = location.protocol === 'file:' || /claude|usercontent/.test(location.host);
-const BASE = new URL(location.pathname + '?v=12.1', location.href).href;
+const BASE = new URL(location.pathname + '?v=12.2', location.href).href;
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = load();
 let G = null;            // layout in metres
 let view = 'room';       // room | screens
 let mon = null;          // left | right | null
+let printed = false, swapped = false, viewRevision = 0, lastView = 0;
+const picture = () => printed && swapped ? 1 - mi() : mi();
+function swapLabel(toggle = false) {
+  if (toggle && printed && mon === 'back') {
+    swapped = !swapped;
+    viewRevision++;
+    syncViews();
+  }
+  return $('p-swap').textContent = swapped ? 'Restore views' : 'Swap views';
+}
+function syncViews() {
+  lastView = performance.now();
+  send({swapped, viewRevision});
+}
+$('p-swap').onclick = () => swapLabel(true);
 let phone = false;       // this window is one phone of a pair
 
 const canvas = $('c');
@@ -442,6 +464,12 @@ function layoutTable(ph, m) {
   const Lp = tall ? o.H : o.W, Sp = tall ? o.W : o.H;
   const ex = V(1,0,0);
   const scr = [{ey:V(0,0,-1), c:V(0, yF, o.b + Sp/2)}, {ey:up, c:up.clone().multiplyScalar(o.yb + Sp/2)}];
+  if (printed) {
+    // At z=0 the two glass planes intersect. The 100° cradle leaves 1.2 mm
+    // plus the flat bezel clear and sinks the upright display 0.75 mm along its glass.
+    scr[0].c.z = .0012 + .00245 + (o.b - .004) + Sp/2;
+    scr[1].c.set(0, PHONE_FLAT.yF, 0).addScaledVector(up, Sp/2 - .00075 + (o.yb - PHONE_FLAT.yb));
+  }
   for (const q of scr) {
     q.ex = ex;
     // The page's own right and up on the glass. Turned sideways the page lies along the seam. With the
@@ -462,6 +490,7 @@ function layoutTable(ph, m) {
   }
   const L = Lb*1.9;
   G = {W,H,yb:o.yb,yF,b,Lb,s:1,c:0,sg:1,dL:V(-1,0,0),dR:V(1,0,0),scr,k:1,ph,L,zc:b + H + .02*Lb - L/2,y0:yF - .003,eye:V(),tgt:V(0, H*.3, H*.4)};
+  if (printed) { G.y0 = PHONE_FLAT.yF - .003; G.yb = PHONE_FLAT.yb; }
   setEye();
 }
 function setEye() { G.eye.set(S.side/100, G.yb + G.H/2 + S.up/100, S.dist/100); }
@@ -753,12 +782,22 @@ let monTimer = 0;
 function route() {
   let h = location.hash.slice(1);
   // Repair links saved from the original side-by-side default. Explicit monitor routes stay available.
-  if (/^phone-(left|right)-in-90-30-0-0-4$/.test(h) && new URLSearchParams(location.search).get('v') !== '12.1') {
+  if (/^phone-(left|right)-in-90-30-0-0-4$/.test(h) && !['12.1','12.2'].includes(new URLSearchParams(location.search).get('v'))) {
     h = h.startsWith('phone-left') ? 'phone-floor-tab-100-30-15-0-4' : 'phone-back-tab-100-30-15-0-4';
     history.replaceState(null, '', '#' + h);
   }
-  const pm = h.match(/^phone-(left|right|floor|back)(?:-(in|out|tab)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
+  const pm = h.match(/^phone-(left|right|floor|back)(?:-(in|out|tab|case)-(\d+)-(\d+)-(m?\d+)-(m?\d+)-(\d+))?$/);
   const wasPhone = phone;
+  const caseRoute = pm?.[2] === 'case';
+  if (caseRoute !== printed || (printed && mon !== pm[1])) {
+    stopTracking(); unpair();
+    printed = caseRoute;
+    swapped = false;
+    loadPhone(printed ? 'corner-case-' + pm[1] : 'corner-v12-phone');
+    swapLabel();
+  }
+  document.body.classList.toggle('case-floor', printed && pm[1] === 'floor');
+  document.body.classList.toggle('case-back', printed && pm[1] === 'back');
   phone = !!pm;
   mon = pm ? pm[1] : h === 'left' || h === 'right' ? h : null;
   document.body.classList.toggle('mon', !!mon);
@@ -766,11 +805,11 @@ function route() {
   if (phone) {
     const flat = pm[1] === 'floor' || pm[1] === 'back';
     S = {...DEF, size:'phone', dist:30, bezel:4, ...(flat ? {mode:'table', angle:100, up:15} : {})};
-    if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : pm[2] === 'tab' ? 'table' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
+    if (pm[2]) Object.assign(S, {mode: pm[2] === 'in' ? 'inside' : ['tab','case'].includes(pm[2]) ? 'table' : 'outside', angle:+pm[3], dist:+pm[4], up:dec(pm[5]), side:dec(pm[6]), bezel:+pm[7]});
     try { localStorage.setItem('corner-v12-last', h); } catch(e) {}
     own = phoneOwn(); rebuild(); phoneUi(true);
   } else if (wasPhone) { stopTracking(); unpair(); own = null; S = load(); syncForm(); rebuild(); updLinks(); }
-  if (mon) { $('mon-t').textContent = table() ? (mi() === 0 ? 'Flat · Gamepad' : 'Standing · Map') : (mi() === 0 ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
+  if (mon) { $('mon-t').textContent = printed ? (mi() === 0 ? '16 · Flat pad' : '18 · Upright tracker') : table() ? (mi() === 0 ? 'Flat · Gamepad' : 'Standing · Map') : (mi() === 0 ? 'Left ' : 'Right ') + (phone ? 'phone' : 'screen'); pokeMon(); setView('room'); for (const l of [$('lab0'),$('lab1')]) l.style.display = 'none'; }
 }
 function pokeMon() { $('mon').classList.remove('hide'); clearTimeout(monTimer); monTimer = setTimeout(() => $('mon').classList.add('hide'), phone ? 7000 : 3500); }
 $('mon').addEventListener('pointerdown', pokeMon);
@@ -791,9 +830,13 @@ const MODELS = [
   ['i16pro','iPhone 16 Pro, 17, 17 Pro, 18 Pro',402,874,153.3], ['air','iPhone Air',420,912,153.3],
   ['i16max','iPhone 16 Pro Max, 17 Pro Max, 18 Pro Max',440,956,153.3], ['other','Another phone',0,0,160]
 ];
-const PKEY = 'corner-v12-phone';
-let PC = {up:0, gap:0, model:null, f:1, flip:false, which:'both'};
-try { PC = {...PC, ...JSON.parse(localStorage.getItem(PKEY) || localStorage.getItem('corner3d-phone') || '{}')}; } catch(e) {}
+let PKEY, PC;
+function loadPhone(key) {
+  PKEY = key;
+  PC = {up:0, gap:0, model:null, f:1, flip:false, which:'both'};
+  try { Object.assign(PC, JSON.parse(localStorage.getItem(key) || (!printed && localStorage.getItem('corner3d-phone')) || '{}')); } catch(e) {}
+}
+loadPhone('corner-v12-phone');
 const savePC = () => { try { localStorage.setItem(PKEY, JSON.stringify(PC)); } catch(e) {} };
 function guessModel() {
   const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
@@ -1045,7 +1088,13 @@ function newPeer() {
   const ch = pc.createDataChannel('eye', {negotiated:true, id:0, ordered:false, maxRetransmits:0});
   const p = {pc, ch};
   ch.onopen = () => { if (peer === p) paired(); };
-  ch.onmessage = e => { try { const m = JSON.parse(e.data); if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3 || m.p) gameMsg(m); } catch(err) {} };
+  ch.onmessage = e => { try { const m = JSON.parse(e.data);
+    if (peer !== p) return;
+    if (printed && mon === 'floor' && typeof m.swapped === 'boolean' && m.viewRevision >= viewRevision) {
+      swapped = m.swapped;
+      viewRevision = m.viewRevision;
+    }
+    if (m.e) remote = {eye: V(...m.e), at: performance.now()}; if (m.angle) setAngle(m.angle, false); if (m.g || m.h || m.s || m.k || m.q || m.h3 || m.p) gameMsg(m); } catch(err) {} };
   pc.onconnectionstatechange = () => { if (peer === p && ['failed','closed','disconnected'].includes(pc.connectionState)) lost(); };
   return p;
 }
@@ -1160,6 +1209,8 @@ function stopPairing(keep) {
   if (pr.resume) startTracking();
 }
 function paired() {
+  if (printed && mon === 'floor') { swapped = false; viewRevision = 0; }
+  if (printed && mon === 'back') syncViews();
   stopPairing(true);
   document.body.classList.add('paired');
   $('p-pair').textContent = 'Paired ✓ (tap to unpair)'; $('p-pair').setAttribute('aria-pressed', 'true');
@@ -1524,7 +1575,7 @@ function place(T, now) {
   if (F.arrow.visible) { F.arrow.position.set(cx + near[0]/nd*.038, .003, cz + near[1]/nd*.038); F.arrow.rotation.y = Math.atan2(-near[1], near[0]); }
   // the far end of the town goes into the sky, on the phone that looks into the distance
   if (city.fog && mon) {
-    const q = G.scr[mi()], e = shown.lengthSq() ? shown : G.eye, deep = z => -(town.position.z + z*town.scale.x - e.z)*q.vn.z - (town.position.y - e.y)*q.vn.y + e.x*q.vn.x;
+    const q = G.scr[picture()], e = shown.lengthSq() ? shown : G.eye, deep = z => -(town.position.z + z*town.scale.x - e.z)*q.vn.z - (town.position.y - e.y)*q.vn.y + e.x*q.vn.x;
     if (table() && mi() === 0) { city.fog.near = 1e3; city.fog.far = 1e3 + 1; }
     else { const n = deep(-.9); city.fog.near = n; city.fog.far = Math.max(deep(-1.5), n + .05); }
   }
@@ -1685,7 +1736,7 @@ function desk(now, area) {
   return {eye, anchor, scale:area/G.W, open:true, tilt:seat - down*Math.PI/180};
 }
 function frame3da(now) {
-  const q = G.scr[mi()];
+  const q = G.scr[picture()];
   const pose = game.mirror && game.snap?.desk || desk(now, game.area);
   return {glass: [{pa: arr(q.pa), pb: arr(q.pb), pc: arr(q.pc)}], ...pose};
 }
@@ -1753,7 +1804,7 @@ function layoutReal() {
 }
 // this phone's glass as the frame lies on it: its right along the seam to your right, its up away from the seam
 function frameReal(now) {
-  const q = G.scr[mi()], tb = table(), tall = tb && own && own.portrait;
+  const q = G.scr[picture()], tb = table(), tall = tb && own && own.portrait;
   const L = tall ? q.H : q.W, Sh = tall ? q.W : q.H;
   const pa = tb ? q.mid.clone().addScaledVector(q.ex, -L/2).addScaledVector(q.ey, -Sh/2) : q.pa;
   const pb = tb ? pa.clone().addScaledVector(q.ex, L) : q.pb, pc = tb ? pa.clone().addScaledVector(q.ey, Sh) : q.pc;
@@ -1786,6 +1837,7 @@ window.cornerHost = {
   split: () => realOn() && game.split,
   pad: () => { const p = realOn() && game.padIn; return p && performance.now() - p.at < 400 ? p : null; },
   // the phone this page is on
+  get swapViews() { return printed && mon === 'back' ? swapLabel : undefined; },
   where: () => table() ? (mi() === 1 ? 'standing' : 'lying') : '',
   // how far the glass's corners, island and bars reach in from the frame's top, right, bottom and left: this
   // page's own, turned with the frame
@@ -1904,7 +1956,8 @@ function frame(now) {
   }
   renderer.setScissorTest(false);
   if (mon) {
-    const i = mi();
+    const i = picture();
+    if (printed && mon === 'back' && peer && now - lastView > 500) syncViews();
     if (trk) trackStep(now);
     if (pad) padStep(now);
     if (game) (game.kind === '3da' ? step3da : game.mirror ? mirrorStep : gameStep)(now);

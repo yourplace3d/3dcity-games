@@ -46,8 +46,11 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - **"Bring your game over".** The owner on 20 December, told that the start screen's line would stay: "No what
   is the bring your game over. That s what i don t understand or want to have". The line (#82, live since 5
   December: "Played before 29 November? Your game is still at the old address", shown to every browser without a
-  home) is taken out on #124's branch (`b799414a`). A game still comes along by itself through the old address.
-  **Not live: it waits for the owner's word**, and then needs a pull request of its own from `main`.
+  home and without a game saved online, so never to the owner's own) is taken out on #124's branch (`b799414a`).
+  A game still comes along by itself through the old address. **Not live: it waits for the owner's word.** Asked
+  on 20 December and not answered: now, or on 23 December after the counts, as the change falls inside the
+  compared week. It needs a pull request of its own from `main`; tried there at `95590be7` on Claude's machine,
+  the checks pass, nothing pushed.
   [What changed](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/HANDOFF.md).
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
   i have some things i d change", then "Write a handoff". The scoreboard (above) reads as one of those things.

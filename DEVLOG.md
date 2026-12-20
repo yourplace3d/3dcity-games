@@ -53,9 +53,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   is the bring your game over. That s what i don t understand or want to have". The line (#82, live since 5
   December: "Played before 29 November? Your game is still at the old address", shown to every browser without a
   home and without a game saved online, so never to the owner's own) is taken out on #124's branch (`b799414a`).
-  A game still comes along by itself through the old address. **Not live: it waits for the owner's word.** It needs
-  a pull request of its own from `main`; tried there at `95590be7` on Claude's machine,
-  the checks pass, nothing pushed.
+  A game still comes along by itself through the old address. **Not live: it waits for the owner's word**, asked
+  on 20 December and not answered. It needs a pull request of its own from `main`; tried at `21f86aa3`, after
+  #125 and #127, on Claude's machine: the checks pass, nothing pushed.
   [What changed](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/HANDOFF.md).
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
   i have some things i d change", then "Write a handoff". The scoreboard (above) reads as one of those things.

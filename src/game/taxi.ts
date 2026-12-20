@@ -6,6 +6,7 @@ import { placeAt } from './cargo';
 import { T } from '../i18n';
 
 export interface Fare {
+  tenant?: string;
   passenger: string;
   destination: string;
   pick: At;
@@ -18,7 +19,8 @@ export const passengerCar = (car?: { kind: string; look?: string; special?: stri
   !!car && (car.kind === 'sedan' || car.kind === 'sport' || car.kind === 'van') &&
   car.special !== 'truck' && !['scooter', 'pickup', 'truck', 'ambulance', 'fire'].includes(car.look ?? '');
 
-export function fareAt(w: World, pos: [number, number], sequence: number): Fare | null {
+export function fareAt(w: World, pos: [number, number], sequence: number,
+  covered?: (from: At, to: At) => boolean): Fare | null {
   const net = w.roads;
   const onMap = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) < w.half - 50;
   // If the player stops beside a foot passage or a blocked kerb, try the next street over.
@@ -82,6 +84,8 @@ export function fareAt(w: World, pos: [number, number], sequence: number): Fare 
         !w.free(stop.x, stop.y, 1.15)
       )
         continue;
+      const drop = w.proj.toLngLat(stop.x, stop.y);
+      if (covered?.(pick, drop)) continue;
       const back = net.route(home, stop.x, stop.y);
       if (!back || back.against) continue;
       const field = net.field(stop.x, stop.y);
@@ -91,7 +95,7 @@ export function fareAt(w: World, pos: [number, number], sequence: number): Fare 
       const sight = w.sights.find((s) => Math.hypot(s.x - stop.x, s.y - stop.y) < 40);
       const destination = sight?.name.slice(0, 42) || (place ? T.places[place.kind].name : T.taxiCorner);
       const pay = 70 + 10 * Math.round(Math.min(path.metres, 1000) / 60);
-      return { passenger, pick, drop: w.proj.toLngLat(stop.x, stop.y), pay, destination, metres: path.metres };
+      return { passenger, pick, drop, pay, destination, metres: path.metres };
     }
   }
   return null;

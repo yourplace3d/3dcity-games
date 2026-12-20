@@ -1549,15 +1549,16 @@ export class HomesUi {
    * Who can be hired as staff (`staff.ts`): one from each home of the player's in the home town, the first name
    * of its tenants, with "Lena · your flat on Königstraße" for their message. Flats of one building are one home.
    */
-  staffPeople(): Array<{ home: string; name: string; from: string }> {
+  staffPeople() {
     const town = this.homeTownAt();
     if (!town) return [];
-    const out: Array<{ home: string; name: string; from: string }> = [];
+    const out: Array<{ home: string; name: string; from: string; tenancy: string }> = [];
     for (const h of this.homes.homes) {
       const key = homeKey(h);
       if (out.some((p) => p.home === key) || kmBetween(h.lat, h.lon, town.lat, town.lon) > CITY_KM) continue;
       const name = this.tenantsAt(h).names.split(T.and)[0];
-      if (name) out.push({ home: key, name, from: `${name} · ${this.nameOf(h)}` });
+      const tenancy = dayNumber(h.at) + '/' + (this.events.moved[key] ?? 0);
+      if (name) out.push({ home: key, name, tenancy, from: `${name} · ${this.nameOf(h)}` });
     }
     return out;
   }

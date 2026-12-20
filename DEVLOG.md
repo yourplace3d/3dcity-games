@@ -62,6 +62,21 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial #122 · From passenger to taxi fleet manager
+
+The owner: “I like the idea of Anna eventually managing the taxi fleet.”
+
+[Try a returning crew](docs/company-trial.md#from-passenger-to-taxi-fleet-manager) in a separate local
+chapter 11 save. Remember who rode with you, their first destination, paid work and returning customers.
+After three paid taxi trips that driver can ask to manage the fleet. They keep driving at the same wage
+and suggest someone for an uncovered route you drove. You decide every hire. The timing and terms are
+for testing. Credit follows the actual driver even when two people share the same route.
+
+Chromium with touch at 613 × 551 on Nuremberg tiles kept Anna’s trip to the hairdresser across two
+reopens. She proposed Julia for the second taxi. The Portuguese shop and English company checks used
+the stand-in map. Tests moved cars to stops. TypeScript, 1,077 tests and both builds passed. Check
+the timing and touch targets on a physical iPad. No production change.
+
 ## 19 December 2026 · Trial #122 · Meet the driver as a passenger
 
 The owner asked to “extend this to the tenants, employees and business partners as well on #122”.

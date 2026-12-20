@@ -8,7 +8,9 @@ import { fareAt, type Fare } from './game/taxi';
 import { WorkContacts } from './workContacts';
 import { dayOf } from './game/homes';
 import { homeKey } from './game/events';
-import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Route } from './game/staff';
+import { teamLimit, WAGE, driverOf, leftToday, tripPay, type Hire } from './game/staff';
+import { crewTrial } from './companyTrial';
+import { MANAGER_TRIPS, personId } from './game/relationships';
 import {
   markStage,
   goodsAt,
@@ -37,6 +39,7 @@ interface Host {
   ready: () => boolean;
   leave: () => void;
   changed: () => void;
+  record: (text: string) => void;
   toast: (t: string, k?: 'info' | 'good' | 'bad') => void;
 }
 
@@ -71,6 +74,11 @@ export class CompanyUi {
     this.contacts = new WorkContacts(host, ride => this.drive(ride));
     game.events.push((e) => {
       if (e.kind !== 'delivered') return;
+      if (e.tenant && e.fare) this.contacts.lifted(e.tenant, e.fare);
+      if (e.order && !e.stock) {
+        const order = host.depot.depot().orders.find(o => o.id === e.order);
+        if (order) this.contacts.history.delivered(order.to);
+      }
       if (e.order === 'freight' && this.book.freight) {
         delete this.book.freight;
         markStage(this.book, 'freight');
@@ -129,17 +137,24 @@ export class CompanyUi {
     if (game.world) game.lightAt(this.book.localLight ? localHour(game.world.centre.lon, new Date()) : null);
   }
 
-  report(event: 'hire' | 'recall' | 'trip', r: Route, amount = 0) {
+  report(event: 'hire' | 'recall' | 'trip', hire: Hire, amount = 0, units = 1) {
+    const r = hire.route;
     this.checkDay();
     if (event === 'hire' && r.fare) markStage(this.book, 'taxiHire');
     if (event === 'recall') markStage(this.book, 'recall');
     if (event === 'trip' && r.fare) markStage(this.book, 'taxiShift');
-    if (event === 'hire') this.book.hires++;
-    if (event === 'recall') this.book.recalls++;
+    if (event === 'hire') {
+      this.contacts.history.hired(hire);
+      this.book.hires++;
+    }
+    if (event === 'recall') {
+      this.contacts.recalled(hire);
+      this.book.recalls++;
+    }
     if (event === 'trip') {
-      if (r.fare && amount > 0) this.contacts.paid(r, amount);
+      if (amount > 0) this.contacts.paid(hire, amount);
       this.book.trips++;
-      this.book.last = { base: r.pay, wage: Math.round(r.pay * WAGE), net: amount };
+      this.book.last = { base: r.pay * units, wage: Math.round(r.pay * units * WAGE), net: amount };
     }
     this.host.crew.refresh();
     this.store();
@@ -163,14 +178,14 @@ export class CompanyUi {
       return;
     }
     const { passenger, destination, pick, drop, pay } = ride;
-    game.startOrder({ id: 'ride', fare: { passenger, destination }, pick, drop, pay, say: passenger + ' · ' + destination });
+    game.startOrder({ id: 'ride', fare: { passenger, destination, tenant: ride.tenant }, pick, drop, pay, say: passenger + ' · ' + destination });
   }
 
   menu(root: HTMLElement, demo: boolean) {
     this.checkDay();
     const { game, ready, garage } = this.host;
     root.replaceChildren();
-    if (demo) root.append(el('small', T.trialHint));
+    if (demo) root.append(el('small', crewTrial() ? T.crewSave : T.trialHint));
     if (game.retryFare?.fare && game.canAnswerFare) {
       const ride = game.retryFare;
       const answer = (retry: boolean) => {
@@ -185,7 +200,7 @@ export class CompanyUi {
     } else if (game.order) {
       // Only the two disposable preview starts can shorten a clock. Let the
       // normal simulation interrupt the fare and reserve the actual passenger.
-      if (import.meta.env.VITE_PREVIEW && demo && game.order.fare && game.job?.order === 'ride') {
+      if (import.meta.env.VITE_PREVIEW && demo && !crewTrial() && game.order.fare && game.job?.order === 'ride') {
         const ride = game.job;
         const timeout = button(T.testTimeout, () => {
           if (game.job === ride) ride.left = 0;
@@ -285,6 +300,13 @@ export class CompanyUi {
       const h = all.find((h) => homeKey(h) === d?.home) ?? all[0];
       if (h) depot.draw(h, root);
       if (d) this.freight(root);
+      const clients = this.contacts.history.customers;
+      if (clients.length) {
+        const section = el('details', '', 'crew-history');
+        section.append(el('summary', T.regulars + ' · ' + clients.length));
+        for (const c of clients) section.append(row(c.name + ' · ' + T.places[c.kind].name, '× ' + c.orders));
+        root.append(section);
+      }
       return;
     }
     if (this.view === 'staff') {
@@ -326,6 +348,13 @@ export class CompanyUi {
     if (parking) panel.append(row(T.idleCars, money(parking)));
     if (!left) panel.append(el('small', T.capReached));
     root.append(panel);
+    const former = this.contacts.history.people.filter(p => p.hired && !staff.hires.some(h => personId(h) === p.id));
+    if (former.length) {
+      const history = el('details', '', 'crew-history');
+      history.append(el('summary', T.formerCrew + ' · ' + former.length));
+      for (const p of former) history.append(row(p.name + ' · ' + T.crewFares + ' ' + p.taxi, money(p.net)));
+      root.append(history);
+    }
     if (!g.kept().length) root.append(el('p', T.parkHere));
     if (!staff.hired && !g.routes().some((r) => r.fare)) {
       root.append(el('p', T.hireStart));
@@ -345,6 +374,33 @@ export class CompanyUi {
       card.append(title);
       if (h) {
         const near = crew.onRoad().some((s) => s.car === car.id);
+        const p = this.contacts.history.find(h);
+        if (p) {
+          const lead = this.contacts.manager();
+          const profile = el('div', '', 'crew-profile');
+          if (lead === h) {
+            profile.classList.add('is-lead');
+            profile.append(el('strong', T.managerTitle), row(T.assignments, String(p.referrals)));
+          }
+          if (p.lift) profile.append(el('small', T.firstRideWith(p.lift)));
+          if (h.route.fare || p.taxi) profile.append(row(T.crewFares, String(p.taxi)));
+          if (!h.route.fare || p.deliveries) profile.append(row(T.crewDeliveries, String(p.deliveries)));
+          profile.append(row(T.crewNet, money(p.net)));
+          if (h.route.fare && !lead && p.taxi < MANAGER_TRIPS) {
+            profile.append(row(T.promotionGoal, p.taxi + ' / ' + MANAGER_TRIPS));
+            const progress = el('progress');
+            progress.max = MANAGER_TRIPS;
+            progress.value = p.taxi;
+            progress.setAttribute('aria-label', T.promotionGoal);
+            profile.append(progress);
+          } else if (this.host.ready() && homes.atHomeTown() && this.contacts.eligible(h)) {
+            profile.append(el('small', T.managerTerms), button(T.promote, () => {
+              this.contacts.promote(h);
+              again();
+            }, 'crew-promote'));
+          }
+          card.append(profile);
+        }
         card.append(
           el('small', g.routeName(h.route) + ' · ' + (near ? T.crewNear : T.crewFar)),
           button(
@@ -387,7 +443,10 @@ export class CompanyUi {
     const people = g.free();
     const who = el('select');
     who.setAttribute('aria-label', T.tapHire);
-    for (const p of people) who.append(new Option(p.name, p.home));
+    for (const p of people) {
+      const known = this.contacts.history.find(p);
+      who.append(new Option(known?.taxi ? p.name + ' · ' + T.crewFares + ' ' + known.taxi : p.name, p.home));
+    }
     card.append(who);
     for (const r of g.choices(car)) {
       const b = button(

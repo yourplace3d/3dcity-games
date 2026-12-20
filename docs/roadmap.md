@@ -122,6 +122,12 @@ The driver's first paid trip introduces the depot, then a business offers an act
 delivery line can introduce another employee. These contacts share one street slot. The player
 confirms each decision. Keep the garage and Company screens for choosing alternatives and recall.
 
+**Trial #122, 20 December.** [From passenger to taxi fleet manager](company-trial.md#from-passenger-to-taxi-fleet-manager).
+Remember the first destination, paid work, earnings and returning customers across visits. A tenant
+such as Anna can propose managing taxis after three paid fares. She keeps driving and suggests a
+free tenant and vehicle for a route the player proved. The player approves each assignment. Try
+the pacing on iPad before deciding the threshold, responsibilities or pay for release.
+
 1. **Choose a route you have driven.** Offer a completed ride inside the home town, for example the station to
    the market. If none qualifies, offer a short local fare to drive now. Free driving stays available.
 2. **Hire a tenant as a taxi driver.** At the garage, choose the tenant, car and route. Show the driver's

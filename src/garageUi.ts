@@ -40,7 +40,8 @@ import { serviceIcon, type JobKind } from './game/services';
 import { careCar, careLevel, carePay, careWay, gem, GEMS, gemOpen, isGem, isSpecial, special, type GemId, type SpecialId } from './game/specials';
 import type { PlaceKind } from './game/cargo';
 import { passengerCar } from './game/taxi';
-import { canDrive, fits, teamLimit, tripPay, driverOf, hire, loadStaff, noteRoute, release, tripDone, routeKm, routesNear, storeStaff, type At, type Route, type Staff } from './game/staff';
+import { canDrive, fits, teamLimit, tripPay, driverOf, hire, loadStaff, noteRoute, release, tripDone, routeKm, routesNear, storeStaff, type At, type Hire, type Route, type Staff } from './game/staff';
+import type { Resident } from './game/relationships';
 import type { World } from './game/world';
 import { metres, money, T } from './i18n';
 import { kmBetween } from './game/bank';
@@ -109,14 +110,14 @@ export interface GarageHost {
   /** the home town: the first home's place; drivers work there, for now (`staff.ts`) */
   homeTown?: () => At | null;
   /** who can be hired: one person from each home of the player's in the home town, by `homeKey` */
-  people?: () => Array<{ home: string; name: string }>;
+  people?: () => Resident[];
   /** a driver was hired: for the story */
   hired?: () => void;
   chapterReady?: () => boolean;
   depotLevel?: () => number;
   canShip?: (route: Route, amount: number, units:number) => boolean;
   depotId?: () => string | undefined;
-  report?: (event: 'hire'|'recall'|'trip', route: Route, amount?: number) => void;
+  report?: (event: 'hire'|'recall'|'trip', driver: Hire, amount?: number, units?: number) => void;
   /** an order from the depot's board, by its id: the kinds of business it went between, for its line (`depot.ts`) */
   lineOf?: (order: string) => [PlaceKind, PlaceKind] | null;
 }
@@ -783,7 +784,7 @@ export class GarageUi {
   }
 
   /** Who is free to drive: one from each home in the home town, not at work already. */
-  free(): Array<{ home: string; name: string }> {
+  free(): Resident[] {
     return (this.host.people?.() ?? []).filter((p) => !this.staff.hires.some((h) => h.home === p.home));
   }
 
@@ -809,10 +810,16 @@ export class GarageUi {
   reconcile(): void {
     if (!this.staff.hires.length) return;
     const people = this.host.people?.() ?? [];
-    const hires = this.staff.hires.filter(h => people.some(p => p.home === h.home && p.name === h.name) &&
-      this.kept().some(c => c.id === h.car && fits(c.kind,h.route) && (!h.route.fare || passengerCar(c))) &&
-      (!h.route.depot || h.route.depot === this.host.depotId?.()));
-    if (hires.length !== this.staff.hires.length) this.keepStaff({...this.staff,hires});
+    const hires = this.staff.hires.flatMap(h => {
+      const person = people.find(p => p.home === h.home && p.name === h.name);
+      if (!person || (h.tenancy && person.tenancy !== h.tenancy) ||
+          !this.kept().some(c => c.id === h.car && fits(c.kind,h.route) && (!h.route.fare || passengerCar(c))) ||
+          (h.route.depot && h.route.depot !== this.host.depotId?.())) return [];
+      // Older drivers get their current tenancy once. Preserve identity on subsequent ticks.
+      return !h.tenancy && person.tenancy ? [{ ...h, tenancy: person.tenancy }] : [h];
+    });
+    if (hires.length !== this.staff.hires.length || hires.some((h, i) => h !== this.staff.hires[i]))
+      this.keepStaff({...this.staff,hires});
   }
 
   /** Under a kept car: "Give it to a driver", and once pressed, the routes to pick from. */
@@ -863,18 +870,19 @@ export class GarageUi {
   }
 
   /** A driver is hired: the car leaves its spot for the route. */
-  hireOn(c: KeptCar, who: { home: string; name: string }, r: Route): void {
-    if (!this.kept().includes(c) || !this.choices(c).includes(r) ||
-        !this.free().some(p => p.home === who.home && p.name === who.name)) return;
-    const next = hire(this.staff, c, who.home, who.name, r, dayOf(Date.now()));
-    if (!next) return;
+  hireOn(c: KeptCar, who: Resident, r: Route): boolean {
+    const person = this.free().find(p => p.home === who.home && p.name === who.name && p.tenancy === who.tenancy);
+    if (!person || !this.kept().includes(c) || !this.choices(c).includes(r)) return false;
+    const next = hire(this.staff, c, who.home, who.name, r, dayOf(Date.now()), person.tenancy);
+    if (!next) return false;
     // a car of this one taken out and left about is back in the garage, then on its way
     this.fetch(c.id);
     this.picking = 0;
     this.keepStaff(next);
     this.host.toast(T.staffHired(who.name, money(tripPay(r))), 'good', 7000);
-    this.host.report?.('hire', r);
+    this.host.report?.('hire', next.hires.at(-1)!);
     this.host.hired?.();
+    return true;
   }
 
   /** A driver is taken off the route: the car is in its spot again. */
@@ -882,7 +890,7 @@ export class GarageUi {
     const h = driverOf(this.staff, id);
     if (!h) return;
     this.keepStaff(release(this.staff, id));
-    this.host.report?.('recall', h.route);
+    this.host.report?.('recall', h);
     this.host.toast(T.staffBackSaid(h.name), 'info', 5000);
   }
 
@@ -899,7 +907,7 @@ export class GarageUi {
     const r = tripDone(this.staff, car, dayOf(Date.now()), Math.max(0,MAX_CASH-game.cash),teamLimit(level),units);
     const got = r.amount;
     if (h.route.stock && !this.host.canShip?.(h.route,got,units)) return 0;
-    if (got || h.route.stock === 'in') this.host.report?.('trip',units===1?h.route:{...h.route,pay:h.route.pay*units},got);
+    if (got || h.route.stock === 'in') this.host.report?.('trip', h, got, units);
     if (r.staff !== this.staff) this.keepStaff(r.staff);
     if (got >= 1) {
       game.cash += got;

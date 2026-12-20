@@ -23,7 +23,7 @@ import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { CompanyUi } from './companyUi';
 import type { WorkOffer } from './workContacts';
-import { seedAfterRun, seedCompany } from './companyTrial';
+import { crewTrial, seedAfterRun, seedCompany } from './companyTrial';
 import { streetUi } from './streetUi';
 import { passengerCar } from './game/taxi';
 import { markPreview } from './preview';
@@ -761,12 +761,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         depotId:()=>dep.depot().depot?.home,
         depotLevel:()=>dep.depot().depot?.level??1,
         canShip:(r,amount,units)=>dep.crewShip(r,amount,units),
-        report: (event, route, amount) => {
-          company?.report(event, route, amount);
-          if (event === 'hire' && garage && !storyQuiet()) {
-            const hire = garage.drivers().hires.at(-1);
-            if (hire?.route === route) story?.record(T.shiftLog(hire.name, garage.routeName(route)));
-          }
+        report: (event, hire, amount, units) => {
+          company?.report(event, hire, amount, units);
+          if (event === 'hire' && garage && !storyQuiet()) story?.record(T.shiftLog(hire.name, garage.routeName(hire.route)));
         },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
@@ -776,6 +773,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         const crew = new CrewUi({ game, toast, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
         (window as unknown as { crew: CrewUi }).crew = crew;
         company=new CompanyUi({game,garage:g,crew,depot:dep,homes,city:()=>placeName,changed,
+          record: text => story?.record(text),
           travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
           ready:()=>companyDemo || !!story?.reached(11),
           leave:()=>{setPause(false);openJobs(false);},toast});
@@ -1016,7 +1014,7 @@ function arrive(): void {
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
-      ? companyDemo ? T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
+      ? companyDemo ? crewTrial() && garage?.routes().some(r => r.fare) ? T.crewReturn : T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
       : game?.xmas?.where
         ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
         : T.runArrive(RUN_JOBS);
@@ -1819,7 +1817,8 @@ function showBoard(run: Score | null): void {
 
 function readWork(offer: WorkOffer) {
   missionCard(offer.title, offer.body, offer.yes, T.later, yes => {
-    if (!yes || !offer.valid()) return;
+    if (!yes) return offer.later?.();
+    if (!offer.valid()) return;
     offer.accept();
   }, offer.from);
   $('mission').dataset.contact = offer.kind;

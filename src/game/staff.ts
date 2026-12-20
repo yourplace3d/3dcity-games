@@ -65,6 +65,8 @@ export interface Route {
 
 /** A driver at work: who, from which home, with which kept car, on which route. */
 export interface Hire {
+  /** Purchase day and household generation. Absent in older saves. */
+  tenancy?: string;
   /** the kept car's number in the garage */
   car: number;
   /** the home they live in, as `homeKey` names it */
@@ -149,7 +151,8 @@ export function readStaff(raw: string | null): Staff {
         continue;
       // one driver for a car, and one from a home
       if (hires.some((o) => o.car === h.car || o.home === h.home) || hires.length >= HIRES_MAX) continue;
-      hires.push({ car: Math.floor(h.car), home: h.home.slice(0, 120), name: h.name.slice(0, 40), route, since: h.since });
+      const tenancy = typeof h.tenancy === 'string' && /^-?\d+\/\d+$/.test(h.tenancy) ? h.tenancy : undefined;
+      hires.push({ car: Math.floor(h.car), home: h.home.slice(0, 120), name: h.name.slice(0, 40), route, since: h.since, tenancy });
     }
     const hired = num(k.hired) && k.hired >= 0 ? Math.max(Math.floor(k.hired), hires.length) : hires.length;
     const e = (k.earned ?? {}) as Partial<Staff['earned']>;
@@ -239,10 +242,11 @@ export function hire(
   name: string,
   route: Route,
   today: string,
+  tenancy?: string,
 ): Staff | null {
   if ((route.fare && !passengerCar(car)) || !fits(car.kind, route) || driverOf(s, car.id) || s.hires.some((h) => h.home === home) || s.hires.length >= HIRES_MAX)
     return null;
-  return { ...s, hires: [...s.hires, { car: car.id, home, name, route, since: today }], hired: s.hired + 1 };
+  return { ...s, hires: [...s.hires, { car: car.id, home, name, route, since: today, tenancy }], hired: s.hired + 1 };
 }
 
 /** A driver is taken off their route: the car is back in its spot. */

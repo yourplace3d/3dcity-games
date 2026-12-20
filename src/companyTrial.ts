@@ -2,7 +2,12 @@ import { dayOf, packHomes, type Home } from './game/homes';
 import { none as emptyStory } from './game/story';
 import type { At } from './game/staff';
 
-// Only isolated, memory-backed previews can receive sample progress.
+// The persistent crew trial has a dedicated namespace, separate from ordinary preview progress.
+export function crewTrial(): boolean {
+  return !!import.meta.env.VITE_PREVIEW && !!(window.localStorage as Storage & { crewTrial?: boolean }).crewTrial;
+}
+
+// Only isolated, memory-backed previews can receive disposable sample progress.
 function trial(name: string): boolean {
   const params = new URLSearchParams(location.search);
   return !!(
@@ -22,7 +27,9 @@ export function seedAfterRun(): boolean {
 }
 
 export function seedCompany(at: At, place: string): boolean {
-  if (!trial('company')) return false;
+  if (crewTrial()) {
+    if (localStorage.getItem('3da-homes') !== null) return true;
+  } else if (!trial('company')) return false;
   const now = Date.now(),
     today = dayOf(now);
   const put = (key: string, value: unknown) => localStorage.setItem('3da-' + key, JSON.stringify(value));

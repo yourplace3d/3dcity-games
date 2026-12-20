@@ -22,7 +22,7 @@ page.on('pageerror', (e) => {
   errors.push(e.message);
   console.error(e.message);
 });
-page.setDefaultTimeout(65000);
+page.setDefaultTimeout(110000);
 await fakeMap(page);
 await page.route("**/*.supabase.co/**", r => r.fulfill({ status: 503 }));
 const shot = async (n) => {
@@ -45,7 +45,8 @@ try {
   await page.touchscreen.tap(309, 210);
   await page.tap('#btn-action');
   await page.waitForFunction(() => !!game.car);
-  const wait = selector => page.waitForSelector(selector, { timeout: 15000 });
+  // The quiet window uses simulation time. A software GPU can take longer than 15 seconds.
+  const wait = selector => page.waitForSelector(selector, { timeout: 65000 });
   const call = async kind => {
     await wait('#street[data-call="' + kind + '"]');
     assert.ok(await page.locator('#mission').isHidden());
@@ -64,7 +65,7 @@ try {
       const [x, y] = game.world.proj.toLocal(p.lon, p.lat);
       Object.assign(game.car, { x, y, vx: 0, vy: 0 });
     }, key);
-    await page.waitForFunction(key => key === 'pick' ? !!game.job?.order : !game.order, key, { timeout: 7000 });
+    await page.waitForFunction(key => key === 'pick' ? !!game.job?.order : !game.order, key, { timeout: 20000 });
   };
   const tenant = await page.evaluate(() => homes.staffPeople()[0]);
   await call('tenant');
@@ -112,6 +113,9 @@ try {
   await yes();
   await call('partner');
   const order = await page.evaluate(() => depot.depot().orders[0]);
+  const client = await page.evaluate(() => company.contacts.history.customer(depot.depot().orders[0].to));
+  assert.equal(client.orders, 0);
+  assert.ok((await page.locator('#mission').innerText()).includes(client.name));
   assert.ok((await page.locator('#mission').innerText()).includes(String(order.pay)));
   assert.equal(await page.evaluate(() => game.order), null);
   await yes();
@@ -119,6 +123,7 @@ try {
   await stop('pick');
   await stop('drop');
   await call('driver');
+  assert.deepEqual(await page.evaluate(() => company.contacts.history.customers[0]), { ...client, orders: 1 });
   await yes();
   const second = await page.evaluate(() => garage.drivers().hires[1]);
   assert.ok(second.route.line);

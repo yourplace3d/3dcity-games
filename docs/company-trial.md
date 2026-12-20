@@ -5,6 +5,33 @@
 The pink PR badge identifies the test build.
 Everything runs in the browser. The preview excludes live counts and online save uploads.
 
+## From passenger to taxi fleet manager
+
+[Continue your crew in Nuremberg with FM](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?try=crew,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449). Use the same browser each time.
+This link starts in chapter 11 with the five homes and three vehicles described below. It seeds once.
+It keeps its own local save, separate from the usual preview and the temporary `first5` links.
+Clearing site data loses this crew. The trial does not upload it.
+
+1. Get in, tap the tenant’s name and complete their fare. Let the same person take the keys.
+   In Nuremberg look for Anna. Names come from local tenants and can vary by location.
+2. Keep playing in town. Tap the first receipt and choose **Later** to try taxis before the depot.
+   Reopen this link after two paid trips. Look under **Company → Fleet** for the first destination,
+   the driver’s lifetime contribution and the two trips. Only completed work carries over.
+3. After the same driver earns a share on three taxi trips, let things go quiet. Tap their name.
+   **Promote to manager** keeps the driver on shift at the same wage. **Later** leaves the choice
+   in **Fleet**. The three-trip threshold is a trial. Offline time and trips paying zero at the daily
+   cap do not advance it.
+4. Keep a passenger car or van parked and another tenant free. The manager looks for a taxi route
+   you drove that nobody covers. If you have only one taxi and need a route, get into a car or van
+   and take the manager’s suggested fare. Finish it. Check the recruit, vehicle and pay before you
+   hand over any keys. The manager cannot hire anyone without you.
+5. Recall the manager in **Fleet**. Suggestions stop. Rehire the same tenant on a taxi to resume
+   unless you promoted someone else. A replacement tenant starts fresh. For business contacts, make
+   a depot, deliver an order and look in **Depot → Customers**. Returning shops recognise past orders.
+
+`node tools/fleet-test.mjs` uses touch controls, moves vehicles to stops and reopens the link twice.
+Set `REAL_MAP=1` for Nuremberg tiles. The regular preview also remembers people from your own game.
+
 ## Meet the first driver
 
 [Start chapter 11 on Karlstraße in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449).

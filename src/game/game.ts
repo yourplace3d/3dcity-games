@@ -222,7 +222,7 @@ export interface PartyRun {
  * left on top as any job.
  */
 export interface OrderRun {
-  fare?: { passenger: string; destination: string };
+  fare?: { passenger: string; destination: string; tenant?: string };
   stock?: 'in' | 'out';
   id: string;
   pick: LngLat;
@@ -301,6 +301,7 @@ export type GameEvent =
       /** an order from the depot's board, by its id (`depot.ts`) */
       order?: string;
       fare?: string;
+      tenant?: string;
       stock?: 'in' | 'out';
     }
   | { kind: 'fined' }
@@ -2712,7 +2713,7 @@ export class Game {
         this.arrived(x, y, stock === 'in' ? T.stockIn : `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
-        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? {fare: fare.destination} : {}), ...(stock ? {stock} : {}) });
+        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? { fare: fare.destination, tenant: fare.tenant } : {}), ...(stock ? {stock} : {}) });
         if (j.gift) this.emit({ kind: 'gift', gift: j.gift, at: j.to.at });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")

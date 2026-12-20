@@ -39,7 +39,9 @@
     return;
   }
   if (!real) return;
-  var pre = '3da-preview/' + name + '/';
+  // The recurring crew playtest starts empty and has its own save across visits.
+  var crew = (new URLSearchParams(location.search).get('try') || '').split(',').includes('crew');
+  var pre = (crew ? '3da-preview-crew/' : '3da-preview/') + name + '/';
   var copied = '3da-preview-copied/' + name;
   var ours = function (k) {
     return k.indexOf('3da-preview') !== 0 && (k.indexOf('3da-') === 0 || k === 'drive-it-3d');
@@ -55,7 +57,7 @@
       .map(function (k) { return k.slice(pre.length); });
   };
   try {
-    if (real.getItem(copied) === null) {
+    if (!crew && real.getItem(copied) === null) {
       all().forEach(function (k) {
         if (k && ours(k)) real.setItem(pre + k, real.getItem(k));
       });
@@ -65,6 +67,7 @@
     /* a full store: the preview starts with what it could copy */
   }
   var store = {
+    crewTrial: crew,
     getItem: function (k) { return real.getItem(pre + k); },
     setItem: function (k, v) { real.setItem(pre + k, String(v)); },
     removeItem: function (k) { real.removeItem(pre + k); },

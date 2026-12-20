@@ -16,6 +16,7 @@
       if (lang) memory.set('3da-lang', lang);
     } catch (e) {}
     var temporary = {
+      temporaryTrial: true,
       getItem: function (k) { return memory.has(k) ? memory.get(k) : null; },
       setItem: function (k, v) {
         memory.set(k, String(v));
@@ -38,7 +39,11 @@
     return;
   }
   if (!real) return;
-  var pre = '3da-preview/' + name + '/';
+  // The recurring crew playtest starts empty and has its own save across visits.
+  var flags = (new URLSearchParams(location.search).get('try') || '').split(',');
+  var team = flags.includes('team');
+  var crew = team || flags.includes('crew');
+  var pre = (team ? '3da-preview-team/' : crew ? '3da-preview-crew/' : '3da-preview/') + name + '/';
   var copied = '3da-preview-copied/' + name;
   var ours = function (k) {
     return k.indexOf('3da-preview') !== 0 && (k.indexOf('3da-') === 0 || k === 'drive-it-3d');
@@ -54,7 +59,7 @@
       .map(function (k) { return k.slice(pre.length); });
   };
   try {
-    if (real.getItem(copied) === null) {
+    if (!crew && real.getItem(copied) === null) {
       all().forEach(function (k) {
         if (k && ours(k)) real.setItem(pre + k, real.getItem(k));
       });
@@ -64,6 +69,8 @@
     /* a full store: the preview starts with what it could copy */
   }
   var store = {
+    crewTrial: crew,
+    teamTrial: team,
     getItem: function (k) { return real.getItem(pre + k); },
     setItem: function (k, v) { real.setItem(pre + k, String(v)); },
     removeItem: function (k) { real.removeItem(pre + k); },

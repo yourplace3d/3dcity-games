@@ -133,6 +133,28 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Release candidate · From a taxi fare to a company
+
+The owner, after the [crew trial](https://github.com/yourplace3d/3dcity-games/pull/122) — “So let s
+put it live then?” and “Take the 23 wait completely out now. We don t wait anymore. It holds us back”.
+
+Passengers can call between station jobs. A car or van can take a fare. Retry or dismiss an interrupted
+fare before another offer. The first-flat invitation and property prices open on tap, leaving the car in view.
+Account for this change in the [opening counts](docs/arrival.md#first-flat).
+
+In chapter 11, hire a tenant for a route you have driven, watch the driver work and call for a free lift.
+Try a relay ($120) or wedding ($180) within six minutes. After three paid taxi trips a driver can propose
+managing the fleet. [Company rules](docs/roadmap.md#company-gameplay--20-december-2026) cover the depot,
+stock, staff and branches. The live game uses the player's own progress and 3DA Radio. The sample shift,
+real FM, brake experiment, road changes and graphics lab stay on the separate #122 preview.
+
+A slow frame twice skipped the first delivery confirmation in touch Chromium. Its timer now starts
+with the card and discounts stalls. In [the production browser check](tools/crew-release-test.mjs) a chapter 11
+test save earned its first hire, started a relay and kept the driver across reload. The same test
+checked that preview switches did not grant cash or enable external radio. Berlin's first delivery
+took the game driver 22 s in English portrait, 24 s in German landscape and 21 s with the Christmas
+tree. Street and team tests passed on the stand-in map. Check the timing on a physical iPad.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with

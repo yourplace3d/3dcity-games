@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 11:38 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 12:03 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
@@ -17,8 +17,8 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - “Take the 23 wait completely out now. We don t wait anymore. It holds us back”. The 17 December
   hold is lifted. The 16–22 versus 8–14 December comparison can still inform decisions. Record
   deployments within those weeks when interpreting it. Preview sessions stay out of live counts.
-- “So let s put it live then?” Codex is preparing the gameplay release from #122, including the first-flat
-  invitation on tap and the crew jobs. Keep #122 open for testing. The sample saves and real FM stay
+- “So let s put it live then?” [#125](https://github.com/yourplace3d/3dcity-games/pull/125) merged at `898e610`.
+  The first-flat invitation and crew jobs are on main. Deployment is in progress. Keep #122 open for testing. The sample saves and real FM stay
   in the preview. The green station ring and rent before repair remain separate ideas.
 
 **Decided with the owner on 19 December**
@@ -60,7 +60,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - How the gentler first star and the quiet Discord line feel live.
 - Claude's [reviews of #122](docs/review-122.md). At `23b2d79` the wedding waits were 96 and 182 s,
   the one lift took 1,078 m by road and the team controls had no switch. Retested below on #122.
-  The first-flat prompt is included in the release plan. Keep the low-speed brake decision separate.
+  The first-flat prompt is in #125. Keep the low-speed brake decision separate.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
   Those runs hit the test ceiling. They predate Compact, Detail and Roofs. Compare the
@@ -73,7 +73,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   At `27c5d67` the chip, tags, lifts and team jobs require the team preview. Anna starts nearby
   in a separate save. Tap **Call Anna** on foot and **Team up** in a car or van. Check the waits,
   the handoff and HUD on iPad. [Playtest steps](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#call-anna-and-drive-together).
-  Free lift, $120 relay, $180 wedding and six minutes remain provisional. “I will decide those after playing.”
+  The release starts with a free lift, $120 relay, $180 wedding and six minutes. Revisit after play.
   Nuremberg, map pin by the hairdresser, 150 m by road. Pickup 2.5 s plus ride 18.4 s, about
   20.9 s total against 22.9 s walking. Relay wait 1.7 s. Wedding wait 0.05 s (one game tick).
   Touch Chromium on real tiles, walking replay and estimated player travel at 9 m/s.
@@ -82,7 +82,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   in the same browser. This chapter 11 link keeps its own save across visits. Let Anna complete three paid
   taxi trips, hear her proposal and check who she suggests for the next taxi. You approve each hire.
   [Check the pacing on iPad](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#from-passenger-to-taxi-fleet-manager).
-  Three trips and unchanged wages are trial rules. The older `first5` links below still reset on reload.
+  Three trips and unchanged wages are the initial settings. The older `first5` links below still reset on reload.
 - On 19 December the owner asked to “extend this to the tenants, employees and business partners as well on #122”.
   [Try chapter 11 with FM in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449). Get in, give a tenant a lift, read their offer and hand over the keys.
   Their first payment introduces the depot. Drive a customer’s order and see who asks for the van.
@@ -90,25 +90,24 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 - On 19 December after police, fire and fuel jobs, the owner said “nobody goes into the menu to look
   actively for doing the taxi job”. [Try #122 in Nuremberg](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=afterrun,nochristmas,radio,rooftrial,nosnow&v=30e2b44#49.45379,11.07449) without opening the menu. Leave **First flat** alone, finish one station job and look for the
   passenger at lower left. After the fare, check Sandra’s timing. The menu gives no housing progress.
-  [The rotation](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#find-the-next-job-without-the-menu) is in the gameplay release plan.
+  [The rotation](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#find-the-next-job-without-the-menu) is in #125.
 - The owner on 19 December, testing #122 with #120’s graphics and FM on iPad, said “The graphics are good”
   and reported “again a wall i couldn t go through in Nuremberg”. The screenshot matches Augustinerhof.
   In Chromium without traffic, a car and a van cleared both Augustinerhof and the earlier Laufer Schlagturm.
   Use the van link above for the Karlstraße turn, shadow flicker, **First flat**, price and **Taxi**.
   [The company start](https://yourplace3d.github.io/3dcity-games/preview/pr-122/?first5&try=company,nochristmas,radio,rooftrial,nosnow&v=30e2b44#Nuremberg) skips the first ten chapters. An active supply run hides optional offers.
   [How to test recovery](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#what-to-check-in-nuremberg).
-  Both samples reset on reload. These changes remain on #122.
-- Offline pay, garage fees, sharing a home with a depot, daily caps and ownership changes remain open.
-  [The rules tested on #122](https://github.com/yourplace3d/3dcity-games/blob/codex/roadmap-trial/docs/company-trial.md#provisional-rules)
-  are provisional.
+  Both samples reset on reload. The road and brake experiments and the graphics lab stay separate.
+- Revisit the [company settings](docs/roadmap.md#company-gameplay--20-december-2026) after play. For now
+  trips pay during play, working cars are fee-free and a home can share a depot.
 
 **In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
 
 - [#123](https://github.com/yourplace3d/3dcity-games/pull/123) isolates the invitation timer test fix from #122. Ready for review.
 - #120, Codex, iPad graphics lab. [Large flat roofs and courtyards](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards) are on preview. Keep open.
 - #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
-- #122, Codex: a playtest of the roadmap, from the first drive to a transport company. Trial only, not for
-  production.
+- #122, Codex, stays open as a separate preview for the sample crew, FM and experiments.
+  #125 brings the gameplay to main with normal player progress.
 - #116 (Codex) and #115 (Claude): corner pages. Preview only, do not merge.
 - [#124](https://github.com/yourplace3d/3dcity-games/pull/124), Claude, built 19 December on `claude/brave-cori-175uvw` (`97018ae4`). The [preview](https://yourplace3d.github.io/3dcity-games/preview/pr-124/) includes
   [your own street first](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/own-door-trial.md) (`?try=owndoor`) and

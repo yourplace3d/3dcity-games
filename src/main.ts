@@ -1135,6 +1135,7 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
   welcoming = true;
   controls.enabled = false;
   if (game) game.held = true;
+  $('firsthome-next').hidden = !worn;
   $('firsthome-what').textContent = worn
     ? T.firstHomeWorn(what, rent)
     : T.firstHomeRent(what, rent);
@@ -1143,7 +1144,7 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
     ? T.firstHomeSaved(savedName() ?? '')
     : T.firstHomeCanSave;
   $('btn-firsthome-save').hidden = saving || !savingOpen;
-  $('btn-firsthome-go').textContent = saving ? T.goOn : T.later;
+  $('firsthome-save').hidden = !savingOpen;
   $('firsthome').hidden = false;
 }
 /** A card over the game that waits for a yes or a no (the homes' mission). */
@@ -1233,6 +1234,8 @@ function partyClosed(): void {
 }
 function closeWelcome(): void {
   $('firsthome').hidden = true;
+  if ($('firsthome-online').contains($('account'))) $('account-slot').append($('account'));
+  $('firsthome-info').hidden = false;
   welcoming = false;
   if (game) game.held = false;
   controls.enabled = playing && !paused;
@@ -1240,12 +1243,13 @@ function closeWelcome(): void {
 }
 $('btn-firsthome-go').addEventListener('click', closeWelcome);
 $('btn-firsthome-save').addEventListener('click', () => {
-  closeWelcome();
+  // Keep the welcome pause and the current city. Reuse the same form and pending request as the menu.
   save();
-  setScreen('start');
-  const box = $('account');
-  box.scrollIntoView({ block: 'center' });
-  box.querySelector('input')?.focus();
+  $('firsthome-info').hidden = true;
+  $('btn-firsthome-save').hidden = true;
+  $('firsthome-online').append($('account'));
+  $('firsthome-body').scrollTop = 0;
+  if (!document.body.classList.contains('touch')) $('account').querySelector<HTMLInputElement>('#cloud-form input:enabled')?.focus();
 });
 /** how long the player has looked around (s), and the wrong names picked */
 let lookedS = 0;
@@ -2644,6 +2648,7 @@ $('btn-city').addEventListener('click', () => {
   setPause(false);
   save();
   setScreen('start');
+  $('start').scrollTop = 0;
 });
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'KeyP' && e.code !== 'Escape') || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return;

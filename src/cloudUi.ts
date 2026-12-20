@@ -5,6 +5,7 @@
 
 import { cleanName, deviceLink, fitsOnline, savedName, savingOn, startSaving, stopSaving } from './cloud';
 import { T } from './i18n';
+import { isPreview } from './preview';
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -27,23 +28,31 @@ export function wireCloud(box: HTMLElement, home: string, suggested: () => strin
   const draw = (note = '', retry = false): void => {
     if (!savingOn() || retry) {
       box.innerHTML =
-        `<form id="cloud-form"><input type="text" maxlength="16" placeholder="${esc(T.yourName)}" autocomplete="off" required /><button>${esc(T.saveOnline)}</button></form>` +
+        `<form id="cloud-form"><input type="text" maxlength="16" aria-label="${esc(T.yourName)}" placeholder="${esc(T.yourName)}" autocomplete="off" required /><button>${esc(T.saveOnline)}</button></form>` +
         `<p class="small" id="cloud-note" aria-live="polite">${esc(note) || esc(T.cloudWhy)}</p>`;
       const form = box.querySelector<HTMLFormElement>('#cloud-form')!;
       const input = form.querySelector('input')!;
+      if (isPreview()) {
+        // A trial cannot write to the server. Never ask for a name or create a save code here.
+        input.disabled = form.querySelector('button')!.disabled = true;
+        box.querySelector('#cloud-note')!.textContent = T.cloudPreview;
+        return;
+      }
       input.value = savedName() || suggested();
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = cleanName(input.value);
         if (!name) return;
         form.querySelector('button')!.disabled = true;
+        input.blur();
+        box.querySelector('#cloud-note')!.textContent = T.cloudSaving;
         const saved = await startSaving(name);
         draw(saved ? '' : T.cloudFailed, !saved);
       });
       return;
     }
     box.innerHTML =
-      `<p class="small">${T.cloudSavedAs(`<b>${esc(savedName())}</b>`)}</p>` +
+      `<p class="small" role="status">${T.cloudSavedAs(`<b>${esc(savedName())}</b>`)}</p>` +
       `<div class="row"><button type="button" id="cloud-link">${esc(T.cloudOtherDevice)}</button><button type="button" id="cloud-stop">${esc(T.cloudStop)}</button></div>` +
       `<p class="small" id="cloud-note" aria-live="polite">${esc(note || (fitsOnline() ? '' : T.cloudTooBig))}</p><input id="cloud-url" type="text" readonly hidden aria-label="${esc(T.cloudLinkLabel)}" />`;
     const say = (t: string): void => {

@@ -140,6 +140,25 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Release decision · Continue the story after saving a first home
+
+The owner — “Ok let s put #126 live as well”. The release uses the same game files as
+[preview #126](https://github.com/yourplace3d/3dcity-games/pull/126) at `eb62caf`.
+The preview stays available separately. See [Now](#now) for deployment status.
+
+The owner, playing on iPad — “when i pressed save. This appeared and i wouldn t know how to
+continue with the story”. Save opened the city picker with the return button below the cities.
+
+The [first-home card](docs/arrival.md#first-flat) now keeps the street paused, shows the optional
+save form and keeps **Continue the story** in view. It points out the next repair job for a worn
+flat. **Back to the game** sits above the other choices when a game is already open. No changes
+to the save format, server, missions or day gates.
+
+The [touch test](tools/save-story-test.mjs) reproduced the switch to city selection on main.
+In Chromium on real Nuremberg tiles, a simulated failed save and retry kept the same home, cash
+and paused clock. The form and return button fit 613 × 519, 390 × 844 and 740 × 360. The preview
+sent no save requests. Online saving stays optional in the live game.
+
 ## 20 December 2026 · Release candidate · From a taxi fare to a company
 
 The owner, after the [crew trial](https://github.com/yourplace3d/3dcity-games/pull/122) — “So let s

@@ -185,6 +185,7 @@
         <div class="launch-body">
         <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 368 160" class="wordmark" role="img" aria-label="3DA"><g transform="translate(20,20) scale(1)" fill="none" stroke="#f4f1ea" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"><path d="M14,18 H52 a21,21 0 0 1 0,42 H34"/><path d="M52,60 a21,21 0 0 1 0,42 H14"/></g><g transform="translate(134,20) scale(1)" fill="none" stroke="#f4f1ea" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"><path d="M18,18 V102 H44 a42,42 0 0 0 0,-84 Z"/></g><polygon points="288.0,26.0 308.0,26.0 348.0,134.0 248.0,134.0" fill="#ffd400"/><polygon points="292.5,33.0 303.5,33.0 334.0,134.0 262.0,134.0" fill="#565b63"/><polygon points="297.2,42.0 298.8,42.0 299.1,51.0 296.9,51.0" fill="#f4f1ea"/><polygon points="296.6,61.0 299.4,61.0 299.9,75.0 296.1,75.0" fill="#f4f1ea"/><polygon points="295.7,87.0 300.3,87.0 301.0,107.0 295.0,107.0" fill="#f4f1ea"/><polygon points="294.5,120.0 301.5,120.0 302.0,134.0 294.0,134.0" fill="#f4f1ea"/></svg></h1>
         <h2 class="tag" data-t="tagline">Drive any city.</h2>
+        <button type="button" class="primary" id="btn-resume" hidden data-t="backToGame">Back to the game</button>
         <p data-t="startIntro">Choose a city, take the wheel and make your first delivery.</p>
         <!-- a first visit (the tour not finished): the ways to play folded away, one yellow button to play (main.ts, firstLook) -->
         <button type="button" id="btn-modes" aria-expanded="false" aria-controls="modes" hidden data-t="modesMore">Other ways to play</button>
@@ -207,9 +208,9 @@
         </div>
         <div class="places" id="places"></div>
         <!-- saving the game online under a name: optional, filled in by cloudUi.ts -->
-        <div id="account" hidden></div>
+        <div id="account-slot"><div id="account" hidden></div></div>
         <p class="small" id="where" hidden data-t="bakedWhere">This page carries the map of central Berlin, about 3 km across. The full game loads any city.</p>
-        <div class="row"><button id="btn-resume" hidden data-t="backToGame">Back to the game</button><button id="btn-scores" data-t="scoreboard">Scoreboard</button><button id="btn-homes" hidden data-t="trophiesBtn">Your homes</button></div>
+        <div class="row"><button id="btn-scores" data-t="scoreboard">Scoreboard</button><button id="btn-homes" hidden data-t="trophiesBtn">Your homes</button></div>
         <!-- a game from before the move to mindmacher.com, for a browser with no home here: filled in by bringOver.ts -->
         <p class="small" id="bring" hidden></p>
         <div class="row lang" id="lang" role="group" aria-label="Language" data-ta="aria-label:language"></div>
@@ -274,11 +275,23 @@
     </section>
     <section id="firsthome" class="over" hidden>
       <div class="card">
-        <div id="key-note"></div><h2 data-t="firstHome">Your first home</h2>
-        <p id="firsthome-what"></p>
-        <p data-t="firstHomeText">This town is now your home plate. Its banks are on the map: stop at one to pay in your cash, and fines can't touch it. Money in the bank pays for homes here.</p>
-        <p id="firsthome-save"></p>
-        <div class="row"><button class="primary" id="btn-firsthome-save" data-t="saveOnline">Save my game online</button><button id="btn-firsthome-go" data-t="keepDriving">Keep driving</button></div>
+        <div id="firsthome-body">
+          <div id="key-note"></div><h2 data-t="firstHome">Your first home</h2>
+          <div id="firsthome-info">
+            <p id="firsthome-what"></p>
+            <details>
+              <summary data-t="bank">Bank</summary>
+              <p data-t="firstHomeText"></p>
+            </details>
+            <p id="firsthome-save"></p>
+          </div>
+          <div id="firsthome-online"></div>
+          <p id="firsthome-next" data-t="firstHomeNext" hidden></p>
+        </div>
+        <div class="row">
+          <button id="btn-firsthome-save" data-t="saveOnline">Save my game online</button>
+          <button class="primary" id="btn-firsthome-go" data-t="storyGoOn">Continue the story</button>
+        </div>
       </div>
     </section>
     <section id="mission" class="over" hidden>

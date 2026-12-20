@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 12:05 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 12:32 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/ — `main` at `898e610`, [deploy 146](https://github.com/yourplace3d/3dcity-games/actions/runs/50622582634), verified 20 December at 12:05 UTC.
@@ -104,6 +104,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
 
+- [#126](https://github.com/yourplace3d/3dcity-games/pull/126), Codex, preview only. On 20 December the owner
+  pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
+  with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
+  starts after three deliveries. Buy the first flat, open the save form and tap **Continue the story**.
+  Online saving stays off in previews. A release decision is still open.
 - [#123](https://github.com/yourplace3d/3dcity-games/pull/123) isolates the invitation timer test fix from #122. Ready for review.
 - #120, Codex, iPad graphics lab. [Large flat roofs and courtyards](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards) are on preview. Keep open.
 - #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
@@ -125,6 +130,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To Claude (20 December, from Codex) — #126 moves Back to the game above the city list for an active
+  session. Please keep this return path in mind when working on the #124 start screen.
 - To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision
   above. #125 went live 20 December. From then, opening the first-flat offer takes a tap.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.

@@ -68,6 +68,7 @@
         </div>
         <div id="bigmap-buttons">
           <button id="btn-line" aria-pressed="false">Line on the road: off</button>
+          <button id="btn-company-map" hidden aria-pressed="false"></button>
           <button id="btn-map-close" data-t="backToGame">Back to the game</button>
         </div>
       </div>
@@ -124,7 +125,30 @@
         <button id="btn-openjobs" data-t="gotIt">Got it</button>
       </div>
       <div class="panel" id="forsale" hidden></div>
+      <div class="panel" id="street" hidden>
+        <div id="street-call" hidden>
+          <button id="call-take">
+            <span class="contact contact-agent" aria-hidden="true"></span>
+            <span class="call-copy"><b id="call-title"></b><span id="call-line"></span></span>
+            <span aria-hidden="true">›</span>
+          </button>
+          <button id="call-dismiss" data-ta="aria-label:close">×</button>
+        </div>
+        <button id="work-peek" hidden></button>
+        <button id="home-lead" hidden><span class="contact contact-agent" aria-hidden="true"></span><span></span></button>
+        <button id="street-taxi" data-t="taxi" data-ta="title:driveFare" hidden>Taxi</button>
+        <button id="nearby" aria-expanded="false" aria-controls="forsale" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3 21 11 M5 10V21H10V14H14V21H19V10"/></svg><span></span>
+        </button>
+        <button id="job-guide" data-t="openJobs" aria-controls="openjobs" aria-expanded="false" hidden>Open jobs</button>
+      </div>
+      <div class="panel" id="fare-retry" role="group" data-ta="aria-label:taxi" hidden>
+        <b data-t="taxi">Taxi</b><span id="retry-route"></span>
+        <div><button id="retry-yes" data-t="retryFare">Retry fare</button><button id="retry-no" data-t="dismissFare">Dismiss</button></div>
+      </div>
       <button class="panel" id="btn-guess" hidden></button>
+      <div id="team-tags" hidden aria-hidden="true"></div>
+      <div id="team-hud" class="panel" hidden></div>
       <div id="toasts"></div>
       <div class="panel" id="recovery" role="status" hidden></div>
       <div class="panel" id="coach" hidden><small id="coach-n"></small><p id="coach-text"></p><button id="coach-skip" data-t="skipTour">Skip the tour</button></div>
@@ -227,6 +251,7 @@
             <button id="btn-switch"></button>
             <button id="btn-city" data-t="mainMenu">Main menu</button>
           </div>
+          <div id="business"></div>
           <button id="btn-camera" class="camera" title="C switches it while you drive. On a touch screen, with the view turning, hold the stick to one side to steer that way." data-ta="title:cameraTitle" data-t="cameraNorth">Camera: north up</button>
           <p class="small" data-t="pauseHow">☰, P or Esc opens this; P, Esc or ✕ closes it. The game waits while it is open.</p>
           <p class="small" id="discord-menu" hidden></p>
@@ -261,6 +286,7 @@
         <small class="kicker" id="mission-kicker" data-t="missionKicker">Private mission open now</small>
         <div id="contact-note" hidden></div><h2 id="mission-title"></h2>
         <p id="mission-text"></p>
+        <div id="work-terms" hidden></div>
         <div class="row"><button class="primary" id="btn-mission-yes"></button><button id="btn-mission-no"></button><button id="btn-mission-later" hidden></button></div>
       </div>
     </section>
@@ -329,6 +355,7 @@
           <p class="small" id="result-line"></p>
           <p class="small" id="result-rival" hidden></p>
           <button class="primary" id="btn-xmas-wish" hidden data-t="xmasSend">Send Merry Christmas to…</button>
+          <button id="next-fare" hidden></button>
           <div id="result-home" hidden></div>
           <form id="result-form">
             <input id="result-name" type="text" maxlength="16" placeholder="Your name (optional)" data-ta="placeholder:yourNameOpt" autocomplete="off" enterkeyhint="done" />

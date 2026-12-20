@@ -18,6 +18,13 @@ import type { JobOutcome } from './game/game';
 /** the last step: the first delivery made */
 export const LAST_STEP = 3;
 
+/** Time since the first delivery. The frame that delivered the parcel predates the card.
+ * Keep long pauses out of its reading time, just as for queued HUD messages. */
+export function deliveryCardTime(previousStep: number, elapsed: number, heat: number, dt: number): number {
+  if (previousStep !== LAST_STEP) return 0;
+  return heat ? elapsed : elapsed + Math.min(dt, 0.25);
+}
+
 export interface TourFacts {
   /** in a car now */
   inCar: boolean;

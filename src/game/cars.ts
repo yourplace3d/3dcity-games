@@ -10,7 +10,8 @@ import type { PathState } from './roads';
 import type { World } from './world';
 
 export type CarKind = 'sedan' | 'sport' | 'van' | 'police' | 'bus' | 'tram' | 'train';
-export type Driver = 'none' | 'ai' | 'cop' | 'player';
+/** `staff`: one of the player's drivers, on a route (`staff.ts`): steered by `Game.pilotTo`, and not to be taken */
+export type Driver = 'none' | 'ai' | 'cop' | 'player' | 'staff';
 /**
  * A look of its own: `painted`, a bus in its own paint, not the yellow of the town's buses (`game/garage.ts`);
  * `funicular`, the one short car of a funicular (`FUNICULAR`); the others are the special cars a garage has
@@ -264,6 +265,8 @@ export class Car {
   sink = 0;
   /** down in a tunnel (`tunnels.ts`): out of sight, and out of reach of anything up on the ground */
   under = false;
+  /** A dispatched employee advances once per frame on the road graph. */
+  guided = false;
 
   constructor(readonly kind: CarKind, readonly colour = PAINT[Math.floor(Math.random() * PAINT.length)], tune?: { top?: number; acc?: number; len?: number }, readonly look: CarLook = '') {
     // a car of its own make: the looks of its kind, with its own top speed, pull and length
@@ -298,6 +301,10 @@ export class Car {
   }
 
   step(dt: number, world: World): void {
+    if (this.guided && this.driver === 'staff') {
+      world.tunnels?.step(this);
+      return;
+    }
     const c = this.controls;
     const dead = this.hp <= 0;
     let fx = Math.cos(this.th);

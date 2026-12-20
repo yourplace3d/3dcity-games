@@ -149,6 +149,7 @@ export const pt: Texts = {
   tagline: 'Dirija por qualquer cidade.',
   guideTitle: 'Controles e símbolos do mapa',
   startIntro: 'Escolha uma cidade, entre no carro e faça sua primeira entrega.',
+  startIntroDoor: 'Digite a sua rua, entre no carro e entregue na sua porta.',
   modesLabel: 'O que jogar',
   modesMore: 'Outros jeitos de jogar',
   modeRun: 'Desafiar amigos',
@@ -159,6 +160,7 @@ export const pt: Texts = {
   modeGuessText: 'Você cai numa cidade sem saber o nome. Dê uma volta e escolha entre quatro.',
   dropMe: 'Me larga em algum lugar',
   searchPlaceholder: 'Cidade, rua ou lat, lon',
+  searchPlaceholderDoor: 'Sua rua, uma cidade ou lat, lon',
   go: 'Ir',
   playAnyway: 'Jogar aqui mesmo assim',
   thinText:
@@ -218,6 +220,27 @@ export const pt: Texts = {
   boardEmpty: 'Nenhuma corrida ainda. Três entregas fazem uma corrida; o que elas rendem, menos as multas, é a pontuação.',
   newRun: 'Nova corrida',
   scoresKept: 'As pontuações ficam guardadas neste aparelho.',
+  // a corrida do dia de uma cidade, a mesma para todo mundo (dayRunUi.ts): um teste, e estas palavras são rascunhos
+  dayRunStands: (city, runs, score, time) => `Corrida do dia em ${city}: ${runs} ${runs === 1 ? 'corrida' : 'corridas'}, a melhor com ${score} em ${time}`,
+  dayRunMine: (city, rank, runs) => `Corrida do dia em ${city}: você está em ${rank}º de ${runs}`,
+  dayRank: (rank, runs, city) => `${rank}º de ${runs} hoje em ${city}`,
+  dayRunSet: (city) => `Você definiu a corrida do dia em ${city}`,
+  dayRunNone: (city) => `Ainda não há corrida do dia em ${city}`,
+  dayRunFirst: (city) => `Alguém definiu a corrida do dia em ${city} antes de você`,
+  dayRunNewDay: 'Um novo dia começou: essa era a corrida de ontem',
+  dayRunFull: (city) => `O placar de hoje em ${city} está cheio`,
+  dayRunBestStays: (score, time) => `Sua melhor de hoje continua: ${score} em ${time}.`,
+  dayRunPlay: 'Jogar a corrida do dia',
+  dayRunAgain: 'Jogar de novo',
+  dayRunSetBtn: 'Definir a corrida do dia',
+  dayRunMake: 'Tornar esta a corrida do dia',
+  dayRunSetText: 'Três entregas a partir do início da cidade. Ao terminar, elas viram a corrida do dia para todo mundo.',
+  dayRunMakeText: 'A corrida que você acabou de fazer pode ser ela: as mesmas três entregas para todo mundo aqui hoje.',
+  dayRunYou: 'você',
+  dayRunNote: 'Uma corrida do dia terminada é enviada: os lugares, a pontuação e o tempo, e um número aleatório guardado neste navegador. Nenhum nome, nada sobre você ou seu aparelho.',
+  dayRunNoteName: 'Uma corrida do dia terminada é enviada: os lugares, a pontuação e o tempo, um número aleatório guardado neste navegador e o nome acima. Todo mundo que abrir hoje a corrida do dia desta cidade vê o nome. Nada mais sobre você ou seu aparelho.',
+  dayRunToast: (city) => `Corrida do dia em ${city}: as mesmas três entregas para todo mundo`,
+  dayRunSetToast: (city) => `Três entregas: ao terminar, elas viram a corrida do dia em ${city}`,
 
   // ---------------------------------------------------------------- as telas em volta do jogo (main.ts)
   jobSupply: 'Carga pesada',
@@ -355,6 +378,7 @@ export const pt: Texts = {
   xmasRunToast: (where, onCar = false) =>
     onCar ? `Corrida de Natal: a árvore está em cima do seu carro. Leve até ${where}` : `Corrida de Natal: a árvore, os presentes e o trenó perdido do Papai Noel até ${where}`,
   xmasYours: () => 'sua casa',
+  xmasOwnDoor: () => 'sua própria porta',
   tourXmasGetInKeys: 'O carro ao seu lado tem uma árvore de Natal em cima: aperte <kbd>E</kbd> pra entrar.',
   tourXmasGetInTouch: 'O carro ao seu lado tem uma árvore de Natal em cima: toque em <b>Entrar</b>.',
   xmasGetInKeys: 'O carro ao seu lado tem uma árvore de Natal em cima: aperte E pra entrar',
@@ -412,11 +436,6 @@ export const pt: Texts = {
   noHomes: 'Nenhum imóvel ainda.',
   estateAria: (points, free) => `Imóveis e troféus: ${pts(points)} de imóvel${free ? `, você pode comprar ${free === 1 ? 'um apartamento' : `${free} apartamentos`} agora` : ''}`,
   replaceGame: (name) => `Trocar o jogo deste aparelho pelo jogo salvo de ${name}? O jogo e o placar daqui seriam perdidos.`,
-  bringLine: 'Jogou antes de 29 de novembro? Seu jogo ainda está no endereço antigo.',
-  bringLink: 'Trazer seu jogo',
-  bringAsk: 'Trazer seu jogo de antes? Ele substitui o jogo deste navegador.',
-  bringDone: 'Seu jogo de antes está aqui de novo.',
-  bringNone: 'Nenhum jogo anterior foi encontrado neste navegador.',
   cityNames: { Berlin: 'Berlim', Hamburg: 'Hamburgo', London: 'Londres', 'New York': 'Nova York', Tokyo: 'Tóquio' },
 
   // ---------------------------------------------------------------- o jogo em si (game.ts)
@@ -448,6 +467,7 @@ export const pt: Texts = {
   noDropOff: 'Sem destino pra este serviço daqui: tente outro posto',
   noRoadHome: 'Não tem rua daqui até o seu prédio: este é um serviço normal',
   flashPlain: 'Pacote no carro: leve até o anel amarelo',
+  flashOwnDoor: 'Pacote no carro: é pra sua própria porta, no anel amarelo',
   flashCargo: (line) => `${line} no carro: leve até o anel amarelo`,
   cargoLine: (what, to) => `${what} para ${to}`,
   places: {
@@ -491,6 +511,7 @@ export const pt: Texts = {
   splash: 'Tchibum!',
   delivered: 'Entregue',
   deliveryOf: (n, of) => `Entrega ${n} de ${of}`,
+  ownDoorDelivered: (n, of) => `Entregue na sua própria porta (${n} de ${of})`,
   forRunAndCash: (worth, cash) => `+${worth} pra corrida · ${cash} em dinheiro`,
 
   // ---------------------------------------------------------------- rádio, salvar online, Discord, extras

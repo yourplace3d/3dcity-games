@@ -498,6 +498,18 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   a server, to go on with it on another device, and can delete it there again; without a name nothing
   is sent (`src/cloud.ts`). The card says so under the button. A saved game not played for six months is
   deleted; 20,000 saved games at most for now, 150,000 characters each (`docs/supabase/saves_limits.sql`).
+  **A trial, not live** (`?try=besttime`, read only in a pull request's preview or on a developer's machine;
+  [docs/best-time-trial.md](docs/best-time-trial.md)): one run of three a day in each well-known city, the same
+  for everyone, with the day's best runs. With it on, asking how a city's day stands sends the city's name
+  (and, once that browser has sent a run, its random number); a finished run of the day is sent only after a
+  press on its button, which says so: its places, its score and time, a random number made and kept in
+  that browser, and the name in the field over the button, if the player left one there. That name is
+  optional, typed by the player (the field begins with the name of their own runs), kept with the run for
+  about a week and shown to everyone who opens that city's run that day while the run is among its best
+  five; the line under the button says that everyone can see it.
+  Nothing filters a rude name: one is blanked by hand, by a line in the SQL file's header. An online save
+  carries neither the random number nor that name. The live game sends none of this; the server's side of it
+  (`docs/supabase/day_runs.sql`) is applied since 20 December 2026, for the preview's trial (`src/dayRun.ts`).
 - **Heat.** Knocking people over, taking someone's car and ramming traffic or the police raise it (up to
   four badges). Driving the wrong way down a one-way street costs nothing, unless a police car sees you do
   it: then they follow you, at a distance, and never catch you for that alone. Turn off the street, drive
@@ -713,10 +725,10 @@ https://mindmacher.com/3da/ (Hostinger, by FTP), only when run by hand from the 
 goes live before it has been looked at. It then puts a forwarder at the old address,
 https://yourplace3d.github.io/3dcity-games/, that sends visitors on with the place, any challenge and the
 browser's progress (`tools/site/forwarder.html`, taken in by `tools/carry-in.js` where the new address
-has no game yet, or one with no home, no delivery and no save online). A player who comes back by a link to
-the new address never passes the old one, so until the end of January 2027 the start screen of a browser
-with no home says where the earlier game is, and its link fetches it through the old address
-(`src/bringOver.ts`; played in `tools/bring-test.mjs`). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
+has no game yet, or one with no home, no delivery and no save online). That happens by itself, and nothing on
+the start screen asks a player to fetch an earlier game: a line that did ("Bring your game over") was taken
+out on the owner's word of 20 December 2026. A player who comes back by a link to the new address never passes
+the old one and starts with the game their browser has here (played in `tools/bring-test.mjs`). One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, and
 the repository secrets `FTP_SERVER`, `FTP_USERNAME` and `FTP_PASSWORD` (an FTP account in hPanel limited to
 `public_html/3da`).
 
@@ -859,6 +871,16 @@ bridge pass the cars on it.
   is counted, and that the first ring and its drop-off are a short way on. Those eight are a plain run whatever
   the day; a ninth is a Christmas run (the tree on the car, its clock waiting, its way a short one). Then the
   tour skipped (two taps, and the steps after still counted) and left, and a browser that has done the tour.
+- `tools/day-run-test.mjs`: the trial of a day's run (`?try=besttime`) in a browser on real map tiles (Berlin),
+  its two functions answered by a stand-in that keeps a day as the SQL does: nothing of it without the switch
+  nor for a newcomer, the first of the day makes their run the day's on a press with the name typed over the
+  button, the next player sees that name, plays the same three deliveries without one and is told their place,
+  a name with markup in it is shown as text, at Christmas "Set today's run" is a plain run of three, and the
+  built game (after `npm run build`, as the live one is built) switches nothing on for the word.
+  `tools/day-run-sql-test.mjs` runs `docs/supabase/day_runs.sql` in a scratch PostgreSQL (never the game's own):
+  what a browser reaches, a day's rules, what is refused, the same sums as the game's, and a name cleaned as
+  the game cleans it (every character there is), replaced, taken off and blanked by hand. It takes about a
+  minute and a half.
 - `tools/first-delivery.mjs`: how far a player's very first delivery is, on real map tiles: from street corners
   in a town (`PLACES`, `SPOTS`), a plain run and a Christmas run laid out as the game lays them, for a player
   who has never delivered and for one who has; the way to the ring, its drop-off's way, the tree's way, what

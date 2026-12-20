@@ -186,8 +186,6 @@
         <div id="account" hidden></div>
         <p class="small" id="where" hidden data-t="bakedWhere">This page carries the map of central Berlin, about 3 km across. The full game loads any city.</p>
         <div class="row"><button id="btn-resume" hidden data-t="backToGame">Back to the game</button><button id="btn-scores" data-t="scoreboard">Scoreboard</button><button id="btn-homes" hidden data-t="trophiesBtn">Your homes</button></div>
-        <!-- a game from before the move to mindmacher.com, for a browser with no home here: filled in by bringOver.ts -->
-        <p class="small" id="bring" hidden></p>
         <div class="row lang" id="lang" role="group" aria-label="Language" data-ta="aria-label:language"></div>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <div id="busy" hidden><b id="busy-text" data-t="searching">Searching</b><i aria-hidden="true"></i></div>
@@ -341,6 +339,8 @@
             <input id="challenge-link" type="text" readonly hidden aria-label="Link to this run" data-ta="aria-label:runLinkLabel" />
           </div>
         </div>
+        <!-- today's run of the city, the same for everyone (dayRunUi.ts): a trial, only with ?try=besttime in a preview -->
+        <div id="day-run" hidden></div>
         <ol id="board"></ol>
         <p class="small" id="board-empty" hidden data-t="boardEmpty">No runs yet. Three deliveries make a run; what they earn, less any fines, is the score.</p>
         <div class="row">

@@ -109,6 +109,132 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial · The start screen without "Bring your game over"
+
+The owner, told that the line would stay: "No what is the bring your game over. That s what i don t understand or
+want to have". Earlier the same day: "The idea of importing the old game saves is an old one but impractical it
+will be an extra step in losing active players."
+
+*Player problem.* Since 5 December (#82) the start screen tells every browser without a home, so every newcomer:
+"Played before 29 November? Your game is still at the old address. Bring your game over", right under the
+Scoreboard button. It was meant for the few who played before the move to mindmacher.com and came back by a new
+link. Everyone else reads about an address they have never seen. *Change, on #124's branch, not live.* The line,
+its link, its words in three languages and its code are gone. A game still comes along by itself through the old
+address, as it has since 29 November: nothing asks a player to fetch one. *What it costs.* A player from before
+the move who comes back by a new link is no longer told how to fetch the earlier game; how many that is was never
+counted. *Evidence.* `tests/carryIn.test.ts` (two new tests fail on the page as it was); `tools/bring-test.mjs`
+on the built game, eight parts, in English, German and Portuguese. **Next:** the owner's word to put it live, as
+a pull request of its own from `main`. [Handoff](HANDOFF.md)
+
+## 20 December 2026 · Proposal · One scoreboard, one number: what a player is worth
+
+The owner, after the preview of the best-time trial: "The scoreboard idea is important but we need a different
+approach. Do a brainstorm on that i d say maybe houses or flats bought or jobs done can be a measurement . The
+idea of importing the old game saves is an old one but impractical it will be an extra step in losing active
+players. This needs also a solution". Later the same day: "I would put this live now. We can also do different
+scoreboards in the end but for now one very easy comparable will do. It got too complex. Worst like i said is
+importing save games. I d go for just a money count maybe."
+
+*Player problem.* As on 19 December, a player alone has nobody to beat. The day's run of a city does not answer
+it yet: 60 boards a day are far more than the runs finished in a day, so nearly every board would be empty, and
+no run was ever sent to the trial. *Proposal.* One board for everyone and one number: cash, savings and what the
+homes cost. Money held alone would fall with every home bought. The number is worked out from the game as the
+browser has it and sent by itself, so no save is imported and a player from before the board stands on it from
+their next visit. [The brainstorm](docs/scoreboard-one-number.md), with the measures side by side and what it
+takes. **Next:** the owner's word on its four open points (worth or money held, sent by itself, when, names).
+Nothing built. Suggested with it: the best-time trial is set aside, not removed.
+
+## 20 December 2026 · Playtest · The owner on the preview of #124, on an iPad
+
+The owner, with a picture of the preview's start screen ("Rosenheim" in the search box, a place already loaded,
+a trackpad's pointer on the screen): "Is that live yet? It did not react to the touch screen and i have some
+things i d change", then: "It s not love yet i just tested it. Write a handoff". It is not live.
+
+- **What did not react is not found.** The owner has not said which thing it was. In Chromium set up as an iPad
+  with a touch screen, on the published preview, a tap on "Go" after typing a town loaded it and a tap on ☰
+  opened the menu, with no page errors. Not tried: Safari's engine, which every iPad browser uses; a trackpad
+  attached; driving by touch.
+- **A rule in the code that fits, not confirmed:** the driving controls show only while the last press came from
+  a finger, and on an iPad with a trackpad the page opens without them. The live game has the same rule.
+- **The changes the owner has in mind are not named yet.**
+
+**Next:** ask the owner what they would change and which thing did not react.
+[Handoff](docs/handoff-trials-124.md).
+
+## 20 December 2026 · Trial · Both trials on a preview (#124); names on the day's board, its SQL applied
+
+Asked on 19 December whether to open a pull request for a preview, whether to apply the best time's SQL, about
+names, day and cities, and about the words, the owner answered: "1. Do as you see necessary 2. Ok 3. Names can
+be entered self so yes all else best practice 4. What do you mean and what do you suggest?"
+
+- **[#124](https://github.com/yourplace3d/3dcity-games/pull/124)** is a draft pull request for both trials, so
+  that they have a preview. Not for merging until the owner says so.
+  [Your own street](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?first5&try=owndoor,nochristmas) (`first5` makes each visit a first one) and
+  [today's run in Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin).
+- **Names, decided by the owner:** optional, typed by the player in a field over the button that sends a run,
+  and shown with that run while it is among a city's best five of the day. The server keeps letters, digits and
+  `. _ -`, 16 characters at most. Nothing filters a rude name; a line in the SQL file blanks one by hand.
+- **Day and cities, left by the owner to best practice:** kept as built. The day in UTC, as one course a day
+  is what makes two times comparable; the 60 cities the game knows by name, as a board needs players.
+- **The SQL is applied** to the Supabase project since 20 December, 08:27 UTC (migration `day_runs`): three new
+  tables and eight functions, nothing changed that was there. On the project: a browser reaches the two
+  functions and no table; three runs sent inside a transaction that was undone came out right, names cleaned;
+  the preview read the real server and showed "No run in Berlin yet today". No run was sent and kept.
+- **A run sent from the preview is real:** the first for a city sets that city's run of the day there.
+- Checks: 1,110 unit tests, the build, `tools/day-run-test.mjs` and `tools/day-run-sql-test.mjs`.
+  [Notes](docs/best-time-trial.md#on-the-supabase-project-20-december-2026).
+
+**Suggested to the owner, not decided:** keep the start screen's two lines as the own-street trial has them;
+post "Which city is the worst to deliver in?" first, and "How long does a parcel take to your own front door?"
+on the day own street goes live. **Next:** the owner plays both on the preview.
+
+## 19 December 2026 · Trial · A best time per city: today's run (`?try=besttime`)
+
+The third of the proposals below, built on `claude/brave-cori-175uvw` behind a switch that works only in a preview
+and on a developer's machine. Not live, not merged, and **its SQL is not applied**: until the owner has it applied
+to the Supabase project, the trial shows nothing, in a preview too.
+[What it is, what is sent, and what is open](docs/best-time-trial.md).
+
+- **With the switch,** each of the game's 60 well-known cities has one run of three a day, the same three
+  deliveries for everyone, and the day's best runs as score and time: in a run's result and under "Scoreboard".
+  No names. The first finished run sent is the day's course, and a run is sent only after a press on a button
+  that says so.
+- **Provisional, so that it can be played:** no names, the best of the UTC day, those 60 cities. None of the
+  three is decided.
+- **A time comes from the player's browser.** The server refuses what cannot be (a score above a run's most, a
+  time under the course in straight lines); it cannot tell a run that was driven from one that was made up.
+- **Checked:** 42 unit tests; in a browser on Berlin tiles with a stand-in for the two functions
+  (`tools/day-run-test.mjs`), where the player was moved by hand from ring to ring; the SQL in a scratch
+  PostgreSQL in the container (`tools/day-run-sql-test.mjs`). Never against Supabase, never by a player.
+
+**Next, for the owner:** names or none; day, week or all time; which cities; and whether to apply
+`docs/supabase/day_runs.sql`. A preview writes to the same Supabase project as the live game.
+
+## 19 December 2026 · Trial · Your own street first (`?try=owndoor`), and three questions for posts
+
+The owner: "Start building the last three suggestions you had form the Reddit post" (the proposal below). Built
+on `claude/brave-cori-175uvw`, behind a switch that works only in a preview and on a developer's machine. Not
+live, not merged; it changes the first run, so not before the counts of 23 December are read.
+[What it does, the numbers and what is open](docs/own-door-trial.md).
+
+- **With the switch,** the start screen asks for the player's own street, and a player who has never delivered
+  and names a street, a house or coordinates is put down about 300 m of road from it. The first delivery ends at
+  that place: one ring on the way in a plain run, the tree in a Christmas run. Everyone else, and every place
+  where no such way can be laid, gets today's start.
+- **Measured, laid out and not driven,** at 24 street corners each in eight towns: laid to the door at 190 of 192,
+  none against a one-way street, ring and delivery together 295 to 304 m in the middle of each town and 448 m at
+  the longest. In the browser, on one street in Berlin with the game's own driver, the first "Delivered" came
+  after 21 s of play. No player has tried it.
+- **Without the switch** nothing changes: all 1,089 unit tests, and the Christmas, first-minute and spawn checks
+  in the browser.
+- **Three questions anyone can answer about their own town** are drafted in German and English in
+  [the Discord drafts, section 7](docs/discord-first-posts.md#7-a-question-anyone-can-answer-drafts-19-december-2026-none-picked-none-posted).
+  None is posted.
+
+**Next, for the owner:** play it on a preview once the branch has a pull request; pick the words and a question;
+say whether a link's coordinates should count as a door. Counting who starts at a door needs a change on the
+server and is not built.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with

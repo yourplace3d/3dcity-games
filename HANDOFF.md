@@ -4,6 +4,126 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## "Bring your game over" taken off the start screen (20 December 2026, on `claude/brave-cori-175uvw`, not live)
+
+By session_01SDAhzH2XYMS8Lkoi4EZVeC. The owner, 20 December: "The idea of importing the old game saves is an old
+one but impractical it will be an extra step in losing active players", and, told that the line would stay: "No
+what is the bring your game over. That s what i don t understand or want to have".
+
+- **What the line was** (the entry of 4 December below, #82, live since 5 December): on the start screen, under
+  the Scoreboard button, for every browser with no home and no game saved online, so for every newcomer:
+  "Played before 29 November? Your game is still at the old address. Bring your game over". Its link went
+  through the old address and came back with the game. It would have gone by itself after 31 January 2027.
+- **Taken out:** `src/bringOver.ts`, its place in `index.html`, its wiring in `src/main.ts`, its rules in
+  `src/styles.css`, and the five words `bringLine`, `bringLink`, `bringAsk`, `bringDone`, `bringNone` in
+  `src/lang/en.ts`, `de.ts` and `pt.ts`.
+- **Left as it is, on purpose:** the old address's forwarder (`tools/site/forwarder.html`) and
+  `tools/carry-in.js`, code unchanged, comment updated. A game still comes along by itself through the old
+  address where the game here is untouched (no home, no delivery, not saved online). The rule for a game that
+  was asked for (`?bringover=1` with the note `3da-bring-ask` in the tab) stays too: nothing in the game leaves
+  that note any more, but a start screen opened before the update can, and its press then still brings the
+  game. `3da-brought` and `3da-bring` are still written and nothing reads them. All of it can go when the
+  forwarder goes. Why not more: this change is about the line a player sees, not about how a game is carried.
+- **What it costs:** a player from before the move who comes back by a mindmacher.com link is no longer told
+  how to fetch the earlier game. They get it only by opening the old address before they deliver here. How
+  many players that is was never counted. Safari removes a site's stored game after seven days of use without
+  a tap on that site, so on an iPhone, an iPad or a Mac's Safari such a game is most likely gone already
+  (looked up on 4 December, not tried on a device).
+- **Tested:** `tests/bringOver.test.ts` is now `tests/carryIn.test.ts`: its 15 tests of `carry-in.js` as they
+  were, the three of when the line shows gone, two new ones (no place, style or words for the line) that fail
+  on the page as it was. `npx tsc --noEmit` clean, `npx vitest run` 89 files and 1,109 tests, `npm run build`.
+  `tools/bring-test.mjs` rewritten, eight parts on the built game with both addresses stood in for: through
+  the old address the game comes along; by a new link the start screen says nothing about an earlier game; a
+  game begun here still gives way to one from a bookmark of the old address; deliveries here, a home here and
+  a made-up link are left alone; a tab from before the update still brings its game; no such line in German
+  or Portuguese. Looked at: a picture of the start screen at 1180 by 820, the languages now straight under
+  the Scoreboard button. **Not checked:** a phone, a real iPad, `tools/first-minute-test.mjs` (the start
+  screen lost one line; nothing in a run changed).
+- **Open:** going live is the owner's word. It needs a pull request of its own from `main`: this branch holds
+  the two trials of #124. The commit touches none of their files but `src/main.ts`, `src/lang/*`, `index.html`
+  and `src/styles.css`, in other lines.
+
+## Two trials behind switches: your own street first and a best time per city (19 December 2026, not live)
+
+**Begin with [docs/handoff-trials-124.md](docs/handoff-trials-124.md)** (20 December): the owner has played the
+preview on an iPad, said "It did not react to the touch screen and i have some things i d change", and has not
+yet named the changes. What did not react is not found.
+
+By session_01SDAhzH2XYMS8Lkoi4EZVeC, on the owner's "Start building the last three suggestions you had form the
+Reddit post" (the devlog's proposal of 19 December). On `claude/brave-cori-175uvw`: `30b4f9d8` (own door, and the
+questions for posts), `66f60950` (best time), merged in `e6f49c92`, `1f97a11e` (names). Draft pull request #124
+since 19 December, with its preview; the owner has not said how either plays. Both switches are read once as the page opens and only in a preview or on a developer's
+machine (`isPreview() || import.meta.env.DEV`); the built live game ignores them. For the owner's side of it read
+[docs/own-door-trial.md](docs/own-door-trial.md) and [docs/best-time-trial.md](docs/best-time-trial.md); this
+entry is what a next session needs on top.
+
+**Your own street first, `?try=owndoor`** (`src/game/ownDoor.ts`, `src/game/game.ts`, `src/christmasUi.ts`,
+`src/places.ts`, `src/main.ts`)
+
+- `findPlace` now says whether a place is a street or a house (`Found.door`: Photon's `housenumber`, `street`,
+  `osm_key` highway or building, type house or street; Nominatim's `place_rank` 26 and up). Typed coordinates,
+  a link's coordinates and "Where I am" count as a door too. `go()` carries it as its fifth argument.
+- `startForDoor` finds the door's ring on the nearest street (within `OWN_DOOR_STREET_M` 200 m) and a place to
+  start 240 to 380 m of road from it, then 200 to 480 m in a second go (`OWN_ASKS`). `placeAway` is the search
+  for such a place; `ChristmasUi.startAway` (a wish with an address) now uses it too, with its own numbers.
+- `Game.startFromDoor` moves the start and keeps the door; `Game.doorRing` lays the one ring on the way and plans
+  its drop-off at the door (`Plan.door`, `Job.door`); `take()` says the door's words and gives no shop's cargo.
+  In a Christmas run `ChristmasUi.course({ door })` makes the door the tree's home.
+- **Why these numbers.** The way is a newcomer's first delivery of today (269 to 306 m in the middle, the
+  owner's rule of 13 December). The wider second go, the 200 m to a street and the 48 tries are estimates; the
+  tries were turned until a stand-in town of one-way blocks left no start unfound (24 tries: 8 of 400, 40: 1,
+  60: 0).
+- **Two things the streets taught, both with a test.** (1) On a one-way street `RoadNet.route` can begin with a
+  few metres back to the corner just passed without calling the way `against`; a start is only taken where the
+  way sets off ahead of the car (`setsOffAhead` in `placeAway`). (2) The place named lies up to 375 m from the
+  middle of the part of town loaded (the grid, `areaCentre`), so a start 300 m from it can be where the next part
+  loads at once (`RECENTRE_M` 450). A plan made in the last part is void (`Plan.in`), and the first browser run
+  lost the door that way. So the door is a place on the earth (`Game.ownDoor.at`), `take()` plans a door's
+  drop-off again in the new part, and `startForDoor` takes a start where the next part is not asked for (`calm`)
+  before any other.
+- **Tested.** `tests/ownDoor.test.ts` (21), `tests/places.test.ts`. `tools/own-door-test.mjs` (seven parts on
+  Berlin tiles; it answers the place search itself, as Photon and Nominatim cannot be reached from a cloud
+  session). `tools/first-delivery.mjs` gained an own-door block: 24 street corners each in Berlin, Hamburg,
+  Nuremberg, Lisbon, New York, Paris, Tübingen and São Paulo, laid to the door at 190 of 192 for a plain run and
+  for the tree, none against a one-way street. That tool switches the next-part check off while it lays runs out
+  and on again while a door's start is found (`asking`), or the `calm` rule would not be measured.
+- **Open.** The words; whether a link's coordinates should count as a door; counting (it would need a value in
+  `count_play` on the server, the owner's to change); nothing of it before the counts of 23 December.
+
+**A best time per city, `?try=besttime`** (`src/dayRun.ts`, `src/dayRunUi.ts`, hooks in `src/main.ts`,
+`docs/supabase/day_runs.sql`)
+
+- One run of three a day in each of the 60 well-known cities, the first finished run sent being the day's
+  course, with the day's best runs. A run is sent only on a button's press.
+- **Names** (the owner, 19 December: "Names can be entered self so yes all else best practice"): a field over
+  the send button, prefilled with the name of the player's own runs; `day_name()` in the SQL and `cleanDayName`
+  in the game keep the same characters (one list of code points, tested against each other). No filter for
+  rude names. Day (UTC) and the 60 cities stayed as built.
+- **The SQL is applied** to `3da-waitlist` since 20 December 2026, 08:27 UTC (migration `day_runs`), on the
+  owner's "Ok". It cannot be applied twice: a change is a new file and a new migration. A preview talks to the
+  same project as the live game, so a run sent from #124's preview is kept there and the first for a city sets
+  that city's run of the day. The header of `docs/supabase/day_runs.sql` has the lines to take a run off, blank
+  a name and empty the tables.
+- Checked on the project after applying: grants (a browser reaches `day_run` and `day_run_send`, no table),
+  three runs inside an undone transaction, one read with the public key, and the preview's "Scoreboard" with
+  only that read let through. No run was sent and kept: a check must not set a city's run of the day.
+- `3da-day-id`, `3da-day-city` and `3da-day-name` are in `PRIVATE` in `src/cloud.ts`, so an online save does not
+  carry them.
+- **Tested.** `tests/dayRun.test.ts`, one in `tests/cloud.test.ts`; `tools/day-run-test.mjs` (Berlin tiles, a
+  stand-in for the two functions, the player moved by hand from ring to ring); `tools/day-run-sql-test.mjs`
+  against a scratch PostgreSQL 16 in the container (the project runs PostgreSQL 17).
+- **Open.** Whether the first player's run should be the day's; what a board with typed names needs before it
+  could go live (`docs/best-time-trial.md`).
+
+**Both together:** `npx tsc --noEmit` clean, 89 test files with 1,089 tests (1,110 since the names), the build; in the browser on the
+merged tree `tools/christmas-test.mjs`, `tools/own-door-test.mjs`, `tools/day-run-test.mjs`, `tools/first-minute-test.mjs` (nine set-ups) and
+`tools/spawn-test.mjs` pass. The Christmas check failed once before the merge, at its last step (out of season,
+a 60 s wait for the camera to come down), while other checks loaded the same machine; it passed on the merged
+tree. Not checked: a phone, a real player, anything against Supabase.
+
+**For the next session.** A fork's worktree under `.claude/worktrees/` is not part of the repository: never
+`git add -A` here. `tools/*.mjs` start their server in the directory they are run from.
+
 ## A gentler first star and a quiet Discord line (live since 19 December 2026, 15:37 UTC, with #118)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E ("3DA: what brings players back"), on the owner's playtest of #118 and their

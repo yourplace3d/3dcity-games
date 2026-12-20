@@ -16,6 +16,8 @@ const CAR: Record<KeptKind | SpecialId, string> = { sedan: 'car', sport: 'sports
 /** a special car as it is first spoken of: plain words, no makes */
 const SPECIAL_A: Record<SpecialId, string> = { convertible: 'an old cream convertible', limo: 'a long black limousine', coupe: 'a dark-green coupé', round: 'a small round old car', truck: 'a rubbish truck', roadster: 'a light yellow roadster' };
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+/** "1st", "2nd", "3rd", "4th", "11th", "22nd": a place on a board */
+const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 const fmtTime = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 /** "three deliveries", for a run of that many */
 const deliveries = (n: number) => `${COUNT[n] ?? n} ${n === 1 ? 'delivery' : 'deliveries'}`;
@@ -111,6 +113,8 @@ export const en = {
   tagline: 'Drive any city.',
   guideTitle: 'Controls and map symbols',
   startIntro: 'Choose a city, take the wheel and make your first delivery.',
+  /** trial `?try=owndoor` (`game/ownDoor.ts`): the start screen asks for the player's own street */
+  startIntroDoor: 'Type your own street, take the wheel and deliver to your own door.',
   modesLabel: 'What to play',
   modesMore: 'Other ways to play',
   modeRun: 'Compare with friends',
@@ -121,6 +125,7 @@ export const en = {
   modeGuessText: 'You are put down in a city without its name. Drive around and pick it from four.',
   dropMe: 'Put me down somewhere',
   searchPlaceholder: 'City, street or lat, lon',
+  searchPlaceholderDoor: 'Your street, a city or lat, lon',
   go: 'Go',
   playAnyway: 'Play here anyway',
   thinText: '<b>There isn\'t much on the map here yet.</b> You can play, but the streets will feel empty. We\'d recommend adding to the map first: this game is built from OpenStreetMap, which anyone can edit.',
@@ -174,6 +179,27 @@ export const en = {
   boardEmpty: 'No runs yet. Three deliveries make a run; what they earn, less any fines, is the score.',
   newRun: 'New run',
   scoresKept: 'Scores are kept on this device.',
+  // today's run of a city, the same for everyone (dayRunUi.ts): a trial, and these words are drafts
+  dayRunStands: (city: string, runs: number, score: string, time: string) => `Today’s run in ${city}: ${runs} ${runs === 1 ? 'run' : 'runs'}, best ${score} in ${time}`,
+  dayRunMine: (city: string, rank: number, runs: number) => `Today’s run in ${city}: you are ${nth(rank)} of ${runs}`,
+  dayRank: (rank: number, runs: number, city: string) => `${nth(rank)} of ${runs} in ${city} today`,
+  dayRunSet: (city: string) => `You set today’s run in ${city}`,
+  dayRunNone: (city: string) => `No run in ${city} yet today`,
+  dayRunFirst: (city: string) => `Someone set today’s run in ${city} before you`,
+  dayRunNewDay: 'A new day has begun: that was yesterday’s run',
+  dayRunFull: (city: string) => `Today’s board in ${city} is full`,
+  dayRunBestStays: (score: string, time: string) => `Your best today stays ${score} in ${time}.`,
+  dayRunPlay: 'Play today’s run',
+  dayRunAgain: 'Play it again',
+  dayRunSetBtn: 'Set today’s run',
+  dayRunMake: 'Make it today’s run',
+  dayRunSetText: 'Three deliveries from the city’s start. Finished, they are today’s run for everyone.',
+  dayRunMakeText: 'The run you just finished can be it: the same three deliveries for everyone here today.',
+  dayRunYou: 'you',
+  dayRunNote: 'A finished run of the day is sent: its places, score and time, and a random number kept in this browser. No name, nothing about you or your device.',
+  dayRunNoteName: 'A finished run of the day is sent: its places, score and time, a random number kept in this browser, and the name above. Everyone who opens this city’s run today can see the name. Nothing else about you or your device.',
+  dayRunToast: (city: string) => `Today’s run in ${city}: the same three deliveries for everyone`,
+  dayRunSetToast: (city: string) => `Three deliveries: finished, they are today’s run in ${city}`,
 
   // ---------------------------------------------------------------- the screens around the game (main.ts)
   jobSupply: 'Supply run',
@@ -317,6 +343,8 @@ export const en = {
   xmasRunToast: (where: string, onCar = false) => (onCar ? `Christmas run: the tree is on your car. Bring it to ${where}` : `Christmas run: the tree, the presents and Santa’s missing sled to ${where}`),
   /** where a Christmas wish's run goes, when it came with the friend's own address */
   xmasYours: (_c: Case = 'dat') => 'your home',
+  /** where a newcomer's tree goes who named a street or a house of their own (`game/ownDoor.ts`) */
+  xmasOwnDoor: (_c: Case = 'dat') => 'your own door',
   /** the car the tree waits on, said as play begins: in the tour's card, and as a line instead of "Walk to a car and press E" */
   tourXmasGetInKeys: 'The car beside you has a Christmas tree on its roof: press <kbd>E</kbd> to get in.',
   tourXmasGetInTouch: 'The car beside you has a Christmas tree on its roof: tap <b>Get in</b>.',
@@ -380,12 +408,6 @@ export const en = {
   noHomes: 'No homes yet.',
   estateAria: (points: number, free: number) => `Real estate and trophies: ${points} home ${points === 1 ? 'point' : 'points'}${free ? `, you may buy ${free} ${free === 1 ? 'flat' : 'flats'} now` : ''}`,
   replaceGame: (name: string) => `Replace the game on this device with ${name}'s saved game? The game and scoreboard here would be lost.`,
-  /** the start screen, to a browser with no home: a game from before the move to mindmacher.com (`bringOver.ts`) */
-  bringLine: 'Played before 29 November? Your game is still at the old address.',
-  bringLink: 'Bring your game over',
-  bringAsk: 'Bring your earlier game over? It takes the place of the game in this browser.',
-  bringDone: 'Your earlier game is here again.',
-  bringNone: 'No earlier game was found in this browser.',
   /** the city buttons on the start screen, where the language names them otherwise */
   cityNames: {} as Record<string, string>,
 
@@ -418,6 +440,8 @@ export const en = {
   noDropOff: 'No drop-off for this job from here: try another station',
   noRoadHome: 'No road from here to your building: this one is an ordinary job',
   flashPlain: 'Package on board: get it to the yellow ring',
+  /** a newcomer's first package, which goes to the place they named (`game/ownDoor.ts`) */
+  flashOwnDoor: 'Package on board: it is for your own door, at the yellow ring',
   /** a package for a place of a kind (`game/cargo.ts`): "Flour for the bakery" */
   flashCargo: (line: string) => `${line} on board: get it to the yellow ring`,
   cargoLine: (what: string, to: string) => `${what} for ${to}`,
@@ -467,6 +491,7 @@ export const en = {
   splash: 'Splash!',
   delivered: 'Delivered',
   deliveryOf: (n: number, of: number) => `Delivery ${n} of ${of}`,
+  ownDoorDelivered: (n: number, of: number) => `Delivered to your own door (${n} of ${of})`,
   /** a run's delivery worth more than a job pays: what it adds to the run's score, and the cash paid */
   forRunAndCash: (worth: string, cash: string) => `+${worth} for the run · ${cash} cash`,
 

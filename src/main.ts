@@ -11,6 +11,8 @@ import { dragAngle, dragSpot } from './firstDrive';
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
+import { dayRunOn } from './dayRun';
+import { DayRunUi, paintDayRun } from './dayRunUi';
 import { journey, cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
@@ -19,9 +21,8 @@ import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
-import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
-import { markPreview } from './preview';
+import { isPreview, markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
@@ -62,6 +63,23 @@ import type { LngLat } from './geo/projection';
 import { applyPage, lang, LANGS, metres, money, setLang, T, type Lang } from './i18n';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
+/**
+ * Trial `?try=owndoor` (`game/ownDoor.ts`): the start screen asks for the player's own street, and a newcomer who
+ * starts at a street or a house makes their first delivery to it. Only in a preview of a pull request and on a
+ * developer's machine, never in the live game, as a hidden gem's link (`garageUi.ts`). Read once, as the page opens.
+ */
+const OWN_DOOR = ((): boolean => {
+  try {
+    return (isPreview() || import.meta.env.DEV) && (new URLSearchParams(location.search).get('try') ?? '').split(',').includes('owndoor');
+  } catch {
+    return false;
+  }
+})();
+if (OWN_DOOR) {
+  // the start screen's words for it, filled in with the rest of the page
+  document.querySelector<HTMLElement>('[data-t="startIntro"]')?.setAttribute('data-t', 'startIntroDoor');
+  document.getElementById('q')?.setAttribute('data-ta', 'placeholder:searchPlaceholderDoor');
+}
 // the page's own texts, in the player's language, before anything is shown
 applyPage();
 
@@ -79,8 +97,6 @@ const SAVE = 'drive-it-3d';
 
 const canvas = $<HTMLCanvasElement>('scene');
 const status = $('status');
-// a game from before the move to mindmacher.com: the start screen says how to bring it over (bringOver.ts)
-const drawBring = wireBring($('bring'), () => ({ homes: loadHomes().homes.length, delivered: load().delivered }), !!BAKED);
 // the legends on the page in the colours of the rings in the game
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
@@ -111,9 +127,11 @@ let xmas: ChristmasUi | null = null;
  * A run of three: the one a friend sent; else, at Christmas, the tree, the presents and Santa's sled to a home
  * (`christmasUi.ts`); else three packages from street corners, as always.
  */
-function startRun(sent: Course | null = null): void {
+function startRun(sent: Course | null = null, door?: LngLat): void {
   if (!game) return;
-  const laid = !sent && !secret ? xmas?.course() ?? null : null;
+  const laid = !sent && !secret ? xmas?.course(door ? { door } : {}) ?? null : null;
+  // trial `?try=owndoor`, a plain run to a newcomer's own door: they start a first delivery's way from it
+  if (!sent && !laid && door) game.startFromDoor(door);
   // a friend's Christmas run is one at Christmas only: out of season its legs are plain deliveries from the same
   // places, as a page from before reads them. Until 9 December 2026 it was a Christmas run on any day: a tree on the
   // car, the sleigh and the Christmas trophy in March
@@ -136,8 +154,11 @@ let wishRun: Game['run'] | null = null;
  */
 let wishLate: 'over' | 'nowhere' | null = null;
 
-/** The Christmas run from here, if it can be laid out (`christmasUi.ts`): true when it began. `home`: a wish's address. */
-function startXmas(o: { home?: LngLat } = {}): boolean {
+/**
+ * The Christmas run from here, if it can be laid out (`christmasUi.ts`): true when it began. `home`: a wish's
+ * address. `door`: a newcomer's own door (trial `?try=owndoor`).
+ */
+function startXmas(o: { home?: LngLat; door?: LngLat } = {}): boolean {
   const laid = game && !secret ? (xmas?.course(o) ?? null) : null;
   if (!game || !laid) return false;
   game.newRun(laid.course, { where: laid.where });
@@ -165,6 +186,37 @@ let busy = false;
 let placeName = '';
 /** the run someone sent that is being played: its name, score and time are the ones to beat */
 let rival: Challenge | null = null;
+/**
+ * today's run of a well-known city, the same for everyone, in a run's result and under "Scoreboard" (`dayRunUi.ts`):
+ * a trial, there only with `?try=besttime` in a preview of a pull request or on a developer's machine
+ */
+const dayRun: DayRunUi | null = dayRunOn() && !BAKED
+  ? new DayRunUi({
+      starts: PLACES.map(([, lat, lon]) => ({ lat, lon })),
+      delivered: () => game?.delivered ?? load().delivered,
+      play: playDayRun,
+      money: (n) => fmtMoney(n),
+      time: (s) => fmtTime(s),
+      name: lastName,
+      keepName,
+      toast: (text) => toast(text, 'info'),
+      paint: (view) => paintDayRun($('day-run'), view, (name) => void dayRun?.press(name)),
+    })
+  : null;
+/**
+ * A press on its button: the place loaded and the course played from its start, as a run someone sent is, with
+ * nobody's name to beat (`go`); a course without deliveries is a plain run of the game's own. The run that began.
+ */
+async function playDayRun(city: string, course: Course): Promise<object | null> {
+  $('result').hidden = true;
+  fresh = null;
+  openJobs(false);
+  setPause(false);
+  save();
+  setScreen('start');
+  await go(course.start, city, DayRunUi.asSent(city, course));
+  return game && playing && !game.run.over ? game.run : null;
+}
 /** the place has a name to announce, not only coordinates */
 let placeKnown = false;
 /** the name has been shown since this place was loaded */
@@ -439,8 +491,12 @@ function setScreen(screen: 'start' | 'play'): void {
   if (!playing) firstLook();
 }
 
-/** Load a place and start playing in it. `here`: the place is where the visitor is ("Where I am"), which is never counted. */
-async function go(at: LngLat, name?: string, sent: Challenge | null = null, here = false): Promise<void> {
+/**
+ * Load a place and start playing in it. `here`: the place is where the visitor is ("Where I am"), which is never
+ * counted. `door`: the place is a street or a house rather than a town (the search said so, coordinates were
+ * given, or the device was asked): with the trial `?try=owndoor` a newcomer's first delivery goes to it.
+ */
+async function go(at: LngLat, name?: string, sent: Challenge | null = null, here = false, door = false): Promise<void> {
   if (busy) return;
   busy = true;
   // a friend's party from the link is for its own place only: going anywhere else drops it, and the link
@@ -741,12 +797,16 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     if (!dropping) trophies.visit(at.lat, at.lon);
     // which city is played; not one a Where am I? round put the player in, nor the place "Where I am" found
     if (!BAKED && !dropping && !here) countCity(at);
+    // today's run of the city (a trial): nothing is asked about where the visitor is, nor in a Where am I? round
+    dayRun?.placed(at, here || dropping);
     // Christmas: the first place of a visit begins with the Christmas run, the tree on the car beside the player,
     // whatever way of playing was chosen (the owner, 8 December: "Each player who starts the game again starts
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    // trial `?try=owndoor`: a newcomer who named a street or a house, in a run of the game's own (`game/ownDoor.ts`)
+    const ownDoor = OWN_DOOR && door && game.newcomer && !dropping && !sent && !linkParty && !linkInvite && !secret;
+    const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : ownDoor ? { door: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -767,9 +827,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     }
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
     else if (linkParty || linkInvite) game.openPlay();
-    else if (sent || mode === 'run') startRun(sent?.course ?? null);
+    else if (sent || mode === 'run') startRun(sent?.course ?? null, ownDoor ? at : undefined);
     else game.openPlay();
-    rival = sent;
+    // today's run is played as a run sent, with nobody's name to beat
+    rival = dayRun?.starting(sent) ? null : sent;
     const known = name ?? nearCity(at);
     placeName = known ?? `${at.lat.toFixed(2)}, ${at.lon.toFixed(2)}`;
     placeKnown = !!known;
@@ -1518,7 +1579,7 @@ function parseLatLon(q: string): LngLat | null {
 
 async function search(q: string): Promise<void> {
   const typed = parseLatLon(q);
-  if (typed) return go(typed);
+  if (typed) return go(typed, undefined, null, false, true);
   if (busy) return;
   busy = true;
   status.className = 'status';
@@ -1532,7 +1593,7 @@ async function search(q: string): Promise<void> {
     status.textContent = found === 'none' ? T.searchNone : T.searchSilent;
     return;
   }
-  await go(found.at, found.name);
+  await go(found.at, found.name, null, false, !!found.door);
 }
 
 // ------------------------------------------------------------------ scoreboard
@@ -1612,6 +1673,8 @@ function showBoard(run: Score | null): void {
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
   drawBoard();
+  // the scoreboard on its own: today's run of the city last played
+  if (!run) dayRun?.board();
   $('result').hidden = false;
   playing = false;
   controls.enabled = false;
@@ -1651,6 +1714,8 @@ function runEnded(score: number, seconds: number): void {
   const course = game ? { start: game.course.start, legs: [...game.course.legs] } : null;
   addScore(run);
   if (!BAKED) countPlay('run');
+  // how the city's run of today stands, for the result (a trial, `dayRunUi.ts`)
+  if (ended && course) dayRun?.ended({ run: ended, score, seconds, course, friend: !!rival });
   // a Christmas wish's run, finished
   if (wishRun && ended === wishRun && !BAKED) countPlay('invite', 'xmas-done');
   wishRun = null;
@@ -2257,7 +2322,7 @@ if (baked) {
       status.className = 'status';
       status.textContent = T.findingYou;
       navigator.geolocation.getCurrentPosition(
-        (p) => void go({ lat: p.coords.latitude, lon: p.coords.longitude }, undefined, null, true),
+        (p) => void go({ lat: p.coords.latitude, lon: p.coords.longitude }, undefined, null, true, true),
         () => {
           status.className = 'status error';
           status.textContent = T.noLocation;
@@ -2416,8 +2481,6 @@ function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
   $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
-  // with a home here there is nothing to bring over any more
-  drawBring();
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */
@@ -2797,7 +2860,8 @@ else if (sentParty) {
   linkParty = sentParty;
   void go(sentParty.home, sentParty.place || undefined);
 } else if (sentGuess) void drop(sentGuess);
-else if (fromLink) void go(fromLink);
+// (coordinates in the link are a place as exact as typed ones: with the trial `?try=owndoor`, a door)
+else if (fromLink) void go(fromLink, undefined, null, false, true);
 else if (linked) {
   $<HTMLInputElement>('q').value = linked;
   void search(linked);

@@ -10,6 +10,10 @@
 // at how many it runs against a one-way street somewhere, and at how many it leaves the middle of the part of
 // town loaded, so that the next one is loaded on the way.
 // The car stands as the game puts it when it begins (`wayToFace`): the way its street goes on.
+// And for the trial `?try=owndoor` (`src/game/ownDoor.ts`): each spot taken as a newcomer's own door (the home
+// nearest it within 80 m, where the map has one, else the spot itself): at how many the first delivery is laid to
+// it, a plain run's and the tree's, how long those ways are, at how many the car is put down where the next part
+// of town is asked for at once, and where the first delivery of today is laid instead.
 // Each line gives the lowest, the quarter, the middle one, the three-quarter and the highest of the spots.
 //
 //   node tools/first-delivery.mjs                      Berlin, Hamburg and Nuremberg, 24 spots each
@@ -62,10 +66,20 @@ try {
     if ((await page.locator('body').getAttribute('data-screen')) !== 'play') throw new Error(`${place.name} did not load: ${await page.locator('#status').textContent()}`);
     const runs = await page.evaluate(async (SPOTS) => {
       const { wayToFace } = await import('/src/game/firstDelivery.ts');
+      const { T } = await import('/src/i18n.ts');
       // nothing is drawn and no other part of town is loaded: the runs are laid out in this one
       game.render = false;
       const asksNext = game.world.needsRecentre.bind(game.world);
       game.world.needsRecentre = () => null;
+      /** with the game's own answer to "is the next part of town asked for here?", as a start for a door is found */
+      const asking = (fn) => {
+        game.world.needsRecentre = asksNext;
+        try {
+          return fn();
+        } finally {
+          game.world.needsRecentre = () => null;
+        }
+      };
       const roads = game.world.roads;
       const local = (at) => game.local({ at });
       /** the way by road from one spot to another (m), as a job's pay is worked out */
@@ -204,6 +218,57 @@ try {
           }
           row[who] = { christmas, plain };
         }
+        // ---- trial `?try=owndoor`: the spot is a newcomer's own door (the home nearest it, where the map has one)
+        {
+          const lot = (game.world.lots ?? []).map((l) => ({ l, d: Math.hypot(l.x - s.x, l.y - s.y) })).filter((v) => v.d < 80).sort((a, b) => a.d - b.d)[0]?.l;
+          const at = lot ? [lot.x, lot.y] : [s.x, s.y];
+          const door = game.world.proj.toLngLat(at[0], at[1]);
+          // put down at the door, as the game begins there
+          const fresh = () => {
+            game.openPlay();
+            game.car = null;
+            game.moveStart(s.p);
+            game.delivered = 0;
+          };
+          // a plain run: moved a first delivery's way off, one ring on the way, its drop-off the door
+          fresh();
+          const t0 = performance.now();
+          const moved = asking(() => game.startFromDoor(door));
+          const startMs = Math.round(performance.now() - t0);
+          game.newRun();
+          const c0 = game.treeCar();
+          // whether the car stands where the next part of town is asked for at once
+          const startNext = moved && !!c0 && !!asksNext(c0.x, c0.y);
+          for (let k = 0; k < 300; k++) {
+            game.jobs(0.016);
+            if (game.pickups.length >= 3 || (game.pickups.length && k > 60)) break;
+          }
+          let plain = { moved, door: false, startMs, startNext };
+          if (game.pickups.length) {
+            const c = game.treeCar();
+            const from = c ? [c.x, c.y] : game.pos();
+            game.aim = null;
+            const pick = game.nearestPickup() ?? game.pickups[0];
+            const toRing = way(from, game.local(pick));
+            const leg = pick.plan ? Math.round(pick.plan.metres) : null;
+            if (toRing !== null && leg !== null) {
+              const to = game.local(pick.plan.to);
+              plain = { moved, door: !!pick.plan.door, startMs, startNext, toRing, leg, both: toRing + leg, ahead: !c || ahead(from, game.local(pick), c.th), on: !turnsRound(from, game.local(pick), to), ...either(also(from, game.local(pick)), also(game.local(pick), to)), off: Math.round(Math.hypot(to[0] - at[0], to[1] - at[1])), ...terms(leg) };
+            }
+          }
+          // a Christmas run: the tree to the door
+          fresh();
+          let christmas = { door: false };
+          const laid = asking(() => xmas.course({ door }));
+          if (laid && laid.course.legs[0]?.gift === 'tree') {
+            const l = laid.course.legs[0];
+            const metres = way(local(l.from), local(l.to));
+            const c = game.treeCar();
+            const to = local(l.to);
+            if (metres !== null) christmas = { door: laid.where === T.xmasOwnDoor(), startNext: !!c && !!asksNext(c.x, c.y), metres, ahead: !c || ahead([c.x, c.y], to, c.th), ...also(local(l.from), to), off: Math.round(Math.hypot(to[0] - at[0], to[1] - at[1])), ...terms(metres) };
+          }
+          row.owndoor = { home: !!lot, plain, christmas };
+        }
         out.push(row);
       }
       game.openPlay();
@@ -233,6 +298,18 @@ try {
           `pays $${five(xm.map((r) => r.pay))}; clock ${five(xm.map((r) => r.clock))} s; laying it out took ${five(xm.map((r) => r.ms))} ms`,
       );
     }
+    // the trial `?try=owndoor`: each spot as a newcomer's own door
+    const own = runs.map((r) => r.owndoor);
+    const pd = own.map((o) => o.plain).filter((r) => r.door);
+    const xd = own.map((o) => o.christmas).filter((r) => r.door);
+    console.log(`  own door (trial ?try=owndoor): ${own.filter((o) => o.home).length} of ${own.length} spots with a home within 80 m`);
+    console.log(
+      `    plain      ${pd.length} of ${own.length} laid to the door (${own.filter((o) => !o.plain.moved).length} with no start for it, ${own.filter((o) => o.plain.moved && !o.plain.door).length} with a start and no ring on the way), ${pd.filter((r) => r.ahead).length} ahead of the car, ${pd.filter((r) => r.on).length} with the delivery on from the ring, ${pd.filter((r) => r.against).length} against a one-way street, ${pd.filter((r) => r.startNext).length} begun where the next part of town is asked for, ${pd.filter((r) => r.next).length} into the next part of town on the way: to the ring ${five(pd.map((r) => r.toRing))} m; its delivery ${five(pd.map((r) => r.leg))} m; ` +
+        `both ${five(pd.map((r) => r.both))} m; the drop-off ${five(pd.map((r) => r.off))} m from the place named; pays $${five(pd.map((r) => r.pay))}; clock ${five(pd.map((r) => r.clock))} s; finding the start took ${five(own.map((o) => o.plain.startMs))} ms`,
+    );
+    console.log(
+      `    christmas  ${xd.length} of ${own.length} laid to the door, ${xd.filter((r) => r.ahead).length} ahead of the car, ${xd.filter((r) => r.against).length} against a one-way street, ${xd.filter((r) => r.startNext).length} begun where the next part of town is asked for, ${xd.filter((r) => r.next).length} into the next part of town on the way: the tree's way ${five(xd.map((r) => r.metres))} m; its ring ${five(xd.map((r) => r.off))} m from the place named; pays $${five(xd.map((r) => r.pay))}; clock ${five(xd.map((r) => r.clock))} s`,
+    );
   }
   if (OUT) writeFileSync(OUT, JSON.stringify(all, null, 1));
 } finally {

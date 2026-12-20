@@ -54,6 +54,7 @@ import { drivingLevel, loadSkill, PERFECT_LEFT, SkillTracker, slipOf, storeSkill
 import { COOL_SECONDS, MAX_HEAT, STOP_SECONDS, cooled, oneStar, pursuit, sentFor, type Pursuit } from './pursuit';
 import { besideCar, startSpot } from './startSpot';
 import { comingAlong, FIRST_DROP, FIRST_DROP_TRIES, FIRST_DROP_WAY, FIRST_RING, FIRST_RING_OFF, FIRST_RING_ON, FIRST_RING_WAY, FIRST_TRIES, onAlong, setsOffAhead, streetAt, wayToFace } from './firstDelivery';
+import { OWN_RING_BEFORE, OWN_RING_TRIES, OWN_WAY_WIDE, ringOnWay, startForDoor } from './ownDoor';
 
 const FOV = 42;
 /** cars down in a tunnel, seen through the ground above it */
@@ -145,6 +146,8 @@ interface Plan {
   metres: number;
   pay: number;
   in: World;
+  /** the drop-off is a newcomer's own door (`ownDoor.ts`) */
+  door?: true;
 }
 
 /**
@@ -184,6 +187,8 @@ export interface Job {
   cargo?: Cargo;
   /** a Christmas run's load (`christmas.ts`): the tree rides on the roof */
   gift?: Gift;
+  /** it goes to a newcomer's own door (`ownDoor.ts`): said so as it comes on board and as it is delivered */
+  door?: true;
   /**
    * a car delivery from a garage (`specials.ts`): the load is this car itself. It is handed over stopped at
    * the ring, sitting in it; a new dent on it and the job is gone. No clock runs.
@@ -686,7 +691,15 @@ export class Game {
   /** how often a newcomer's first ring has been tried for in this run (`firstDelivery.ts`) */
   private firstTries = 0;
   private retried = false;
-  private firstLeg: { metres: number; world: World } | null = null;
+  private firstLeg: { metres: number; world: World; door?: true } | null = null;
+  /**
+   * Trial `?try=owndoor` (`ownDoor.ts`): a newcomer's own door, where the first delivery of a plain run goes: its
+   * ring's place on its street, and how often in a row a ring on the way there was tried for and not found. A
+   * place on the earth, so it holds from the next part of town too: they start a first delivery's way from the
+   * place they named, which can be where the next part loads. Null where they named no such place, and once it
+   * is given up for the first delivery of today (`doorRing`).
+   */
+  private ownDoor: { at: LngLat; tries: number } | null = null;
   /**
    * A Christmas run (`christmas.ts`): a run laid out ahead, its legs the tree, the presents and the sled, all to
    * one home. `where` names that home for the words ("your flat on Lindenstraße"); '' for a run a friend sent.
@@ -998,6 +1011,7 @@ export class Game {
     this.clearSkids();
     this.reveal = null;
     this.firstLeg = null;
+    this.ownDoor = null;
     this.world = world;
     this.scene.add(world.model.group);
     // the car where a car fits, and the player beside it (`startSpot.ts`)
@@ -2133,6 +2147,26 @@ export class Game {
   }
 
   /**
+   * Trial `?try=owndoor` (`ownDoor.ts`): a newcomer who named a place of their own starts about 300 m of road from
+   * it, beside the car, which faces the way there (`moveStart`), and the first delivery of a plain run goes to it
+   * (`doorRing`). False, with nothing moved, where that cannot be: for someone who has delivered before or sits
+   * in a car, and where the streets have no such start (`startForDoor`). Then the game begins as it always did.
+   */
+  startFromDoor(door: LngLat): boolean {
+    const w = this.world;
+    this.ownDoor = null;
+    if (!w || this.car || !this.newcomer) return false;
+    const free = openSpot(w);
+    const [x, y] = w.proj.toLocal(door.lon, door.lat);
+    const found = startForDoor(w.roads, w.half, [x, y], (line, s) => ringAlong(w.roads, free, line, s), { calm: (cx, cy) => !w.needsRecentre(cx, cy) });
+    if (!found) return false;
+    this.moveStart(found.at);
+    const [dx, dy] = w.roads.point(found.to.line, found.to.s);
+    this.ownDoor = { at: w.proj.toLngLat(dx, dy), tries: 0 };
+    return true;
+  }
+
+  /**
    * A car parked for the player at a place on a street, and where they stand beside it: at the kerb where a car
    * fits, else a few metres along the street, else in the road, never in a house wall on a lane narrower than the
    * map says (`startSpot.ts`); the player on its pavement side, or in the road where a wall is in the way.
@@ -2452,6 +2486,53 @@ export class Game {
   }
 
   /**
+   * A newcomer's first ring where the delivery goes to their own door (`ownDoor.ts`): on the way by road from the
+   * car beside them to the door, a short way on as any newcomer's (`ringOnWay`), its drop-off the door. Only where
+   * neither way runs against a one-way street, the ring is not a way round (the two ways together are the way to
+   * the door, give or take the step a ring is moved along its street), and the way on is a first delivery's
+   * (`OWN_RING_BEFORE` to `OWN_WAY_WIDE`). Null where this try found none; after `OWN_RING_TRIES` of those in a row
+   * (the door outside the part of town loaded now, say) the door is given up and the first delivery of today is
+   * laid (`firstRing`).
+   */
+  private doorRing(): Marker | null {
+    const w = this.world;
+    const own = this.ownDoor;
+    if (!own) return null;
+    if (own.tries++ >= OWN_RING_TRIES) {
+      this.ownDoor = null;
+      return null;
+    }
+    const car = this.treeCar();
+    const [ox, oy] = car ? [car.x, car.y] : this.pos();
+    const drop = this.markerAt(DROP, own.at);
+    // put up only once the package is taken
+    this.scene.remove(drop.mesh);
+    const [tx, ty] = this.local(drop);
+    if (Math.abs(tx) > w.half - 25 || Math.abs(ty) > w.half - 25) return null;
+    const f = this.fieldOf(drop);
+    const whole = f && w.roads.route(f, ox, oy);
+    const at = whole && !whole.against ? ringOnWay(whole.pts, whole.metres) : null;
+    const n = at && w.roads.nearest(at[0], at[1], 12, 'traffic');
+    const p = n && this.standOn({ line: n.line, s: n.s, dir: 1 });
+    if (!f || !whole || !p) return null;
+    const [x, y] = w.roads.point(p.line, p.s);
+    const edge = w.half - 25;
+    if (Math.hypot(x - ox, y - oy) < FIRST_RING_OFF || Math.abs(x) > edge || Math.abs(y) > edge) return null;
+    const m = this.newMarker(RING.plain, p);
+    const mf = this.fieldOf(m);
+    const toRing = mf && w.roads.route(mf, ox, oy);
+    const on = w.roads.route(f, x, y);
+    const fits = !!toRing && !!on && !toRing.against && !on.against && toRing.metres <= FIRST_RING_WAY && on.metres >= OWN_RING_BEFORE - 30 && on.metres <= OWN_WAY_WIDE[1] && toRing.metres + on.metres <= whole.metres + 60;
+    if (!fits) {
+      this.scene.remove(m.mesh);
+      return null;
+    }
+    m.plan = { ...this.planTo(m, { marker: drop, metres: on!.metres }), door: true };
+    own.tries = 0;
+    return m;
+  }
+
+  /**
    * A package to pick up at a place on a street, or null if no road leads there from where you
    * are: a street cut off from the rest (by the edge of the loaded square, a river, a gap in the
    * map) would be a ring you can see and never reach. If place after place fails, you yourself
@@ -2546,7 +2627,7 @@ export class Game {
           if (this.from) this.course.legs.push({ from: this.from, to: j.to.at, kind: j.kind, ...(j.gift ? { gift: j.gift } : {}) });
           const paid = cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`;
           // at Christmas, what has happened at the home: the tree is up, the presents under it, Santa's sled back
-          this.onToast(j.gift ? `${T.xmasDelivered(j.gift)} (${r.done}/${r.of})  ${paid}` : `${T.deliveryOf(r.done, r.of)}  ${paid}`, 'good');
+          this.onToast(j.gift ? `${T.xmasDelivered(j.gift)} (${r.done}/${r.of})  ${paid}` : `${j.door ? T.ownDoorDelivered(r.done, r.of) : T.deliveryOf(r.done, r.of)}  ${paid}`, 'good');
         } else this.onToast(`${T.delivered}  +${money(cash)}`, 'good');
         this.onSound(!r.over && r.done >= r.of ? 'run' : 'deliver');
         this.arrived(x, y, `+${money(cash)}`, !r.over && r.done >= r.of);
@@ -2659,7 +2740,8 @@ export class Game {
       // here have no such ring, the usual three
       if (this.newcomer && this.run.done === 0 && this.firstTries < FIRST_TRIES) {
         if (!this.pickups.length) {
-          const m = this.firstRing(px, py, this.firstTries++ < FIRST_TRIES / 2);
+          // to their own door, where they named one (`ownDoor.ts`): else a short way on along the street
+          const m = this.ownDoor ? this.doorRing() : this.firstRing(px, py, this.firstTries++ < FIRST_TRIES / 2);
           if (m) this.pickups.push(m);
         }
         return;
@@ -2844,6 +2926,20 @@ export class Game {
       metres = planned.metres;
       this.scene.add(marker.mesh);
     }
+    // a newcomer's own door (`ownDoor.ts`) is a place on the earth: its ring laid in the last part of town still
+    // goes there, the way worked out in this one. Any other plan from the last part of town is let go, as before
+    let door = !!planned?.door;
+    if (!leg && !marker && m.plan?.door && m.plan.in !== w) {
+      const to = this.markerAt(DROP, m.plan.to.at);
+      const f = this.fieldOf(to);
+      const [dx, dy] = this.local(to);
+      const r = Math.abs(dx) < w.half - 10 && Math.abs(dy) < w.half - 10 && f ? w.roads.route(f, px, py) : null;
+      if (r) {
+        marker = to;
+        metres = r.metres;
+        door = true;
+      } else this.scene.remove(to.mesh);
+    }
     if (!marker) {
       const d = this.dropFrom(px, py, near, far);
       if (d) [marker, metres] = [d.marker, d.metres];
@@ -2854,15 +2950,16 @@ export class Game {
     const gift = leg?.gift;
     // a package for a place of a kind is what such a place waits for (`cargo.ts`); a mission's is the mission's
     const [tx, ty] = this.local(marker);
-    const at = isSpecial || gift ? null : placeAt(w.places ?? [], tx, ty);
+    // a package for a newcomer's own door is theirs, whatever shop stands beside it (`ownDoor.ts`)
+    const at = isSpecial || gift || door ? null : placeAt(w.places ?? [], tx, ty);
     const cargo = at ? cargoFor(at) : null;
-    const say = gift ? T.xmasOnBoard(gift, this.xmas?.where ?? '') : cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
+    const say = gift ? T.xmasOnBoard(gift, this.xmas?.where ?? '') : door ? T.flashOwnDoor : cargo && kind === 'plain' ? T.flashCargo(cargo.line) : plainSay;
     // a mission's package: a little more time, for a drop-off that was not chosen to suit the clock
     const light = isSpecial && kind === 'supply' && special!.light !== undefined ? { light: special!.light } : {};
     // an open job's own pay stops at its kind's top; a run's delivery keeps its worth, which is its score
     const left = isSpecial ? clock * (special!.clock ?? 1) + 20 : clock;
-    this.firstLeg = !this.set && this.newcomer && !this.run.over && !this.run.done ? { metres, world: w } : null;
-    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}), ...(gift ? { gift } : {}) };
+    this.firstLeg = !this.set && this.newcomer && !this.run.over && !this.run.done ? { metres, world: w, ...(door ? { door: true as const } : {}) } : null;
+    this.job = { to: marker, metres, left, clock0: left, pay: this.run.over ? openPay(kind, pay) : pay, kind, hp0: this.car ? this.car.hp : 100, car0: this.car, ...(isSpecial ? { special: true } : {}), ...light, ...(cargo ? { cargo } : {}), ...(gift ? { gift } : {}), ...(door ? { door: true as const } : {}) };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;
@@ -2970,15 +3067,21 @@ export class Game {
    * and pay by its way, as any delivery's.
    */
   private plan(m: Marker, first?: PathState): Plan | null {
-    const kind = m.kind ?? 'plain';
     if (!this.run.over && this.set) return null;
     if (this.run.over && m.kind && this.special && (!this.special.kinds || this.special.kinds.includes(m.kind))) return null;
-    const [near, far, pace] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
+    const [near, far] = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)];
     const [mx, my] = this.local(m);
     const d = first ? this.dropFrom(mx, my, FIRST_DROP[0], FIRST_DROP[1], first) : this.dropFrom(mx, my, near, far);
     if (!d) return null;
     // put up only once the package is taken
     this.scene.remove(d.marker.mesh);
+    return this.planTo(m, d);
+  }
+
+  /** A package's plan to a drop-off already chosen: the cash it will pay by its way, as any delivery's (`plan`). */
+  private planTo(m: Marker, d: { marker: Marker; metres: number }): Plan {
+    const kind = m.kind ?? 'plain';
+    const pace = RUN_STEPS[this.run.over ? 2 : Math.min(this.run.done, RUN_STEPS.length - 1)][2];
     const pay = this.terms(kind, d.metres, pace)[1];
     // at the driving level that job pay goes by now (`payLevel`)
     return { to: d.marker, metres: d.metres, pay: jobCash(this.run.over ? openPay(kind, pay) : pay, this.payLevel()), in: this.world };
@@ -3423,7 +3526,7 @@ export class Game {
       // In those cases the ordinary short pickup ahead is easier.
       if (distance > 12 && distance < 350) {
         const ring = this.markerAt(RING.plain, this.from);
-        ring.plan = { to: this.job.to, metres: this.firstLeg.metres, pay, in: this.world };
+        ring.plan = { to: this.job.to, metres: this.firstLeg.metres, pay, in: this.world, ...(this.firstLeg.door ? { door: true as const } : {}) };
         this.pickups.push(ring);
       }
       this.retried = true;

@@ -367,6 +367,22 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 /* homes: the offer after a run, and the panel beside a building that is for sale */
 #result-home { margin: 10px 0 12px; padding: 12px 14px; border: 1px solid rgba(95, 211, 138, 0.45); border-radius: 12px; background: rgba(95, 211, 138, 0.07); display: grid; gap: 6px; }
 #result-home[hidden] { display: none; }
+/* today's run of the city (dayRunUi.ts, a trial): a title, the day's best, the button and what it sends */
+#day-run { margin: 12px 0 4px; padding: 12px 14px; border: 1px solid rgba(255, 212, 0, 0.4); border-radius: 12px; background: rgba(255, 212, 0, 0.06); display: grid; gap: 6px; }
+#day-run[hidden] { display: none; }
+#day-run .day-title { font-size: 16px; }
+#day-run p { margin: 0; }
+#day-run ol { list-style: none; counter-reset: day; margin: 2px 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+#day-run li { counter-increment: day; display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; border-radius: 8px; }
+#day-run li::before { content: counter(day); flex: none; width: 1.2em; color: var(--dim); font-weight: 700; }
+/* the name its player gave the run, or "No name": cut short where the line is too narrow for it */
+#day-run li .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#day-run li .who.anon { color: var(--dim); font-weight: 500; }
+#day-run li b { flex: none; font-weight: 600; }
+#day-run li.mine { background: rgba(255, 212, 0, 0.12); outline: 1px solid rgba(255, 212, 0, 0.5); }
+#day-run li small { flex: none; color: var(--yellow); }
+#day-run input { justify-self: start; width: min(100%, 16em); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #181b20; color: var(--ink); font: inherit; font-size: 16px; }
+#day-run button { justify-self: start; }
 #result-home p { margin: 0; }
 #result-home b { font-size: 16px; }
 #result-home button.buy { justify-self: start; background: var(--green); color: #1c1f24; border-color: transparent; }
@@ -599,10 +615,6 @@ body.touch .toast.story-go .go { font-size: 16px; padding: 10px 14px; }
 .toast.discord { font-size: 13px; font-weight: 600; color: var(--dim); }
 .toast.discord a { pointer-events: auto; color: #9aa3ff; padding: 4px 0; }
 #discord-menu a, #discord-start a { color: #9aa3ff; }
-#bring { margin: 10px 0 0; }
-#bring[hidden] { display: none; }
-/* the link: small as the line it stands in, with room around it for a finger */
-#bring a { color: var(--cyan); white-space: nowrap; display: inline-block; padding: 9px 0; margin: -9px 0; }
 .msg[data-who='pump'] {
   background: #fbfaf6; color: #2b2b2b; border: 0; border-radius: 2px; padding: 9px 12px 15px;
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace; font-weight: 500; font-size: 13px;

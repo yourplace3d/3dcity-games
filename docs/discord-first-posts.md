@@ -149,3 +149,23 @@ Woche 1: Welches Kapitel würdest du neu machen? · Which chapter would you redo
 Woche 2: Was würde dich morgen wieder zum Spielen bringen? · What would bring you back tomorrow?
 Woche 3: Welcher Ort hat sich falsch angefühlt? · Which place felt wrong?
 ```
+
+## 7. A question anyone can answer (drafts, 19 December 2026; none picked, none posted)
+
+The questions in section 6 ask about the game, so only someone who has played can answer them. These ask about a
+town: anyone can answer, and each answer names a place to play next. One of them ends a post, or a video's
+description as its last line before the links; as a weekly question it takes the place of a week in section 6.
+The owner picks.
+
+```
+In welcher Stadt ist Ausliefern am schwierigsten? · Which city is the worst to deliver in?
+Wo hängst du die Polizei schneller ab: bei dir zu Hause oder in Manhattan? · Where would you lose the police faster: at home or in Manhattan?
+Wie lange braucht ein Paket bis vor deine eigene Haustür? · How long does a parcel take to your own front door?
+```
+
+- Suggested on 20 December, not decided: the first one now. Anyone can answer it, every answer names a city
+  to try, and it holds for the game as it is live today.
+- The third belongs to the trial "your own street first" ([notes](own-door-trial.md)): today the first delivery
+  goes to a door nearby, not to the one they named, so ask it once that trial is live.
+- The second names Manhattan because the game's New York start is there; any city from the start screen's list
+  can stand in its place.

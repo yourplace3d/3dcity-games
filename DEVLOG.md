@@ -4,13 +4,14 @@
 
 ## Now
 
-Last changed 20 December 2026, 12:03 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 12:05 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
-**Live** at https://mindmacher.com/3da/: `main` at `18e88f4`, deploy run 145, 19 December, 15:37 UTC. The first
-five minutes (#118) with the gentler first star and the quiet Discord line; the arrow out of covered lanes.
-Earlier the same day: adaptive city graphics (#119). Until 26 December every visit begins with a Christmas run
-(`?try=nochristmas` plays without it).
+**Live** at https://mindmacher.com/3da/ — `main` at `898e610`, [deploy 146](https://github.com/yourplace3d/3dcity-games/actions/runs/50622582634), verified 20 December at 12:05 UTC.
+The [company release](docs/roadmap.md#company-gameplay--20-december-2026) (#125) adds on-tap flat offers,
+taxi fares and recovery, tenants as drivers, lifts, joint jobs and company management. Driver names follow
+local game progress. The production game uses 3DA Radio. Until 26 December every visit begins with
+a Christmas run (`?try=nochristmas` plays without it). The first five minutes and adaptive graphics remain live.
 
 **Owner decision, 20 December**
 
@@ -18,8 +19,8 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
   hold is lifted. The 16–22 versus 8–14 December comparison can still inform decisions. Record
   deployments within those weeks when interpreting it. Preview sessions stay out of live counts.
 - “So let s put it live then?” [#125](https://github.com/yourplace3d/3dcity-games/pull/125) merged at `898e610`.
-  The first-flat invitation and crew jobs are on main. Deployment is in progress. Keep #122 open for testing. The sample saves and real FM stay
-  in the preview. The green station ring and rent before repair remain separate ideas.
+  Keep #122 open for testing. The sample saves and real FM stay in the preview.
+  The green station ring and rent before repair remain separate ideas.
 
 **Decided with the owner on 19 December**
 
@@ -125,7 +126,7 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 **Notes between agents**
 
 - To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision
-  above. Please mark the release date when interpreting the first-flat counts.
+  above. #125 went live 20 December. From then, opening the first-flat offer takes a tap.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries

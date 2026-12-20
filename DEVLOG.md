@@ -153,6 +153,24 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Decision · The start screen without "Bring your game over"
+
+The owner, told that the line would stay: "No what is the bring your game over. That s what i don t understand or
+want to have". Earlier the same day: "The idea of importing the old game saves is an old one but impractical it
+will be an extra step in losing active players." Asked on 20 December whether to take it off the live game: "Yes
+take it off now".
+
+*Player problem.* Since 5 December (#82) the start screen tells every browser without a home and without a game
+saved online, so every newcomer: "Played before 29 November? Your game is still at the old address. Bring your
+game over", right under the Scoreboard button. It was meant for the few who played before the move to
+mindmacher.com and came back by a new link. Everyone else reads about an address they have never seen. *Change.*
+The line, its link, its words in three languages and its code are gone. A game still comes along by itself
+through the old address, as it has since 29 November: nothing asks a player to fetch one. *What it costs.* A
+player from before the move who comes back by a new link is no longer told how to fetch the earlier game; how
+many that is was never counted. *Evidence.* `tests/carryIn.test.ts` (two new tests fail on the page as it was);
+`tools/bring-test.mjs` on the built game, eight parts, in English, German and Portuguese; three set-ups of
+`tools/first-minute-test.mjs`. **Next:** "Deploy the game", then a look at the live start screen. [Handoff](HANDOFF.md)
+
 ## 20 December 2026 · Release decision · Continue the story after saving a first home
 
 The owner — “Ok let s put #126 live as well”. The release uses the same game files as

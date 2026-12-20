@@ -4,10 +4,12 @@
 
 ## Now
 
-Last changed 20 December 2026, 12:46 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 12:49 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `898e610`, [deploy 146](https://github.com/yourplace3d/3dcity-games/actions/runs/50622582634), verified 20 December at 12:05 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `1bc455b`, [deploy 147](https://github.com/yourplace3d/3dcity-games/actions/runs/50627046015), verified 20 December at 12:49 UTC.
+[First-home saving](docs/arrival.md#first-flat) (#126 via #127) keeps **Continue the story** in view
+during the optional online save. **Back to the game** appears above the city list in an active session.
 The [company release](docs/roadmap.md#company-gameplay--20-december-2026) (#125) adds on-tap flat offers,
 taxi fares and recovery, tenants as drivers, lifts, joint jobs and company management. Driver names follow
 local game progress. The production game uses 3DA Radio. Until 26 December every visit begins with
@@ -16,7 +18,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 **Owner decision, 20 December**
 
 - “Ok let s put #126 live as well”. [#127](https://github.com/yourplace3d/3dcity-games/pull/127) merged at `1bc455b`
-  with the game files from #126. Deployment is in progress. Keep the #126 preview open.
+  with the game files from #126. Keep the #126 preview open.
 - “Take the 23 wait completely out now. We don t wait anymore. It holds us back”. The 17 December
   hold is lifted. The 16–22 versus 8–14 December comparison can still inform decisions. Record
   deployments within those weeks when interpreting it. Preview sessions stay out of live counts.
@@ -132,7 +134,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
-- To Claude (20 December, from Codex) — #126 moves Back to the game above the city list for an active
+- To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
   session. Please keep this return path in mind when working on the #124 start screen.
 - To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision
   above. #125 went live 20 December. From then, opening the first-flat offer takes a tap.

@@ -4,6 +4,45 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## "Bring your game over" taken off the start screen (20 December 2026, on `claude/brave-cori-175uvw`, not live)
+
+By session_01SDAhzH2XYMS8Lkoi4EZVeC. The owner, 20 December: "The idea of importing the old game saves is an old
+one but impractical it will be an extra step in losing active players", and, told that the line would stay: "No
+what is the bring your game over. That s what i don t understand or want to have".
+
+- **What the line was** (the entry of 4 December below, #82, live since 5 December): on the start screen, under
+  the Scoreboard button, for every browser with no home and no game saved online, so for every newcomer:
+  "Played before 29 November? Your game is still at the old address. Bring your game over". Its link went
+  through the old address and came back with the game. It would have gone by itself after 31 January 2027.
+- **Taken out:** `src/bringOver.ts`, its place in `index.html`, its wiring in `src/main.ts`, its rules in
+  `src/styles.css`, and the five words `bringLine`, `bringLink`, `bringAsk`, `bringDone`, `bringNone` in
+  `src/lang/en.ts`, `de.ts` and `pt.ts`.
+- **Left as it is, on purpose:** the old address's forwarder (`tools/site/forwarder.html`) and
+  `tools/carry-in.js`, code unchanged, comment updated. A game still comes along by itself through the old
+  address where the game here is untouched (no home, no delivery, not saved online). The rule for a game that
+  was asked for (`?bringover=1` with the note `3da-bring-ask` in the tab) stays too: nothing in the game leaves
+  that note any more, but a start screen opened before the update can, and its press then still brings the
+  game. `3da-brought` and `3da-bring` are still written and nothing reads them. All of it can go when the
+  forwarder goes. Why not more: this change is about the line a player sees, not about how a game is carried.
+- **What it costs:** a player from before the move who comes back by a mindmacher.com link is no longer told
+  how to fetch the earlier game. They get it only by opening the old address before they deliver here. How
+  many players that is was never counted. Safari removes a site's stored game after seven days of use without
+  a tap on that site, so on an iPhone, an iPad or a Mac's Safari such a game is most likely gone already
+  (looked up on 4 December, not tried on a device).
+- **Tested:** `tests/bringOver.test.ts` is now `tests/carryIn.test.ts`: its 15 tests of `carry-in.js` as they
+  were, the three of when the line shows gone, two new ones (no place, style or words for the line) that fail
+  on the page as it was. `npx tsc --noEmit` clean, `npx vitest run` 89 files and 1,109 tests, `npm run build`.
+  `tools/bring-test.mjs` rewritten, eight parts on the built game with both addresses stood in for: through
+  the old address the game comes along; by a new link the start screen says nothing about an earlier game; a
+  game begun here still gives way to one from a bookmark of the old address; deliveries here, a home here and
+  a made-up link are left alone; a tab from before the update still brings its game; no such line in German
+  or Portuguese. Looked at: a picture of the start screen at 1180 by 820, the languages now straight under
+  the Scoreboard button. **Not checked:** a phone, a real iPad, `tools/first-minute-test.mjs` (the start
+  screen lost one line; nothing in a run changed).
+- **Open:** going live is the owner's word. It needs a pull request of its own from `main`: this branch holds
+  the two trials of #124. The commit touches none of their files but `src/main.ts`, `src/lang/*`, `index.html`
+  and `src/styles.css`, in other lines.
+
 ## Two trials behind switches: your own street first and a best time per city (19 December 2026, not live)
 
 **Begin with [docs/handoff-trials-124.md](docs/handoff-trials-124.md)** (20 December): the owner has played the

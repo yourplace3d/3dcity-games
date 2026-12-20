@@ -21,7 +21,6 @@ import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
-import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
 import { isPreview, markPreview } from './preview';
 import { Sound } from './sound';
@@ -98,8 +97,6 @@ const SAVE = 'drive-it-3d';
 
 const canvas = $<HTMLCanvasElement>('scene');
 const status = $('status');
-// a game from before the move to mindmacher.com: the start screen says how to bring it over (bringOver.ts)
-const drawBring = wireBring($('bring'), () => ({ homes: loadHomes().homes.length, delivered: load().delivered }), !!BAKED);
 // the legends on the page in the colours of the rings in the game
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
@@ -2484,8 +2481,6 @@ function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
   $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
-  // with a home here there is nothing to bring over any more
-  drawBring();
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */

@@ -58,8 +58,10 @@ company's value.
   owner's homes are sent today. Nothing to press, nothing to type.
 - So a player from before the board stands on it at their full worth from their next visit on.
 - It keeps a number, not a game: saving online stays as it is, by choice and under a name.
-- What it cannot reach: a game in a browser that never comes back, and a game still at the old address. The line
-  "Bring your game over" stays as it is until 31 January 2027; the board adds no step of its own.
+- What it cannot reach: a game in a browser that never comes back, and a game still at the old address that
+  never passes it. The board adds no step of its own. The start screen's line "Bring your game over" is not part
+  of it, and the owner does not want that line (20 December 2026: "That s what i don t understand or want to
+  have"): it is taken out on this branch.
 
 ## What a player sees
 

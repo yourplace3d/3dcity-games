@@ -436,11 +436,6 @@ export const pt: Texts = {
   noHomes: 'Nenhum imóvel ainda.',
   estateAria: (points, free) => `Imóveis e troféus: ${pts(points)} de imóvel${free ? `, você pode comprar ${free === 1 ? 'um apartamento' : `${free} apartamentos`} agora` : ''}`,
   replaceGame: (name) => `Trocar o jogo deste aparelho pelo jogo salvo de ${name}? O jogo e o placar daqui seriam perdidos.`,
-  bringLine: 'Jogou antes de 29 de novembro? Seu jogo ainda está no endereço antigo.',
-  bringLink: 'Trazer seu jogo',
-  bringAsk: 'Trazer seu jogo de antes? Ele substitui o jogo deste navegador.',
-  bringDone: 'Seu jogo de antes está aqui de novo.',
-  bringNone: 'Nenhum jogo anterior foi encontrado neste navegador.',
   cityNames: { Berlin: 'Berlim', Hamburg: 'Hamburgo', London: 'Londres', 'New York': 'Nova York', Tokyo: 'Tóquio' },
 
   // ---------------------------------------------------------------- o jogo em si (game.ts)

@@ -37,6 +37,7 @@ export interface CornerHost {
   frame(): Frame | null;
   /** metres of town across the lying phone; with a step (-1 closer, 1 farther) the next one is chosen first */
   area(step?: number): number;
+  pitch?(degrees?: number): number | null;
   /** the time on the clock the two phones compare, ms */
   clock(): number;
   /**
@@ -51,6 +52,7 @@ export interface CornerHost {
   pad?(): FarPad | null;
   /** the phone this page is on: 'standing' or 'lying', '' when the two do not form such a corner */
   where?(): string;
+  switchRoles?(): void;
   /** how far the glass's rounded corners, its island and its bars reach in from the frame's top, right, bottom and left, px */
   safe(): [number, number, number, number];
   /** back to the corner page's own town */
@@ -91,6 +93,11 @@ body[data-screen='play'] #corner-leave { display: none; }
 #corner-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
 #corner-menu b { margin-right: auto; font-weight: 600; }
 #corner-menu .step { min-width: 46px; font-size: 20px; line-height: 1; }
+body.corner.chase #minimap { width: 108px; height: 108px; }
+body.corner.chase #minimap:not([data-corner]) { left: calc(12px + var(--safe-left)); right: auto; top: auto; bottom: calc(12px + var(--safe-bottom)); }
+#corner-pitch { display: flex; align-items: center; gap: 8px; width: 100%; }
+#corner-pitch input { flex: 1; min-width: 90px; min-height: 36px; accent-color: var(--yellow); }
+#corner-pitch output { width: 3em; font-variant-numeric: tabular-nums; }
 body.corner #btn-camera { display: none; }
 body.corner-split #touch { display: none; }
 `;
@@ -167,6 +174,28 @@ export function enterCorner(host: CornerHost, controls: Controls): CornerDress {
   closer.addEventListener('click', () => say(host.area(-1)));
   const leave = button('corner-leave-menu', 'Leave the corner');
   leave.addEventListener('click', () => host.leave());
+  const down = host.pitch?.();
+  if (down != null) {
+    document.body.classList.add('chase');
+    const row = document.createElement('label');
+    row.id = 'corner-pitch';
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '8';
+    slider.max = '20';
+    slider.value = String(down);
+    const value = document.createElement('output');
+    value.value = down + '°';
+    slider.oninput = () => { value.value = host.pitch!(slider.valueAsNumber) + '°'; };
+    row.append('Chase angle', slider, value);
+    menu.append(row);
+  }
+  const swap = host.switchRoles;
+  if (swap) {
+    const roles = button('corner-roles', 'Switch roles & exit to setup');
+    roles.addEventListener('click', swap);
+    menu.append(roles);
+  }
   menu.append(said, farther, closer, leave);
   document.getElementById('btn-camera')?.before(menu);
 

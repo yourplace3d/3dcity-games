@@ -20,9 +20,11 @@ export class InCorner {
     // the corner page knows the desk: asked at every picture, so that the eye is where it is now
     view.source = () => {
       const across = host.area();
-      view.viewR = across * 1.3;
-      view.reach = across * 1.6;
-      return host.frame();
+      const frame = host.frame();
+      // Keep approaching traffic and the far side of the street loaded at close zoom.
+      view.viewR = frame?.tilt !== undefined ? 130 : across * 1.3;
+      view.reach = frame?.tilt !== undefined ? 160 : across * 1.6;
+      return frame;
     };
   }
 

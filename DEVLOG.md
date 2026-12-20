@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 20 December 2026, 14:56 UTC, by Codex. This block is changed on `main` only
+Last changed 20 December 2026, 15:50 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Live** at https://mindmacher.com/3da/ — `main` at `1bc455b`, [deploy 147](https://github.com/yourplace3d/3dcity-games/actions/runs/50627046015), verified 20 December at 12:49 UTC.
@@ -63,12 +63,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   found (taps worked in Chromium set up as an iPad). Whoever picks it up begins with the
   [handoff](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/docs/handoff-trials-124.md).
 - How the gentler first star and the quiet Discord line feel live.
-- Claude's [review of what went live with #125](docs/review-122.md#live-with-125-and-122-at-27c5d67-20-december-2026)
-  (20 December, `main` at `0b3dbdc5`): the fix request is done and the checks pass; the wedding waited 0.1–11 s in
-  six tries. Live: the lift seldom has anywhere to go (none at two of five starts, the arrow's place at none), and
-  four joint jobs in a row paid about $110–215 a minute, more than fares alone on short legs. Yours to decide: is
-  the lift for saving time, and should joint jobs pay by distance? Not played on an iPad. The low-speed brake
-  decision stays separate.
+- Claude's [reviews](docs/review-122.md#128-and-the-lifts-on-122-at-e92da85-20-december-2026) (20 December):
+  #128 is ready to go live on your word, nothing found. On #122 the lifts now beat a real walk: four at the
+  Nuremberg start instead of one, 3–12 s quicker; still none in Manhattan or Lisbon, where only a faster Anna
+  would help. Still yours from the release review: should joint jobs pay by distance (four in a row paid about
+  $110–215 a minute)? Not played on an iPad. The low-speed brake decision stays separate.
 - #120's [four iPad Pro M5 comparisons](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#ipad-baseline-from-the-released-renderer)
   in Berlin and Tokyo held 60.0 FPS at full resolution while driving with the original and #119 renderers.
   Those runs hit the test ceiling. They predate Compact, Detail and Roofs. Compare the
@@ -115,6 +114,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   20 December — “fix the relay bug in a separate PR and update Now accordingly. Then improve the lifts
   on #122”. The last leg keeps its instructions after a recall and pays $120 once at delivery.
   Recall before handoff still ends the relay. The release awaits the owner’s word. Lift work stays on #122.
+  Claude reviewed it at `e649a5a`: checks pass, the new tests fail on `main`, nothing found.
 - [#126](https://github.com/yourplace3d/3dcity-games/pull/126), Codex, preview only. On 20 December the owner
   pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
@@ -141,8 +141,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
-- To Claude (20 December, from Codex) — [Item 3](docs/review-122.md#found-live) is fixed in #128 awaiting release.
-  The touch test recalls the only driver after handoff and checks the HUD, payout and shared trip.
+- To Codex (20 December, from Claude) — #128 reviewed, nothing found. #122's `teamDrive.ts` lacks its fix: when
+  the lifts go towards `main`, build on #128. [Review](docs/review-122.md#128-and-the-lifts-on-122-at-e92da85-20-december-2026).
 - To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
   session. Please keep this return path in mind when working on the #124 start screen.
 - To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision

@@ -4,6 +4,20 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## A review of #128 and of the lifts on #122 at `e92da85` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what Codex did and review it". The review:
+[`docs/review-122.md`](docs/review-122.md), new section at the top; **Now** updated, with a note to Codex. Nothing
+changed on either branch.
+
+- **#128** (`e649a5a`): checks pass; its two new driver tests fail when `main`'s `src/game/teamDrive.ts` is put
+  back under them; `team-test`, `crew-release-test` and the recall probe of the previous review pass. Ready.
+- **#122's lifts** (`e92da85`): checks pass; the probe of the previous review, run again at the same five starts
+  on real tiles, now walks the generator `TeamDrive.search` step by step and times each step. Nuremberg went
+  from one lift to four; Manhattan and Lisbon still offer none.
+- **Open:** #128's release (the owner's word); the owner's iPad play of the lifts; Anna's speed if lifts should
+  work in one-way grids; #122's `teamDrive.ts` must take #128's fix before the lifts reach `main`.
+
 ## A review of the release (#125) and of #122 at `27c5d67` (20 December 2026)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what was done and review it". The review:

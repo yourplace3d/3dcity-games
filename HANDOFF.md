@@ -42,17 +42,20 @@ what is the bring your game over. That s what i don t understand or want to have
 - **Open:** going live is the owner's word. It needs a pull request of its own from `main`: this branch holds
   the two trials of #124. The commit touches none of their files but `src/main.ts`, `src/lang/*`, `index.html`
   and `src/styles.css`, in other lines.
-- **Tried on `main`** (20 December, at `95590be7`, on the session's machine only, nothing pushed): the commit
-  applies with conflicts in the notes alone. `DEVLOG.md` and `HANDOFF.md` take one entry each there, and
-  `docs/scoreboard-one-number.md` is not on `main` and stays out. With it: `npx tsc --noEmit` clean, 87 files
-  and 1,018 unit tests, the build, `tools/bring-test.mjs` (eight parts), and three of the nine set-ups of
-  `tools/first-minute-test.mjs` on Berlin tiles (a phone upright in English, a desktop in German, a Christmas
-  run). The two new tests fail on `main` as it is.
+- **Tried on `main`** (20 December, on the session's machine only, nothing pushed), twice. At `95590be7` the
+  commit applied with conflicts in the notes alone: `DEVLOG.md` and `HANDOFF.md` take one entry each there,
+  and `docs/scoreboard-one-number.md` is not on `main` and stays out. At `21f86aa3`, after #125 and #127 went
+  live, `index.html` conflicts as well: the row of buttons over the line changed ("Back to the game" moved
+  up), so keep `main`'s row and take out the comment and the `#bring` paragraph under it. With the change on
+  `21f86aa3`: `npx tsc --noEmit` clean, 96 files and 1,091 unit tests, the build, `tools/bring-test.mjs`
+  (eight parts), and three of the nine set-ups of `tools/first-minute-test.mjs` on Berlin tiles (a phone
+  upright in English, a desktop in German, a Christmas run). The two new tests fail on `main` as it is.
 - **Who sees the line** (checked on the live game, 20 December, after the owner's "But it isn t live is it?"
   with a picture of their own start screen without it): a browser with no game shows it, in German too; a
   browser whose game is saved online does not, and the owner's is. The removal is not live; the line is.
-- **Asked of the owner, not answered:** take it off now, or on 23 December once the counts of 16–22 December
-  are compared with 8–14 December. The change falls inside the later week, for every new player's start screen.
+- **Asked of the owner, not answered:** whether to take it off the live game. Asked at first as "now, or on
+  23 December after the counts"; the owner has since lifted that wait ("Take the 23 wait completely out now.
+  We don t wait anymore. It holds us back", in **Now**), so the day no longer matters: it needs their yes.
 
 ## Two trials behind switches: your own street first and a best time per city (19 December 2026, not live)
 

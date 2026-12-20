@@ -8,8 +8,8 @@ lives.
 
 By session_01SDAhzH2XYMS8Lkoi4EZVeC, on the owner's "Start building the last three suggestions you had form the
 Reddit post" (the devlog's proposal of 19 December). On `claude/brave-cori-175uvw`: `30b4f9d8` (own door, and the
-questions for posts), `66f60950` (best time), merged in `e6f49c92`. No pull request yet, so no preview: the owner
-has played neither. Both switches are read once as the page opens and only in a preview or on a developer's
+questions for posts), `66f60950` (best time), merged in `e6f49c92`, `1f97a11e` (names). Draft pull request #124
+since 19 December, with its preview; the owner has not said how either plays. Both switches are read once as the page opens and only in a preview or on a developer's
 machine (`isPreview() || import.meta.env.DEV`); the built live game ignores them. For the owner's side of it read
 [docs/own-door-trial.md](docs/own-door-trial.md) and [docs/best-time-trial.md](docs/best-time-trial.md); this
 entry is what a next session needs on top.
@@ -51,17 +51,28 @@ entry is what a next session needs on top.
 `docs/supabase/day_runs.sql`)
 
 - One run of three a day in each of the 60 well-known cities, the first finished run sent being the day's
-  course, with the day's best runs and no names. A run is sent only on a button's press.
-- **The SQL is not applied.** Until it is, the two functions do not exist, the game reads that as no answer and
-  the trial shows nothing. A preview talks to the same Supabase project (`3da-waitlist`) as the live game:
-  applying the SQL is the owner's word, and runs sent from a preview would be kept there.
-- `3da-day-id` and `3da-day-city` are in `PRIVATE` in `src/cloud.ts`, so an online save does not carry them.
-- **Tested.** `tests/dayRun.test.ts` (42), one in `tests/cloud.test.ts`; `tools/day-run-test.mjs` (Berlin tiles,
-  a stand-in for the two functions, the player moved by hand from ring to ring); `tools/day-run-sql-test.mjs`
-  against a scratch PostgreSQL 16 in the container. Never against Supabase.
-- **Open.** Names, day or week or all time, which cities, whether the first player's run should be the day's.
+  course, with the day's best runs. A run is sent only on a button's press.
+- **Names** (the owner, 19 December: "Names can be entered self so yes all else best practice"): a field over
+  the send button, prefilled with the name of the player's own runs; `day_name()` in the SQL and `cleanDayName`
+  in the game keep the same characters (one list of code points, tested against each other). No filter for
+  rude names. Day (UTC) and the 60 cities stayed as built.
+- **The SQL is applied** to `3da-waitlist` since 20 December 2026, 08:27 UTC (migration `day_runs`), on the
+  owner's "Ok". It cannot be applied twice: a change is a new file and a new migration. A preview talks to the
+  same project as the live game, so a run sent from #124's preview is kept there and the first for a city sets
+  that city's run of the day. The header of `docs/supabase/day_runs.sql` has the lines to take a run off, blank
+  a name and empty the tables.
+- Checked on the project after applying: grants (a browser reaches `day_run` and `day_run_send`, no table),
+  three runs inside an undone transaction, one read with the public key, and the preview's "Scoreboard" with
+  only that read let through. No run was sent and kept: a check must not set a city's run of the day.
+- `3da-day-id`, `3da-day-city` and `3da-day-name` are in `PRIVATE` in `src/cloud.ts`, so an online save does not
+  carry them.
+- **Tested.** `tests/dayRun.test.ts`, one in `tests/cloud.test.ts`; `tools/day-run-test.mjs` (Berlin tiles, a
+  stand-in for the two functions, the player moved by hand from ring to ring); `tools/day-run-sql-test.mjs`
+  against a scratch PostgreSQL 16 in the container (the project runs PostgreSQL 17).
+- **Open.** Whether the first player's run should be the day's; what a board with typed names needs before it
+  could go live (`docs/best-time-trial.md`).
 
-**Both together:** `npx tsc --noEmit` clean, 89 test files with 1,089 tests, the build; in the browser on the
+**Both together:** `npx tsc --noEmit` clean, 89 test files with 1,089 tests (1,110 since the names), the build; in the browser on the
 merged tree `tools/christmas-test.mjs`, `tools/own-door-test.mjs`, `tools/day-run-test.mjs`, `tools/first-minute-test.mjs` (nine set-ups) and
 `tools/spawn-test.mjs` pass. The Christmas check failed once before the merge, at its last step (out of season,
 a 60 s wait for the camera to come down), while other checks loaded the same machine; it passed on the merged

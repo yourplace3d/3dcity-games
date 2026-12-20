@@ -1,13 +1,13 @@
 -- Today's run: one run of three a day in each well-known city, the same for everyone, with the day's best
 -- runs (src/dayRun.ts, src/dayRunUi.ts, docs/best-time-trial.md). Written 19 December 2026 for a TRIAL.
 --
--- NOT APPLIED to the Supabase project as this was written: it has never run there, and it is written to be
--- applied in one go to a project that has none of it. The game calls its two functions only with
--- `?try=besttime` in a preview of a pull request or on a developer's machine; until this is applied they
--- answer "no such function" there and the game shows nothing. Applying it adds three tables (day_cities,
--- day_runs, day_times) and eight functions (day_hop, day_course, day_metres, day_course_ok, day_name,
--- day_standing, and the two a browser may call: day_run, day_run_send) and changes nothing that is there. It
--- needs public.code_hash() from saves_and_rooms.sql.
+-- APPLIED to the Supabase project `3da-waitlist` on 20 December 2026, as the migration `day_runs`, on the
+-- owner's "Ok" of 19 December; before that it had never run there. It is written to be applied in one go to a
+-- project that has none of it, so it cannot be applied a second time: a change to it is a new file. The game
+-- calls its two functions only with `?try=besttime` in a preview of a pull request or on a developer's
+-- machine. It added three tables (day_cities, day_runs, day_times) and eight functions (day_hop, day_course,
+-- day_metres, day_course_ok, day_name, day_standing, and the two a browser may call: day_run, day_run_send)
+-- and changed nothing that was there. It needs public.code_hash() from saves_and_rooms.sql.
 --
 -- What it keeps. For a city and a day (UTC): the course of the first finished run sent, and for each browser
 -- that sent a run on it one row: the fingerprint of the browser's random number, its best score, its time, and

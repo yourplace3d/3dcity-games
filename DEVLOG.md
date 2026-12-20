@@ -69,6 +69,33 @@ Earlier the same day: adaptive city graphics (#119). Until 26 December every vis
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 20 December 2026 · Trial · Both trials on a preview (#124); names on the day's board, its SQL applied
+
+Asked on 19 December whether to open a pull request for a preview, whether to apply the best time's SQL, about
+names, day and cities, and about the words, the owner answered: "1. Do as you see necessary 2. Ok 3. Names can
+be entered self so yes all else best practice 4. What do you mean and what do you suggest?"
+
+- **[#124](https://github.com/yourplace3d/3dcity-games/pull/124)** is a draft pull request for both trials, so
+  that they have a preview. Not for merging until the owner says so.
+  [Your own street](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?first5&try=owndoor,nochristmas) (`first5` makes each visit a first one) and
+  [today's run in Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin).
+- **Names, decided by the owner:** optional, typed by the player in a field over the button that sends a run,
+  and shown with that run while it is among a city's best five of the day. The server keeps letters, digits and
+  `. _ -`, 16 characters at most. Nothing filters a rude name; a line in the SQL file blanks one by hand.
+- **Day and cities, left by the owner to best practice:** kept as built. The day in UTC, as one course a day
+  is what makes two times comparable; the 60 cities the game knows by name, as a board needs players.
+- **The SQL is applied** to the Supabase project since 20 December, 08:27 UTC (migration `day_runs`): three new
+  tables and eight functions, nothing changed that was there. On the project: a browser reaches the two
+  functions and no table; three runs sent inside a transaction that was undone came out right, names cleaned;
+  the preview read the real server and showed "No run in Berlin yet today". No run was sent and kept.
+- **A run sent from the preview is real:** the first for a city sets that city's run of the day there.
+- Checks: 1,110 unit tests, the build, `tools/day-run-test.mjs` and `tools/day-run-sql-test.mjs`.
+  [Notes](docs/best-time-trial.md#on-the-supabase-project-20-december-2026).
+
+**Suggested to the owner, not decided:** keep the start screen's two lines as the own-street trial has them;
+post "Which city is the worst to deliver in?" first, and "How long does a parcel take to your own front door?"
+on the day own street goes live. **Next:** the owner plays both on the preview.
+
 ## 19 December 2026 · Trial · A best time per city: today's run (`?try=besttime`)
 
 The third of the proposals below, built on `claude/brave-cori-175uvw` behind a switch that works only in a preview

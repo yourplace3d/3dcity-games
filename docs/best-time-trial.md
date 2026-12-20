@@ -35,16 +35,16 @@ small hooks in `src/main.ts`, `docs/supabase/day_runs.sql` (the server's side).
 (`dayRunOn`, the pattern of the garage's try links). The live game never reads the word: it shows none of this
 and never calls the two functions.
 
-**Until `docs/supabase/day_runs.sql` is applied to the Supabase project, the trial shows nothing at all**, in a
-preview too: the functions do not exist, the game reads "no such function" as no answer, and stays as it is.
-The owner said "Ok" to applying it on 19 December 2026. As this was written it had not been applied: the work
-on this branch never touches Supabase, and whoever applies it says so in the devlog. The file is written to be
-applied in one go to a project that has none of it; it adds three tables and eight functions and changes
-nothing that is there.
+**`docs/supabase/day_runs.sql` is applied to the Supabase project** (`3da-waitlist`) since 20 December 2026,
+08:27 UTC, as the migration `day_runs`, on the owner's "Ok" of 19 December. It added three tables and eight
+functions and changed nothing that was there. Before that the trial showed nothing at all, in a preview too.
+Play it on [the preview of #124](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?try=besttime,nochristmas#Berlin).
 
-A preview talks to the same Supabase project as the live game. With the SQL applied, runs sent from a preview
-are kept in that project's new tables (`day_runs`, `day_times`); nothing else there is touched, and the live
-game does not read them. Before a release the tables can be emptied: `truncate public.day_runs cascade;`.
+A preview talks to the same Supabase project as the live game. Runs sent from a preview are kept in that
+project's new tables (`day_runs`, `day_times`); nothing else there is touched, and the live game does not read
+them. **A run sent from the preview is real**: the first one for a city sets that city's run for the day, for
+everyone who opens the preview. To take a day's run off again, or to empty the tables before a release, the
+lines are in the SQL file's header (`truncate public.day_runs cascade;` empties both).
 
 ## What is sent, and what is kept
 
@@ -203,9 +203,8 @@ Measured on 19 December 2026, in this repository's container:
 
 Not checked:
 
-- **Anything against Supabase itself**: the SQL has never run there, and the game's calls have never reached
-  the real functions (how the server's API hands over the day, the course and a name in particular, and how
-  it answers a request without the name).
+- **A run sent to Supabase and kept there**: no run has been sent to the real functions from a browser, so
+  that a robot's run would not be a city's run of the day. What was checked there is in the next section.
 - **Names by real people**: how the board reads with them, and what is typed when anyone can type. The list
   of kept characters was measured, not read through by somebody who writes those scripts.
 - A phone: the lines were looked at on a 1280 by 800 window only, in English only. The name field was not
@@ -213,6 +212,25 @@ Not checked:
 - Two real players on one day, a day turning at midnight UTC in a browser, a city other than Berlin, a day's
   run whose places lie across the edge of the part of town loaded.
 - Whether anybody wants it: the trial counts nothing.
+
+## On the Supabase project, 20 December 2026
+
+After the SQL was applied, on the project itself:
+
+- The three tables have row level security on and nothing granted to a browser's role; asked for directly with
+  the game's public key, `day_times` answers "permission denied". Of the eight functions a browser can call
+  the two it should, `day_run` and `day_run_send`, and no other. The project's security advice lists the two
+  beside the game's other functions a browser calls, and nothing new in kind.
+- 60 cities; no run kept.
+- Three runs sent inside one transaction that was then undone, so nothing was kept: the first set the day's
+  course and came out first with its name cleaned ("  Ada   Lovelace <b> " kept as "Ada Lovelace b"); a second
+  browser's better run without a name went ahead of it (a request that leaves the name out is answered); the
+  first browser's worse run with no name left its score and took its name off.
+- Asked as a browser asks, with the game's public key: Berlin's day answers with no course and no runs, a
+  city that is not on the list is refused.
+- The published preview, as a player who has delivered before, with only the read let through to the server:
+  "Scoreboard" shows "No run in Berlin yet today", the name field and "Set today's run", after one request
+  that held the city's name and nothing else.
 
 ## Open for the owner
 

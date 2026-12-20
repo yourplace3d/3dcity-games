@@ -508,8 +508,8 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   about a week and shown to everyone who opens that city's run that day while the run is among its best
   five; the line under the button says that everyone can see it.
   Nothing filters a rude name: one is blanked by hand, by a line in the SQL file's header. An online save
-  carries neither the random number nor that name. The live game sends none of this, and the server's side
-  of it (`docs/supabase/day_runs.sql`) was not applied as this was written (`src/dayRun.ts`).
+  carries neither the random number nor that name. The live game sends none of this; the server's side of it
+  (`docs/supabase/day_runs.sql`) is applied since 20 December 2026, for the preview's trial (`src/dayRun.ts`).
 - **Heat.** Knocking people over, taking someone's car and ramming traffic or the police raise it (up to
   four badges). Driving the wrong way down a one-way street costs nothing, unless a police car sees you do
   it: then they follow you, at a distance, and never catch you for that alone. Turn off the street, drive

@@ -17,7 +17,9 @@ the first delivery then goes to a stranger's door a short way on.
 ## What the switch changes
 
 Open a pull request's preview, or the game on a developer's machine, with `?try=owndoor` (with other trials:
-`?try=owndoor,nochristmas`). The switch is read once as the page opens and does nothing in the live game.
+`?try=owndoor,nochristmas`). On [the preview of #124](https://yourplace3d.github.io/3dcity-games/preview/pr-124/?first5&try=owndoor,nochristmas) add `first5`: a
+preview starts from a copy of the player's own game, and own door is for someone who has never delivered;
+`first5` makes each load of the page a first visit. The switch is read once as the page opens and does nothing in the live game.
 
 1. **The start screen asks for the player's own street.** Two lines change, in all three languages:
 
@@ -97,7 +99,9 @@ house" holds for addresses outside the towns tried, and how long a newcomer who 
 
 ## Open, for the owner
 
-- **The words.** The two start-screen lines and the two delivery lines above are drafts.
+- **The words.** The two start-screen lines and the two delivery lines above are drafts. Suggested on 20
+  December, not decided: keep them as they are. The line under the title says what to do and what happens, and
+  the search box still names a city, so nobody who wants Tokyo is turned away. The title "Drive any city" stays.
 - **Coordinates in a link count as a door.** A newcomer who opens a link to a place is put down 300 m from it.
   That suits a link to one's own house and may surprise on a link to a sight.
 - **"Where I am" counts as a door** as well: the device's place is used for the start only, as today, and is

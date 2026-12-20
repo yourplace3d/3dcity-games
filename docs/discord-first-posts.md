@@ -163,6 +163,8 @@ Wo hängst du die Polizei schneller ab: bei dir zu Hause oder in Manhattan? · W
 Wie lange braucht ein Paket bis vor deine eigene Haustür? · How long does a parcel take to your own front door?
 ```
 
+- Suggested on 20 December, not decided: the first one now. Anyone can answer it, every answer names a city
+  to try, and it holds for the game as it is live today.
 - The third belongs to the trial "your own street first" ([notes](own-door-trial.md)): today the first delivery
   goes to a door nearby, not to the one they named, so ask it once that trial is live.
 - The second names Manhattan because the game's New York start is there; any city from the start screen's list

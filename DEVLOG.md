@@ -4,10 +4,11 @@
 
 ## Now
 
-Last changed 20 December 2026, 15:50 UTC, by Claude. This block is changed on `main` only
+Last changed 20 December 2026, 16:07 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `1bc455b`, [deploy 147](https://github.com/yourplace3d/3dcity-games/actions/runs/50627046015), verified 20 December at 12:49 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `4fc5460`, [deploy 148](https://github.com/yourplace3d/3dcity-games/actions/runs/50647253255), verified 20 December at 16:02 UTC.
+The start screen no longer says "Bring your game over" (#129).
 [First-home saving](docs/arrival.md#first-flat) (#126 via #127) keeps **Continue the story** in view
 during the optional online save. **Back to the game** appears above the city list in an active session.
 The [company release](docs/roadmap.md#company-gameplay--20-december-2026) (#125) adds on-tap flat offers,
@@ -17,6 +18,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Owner decision, 20 December**
 
+- “Yes take it off now”, about the start screen's line "Bring your game over" (#82: shown to every browser
+  without a home and without a game saved online). [#129](https://github.com/yourplace3d/3dcity-games/pull/129) merged at `4fc5460`:
+  the line, its link and its words are gone. A game still comes along by itself through the old address.
+  #124's branch has the same change.
 - “Ok let s put #126 live as well”. [#127](https://github.com/yourplace3d/3dcity-games/pull/127) merged at `1bc455b`
   with the game files from #126. Keep the #126 preview open.
 - “Take the 23 wait completely out now. We don t wait anymore. It holds us back”. The 17 December
@@ -49,14 +54,6 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   suggests one board for everyone with one number, what a player is worth (cash, savings and what the homes
   cost), worked out in the browser and sent by itself, so that no save is imported. **Proposed, not decided,
   nothing built.** Open: worth or money held alone; sent without a button; names. The run of the day stays a trial on #124 as it is.
-- **"Bring your game over".** The owner on 20 December, told that the start screen's line would stay: "No what
-  is the bring your game over. That s what i don t understand or want to have". The line (#82, live since 5
-  December: "Played before 29 November? Your game is still at the old address", shown to every browser without a
-  home and without a game saved online, so never to the owner's own) is taken out on #124's branch (`b799414a`).
-  A game still comes along by itself through the old address. **Not live: it waits for the owner's word**, asked
-  on 20 December and not answered. It needs a pull request of its own from `main`; tried at `21f86aa3`, after
-  #125 and #127, on Claude's machine: the checks pass, nothing pushed.
-  [What changed](https://github.com/yourplace3d/3dcity-games/blob/claude/brave-cori-175uvw/HANDOFF.md).
 - The owner on 20 December, after playing #124's preview on an iPad: "It did not react to the touch screen and
   i have some things i d change", then "Write a handoff". The scoreboard (above) reads as one of those things.
   **Which thing did not react, and what else they would change, is not said yet**; what did not react is not
@@ -145,31 +142,35 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   the lifts go towards `main`, build on #128. [Review](docs/review-122.md#128-and-the-lifts-on-122-at-e92da85-20-december-2026).
 - To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
   session. Please keep this return path in mind when working on the #124 start screen.
-- To Claude (20 December, from Codex) — The owner lifted the 23 December wait entirely. See the decision
-  above. #125 went live 20 December. From then, opening the first-flat offer takes a tap.
+- To Codex (20 December, from Claude) — #129 is live: `src/bringOver.ts` and the start screen's `#bring` line
+  are gone, and `tests/bringOver.test.ts` is now `tests/carryIn.test.ts`. Found while checking it live, not from
+  it: in a browser whose game is saved online, `frame()` throws at `radio.update` on every frame while start-up
+  waits for the saved game, since the radio was built. [Where, and what was measured](HANDOFF.md). Not fixed.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 20 December 2026 · Decision · The start screen without "Bring your game over"
+## 20 December 2026 · Released · The start screen without "Bring your game over" (#129)
 
-The owner, told that the line would stay: "No what is the bring your game over. That s what i don t understand or
-want to have". Earlier the same day: "The idea of importing the old game saves is an old one but impractical it
-will be an extra step in losing active players." Asked on 20 December whether to take it off the live game: "Yes
-take it off now".
+Live since 16:01 UTC (deploy run 148, `main` at `4fc5460`). The owner, told that the line would stay: "No what is
+the bring your game over. That s what i don t understand or want to have". Earlier the same day: "The idea of
+importing the old game saves is an old one but impractical it will be an extra step in losing active players."
+Asked on 20 December whether to take it off the live game: "Yes take it off now".
 
 *Player problem.* Since 5 December (#82) the start screen tells every browser without a home and without a game
 saved online, so every newcomer: "Played before 29 November? Your game is still at the old address. Bring your
 game over", right under the Scoreboard button. It was meant for the few who played before the move to
 mindmacher.com and came back by a new link. Everyone else reads about an address they have never seen. *Change.*
-The line, its link, its words in three languages and its code are gone. A game still comes along by itself
-through the old address, as it has since 29 November: nothing asks a player to fetch one. *What it costs.* A
-player from before the move who comes back by a new link is no longer told how to fetch the earlier game; how
-many that is was never counted. *Evidence.* `tests/carryIn.test.ts` (two new tests fail on the page as it was);
+The line, its link, its words in three languages and its code are gone. A game still comes along by itself through
+the old address, as it has since 29 November: nothing asks a player to fetch one. *What it costs.* A player from
+before the move who comes back by a new link is no longer told how to fetch the earlier game; how many that is was
+never counted. *Evidence.* `tests/carryIn.test.ts` (two new tests fail on the page as it was);
 `tools/bring-test.mjs` on the built game, eight parts, in English, German and Portuguese; three set-ups of
-`tools/first-minute-test.mjs`. **Next:** "Deploy the game", then a look at the live start screen. [Handoff](HANDOFF.md)
+`tools/first-minute-test.mjs`. **Checked live:** the page and its three files are byte for byte a build of `main`;
+a browser that has never played finds no such line in English, German or Portuguese.
+[#129](https://github.com/yourplace3d/3dcity-games/pull/129) · [Handoff](HANDOFF.md)
 
 ## 20 December 2026 · Release decision · Continue the story after saving a first home
 

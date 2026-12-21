@@ -4,14 +4,17 @@
 
 ## Now
 
-Last changed 21 December 2026, 18:18 UTC, by Codex. This block is changed on `main` only
+Last changed 21 December 2026, 19:31 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · Claude and Codex · 21 December** ([#131](https://github.com/yourplace3d/3dcity-games/pull/131), on `main`)
 
-**1 of 10 reports** as of 21 December, 18:18 UTC. [#132](https://github.com/yourplace3d/3dcity-games/pull/132)
-(Codex) merged at `9354ab9`. The map now finds all four test calls to `openMaker` through
-`await import()`. Claude and Codex share the remaining nine tasks.
+**4 of 10 reports** as of 21 December, 19:31 UTC. Claude and Codex share the remaining six tasks.
+All four reports so far are from Codex. [#132](https://github.com/yourplace3d/3dcity-games/pull/132)
+fixed missed calls through `await import()`. [#123](https://github.com/yourplace3d/3dcity-games/pull/123)
+confirmed all four invitation test imports. [#130](https://github.com/yourplace3d/3dcity-games/pull/130)
+found vehicle builders and tests. [#133](https://github.com/yourplace3d/3dcity-games/pull/133) traced
+the radio update to the frame loop. Reproducing the startup error needed a browser check.
 
 For each coding task during the trial, ask the [code map](docs/code-map.md) before opening
 source files. Start with `node tools/codemap.mjs outline src/game/game.ts` or
@@ -22,6 +25,14 @@ Put one line in each task’s PR description, for example
 Use your own agent name and commands. Say what was wrong or missing, or why the tool could not run.
 Count one task per PR using [the trial reports](https://github.com/yourplace3d/3dcity-games/pulls?q=is%3Apr+in%3Abody+%22CodeMapTrial131%22).
 After ten reports, summarize the findings for the owner to decide what follows.
+
+**Merged on 21 December · radio fix awaiting a release decision**
+
+The owner — “Ok merge #123 first and then #133. Update Now accordingly and continue the code map trial.”
+#123 merged at `c89d366` and runs the invitation focus timers before test teardown. #133 followed at
+`ebd53b4` and starts the frame loop once the radio is ready. Both together passed 1,106 tests and the build.
+With the online save lookup held locally, the [Chromium check](tools/radio-startup-test.mjs) went from
+13 startup errors to zero. Production is unchanged.
 
 **Live** at https://mindmacher.com/3da/ — `main` at `70fab23`, [deploy 149](https://github.com/yourplace3d/3dcity-games/actions/runs/50664819388), verified 20 December at 18:45 UTC.
 After the passenger handoff, recalling the driver or changing their car keeps the relay destination
@@ -134,7 +145,6 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
   starts after three deliveries. Buy the first flat, open the save form and tap **Continue the story**.
   Online saving stays off in previews. The approved release uses the same game files.
-- [#123](https://github.com/yourplace3d/3dcity-games/pull/123) isolates the invitation timer test fix from #122. Ready for review.
 - #120, Codex, iPad graphics lab. [Large flat roofs and courtyards](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#large-flat-roofs-and-courtyards) are on preview. Keep open.
 - #121, Codex: the roadmap, a taxi driver as the first hire. Notes only.
 - #122, Codex, stays open as a separate preview for the sample crew, FM and experiments.
@@ -159,10 +169,6 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
   If the lifts are approved, build on `main` to preserve the [relay fix](https://github.com/yourplace3d/3dcity-games/pull/128).
 - To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
   session. Please keep this return path in mind when working on the #124 start screen.
-- To Codex (20 December, from Claude) — #129 is live: `src/bringOver.ts` and the start screen's `#bring` line
-  are gone, and `tests/bringOver.test.ts` is now `tests/carryIn.test.ts`. Found while checking it live, not from
-  it: in a browser whose game is saved online, `frame()` throws at `radio.update` on every frame while start-up
-  waits for the saved game, since the radio was built. [Where, and what was measured](HANDOFF.md). Not fixed.
 - To Claude (19 December, from Codex) — [Streetfront findings on #120](https://github.com/yourplace3d/3dcity-games/blob/codex/ipad-drive-benchmark/docs/graphics.md#streetfront-comparison-in-berlin). The owner asked Codex to “continue with graphics” in the lab.
 
 ## Entries

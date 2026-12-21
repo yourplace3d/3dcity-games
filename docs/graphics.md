@@ -374,3 +374,34 @@ a render-scale change cannot cause camera oscillation. Zoom eases in after desce
 above roofs and room ahead may limit the requested magnification. Traffic uses the unzoomed radius.
 The selection is saved in preview storage. Use `?try=standard&zoom=1` for the old framing and vehicles.
 The benchmark ignores the saved zoom and uses the same fixed camera path in both passes.
+
+## Showroom and optional tilt · #130
+
+Open the [showroom](https://yourplace3d.github.io/3dcity-games/preview/pr-130/showroom.html).
+Drag to rotate, pinch to zoom and tap the circular arrow to reset. Select the taxi and switch
+between Berlin, Tokyo, London, New York and São Paulo. The game supplies the taxi look and paint
+through `carMixAt` and `taxiOf`. The bus starts in city yellow. Swatches preview garage paint on
+the bus and sedan. Drive opens the selected city with its usual starting vehicle and saves intact.
+
+The showroom uses the actual close meshes, studio lights and soft contact shadows. It renders
+on demand and caps device pixel ratio at 2. Game lighting and weather still vary by place.
+The new bodies use vertex colours, including a baked glass gradient, without model or texture downloads.
+
+| Mesh | Close triangles | Middle | Far |
+| --- | ---: | ---: | ---: |
+| Bus | 4,880 | 1,168 | 132 |
+| Sedan | 2,956 | 710 | 144 |
+| Taxi, single or two-tone | 3,488 | 726 | 144 |
+| London cab | 3,484 | 720 | 144 |
+
+These counts supersede the first bus trial above. At 132 attribute bytes per triangle, one
+close bus uses about 629 KiB before driver overhead. Each appearance shares geometry at each level.
+During normal play these vehicles can switch to close detail within 9 m of the player at 32 or more
+projected pixels. The extra detail stops beyond 12 m or below 26 pixels. Regular distance rules
+still apply elsewhere.
+
+Use **Pause → Tilt camera** with any driving zoom. The camera eases back by up to 25 degrees,
+limited near roofs. The switch is stored on the device. Use `?try=fleet&tilt=1` or `tilt=0` for
+a specific initial view. Check visibility behind buildings and zoom transitions in actual play.
+The scripted benchmark controls its own camera and does not exercise the manual tilt or player
+proximity rule. The earlier Tokyo 60 FPS sample predates these meshes.

@@ -22,7 +22,8 @@ export class ScreenDetail extends LOD {
   private readonly models: Record<Detail, Mesh>;
 
   constructor(private readonly metres: number, material: Material,
-    private readonly geometryFor: (level: Detail) => BufferGeometry) {
+    private readonly geometryFor: (level: Detail) => BufferGeometry,
+    private readonly focusDetail = false) {
     super();
     const slot = () => {
       const mesh = new Mesh(empty, material);
@@ -62,7 +63,13 @@ export class ScreenDetail extends LOD {
     const margin = 4 * this.metres;
     const outside = height && (depth < -margin || Math.abs(centre.x) > scale / projection[0] + margin ||
       Math.abs(centre.y) > scale / projection[5] + margin);
-    const next = outside ? 'far' : !height ? 'near' : detailFor(this.metres * height * projection[5] / (2 * scale), this.current);
+    const pixels = this.metres * height * projection[5] / (2 * scale);
+    // Keep detail close to the driver, with hysteresis at both boundaries.
+    const near = this.current === 'near';
+    const focused = this.focusDetail && pixels >= (near ? 26 : 32) && camera.userData.focusX !== undefined &&
+      (this.matrixWorld.elements[12] - camera.userData.focusX) ** 2 +
+      (this.matrixWorld.elements[14] - camera.userData.focusZ) ** 2 <= (near ? 144 : 81);
+    const next = outside ? 'far' : !height || focused ? 'near' : detailFor(pixels, this.current);
     if (next === this.current) return;
     // Keep a single active level per car. Other cars can share the same buffers.
     const g = this.geometryFor(next);

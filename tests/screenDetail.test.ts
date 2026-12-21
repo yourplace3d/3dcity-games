@@ -16,6 +16,24 @@ describe('screen detail', () => {
     expect(detailFor(250, 'far')).toBe('near');
   });
 
+  it('reserves extra detail for the three display vehicles near the driver', () => {
+    vi.stubGlobal('location', { search: '?try=fleet' });
+    const cam = new PerspectiveCamera(60, 1, 0.1, 1000);
+    cam.position.z = 60;
+    cam.updateMatrixWorld();
+    cam.userData = {viewportPixels:813, focusX:0, focusZ:0};
+    for (const [kind,look] of [['bus',''],['sedan',''],['sedan','taxi'],['sedan','cab'],['sedan','taxi2'],['sedan','hatch']] as const) {
+      const car = new Car(kind,undefined,undefined,look);
+      const lod = car.mesh.children[0] as ScreenDetail;
+      for (const [x,level] of [[15,1],[8,0],[11,0],[13,1],[10,1]]) {
+        cam.userData.focusX = x;
+        lod.update(cam);
+        expect(lod.getCurrentLevel()).toBe(look === 'hatch' ? 1 : level);
+      }
+      lod.release();
+    }
+  });
+
   it('changes only the trial bus and draws one shared-material mesh at a time', () => {
     vi.stubGlobal('location', { search: '?try=coach' });
     const bus = new Car('bus');

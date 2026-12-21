@@ -151,6 +151,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 ## Entries
 
+## 21 December 2026 · Preview only · Vehicle showroom and tilted driving camera (#130)
+
+The owner asked to start with a bus, a regional taxi and an ordinary car, with a showroom and
+optional tilt. [The trial](docs/graphics.md#showroom-and-optional-tilt--130) shares close models
+between showroom and driving, keeps city paint rules and adds tilt beside zoom. The earlier Tokyo
+measurement predates this change. Awaiting a fresh iPad test.
+
 ## 21 December 2026 · Preview only · Closer driving view and continuous benchmark (#130)
 
 The owner reported weaker distant vehicles and a pause near the bus. The Berlin report showed a

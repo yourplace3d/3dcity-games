@@ -25,7 +25,9 @@ for (const [kind, look] of cases) it('checks tiers for '+kind+' '+look, () => {
     expect(bb.max.z-bb.min.z).toBeLessThan(spec.wid+0.4);
     return body.triangles;
   });
-  expect(counts[0]).toBeLessThanOrEqual(spec.len > 7 ? 2600 : 1100);
+  const taxi = ['taxi','taxi2','cab'].includes(look);
+  const limit = kind === 'bus' ? 5000 : taxi ? 4000 : kind === 'sedan' && !look ? 3500 : spec.len > 7 ? 2600 : 1100;
+  expect(counts[0]).toBeLessThanOrEqual(limit);
   expect(counts[1]).toBeLessThan(counts[0]);
   expect(counts[2]).toBeLessThan(counts[1]);
 });

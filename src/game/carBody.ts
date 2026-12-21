@@ -985,6 +985,8 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, deta
   if (look === 'scooter') return scooter(b, colour, m);
   if (look === 'boxvan' || look === 'ambulance' || look === 'fire') return boxTruck(b, look, colour, m);
   if (detail === 'far' && (kind === 'sedan' || kind === 'sport')) return distantRoad(b,m,look,paint,kind === 'sport');
+  if (detail === 'near' && kind === 'sedan' && ['', 'taxi', 'taxi2', 'cab'].includes(look))
+    return touring(b,m,look,paint);
   if (isTrafficLook(look)) return trafficCar(b, look, colour, m);
   if (look === 'truck') return truck(b, m, paint);
   if (look === 'round') return round(b, m, paint);
@@ -1322,57 +1324,193 @@ function coach(b: Body, m: Measures, paint: Surf, band: Surf, detail: Detail): B
     pair(b, -h - 0.02, -h + 0.04, 0.85, 1.1, w - 0.5, w - 0.15, TAIL);
     return done(b, top + 0.08);
   }
-  const near = detail === 'near';
-  const p = new Path().to(-h + 0.16, 0.36, DARK);
-  for (const x of [axles[1], axles[0]]) p.arch(x, 0.5, 0.36, 0.06, near ? 7 : 5);
-  p.to(h - 0.14, 0.36, TRIM).to(h, 0.54, paint).to(h, top - 0.29, paint)
-    .to(h - 0.09, top - 0.12, paint).to(h - 0.35, top, roof).to(-h + 0.35, top, roof)
-    .to(-h + 0.09, top - 0.12, paint).to(-h, top - 0.29, paint).to(-h, 0.54, TRIM);
-  prism(b, p.pts, p.edges, paint, w, 0.13);
-  wheels(b, axles, 0.5, m.wid, 0.3, 0.06, near ? 14 : 6);
-  // A light crown, two low vents and a dark leading edge read from the driving camera.
-  box(b, -h + 0.19, h - 0.19, top - 0.14, top + 0.01, -w + 0.12, w - 0.12, roof, 0.06);
-  for (const x of [-h * 0.53, h * 0.53]) {
-    box(b, x - 0.59, x + 0.59, top, top + (near ? 0.074 : 0.08), -0.62, 0.62, HUB);
-    if (near) for (let k = -2; k <= 2; k++) {
-      const a = x + k * 0.17;
-      box(b, a - 0.032, a + 0.032, top + 0.06, top + 0.08, -0.44, 0.44, NUT);
+  return coachwork(b,m,paint,band);
+}
+
+/** A stack of closed rings. Rings wind counterclockwise as seen from the last cap.
+ * Surface transitions can share the same plane, for inset lenses and machined rims. */
+function shell(b: Body, layers: [V3[], Surf][], back: Surf) {
+  const cap = (ring: V3[], material: Surf) => {
+    for (let i=2; i<ring.length; i++) b.tri(ring[0],ring[i-1],ring[i],material);
+  };
+  cap([...layers[0][0]].reverse(),back);
+  for (let i=1;i<layers.length;i++) {
+    const prev = layers[i-1][0], [ring, material] = layers[i];
+    for (let j=0;j<ring.length;j++) {
+      const k = (j+1)%ring.length;
+      b.quad(prev[j],prev[k],ring[k],ring[j],material);
     }
   }
-  box(b, -h + 0.12, h - 0.12, 1.09, 1.18, -w - 0.012, w + 0.012, band);
-  for (const s of [-1, 1]) {
-    const x = s * h;
-    box(b, x - 0.02, x + 0.02, 1.26, top - 0.38, -w + 0.18, w - 0.18, GLASS);
-    box(b, x - 0.04, x + 0.04, 0.38, 0.55, -w + 0.1, w - 0.1, HUB);
+  cap(layers.at(-1)![0],layers.at(-1)![1]);
+}
+
+function rounded(a: number, b: number, r: number, n: number): XY[] {
+  const pts: XY[] = [];
+  for (let i=0;i<4;i++) for (let j=0;j<=n;j++) {
+    const angle = (i+j/n)*Math.PI/2;
+    pts.push([(i===0 || i===3 ? 1 : -1)*(a-r)+r*Math.cos(angle),
+      (i<2 ? 1 : -1)*(b-r)+r*Math.sin(angle)]);
   }
-  pair(b, h - 0.04, h + 0.025, 0.68, 0.9, w - 0.54, w - 0.2, HEAD);
-  pair(b, -h - 0.025, -h + 0.04, 0.81, 1.06, w - 0.46, w - 0.2, TAIL);
-  const pitch = (m.len - 0.56) / 9;
-  for (let i = 0; i < 9; i++) {
-    const a = -h + 0.28 + i * pitch, z = a + pitch - 0.075;
-    if (!near) {
-      box(b, a, z, 1.28, top - 0.36, -w - 0.02, w + 0.02, GLASS);
-      continue;
+  return pts;
+}
+
+function alloy(b: Body, x: number, r: number, width: number, inset: number, hub: Surf) {
+  const n = r > 0.4 ? 20 : 16;
+  for (const sign of [-1,1]) {
+    const ring = (radius: number, depth: number): V3[] => Array.from({length:n}, (_,i) => {
+      const a = i * Math.PI*2/n;
+      return [x+r*radius*Math.cos(a),r+r*radius*Math.sin(a)*sign,sign*(width/2-inset+depth*r)];
+    });
+    shell(b,[
+      [ring(0.89,-0.62),TYRE],[ring(1,-0.51),TYRE],[ring(1,-0.11),TYRE],
+      [ring(0.91,0),surf('#242632',0.15)],[ring(0.68,0),TYRE],
+      [ring(0.64,0.026),CHROME],[ring(0.55,0.026),HUB],[ring(0.46,-0.03),NUT],
+      [ring(0.29,0.04),hub],[ring(0.19,0.064),CHROME],
+    ],TYRE);
+    for(let i=0;i<6;i++) {
+      const a = Math.PI*i/3;
+      const spoke = (t: number, d: number): XY => [x+r*d*Math.cos(a+t),r+r*d*Math.sin(a+t)];
+      prism(b,[spoke(-0.15,0.28),spoke(-0.1,0.54),spoke(0.1,0.54),spoke(0.15,0.28)],
+        HUB,CHROME,r*0.042,0,sign*(width/2-inset+r*0.012));
     }
-    // Clipped corners in profile. Each closed prism supplies both sides.
-    for (const frame of [true, false]) {
-      const inset = frame ? 0 : 0.043, r = frame ? 0.096 : 0.064;
-      const l = a + inset, u = z - inset, y = 1.28 + inset, t = top - 0.36 - inset;
-      const surface = frame ? PILLAR : GLASS;
-      prism(b, [[l+r,y],[u-r,y],[u,y+r],[u,t-r],[u-r,t],[l+r,t],[l,t-r],[l,y+r]],
-        surface, surface, w + (frame ? 0.016 : 0.024));
+  }
+}
+
+function endPanel(b: Body, x: number, y: number, z: number, width: number, height: number,
+  radius: number, depth: number, surface: Surf, n=2) {
+  const sign = Math.sign(x);
+  const pts = rounded(width/2,height/2,radius,n);
+  const ring = (offset: number): V3[] => pts.map(([u,v]) => [x+sign*offset,y+v,z-sign*u]);
+  shell(b,[[ring(0),surface],[ring(depth),surface]],surface);
+}
+
+function glaze(b: Body, bottom: number, top: number) {
+  // Bake a sky gradient into the glass vertices. No extra texture, shader or draw call.
+  for (let i=0, j=0; i<b.pos.length; i+=3, j+=2) {
+    if (b.srf[j+1] !== 1) continue;
+    const t = Math.max(0, Math.min(1, (b.pos[i+1]-bottom)/(top-bottom)));
+    b.col[i] = 0.006 + 0.065*t;
+    b.col[i+1] = 0.017 + 0.138*t;
+    b.col[i+2] = 0.036 + 0.205*t;
+  }
+}
+
+function coachwork(b: Body, m: Measures, paint: Surf, band: Surf): Built {
+  const h=m.len/2, w=m.wid/2, top=0.36+m.body, near=b.detail==='near';
+  const axles=[-h+3,h-2.5];
+  const cream=surf('#fff1cf',0.45), glass=surf('#274562',1), amber=surf('#ff972c',0.6,0.22);
+  const p=new Path().to(-h+0.15,0.36,TRIM);
+  for (const x of axles) p.arch(x,0.5,0.36,0.06,near?10:5);
+  p.to(h-0.15,0.36,TRIM).to(h,0.5,paint).to(h,1.28,paint).to(-h,1.28,paint).to(-h,0.5,TRIM);
+  prism(b,p.pts,p.edges,paint,w,0.085);
+  if (near) for (const x of axles) alloy(b,x,0.5,m.wid,0.041,paint);
+  else wheels(b,axles,0.5,m.wid,0.3,0.04,6);
+  const rim = (y:number, d:number): V3[] => rounded(h+d,w+d,0.28+d*0.5,near?4:2).map(([x,z])=>[x,y,-z]);
+  shell(b,[
+    [rim(1.13,-0.01),cream],[rim(1.185,0.012),cream],[rim(1.25,0.012),band],
+    [rim(1.295,0.01),cream],[rim(top-0.24,0),cream],[rim(top-0.195,0.012),paint],
+    [rim(top-0.11,-0.035),cream],[rim(top-0.035,-0.145),cream],[rim(top,-0.31),cream],
+  ],cream);
+  const pitch=(m.len-0.68)/9;
+  for(let i=0;i<9;i++) {
+    const x=(i-4)*pitch;
+    const window = (d:number, z:number, surface:Surf) => {
+      const outline = rounded(pitch/2-0.035-d,0.497-d,0.115-d,near?3:1);
+      prism(b,outline.map(([u,v])=>[x+u,1.855+v]),surface,surface,z);
+    };
+    if(near) window(0,w+0.018,PILLAR);
+    window(near?0.045:0,w+0.026,glass);
+  }
+  for(const s of [-1,1]) {
+    const x=2.86*s;
+    box(b,x-0.52,x+0.52,top-0.01,top+0.08,-0.61,0.61,HUB,near?0.035:0);
+    if(near) for(let j=-2;j<=2;j++) {
+      const a=x+j*0.16;
+      box(b,a-0.033,a+0.033,top+0.067,top+0.085,-0.41,0.41,NUT);
+    }
+    endPanel(b,s*(h-0.006),1.85,0,2.035,1.065,0.115,0.026,near?PILLAR:glass,1);
+    if(near) {
+      endPanel(b,s*(h+0.021),s>0?1.755:1.85,0,1.94,s>0?0.785:0.96,0.079,0.006,glass);
+      // Slim belt trim, running lamps and engine vents.
+      const z=s*(w+0.016);
+      box(b,-h+0.24,h-0.24,1.116,1.143,z-0.01,z+0.01,CHROME);
+      for(const a of [-h+0.5,h-0.5]) box(b,a-0.09,a+0.09,0.63,0.69,z-0.02,z+0.02,amber);
+      for(let j=0;j<5;j++) box(b,-h+0.35,-h+1.05,0.76+j*0.061,0.79+j*0.061,z-0.018,z+0.01,TRIM);
+      box(b,h-0.52,h-0.45,2.17,2.22,Math.min(s*w,z+s*0.13),Math.max(s*w,z+s*0.13),TRIM);
+      box(b,h-0.56,h-0.41,1.91,2.235,z-0.062+s*0.108,z+0.062+s*0.108,TRIM,0.036);
+    }
+    endPanel(b,s*(h-0.068),0.445,0,2.27,0.154,0.061,0.115,HUB,1);
+    endPanel(b,h-0.008,0.805,s*0.825,0.36,0.36,0.175,0.035,CHROME,near?3:1);
+    endPanel(b,h+0.027,0.805,s*0.825,0.268,0.268,0.13,0.019,HEAD,near?3:1);
+    endPanel(b,-h,0.84,s*0.87,0.22,0.32,0.105,0.03,TAIL,1);
+    if(near) endPanel(b,h,1.055,s*0.825,0.129,0.09,0.044,0.024,amber);
+  }
+  box(b,h,h+0.033,1.34,2.176,-0.024,0.024,HUB);
+  endPanel(b,h,0.806,0,1.11,0.532,0.13,0.025,HUB,1);
+  endPanel(b,h+0.025,0.806,0,1.02,0.45,0.094,0.005,GRILLE,1);
+  if(near) {
+    for(let i=-2;i<=2;i++) box(b,h+0.03,h+0.044,0.794+i*0.077,0.818+i*0.077,-0.468,0.468,HUB);
+    box(b,h+0.044,h+0.051,0.58,1.025,-0.02,0.02,CHROME);
+    for (const z of [-0.46,0.46]) box(b,h+0.027,h+0.038,1.425,1.453,z-0.302,z+0.302,PILLAR);
+    for (let j=0;j<5;j++) box(b,-h-0.021,-h,0.65+j*0.078,0.684+j*0.078,-0.52,0.52,TRIM);
+    // Blank destination display with a small amber stop pattern, no invented operator or route.
+    for(const z of [-0.26,0,0.26]) endPanel(b,h+0.021,2.256,z,0.084,0.084,0.04,0.008,amber,1);
+    box(b,h+0.021,h+0.026,2.246,2.266,-0.25,0.25,amber);
+  }
+  glaze(b,1.35,2.38);
+  return done(b,top+0.08);
+}
+
+/** Keep the region's wheelbase, cab proportions and sign height. */
+function touring(b:Body, m:Measures, look:BodyLook, paint:Surf): Built {
+  const taxi = look !== '', L=m.len, h=L/2, W=m.wid, w=W/2;
+  const s = look==='cab' ? everyday('cab',m) : saloon(m);
+  const upper = look==='taxi2' ? surf('#ece0b4',0.45) : paint;
+  const roof = s.roof+(s.bow ?? 0);
+  const mid=(s.boot+s.back-s.bonnet-s.screen)/2;
+  const across=hull(b,L,W,s,paint,0.105,w,[0.195,0.15]);
+  doors(b,L,s,across,0.105,paint,cab(b,L,W,s,upper,upper,0.052));
+  for (const x of [h-s.front,-h+s.rear]) alloy(b,x,s.r,W,0.034,taxi?TRIM:paint);
+  finishCab(b,m,s,taxi);
+  const amber=surf('#f79b37',0.45,0.11);
+  const brow=s.nose-0.155;
+  const intake=look==='cab'?0.55:0.48;
+  endPanel(b,h-0.012,brow-0.023,0,intake+0.07,0.23,0.065,0.038,CHROME);
+  endPanel(b,h+0.026,brow-0.023,0,intake,0.19,0.047,0.009,GRILLE);
+  for(let i=-1;i<=1;i++) box(b,h+0.035,h+0.043,brow-0.03+i*0.049,brow-0.018+i*0.049,-intake*0.44,intake*0.44,NUT);
+  for(const sign of [-1,1]) {
+    const z=sign*(w-0.44);
+    endPanel(b,h-0.023,brow,z,0.332,0.146,0.065,0.045,TRIM);
+    endPanel(b,h+0.022,brow,z,0.29,0.109,0.053,0.012,HEAD);
+    endPanel(b,h+0.034,brow,z+sign*0.11,0.066,0.102,0.032,0.004,amber,1);
+    endPanel(b,-h-0.005,s.tail-0.191,z,0.411,0.146,0.05,0.02,TRIM);
+    endPanel(b,-h-0.025,s.tail-0.191,z,0.378,0.117,0.043,0.012,TAIL);
+    endPanel(b,-h-0.037,s.tail-0.19,z-sign*0.11,0.108,0.036,0.017,0.007,PLATE,1);
+    const x=sign*h;
+    endPanel(b,x-sign*0.04,s.clear+0.156,0,1.34,0.124,0.055,0.076,TRIM);
+    endPanel(b,x+sign*0.036,s.clear+0.158,0,0.435,0.106,0.021,0.012,PLATE,1);
+    // Hood creases follow the slope of the bonnet.
+    const slope=(s.belt-s.nose)/(s.bonnet-0.12);
+    stripe(b,[[h-0.225,s.nose+slope*0.105],[h-s.bonnet+0.08,s.belt-slope*0.08]],z-0.014,z+0.014,shade(paint,1.22));
+    const mx = h-s.bonnet-0.15, mz=sign*(w+0.052);
+    box(b,mx-0.045,mx+0.045,s.belt-0.016,s.belt+0.04,mz-0.14,mz+0.14,PILLAR);
+    box(b,mx-0.113,mx+0.041,s.belt+0.022,s.belt+0.14,mz-0.116,mz+0.116,upper,0.042);
+    endPanel(b,mx-0.114,s.belt+0.082,mz,0.182,0.077,0.03,0.006,HUB,1);
+  }
+  pair(b,-h+s.rear+0.41,h-s.front-0.41,s.clear+0.064,s.clear+0.113,w-0.048,w-0.007,TRIM);
+  for (const x of [-0.82,0.016]) pair(b,x,x+0.166,s.belt-0.166,s.belt-0.13,w-0.022,w+0.014,HUB);
+  if(taxi) {
+    box(b,mid-0.158,mid+0.158,roof+0.023,roof+0.15,-0.36,0.36,surf('#ffcb4e',0.45,0.25),0.032);
+    for(const sign of [-1,1]) {
+      const z=sign*(w-0.009);
+      for(let j=0;j<20;j++) {
+        const x=-0.88+j*0.088, y=s.belt-0.29+0.043*(j%2);
+        box(b,x,x+0.044,y,y+0.043,z-0.005,z+0.005,look==='cab'?PLATE:TRIM);
+      }
     }
   }
-  if (near) {
-    box(b, h, h + 0.03, 1.25, top - 0.36, -0.032, 0.032, PILLAR);
-    box(b, h, h + 0.031, top - 0.55, top - 0.34, -1.08, 1.08, band);
-    box(b, h - 0.01, h + 0.018, 0.6, 1, -0.59, 0.59, GRILLE);
-    for (let k = 0; k < 4; k++) box(b, h, h + 0.025, 0.65 + k * 0.09, 0.68 + k * 0.09, -0.54, 0.54, HUB);
-    pair(b, h - 0.41, h - 0.35, 2.15, 2.21, w, w + 0.16, TRIM);
-    pair(b, h - 0.44, h - 0.32, 1.91, 2.23, w + 0.09, w + 0.18, PILLAR);
-    pair(b, -h + 0.24, h - 0.24, 1.19, 1.225, w, w + 0.018, CHROME);
-  }
-  return done(b, top + 0.08);
+  glaze(b,s.belt,roof);
+  return done(b,roof+(taxi?0.15:0));
 }
 
 /** A bus, a tram or a train: long, its windows in a band, its wheels (a tram's and a train's on bogies) half hidden. */

@@ -106,7 +106,8 @@ function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { gro
     const group = new Group();
     // Use the short dimension for long transit vehicles. For cars use most of their visible length.
     const lod = new ScreenDetail(road ? s.len * 0.85 : s.body + 0.44, carMaterial(),
-      level => carBody(kind, look, colour, s, level).geometry);
+      level => carBody(kind, look, colour, s, level).geometry,
+      bus || (kind === 'sedan' && ['', 'taxi', 'taxi2', 'cab'].includes(look)));
     group.add(lod);
     group.addEventListener('removed', () => lod.release());
     return { group, lights: [] };

@@ -47,7 +47,7 @@ describe('car bodies', () => {
 });
 
 describe('coach trial', () => {
-  for (const [detail, cap] of [['near', LONG_CAP], ['middle', 1000], ['far', 150]] as const) {
+  for (const [detail, cap] of [['near', 5000], ['middle', 1500], ['far', 150]] as const) {
     it(`keeps both ${detail} buses closed, on budget and at the original cargo height`, () => {
       const city = carBody('bus', '', '#fff', SPECS.bus, detail);
       expect(city).toBe(carBody('bus', '', '#123456', SPECS.bus, detail));

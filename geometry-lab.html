@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>3DA · Geometry Lab</title>
+    <link rel="stylesheet" href="./src/geometry/lab.css" />
+  </head>
+  <body>
+    <header>
+      <strong><i>///</i> 3DA</strong>
+      <h1>Geometry Lab</h1>
+      <button id="open">Open replay</button><input id="file" type="file" hidden /><button class="primary" id="run">
+        Run benchmark
+      </button>
+    </header>
+    <main>
+      <section>
+        <div class="stage">
+          <div id="screen"><canvas id="view"></canvas></div>
+          <div class="tag"><b id="source">BERLIN DEMO</b> <span id="shot">01 / 06</span></div>
+          <div id="status">Loading Berlin…</div>
+          <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap · OpenFreeMap</a>
+        </div>
+        <div class="transport">
+          <button id="play" aria-label="Play or pause">Ⅱ</button><time id="clock">00.0</time
+          ><input type="range" min="0" max="30" step=".01" value="0" id="time" aria-label="Replay time" /><time
+            >30s</time
+          >
+        </div>
+        <div class="tools">
+          <button id="camera">Next shot</button><button id="minus" aria-label="Zoom out">−</button
+          ><button id="zoom">1×</button><button id="plus" aria-label="Zoom in">+</button
+          ><button id="wire">Wireframe</button><button id="compare">Compare stills</button>
+        </div>
+      </section>
+      <aside>
+        <h2>Vehicle geometry</h2>
+        <div id="modes"></div>
+        <p id="note"></p>
+        <h2>Live telemetry</h2>
+        <div id="stats"></div>
+        <div class="label">Frame time <span id="ms"></span></div>
+        <canvas id="plot" width="560" height="100"></canvas>
+        <h2>Active detail</h2>
+        <div id="levels"></div>
+      </aside>
+    </main>
+    <footer>
+      <div>
+        <h2>Berlin · Zehlendorf</h2>
+        <p id="guide">
+          Built-in demo on the benchmark road. Open the private Berlin.3dareplay from Files for the original chase. It
+          stays on this device.
+        </p>
+      </div>
+      <button id="save" disabled>Export JSON</button>
+    </footer>
+    <div id="results"></div>
+    <dialog id="stills">
+      <button id="close">Close</button>
+      <div id="pair"></div>
+    </dialog>
+    <script type="module" src="./src/geometry/lab.ts"></script>
+  </body>
+</html>

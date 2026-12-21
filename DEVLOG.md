@@ -169,6 +169,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 21 December 2026 · Preview only · Berlin vehicle geometry
+
+The owner requested a same-chase comparison on iPad. [Geometry Lab](docs/geometry-lab.md) accepts the private recording locally. Two software passes saved 20.8% of target triangles with LOD and 0.19% across the scene, without a reliable speedup. Test Safari before considering production.
+
 ## 21 December 2026 · Released · Radio startup for returning players
 
 The owner — “Ok merge #123 first and then #133. Update Now accordingly and continue the code map trial.”

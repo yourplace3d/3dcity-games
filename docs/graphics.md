@@ -260,3 +260,47 @@ node tools/square-change-test.mjs Berlin=52.434,13.259 Paris=48.8738,2.295
 ONLY=0,1,2,3,4,5,6,7,8 node tools/first-minute-test.mjs
 npm run preview -- --outDir dist/graphics-test --host 127.0.0.1 --port 4177 --strictPort
 ```
+
+## Bus detail pilot · 21 December 2026
+
+Use `?try=coach` on this branch. Reload without it for the original. The box-car comparison still takes priority.
+Only standard-length buses opt in. Keep carRegions.ts in charge of the local traffic mix and taxi liveries.
+City buses are yellow in every region in this build. A garage repaint retains its chosen colour.
+The pilot supplies no fictional local route or logo and leaves the simulation, saves, cargo height and road order unchanged.
+
+ScreenDetail uses projected size in drawing-buffer pixels, so dynamic resolution also reduces detail.
+For a bus it projects 2.74 m at the vehicle origin. Initial thresholds are 50 and 180 px with 15% hysteresis.
+To prevent flicker, a returning camera must cross 57.5 and 207 px before recovering each finer model.
+Each bus uses three cached geometries with the original vertex-colour material. One mesh draws per pass.
+The Blender reference stays outside the bundle. This avoids its 12 primitives, texture and mismatched length.
+
+| Bus | Triangles | Attribute bytes |
+| --- | ---: | ---: |
+| Original | 664 | 87,648 |
+| Close | 1,592 | 210,144 |
+| Middle | 632 | 83,424 |
+| Far | 132 | 17,424 |
+
+All levels together use 310,992 attribute bytes per unique appearance, plus object and driver overhead.
+The original can also remain cached when cargo asks for its roof. All-close views are more expensive.
+Ten close, thirty middle and sixty far buses would submit 42,800 triangles versus 66,400 originally.
+That is an illustrative mix, not a measured frame-rate improvement.
+
+At 02af021 the Vite events chunk was 398.26 kB gzipped. The pilot measured 400.10 kB.
+Local Chromium with SwiftShader, one bus alone, shadows off, a square 512 px view at 60 degrees and distances
+6, 14 and 55 m, recorded one draw per frame and the three counts above using renderer.info.render.
+For comparison images run the following from the repository with Playwright available and an existing output folder.
+
+```sh
+ONLY=after node tools/car-shots.mjs /tmp \
+  'current:view=tiles&set=long&pick=0&from=coach' \
+  'pilot:view=tiles&set=long&pick=0&from=coach&try=coach' \
+  'side:view=tiles&set=long&pick=0,1&from=side&try=coach' \
+  'drive:view=long&try=coach'
+```
+
+Before enabling by default, compare fixed Berlin and Tokyo drives at matched resolution on iPad.
+Record load, p95 frame time, peak memory, shadow cost and visible transitions. Keep the existing regional
+vehicle, roof and building selectors in charge of each subsequent family. Compare matched street and overhead
+views before expanding beyond this pilot. The current graphics benchmark compares city modes and cannot
+by itself isolate the bus switch.

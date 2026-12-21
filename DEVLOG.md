@@ -151,6 +151,12 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 ## Entries
 
+## 21 December 2026 · Trial · Bus detail by viewing distance
+
+The owner asked to verify the graphics upgrade first and preserve regional standards.
+[Bus pilot](docs/graphics.md#bus-detail-pilot--21-december-2026) on `?try=coach` keeps town yellow and garage paint,
+with one draw per bus and three levels of detail. Default graphics remain unchanged. Device testing is pending.
+
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
 ## 20 December 2026 · Release decision · Finish the relay after a recall (#128)

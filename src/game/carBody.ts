@@ -14,6 +14,7 @@
  */
 
 import { BufferGeometry, Color, Float32BufferAttribute, MeshStandardMaterial } from 'three';
+import type { Detail } from './screenDetail';
 import earcut from 'earcut';
 
 export type XY = [number, number];
@@ -882,14 +883,14 @@ function scooter(b: Body, colour: string, m: Measures): Built {
   return done(b, 1.78);
 }
 
-function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
+function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, detail?: Detail): Built {
   const b = new Body();
   const paint = surf(colour, 0.45);
   const L = m.len;
   const h = L / 2;
   const W = m.wid;
   if (kind === 'train' && look === 'funicular') return funicular(b, m);
-  if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m);
+  if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m, detail);
   if (look === 'scooter') return scooter(b, colour, m);
   if (look === 'boxvan' || look === 'ambulance' || look === 'fire') return boxTruck(b, look, colour, m);
   if (isTrafficLook(look)) return trafficCar(b, look, colour, m);
@@ -1193,14 +1194,82 @@ function truck(b: Body, m: Measures, paint: Surf): Built {
   return done(b, 2.7);
 }
 
+/** Keep the local fleet's paint and dimensions. No baked route, script or boarding side. */
+function coach(b: Body, m: Measures, paint: Surf, band: Surf, detail: Detail): Built {
+  const h = m.len / 2, w = m.wid / 2, top = m.body + 0.36;
+  const roof = surf('#f4f2ec', 0.3);
+  const axles = [h - 2.5, -h + 3];
+  if (detail === 'far') {
+    box(b, -h, h, 0.36, top, -w, w, paint);
+    box(b, -h - 0.01, h + 0.01, 1.24, top - 0.38, -w - 0.01, w + 0.01, GLASS);
+    box(b, -h + 0.24, h - 0.32, top - 0.02, top + 0.08, -w + 0.17, w - 0.17, roof);
+    for (const x of axles) pair(b, x - 0.45, x + 0.45, 0, 0.82, w - 0.32, w + 0.02, TYRE);
+    pair(b, h - 0.04, h + 0.02, 0.66, 0.86, w - 0.55, w - 0.15, HEAD);
+    pair(b, -h - 0.02, -h + 0.04, 0.85, 1.1, w - 0.5, w - 0.15, TAIL);
+    return done(b, top + 0.08);
+  }
+  const near = detail === 'near';
+  const p = new Path().to(-h + 0.16, 0.36, DARK);
+  for (const x of [axles[1], axles[0]]) p.arch(x, 0.5, 0.36, 0.06, near ? 7 : 5);
+  p.to(h - 0.14, 0.36, TRIM).to(h, 0.54, paint).to(h, top - 0.29, paint)
+    .to(h - 0.09, top - 0.12, paint).to(h - 0.35, top, roof).to(-h + 0.35, top, roof)
+    .to(-h + 0.09, top - 0.12, paint).to(-h, top - 0.29, paint).to(-h, 0.54, TRIM);
+  prism(b, p.pts, p.edges, paint, w, 0.13);
+  wheels(b, axles, 0.5, m.wid, 0.3, 0.06, near ? 14 : 6);
+  // A light crown, two low vents and a dark leading edge read from the driving camera.
+  box(b, -h + 0.19, h - 0.19, top - 0.14, top + 0.01, -w + 0.12, w - 0.12, roof, 0.06);
+  for (const x of [-h * 0.53, h * 0.53]) {
+    box(b, x - 0.59, x + 0.59, top, top + (near ? 0.074 : 0.08), -0.62, 0.62, HUB);
+    if (near) for (let k = -2; k <= 2; k++) {
+      const a = x + k * 0.17;
+      box(b, a - 0.032, a + 0.032, top + 0.06, top + 0.08, -0.44, 0.44, NUT);
+    }
+  }
+  box(b, -h + 0.12, h - 0.12, 1.09, 1.18, -w - 0.012, w + 0.012, band);
+  for (const s of [-1, 1]) {
+    const x = s * h;
+    box(b, x - 0.02, x + 0.02, 1.26, top - 0.38, -w + 0.18, w - 0.18, GLASS);
+    box(b, x - 0.04, x + 0.04, 0.38, 0.55, -w + 0.1, w - 0.1, HUB);
+  }
+  pair(b, h - 0.04, h + 0.025, 0.68, 0.9, w - 0.54, w - 0.2, HEAD);
+  pair(b, -h - 0.025, -h + 0.04, 0.81, 1.06, w - 0.46, w - 0.2, TAIL);
+  const pitch = (m.len - 0.56) / 9;
+  for (let i = 0; i < 9; i++) {
+    const a = -h + 0.28 + i * pitch, z = a + pitch - 0.075;
+    if (!near) {
+      box(b, a, z, 1.28, top - 0.36, -w - 0.02, w + 0.02, GLASS);
+      continue;
+    }
+    // Clipped corners in profile. Each closed prism supplies both sides.
+    for (const frame of [true, false]) {
+      const inset = frame ? 0 : 0.043, r = frame ? 0.096 : 0.064;
+      const l = a + inset, u = z - inset, y = 1.28 + inset, t = top - 0.36 - inset;
+      const surface = frame ? PILLAR : GLASS;
+      prism(b, [[l+r,y],[u-r,y],[u,y+r],[u,t-r],[u-r,t],[l+r,t],[l,t-r],[l,y+r]],
+        surface, surface, w + (frame ? 0.016 : 0.024));
+    }
+  }
+  if (near) {
+    box(b, h, h + 0.03, 1.25, top - 0.36, -0.032, 0.032, PILLAR);
+    box(b, h, h + 0.031, top - 0.55, top - 0.34, -1.08, 1.08, band);
+    box(b, h - 0.01, h + 0.018, 0.6, 1, -0.59, 0.59, GRILLE);
+    for (let k = 0; k < 4; k++) box(b, h, h + 0.025, 0.65 + k * 0.09, 0.68 + k * 0.09, -0.54, 0.54, HUB);
+    pair(b, h - 0.41, h - 0.35, 2.15, 2.21, w, w + 0.16, TRIM);
+    pair(b, h - 0.44, h - 0.32, 1.91, 2.23, w + 0.09, w + 0.18, PILLAR);
+    pair(b, -h + 0.24, h - 0.24, 1.19, 1.225, w, w + 0.018, CHROME);
+  }
+  return done(b, top + 0.08);
+}
+
 /** A bus, a tram or a train: long, its windows in a band, its wheels (a tram's and a train's on bogies) half hidden. */
-function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Measures): Built {
+function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Measures, detail?: Detail): Built {
   const L = m.len;
   const W = m.wid;
   const h = L / 2;
   const paint = surf(kind === 'bus' ? (own ?? '#e8b923') : kind === 'train' ? '#2f5d8a' : '#e9e6df', 0.45);
   const band = surf(kind === 'bus' ? '#20242b' : kind === 'train' ? '#e9e6df' : '#c8362e', 0.45);
   if (kind === 'bus') {
+    if (detail) return coach(b, m, paint, band, detail);
     const clear = 0.36;
     const top = clear + m.body;
     const r = 0.5;
@@ -1333,11 +1402,12 @@ function done(b: Body, roof: number): Built {
 const built = new Map<string, Built>();
 
 /** A car's body, nose along +x, the ground at y = 0, made once for each kind, look, colour and size and kept. */
-export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
-  const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}`;
+export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures, detail?: Detail): Built {
+  if (detail && kind === 'bus' && look !== 'painted') colour = '#e8b923';
+  const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}|${detail ?? ''}`;
   let b = built.get(k);
   if (!b) {
-    b = build(kind, look, colour, m);
+    b = build(kind, look, colour, m, detail);
     built.set(k, b);
   }
   return b;

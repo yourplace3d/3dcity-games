@@ -113,6 +113,7 @@ function render(cam: PerspectiveCamera, x: number, y: number, w: number, h: numb
   renderer.setScissor(x, H - y - h, w, h);
   cam.aspect = w / h;
   cam.updateProjectionMatrix();
+  cam.userData.viewportPixels = h;
   renderer.render(scene, cam);
 }
 
@@ -125,7 +126,7 @@ const CITIES: [string, number, number][] = [
 ];
 const NAMES: Record<string, string> = { '': 'saloon', hatch: 'hatchback', estate: 'estate', suv: 'SUV', pickup: 'pickup', kei: 'kei', scooter: 'scooter', taxi: 'taxi', taxi2: 'taxi', cab: 'cab', boxvan: 'box van', ambulance: 'ambulance', fire: 'fire engine' };
 
-const every = q.get('set') === 'new' ? NEW : [...TRAFFIC, ...SPECIAL, ...LONG];
+const every = q.get('set') === 'long' ? LONG : q.get('set') === 'new' ? NEW : [...TRAFFIC, ...SPECIAL, ...LONG];
 // `&pick=0,3`: only these of the list, bigger
 const all = q.get('pick') ? q.get('pick')!.split(',').map((i) => every[Number(i)]) : every;
 if (view === 'mix') {
@@ -161,7 +162,7 @@ if (view === 'mix') {
     label(`${name}: ${[...count].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(' · ')}`, (i % 2) * tw + 8, Math.floor(i / 2) * th + 8);
   });
 } else if (view === 'tiles') {
-  const cols = all.length <= 4 ? 2 : 4;
+  const cols = q.get('set') === 'long' ? 1 : all.length <= 4 ? 2 : 4;
   const rows = Math.ceil(all.length / cols);
   const tw = Math.floor(W / cols);
   const th = Math.floor(H / rows);
@@ -173,7 +174,10 @@ if (view === 'mix') {
     // from in front and to the left, leaning down, as far as the car's length asks
     const d = len * 1.02 + 2.6;
     const from = q.get('from');
-    if (from === 'low' || from === 'back' || from === 'side') {
+    if (from === 'coach') {
+      cam.position.set(x + d * 0.96, 1.4 + d * 0.36, -d * 0.46);
+      cam.lookAt(x, 1.4, 0);
+    } else if (from === 'low' || from === 'back' || from === 'side') {
       // as cars are shown: from in front and to the side (or from behind, or the side), from about a person's eyes
       // the car's nose points 0.6 rad round from +x (its yaw); the camera so many degrees on round from there
       const a = 0.6 + ((from === 'low' ? 40 : from === 'side' ? 90 : 140) * Math.PI) / 180;

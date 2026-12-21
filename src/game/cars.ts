@@ -4,6 +4,7 @@
  */
 
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { ScreenDetail, type Detail } from './screenDetail';
 import { bodiesOn, carBody, carMaterial, type TrafficLook } from './carBody';
 import { drawnAfterRoads } from './roadMesh';
 import type { PathState } from './roads';
@@ -93,6 +94,17 @@ function part(colour: string, sx: number, sy: number, sz: number, x: number, y: 
  */
 function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
   if (!bodiesOn()) return boxMesh(kind, colour, look, s);
+  if (kind === 'bus' && s.len === SPECS.bus.len && typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('try')?.split(',').includes('coach')) {
+    const model = (detail: Detail) => {
+      const mesh = new Mesh(carBody(kind, look, colour, s, detail).geometry, carMaterial());
+      mesh.castShadow = true;
+      return mesh;
+    };
+    const group = new Group();
+    group.add(new ScreenDetail(s.body + 0.44, { near: model('near'), middle: model('middle'), far: model('far') }));
+    return { group, lights: [] };
+  }
   const body = carBody(kind, look, kind === 'police' ? '#f2f2ee' : colour, s);
   const g = new Group();
   const m = new Mesh(body.geometry, carMaterial());

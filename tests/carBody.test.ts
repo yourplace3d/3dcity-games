@@ -72,3 +72,25 @@ describe('car bodies', () => {
     expect(carBody('sedan', '', '#2f6fb5', SPECS.sedan)).not.toBe(carBody('sedan', '', '#e8e6df', SPECS.sedan));
   });
 });
+
+describe('coach trial', () => {
+  for (const [detail, cap] of [['near', LONG_CAP], ['middle', 1000], ['far', 150]] as const) {
+    it(`keeps both ${detail} buses closed, on budget and at the original cargo height`, () => {
+      const city = carBody('bus', '', '#fff', SPECS.bus, detail);
+      expect(city).toBe(carBody('bus', '', '#123456', SPECS.bus, detail));
+      const painted = carBody('bus', 'painted', '#123456', SPECS.bus, detail);
+      expect(city.geometry.attributes.color.array).not.toEqual(painted.geometry.attributes.color.array);
+      for (const body of [city, painted]) {
+        expect(closed(body.geometry).open).toBe(0);
+        expect(closed(body.geometry).volume).toBeGreaterThan(0);
+        expect(body.triangles).toBeLessThanOrEqual(cap);
+        expect(body.roof).toBe(carBody('bus', '', '#fff', SPECS.bus).roof);
+        body.geometry.computeBoundingBox();
+        const bounds = body.geometry.boundingBox!;
+        expect(bounds.max.x - bounds.min.x).toBeCloseTo(SPECS.bus.len, 0);
+        expect(bounds.max.z - bounds.min.z).toBeLessThan(SPECS.bus.wid + 0.4);
+        expect(bounds.min.y).toBeGreaterThanOrEqual(0);
+      }
+    });
+  }
+});

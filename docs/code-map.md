@@ -46,7 +46,7 @@ hand today). The trial at the end of this page is how we find out.
 - Nothing under `src/`, `index.html`, `public/` or the workflows changes. The game's build output must be
   byte-for-byte what `main` builds, apart from hashes that already differ between two builds of `main`.
 - No new dependency. `typescript` is already a dev dependency; load it with `createRequire`, as the browser
-  checks load `vite`.
+  checks load `playwright`.
 - Plain `.mjs` with a `.d.mts` beside what the tests import, as `tools/roof-squares/format.mjs` and
   `tests/roofSquares.test.ts` do it.
 - The tool only reads. It never writes into the working tree (a dev server reloads on any change on disk).

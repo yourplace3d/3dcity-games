@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "strict": true, "target": "ES2022", "types": [], "moduleResolution": "Bundler" },
+  "include": ["src", "tests"]
+}

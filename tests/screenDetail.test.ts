@@ -10,8 +10,8 @@ describe('screen detail', () => {
     expect(detailFor(180)).toBe('near');
     expect(detailFor(175, 'near')).toBe('near');
     expect(detailFor(190, 'middle')).toBe('middle');
-    expect(detailFor(45, 'middle')).toBe('middle');
-    expect(detailFor(55, 'far')).toBe('far');
+    expect(detailFor(16, 'middle')).toBe('middle');
+    expect(detailFor(20, 'far')).toBe('far');
     expect(detailFor(10, 'near')).toBe('far');
     expect(detailFor(250, 'far')).toBe('near');
   });
@@ -25,7 +25,7 @@ describe('screen detail', () => {
     expect(new Car('bus', '#123456', { len: 8 }).mesh.children[0]).toBeInstanceOf(Mesh);
     const cam = new PerspectiveCamera(60, 1, 0.1, 1000);
     cam.userData.viewportPixels = 1000;
-    for (const [distance, index] of [[10, 0], [24, 1], [70, 2], [9, 0]]) {
+    for (const [distance, index] of [[10, 0], [24, 1], [70, 1], [190, 2], [9, 0]]) {
       cam.position.z = distance;
       cam.updateMatrixWorld();
       lod.update(cam);

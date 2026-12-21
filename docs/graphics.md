@@ -327,7 +327,7 @@ Fixed mode is a stress test. Ordinary play keeps adaptive quality.
 - Both vehicle passes use the same city renderer, map preparation, clear weather, driver and camera.
   Seventeen stationary vehicles use a repeatable local mix with two buses, a taxi and a van reserved.
   Their positions are synthetic, with opposite curb offsets in Berlin and Tokyo. No live routing or scores.
-- The 24 s drive stops at 120 m for two seconds during the close pass, then pulls back. Visible bus time
+- The 24 s drive moves continuously at 15 m/s and passes the first bus at 120 m after eight seconds. Visible bus time
   adds submitted bus-seconds per detail level. Two visible buses contribute two seconds per second.
   Peak calls and triangles cover the descent and drive. Peak geometry samples scene attribute buffers
   roughly once per second plus endpoints. GPU allocations, textures and total Safari memory are excluded.
@@ -354,3 +354,23 @@ Touch Chromium on Linux with software WebGL at 1180 × 820, DPR 1, completed bot
 Berlin recorded 144 peak calls in both passes and 29.96 / 28.84 MiB peak sampled geometry.
 Tokyo recorded 160 peak calls in both passes and 52.33 / 51.35 MiB. Timing, scene load order and roof jobs
 vary on this host. These checks verify the report flow only. iPad performance and fixed-scale comparisons remain open.
+
+
+## Driving zoom and continuous replay · #130
+
+The Berlin report on 21 December (benchmark-BrHSIlxv, 580 × 542 CSS px, rendered at 870 × 813)
+recorded 60 FPS and a 17 ms p95 on both passes. The slowest frames were 19 and 20 ms.
+The old script held the driver at 120 m from 8 to 10 seconds. Its intentional stop could feel
+like a freeze. This evidence covers the measured drive only. The new comparison keeps moving
+and measures the worst interval overlapping seconds 4–12. Repeat both passes in the new build.
+The time spent zoomed in changed, so do not compare absolute figures across replay versions.
+
+At 100.5 m a bus projected to 29 pixels on that viewport. The pilot recorded 5.58 visible
+bus-seconds at far detail, none at middle. The new overview cutoff is 18 px with 15% hysteresis.
+The 180 px close threshold and regional vehicle rules are unchanged.
+
+In the pause menu choose Auto, 1×, 1.5× or 2×. Auto uses the shorter CSS dimension and speed so
+a render-scale change cannot cause camera oscillation. Zoom eases in after descent. Clearance
+above roofs and room ahead may limit the requested magnification. Traffic uses the unzoomed radius.
+The selection is saved in preview storage. Use `?try=standard&zoom=1` for the old framing and vehicles.
+The benchmark ignores the saved zoom and uses the same fixed camera path in both passes.

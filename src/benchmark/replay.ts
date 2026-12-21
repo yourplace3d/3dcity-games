@@ -8,7 +8,7 @@ import { loadHeightGrid } from '../geo/terrain';
 import { loadRoofSquares } from '../geo/roofSquares';
 import { loadMapRoofs } from '../geo/roofShapesFile';
 import { makeProjector } from '../geo/projection';
-import { routeTime, descentMs, driveMs, drivePath, frameStats, geometryBytes, type Trial, type Mode, type Route, type Signal } from './metrics';
+import { descentMs, driveMs, drivePath, frameStats, geometryBytes, type Trial, type Mode, type Route, type Signal } from './metrics';
 
 // Each pass lives in a fresh, visible frame. URL trials and module-level asset
 // caches, the pace controller, GPU resources and workers stay in that frame.
@@ -51,12 +51,12 @@ export async function replay(route: Route, mode: Mode | 'prepare', trial: Trial)
     game.scene.add(car.mesh);
     game.seat(car);
     const fleet = trial === 'city' ? undefined : addFleet(game.scene, route, game.world);
-    let peakCalls = 0, peakTriangles = 0;
+    let zoomWorst = 0, peakCalls = 0, peakTriangles = 0;
     const portrait = Math.max(1, innerHeight/innerWidth) ** 0.8;
     const shot = { x: pos.x, y: pos.y, h: 1100*portrait, yaw: Math.PI/2, tilt: 0 };
     game.director = () => shot;
     function draw(ms: number, dt: number) {
-      const { x, y, th } = path(routeTime(ms-descentMs,trial));
+      const { x, y, th } = path(ms-descentMs);
       Object.assign(car,{x,y,th});
       car.place(game.world);
       // A fixed descent, then the normal overhead view at 15 metres per second.
@@ -101,6 +101,7 @@ export async function replay(route: Route, mode: Mode | 'prepare', trial: Trial)
           nextSample = offset+elapsed+1000;
         }
         if (phase === 'Driving') {
+          if (elapsed >= 4000 && elapsed-dt <= 12000) zoomWorst = Math.max(zoomWorst, dt);
           fleet?.sample(dt);
           const { ratio, fullRatio } = game.drawn();
           minScale = Math.min(minScale, ratio/fullRatio);
@@ -126,7 +127,7 @@ export async function replay(route: Route, mode: Mode | 'prepare', trial: Trial)
     const shadow = sun?.shadow.map?.width ?? 0;
     const final = geometryBytes(game.scene);
     send({ type: 'done', pass: {
-      fleet: fleet && {vehicles:fleet.count, seconds:fleet.seconds, peakBytes:Math.max(peakBytes,final), peakCalls, peakTriangles},
+      fleet: fleet && {zoomWorst, vehicles:fleet.count, seconds:fleet.seconds, peakBytes:Math.max(peakBytes,final), peakCalls, peakTriangles},
       mode, loadMs, firstMs, drive, descent, initial, final,
       textures, geometries, shadow, width, height, minScale, meanScale: scaleTime/drive.ms, triangles, calls,
       buildings: game.world.buildingCount, jobs: game.world.detail?.workerJobs ?? 0,

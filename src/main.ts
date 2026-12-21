@@ -8,6 +8,7 @@ import { devOn } from './devEarly';
 import { Guidance, message, portrait } from './arrival';
 import { dragAngle, dragSpot } from './firstDrive';
 
+import { zoomChoice } from './game/driveZoom';
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
@@ -633,6 +634,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       game.onSkill = skillSaid;
       game.onPop = (text, at) => pop(text, at, 'cash');
       game.turnView = turnView();
+      game.driveZoom = selectedZoom;
       // a run is counted as started when its first package is on board and its clock runs. At Christmas the tree
       // is on board the moment the player is in the car beside it, and its clock starts as the car first moves
       // (`Job.wait`): from 8 December 2026 until this was released "started" there meant no more than "got into the car"
@@ -2341,6 +2343,26 @@ function drawSkill(box: HTMLElement): void {
  * at first. One switch for both carried a turned view chosen on a computer (saved online) to the iPad, where
  * the switch was hidden (2 December).
  */
+const zoomPanel = $('drive-zoom');
+const zoomKey = '3da-drive-zoom';
+const zoomTrial = import.meta.env.VITE_PREVIEW === 'pr-130' ||
+  new URLSearchParams(location.search).get('try')?.split(',').some(t => t === 'fleet' || t === 'coach');
+let selectedZoom = zoomChoice('1');
+if (zoomTrial) {
+  zoomPanel.hidden = false;
+  const override = new URLSearchParams(location.search).get('zoom');
+  try { selectedZoom = zoomChoice(override ?? localStorage.getItem(zoomKey)); }
+  catch { selectedZoom = zoomChoice(override); }
+  const options = zoomPanel.querySelectorAll<HTMLButtonElement>('button');
+  const sync = () => options.forEach(b => b.setAttribute('aria-pressed',String(b.value === selectedZoom)));
+  options.forEach(b => b.onclick = () => {
+    selectedZoom = zoomChoice(b.value);
+    if (game) game.driveZoom = selectedZoom;
+    try { localStorage.setItem(zoomKey, selectedZoom); } catch { /* use only this session */ }
+    sync();
+  });
+  sync();
+}
 const TURN_VIEW = '3da-turnview';
 const TURN_VIEW_TOUCH = '3da-turnview-touch';
 const viewKey = (): string => (document.body.classList.contains('touch') ? TURN_VIEW_TOUCH : TURN_VIEW);

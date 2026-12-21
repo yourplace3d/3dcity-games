@@ -151,6 +151,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 ## Entries
 
+## 21 December 2026 · Preview only · Closer driving view and continuous benchmark (#130)
+
+The owner reported weaker distant vehicles and a pause near the bus. The Berlin report showed a
+20 ms worst trial frame. The old replay deliberately stopped for two seconds. [The revised test](docs/graphics.md#driving-zoom-and-continuous-replay--130)
+keeps moving, records the worst zoom frame and retains middle detail longer. The preview adds Auto and
+three manual zoom choices in the pause menu. Awaiting repeat iPad measurements.
+
 ## 21 December 2026 · Preview only · Vehicle comparison and regional fleet (#130)
 
 The owner asked for phases 1 and 2 on #130 to try on iPad. [Fleet test and controls](docs/graphics.md#vehicle-comparison-and-fleet--pr-130)

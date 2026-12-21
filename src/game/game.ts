@@ -3,6 +3,7 @@
  * one square of the city at a time. Everything lives in the square's local metres (E, N).
  */
 
+import { driveZoom, zoomHeight, type DriveZoom } from './driveZoom';
 import {
   BufferGeometry,
   CircleGeometry,
@@ -658,6 +659,8 @@ export class Game {
    * turning view, the stick points where to go on the turned screen: held to one side it steers that way.
    */
   turnView = false;
+  driveZoom: DriveZoom = '1';
+  private zoomOffset = 0;
   /** which way is up the screen (radians, east 0, north π/2) */
   private yaw = Math.PI / 2;
   /** real seconds left of the slow moment after a run's last delivery */
@@ -4336,7 +4339,8 @@ export class Game {
     this.cam.y += (py + vy * lead - this.cam.y) * k;
     const portrait = Math.max(1, 1 / this.camera.aspect) ** 0.8;
     let h = (this.car || this.passengerIn ? 60 + speed * 2.7 : 40) * portrait;
-    h = Math.max(h, w.solids.tallestNear(px, py, 45) + 34);
+    const roofHeight = w.solids.tallestNear(px, py, 45);
+    h = Math.max(h, roofHeight + 34);
     if (this.atRecovery && this.frozen > 0) this.cam.h = Math.max(this.cam.h, h);
     if (this.rising) {
       // a run has ended: up and away, to see where it led
@@ -4375,7 +4379,17 @@ export class Game {
     turnSigns(this.yaw);
     // the developer console's recording mode may place the camera itself (the follow camera goes on underneath)
     const follow: Shot = { x: this.cam.x, y: this.cam.y, h: this.cam.h, yaw: this.yaw, tilt: 0 };
-    const s = this.director?.(dt, follow) ?? this.homeView(dt, follow);
+    const view = this.director?.(dt, follow) ?? this.homeView(dt, follow);
+    // Keep the original radius for spawning and despawning. Only the rendered view moves closer.
+    const extent = Math.tan((FOV * Math.PI) / 360) * Math.hypot(1, this.camera.aspect);
+    this.viewR = view.h * extent * (1 + 2 * Math.sin(view.tilt));
+    const side = Math.min(this.canvas.width, this.canvas.height) / this.ratio;
+    const gain = driveZoom(this.driveZoom, side, speed);
+    const target = this.director || this.rising || this.descent > 0 || view !== follow ? 0
+      : h - zoomHeight(h, gain, roofHeight, speed, this.camera.aspect);
+    this.zoomOffset += (target - this.zoomOffset) * (1 - Math.exp(-3.2 * dt));
+    const s = this.director || this.zoomOffset < 0.01 ? view :
+      { ...view, h: Math.min(view.h, Math.max(roofHeight + 12, view.h - this.zoomOffset)) };
     this.camera.up.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
     const gy = w.groundY(s.x, s.y);
     // leaned back: the camera moves away from the spot, against the way up the screen, and still looks at it
@@ -4383,7 +4397,6 @@ export class Game {
     this.camera.position.set(s.x - Math.cos(s.yaw) * lean, gy + Math.cos(s.tilt) * s.h, -(s.y - Math.sin(s.yaw) * lean));
     this.camera.lookAt(s.x, gy, -s.y);
     const halfH = s.h * Math.tan((FOV * Math.PI) / 360);
-    this.viewR = Math.hypot(halfH, halfH * this.camera.aspect) * (1 + 2 * Math.sin(s.tilt));
 
     const reach = Math.max(120, this.viewR * 1.15);
     anchorSun(this.sun, s.x, gy, -s.y, reach);

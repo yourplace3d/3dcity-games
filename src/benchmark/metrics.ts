@@ -83,20 +83,13 @@ export function frameStats(samples: number[]) {
 }
 
 export type Trial = 'city' | 'coach' | 'fleet';
-// The vehicle drives pause next to the first bus at 120 m for two seconds.
-// Both camera motion and the distance readout use this same time mapping.
-export function routeTime(ms: number, trial: Trial) {
-  if (trial === 'city' || ms <= 8000) return ms;
-  return 8000 + Math.max(0,ms-10000) * (driveMs-8000)/(driveMs-10000);
-}
-
 export function trialFlags(trial: Trial, mode: Mode | 'prepare') {
   if (trial === 'city') return (mode === modes[0] ? 'classic,' : '')+'standard,nosnow';
   return (mode === modes[1] ? trial : 'standard')+',nosnow';
 }
 
 export interface Pass {
-  fleet?: { vehicles: number; seconds: number[]; peakBytes: number; peakCalls: number; peakTriangles: number };
+  fleet?: { zoomWorst: number; vehicles: number; seconds: number[]; peakBytes: number; peakCalls: number; peakTriangles: number };
   mode: Mode;
   loadMs: number;
   firstMs: number;
@@ -152,6 +145,7 @@ export const measurements: [string, (p: Pass) => string][] = [
 ];
 
 export const trafficMeasurements: typeof measurements = [
+  ['Slowest zoom frame', p => p.fleet!.zoomWorst.toFixed(1)+' ms'],
   ['Peak sampled geometry', p => mb(p.fleet!.peakBytes)],
   ['Peak calls', p => String(p.fleet!.peakCalls)],
   ['Peak triangles', p => String(p.fleet!.peakTriangles)],
@@ -165,7 +159,7 @@ export function report(r: Result, device: string) {
     '3DA · Drive test · '+r.version+' · '+r.when,
     routes[r.route].place+' · '+distance+' m · '+driveMs/1000+' s each · '+r.viewport,
     ...(device.trim() ? ['Device: '+device.trim()] : []),
-    a.fleet ? 'Vehicle replay · '+r.trial+' · '+a.fleet.vehicles+' fixed vehicles + driver · seed 130 · '+(r.fixed ? 'fixed full scale' : 'adaptive WebGL')+' · clear weather' :
+    a.fleet ? 'Vehicle replay v2 · continuous · '+r.trial+' · '+a.fleet.vehicles+' fixed vehicles + driver · seed 130 · '+(r.fixed ? 'fixed full scale' : 'adaptive WebGL')+' · clear weather' :
     'Graphics replay v1 · adaptive WebGL · no traffic, HUD or snow',
     'Shared map preparation: '+Math.round(r.preparationMs)+' ms',
     'Run order: '+r.passes.map(p => p.mode).join(' → '),

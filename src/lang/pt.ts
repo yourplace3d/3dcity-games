@@ -1364,6 +1364,8 @@ export const pt: Texts = {
     'Tem mais por cima: um cavalo de pau (segure o freio de mão com o volante todo virado, ou na tela de toque segure o freio em velocidade com o controle apontado pra trás, de onde você veio), despistar a polícia (vale mais quanto mais estrelas ela tinha), uma entrega perfeita (com bastante tempo sobrando e sem amassado) e vencer o desafio de alguém.',
   skillHow:
     'Ganhe dirigindo: passe tirando fino do trânsito em movimento em alta velocidade, ou derrape numa curva (Espaço, ou segure o freio numa curva fechada na tela de toque). Manobras em sequência rápida formam um combo que multiplica. Uma batida perde o combo e custa uns pontos, mas nunca um nível. São 30 níveis, cada um mais longo que o anterior, e os níveis vão liberar veículos novos e lugares escondidos.',
+  driveZoom: 'Zoom ao dirigir',
+  zoomAuto: 'Auto',
   cameraNorth: 'Câmera: norte pra cima',
   cameraTurns: 'Câmera: gira com o carro',
   cameraTitle: 'C troca enquanto você dirige. Na tela de toque, com a vista girando, segure o controle pra um lado pra virar pra lá.',

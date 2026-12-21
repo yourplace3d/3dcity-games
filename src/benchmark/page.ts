@@ -1,11 +1,11 @@
-import { routeTime, trialFlags, trafficMeasurements, type Trial, descentMs, distance, driveMs, measurements, memoryNote, modes, report, routes, type Mode, type Pass, type Result, type Signal } from './metrics';
+import { trialFlags, trafficMeasurements, type Trial, descentMs, distance, driveMs, measurements, memoryNote, modes, report, routes, type Mode, type Pass, type Result, type Signal } from './metrics';
 
 const el = (id: string) => document.getElementById(id)!;
 const button = (id: string) => el(id) as HTMLButtonElement;
 const params = new URLSearchParams(location.search);
 const trial: Trial = params.get('test') === 'fleet' ? 'fleet' : params.get('test') === 'coach' ? 'coach' : 'city';
 const fixed = trial !== 'city' && params.get('scale') === 'fixed';
-const key = trial === 'city' ? '3da-drive-test-v1' : '3da-vehicle-v1-'+trial+(fixed ? '-fixed' : '');
+const key = trial === 'city' ? '3da-drive-test-v1' : '3da-vehicle-v2-'+trial+(fixed ? '-fixed' : '');
 const version = [import.meta.env.VITE_PREVIEW || 'local', import.meta.url.split('/').pop()?.split('.')[0]].join(' · ');
 const viewport = () => innerWidth+'×'+innerHeight+' CSS px · DPR '+devicePixelRatio;
 
@@ -96,7 +96,7 @@ function app() {
           el('loading').hidden = phase !== 'Loading city';
           el('phase').textContent = phase + (fps ? ' · '+fps.toFixed(1)+' FPS' : '');
           progress.value = (passes.length+elapsed/(driveMs+descentMs))/2;
-          el('readout').textContent = Math.floor(routeTime(Math.max(0,elapsed-descentMs),trial)*distance/driveMs)+' / '+distance+' m';
+          el('readout').textContent = Math.floor(Math.max(0,elapsed-descentMs)*distance/driveMs)+' / '+distance+' m';
         }
         if (data?.type === 'prepared' && prep) {
           preparationMs = data.ms;

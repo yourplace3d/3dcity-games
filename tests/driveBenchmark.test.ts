@@ -50,18 +50,23 @@ describe('same drive comparison', () => {
 });
 
 import { fixture, fleetCamera } from '../src/benchmark/fleet';
-import { routeTime, trialFlags } from '../src/benchmark/metrics';
+import { trialFlags } from '../src/benchmark/metrics';
 
-it('keeps both vehicle passes on the current city renderer and pauses at the bus', () => {
+it('keeps both vehicle passes on the current city renderer and keeps moving past the bus', () => {
   for (const trial of ['coach','fleet'] as const) {
     expect(trialFlags(trial,'Original')).toBe('standard,nosnow');
     expect(trialFlags(trial,'Optimized')).toBe(trial+',nosnow');
-    expect(routeTime(8000,trial)).toBe(routeTime(10000,trial));
-    expect(routeTime(driveMs,trial)).toBe(driveMs);
+    for (const route of routes) {
+      const path = drivePath(route.points);
+      for (let t = 4000; t < 12000; t += 100) {
+        const a = path(t), b = path(t + 100);
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1.3);
+      }
+    }
   }
-  expect(fleetCamera(9).h).toBeLessThan(14);
+  expect(fleetCamera(8).h).toBeLessThan(14);
   expect(fleetCamera(24)).toEqual(fleetCamera(0));
-  expect(routeTime(9000,'city')).toBe(9000);
+  expect(fleetCamera(8).h).toBeLessThan(fleetCamera(9).h);
 });
 
 it('repeats the local traffic fixture and preserves each taxi and boarding side', () => {

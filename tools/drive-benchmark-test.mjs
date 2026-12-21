@@ -55,7 +55,7 @@ try {
   assert.equal(await page.evaluate(()=>window.copied),text);
   assert.ok(text.includes(wk || process.env.TOKYO?'Setagaya':'Zehlendorf') && text.includes('Test tablet'));
   assert.doesNotMatch(text,/NaN|Infinity|undefined/);
-  const passes = await page.evaluate(()=>JSON.parse(localStorage.getItem(new URLSearchParams(location.search).has('test') ? '3da-vehicle-v1-'+new URLSearchParams(location.search).get('test') : '3da-drive-test-v1')).passes);
+  const passes = await page.evaluate(()=>JSON.parse(localStorage.getItem(new URLSearchParams(location.search).has('test') ? '3da-vehicle-v2-'+new URLSearchParams(location.search).get('test') : '3da-drive-test-v1')).passes);
   for (const p of passes) {
     assert.ok(p.firstMs>=p.loadMs && p.loadMs>0 && p.drive.ms>=24000 && p.descent.ms>=4500);
     assert.ok(p.initial>0 && p.final>0 && p.triangles>0 && p.drive.fps>0);
@@ -64,6 +64,7 @@ try {
   if (trial) {
     for (const p of passes) {
       assert.equal(p.fleet.vehicles,17);
+      assert.ok(p.fleet.zoomWorst > 0 && p.fleet.zoomWorst <= p.drive.worst);
       assert.ok(p.fleet.peakBytes >= p.final && p.fleet.peakCalls >= p.calls);
     }
     assert.ok(passes[0].fleet.seconds[3] > 0);

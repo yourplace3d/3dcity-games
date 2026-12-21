@@ -23,12 +23,10 @@ export function fixture(route: Route) {
 
 // Smooth zoom in to a stationary bus, hold the close pass, then return to the overhead drive.
 export function fleetCamera(seconds: number) {
-  const smooth = (v: number) => {
-    const t = Math.max(0, Math.min(1, v));
-    return t*t*(3-2*t);
-  };
-  const zoom = smooth((seconds-4)/3) - smooth((seconds-10.5)/4);
-  return { h: 100.5 - zoom*88, tilt: zoom*0.49 };
+  // Ease magnification rather than height. Constant forward travel even at the closest point.
+  const phase = Math.max(0, Math.min(1, (seconds - 4) / 8));
+  const zoom = phase === 1 ? 0 : Math.sin(Math.PI * phase) ** 2;
+  return { h: 100.5 / (1 + 7 * zoom), tilt: 0.38 * zoom };
 }
 
 export function addFleet(scene: Scene, route: Route, world: World) {

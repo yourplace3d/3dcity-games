@@ -5,7 +5,9 @@ export type Detail = 'near' | 'middle' | 'far';
 /** Pixel thresholds apply to a characteristic world size, even from directly above. */
 export function detailFor(px: number, previous?: Detail): Detail {
   const close = previous === 'near' ? 153 : previous ? 207 : 180;
-  const distant = previous === 'far' ? 57.5 : previous ? 42.5 : 50;
+  // The simplified shells lose their roof cues at ordinary driving scale.
+  // Reserve them for the overview. At 813 px high, a bus at 100.5 m spans 29 px.
+  const distant = previous === 'far' ? 20.7 : previous ? 15.3 : 18;
   return px >= close ? 'near' : px < distant ? 'far' : 'middle';
 }
 

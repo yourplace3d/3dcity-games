@@ -304,3 +304,53 @@ Record load, p95 frame time, peak memory, shadow cost and visible transitions. K
 vehicle, roof and building selectors in charge of each subsequent family. Compare matched street and overhead
 views before expanding beyond this pilot. The current graphics benchmark compares city modes and cannot
 by itself isolate the bus switch.
+
+## Vehicle comparison and fleet · PR 130
+
+21 December 2026 · [Play Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-130/?try=fleet#Berlin) · [Play Tokyo](https://yourplace3d.github.io/3dcity-games/preview/pr-130/?try=fleet#Tokyo) · [Fleet benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-130/benchmark.html?test=fleet)
+
+### Play and measure
+
+The fleet is the default in the pr-130 preview build. Explicit `?try=fleet` selects it elsewhere on this branch.
+Use `?try=standard` for current vehicle shapes, `?try=coach` for buses alone or `?try=boxcars` for the older comparison.
+This is a test. Keep production unchanged.
+
+In Safari choose Berlin or Tokyo, keep the same orientation and tap **Run both drives**. The first run compares
+the original vehicles with the trial. A second pair reverses order. Choose **Save .txt** or **Copy results**
+after each pair. The report stays local until shared. Note your device and iPadOS version. Compare p95,
+frames over 50 ms, mean resolution, shadow size and peak geometry alongside FPS. For a second check,
+switch to full scale before running to hold resolution and disable scenery adaptation in both passes.
+Fixed mode is a stress test. Ordinary play keeps adaptive quality.
+
+- `benchmark.html?test=fleet` compares the whole trial. `?test=coach` isolates buses. Add `&scale=fixed`
+  to either for a controlled replay. The bare benchmark retains its original city comparison.
+- Both vehicle passes use the same city renderer, map preparation, clear weather, driver and camera.
+  Seventeen stationary vehicles use a repeatable local mix with two buses, a taxi and a van reserved.
+  Their positions are synthetic, with opposite curb offsets in Berlin and Tokyo. No live routing or scores.
+- The 24 s drive stops at 120 m for two seconds during the close pass, then pulls back. Visible bus time
+  adds submitted bus-seconds per detail level. Two visible buses contribute two seconds per second.
+  Peak calls and triangles cover the descent and drive. Peak geometry samples scene attribute buffers
+  roughly once per second plus endpoints. GPU allocations, textures and total Safari memory are excluded.
+- To reproduce with Playwright, build with `VITE_PREVIEW=pr-130 npm run build`, then use
+  `BUILD_DIR=dist VEHICLES=fleet node tools/drive-benchmark-test.mjs`. Set `TOKYO=1` for Tokyo.
+
+### Vehicle detail
+
+Traffic selection stays in carRegions.ts. Keep regional taxi colours, the tall cab and two-tone roof,
+the kei silhouette and the existing city-bus and garage paint rules. The same seed and model choice feed
+all three views. Standard passenger cars, sports cars, taxis, cargo vans, box vans, buses, trams and trains
+use screen detail. Police lights, emergency vehicles, scooters, garage specials and the short funicular
+retain their original models. No changes to steering, collision dimensions, boarding, roof anchors or saves.
+
+The bus pilot figures above describe the earlier eager allocation. The updated trial creates a level on
+first use and retains one per active vehicle. Identical appearances share it until the last reference
+switches or leaves the scene. The original roof lookup may still cache a separate body. Offscreen vehicles
+beyond a margin use inexpensive shadow silhouettes. The same two thresholds apply across the fleet,
+using 85% of length for short road vehicles and body height plus 0.44 m for transit. Verify the transition
+near tall buildings, on slopes, while zooming and after crossing map boundaries. Measure on hardware before
+deciding whether to expand beyond the preview.
+
+Touch Chromium on Linux with software WebGL at 1180 × 820, DPR 1, completed both adaptive pairs.
+Berlin recorded 144 peak calls in both passes and 29.96 / 28.84 MiB peak sampled geometry.
+Tokyo recorded 160 peak calls in both passes and 52.33 / 51.35 MiB. Timing, scene load order and roof jobs
+vary on this host. These checks verify the report flow only. iPad performance and fixed-scale comparisons remain open.

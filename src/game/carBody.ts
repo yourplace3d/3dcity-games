@@ -63,6 +63,8 @@ function shade(s: Surf, k: number): Surf {
 
 /** The triangles of a car, as they are made. Each three corners face out when read counter-clockwise. */
 export class Body {
+  constructor(readonly detail?: Detail) {}
+
   readonly pos: number[] = [];
   readonly col: number[] = [];
   readonly srf: number[] = [];
@@ -311,6 +313,7 @@ export function wheel(body: Body, x: number, y: number, r: number, zIn: number, 
 
 /** The four (or more) wheels of a car `wid` wide, at `xs` along it, their outer faces `inset` in from its sides. */
 function wheels(body: Body, xs: number[], r: number, wid: number, tread = 0.22, inset = 0.025, n = 12): void {
+  if (body.detail === 'middle') n = Math.min(n, 6);
   const z = wid / 2 - inset;
   for (const x of xs) {
     wheel(body, x, r, r, z - tread, z, n);
@@ -516,6 +519,14 @@ function faces(body: Body, L: number, s: Shape, across: Across, bevel: number, p
   // the grille between the head lamps, up the face and a little over the edge
   const g0 = Math.max(c + 0.36, s.nose - 0.3);
   const zg = zF - 0.4;
+  if (body.detail === 'near') {
+    // Narrow grille bars in the opening, below the bevel of the bonnet.
+    const gap = s.nose - 0.12 - g0;
+    for (const fraction of [0.28, 0.68]) {
+      const y = g0 + fraction * gap;
+      box(body,h+0.009,h+0.019,y,y+0.012,-zg+0.02,zg-0.02,NUT);
+    }
+  }
   prism(
     body,
     [
@@ -701,6 +712,7 @@ function trafficCar(b: Body, look: TrafficLook, colour: string, m: Measures): Bu
   const upper = look === 'taxi2' ? surf('#ece0b4', 0.45) : paint;
   doors(b, L, s, across, bev, paint, cab(b, L, W, s, upper));
   mirrors(b, L, W, s, upper);
+  finishCab(b, m, s, look === 'taxi' || look === 'taxi2' || look === 'cab');
   const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
   let roof = s.roof + (s.bow ?? 0);
   if (look === 'taxi' || look === 'taxi2' || look === 'cab') {
@@ -731,6 +743,14 @@ function boxTruck(b: Body, look: 'boxvan' | 'ambulance' | 'fire', colour: string
   const rears = fire ? [-h + 2.2, -h + 1.0] : [-h + 1.25];
   const paint = surf(colour, 0.45);
   const cabPaint = paint;
+  if (look === 'boxvan' && b.detail === 'far') {
+    box(b,-h,cabBack-0.06,0.9,3,-W/2,W/2,PLATE);
+    box(b,cabBack,h,clear,top,-W/2,W/2,paint);
+    box(b,h-0.04,h+0.01,1.35,2.1,-W/2+0.1,W/2-0.1,GLASS);
+    box(b,-h+0.14,cabBack,clear,1,-W/2+0.2,W/2-0.2,TRIM);
+    for (const x of [xf,...rears]) pair(b,x-r,x+r,0,r*2,W/2-0.3,W/2,TYRE);
+    return done(b,3);
+  }
   const boxPaint = look === 'boxvan' ? surf('#f2f2ee', 0.35) : paint;
   // the chassis behind the cab
   const chassisTop = fire ? 1.15 : 1.0;
@@ -767,6 +787,13 @@ function boxTruck(b: Body, look: 'boxvan' | 'ambulance' | 'fire', colour: string
   // the box
   const boxTop = fire ? 2.75 : 3.0;
   box(b, -h, cabBack - 0.06, chassisTop - 0.05, boxTop, -W / 2 + 0.02, W / 2 - 0.02, boxPaint, 0.08);
+  if (look === 'boxvan' && b.detail) {
+    pair(b,-h+0.13,cabBack-0.2,boxTop-0.04,boxTop+0.01,W/2-0.2,W/2-0.12,HUB);
+    if (b.detail === 'near') {
+      box(b,-h-0.01,-h+0.03,1.18,boxTop-0.1,-0.02,0.02,NUT);
+      pair(b,-h-0.025,-h+0.02,1.21,boxTop-0.2,0.45,0.49,HUB);
+    }
+  }
   if (look === 'ambulance') {
     const red = surf('#c8262e', 0.45);
     box(b, -h - 0.006, h + 0.006, 1.25, 1.5, -W / 2 - 0.006, W / 2 + 0.006, red);
@@ -883,8 +910,72 @@ function scooter(b: Body, colour: string, m: Measures): Built {
   return done(b, 1.78);
 }
 
+/** Decorative geometry stays on the same mesh and follows the existing cab outline. */
+function finishCab(b: Body, m: Measures, s: Shape, taxi: boolean) {
+  if (!b.detail) return;
+  const left = -m.len / 2 + s.boot + s.back;
+  const right = m.len / 2 - s.bonnet - s.screen;
+  const mid = (left + right) / 2;
+  const top = s.roof + (s.bow ?? 0);
+  const w = m.wid * s.tuck[1] / 2;
+  if (taxi) {
+    // Dark pedestal and inset amber face keep the lit sign readable from above.
+    box(b, mid - 0.21, mid + 0.21, top - 0.04, top + 0.035, -0.41, 0.41, TRIM);
+    if (b.detail === 'near') {
+      box(b, mid + 0.155, mid + 0.17, top + 0.05, top + 0.13, -0.29, 0.29, GRILLE);
+      for (const z of [-0.24, -0.08, 0.08, 0.24])
+        box(b, mid + 0.169, mid + 0.18, top + 0.065, top + 0.115, z, z + 0.06, HEAD);
+    }
+  } else {
+    // Follow the camber on each half of the glass roof.
+    for (const side of [-1, 1]) {
+      const x = mid + side * (right - left) * 0.33;
+      const y = top - (s.bow ?? 0) * 0.66;
+      const strip: XY[] = side < 0 ? [[x,y],[mid,top]] : [[mid,top],[x,y]];
+      stripe(b, strip.map(([a,h]) => [a,h + 0.006]), -w * 0.71, w * 0.71, PILLAR);
+      if (b.detail === 'near') stripe(b, strip.map(([a,h]) => [a,h + 0.011]), -w * 0.62, w * 0.62, GLASS);
+    }
+  }
+  if (b.detail === 'near') {
+    // Blades sit on the sloping windscreen.
+    const y = (t: number) => s.belt - 0.02 + t * (s.roof - s.belt + 0.02) + 0.012;
+    const x = (t: number) => right + (1 - t) * s.screen;
+    for (const z of [-0.82, 0.04]) stripe(b, [[x(0.22),y(0.22)],[x(0.16),y(0.16)]], w*z, w*(z+0.76), TRIM);
+  }
+}
+
+/** At overview scale preserve each silhouette, the taxi's two-tone paint and sign,
+ * the pickup bed and the sports stripe. Never roll a second regional choice. */
+function distantRoad(b: Body, m: Measures, look: BodyLook, paint: Surf, sport: boolean): Built {
+  const s = sport ? sporty(m) : isTrafficLook(look) ? everyday(look,m) : saloon(m);
+  const h = m.len / 2, w = m.wid / 2;
+  const upper = look === 'taxi2' ? surf('#ece0b4', 0.45) : paint;
+  prism(b, [[-h,s.clear],[h,s.clear],[h,s.nose],[h-s.bonnet,s.belt],[-h+s.boot,s.belt],[-h,s.tail]],
+    paint, paint, w);
+  const profile = cabOutline(m.len,s);
+  const top = s.roof + (s.bow ?? 0);
+  prism(b, profile, profile.map((_,i) => i === 1 || i === profile.length - 1 ? GLASS : upper),
+    GLASS, profile.map((_,i) => w * s.tuck[i < 2 ? 0 : 1]));
+  for (const x of [h-s.front,-h+s.rear]) pair(b,x-s.r,x+s.r,0,s.clear+0.04,w-0.21,w,TYRE);
+  pair(b,h-0.03,h+0.01,s.nose-0.15,s.nose-0.03,w-0.45,w-0.1,HEAD);
+  pair(b,-h-0.01,-h+0.03,s.tail-0.15,s.tail-0.03,w-0.45,w-0.1,TAIL);
+  if (look === 'pickup') box(b,-h+0.1,-h+s.boot-0.1,s.belt-0.1,s.belt+0.012,-w+0.17,w-0.17,TRIM);
+  if (sport) stripe(b, profile.slice(2), -0.16, 0.16, PLATE);
+  else if (!['taxi','taxi2','cab'].includes(look)) {
+    const mid = (s.boot+s.back-s.bonnet-s.screen)/2;
+    const radius = (m.len-s.boot-s.back-s.bonnet-s.screen)*0.33;
+    box(b,mid-radius,mid+radius,s.roof-0.03,top+0.01,-w*s.tuck[1]*0.64,w*s.tuck[1]*0.64,GLASS);
+  }
+  if (look === 'taxi' || look === 'taxi2' || look === 'cab') {
+    const mid = (s.boot+s.back-s.bonnet-s.screen)/2;
+    box(b,mid-0.16,mid+0.16,top-0.03,top+0.15,-0.36,0.36,surf('#ffe9a0',0.4,0.55));
+    return done(b,top+0.15);
+  }
+  return done(b,sport ? s.roof : top);
+}
+
 function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, detail?: Detail): Built {
-  const b = new Body();
+  const b = new Body(detail);
   const paint = surf(colour, 0.45);
   const L = m.len;
   const h = L / 2;
@@ -893,6 +984,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, deta
   if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m, detail);
   if (look === 'scooter') return scooter(b, colour, m);
   if (look === 'boxvan' || look === 'ambulance' || look === 'fire') return boxTruck(b, look, colour, m);
+  if (detail === 'far' && (kind === 'sedan' || kind === 'sport')) return distantRoad(b,m,look,paint,kind === 'sport');
   if (isTrafficLook(look)) return trafficCar(b, look, colour, m);
   if (look === 'truck') return truck(b, m, paint);
   if (look === 'round') return round(b, m, paint);
@@ -902,6 +994,21 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, deta
     const belt = 0.95;
     const top = clear + m.body + 0.3;
     const s: Shape = { clear, belt, nose: belt - 0.12, tail: belt, roof: top, bonnet: 0.55, screen: 0.62, boot: 0.2, back: 0, r: 0.34, front: 0.9, rear: 1.0, tuck: [0.985, 0.95], pillars: 0 };
+    if (detail === 'far') {
+      prism(b,[[-h,clear],[h,clear],[h,s.nose],[h-s.bonnet,belt],[h-s.bonnet-s.screen,top],[-h,top]],
+        [DARK,paint,paint,GLASS,paint,paint],paint,W/2);
+      for (const x of [h-s.front,-h+s.rear]) pair(b,x-s.r,x+s.r,0,clear+0.02,W/2-0.25,W/2,TYRE);
+      pair(b,h-0.05,h+0.01,0.5,0.7,W/2-0.45,W/2-0.1,HEAD);
+      pair(b,-h-0.01,-h+0.05,0.56,0.82,W/2-0.3,W/2-0.09,TAIL);
+      return done(b,top);
+    }
+    if (detail) {
+      // Pressed roof ribs and split rear cargo doors.
+      for (const z of [-0.54,-0.27,0,0.27,0.54])
+        box(b,-h+0.25,h-1.6,top-0.02,top+0.015,z-0.035,z+0.035,shade(paint,0.68));
+      box(b,-h-0.01,-h+0.02,0.45,top-0.18,-0.018,0.018,TRIM);
+      if (detail === 'near') pair(b,-h-0.02,-h+0.02,1.05,top-0.27,0.075,W/2-0.2,GLASS);
+    }
     // its back square, as the tall body above it
     const across = hull(b, L, W, s, paint, 0.1, W / 2, [0.16, 0]);
     const y0 = belt - 0.02;
@@ -942,6 +1049,12 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, deta
     const across = hull(b, L, W, s, paint, 0.06);
     wheels(b, [h - s.front, -h + s.rear], s.r, W);
     faces(b, L, s, across, 0.06);
+    if (detail && !look) {
+      for (const k of [0.23,0.35,0.47]) {
+        const height = (x: number) => s.nose + (x-0.12)*(s.belt-s.nose)/(s.bonnet-0.12);
+        for (const z of [-0.62,0.29]) stripe(b,[[h-k-0.055,height(k+0.055)+0.01],[h-k,height(k)+0.01]],z,z+0.33,TRIM);
+      }
+    }
     const nose: XY[] = [
       [h - 0.12, s.nose],
       [h - s.bonnet, s.belt],
@@ -1007,6 +1120,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, deta
   }
   doors(b, L, s, across, BEV, white, cab(b, L, W, s, white));
   mirrors(b, L, W, s, white);
+  if (kind === 'sedan' && !look) finishCab(b, m, s, false);
   const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
   if (kind === 'police') {
     // blue doors, and the light bar on the roof (its two lamps are parts of their own, to blink: `cars.ts`)
@@ -1304,11 +1418,28 @@ function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Me
   }
   if (kind === 'tram') box(b, -0.4, 0.4, clear + 0.06, top - 0.06, -W / 2 + 0.08, W / 2 - 0.08, grey);
   // the bogies under it, each on two axles, and the pantograph on the roof
+  if (detail && detail !== 'far') {
+    // The front of the train slopes. Keep the rooftop units clear of its cab and pantograph.
+    for (const x of [-h * 0.56, h * 0.72]) {
+      box(b,x-0.86,x+0.86,top-0.02,top+0.1,-0.57,0.57,HUB);
+      if (detail === 'near') for (let i=-3;i<=3;i++)
+        box(b,x+i*0.2-0.04,x+i*0.2+0.04,top+0.085,top+0.116,-0.41,0.41,NUT);
+    }
+    for (const [a,z,back,front] of halves) {
+      const l = a + (back ? rake : 0.16), r = z - (front ? rake : 0.16);
+      const n = Math.ceil((r-l)/1.55);
+      for (let i=1;i<n;i++) {
+        const x = l+(r-l)*i/n;
+        box(b,x-0.055,x+0.055,clear+0.97,top-0.57,-W/2-0.022,W/2+0.022,paint);
+      }
+    }
+  }
   const bogies = kind === 'tram' ? [h - 2.4, 0, -h + 2.4] : [h - 3.6, -h + 3.6];
   const r = kind === 'train' ? 0.42 : 0.32;
   for (const x of bogies) {
     box(b, x - 1.1, x + 1.1, r * 0.6, clear + 0.02, -W / 2 + 0.45, W / 2 - 0.45, DARK);
-    wheels(b, [x - 0.7, x + 0.7], r, W, 0.16, 0.32, 10);
+    if (detail !== 'far') wheels(b, [x - 0.7, x + 0.7], r, W, 0.16, 0.32, 10);
+    else box(b,x-0.98,x+0.98,0,clear,-W/2+0.3,W/2-0.3,DARK);
   }
   const xp = kind === 'tram' ? h * 0.5 : h * 0.25;
   box(b, xp - 0.45, xp + 0.45, top, top + 0.12, -0.4, 0.4, grey);
@@ -1404,11 +1535,13 @@ const built = new Map<string, Built>();
 /** A car's body, nose along +x, the ground at y = 0, made once for each kind, look, colour and size and kept. */
 export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures, detail?: Detail): Built {
   if (detail && kind === 'bus' && look !== 'painted') colour = '#e8b923';
+  if (detail && (kind === 'tram' || kind === 'train')) colour = '#ffffff';
   const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}|${detail ?? ''}`;
   let b = built.get(k);
   if (!b) {
     b = build(kind, look, colour, m, detail);
     built.set(k, b);
+    if (detail) b.geometry.addEventListener('dispose', () => built.delete(k));
   }
   return b;
 }

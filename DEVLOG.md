@@ -151,6 +151,12 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 ## Entries
 
+## 21 December 2026 · Preview only · Vehicle comparison and regional fleet (#130)
+
+The owner asked for phases 1 and 2 on #130 to try on iPad. [Fleet test and controls](docs/graphics.md#vehicle-comparison-and-fleet--pr-130)
+compare the current and trial fleet on identical Berlin or Tokyo drives. Local touch Chromium completed both pairs.
+Keep #130 open for iPad testing. No release decision.
+
 ## 21 December 2026 · Trial · Bus detail by viewing distance
 
 The owner asked to verify the graphics upgrade first and preserve regional standards.

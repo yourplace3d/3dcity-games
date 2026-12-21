@@ -1,4 +1,4 @@
-import { LOD, Vector3, type Camera, type Mesh } from 'three';
+import { BufferGeometry, LOD, Mesh, Vector3, type Camera, type Material } from 'three';
 
 export type Detail = 'near' | 'middle' | 'far';
 
@@ -9,28 +9,64 @@ export function detailFor(px: number, previous?: Detail): Detail {
   return px >= close ? 'near' : px < distant ? 'far' : 'middle';
 }
 
+const empty = new BufferGeometry();
+const references = new WeakMap<BufferGeometry, number>();
 const centre = new Vector3();
 
 /** Three calls update during traversal, before culling and shadow submission. */
 export class ScreenDetail extends LOD {
   private current?: Detail;
 
-  constructor(private readonly metres: number, private readonly models: Record<Detail, Mesh>) {
+  private readonly models: Record<Detail, Mesh>;
+
+  constructor(private readonly metres: number, material: Material,
+    private readonly geometryFor: (level: Detail) => BufferGeometry) {
     super();
-    this.addLevel(models.near, 0);
-    this.addLevel(models.middle, 1);
-    this.addLevel(models.far, 2);
-    models.middle.visible = models.far.visible = false;
+    const slot = () => {
+      const mesh = new Mesh(empty, material);
+      mesh.castShadow = true;
+      return mesh;
+    };
+    this.models = { near: slot(), middle: slot(), far: slot() };
+    this.addLevel(this.models.near, 0);
+    this.addLevel(this.models.middle, 1);
+    this.addLevel(this.models.far, 2);
+    this.models.middle.visible = this.models.far.visible = false;
+  }
+
+  /** A removed car can be reattached. The next render reacquires its current level. */
+  release() {
+    if (!this.current) return;
+    const mesh = this.models[this.current];
+    const g = mesh.geometry;
+    const left = references.get(g)! - 1;
+    if (left) references.set(g, left);
+    else {
+      references.delete(g);
+      g.dispose();
+    }
+    mesh.geometry = empty;
+    this.current = undefined;
   }
 
   override update(camera: Camera): void {
     const height = camera.userData.viewportPixels;
-    if (!height) return;
+
     const depth = -centre.setFromMatrixPosition(this.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
     const projection = camera.projectionMatrix.elements;
     const scale = projection[15] === 1 ? 1 : Math.max(0.01, depth);
-    const next = detailFor(this.metres * height * projection[5] / (2 * scale), this.current);
+    // A tilted view can put distant cars behind the camera. Outside an expanded
+    // viewport use the cheapest silhouette so nearby shadows still have a caster.
+    const margin = 4 * this.metres;
+    const outside = height && (depth < -margin || Math.abs(centre.x) > scale / projection[0] + margin ||
+      Math.abs(centre.y) > scale / projection[5] + margin);
+    const next = outside ? 'far' : !height ? 'near' : detailFor(this.metres * height * projection[5] / (2 * scale), this.current);
     if (next === this.current) return;
+    // Keep a single active level per car. Other cars can share the same buffers.
+    const g = this.geometryFor(next);
+    references.set(g, (references.get(g) ?? 0) + 1);
+    this.release();
+    this.models[next].geometry = g;
     this.current = next;
     this.models.near.visible = next === 'near';
     this.models.middle.visible = next === 'middle';

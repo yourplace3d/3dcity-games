@@ -11,20 +11,21 @@
   <main>
     <header><span><b>3DA</b> Drive benchmark</span><a href="./trees.html">Compare graphics →</a></header>
     <section id="setup">
-      <h1>One drive, two versions.</h1>
-      <p class="lead">Compare loading time, frame rate and geometry memory on this device. Both drives run automatically.</p>
+      <h1 id="testTitle">One drive, two versions.</h1>
+      <p id="intro" class="lead">Compare loading time, frame rate and geometry memory on this device. Both drives run automatically.</p>
       <div id="cities" role="group" aria-label="Test route">
         <button aria-pressed="true" class="berlin"><span>Berlin</span>Zehlendorf</button>
         <button aria-pressed="false" class="tokyo"><span>Tokyo</span>Setagaya</button>
       </div>
       <div class="summary"><span id="order"></span><span>360 m &nbsp;·&nbsp; 24 s each</span></div>
+      <a id="scale" hidden></a>
       <button class="primary" id="start">Run both drives →</button>
       <p id="notice" role="status">Allow about a minute plus loading. Keep this tab open and the screen in one orientation.</p>
       <button id="previous" hidden>View last result</button>
       <details>
         <summary>What does this measure?</summary>
-        <p>We request the map once before timing either version. Each loads a fresh scene, descends and follows the same streets. Original uses the classic graphics in this preview. Optimized uses the new graphics. Running again reverses the order.</p>
-        <p>The real game renderer adjusts resolution. We keep the weather clear and leave out live traffic, steering, missions and the game HUD for repeatability. Your FPS while playing may differ.</p>
+        <p id="method">We request the map once before timing either version. Each loads a fresh scene, descends and follows the same streets. Original uses the classic graphics in this preview. Optimized uses the new graphics. Running again reverses the order.</p>
+        <p>The real game renderer normally adjusts resolution. We keep the weather clear and leave out live traffic, steering, missions and the game HUD for repeatability. Your FPS while playing may differ.</p>
         <p>Memory covers geometry buffers attached to the scene. Safari does not expose total tab memory. Results stay here until you choose to share them.</p>
       </details>
       <footer>Map data © OpenStreetMap contributors · OpenFreeMap</footer>

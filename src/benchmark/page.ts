@@ -1,12 +1,24 @@
-import { descentMs, distance, driveMs, measurements, memoryNote, modes, report, routes, type Mode, type Pass, type Result, type Signal } from './metrics';
+import { routeTime, trialFlags, trafficMeasurements, type Trial, descentMs, distance, driveMs, measurements, memoryNote, modes, report, routes, type Mode, type Pass, type Result, type Signal } from './metrics';
 
 const el = (id: string) => document.getElementById(id)!;
 const button = (id: string) => el(id) as HTMLButtonElement;
-const key = '3da-drive-test-v1';
+const params = new URLSearchParams(location.search);
+const trial: Trial = params.get('test') === 'fleet' ? 'fleet' : params.get('test') === 'coach' ? 'coach' : 'city';
+const fixed = trial !== 'city' && params.get('scale') === 'fixed';
+const key = trial === 'city' ? '3da-drive-test-v1' : '3da-vehicle-v1-'+trial+(fixed ? '-fixed' : '');
 const version = [import.meta.env.VITE_PREVIEW || 'local', import.meta.url.split('/').pop()?.split('.')[0]].join(' · ');
 const viewport = () => innerWidth+'×'+innerHeight+' CSS px · DPR '+devicePixelRatio;
 
 function app() {
+  if (trial !== 'city') {
+    const scale = el('scale') as HTMLAnchorElement;
+    scale.hidden = false;
+    scale.href = '?test='+trial+(fixed ? '' : '&scale=fixed');
+    scale.textContent = fixed ? 'Full scale · switch to adaptive' : 'Adaptive · switch to full scale';
+    el('testTitle').textContent = trial === 'fleet' ? 'Compare the fleet.' : 'Compare the buses.';
+    el('intro').textContent = 'Same streets and camera. Two buses and 15 other vehicles stay in place for both drives. Watch the close pass at eight seconds.';
+    el('method').textContent = 'Both runs use the current city renderer at the selected resolution setting. Original keeps the existing vehicles. Optimized changes '+(trial === 'fleet' ? 'the fleet.' : 'only the buses.')+' Repeat to reverse the order. Bus time sums all visible buses by detail level.';
+  }
   let index = 0;
   let latest: Result | undefined;
   try {
@@ -84,7 +96,7 @@ function app() {
           el('loading').hidden = phase !== 'Loading city';
           el('phase').textContent = phase + (fps ? ' · '+fps.toFixed(1)+' FPS' : '');
           progress.value = (passes.length+elapsed/(driveMs+descentMs))/2;
-          el('readout').textContent = Math.floor(Math.max(0,elapsed-descentMs)*distance/driveMs)+' / '+distance+' m';
+          el('readout').textContent = Math.floor(routeTime(Math.max(0,elapsed-descentMs),trial)*distance/driveMs)+' / '+distance+' m';
         }
         if (data?.type === 'prepared' && prep) {
           preparationMs = data.ms;
@@ -100,14 +112,14 @@ function app() {
       };
       const timeout = setTimeout(() => finish('The test took too long. Check your connection and retry.'),120_000);
       window.addEventListener('message',onMessage);
-      frame.src = './benchmark.html?route='+route+'&pass='+mode+'&try='+(mode === modes[0] ? 'classic,' : '')+'nosnow';
+      frame.src = './benchmark.html?test='+trial+'&route='+route+'&pass='+mode+'&scale='+(fixed ? 'fixed' : 'adaptive')+'&try='+trialFlags(trial,mode);
       el('view').append(frame);
     });
 
     try {
       await job('prepare');
       for (const mode of queue) await job(mode);
-      latest = { version, route, preparationMs, viewport: size, when: new Date().toISOString(), passes: [passes[0],passes[1]] };
+      latest = { trial, fixed, version, route, preparationMs, viewport: size, when: new Date().toISOString(), passes: [passes[0],passes[1]] };
       try { localStorage.setItem(key,JSON.stringify(latest)); } catch { /* still shareable */ }
       results(latest);
     } catch (error) {
@@ -151,7 +163,8 @@ function app() {
     el('limits').textContent = 'First view includes city loading after map preparation. Memory is measured at the finish. '+memoryNote;
     feedback('Paste the report into ChatGPT or attach the saved file.');
     for (const target of [el('mainRows'),rows]) target.replaceChildren();
-    measurements.forEach(([name,value],i) => {
+    const rowsForTrial = trial === 'city' ? measurements : measurements.concat(trafficMeasurements);
+    rowsForTrial.forEach(([name,value],i) => {
       const tr = document.createElement('tr');
       const th = document.createElement('th');
       th.scope = 'row';
@@ -190,7 +203,7 @@ const query = new URLSearchParams(location.search);
 const mode = query.get('pass');
 if (window.frameElement && (mode === 'prepare' || mode === modes[0] || mode === modes[1])) {
   document.body.className = 'replay';
-  import('./replay').then(({replay}) => replay(routes[Number(query.get('route'))],mode)).catch(error => {
+  import('./replay').then(({replay}) => replay(routes[Number(query.get('route'))],mode,trial)).catch(error => {
     console.error(error);
     parent.postMessage({ type:'error', message:'Could not start the test. Check map access and WebGL, then retry.' },location.origin);
   });

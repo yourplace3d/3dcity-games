@@ -48,3 +48,28 @@ describe('same drive comparison', () => {
     expect(geometryBytes(root)).toBe(data.byteLength+6);
   });
 });
+
+import { fixture, fleetCamera } from '../src/benchmark/fleet';
+import { routeTime, trialFlags } from '../src/benchmark/metrics';
+
+it('keeps both vehicle passes on the current city renderer and pauses at the bus', () => {
+  for (const trial of ['coach','fleet'] as const) {
+    expect(trialFlags(trial,'Original')).toBe('standard,nosnow');
+    expect(trialFlags(trial,'Optimized')).toBe(trial+',nosnow');
+    expect(routeTime(8000,trial)).toBe(routeTime(10000,trial));
+    expect(routeTime(driveMs,trial)).toBe(driveMs);
+  }
+  expect(fleetCamera(9).h).toBeLessThan(14);
+  expect(fleetCamera(24)).toEqual(fleetCamera(0));
+  expect(routeTime(9000,'city')).toBe(9000);
+});
+
+it('repeats the local traffic fixture and preserves each taxi and boarding side', () => {
+  for (const route of routes) {
+    const items = () => fixture(route).map(({metres,car}) => [metres,car.kind,car.look,car.colour]);
+    const a = items();
+    expect(items()).toEqual(a);
+    expect(a.filter(row => row[1] === 'bus').map(row => row[0])).toEqual([120,260]);
+    expect(a[6].slice(2)).toEqual(route.parkingSide < 0 ? ['taxi','#efe3b8'] : ['taxi2','#2f4f3a']);
+  }
+});

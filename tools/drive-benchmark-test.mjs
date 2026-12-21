@@ -2,7 +2,8 @@
 // drives. Software WebGL timings say nothing about a particular phone or iPad.
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
-import { chromium, webkit } from 'playwright';
+import { createRequire } from 'node:module';
+const { chromium, webkit } = createRequire(import.meta.url)('playwright');
 import { preview } from 'vite';
 
 const wk = !!process.env.WEBKIT;
@@ -12,7 +13,8 @@ const server = process.env.TEST_URL ? null : await preview({
   build: {outDir: process.env.BUILD_DIR || 'dist/pr119'},
   preview: { host:'127.0.0.1',port:0 }, logLevel:'error',
 });
-const url = process.env.TEST_URL || server.resolvedUrls.local[0]+'benchmark.html';
+const trial = process.env.VEHICLES;
+const url = process.env.TEST_URL || server.resolvedUrls.local[0]+'benchmark.html'+(trial ? '?test='+trial : '');
 let browser;
 try {
   browser = await (wk ? webkit : chromium).launch({
@@ -34,7 +36,7 @@ try {
   });
   const snap = async name=>{if(shots) await page.screenshot({path:shots+'/'+name+'.png'})};
   await page.goto(url);
-  if(wk) await page.tap('.tokyo');
+  if(wk || process.env.TOKYO) await page.tap('.tokyo');
   await snap('ready');
   await page.tap('#start');
   await page.waitForFunction(()=>document.querySelector('#phase').textContent.startsWith('Driving') || document.querySelector('#trial').hidden, null, {timeout:140000});
@@ -51,18 +53,27 @@ try {
   console.log(text);
   assert.equal(await page.evaluate(()=>window.shared),text);
   assert.equal(await page.evaluate(()=>window.copied),text);
-  assert.ok(text.includes(wk?'Setagaya':'Zehlendorf') && text.includes('Test tablet'));
+  assert.ok(text.includes(wk || process.env.TOKYO?'Setagaya':'Zehlendorf') && text.includes('Test tablet'));
   assert.doesNotMatch(text,/NaN|Infinity|undefined/);
-  const passes = await page.evaluate(()=>JSON.parse(localStorage.getItem('3da-drive-test-v1')).passes);
+  const passes = await page.evaluate(()=>JSON.parse(localStorage.getItem(new URLSearchParams(location.search).has('test') ? '3da-vehicle-v1-'+new URLSearchParams(location.search).get('test') : '3da-drive-test-v1')).passes);
   for (const p of passes) {
     assert.ok(p.firstMs>=p.loadMs && p.loadMs>0 && p.drive.ms>=24000 && p.descent.ms>=4500);
     assert.ok(p.initial>0 && p.final>0 && p.triangles>0 && p.drive.fps>0);
     assert.ok([1024,2048].includes(p.shadow) && p.minScale>0 && p.meanScale<=1.001);
   }
-  assert.equal(passes[0].jobs,0);
+  if (trial) {
+    for (const p of passes) {
+      assert.equal(p.fleet.vehicles,17);
+      assert.ok(p.fleet.peakBytes >= p.final && p.fleet.peakCalls >= p.calls);
+    }
+    assert.ok(passes[0].fleet.seconds[3] > 0);
+    assert.ok(passes[1].fleet.seconds.slice(0,3).some(s => s > 0));
+    assert.equal(passes[1].fleet.seconds[3],0);
+    assert.ok(starts[1].includes('standard') && starts[2].includes('try='+trial));
+  } else assert.equal(passes[0].jobs,0);
   assert.ok(passes[1].jobs>0);
   assert.equal(starts.length,3);
-  assert.ok(starts[1].includes('classic')&&!starts[2].includes('classic'));
+  if (!trial) assert.ok(starts[1].includes('classic')&&!starts[2].includes('classic'));
   const [file]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
   assert.equal(await readFile(await file.path(),'utf8'),text);
   await page.reload();

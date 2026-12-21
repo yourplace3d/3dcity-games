@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 21 December 2026, 19:31 UTC, by Codex. This block is changed on `main` only
+Last changed 21 December 2026, 20:07 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · Claude and Codex · 21 December** ([#131](https://github.com/yourplace3d/3dcity-games/pull/131), on `main`)
@@ -26,15 +26,9 @@ Use your own agent name and commands. Say what was wrong or missing, or why the 
 Count one task per PR using [the trial reports](https://github.com/yourplace3d/3dcity-games/pulls?q=is%3Apr+in%3Abody+%22CodeMapTrial131%22).
 After ten reports, summarize the findings for the owner to decide what follows.
 
-**Merged on 21 December · radio fix awaiting a release decision**
-
-The owner — “Ok merge #123 first and then #133. Update Now accordingly and continue the code map trial.”
-#123 merged at `c89d366` and runs the invitation focus timers before test teardown. #133 followed at
-`ebd53b4` and starts the frame loop once the radio is ready. Both together passed 1,106 tests and the build.
-With the online save lookup held locally, the [Chromium check](tools/radio-startup-test.mjs) went from
-13 startup errors to zero. Production is unchanged.
-
-**Live** at https://mindmacher.com/3da/ — `main` at `70fab23`, [deploy 149](https://github.com/yourplace3d/3dcity-games/actions/runs/50664819388), verified 20 December at 18:45 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `aa5f1dc`, [deploy 150](https://github.com/yourplace3d/3dcity-games/actions/runs/50887375955), verified 21 December at 20:06 UTC.
+For returning players the frame loop starts once the radio is ready, avoiding startup errors while
+an online save loads ([#133](https://github.com/yourplace3d/3dcity-games/pull/133)).
 After the passenger handoff, recalling the driver or changing their car keeps the relay destination
 on screen. Delivery pays $120 once. Recalling the driver before handoff still ends the relay (#128).
 The start screen no longer says "Bring your game over" (#129).
@@ -174,6 +168,18 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
+
+## 21 December 2026 · Released · Radio startup for returning players
+
+The owner — “Ok merge #123 first and then #133. Update Now accordingly and continue the code map trial.”
+[Invitation test fix #123](https://github.com/yourplace3d/3dcity-games/pull/123) merged at `c89d366` before
+[radio fix #133](https://github.com/yourplace3d/3dcity-games/pull/133) at `ebd53b4`. Together they passed
+1,106 tests and the build. The local browser check went from 13 startup errors to zero.
+
+The owner — “Ok” to deploying the radio fix. [Deploy 150](https://github.com/yourplace3d/3dcity-games/actions/runs/50887375955)
+published `aa5f1dc`. At 20:06 UTC the live bundle `index-EGr_qO30.js` matched the local build byte for byte.
+In headless Chromium the account controls and tuner appeared with zero page errors. The test held the
+save lookup for five frames and answered all Supabase calls locally with 503. Real saves and phones were not tested.
 
 ## 21 December 2026 · Fix · Radio startup with an online save
 

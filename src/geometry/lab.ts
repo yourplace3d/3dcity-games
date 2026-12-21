@@ -342,6 +342,7 @@ async function start() {
       poll();
       if (invalid) throw Error('View changed. Retry in one orientation.');
       const report = {
+        indexSources: { sport:sport.packed.map(g=>g.userData.indexSource??'original'),police:police.packed.map(g=>g.userData.indexSource??'original') },
         secondsPerSample: 30 / sampleCount,
         qualityPressure: quality.level,
         source: $('source').textContent,

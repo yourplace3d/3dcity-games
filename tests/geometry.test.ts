@@ -1,9 +1,11 @@
+import { filmDemo } from '../src/showcase/motion';
 import { describe, it, expect } from 'vitest';
 import { fleet, indexed, level } from '../src/geometry/lod';
 import { colours, demo, kinds, readBerlin } from '../src/geometry/clip';
 import { routes } from '../src/benchmark/metrics';
+import recipes from '../src/geometry/recipes.json';
 import { SPECS } from '../src/game/cars';
-import type { BufferGeometry } from 'three';
+import { Float32BufferAttribute, type BufferGeometry } from 'three';
 function faces(g: BufferGeometry) {
   const attrs = Object.values(g.attributes);
   const corner = (j: number) =>
@@ -46,6 +48,21 @@ describe('Berlin vehicles', () => {
       f.dispose();
       expect(disposed).toBe(7);
     });
+  it('indexes a browser-specific police body even if triangulation differs by two faces', () => {
+    const f = fleet('police');
+    const g = f.plain[0].clone();
+    for (const [key, a] of Object.entries(g.attributes)) {
+      g.setAttribute(key, new Float32BufferAttribute(a.array.slice(6 * a.itemSize), a.itemSize));
+    }
+    const local = indexed(g, recipes.police[0]);
+    expect(local.index?.count).toBe(g.attributes.position.count);
+    expect(local.userData.indexSource).toBe('local');
+    expect(faces(local)).toEqual(faces(g));
+    const changed = f.plain[0].clone();
+    changed.attributes.color.setX(0, 0.777);
+    expect(faces(indexed(changed, recipes.police[0]))).toEqual(faces(changed));
+    f.dispose();
+  });
   it('replays the same time independent of seek order and holds a camera cut', () => {
     const actors = kinds.map((kind, i) => ({ kind, colour: colours[i], look: '' }));
     const frames = Array.from({ length: 301 }, (_, i) => ({ ...demo(i / 10), centre: routes[0].centre }));
@@ -58,4 +75,14 @@ describe('Berlin vehicles', () => {
     expect(take(30).rows).toEqual(frames[300].rows);
     expect(() => readBerlin('{}')).toThrow();
   });
+});
+
+it('cinematic cameras leave the public vehicle tracks untouched', () => {
+  for (let i = 0; i <= 300; i++) {
+    const t = i / 10;
+    const f = filmDemo(t);
+    expect(f.rows).toEqual(demo(t).rows);
+    expect(f.shot.h).toBeGreaterThan(5);
+    expect(Object.values(f.shot).every(Number.isFinite)).toBe(true);
+  }
 });

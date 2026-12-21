@@ -44,3 +44,19 @@ Chromium SwiftShader on Linux with touch emulation, 1024 × 768 viewport, 625 ×
 Combined saves 563 body triangles on average (20.8%) and 39.2% of active body buffers. The scene saves 0.19% including shadow work. At 0 s, 852 body triangles remain and 1,906 pixels change. At 11 s only 126 pixels on the farther police car change. Coarser wheels, simplified glass and missing mirrors are compromises. These two stills do not rule out temporal popping.
 
 Software graphics time (210–240 ms per pass mean) dominates replay preparation (under 0.16 ms) and CPU watch (1.8–4.1 ms). This cannot isolate fill, shadows and geometry individually. The 2.5% lower mean FPS for Combined falls inside the original run spread and the tail worsens. Keep the experiment in preview. Test lossless indexing first under heavier traffic, with device memory and load measurements before any rollout.
+
+## Berlin film comparison · PR 134
+
+Open [the showcase](https://yourplace3d.github.io/3dcity-games/preview/pr-134/showcase.html) and switch between Original and Cinematic. Split view pauses and copies a single original frame to a 2D canvas. Drag the divider or scrub the timeline to compare another instant. Play returns to Cinematic. The lab remains available at geometry-lab.html. Neither entry ships in the live build.
+
+The built-in demo follows the same vehicle tracks with new camera moves. Open replay switches to the local original Berlin recording with its own camera track. Both looks use the stock car bodies. The trial adds stylized lighting, depth haze, facade and road shading, reflections, headlight glow, extra trim, instanced trees, lamps and moving pedestrians. These decorative placements are artistic guesses along the benchmark route and can intersect scenery. They never enter collision, map or save data. Some foreground objects fade to protect the chase framing. Reflections approximate the sky and trees. No extra image downloads.
+
+Test both runs four passes with 120 poses each in original, cinematic, cinematic, original order. Resolution changes invalidate the run. Both looks use the same drawing buffer with the current playback scale held fixed. This is separate from the vehicle benchmark. Both the visible set and shader cost change here. Optional map details can still finish loading. Short software runs are useful to check the controls and additional draws. Only measurements on the intended devices can establish the cost there.
+
+Run tools/geometry/showcase.mjs with the same environment variables as the geometry lab script, setting URL to the showcase preview and optionally appending ?quick for a short functional check. It checks all six demo angles, the comparison slider, optional private import, both passes for each look, JSON download and portrait controls. Keep the results local.
+
+### Index compatibility
+
+The first version silently used the original police mesh if a browser produced two fewer triangles. The builder now stores a source face permutation. Every prepared corner is checked against the local body, including material and normal data. A mismatch triggers one-time exact indexing of that local template in its original face order. This fallback does not run meshoptimizer in the browser. Inspect indexSources in geometry lab exports to distinguish meshoptimizer, local indexing and original buffers per model and level.
+
+Compiled Chromium SwiftShader smoke check at 800 × 520 on the original chase, 12 samples per pass. Original averaged about 598k triangles and 94 calls at 4.59 / 4.31 FPS. Cinematic averaged 702k triangles and 133 calls at 3.64 / 3.69 FPS. The look adds visible cost. Keep it optional and test on hardware before expanding.

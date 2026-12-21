@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Berlin • 3DA Film Room</title>
+    <link rel="stylesheet" href="./src/showcase/film.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="view"></canvas><canvas id="still" hidden></canvas>
+      <div class="shade"></div>
+      <header>
+        <span class="brand"><i>❯</i> 3DA</span>
+        <nav>
+          <button id="original">Original</button><button id="cinema" aria-pressed="true">Cinematic</button
+          ><button id="split">Split view</button>
+        </nav>
+        <button id="open">Open replay</button><input id="file" type="file" hidden />
+      </header>
+      <div id="divider" hidden>
+        <span>Original</span><span>Cinematic</span>
+        <div>‹ ›</div>
+      </div>
+      <div id="status" role="status">Loading Berlin…</div>
+      <footer>
+        <div class="titles">
+          <div>
+            <div class="eyebrow" id="source">BERLIN &nbsp; / &nbsp; DEMO</div>
+            <h1>Zehlendorf</h1>
+          </div>
+          <div class="info">
+            <button id="next">Shot <b id="num">01</b> / 06 &nbsp; ›</button><button id="test">Test both</button
+            ><a href="./geometry-lab.html">Geometry Lab</a>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="play" aria-label="Pause">Ⅱ</button> <time id="clock">00:00</time
+          ><input type="range" min="0" max="30" step="0.01" value="0" id="seek" aria-label="Timeline" /><time
+            >00:30</time
+          >
+          <button id="clean" aria-label="Hide controls">⛶</button>
+        </div>
+      </footer>
+      <button id="back" hidden>Show controls</button>
+      <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap · OpenFreeMap</a>
+      <dialog id="report">
+        <h2>Berlin performance</h2>
+        <p id="summary"></p>
+        <table>
+          <thead>
+            <tr>
+              <th>Look</th>
+              <th>FPS</th>
+              <th>P95 ms</th>
+              <th>Triangles</th>
+              <th>Calls</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p>Each pass samples the same six shots. Higher FPS and lower frame times are better.</p>
+        <button id="export">Export JSON</button> <button id="close">Close</button>
+      </dialog>
+    </main>
+    <script type="module" src="./src/showcase/film.ts"></script>
+  </body>
+</html>

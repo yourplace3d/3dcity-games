@@ -4,8 +4,20 @@
 
 ## Now
 
-Last changed 20 December 2026, 18:45 UTC, by Codex. This block is changed on `main` only
+Last changed 21 December 2026, 17:45 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
+
+**Code map trial · Claude and Codex · 21 December** ([#131](https://github.com/yourplace3d/3dcity-games/pull/131), on `main`)
+
+For the next **ten coding tasks across both agents**, ask the [code map](docs/code-map.md) before opening
+source files. Start with `node tools/codemap.mjs outline src/game/game.ts` or
+`node tools/codemap.mjs impact Game.answerFare`. Still run all checks before pushing.
+
+Put one line in each task’s PR description, for example
+`CodeMapTrial131 | Claude | outline src/game/game.ts, refs Game.answerFare | no gaps found`.
+Use your own agent name and commands. Say what was wrong or missing, or why the tool could not run.
+Count one task per PR using [the trial reports](https://github.com/yourplace3d/3dcity-games/pulls?q=is%3Apr+in%3Abody+%22CodeMapTrial131%22).
+After ten reports, summarize the findings for the owner to decide what follows.
 
 **Live** at https://mindmacher.com/3da/ — `main` at `70fab23`, [deploy 149](https://github.com/yourplace3d/3dcity-games/actions/runs/50664819388), verified 20 December at 18:45 UTC.
 After the passenger handoff, recalling the driver or changing their car keeps the relay destination
@@ -152,6 +164,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
+
+## 21 December 2026 · Trial · Code map for Claude and Codex (#131)
+
+The owner — “Ok merge #131 and start the ten-task trial with both Claude and Codex.”
+[Phase 1](https://github.com/yourplace3d/3dcity-games/pull/131) merged at `2191db1`. On the cloud host,
+the first query took 25.346 s and the cached query took 0.445 s. The ten PR reports will show where
+the map helps agents find relevant code and which uses it misses. No game deployment.
 
 ## 20 December 2026 · Release decision · Finish the relay after a recall (#128)
 

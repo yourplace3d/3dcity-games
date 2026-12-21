@@ -4,6 +4,153 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## "Bring your game over" taken off the start screen (live since 20 December 2026, 16:01 UTC)
+
+By session_01SDAhzH2XYMS8Lkoi4EZVeC. The owner, 20 December: "The idea of importing the old game saves is an old
+one but impractical it will be an extra step in losing active players", and, told that the line would stay: "No
+what is the bring your game over. That s what i don t understand or want to have". Asked whether to take it off
+the live game: "Yes take it off now".
+
+- **What the line was** (the entry of 4 December below, #82, live since 5 December): on the start screen, under
+  the Scoreboard button, for every browser with no home and no game saved online, so for every newcomer:
+  "Played before 29 November? Your game is still at the old address. Bring your game over". Its link went
+  through the old address and came back with the game. It would have gone by itself after 31 January 2027.
+- **Taken out:** `src/bringOver.ts`, its place in `index.html`, its wiring in `src/main.ts`, its rules in
+  `src/styles.css`, and the five words `bringLine`, `bringLink`, `bringAsk`, `bringDone`, `bringNone` in
+  `src/lang/en.ts`, `de.ts` and `pt.ts`.
+- **Left as it is, on purpose:** the old address's forwarder (`tools/site/forwarder.html`) and
+  `tools/carry-in.js`, code unchanged, comment updated. A game still comes along by itself through the old
+  address where the game here is untouched (no home, no delivery, not saved online). The rule for a game that
+  was asked for (`?bringover=1` with the note `3da-bring-ask` in the tab) stays too: nothing in the game leaves
+  that note any more, but a start screen opened before the update can, and its press then still brings the
+  game. `3da-brought` and `3da-bring` are still written and nothing reads them. All of it can go when the
+  forwarder goes. Why not more: this change is about the line a player sees, not about how a game is carried.
+- **What it costs:** a player from before the move who comes back by a mindmacher.com link is no longer told
+  how to fetch the earlier game. They get it only by opening the old address before they deliver here. How
+  many players that is was never counted. Safari removes a site's stored game after seven days of use without
+  a tap on that site, so on an iPhone, an iPad or a Mac's Safari such a game is most likely gone already
+  (looked up on 4 December, not tried on a device).
+- **Tested:** `tests/bringOver.test.ts` is now `tests/carryIn.test.ts`: its 15 tests of `carry-in.js` as they
+  were, the three of when the line shows gone, two new ones (no place, style or words for the line) that fail on
+  the page as it was. On `main` at `21f86aa3` (with #125 and #127) and this change alone: `npx tsc --noEmit`
+  clean, `npx vitest run` 96 files and 1,091 tests, `npm run build`. `tools/bring-test.mjs` rewritten, eight
+  parts on the built game with both addresses stood in for: through the old address the game comes along; by a
+  new link the start screen says nothing about an earlier game; a game begun here still gives way to one from a
+  bookmark of the old address; deliveries here, a home here and a made-up link are left alone; a tab from before
+  the update still brings its game; no such line in German or Portuguese. `tools/first-minute-test.mjs`, three
+  of its nine set-ups on Berlin tiles (a phone upright in English, a desktop in German, a Christmas run): the
+  first delivery by the game's own driver after 16 s, 24 s and 21 s of play. Looked at: a picture of the start
+  screen at 1180 by 820, the languages now straight under the Scoreboard button. **Not checked:** a phone, a
+  real iPad; the other six first-minute set-ups and what follows them (skipping and leaving the tour, a browser
+  that has done it).
+- **Live:** [#129](https://github.com/yourplace3d/3dcity-games/pull/129), squash-merged at `4fc5460` with its
+  head pinned after its four checks passed; "Deploy the game" run 148 (run id 50647253255) on that commit, 15:59
+  to 16:01 UTC, at the first attempt. `main` held no other code that was not live. Checked after it: the live
+  page and its three files are byte for byte a build of `main` (`index-CpiyB3wJ.js`, `index-Gn7zQQb-.css`,
+  `events-DPFTcs9L.js`); in new browsers in English, German and Portuguese the start screen has no such line and
+  no page error. The change was made first on #124's branch (`b799414a`), which still has it.
+- **Found while checking live, not from this change:** in a browser whose game is saved online (`3da-save-code`
+  set), the frame loop throws "Cannot read properties of undefined (reading 'update')" on every frame while
+  start-up waits for the saved game. `src/main.ts` starts the loop at line 2476, waits at line 3047
+  (`await cloudArrive(…)`, since 15 November) and creates the radio at line 3101, and `frame()` calls
+  `radio.update` at line 2408 (since the radio, `d8d8ab3d`, 16 December). Measured on the built game with the
+  service stood in for: answered at once, 2 or 3 frames threw; answered after 1.5 s, all 91 until then, and
+  none after. The loop asks for its next frame first, so it goes on, and the start screen has no world yet:
+  nothing to see but the errors in the console. The same on the build that was live before this deploy
+  (`index-DymVC3wD.js`) and on the one live from 19 December (`index-TQ_ipLha.js`). Not measured: the real
+  service, a phone. Not fixed. A fix: create the radio before the wait, or let `frame()` skip it until it
+  exists, with a test that fails today.
+
+## A review of #128 and of the lifts on #122 at `e92da85` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what Codex did and review it". The review:
+[`docs/review-122.md`](docs/review-122.md), new section at the top; **Now** updated, with a note to Codex. Nothing
+changed on either branch.
+
+- **#128** (`e649a5a`): checks pass; its two new driver tests fail when `main`'s `src/game/teamDrive.ts` is put
+  back under them; `team-test`, `crew-release-test` and the recall probe of the previous review pass. Ready.
+- **#122's lifts** (`e92da85`): checks pass; the probe of the previous review, run again at the same five starts
+  on real tiles, now walks the generator `TeamDrive.search` step by step and times each step. Nuremberg went
+  from one lift to four; Manhattan and Lisbon still offer none.
+- **Open:** #128's release (the owner's word); the owner's iPad play of the lifts; Anna's speed if lifts should
+  work in one-way grids; #122's `teamDrive.ts` must take #128's fix before the lifts reach `main`.
+
+## A review of the release (#125) and of #122 at `27c5d67` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's "Check Now on what was done and review it". The review:
+[`docs/review-122.md`](docs/review-122.md), new section at the top; **Now** has its line under "Waiting for the
+owner" and a note to Codex. Nothing changed on #122 or in the live game.
+
+- **Measured:** on `main` at `0b3dbdc5` types, 1,092 tests and the build pass; `team-test` (stand-in and real
+  Nuremberg), `crew-release-test` and `save-story-test` pass; the live site serves the same asset names as a build
+  of `main`. Throwaway Playwright probes from a worktree of `main`, team link on real tiles at five starts, the
+  player's car placed at each stop at an assumed 9 m/s by road: lift offers against a straight and a road walk,
+  relay and wedding waits, and the time of `destinations()` and `start()` with `performance.now()`.
+- **Why the Berlin and Manhattan team runs broke:** `garage.drivers().hires` went from 1 to 0 within seconds.
+  `story.peopleNames()` in Berlin holds "Nicole", the sample hire's name; `homes.staffPeople()` then names that
+  tenant "Sandra" (`tenantsOf` avoids the cast), and `GarageUi.reconcile` drops a hire whose home and name no
+  longer match. The sample shift runs before `StoryUi.look` sets `story.names`.
+- **Open:** whether the lift should compare against a real walk, and the pay of joint jobs (the owner's); the
+  relay after a handoff and the sample hire (for Codex); nobody has played any of it on an iPad.
+
+## A second review of #122, at `23b2d79` (20 December 2026)
+
+By session_01SDAhzEu4XYHTEvAgqUSt1E, on the owner's request (Codex's suggested words): review #122 at `23b2d79`,
+review only, findings in the shared devlog. The review: [`docs/review-122.md`](docs/review-122.md), new section at
+the top; **Now** has one line under "Waiting for the owner" and a note to Codex. Nothing changed on #122.
+
+- **Measured:** on `23b2d79` types, 1,089 tests and the build pass; `team-test` passes on the stand-in map and on
+  real Nuremberg tiles; `fleet-test`, `company-test`, `contacts-test` pass; `street-test` failed once in four runs
+  (the first, right after `company-test`), cause not found.
+- **How the timings were taken:** a throwaway Playwright script, run from a worktree of `23b2d79`, with the
+  team link on real tiles: Anna driven by `game.update(0.05)`, the player's car placed at each stop when an assumed
+  9 m/s average by road would get there, road lengths from `world.roads.route`. The per-minute money is an
+  estimate on that assumption. The HUD numbers are bounding boxes at 1180 × 820, 820 × 1180 and 390 × 844 on the
+  stand-in map.
+- **Open:** nobody has played the lift or the wedding on an iPad; whether cars passing through Anna's cab show on
+  a ride; whether the map holding still during a team job (`maybeLoadNext`) is noticed. The terms ($120, $180, a
+  free lift, six minutes) are the owner's.
+
+## Handoff from the session "3DA: what brings players back" (19 and 20 December 2026)
+
+Written on the owner's "Handoff" (20 December) by session_01SDAhzEu4XYHTEvAgqUSt1E. It follows this session's
+handoff of 19 December further down ("Codex's work reviewed, #119 live"). **Nothing of it is in the game but the
+police and the Discord line, live with #118.** What is true today is in **Now** at the top of `DEVLOG.md`.
+
+**Done since then**
+
+- **The gentler first star and the quiet Discord line**, on the owner's playtest of #118; live with #118 since
+  19 December, 15:37 UTC (deployed by the debugging session, which asked here first). The numbers, why, and what
+  to turn first: the entry just below.
+- **The roadmap, `docs/roadmap.md`:** Codex's management roadmap, reviewed with the owner and revised (the opening
+  first, then taxis, then the smallest management trial from #76's rules). Two of the review's points were
+  corrected while writing it: the owner did answer offline pay twice (3 December "both", 6 December "no money
+  while the game is closed"), and the garage fee at $0 on #76 was the owner's own word. Codex's #121 has moved it
+  on since (taxis first, which the owner decided: **Now**, "Decided with the owner on 19 December").
+- **Codex's "gameplay enhancement" handoff** (pasted in the chat on 19 December): read and answered in the chat
+  only. Its P0 was done already; its P4 (smarter police) went against the owner's playtest; the rest went into the
+  roadmap.
+- **A review of #122** at `cc61c85`, on the owner's ask: [`docs/review-122.md`](docs/review-122.md). A good playtest,
+  not to be merged as it is; the iPad fixes inside it would be better as a small pull request from `main`; two of
+  them (the first flat's offer on a tap, a new brake) need the owner's yes. #122 has 8 commits more since, not
+  reviewed.
+
+**Open, for the owner** (also in **Now**)
+
+1. How the gentler first star and the quiet Discord line feel live. If still too much: `LIGHT_TOP` in
+   `src/game/game.ts` first; too little: `LIGHT_COOL_SECONDS` in `src/game/pursuit.ts`.
+2. Whether #122's iPad fixes come out into a small pull request from `main` (asked on 19 December, not answered),
+   and a yes or no on the two that change the first flat's offer and the brake.
+3. The roadmap's section 7: offline pay, the garage fee, a home that is also the depot, the daily caps, what
+   happens when ownership changes. #122's rules for them are provisional.
+
+**For whoever comes next**
+
+- The 23 December reminder lives in the session on the waiting list (trigger `trig_016wXfvh9wtzREzScpDMZt3w`,
+  14:00 UTC): it reads 16 to 22 December. #118 went live on the 19th, so the later week holds both openings, and
+  #122's preview counts nothing.
+- Several sessions and Codex work on `main` at once: fetch and read **Now** before each push (`AGENTS.md`).
+
 ## A gentler first star and a quiet Discord line (live since 19 December 2026, 15:37 UTC, with #118)
 
 By session_01SDAhzEu4XYHTEvAgqUSt1E ("3DA: what brings players back"), on the owner's playtest of #118 and their

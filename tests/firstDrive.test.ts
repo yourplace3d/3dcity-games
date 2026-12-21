@@ -65,3 +65,32 @@ it('a first5 link always replays with a fresh store and leaves other saves intac
   expect(real.getItem('3da-coached')).toBe('1');
   expect(real.getItem('3da-preview/pr-12/3da-story')).toBe('progress');
 });
+
+it('keeps the crew trial across sessions without importing or overwriting ordinary progress', () => {
+  const values = new Map([['3da-story','live'], ['3da-preview/pr-12/3da-story','regular']]);
+  const real = {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: (k: string) => values.get(k) ?? null,
+    setItem: (k: string, v: string) => values.set(k, v),
+    removeItem: (k: string) => values.delete(k),
+    key: (i: number) => [...values.keys()][i] ?? null,
+  };
+  const open = (mode = 'crew') => {
+    const page = { localStorage: real as Storage };
+    new Function('window','location','document', script.replace('__PREVIEW__','"pr-12"'))(
+      page, {search: '?try=' + mode + ',radio'}, {createElement: () => ({}), head: {appendChild() {}}},
+    );
+    return page.localStorage;
+  };
+  expect(open().getItem('3da-story')).toBeNull();
+  open().setItem('3da-story', 'fleet');
+  expect(open().getItem('3da-story')).toBe('fleet');
+  expect(open('team').getItem('3da-story')).toBeNull();
+  open('team').setItem('3da-story', 'joint');
+  expect(open('team').getItem('3da-story')).toBe('joint');
+  expect(open().getItem('3da-story')).toBe('fleet');
+  open().clear();
+  expect(values.get('3da-story')).toBe('live');
+  expect(values.get('3da-preview/pr-12/3da-story')).toBe('regular');
+});

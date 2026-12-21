@@ -1,4 +1,26 @@
 import { describe, expect, it } from 'vitest';
+import { DirectionalLight, Vector3 } from 'three';
+import { anchorSun } from '../src/game/shadowGrid';
+
+it.each([1024, 2048])('keeps roof shadow samples aligned at %i pixels', (size) => {
+  const sun = new DirectionalLight();
+  sun.shadow.mapSize.set(size, size);
+  const cam = sun.shadow.camera;
+  Object.assign(cam, { left: -120, right: 120, top: 120, bottom: -120 });
+  cam.updateProjectionMatrix();
+  const roof = new Vector3(34, 24, 5);
+  for (const x of [0, .003, 5.19, -20.88]) {
+    anchorSun(sun, x, 12 + x / 25, -x / 3, 120);
+    sun.updateMatrixWorld();
+    sun.target.updateMatrixWorld();
+    sun.shadow.updateMatrices(sun);
+    const p = roof.clone().project(cam).multiplyScalar(size / 2);
+    const origin = new Vector3().project(cam).multiplyScalar(size / 2);
+    expect(origin.x).toBeCloseTo(Math.round(origin.x), 7);
+    expect(origin.y).toBeCloseTo(Math.round(origin.y), 7);
+    expect(p.x - origin.x).toBeCloseTo((5 - 34) / Math.SQRT2 * size / 240, 7);
+  }
+});
 import { ROOF_STEP_M, roofTops, type BuildingSpec } from '../src/scene/buildingsMesh';
 import { localColours } from '../src/game/localColours';
 import { makeProjector } from '../src/geo/projection';

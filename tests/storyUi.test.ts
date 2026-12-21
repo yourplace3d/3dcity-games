@@ -406,17 +406,19 @@ describe('how the story ends', () => {
   const lastLine = (inner: { queue: Array<{ text: string }> }) => inner.queue.at(-1)!.text;
 
   it('with tenants who know the player, or after a court\'s order with new ones', () => {
-    const settled = setup(at(10, { open: 11, opened: '' }), { homes: [flat, building], here: [building] });
-    settled.inner.finished(10, settled.inner.story, true, false);
+    const settled = setup(at(11, { open: 12, opened: '' }), { homes: [flat, building], here: [building] });
+    settled.inner.finished(11, settled.inner.story, true, false);
     expect(lastLine(settled.inner)).toContain('Your own building in Nuremberg, and tenants who know you.');
-    const court = setup(at(10, { open: 11, opened: '' }), { moved: true });
-    court.inner.finished(10, court.inner.story, true, false);
+    // chapter 11, the last: the first driver at work
+    expect(lastLine(settled.inner)).toContain('Your first driver works for you now.');
+    const court = setup(at(11, { open: 12, opened: '' }), { moved: true });
+    court.inner.finished(11, court.inner.story, true, false);
     expect(lastLine(court.inner)).toContain('Your own homes in Nuremberg, and new tenants.');
   });
 
   it('promises more of the people\'s stories without denying the one already played', () => {
-    const { inner, tab } = setup(at(10, { open: 11, opened: '', said: [REGULARS, 'find-car'] }));
-    inner.finished(10, inner.story, true, false);
+    const { inner, tab } = setup(at(11, { open: 12, opened: '', said: [REGULARS, 'find-car'] }));
+    inner.finished(11, inner.story, true, false);
     const more = `${names.pump}, ${names.flame} and ${names.shield} have more for you: their own stories go on in later updates.`;
     expect(lastLine(inner)).toContain(more);
     expect(lastLine(inner)).not.toContain('come in a later update');
@@ -448,7 +450,7 @@ describe('the way to the worn-down flats', () => {
 });
 
 describe('the first flat, put off', () => {
-  it('is offered again after the next delivery, as chapter 3 says', () => {
+  it('waits for a tap, rechecks pending fares and respects Later', () => {
     vi.stubGlobal('navigator', { webdriver: true });
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
     vi.useFakeTimers();
@@ -459,23 +461,37 @@ describe('the first flat, put off', () => {
       homes: { v: 1, homes: [], paidDay: '' },
       reno: null,
       events: { open: [] },
-      world: {},
+      world: {lots: []},
       wayTo: null,
       noted: new Set<string>(),
+      putOff: 0,
+      offerFrom: 0,
       offeredAt: -1,
       playedS: 100,
       cardAtS: -60,
-    }) as unknown as { missionTick: () => void };
+    }) as unknown as { missionTick: () => void; homeInvite: boolean; readInvite: () => void };
     ui.missionTick();
+    expect(ui.homeInvite).toBe(true);
+    expect(card).not.toHaveBeenCalled();
+    Object.assign(game, { retryFare: {} });
+    ui.readInvite();
+    expect(card).not.toHaveBeenCalled();
+    Object.assign(game, { retryFare: null });
+    ui.missionTick();
+    ui.readInvite();
     expect(card).toHaveBeenCalledTimes(1);
-    expect(card.mock.calls[0][0]).toBe('Private mission: your first home');
+    expect(card.mock.calls[0][0]).toBe('Your first home');
     // "Later": not again at once
     (card.mock.calls[0][4] as (yes: boolean) => void)(false);
     ui.missionTick();
     expect(card).toHaveBeenCalledTimes(1);
-    // the next delivery brings it back
     game.delivered = 3;
     ui.missionTick();
+    expect(ui.homeInvite).toBe(false);
+    game.delivered = 5;
+    ui.missionTick();
+    expect(ui.homeInvite).toBe(true);
+    ui.readInvite();
     expect(card).toHaveBeenCalledTimes(2);
   });
 });

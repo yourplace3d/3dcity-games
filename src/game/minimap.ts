@@ -62,6 +62,10 @@ export class Minimap {
   secret = false;
   /** a point that blinks: a home picked from the side menu */
   spot: { x: number; y: number } | null = null;
+  /** the player's depot (`depot.ts`): an orange ring round its home's mark */
+  depot: { x: number; y: number } | null = null;
+  /** on the big map, what can be tapped for the way there: a short name under its mark */
+  labels: Array<{ x: number; y: number; text: string }> = [];
   /** the big map: how close it is (1: the whole square), where its middle is (m), and the square it was last drawn for */
   private zoom = 1;
   private mid: [number, number] = [0, 0];
@@ -133,6 +137,19 @@ export class Minimap {
     const after = this.perPx();
     this.mid = [x - (sx - css / 2) * after, y + (sy - css / 2) * after];
     this.keepInside();
+  }
+
+  /** Where a point (local metres) is on the big map, in CSS pixels from its top left. */
+  screenOf(x: number, y: number): { x: number; y: number } {
+    const css = Math.max(1, this.canvas.clientWidth);
+    const k = this.perPx();
+    return { x: css / 2 + (x - this.mid[0]) / k, y: css / 2 - (y - this.mid[1]) / k };
+  }
+
+  /** Inverse of screenOf after pan and zoom. */
+  pointAt(x: number, y: number): [number, number] {
+    const centre = Math.max(1,this.canvas.clientWidth) / 2;
+    return [this.mid[0]+(x-centre)*this.perPx(),this.mid[1]-(y-centre)*this.perPx()];
   }
 
   /** Move the big map with a finger by (dx, dy) CSS pixels. */
@@ -432,6 +449,11 @@ export class Minimap {
       dot(sx, sy, 7, '#ffd400', '#172331');
       dot(sx, sy, 3, '#172331');
     }
+    // the player's drivers at work: a small dot in their car's paint, ringed white
+    for (const s of view.staff ?? []) {
+      const [sx, sy, far] = pinned(s.at[0], s.at[1]);
+      if (!far) dot(sx, sy, 3.5, s.colour, '#fff');
+    }
     // A solid two-colour light bar remains visible through the whole chase, including muted play.
     for (const [x, y] of view.cops) {
       const [sx, sy, far] = pinned(x, y);
@@ -443,6 +465,38 @@ export class Minimap {
       ctx.fillRect(sx - 5 * unit, sy - 2.5 * unit, 4.5 * unit, 5 * unit);
       ctx.fillStyle = '#65bdff';
       ctx.fillRect(sx + .5 * unit, sy - 2.5 * unit, 4.5 * unit, 5 * unit);
+    }
+    // the depot: an orange ring round its home's mark
+    if (this.depot) {
+      const [sx, sy, far] = pinned(this.depot.x, this.depot.y);
+      if (!far) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, (this.whole ? 12 : 9.5) * dpr, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5 * dpr;
+        ctx.strokeStyle = '#ff8a1f';
+        ctx.stroke();
+      }
+    }
+    // on the big map: the names of what can be tapped for the way there
+    if (this.whole && this.labels.length) {
+      ctx.font = `600 ${11 * dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round';
+      const occupied: Array<{x:number;y:number;half:number}>=[];
+      for (const l of this.labels) {
+        const [sx, sy] = at(l.x, l.y);
+        if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
+        const half=ctx.measureText(l.text).width/2+3*dpr;
+        if(occupied.some(o=>Math.abs(sy-o.y)<15*dpr && Math.abs(sx-o.x)<half+o.half))continue;
+        occupied.push({x:sx,y:sy,half});
+        if(l.text.startsWith('↑') || l.text.startsWith('↓'))dot(sx,sy,4,l.text.startsWith('↑')?'#ff8a1f':'#ffd400','#171d26');
+        ctx.lineWidth = 3 * dpr;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.strokeText(l.text, sx, sy + 13 * dpr);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(l.text, sx, sy + 13 * dpr);
+      }
     }
     // a home picked from the side menu: a yellow ring that pulses around it
     if (this.spot) {

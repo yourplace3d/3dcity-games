@@ -8,15 +8,17 @@
 // - No game here, or one that is untouched (no home, no delivery, not saved online): yes. Someone who
 //   came back by a mindmacher.com link and began to play before opening the old address still gets
 //   their game.
-// - The player asked for it from the start screen (src/bringOver.ts, which asks first when there are
-//   deliveries here): yes, unless there is a home here or the game is saved online, or the carried game
-//   is no further on than the one here. Asked means `?bringover=1` in the address and the note the start
-//   screen left in this tab before it sent the player to the old address (`3da-bring-ask`): the address
-//   alone is not enough, or a link someone posts could replace the game of whoever opens it.
+// - The player asked for it from the start screen: yes, unless there is a home here or the game is saved
+//   online, or the carried game is no further on than the one here. Asked means `?bringover=1` in the
+//   address and the note the start screen left in this tab before it sent the player to the old address
+//   (`3da-bring-ask`): the address alone is not enough, or a link someone posts could replace the game of
+//   whoever opens it. The start screen's line that asked ("Bring your game over") is gone (the owner, 20
+//   December 2026: nobody is to fetch a game by hand), so only a page opened before that can still ask.
+//   The rule stays for such a page and can go with the forwarder.
 // - Otherwise the game here stays as it is: a game played here is never replaced unasked.
 // A carried game comes as a whole, in place of what is here; only today's visit and the language picked
-// here are kept. What happened to an asked-for game is left for the start screen to say (`3da-brought`,
-// for this tab), and `3da-bring` keeps the start screen from offering it again.
+// here are kept. `3da-brought` (for this tab) and `3da-bring` were what that line read; nothing reads
+// them now.
 (function () {
   var MARK = '!carry:';
   var h = location.hash;

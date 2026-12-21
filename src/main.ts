@@ -19,13 +19,21 @@ import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
 import { loadMoveIn, moveInLeft, stepMoveIn, storeMoveIn } from './game/moveIn';
 import { loadSaved } from './game/bank';
 import { drawHomes, homeTowns, isCoords } from './homesList';
-import { wireBring } from './bringOver';
 import { wireCloud } from './cloudUi';
+import { CompanyUi } from './companyUi';
+import type { WorkOffer } from './workContacts';
+import { crewFace } from './teamUi';
+import { teamTrial, crewTrial, seedAfterRun, seedCompany } from './companyTrial';
+import { streetUi } from './streetUi';
+import { passengerCar, fareAt } from './game/taxi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
 import { HomesUi, icon as homeSign } from './homesUi';
+import { CrewUi } from './crewUi';
+import { DepotUi } from './depotUi';
+import { homeKey } from './game/events';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
 import { openMaker } from './inviteUi';
@@ -46,7 +54,7 @@ import { pursuitUi } from './pursuitUi';
 import { pursuitTrial } from './pursuitTrial';
 import { keepClear, type Box } from './clearOf';
 import { OneByOne } from './oneByOne';
-import { LAST_STEP, tourMove } from './tourSteps';
+import { LAST_STEP, deliveryCardTime, tourMove } from './tourSteps';
 import { arrowBox, edgeBox, inFromEdge, nameAtEdge, nameOver, overRing } from './arrowClear';
 import { jobCash, RING, serviceIcon, type ServiceKind } from './game/services';
 import { Controls } from './game/input';
@@ -79,8 +87,6 @@ const SAVE = 'drive-it-3d';
 
 const canvas = $<HTMLCanvasElement>('scene');
 const status = $('status');
-// a game from before the move to mindmacher.com: the start screen says how to bring it over (bringOver.ts)
-const drawBring = wireBring($('bring'), () => ({ homes: loadHomes().homes.length, delivered: load().delivered }), !!BAKED);
 // the legends on the page in the colours of the rings in the game
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
@@ -99,6 +105,10 @@ let game: Game | null = null;
 let homes: HomesUi | null = null;
 /** parties at the player's homes (`partyUi.ts`) */
 let party: PartyUi | null = null;
+let depot: DepotUi | null = null;
+let company: CompanyUi | null = null;
+let companyDemo = false;
+let vanDemo = false;
 let garage: GarageUi | null = null;
 /** the story (`storyUi.ts`): its chapters, the people's messages, the Story tab */
 let story: StoryUi | null = null;
@@ -171,6 +181,7 @@ let placeKnown = false;
 let arrived = false;
 const minimap = new Minimap($<HTMLCanvasElement>('minimap'));
 const bigmap = new Minimap($<HTMLCanvasElement>('bigmap-canvas'), true);
+(window as unknown as { bigmap: Minimap; showMap: (open: boolean) => void }).bigmap = bigmap;
 /** The cards of the stations' jobs: what each asks of the player. */
 const JOB_CARDS = {
   supply: { title: T.jobSupply, text: T.jobSupplyText, rule: T.jobSupplyRule },
@@ -273,13 +284,14 @@ function lineButton(): void {
  * couldn't tell where they were from the little map alone, least of all on a phone. The game
  * waits while it is open, so there is time to look.
  */
+let pickingLift: ((point:[number,number])=>void) | undefined;
 function showMap(open: boolean): void {
   if (open && (!game?.world || !playing || paused || guessing || welcoming)) return;
   mapOpen = open;
   $('bigmap').hidden = !open;
   controls.enabled = playing && !open && !paused && !guessing && !welcoming;
   // a home shown from the side menu blinks on the map; the line under the place says so
-  if (!open) bigmap.spot = null;
+  if (!open) { bigmap.spot = null; pickingLift = undefined; }
   const spot = open ? bigmap.spot : null;
   // the arrow stops pointing 40 m from the home (`HomesUi.missionTick`)
   const near = !!spot && !!game && Math.hypot(spot.x - game.pos()[0], spot.y - game.pos()[1]) < 40;
@@ -290,9 +302,123 @@ function showMap(open: boolean): void {
     // it opens on the whole square; the streets around it come for zooming out
     bigmap.resetView();
     if (game?.world) bigmap.loadAround(game.world);
+    markTargets();
   }
 }
 
+/**
+ * What the big map lets one tap for the way there (the owner, 6 December 2026: "The depot must be available to
+ * put into navi ... the garage and the owned houses as clickable in the enlarged minimap"): the player's homes in
+ * this part of town, the depot among them, and their garages.
+ */
+interface MapTarget {
+  x: number;
+  y: number;
+  text: string;
+  depot?: boolean;
+  go: () => boolean;
+  said: string;
+}
+let showCompanyStops=false;
+function mapTargets(): MapTarget[] {
+  const out: MapTarget[] = [];
+  if (!game?.world || secret || !homes) return out;
+  const h0 = homes;
+  const board = depot?.depot();
+  const key = board?.depot?.home ?? '';
+  for (const h of h0.mine().homes) {
+    const at = h0.spotOf(h);
+    if (!at) continue;
+    const isDepot = !!key && homeKey(h) === key;
+    out.push({
+      ...at,
+      text: isDepot ? T.mapDepot : T.mapHome,
+      depot: isDepot,
+      said: isDepot ? T.wayDepot : T.wayHome,
+      go: () => {
+        garage?.dropWay();
+        dropNavi();
+        return h0.showWay(h);
+      },
+    });
+  }
+  // the stations and the banks (the owner, 6 December 2026: "Police fire station banks and gas posts maybe should
+  // go in there as well"): their symbols are drawn already, so they get no name
+  const w = game.world;
+  if (showCompanyStops && mapOpen && board?.depot) {
+    for (const order of board.orders) {
+      if (board.done.includes(order.id)) continue;
+      for(const stop of [order.from,order.to]) {
+        const [x,y]=w.proj.toLocal(stop.lon,stop.lat);
+        const text=(stop===order.from?'↑ ':'↓ ')+T.places[stop.kind].name;
+        out.push({x,y,text,said:text,go:()=>wayTo(x,y)});
+      }
+    }
+  }
+  const station = (x: number, y: number, said: string) => {
+    const n = w.roads.nearest(x, y, 150, 'traffic');
+    const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
+    out.push({ x, y, text: '', said, go: () => wayTo(rx, ry) });
+  };
+  for (const st of w.services) station(st.x, st.y, T.wayTo(st.kind));
+  for (const b of h0.bankSpots()) out.push({ x: b.x, y: b.y, text: '', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
+  for (const g of garage?.ownSpots() ?? []) {
+    out.push({
+      ...g,
+      text: T.garage,
+      said: T.wayGarage,
+      go: () => {
+        h0.dropWay();
+        dropNavi();
+        return !!garage?.showWay(g.x, g.y);
+      },
+    });
+  }
+  return out;
+}
+let targets: MapTarget[] = [];
+/** a way asked for on the big map to a station or a bank: the spot on the road beside it, until there */
+let navi: { x: number; y: number } | null = null;
+function dropNavi(): void {
+  if (navi && game?.guide === navi) game.guide = null;
+  navi = null;
+}
+function wayTo(x: number, y: number): boolean {
+  homes?.dropWay();
+  garage?.dropWay();
+  navi = { x, y };
+  return true;
+}
+/** The arrow to the station or bank asked for: held while nothing else is on, gone once there. */
+function naviTick(): void {
+  if (!navi || !game) return;
+  const [px, py] = game.pos();
+  if (Math.hypot(navi.x - px, navi.y - py) < 30) {
+    if (game.guide === navi) game.guide = null;
+    navi = null;
+    return;
+  }
+  if (!game.job && !game.party && !game.find && !game.order) game.guide = navi;
+  else if (game.guide === navi) game.guide = null;
+}
+/** The depot's ring on both maps, and on the big map the names of what can be tapped. */
+function markTargets(): void {
+  if (mapOpen) {
+    const filter=$('btn-company-map');
+    filter.hidden=!depot?.depot().depot || !!secret;
+    filter.textContent=T.company;
+    filter.setAttribute('aria-pressed',String(showCompanyStops));
+  }
+  targets = mapTargets();
+  // a new part of town: the way asked for there is gone
+  if (navi && game && Math.hypot(navi.x - game.pos()[0], navi.y - game.pos()[1]) > 3000) navi = null;
+  const d = targets.find((t) => t.depot) ?? null;
+  minimap.depot = bigmap.depot = d ? { x: d.x, y: d.y } : null;
+  bigmap.labels = targets.filter((t) => t.text).map((t) => ({ x: t.x, y: t.y, text: t.text }));
+}
+let markT = 0;
+
+(window as unknown as { showMap: (open: boolean) => void }).showMap = showMap;
 const controls = new Controls($('pad'), $('knob'), $('btn-action'), $('btn-brake'));
 
 function load(): { cash: number; delivered: number; at?: LngLat } {
@@ -466,7 +592,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
   status.textContent = '';
   working(dropping ? T.droppingYou : name ? T.loadingPlace(name) : T.loadingStreets);
   try {
+    const afterRun = !game && seedAfterRun();
     if (!game) {
+      vanDemo = afterRun;
+      companyDemo=seedCompany(at,name ?? nearCity(at) ?? T.yourHomeTown);
+      if (companyDemo || afterRun) setMode('jobs');
       game = new Game(canvas, small);
       const saved = load();
       game.cash = saved.cash;
@@ -517,6 +647,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       }
       game.events.push((event) => {
         if (!secret && event.kind === 'found') radio.report('found');
+        if (event.kind==='delivered' && event.stock!=='in') {
+          if (game && !BAKED && !storyQuiet()) street.delivered(game, event);
+          const balance=$('cash');
+          balance.classList.remove('paid');
+          requestAnimationFrame(()=>balance.classList.add('paid'));
+        }
       });
       game.onJobEnd = (outcome) => {
         if (!secret && outcome === 'delivered') radio.report(game?.job?.gift ?? 'delivered');
@@ -535,7 +671,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       controls.onAction = () => {
         const before = game!.car;
         game!.action();
-        if (game!.car !== before) sound.play('door');
+        if (game!.car !== before) {
+          street.leaveSpot();
+          sound.play('door');
+        }
       };
       controls.onReset = () => game!.reset();
       controls.onRoute = toggleRoute;
@@ -546,7 +685,18 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       party = new PartyUi({ game, homes: () => homes, toast, card: missionCard, cover, place: () => placeName, name: lastName, keepName, closed: partyClosed, save: () => save(), started: runOver, playRuns: inviteToRuns });
       (window as unknown as { party: PartyUi }).party = party;
       const p = party;
+      // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
+      const dep = new DepotUi({ game, toast,
+        ready:()=>!!garage?.drivers().hired,
+        owned:()=>homes?.mine().homes ?? [],
+        canMove:()=>!garage?.drivers().hires.some(h=>h.route.stock) && !company?.book.freight,
+        spend:price=>!!homes?.spend(price),
+        resume:()=>{if(menuOpen)setPause(false);}, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
+      depot = dep;
+      (window as unknown as { depot: DepotUi }).depot = dep;
       homes = new HomesUi({
+        propertyTeam:()=>company?.book.team??0,
+        depot: { draw: (h, panel) => dep.draw(h, panel), tag: () => dep.tag() },
         game,
         track: (h) => story?.followTenants(h),
         toast,
@@ -559,7 +709,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
         quiet: () => !!secret,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
+        blocked: offersBlocked,
         garage: () => !!garage?.here(),
         party: { can: (h) => !secret && p.can(h), label: (h) => p.label(h), tag: () => p.tag(), offer: (h) => p.offer(h) },
         kicker: (what) => story?.kicker(what),
@@ -585,7 +735,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
+        blocked: offersBlocked,
         budget: () => homes?.budget() ?? game!.cash,
         spend: (amount) => {
           if (homes) return homes.spend(amount);
@@ -601,8 +751,39 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         home: () => homes?.homeBeside() ?? null,
         // and that job can be begun at a garage too
         job: { open: () => !!story?.findOpen(), start: (at) => !!story?.findFrom(at) },
+        // staff (`staff.ts`): drivers from the homes in the home town, on routes driven there
+        homeTown: () => homes?.homeTownAt() ?? null,
+        people: () => homes?.staffPeople() ?? [],
+        // an order from the depot's board, driven: a line for a van (`depot.ts`)
+        lineOf: (id) => dep.lineOf(id),
+        chapterReady:()=>companyDemo || !!story?.reached(11),
+        depotId:()=>dep.depot().depot?.home,
+        depotLevel:()=>dep.depot().depot?.level??1,
+        canShip:(r,amount,units)=>dep.crewShip(r,amount,units),
+        report: (event, hire, amount, units) => {
+          company?.report(event, hire, amount, units);
+          if (event === 'hire' && garage && !storyQuiet()) story?.record(T.shiftLog(hire.name, garage.routeName(hire.route)));
+        },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
+      {
+        const g = garage;
+        const crew = new CrewUi({ game, toast, welcomeCab: teamTrial(), quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        (window as unknown as { crew: CrewUi }).crew = crew;
+        company=new CompanyUi({game,garage:g,crew,depot:dep,homes,city:()=>placeName,changed,
+          pickMap: chosen => {
+            pickingLift = chosen;
+            showMap(true);
+            $('bigmap-note').textContent = T.teamMapTip;
+          },
+          record: text => story?.record(text),
+          travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
+          ready:()=>companyDemo || !!story?.reached(11),
+          available:()=>!storyQuiet() && step<0 && !!homes?.atHomeTown() && (companyDemo || !!story?.reached(11)),
+          leave:()=>{setPause(false);openJobs(false);},toast});
+        if(import.meta.env.VITE_PREVIEW) Object.assign(window,{company});
+      }
       story = new StoryUi({
         game,
         homes: () => homes,
@@ -610,7 +791,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden || step >= 0,
+        blocked: () => offersBlocked() || step >= 0,
+        introducing: () => teamTrial() || !$('street-call').hidden ||
+          (!!company && !company.book.milestones.taxiShift && !!garage?.drivers().hires.some(h => h.route.fare)),
         quiet: storyQuiet,
         goHome,
         closeMenu: () => setPause(false),
@@ -632,7 +815,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         toast,
         show: (el, ms) => showEl(el, ms, undefined, false),
         cover,
-        blocked: () => !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden,
+        blocked: offersBlocked,
         // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
         quiet: () => storyQuiet() || step >= 0,
         runOver,
@@ -662,7 +845,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         let every = 0;
         g.ticks.push((dt) => {
           every -= dt;
-          if (every > 0 || !homes) return;
+          // Sample homes and progress must never earn or announce trophies on arrival.
+          if (every > 0 || !homes || companyDemo) return;
           every = 1;
           const mine = homes.mine();
           const towns = homeTowns(mine.homes, mine.reno);
@@ -675,7 +859,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             painted: mine.homes.some((h) => !!h.colour),
             towns: towns.length,
             rentPerDay: towns.reduce((n, t) => n + t.rent, 0),
-            story: !!story?.done(10),
+            story: !!story?.done(11),
             partied: !!party?.thrown(),
             renovated: homes.renovatedOnce(),
             // from the home town: the first home's place
@@ -733,7 +917,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     }
     guidance.reset();
     recovering = false;
-    await game.start(at);
+    await game.start(at, afterRun ? 'van' : 'sedan');
     chase.reset();
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -746,7 +930,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -770,6 +954,13 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
+    if (teamTrial() && companyDemo && garage && !garage.drivers().hired) {
+      const world = game.world;
+      const ride = fareAt(world,game.pos(),game.delivered,
+        (_,to) => !!world.needsRecentre(...world.proj.toLocal(to.lon,to.lat)), 'lift') ??
+        fareAt(world,game.pos(),game.delivered);
+      if (ride) garage.sampleShift(ride);
+    }
     const known = name ?? nearCity(at);
     placeName = known ?? `${at.lat.toFixed(2)}, ${at.lon.toFixed(2)}`;
     placeKnown = !!known;
@@ -835,7 +1026,8 @@ function arrive(): void {
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
     : game?.run.over
-      ? T.openJobsArrive
+      ? teamTrial() && companyDemo && garage?.drivers().hires[0] ? T.teamHello(garage.drivers().hires[0].name)
+      : companyDemo ? crewTrial() && garage?.routes().some(r => r.fare) ? T.crewReturn : T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
       : game?.xmas?.where
         ? T.xmasArrive(game.xmas.where, !!game.xmas.onCar)
         : T.runArrive(RUN_JOBS);
@@ -895,7 +1087,12 @@ function begin(): void {
   }
   // open jobs from the start: say where they are, once the place's name has been read
   if (game?.run.over && coached()) {
-    setTimeout(() => playing && game?.run.over && openJobs(true), 3600);
+    if (companyDemo || vanDemo) return;
+    const here = game.world;
+    setTimeout(() => {
+      if (playing && game?.world === here && game.run.over && !game.order && !game.job && !game.heat &&
+          !game.held && !mapOpen && !menuOpen && !game.party && !game.find) openJobs(true);
+    }, 3600);
     return;
   }
   // at Christmas the car beside them has the tree on its roof: that one
@@ -915,6 +1112,14 @@ function begin(): void {
 let secret: Round | null = null;
 /** a city to guess is being loaded */
 let dropping = false;
+/** All unsolicited offers defer to the same active task or recovery decision. */
+function screenBusy(): boolean {
+  return !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden;
+}
+function offersBlocked(): boolean {
+  return !!game?.offersPaused || screenBusy() || !!$('team-hud').querySelector('.team-sheet');
+}
+
 /** the card with the four names is up and the game waits behind it */
 let guessing = false;
 
@@ -927,6 +1132,7 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
   welcoming = true;
   controls.enabled = false;
   if (game) game.held = true;
+  $('firsthome-next').hidden = !worn;
   $('firsthome-what').textContent = worn
     ? T.firstHomeWorn(what, rent)
     : T.firstHomeRent(what, rent);
@@ -935,7 +1141,7 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
     ? T.firstHomeSaved(savedName() ?? '')
     : T.firstHomeCanSave;
   $('btn-firsthome-save').hidden = saving || !savingOpen;
-  $('btn-firsthome-go').textContent = saving ? T.goOn : T.later;
+  $('firsthome-save').hidden = !savingOpen;
   $('firsthome').hidden = false;
 }
 /** A card over the game that waits for a yes or a no (the homes' mission). */
@@ -952,6 +1158,8 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   note.hidden = !offer && title !== T.repairMission;
   if (!note.hidden) note.replaceChildren(message('agent', story!.contacts.agent, offer ? T.arrival.offer : T.goal3Repair));
   $('mission-title').textContent = title;
+  $('work-terms').hidden = true;
+  $('mission').removeAttribute('data-contact');
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
   $('btn-mission-no').textContent = no;
@@ -1023,6 +1231,8 @@ function partyClosed(): void {
 }
 function closeWelcome(): void {
   $('firsthome').hidden = true;
+  if ($('firsthome-online').contains($('account'))) $('account-slot').append($('account'));
+  $('firsthome-info').hidden = false;
   welcoming = false;
   if (game) game.held = false;
   controls.enabled = playing && !paused;
@@ -1030,12 +1240,13 @@ function closeWelcome(): void {
 }
 $('btn-firsthome-go').addEventListener('click', closeWelcome);
 $('btn-firsthome-save').addEventListener('click', () => {
-  closeWelcome();
+  // Keep the welcome pause and the current city. Reuse the same form and pending request as the menu.
   save();
-  setScreen('start');
-  const box = $('account');
-  box.scrollIntoView({ block: 'center' });
-  box.querySelector('input')?.focus();
+  $('firsthome-info').hidden = true;
+  $('btn-firsthome-save').hidden = true;
+  $('firsthome-online').append($('account'));
+  $('firsthome-body').scrollTop = 0;
+  if (!document.body.classList.contains('touch')) $('account').querySelector<HTMLInputElement>('#cloud-form input:enabled')?.focus();
 });
 /** how long the player has looked around (s), and the wrong names picked */
 let lookedS = 0;
@@ -1403,7 +1614,7 @@ function tour(h: Hud, dt: number): void {
     return endTour();
   }
   if (last) {
-    if (!h.heat) lastFor += dt;
+    lastFor = deliveryCardTime(before, lastFor, h.heat, dt);
     if (lastFor > LAST_AFTER + LAST_FOR || (local && game && game.delivered >= 2)) return endTour();
   }
   if (last && lastFor < LAST_AFTER && !(local && game?.delivered === 1 && !game.run.over)) {
@@ -1611,6 +1822,8 @@ function showBoard(run: Score | null): void {
   const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= BUILT;
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
+  $('next-fare').hidden=!run || !!rival || !company || !!secret || !!BAKED;
+  $('next-fare').textContent=T.nextRide;
   drawBoard();
   $('result').hidden = false;
   playing = false;
@@ -1619,16 +1832,33 @@ function showBoard(run: Score | null): void {
   if (run && !BAKED) countPlay('result', 'shown');
 }
 
-/** How to find the open jobs: shown as a run's result is left behind, until it is tapped away or a while has passed. */
-let openJobsT = 0;
-function openJobs(show: boolean): void {
-  clearTimeout(openJobsT);
-  // while a car is looked for there are no jobs to point at
-  if (show && game?.find) return;
-  $('openjobs').hidden = !show;
-  if (show) openJobsT = window.setTimeout(() => openJobs(false), 16000);
+function readWork(offer: WorkOffer) {
+  missionCard(offer.title, offer.body, offer.yes, T.later, yes => {
+    if (!yes) return offer.later?.();
+    if (!offer.valid()) return;
+    offer.accept();
+  }, offer.from);
+  $('mission').dataset.contact = offer.kind;
+  if (game && offer.kind !== 'partner') {
+    const {lat,lon} = game.world.centre;
+    $('mission-kicker').prepend(crewFace(offer.sender,lat,lon));
+  }
+  const terms = $('work-terms');
+  if (offer.terms) {
+    const values = offer.terms;
+    terms.replaceChildren(...[T.revenue, T.wages, T.profit].map((label, i) => {
+      const column = document.createElement('span');
+      const amount = document.createElement('strong');
+      amount.textContent = money(values[i]);
+      column.append(label, amount);
+      return column;
+    }));
+    terms.hidden = false;
+  }
 }
-$('btn-openjobs').addEventListener('click', () => openJobs(false));
+const street = streetUi($, () => homes?.readInvite(), ride => company?.drive(ride), () => story!.contacts.agent,
+  () => company?.contacts.next(), readWork);
+const openJobs = street.suggestJobs;
 
 function closeBoard(): void {
   game?.comeDown();
@@ -1741,6 +1971,7 @@ $('btn-close').addEventListener('click', () => {
   }
   closeBoard();
 });
+$('next-fare').addEventListener('click',()=>{closeBoard();company?.drive();});
 $('btn-scores').addEventListener('click', () => showBoard(null));
 
 // ------------------------------------------------------------------ screen
@@ -1761,12 +1992,12 @@ function put(id: string, html: string): void {
 
 const chase = pursuitUi($('heat'));
 const query = new URLSearchParams(location.search);
-const testChase = import.meta.env.VITE_PREVIEW === 'pr-118' && query.has('first5') && query.get('try')?.split(',').includes('chase')
+const testChase = !!import.meta.env.VITE_PREVIEW && query.has('first5') && query.get('try')?.split(',').includes('chase')
   ? pursuitTrial(document.querySelector<HTMLElement>('#hud .stats')!, () => game) : null;
 
 function paint(h: Hud): void {
   const prompt = $('recovery');
-  if (!prompt.hidden && (!game?.atRecovery || game.car)) prompt.hidden = true;
+  if (!prompt.hidden && (!game?.atRecovery || game.car || game.retryFare)) prompt.hidden = true;
   put('cash', fmtMoney(h.cash));
   chase.paint(h.pursuit);
   testChase?.($('heat').hidden && playing && !secret && !rival && !menuOpen && !mapOpen && !welcoming && !guessing);
@@ -1779,7 +2010,7 @@ function paint(h: Hud): void {
     $('carhp').classList.toggle('low', h.carHp < 35);
   }
   $('speed').hidden = h.carHp === null;
-  if (h.carHp !== null) put('speed', `${Math.round(h.kmh)}<small>km/h</small>`);
+  if (h.carHp !== null) put('speed', `${game?.car && game.car.forward < -0.5 ? 'R ' : ''}${Math.round(h.kmh)}<small>km/h</small>`);
   $('run').hidden = !h.run;
   if (h.run) put('run', `${T.hudRun(Math.min(h.run.n, h.run.of), h.run.of, fmtMoney(h.run.score))}${rival ? ` <small>${T.hudToBeat(fmtMoney(rival.score))}</small>` : ''}`);
   // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
@@ -1789,16 +2020,35 @@ function paint(h: Hud): void {
   // Until 13 December 2026 always a straight line, which across a river or a railway read far too short
   const toGoal = h.target ? h.target.road ?? h.target.metres : 0;
   const toDoor = h.job ? fmtM(h.job.road ?? h.job.metres) : '';
-  const storyTask = !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
+  const storyTask = !game?.teamTarget && !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
-  const hideJob = !h.job && !h.find && !storyTask && !bellTask;
+  const fare=game?.order?.fare;
+  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !game?.order;
   if ($('job').hidden !== hideJob) {
     $('job').hidden = hideJob;
     invalidateBoxes();
   }
-  if (bellTask) {
+  if (game?.order) {
+    $('job').classList.toggle('late',!!h.job && h.job.left<10);
+    $('job').dataset.kind= fare?'taxi':'supply';
+    const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
+      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
+    const title = fare && h.target && h.target.metres < 12 && passengerCar(game.car) ? T.rideStop : label;
+    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job ? fmtTime(h.job.left) : '',
+      game.order.pay ? fmtMoney(game.order.pay) : ''].filter(Boolean).join(' · ');
+    const job = $('job');
+    if (job.textContent !== title + metrics) {
+      const task = document.createElement('span');
+      task.textContent = title;
+      const info = document.createElement('small');
+      info.textContent = metrics;
+      job.replaceChildren(task, info);
+      delete last.job;
+      invalidateBoxes();
+    }
+  } else if (bellTask) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'bell';
     put('job', bellTask);
@@ -1835,7 +2085,8 @@ function paint(h: Hud): void {
   let pointer: Box | undefined;
   const arrow = $('arrow');
   // The yellow ring is the first target. Show the route as soon as the player is in the car.
-  arrow.hidden = !h.target || (h.carHp === null && (step === 0 || !!game?.atArrival));
+  arrow.hidden = !h.target || (!!game?.teamTarget && h.target.metres < 8) ||
+    (!game?.teamTarget && h.carHp === null && (step === 0 || !!game?.atArrival));
   if (h.target && !arrow.hidden) {
     const w = innerWidth;
     const hh = innerHeight;
@@ -1873,6 +2124,7 @@ function paint(h: Hud): void {
     }
   }
 
+  teamPointer = pointer;
   // names over the well-known sights in the picture, clear of the game's boxes and of the lines at the top
   // (`arrowClear.ts`): on a phone a name lay across the line of the job, and one near the side ran off the screen
   const box = $('sights');
@@ -1923,6 +2175,7 @@ function paint(h: Hud): void {
 
 /** Which side of its ring the arrow was on the frame before (`overRing`): it stays there while that is clear. */
 let arrowSide = 0;
+let teamPointer: Box | undefined;
 /** The names over the sights: what each says, its size on the screen, and the side it was on the frame before (`nameOver`). */
 const names = new WeakMap<Element, { text: string; far: boolean; w: number; h: number; side: number }>();
 
@@ -2153,7 +2406,7 @@ function frame(now: number): void {
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
   radio.update(secret ? null : game?.world?.centre ?? null,
-    playing && !!game?.car && !game.held && !mapOpen && !paused && !guessing && !welcoming && !party?.songOn());
+    playing && !!(game?.car || game?.passengerIn) && !game.held && !mapOpen && !paused && !guessing && !welcoming && !party?.songOn());
   if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
     sound.hear(null);
     sound.song(false);
@@ -2203,9 +2456,20 @@ function frame(now: number): void {
   const h = game.hud();
   paint(h);
   tour(h, dt);
+  const localJobs = !BAKED && !!company && !storyQuiet();
+  company?.team?.paint(!localJobs || screenBusy() || step >= 0,teamPointer);
+  document.body.classList.toggle('team-lift', company?.team?.drive.active?.trip.task === 'lift');
+  street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
+    localJobs && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
-    results.pending || !$('result').hidden || (game.atRecovery && !game.car) || !$('heat').hidden);
+    game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);
+  naviTick();
+  markT -= dt;
+  if (markT <= 0) {
+    markT = 1;
+    markTargets();
+  }
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
@@ -2316,8 +2580,10 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (tab === 'story') story?.draw($('pane-story'), playing);
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
+  $('business').hidden=!!secret || !!rival || !company || step>=0 || !!BAKED;
+  if (!$('business').hidden) company?.menu($('business'), companyDemo || vanDemo);
   const jobs = !!game?.run.over;
-  $('btn-switch').hidden = !!secret;
+  $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare;
   if (secret) {
     $('pause-line').textContent = T.pauseGuess;
     return;
@@ -2379,6 +2645,7 @@ $('btn-city').addEventListener('click', () => {
   setPause(false);
   save();
   setScreen('start');
+  $('start').scrollTop = 0;
 });
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'KeyP' && e.code !== 'Escape') || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
@@ -2416,8 +2683,6 @@ function homesButtons(): void {
   const n = owned().homes.length;
   $('btn-homes').hidden = (!n && !trophies.count()) || !!secret;
   $('btn-homes').textContent = n ? T.estateBtn(n) : T.trophiesBtn;
-  // with a home here there is nothing to bring over any more
-  drawBring();
 }
 
 /** The ring of home points: on the house button, and bigger at the top of the side menu. */
@@ -2707,15 +2972,42 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
     },
     { passive: false },
   );
-  canvas.addEventListener('click', () => {
+  canvas.addEventListener('click', (e) => {
     // the press that moved or zoomed the map is not a tap
     if (moved) {
       moved = false;
       return;
     }
+    // a home, the depot or a garage tapped: the arrow shows the way there once the map is closed
+    const p = local(e);
+    if (pickingLift) {
+      const chosen=pickingLift;
+      const at=bigmap.pointAt(p.x,p.y);
+      showMap(false);
+      chosen(at);
+      return;
+    }
+    const hit = targets
+      .map((t) => ({ t, d: Math.hypot(bigmap.screenOf(t.x, t.y).x - p.x, bigmap.screenOf(t.x, t.y).y - p.y) }))
+      .filter((h) => h.d < 24)
+      .sort((a, b) => a.d - b.d)[0];
+    if (hit && game && (game.retryFare || game.order || game.job || game.find || game.party || game.bell || !game.run.over)) {
+      showMap(false);
+      toast(game.run.over ? T.rideBusy : T.finishRoute,'info');
+      return;
+    }
+    if (hit && hit.t.go()) {
+      showMap(false);
+      toast(hit.t.said, 'info', 4000);
+      return;
+    }
     showMap(false);
   });
 }
+$('btn-company-map').addEventListener('click',()=>{
+  showCompanyStops=!showCompanyStops;
+  markTargets();
+});
 $('btn-map-close').addEventListener('click', () => showMap(false));
 $('btn-line').addEventListener('click', toggleRoute);
 // a tap beside the card closes it too
@@ -2804,7 +3096,7 @@ else if (linked) {
 }
 
 // The live build drops the stream tuner entirely, including the directory endpoints.
-const gameTuner = import.meta.env.VITE_PREVIEW === 'pr-118' && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')
+const gameTuner = !!import.meta.env.VITE_PREVIEW && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')
   ? wireStationTrial : wireRadio;
 const radio = gameTuner({
   power: $<HTMLButtonElement>('btn-radio'),
@@ -2819,5 +3111,5 @@ const radio = gameTuner({
     return { snow: snowing(game.world.centre.lat), traffic: nearby.length };
   },
 });
-// its bar and a building's panel kept clear of the little map and of each other (the panel for everyone)
-keepClear([$('radio-bar'), $('song-bar')], $('forsale'), $('minimap'));
+// The radio bars share the right edge with the little map.
+keepClear([$('radio-bar'), $('song-bar')], $('minimap'));

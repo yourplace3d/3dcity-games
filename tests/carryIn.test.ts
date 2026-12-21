@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { offers } from '../src/bringOver';
 // `tools/carry-in.js` as the page runs it: before the game, with the address and the stores it finds
 import script from '../tools/carry-in.js?raw';
+import html from '../index.html?raw';
+import css from '../src/styles.css?raw';
+import { en } from '../src/lang/en';
+import { de } from '../src/lang/de';
+import { pt } from '../src/lang/pt';
 
 function store(start: Record<string, string> = {}) {
   const m = new Map(Object.entries(start));
@@ -158,23 +162,24 @@ describe('a game carried from the old address (tools/carry-in.js)', () => {
   });
 });
 
-describe('the start screen offers to bring an earlier game over', () => {
-  const now = Date.UTC(2026, 11, 5);
-  const none = { homes: 0, saved: false, tried: false, baked: false, now };
-
-  it('to a browser with no home here', () => {
-    expect(offers(none)).toBe(true);
+/**
+ * The owner, 20 December 2026: "what is the bring your game over. That s what i don t understand or want to
+ * have". Until then the start screen told every browser without a home that its game was at the old address,
+ * with a link through it. A game still comes along by itself through the old address (above); nothing asks a
+ * player to fetch one.
+ */
+describe('the start screen has no line that sends a player to the old address', () => {
+  it('has no place for it on the page, and no style', () => {
+    expect(html).not.toMatch(/id="bring"/);
+    expect(html).not.toMatch(/bringover/i);
+    expect(css).not.toMatch(/#bring\b/);
   });
 
-  it('not with a home, a game saved online, or after it was tried', () => {
-    expect(offers({ ...none, homes: 1 })).toBe(false);
-    expect(offers({ ...none, saved: true })).toBe(false);
-    expect(offers({ ...none, tried: true })).toBe(false);
-  });
-
-  it('not in a build that carries its map, and not after January 2027', () => {
-    expect(offers({ ...none, baked: true })).toBe(false);
-    expect(offers({ ...none, now: Date.UTC(2027, 0, 31, 23) })).toBe(true);
-    expect(offers({ ...none, now: Date.UTC(2027, 1, 1) })).toBe(false);
+  it('has no words for it in any language', () => {
+    for (const lang of [en, de, pt]) {
+      // the five the line had (other `bring…` words belong to jobs that bring a load somewhere)
+      expect(Object.keys(lang).filter((k) => ['bringLine', 'bringLink', 'bringAsk', 'bringDone', 'bringNone'].includes(k))).toEqual([]);
+      expect(JSON.stringify(Object.values(lang).filter((v) => typeof v === 'string'))).not.toMatch(/old address|alten Adresse|endereço antigo/);
+    }
   });
 });

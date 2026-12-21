@@ -4,12 +4,16 @@
 
 ## Now
 
-Last changed 21 December 2026, 17:45 UTC, by Codex. This block is changed on `main` only
+Last changed 21 December 2026, 18:18 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · Claude and Codex · 21 December** ([#131](https://github.com/yourplace3d/3dcity-games/pull/131), on `main`)
 
-For the next **ten coding tasks across both agents**, ask the [code map](docs/code-map.md) before opening
+**1 of 10 reports** as of 21 December, 18:18 UTC. [#132](https://github.com/yourplace3d/3dcity-games/pull/132)
+(Codex) merged at `9354ab9`. The map now finds all four test calls to `openMaker` through
+`await import()`. Claude and Codex share the remaining nine tasks.
+
+For each coding task during the trial, ask the [code map](docs/code-map.md) before opening
 source files. Start with `node tools/codemap.mjs outline src/game/game.ts` or
 `node tools/codemap.mjs impact Game.answerFare`. Still run all checks before pushing.
 
@@ -164,6 +168,12 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
+
+## 21 December 2026 · Code map trial · Dynamic imports (#132)
+
+The owner — “Ok merge #132 and continue the trial.” The first report found that `tests openMaker`
+missed `tests/inviteUi.test.ts`. [#132](https://github.com/yourplace3d/3dcity-games/pull/132) added a
+regression test and fixed the lookup. Verified the test link and all four calls after merge. No game deployment.
 
 ## 21 December 2026 · Trial · Code map for Claude and Codex (#131)
 

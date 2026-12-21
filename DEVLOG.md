@@ -169,6 +169,12 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 21 December 2026 · Fix · Radio startup with an online save
+
+While a returning player's save loaded, each animation frame tried to update the radio before it existed.
+Start the frame loop after the tuner is ready. The [browser regression check](tools/radio-startup-test.mjs)
+holds the save request locally across five frames and checks for errors through startup.
+
 ## 21 December 2026 · Code map trial · Dynamic imports (#132)
 
 The owner — “Ok merge #132 and continue the trial.” The first report found that `tests openMaker`

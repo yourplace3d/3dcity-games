@@ -92,10 +92,19 @@ it('prints a repeated caller once, marked, and follows imports to a file', () =>
   expect(lines('tests', 'src/trip.ts')).toEqual(['tests/trip.test.ts → src/trip.ts', run, 'not seen: ' + blind]);
 });
 
+it('links a renamed export destructured from an awaited dynamic import', () => {
+  expect(lines('tests', 'right.ts:same')).toEqual([
+    'tests/trip.test.ts → src/right.ts:same', run, 'not seen: ' + blind]);
+  expect(lines('refs', 'right.ts:same')).toEqual([
+    'tests/trip.test.ts:6  call  tests/trip.test.ts', 'not seen: ' + blind]);
+  expect(lines('refs', 'src/right.ts')).toEqual([
+    'tests/trip.test.ts:5  import  tests/trip.test.ts  same as second', 'not seen: ' + blind]);
+});
+
 it('counts files, declarations and edges', () => {
   expect(lines('stats')).toEqual(['files 9',
     'nodes 26  file 9, interface 2, method 4, class 2, field 1, function 3, const 3, text 1, type 1',
-    'edges 24  extends 2, import 6, implements 1, write 4, read 4, type 3, call 4',
+    'edges 26  extends 2, import 7, implements 1, write 4, read 4, type 3, call 5',
     'build ' + graph.buildMs + ' ms  cache miss']);
 });
 

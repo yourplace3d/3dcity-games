@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSy
 import { join, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 
-const version = 3;
+const version = 5;
 const require = createRequire(import.meta.url);
 const local = (root, path) => relative(root, path).split(sep).join('/');
 
@@ -95,6 +95,7 @@ function usage(ts, name) {
 
 function index(ts, checker, root, files) {
   const nodes = [], pending = [], unseen = [];
+  const importedBindings = new Map();
   const byDeclaration = new Map(), groups = new Map();
   const unalias = s => s && s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s;
   for (const source of files) {
@@ -133,6 +134,26 @@ function index(ts, checker, root, files) {
         }
         return;
       }
+      if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword &&
+          n.arguments.length && ts.isStringLiteralLike(n.arguments[0])) {
+        const target = checker.getSymbolAtLocation(n.arguments[0])?.declarations?.[0];
+        const names = [];
+        const awaited = n.parent;
+        if (ts.isAwaitExpression(awaited) && ts.isVariableDeclaration(awaited.parent) &&
+            ts.isObjectBindingPattern(awaited.parent.name)) {
+          // Unlike static import aliases, these locals resolve to BindingElements.
+          const namespace = checker.getTypeAtLocation(awaited);
+          for (const binding of awaited.parent.name.elements) {
+            if (binding.dotDotDotToken || !ts.isIdentifier(binding.name)) continue;
+            const key = (binding.propertyName ?? binding.name).text;
+            if (!key) continue;
+            names.push(key === binding.name.text ? key : key + ' as ' + binding.name.text);
+            const symbol = namespace.getProperty(key);
+            if (symbol) importedBindings.set(binding, unalias(symbol));
+          }
+        }
+        pending.push({ owner: module, target, kind: 'import', names, line: line(n.getStart()) });
+      }
       if (ts.isElementAccessExpression(n)) {
         unseen.push({ file, line: line(n.getStart()), expression: n.getText().replace(/\s+/g, ' '),
           key: ts.isStringLiteralLike(n.argumentExpression) ? n.argumentExpression.text : null,
@@ -144,7 +165,8 @@ function index(ts, checker, root, files) {
         const shorthand = ts.isShorthandPropertyAssignment(p) && p.name === n;
         if (shorthand || (p.name !== n || ts.isPropertyAccessExpression(p))) {
           const s = unalias(shorthand ? checker.getShorthandAssignmentValueSymbol(p) : symbol);
-          if (s) pending.push({ owner, symbol: s, kind: usage(ts, n), line: line(n.getStart()) });
+          if (s) pending.push({ owner, symbol: s, kind: usage(ts, n), line: line(n.getStart()),
+            bindingKey: ts.isBindingElement(p) && p.propertyName === n ? p : undefined });
         }
       }
       ts.forEachChild(n, child => visit(child, owner));
@@ -162,8 +184,10 @@ function index(ts, checker, root, files) {
     }
   }
   const edges = [];
-  for (const { owner, target, symbol, ...edge } of pending) {
-    const declarations = symbol?.declarations ?? [target];
+  for (const { owner, target, symbol, bindingKey, ...edge } of pending) {
+    const imported = importedBindings.get(symbol?.valueDeclaration);
+    if (bindingKey && importedBindings.has(bindingKey)) continue;
+    const declarations = (imported ?? symbol)?.declarations ?? [target];
     const declaration = declarations.find(d => d &&
       (edge.kind === 'write' ? ts.isSetAccessorDeclaration(d) : ts.isGetAccessorDeclaration(d)))
       ?? declarations.find(d => d?.body && byDeclaration.has(d)) ?? declarations[0];

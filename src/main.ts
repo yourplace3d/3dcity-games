@@ -2473,7 +2473,6 @@ function frame(now: number): void {
   minimap.draw(game);
 }
 $('fps').hidden = !showFps;
-requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => (before = 0));
 
 // ------------------------------------------------------------------ start screen
@@ -3113,3 +3112,6 @@ const radio = gameTuner({
 });
 // The radio bars share the right edge with the little map.
 keepClear([$('radio-bar'), $('song-bar')], $('minimap'));
+
+// Startup can yield while fetching an online save. The first frame needs the tuner above.
+requestAnimationFrame(frame);

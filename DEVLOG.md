@@ -256,6 +256,13 @@ checked that preview switches did not grant cash or enable external radio. Berli
 took the game driver 22 s in English portrait, 24 s in German landscape and 21 s with the Christmas
 tree. Street and team tests passed on the stand-in map. Check the timing on a physical iPad.
 
+## 19 December 2026 · Test fix · Invitation form focus
+
+The [invite tests](tests/inviteUi.test.ts) could pass and then throw four errors while the worker was
+still running. Keeping it alive for 100 ms reproduced the delayed focus after the mock document was gone.
+The tests now run that timer before teardown. With the same delay all four passed cleanly. The game's
+50 ms focus delay stays unchanged. This isolates the test fix from #122.
+
 ## 19 December 2026 · Released · The first five minutes (#118), a gentler first star, the arrow out of covered lanes
 
 Live at 15:37 UTC (deploy run 145, `main` at `18e88f4`), on the owner's "Yes you can do that now together with

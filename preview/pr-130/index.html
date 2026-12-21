@@ -127,18 +127,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <script type="module" crossorigin src="./assets/index-B5HUU6iE.js"></script>
+    <script type="module" crossorigin src="./assets/index-kIZLQic6.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/i18n-KfzjTLMh.js">
-    <link rel="modulepreload" crossorigin href="./assets/events-C_dNoBC6.js">
-    <link rel="modulepreload" crossorigin href="./assets/world-CRyF6_LQ.js">
+    <link rel="modulepreload" crossorigin href="./assets/i18n-C40azqm7.js">
+    <link rel="modulepreload" crossorigin href="./assets/events-PsVQdZpC.js">
+    <link rel="modulepreload" crossorigin href="./assets/world-tpOCZxmf.js">
     <link rel="modulepreload" crossorigin href="./assets/names-BtOIIAtg.js">
-    <link rel="modulepreload" crossorigin href="./assets/game-DonbqI3K.js">
+    <link rel="modulepreload" crossorigin href="./assets/game-DERwKMEI.js">
     <link rel="modulepreload" crossorigin href="./assets/places-CVSLdfdX.js">
-    <link rel="modulepreload" crossorigin href="./assets/radio-DE1dy6kb.js">
+    <link rel="modulepreload" crossorigin href="./assets/radio-DUsxEFlF.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-CRzLMJPS.js">
     <link rel="stylesheet" crossorigin href="./assets/radio-C0iyGvfu.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-DMHoD-2q.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-Bov9cTaq.css">
   </head>
   <body data-screen="start">
     <div id="stage"><canvas id="scene"></canvas></div>
@@ -352,6 +352,11 @@
           </div>
           <div id="business"></div>
           <button id="btn-camera" class="camera" title="C switches it while you drive. On a touch screen, with the view turning, hold the stick to one side to steer that way." data-ta="title:cameraTitle" data-t="cameraNorth">Camera: north up</button>
+          <div id="drive-zoom" role="group" aria-labelledby="zoom-label" hidden>
+            <span id="zoom-label" data-t="driveZoom">Driving zoom</span>
+            <button value="auto" data-t="zoomAuto">Auto</button>
+            <button value="1">1×</button><button value="1.5">1.5×</button><button value="2">2×</button>
+          </div>
           <p class="small" data-t="pauseHow">☰, P or Esc opens this; P, Esc or ✕ closes it. The game waits while it is open.</p>
           <p class="small" id="discord-menu" hidden></p>
         </div>

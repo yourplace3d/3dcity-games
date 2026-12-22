@@ -52,8 +52,19 @@ function* paragraphs(repo, branch) {
   }
 }
 
+function branchRows(rows, branch) {
+  const head = rows.find(r => r.kind === 'branch' && r.branch === branch);
+  if (!head) return;
+  const commits = new Map(rows.filter(r => r.kind === 'commit').map(r => [r.sha, r]));
+  const reachable = new Set([head.sha]);
+  for (const sha of reachable) for (const parent of commits.get(sha)?.parents ?? []) reachable.add(parent);
+  return rows.filter(r => r.kind === 'commit' ? reachable.has(r.sha) : r.branch === branch);
+}
+
+const inventory = new Set(['repos', 'stats', 'refresh']);
+
 function* records(repo, command, branch) {
-  if (command === 'repos' || command === 'stats' || command === 'refresh') {
+  if (inventory.has(command)) {
     const count = kind => repo.rows?.filter(r => r.kind === kind).length;
     const state = !repo.indexed ? 'inventory only' : !repo.rows ? 'unavailable' : 'indexed';
     yield { kind: 'repo', state, title: repo.name, branch: repo.branch,
@@ -63,17 +74,8 @@ function* records(repo, command, branch) {
     return;
   }
   if (!repo.rows) return;
-  const reachable = new Set();
   const prs = new Map(repo.rows.filter(r => r.kind === 'pr').map(r => [r.sha, r]));
-  if (branch) {
-    const head = repo.rows.find(r => r.kind === 'branch' && r.branch === branch);
-    if (!head) return;
-    const commits = new Map(repo.rows.filter(r => r.kind === 'commit').map(r => [r.sha, r]));
-    reachable.add(head.sha);
-    for (const sha of reachable) for (const parent of commits.get(sha)?.parents ?? []) reachable.add(parent);
-  }
   for (const row of repo.rows) {
-    if (branch && row.branch !== branch && !(row.kind === 'commit' && reachable.has(row.sha))) continue;
     if (command === 'branches' && row.kind !== 'branch') continue;
     if (command === 'prs' && row.kind !== 'pr') continue;
     if (command === 'live') continue;
@@ -134,8 +136,10 @@ function result(repo, row, terms) {
 export function search(data, command, query = '', { scope, branch, limit = 15 } = {}) {
   const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
   const matches = [];
-  for (const repo of data.projects) {
-    if (scope && repo.name !== scope) continue;
+  // The initial search and related links must use exactly the same set of commits.
+  const projects = data.projects.filter(repo => !scope || repo.name === scope).map(repo =>
+    branch && repo.rows && !inventory.has(command) ? { ...repo, rows: branchRows(repo.rows, branch) } : repo);
+  for (const repo of projects) {
     for (const row of records(repo, command, branch)) {
       if (command === 'history' && !['commit', 'pr', 'issue', 'comment', 'review'].includes(row.kind)) continue;
       const hit = result(repo, row, terms);
@@ -171,10 +175,10 @@ export function search(data, command, query = '', { scope, branch, limit = 15 } 
     // Follow exact repository-scoped PR and branch links from the strongest hits.
     const sources = matches.slice(0, 5);
     const seen = new Set(matches.map(r => r.url));
-    for (const repo of data.projects) {
+    for (const repo of projects) {
       const seeds = sources.filter(r => r.repo === repo.name);
       for (const r of repo.rows ?? []) {
-        if (seen.has(r.url) || (branch && r.branch !== branch)) continue;
+        if (seen.has(r.url)) continue;
         if (!seeds.some(s => (r.kind === 'commit' && s.mentions?.some(id => r.sha.startsWith(id))) ||
           (s.number && s.number === r.number) || (s.sha && r.sha === s.sha) ||
           (s.branch && s.branch !== repo.branch && s.branch === r.branch))) continue;

@@ -31,22 +31,28 @@ async function pages(path, filter) {
   return data.trim() ? data.trim().split('\n').map(line => JSON.parse(line)) : [];
 }
 
+// Only match companion IDs in the signed-in user's visible repositories.
+// Keep private names out of this public checkout and follow repository renames.
+const companions = [1501260798, 1460346711];
+
 export function selectRepos(visible, extras) {
   const result = new Map();
   for (const repo of visible) {
     const [org, name] = repo.name.split('/');
     const team = org.toLowerCase() === 'yourplace3d';
-    const project = team ? /^3d(a($|-)|city|[-]city$)/i.test(name)
-      : /^Adam2kg$/i.test(org) && /^3da-/i.test(name);
+    const project = companions.includes(repo.id) || (team ? /^3d(a($|-)|city|[-]city$)/i.test(name)
+      : /^Adam2kg$/i.test(org) && /^3da-/i.test(name));
     if (team || project || extras.includes(repo.name)) result.set(repo.name, { ...repo, indexed: project || extras.includes(repo.name) });
   }
   return [...result.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function discover(extras) {
-  const fields = '{name:.full_name,branch:.default_branch,private:.private,description:.description,archived:.archived}';
+  const fields = '{id,name:.full_name,branch:.default_branch,private:.private,description:.description,archived:.archived}';
   const visible = await pages('orgs/yourplace3d/repos', fields);
-  visible.push(...await pages('user/repos', 'select(.owner.login=="Adam2kg" and (.name|startswith("3da-"))) | ' + fields));
+  const filter = '(.owner.login=="Adam2kg" and (.name|startswith("3da-")))';
+  const companionsFilter = companions.map(id => '.id==' + id).join(' or ');
+  visible.push(...await pages('user/repos', 'select(' + filter + ' or ' + companionsFilter + ') | ' + fields));
   for (const name of extras) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(name) || name.split('/').some(s => /^\.+$/.test(s)))
       throw Error('Expected owner/repository');

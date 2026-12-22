@@ -22,7 +22,7 @@ node tools/project.mjs <command> [words] [--repo owner/name] [--branch name]
   stats       repository counts
   refresh     rebuild now, including comments
 
---all | --limit N    --json    --offline    --refresh
+--all | --limit N    --json    --offline [--account LOGIN]    --refresh
 Refresh on use after 15 min. See docs/project-index.md for coverage and privacy.`;
 
 function format(r) {
@@ -38,12 +38,11 @@ async function main() {
   const string = { type: 'string' };
   const { values: flags, positionals: [command, ...words] } = parseArgs({
     allowPositionals: true, options: { help: { ...boolean, short: 'h' }, json: boolean,
-      offline: boolean, refresh: boolean, all: boolean, limit: string, branch: string, repo: string },
+      offline: boolean, account: string, refresh: boolean, all: boolean, limit: string, branch: string, repo: string },
   });
   if (!command || flags.help) return console.log(help);
   if (!commands.split(' ').includes(command)) throw Error('Unknown command. Run with --help.');
   const refresh = flags.refresh || command === 'refresh';
-  if (refresh && flags.offline) throw Error('Cannot refresh offline');
   const limit = Number(flags.limit ?? (['repos', 'refresh', 'stats'].includes(command) ? 100 : 15));
   if (!Number.isSafeInteger(limit) || limit < 1) throw Error('Expected a positive --limit');
   const query = words.join(' ');
@@ -51,7 +50,7 @@ async function main() {
   const root = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), '3da-project');
   const extras = (process.env.PROJECT_REPOS ?? '').split(',').map(s => s.trim()).filter(Boolean);
   const scope = flags.repo;
-  const data = await snapshot({ root, refresh, extras, scope, offline: flags.offline,
+  const data = await snapshot({ root, refresh, extras, scope, offline: flags.offline, account: flags.account,
     progress: name => { if (!flags.json) console.error('Refreshing ' + name); } });
   if (scope && !data.projects.some(p => p.name === scope && p.indexed))
     throw Error('Repository outside this snapshot. Refresh online with --repo owner/name.');
@@ -59,9 +58,12 @@ async function main() {
     scope, branch: flags.branch, limit: flags.all ? Infinity : limit,
   });
   const asOf = new Date(data.time).toISOString();
-  if (flags.json) console.log(JSON.stringify({ asOf, offline: !!data.offline, errors: data.errors, total, results }));
+  const lastAttempt = new Date(data.lastAttempt).toISOString();
+  if (flags.json) console.log(JSON.stringify({ account: data.account, asOf, lastAttempt,
+    offline: !!data.offline, errors: data.errors, total, results }));
   else {
-    console.error((data.offline ? 'Offline snapshot ' : 'Snapshot ') + asOf);
+    console.error((data.offline ? 'Offline snapshot for ' : 'Snapshot for ') + data.account + ' as of ' + asOf);
+    if (data.errors.length) console.error('Refresh incomplete at ' + lastAttempt + '. Run with --refresh to retry.');
     for (const error of data.errors) console.error('Incomplete: ' + error);
     console.log(results.map(format).join('\n') || 'No matches in indexed sources.');
     if (total > results.length) console.log('… ' + (total - results.length) + ' more (--all)');

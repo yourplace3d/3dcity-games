@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
@@ -22,34 +22,55 @@ function read(path) {
   }
 }
 
-// The GitHub account is part of the cache key. No credentials in paths, URLs or snapshots.
-export async function snapshot({ root, extras = [], offline, refresh, scope, progress = () => {} },
+const indexFile = 'index-v1.gz';
+const validLogin = /^[\w-]+$/;
+
+function offlineAccount(root, login) {
+  if (login !== undefined && !validLogin.test(login)) throw Error('Invalid GitHub account');
+  const accounts = readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && validLogin.test(entry.name) && existsSync(join(root, entry.name, indexFile)))
+    .map(entry => entry.name);
+  if (login !== undefined) {
+    const found = accounts.find(name => name.toLowerCase() === login.toLowerCase());
+    if (!found) throw Error('No local snapshot for ' + login);
+    return found;
+  }
+  if (!accounts.length) throw Error('No local snapshot yet. Run project refresh online first.');
+  if (accounts.length > 1) throw Error('Multiple offline snapshots. Choose --account LOGIN.');
+  return accounts[0];
+}
+
+// The GitHub account is part of the cache key. Only offline reads can select it.
+export async function snapshot({ root, extras = [], offline, refresh, scope, account: login, progress = () => {} },
   provider = github, now = Date.now) {
   privateDir(root);
   let account;
   if (offline) {
-    account = read(join(root, 'last.gz'))?.account;
-    if (!account) throw Error('No local snapshot yet. Run project refresh online first.');
+    if (refresh) throw Error('Cannot refresh offline');
+    account = offlineAccount(root, login);
   } else {
+    if (login !== undefined) throw Error('--account requires --offline');
     try {
       account = await provider.identity();
     } catch {
-      throw Error('Cannot identify GitHub user. Check gh auth status or use --offline for the last local snapshot.');
+      throw Error('Cannot identify GitHub user. Check gh auth status or use --offline for a local snapshot.');
     }
   }
-  if (!/^[\w-]+$/.test(account)) throw Error('Invalid GitHub account');
+  if (!validLogin.test(account)) throw Error('Invalid GitHub account');
   const dir = join(root, account);
   privateDir(dir);
-  const path = join(dir, 'index-v1.gz');
+  const path = join(dir, indexFile);
+  const attemptPath = join(dir, 'attempt.gz');
   const previous = refresh ? null : read(path);
-  if (offline) {
-    if (!previous) throw Error('No local snapshot for ' + account);
-    return { ...previous, offline: true };
-  }
+  if (previous && previous.account !== account) throw Error('Snapshot account mismatch. Run project refresh.');
   const fresh = previous && !previous.errors.length && now() - previous.time < ttl;
   const requested = [...new Set([...extras, ...(scope ? [scope] : [])])];
-  if (fresh && requested.every(name => previous.projects.some(p => p.name === name && p.indexed)))
-    return previous;
+  if (offline || (fresh && requested.every(name => previous.projects.some(p => p.name === name && p.indexed)))) {
+    if (!previous) throw Error('No local snapshot for ' + account);
+    const attempt = read(attemptPath);
+    return { ...previous, offline: !!offline, lastAttempt: attempt?.time ?? previous.time,
+      errors: attempt?.errors ?? previous.errors };
+  }
 
   const lock = join(dir, 'refresh.lock');
   try {
@@ -88,14 +109,16 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, pro
       }
     }
     await Promise.all([worker(), worker(), worker()]);
-    const result = { account, time: now(), projects, errors };
     if (!projects.some(p => p.rows)) throw Error(errors.join('\n'));
-    // Keep the last complete snapshot when a refresh partially fails.
-    if (!errors.length) {
-      save(path, result);
-      save(join(root, 'last.gz'), { account });
-    }
+    const time = now();
+    const result = { account, time, lastAttempt: time, projects, errors };
+    // A partial collection must not replace the complete snapshot or hide its own failure.
+    if (!errors.length) save(path, result);
+    save(attemptPath, { time, errors });
     return result;
+  } catch (error) {
+    save(attemptPath, { time: now(), errors: [error.message] });
+    throw error;
   } finally {
     unlinkSync(lock);
   }

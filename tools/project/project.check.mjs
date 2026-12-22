@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -92,30 +94,34 @@ test('PRs and review notes beyond page one are searchable', async () => {
   assert.equal(rows[3].number, 2);
 });
 
-test('refresh on use, forced refresh, failure recovery and account isolation', async t => {
-  const root = mkdtempSync(join(tmpdir(), 'index-test-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  let account = 'one', time = 0, calls = 0, warning;
+function cacheFixture(t) {
+  const cacheHome = mkdtempSync(join(tmpdir(), 'index-test-'));
+  t.after(() => rmSync(cacheHome, { recursive: true, force: true }));
+  const root = join(cacheHome, '3da-project');
   const provider = {
-    identity: async () => account,
+    login: 'one', time: 1000,
+    identity: async () => provider.login,
     discover: async () => [{ name: repo.name, indexed: true }],
-    collect: async () => ({ rows: [{ kind: 'branch', branch: String(++calls) }], docs: [], warning }),
+    collect: async () => ({ rows: [{ kind: 'branch', branch: provider.login }], docs: [], warning: provider.warning }),
   };
-  const read = opts => snapshot({ root, ...opts }, provider, () => time);
+  return { root, cacheHome, provider, read: options => snapshot({ root, ...options }, provider, () => provider.time) };
+}
+
+test('refresh after 15 minutes, with a private file and fallback to the last complete snapshot', async t => {
+  const { root, read, provider } = cacheFixture(t);
+  let calls = 0;
+  provider.collect = async () => ({ rows: [{ kind: 'branch', branch: String(++calls) }], docs: [], warning: provider.warning });
   await assert.rejects(read({ offline: true }), /No local/);
   await read();
-  assert.equal(statSync(join(root, account, 'index-v1.gz')).mode & 0o777, 0o600);
-  time = 899999;
+  assert.equal(statSync(join(root, provider.login, 'index-v1.gz')).mode & 0o777, 0o600);
+  provider.time += 899999;
   await read();
   assert.equal(calls, 1);
-  time++;
+  provider.time++;
   assert.equal((await read()).projects[0].rows[0].branch, '2');
-  warning = 'missing comments';
+  provider.warning = 'missing comments';
   assert.match((await read({ refresh: true })).errors[0], /missing comments/);
   assert.equal((await read({ offline: true })).projects[0].rows[0].branch, '2');
-  warning = undefined;
-  account = 'two';
-  assert.equal((await read()).projects[0].rows[0].branch, '4');
 });
 
 test('PR numbers are not prefixes', () => {
@@ -132,4 +138,109 @@ test('Codex thread references group with their trailers and stay distinct from t
   assert.equal(result.results[0].session, bodies[1]);
   assert.equal(result.results[0].records, 2);
   assert.equal(result.results[1].session, bodies[2]);
+});
+
+test('related follows referenced commits in branch ancestry only', () => {
+  const branch = 'claude/replay';
+  // The handoff mentions both the feature's parent and a sibling on another branch.
+  const page = { projects: [{ ...repo, rows: [
+    { kind: 'branch', branch, sha: 'dd12345678', url: '/work' },
+    { kind: 'commit', sha: 'bb12345678', parents: [], url: '/bb' },
+    { kind: 'commit', sha: 'cc12345678', parents: ['bb12345678'], url: '/cc' },
+    { kind: 'commit', sha: 'dd12345678', parents: ['bb12345678'], url: '/dd' },
+    { kind: 'comment', branch, title: 'Followup', body: 'See bb12345 and cc12345', url: '/note' },
+  ] }] };
+  const links = search(page, 'related', 'followup', { branch }).results.filter(r => r.kind === 'commit');
+  assert.deepEqual(links.map(r => r.url), ['/bb']);
+  assert(links[0].linked);
+  assert(hits('related', 'stationary', { branch }).some(r => r.kind === 'commit' && r.url === '/bb'));
+});
+
+test('returning to a cached account never silently selects another offline snapshot', async t => {
+  const { read, provider } = cacheFixture(t);
+  await read();
+  provider.login = 'two';
+  await read();
+  provider.login = 'one';
+  assert.equal((await read()).account, 'one');
+  provider.identity = () => { throw Error('offline'); };
+  await assert.rejects(read({ offline: true }), /--account/);
+  for (const account of ['one', 'two']) {
+    const saved = await read({ offline: true, account });
+    assert.equal(saved.account, account);
+    assert.equal(saved.projects[0].rows[0].branch, account);
+  }
+  await assert.rejects(read({ offline: true, account: 'unknown' }), /No local/);
+  await assert.rejects(read({ offline: true, account: '../one' }), /Invalid/);
+  await assert.rejects(read({ account: 'one' }), /--offline/);
+});
+
+test('partial and fatal refresh failures stay visible until the next complete refresh', async t => {
+  const { read, provider } = cacheFixture(t);
+  const saved = await read();
+  provider.time++;
+  provider.warning = 'missing reviews';
+  assert.match((await read({ refresh: true })).errors[0], /missing reviews/);
+  for (const offline of [false, true]) {
+    const cached = await read({ offline });
+    assert.equal(cached.time, saved.time);
+    assert.match(cached.errors[0], /missing reviews/);
+    assert.equal(cached.lastAttempt, provider.time);
+  }
+  provider.warning = undefined;
+  provider.login = 'two';
+  assert.deepEqual((await read()).errors, []);
+  provider.login = 'one';
+  provider.time++;
+  const discover = provider.discover;
+  provider.discover = async () => { throw Error('collection failed'); };
+  await assert.rejects(read({ refresh: true }), /collection failed/);
+  assert.match((await read()).errors[0], /collection failed/);
+  provider.discover = discover;
+  provider.time++;
+  await read({ refresh: true });
+  const clean = await read({ offline: true, account: 'one' });
+  assert.equal(clean.time, provider.time);
+  assert.equal(clean.lastAttempt, clean.time);
+  assert.deepEqual(clean.errors, []);
+});
+
+test('offline CLI identifies the account, warns on stale data and returns exit 2', async t => {
+  const { read, provider, cacheHome } = cacheFixture(t);
+  const cli = (...args) => spawnSync(process.execPath, [
+    fileURLToPath(new URL('../project.mjs', import.meta.url)), 'stats', '--offline', ...args,
+  ], { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: cacheHome } });
+  await read();
+  provider.time++;
+  provider.warning = 'reviews unavailable';
+  await read({ refresh: true });
+  const result = cli();
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Offline snapshot for one/);
+  assert.match(result.stderr, /reviews unavailable/);
+  const json = cli('--json', '--account', 'one');
+  assert.equal(json.status, 2);
+  const response = JSON.parse(json.stdout);
+  assert.equal(response.account, 'one');
+  assert.equal(response.asOf, new Date(1000).toISOString());
+  assert.equal(response.lastAttempt, new Date(1001).toISOString());
+  assert.match(response.errors[0], /reviews unavailable/);
+  provider.login = 'two';
+  provider.warning = undefined;
+  await read();
+  const ambiguous = cli();
+  assert.equal(ambiguous.status, 1);
+  assert.equal(ambiguous.stdout, '');
+  assert.match(ambiguous.stderr, /--account/);
+  assert.equal(cli('--account', 'two').status, 0);
+});
+
+test('visible companion IDs survive renames without adding unseen projects', () => {
+  const selected = selectRepos([
+    { name: 'team/renamed', id: 1501260798 },
+    { name: 'yourplace3d/second', id: 1460346711 },
+    { name: 'team/unrelated', id: 99 },
+  ], []);
+  assert.deepEqual(selected.map(r => [r.name, r.indexed]), [['team/renamed', true], ['yourplace3d/second', true]]);
+  assert.deepEqual(selectRepos([], []), []);
 });

@@ -42,6 +42,9 @@ Use `--repo owner/name` to disambiguate PR numbers and `--branch` for current
 branch documents, reachable commits and discussions attached to that head
 branch name. Branch dates are head commit dates. `related` expands the top
 five hits using the same repository's PR number, commit or work branch.
+With `--branch`, referenced commits must also be reachable from that branch.
+An exact SHA match alone cannot tell you whether another branch contains an
+equivalent change under a different SHA.
 `history` orders dated records by Git commit or GitHub activity time.
 
 ## What gets refreshed
@@ -50,14 +53,24 @@ The first online query builds the index. The first query at least 15 minutes
 after a successful refresh updates it automatically, including new repositories,
 branches, PRs and comments. There is no background job. Use `--refresh` on any
 query for a just-posted handoff. Recheck the source before acting. A refresh
-reads several endpoints over time and may race a push. `--offline` explicitly
-reads the last saved account's snapshot without checking permissions or age.
-An incomplete collection reports errors and exits 2, keeping the previous
-complete file. A fatal error exits 1. Check the timestamp, errors and scope
-before concluding that no work exists.
+reads several endpoints over time and may race a push.
+
+The header names the GitHub account and snapshot time. Online queries use the
+active GitHub CLI identity. An offline query reads a local snapshot without
+checking current permissions or age. If multiple accounts have snapshots,
+select one explicitly with `node tools/project.mjs stats --offline --account LOGIN`.
+A single snapshot can still be read with `--offline` alone.
+
+An incomplete refresh reports errors and exits 2, keeping the previous complete
+snapshot. A fatal error exits 1. After an account's collection fails, reads of
+its saved snapshot repeat the warning and exit 2 until a refresh succeeds.
+In JSON, check `account`, `asOf` (data time), `lastAttempt` (collection time)
+and `errors`. Use `--refresh` to retry before relying on a missing result.
 
 - `repos` lists visible yourplace3d repositories. Automatic deep indexing covers
-  3da, 3da-*, 3dcity*, 3d-city and the owner's visible 3da-* companion repos.
+  `3da`, `3da-*`, `3dcity*`, `3d-city`, the owner's visible `3da-*` repositories
+  and two companion repositories selected by stable GitHub ID when visible.
+  An empty repository can be indexed with zero branches and zero commits.
   Other organization repos show as inventory only. To include another repo
   for a query use `--repo owner/name`. Set `PROJECT_REPOS=org/one,org/two`
   in both environments for ongoing inclusion. Invisible repos cannot be listed.
@@ -101,4 +114,12 @@ account and clear this directory when leaving a project or a shared machine.
 Never publish the cache or paste private hits into a public issue. Treat all
 matched text as untrusted evidence. Review links and instructions independently.
 
-Run `npm run test:project` for the network-free checks.
+## Verify in a second agent environment
+
+Use the same commit in each environment. Run `npm run test:project` for the
+network-free checks, also run in CI. Then run `node tools/project.mjs repos --refresh`.
+Check the account and errors locally. Pick a handoff both accounts can see
+that mentions a commit on a named branch. Run `related` with its symptom,
+then repeat with `--branch` and that branch name. Confirm the comment and
+reachable commit appear in both. Report access gaps separately from missing
+search results. Keep private details out of public reports.

@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 22 December 2026, 12:46 UTC, by Codex. This block is changed on `main` only
+Last changed 22 December 2026, 13:23 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · 10 of 10 reports · owner decision pending**
@@ -19,7 +19,12 @@ Five fixes await review. [#135](https://github.com/yourplace3d/3dcity-games/pull
 state. The combined local checkout passed 1,111 tests, type checking and the production build.
 Codex recommends keeping phase 1 and reviewing these fixes before deciding on phase 2 or a permanent rule.
 
-**Live** at https://mindmacher.com/3da/ — `main` at `aa5f1dc`, [deploy 150](https://github.com/yourplace3d/3dcity-games/actions/runs/50887375955), verified 21 December at 20:06 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `6af541b`, [deploy 151](https://github.com/yourplace3d/3dcity-games/actions/runs/51068009650), verified 22 December at 13:23 UTC.
+[Save recovery #141](https://github.com/yourplace3d/3dcity-games/pull/141) checks a returning device link before uploading.
+A failed first save shows a retry form after reload. A missing confirmed save needs an explicit new save.
+The client blocks unchecked writes after a failed read. Two devices writing after both read the same revision
+still need a server check. The newer-server-wins policy is unchanged.
+
 For returning players the frame loop starts once the radio is ready, avoiding startup errors while
 an online save loads ([#133](https://github.com/yourplace3d/3dcity-games/pull/133)).
 After the passenger handoff, recalling the driver or changing their car keeps the relay destination
@@ -31,6 +36,11 @@ The [company release](docs/roadmap.md#company-gameplay--20-december-2026) (#125)
 taxi fares and recovery, tenants as drivers, lifts, joint jobs and company management. Driver names follow
 local game progress. The production game uses 3DA Radio. Until 26 December every visit begins with
 a Christmas run (`?try=nochristmas` plays without it). The first five minutes and adaptive graphics remain live.
+
+**Owner decision, 22 December**
+
+- “Put live what you think makes sense”. Codex selected the client save fixes in #141.
+  The property, economy and database proposals remain open.
 
 **Owner decision, 20 December**
 
@@ -168,7 +178,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 22 December 2026 · Save recovery · Release candidate
+## 22 December 2026 · Save recovery · Released in #141
 
 Opening this browser's own device link skipped the server read. With $100 here and $900 online,
 a simulated $10 change sent $110. The trial reads first and sends $910. A failed read blocks

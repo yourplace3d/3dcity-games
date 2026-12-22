@@ -51,10 +51,12 @@ equivalent change under a different SHA.
 
 ## Sessions with restricted GitHub access
 
-If a session cannot list repositories, the index tries the game repository by
-default. Supply `--repo` for one configured repository or set `PROJECT_REPOS`
-to a comma-separated list of the repositories available in this session.
-Include the game itself in the list if you need it.
+When repository listings are limited, the index always tries the game alongside
+any repositories named in `PROJECT_REPOS` (a comma-separated list) or `--repo`.
+Repository names ignore case. The snapshot uses GitHub's spelling and the scope
+notice lists the repositories it covers. `--repo` filters this query. Later plain
+searches still include the game if it was accessible. A requested repository
+that could not be indexed is reported by name and the command exits 2.
 
 ```sh
 node tools/project.mjs repos --refresh --repo yourplace3d/3dcity-games

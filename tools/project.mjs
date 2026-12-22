@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { snapshot } from './project/cache.mjs';
+import { sameRepo } from './project/sources.mjs';
 import { search } from './project/search.mjs';
 
 const commands = 'repos branches prs sessions handoffs decisions unfinished live find history related stats refresh';
@@ -49,12 +50,15 @@ async function main() {
   if (['find', 'related'].includes(command) && !query.trim()) throw Error('Supply search terms');
   const root = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), '3da-project');
   const extras = (process.env.PROJECT_REPOS ?? '').split(',').map(s => s.trim()).filter(Boolean);
-  const scope = flags.repo;
-  const data = await snapshot({ root, refresh, extras, scope, offline: flags.offline, account: flags.account,
+  const data = await snapshot({ root, refresh, extras, scope: flags.repo, offline: flags.offline, account: flags.account,
     progress: name => { if (!flags.json) console.error('Refreshing ' + name); } });
-  if (scope && !data.projects.some(p => p.name === scope && p.indexed))
-    throw Error('Repository outside this snapshot. Refresh online with --repo owner/name.');
-  const { results, total } = search(data, command, query, {
+  const indexed = name => data.projects.find(p => p.indexed && p.rows && sameRepo(p.name, name));
+  const scope = flags.repo && indexed(flags.repo)?.name;
+  for (const name of [...extras, ...(flags.repo ? [flags.repo] : [])]) {
+    if (!indexed(name) && !data.errors.some(e => e.toLowerCase().startsWith(name.toLowerCase() + ':')))
+      data.errors.push(name + ': not indexed in this snapshot. Refresh online with --repo ' + name);
+  }
+  const { results, total } = flags.repo && !scope ? { results: [], total: 0 } : search(data, command, query, {
     scope, branch: flags.branch, limit: flags.all ? Infinity : limit,
   });
   const asOf = new Date(data.time).toISOString();
@@ -75,5 +79,5 @@ async function main() {
 
 main().catch(e => {
   console.error(e.message);
-  process.exitCode = 1;
+  process.exitCode = e.exitCode ?? 1;
 });

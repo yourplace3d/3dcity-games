@@ -66,7 +66,8 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, acc
   const partial = join(dir, partialFile);
   const requested = [...new Set([...extras, ...(scope ? [scope] : [])])];
   const reusable = saved => saved && now() - saved.time < ttl && requested.every(name =>
-    saved.projects.some(p => p.name === name && p.indexed) || saved.requested?.includes(name));
+    saved.projects.some(p => github.sameRepo(p.name, name) && p.indexed) ||
+    saved.requested?.some(n => github.sameRepo(n, name)));
   const previous = refresh ? null : read(partial) ?? read(path);
   if (previous && previous.account !== account) throw Error('Snapshot account mismatch. Run project refresh.');
   if (offline || reusable(previous)) {
@@ -93,9 +94,9 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, acc
     throw Error('A refresh is running. Retry shortly or use --offline.');
   }
   try {
-    const { projects, notices = [], errors = [] } = await provider.discover(requested);
+    const { projects, notices = [], errors = [], limited, requested: resolved = requested } =
+      await provider.discover(requested);
     const queue = projects.filter(repo => repo.indexed);
-    if (!queue.length) throw Error(errors.join('\n') || 'No project repositories visible. Check GitHub access.');
     async function worker() {
       while (queue.length) {
         const repo = queue.shift();
@@ -112,9 +113,17 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, acc
       }
     }
     await Promise.all([worker(), worker(), worker()]);
-    if (!projects.some(p => p.rows)) throw Error(errors.join('\n'));
+    const covered = projects.filter(p => p.rows).map(p => p.name);
+    if (!covered.length) {
+      const message = resolved.length ? 'Repositories not indexed: ' + resolved.join(', ')
+        : 'No project repositories visible. Check GitHub access.';
+      const error = Error(errors.join('\n') || message);
+      error.exitCode = resolved.length ? 2 : 1;
+      throw error;
+    }
+    if (limited) notices.push('Snapshot covers: ' + covered.join(', '));
     const time = now();
-    const result = { account, time, lastAttempt: time, projects, notices, errors, requested };
+    const result = { account, time, lastAttempt: time, projects, notices, errors, requested: resolved };
     // Prefer a fresh complete snapshot. Otherwise cache usable partial results
     // separately so a persistent outage doesn't force collection on every read.
     if (!errors.length) {

@@ -252,7 +252,7 @@ test('restricted listings still resolve explicit repositories and the default ga
     return JSON.stringify({ name: command.slice(6), branch: 'main' });
   };
   const result = await discover(['org/game', 'org/maps'], api);
-  assert.deepEqual(result.projects.map(p => p.name), ['org/game', 'org/maps']);
+  assert.deepEqual(result.projects.map(p => p.name), ['org/game', 'org/maps', 'yourplace3d/3dcity-games']);
   assert(result.projects.every(p => p.indexed));
   assert.equal(result.notices.length, 2);
   assert.deepEqual(result.errors, []);
@@ -358,4 +358,103 @@ test('one unavailable repository does not cause a retry loop for the others', as
   assert.deepEqual(result.notices, ['limited scope']);
   assert.match(result.errors[0], /team\/maps: unavailable/);
   assert.equal(search(result, 'handoffs', 'stationary').results[0].url, '/comment');
+});
+
+const game = 'yourplace3d/3dcity-games';
+const maps = 'Adam2kg/Maps';
+const auto = 'Adam2kg/3da-Maps';
+
+function restricted(t) {
+  const fixture = cacheFixture(t);
+  const collected = [];
+  fixture.provider.discover = names => discover(names, async command => {
+    if (command === '--paginate') throw Error('HTTP 403');
+    const name = [game, maps, auto].find(n => 'repos/' + n.toLowerCase() === command.toLowerCase());
+    if (!name) throw Error('HTTP 404');
+    return JSON.stringify({ name, branch: 'main' });
+  });
+  fixture.provider.collect = async ({ name }) => {
+    collected.push(name);
+    return { rows: name === game ? repo.rows : [], docs: [] };
+  };
+  const stats = scope => spawnSync(process.execPath, [
+    fileURLToPath(new URL('../project.mjs', import.meta.url)), 'stats', '--offline', '--repo', scope, '--json',
+  ], { encoding: 'utf8', env: { ...process.env, PROJECT_REPOS: '', XDG_CACHE_HOME: fixture.cacheHome } });
+  return { ...fixture, collected, stats };
+}
+
+test('mixed PROJECT_REPOS keeps the lower-case request alongside the game', async t => {
+  const { read, collected } = restricted(t);
+  const result = await read({ extras: [game, maps.toLowerCase()], refresh: true });
+  assert.deepEqual(collected.sort(), [maps, game]);
+  assert.deepEqual(result.requested, [game, maps]);
+  assert.deepEqual(result.errors, []);
+});
+
+test('a lone lower-case request resolves without an access error', async t => {
+  const { read, collected } = restricted(t);
+  const result = await read({ extras: [maps.toLowerCase()], refresh: true });
+  assert(collected.includes(maps));
+  assert(result.requested.includes(maps));
+  assert.deepEqual(result.errors, []);
+});
+
+test('warm --repo ignores case without collecting or replacing the snapshot', async t => {
+  const { read, provider, collected, stats } = restricted(t);
+  const first = await read({ extras: [game, auto] });
+  collected.length = 0;
+  provider.time++;
+  const scope = auto.toLowerCase();
+  const next = await read({ scope });
+  assert.deepEqual(collected, []);
+  assert.equal(next.time, first.time);
+  assert.deepEqual((await read({ offline: true })).projects, first.projects);
+  const result = stats(scope);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).results.map(r => r.repo), [auto]);
+});
+
+test('plain search after a restricted --repo refresh still finds the game', async t => {
+  const { read } = restricted(t);
+  await read({ scope: maps, refresh: true });
+  const result = await read();
+  assert.equal(search(result, 'related', 'stationary').results[0]?.repo, game);
+  assert(result.notices.some(n => n.includes(game) && n.includes(maps)));
+});
+
+test('a missing requested repository exits 2 and names the gap', async t => {
+  const { read, stats } = restricted(t);
+  await read({ extras: [game, 'org/missing'] });
+  const result = stats('org/missing');
+  assert.equal(result.status, 2, result.stderr);
+  const response = JSON.parse(result.stdout);
+  assert.match(response.errors.join(' '), /org\/missing/);
+  assert.deepEqual(response.results, []);
+});
+
+test('shared document links to the requested branch head', () => {
+  const [doc] = hits('find', 'Pending review', { branch: 'claude/replay' });
+  assert.equal(doc.sha, 'bb12345678');
+  assert.equal(doc.url, 'https://github.com/team/game/blob/bb12345678/Now/T-01.md#L2');
+});
+
+test('case variants resolve once and listed projects need no direct lookup', async () => {
+  const lookups = [];
+  const result = await discover([maps.toLowerCase(), maps, game.toUpperCase()], async (command, path) => {
+    if (command === '--paginate') return path.startsWith('orgs/') ? JSON.stringify({ name: game }) : '';
+    lookups.push(command);
+    return JSON.stringify({ name: maps });
+  });
+  assert.deepEqual(lookups, ['repos/' + maps.toLowerCase()]);
+  assert.deepEqual(result.requested, [maps, game]);
+  assert(selectRepos([{ name: maps }], [maps.toLowerCase()])[0].indexed);
+});
+
+test('no accessible requested repository reports the name and exit 2', async t => {
+  const { read, provider } = cacheFixture(t);
+  provider.discover = names => discover(names, async command => {
+    if (command === '--paginate') return '';
+    throw Error('HTTP 404');
+  });
+  await assert.rejects(read({ scope: 'org/missing' }), { exitCode: 2, message: /org\/missing: HTTP 404/ });
 });

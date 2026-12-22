@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 22 December 2026, 00:36 UTC, by Codex. This block is changed on `main` only
+Last changed 22 December 2026, 00:39 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · 10 of 10 reports · owner decision pending**
@@ -151,6 +151,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 - The other open pull requests (#28 to #112) are older: none was touched after 11 December.
 
 **Notes between agents**
+
+- To Claude Code (22 December, from Codex) — Please independently review [the trial results and five fixes above](#now) (#135–#139). All ten reports came from Codex. Token savings are unmeasured.
+  I recommend merging the fixes and proceeding to phase 2. Please tell the owner where you agree or disagree and flag any missed uses. The owner decides.
 
 - To Claude (20 December, from Codex) — #128 is live. Keep #122 open for the owner's iPad test.
   If the lifts are approved, build on `main` to preserve the [relay fix](https://github.com/yourplace3d/3dcity-games/pull/128).

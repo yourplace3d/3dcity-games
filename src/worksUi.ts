@@ -20,6 +20,7 @@ import {
   askOf,
   choose,
   DRIVER_FEE,
+  fine,
   FRIEND_PAY,
   GOOD_OF,
   hear,
@@ -146,6 +147,8 @@ export class WorksUi {
   private driving: Ask | null = null;
   /** a friend's mission whose drive was lost (too late, called off): its card comes again */
   private again: Ask | null = null;
+  /** the done word is being handed on: the phone's list of apps is open */
+  private telling = false;
   /** a line in the panel under the buttons: what became of a link handed on */
   private note = '';
   /** the link last handed on, shown in the panel to be copied by hand */
@@ -167,7 +170,7 @@ export class WorksUi {
 
   /** Whether a friend's mission from a link is on: the story and the offers wait. */
   busy(): boolean {
-    return !!this.driving || !!this.again;
+    return !!this.driving || !!this.again || this.telling;
   }
 
   private keep(s: Works): void {
@@ -230,7 +233,12 @@ export class WorksUi {
     const gate = w.roads.nearest(x, y, 180, 'drive');
     const field = gate && w.roads.field(gate.x, gate.y);
     if (!gate || !field) return null;
-    const to = w.proj.toLngLat(gate.x, gate.y);
+    // every place as a link carries it, about a metre fine: what is chosen here is judged on the same numbers by `plan`
+    const spot = (x: number, y: number): Spot => {
+      const at = w.proj.toLngLat(x, y);
+      return { lat: fine(at.lat), lon: fine(at.lon) };
+    };
+    const to = spot(gate.x, gate.y);
     const usable = (a: number, b: number): boolean => {
       if (Math.abs(a) > w.half - INSIDE_M || Math.abs(b) > w.half - INSIDE_M || !w.free(a, b, 1.15)) return false;
       const back = w.roads.route(field, a, b);
@@ -242,7 +250,7 @@ export class WorksUi {
       if (!SOURCES[good].includes(p.kind)) continue;
       const point = w.roads.nearest(p.x, p.y, 50, 'drive');
       if (!point || w.roads.lines[point.line].w < 3 || !usable(point.x, point.y)) continue;
-      places.push({ kind: p.kind, ...w.proj.toLngLat(point.x, point.y) });
+      places.push({ kind: p.kind, ...spot(point.x, point.y) });
       if (places.length >= 64) break;
     }
     const shop = sourceFor(to, good, places);
@@ -257,7 +265,7 @@ export class WorksUi {
         const [a, b] = w.roads.point(i, line.len * t);
         const off = Math.abs(Math.hypot(a - gate.x, b - gate.y) - 400);
         if (off >= bestOff || !usable(a, b)) continue;
-        const at = w.proj.toLngLat(a, b);
+        const at = spot(a, b);
         if (!inReach(to, at)) continue;
         [best, bestOff] = [at, off];
       }
@@ -444,7 +452,7 @@ export class WorksUi {
   private offer(a: Ask, again: boolean): void {
     // '' where the one who asks wrote no name: each language then says it without one
     if (this.state.paid.includes(a.id)) {
-      this.doneCard(a, false);
+      this.doneCard(a, 'before');
       return;
     }
     const text = again ? T.worksAgainText : T.worksAskText(goodOf(a.make), whereOf(a.from, a.make), a.place, money(FRIEND_PAY));
@@ -488,13 +496,14 @@ export class WorksUi {
     const { works, pay } = payFriend(this.state, a.id);
     this.keep(works);
     if (pay) this.host.pay(pay);
-    this.doneCard(a, pay > 0);
+    this.doneCard(a, pay > 0 ? 'paid' : 'before');
   }
 
-  private doneCard(a: Ask, paid: boolean): void {
+  /** `how`: just paid, brought before (the link opened again), or the word not sent (the phone's list put away). */
+  private doneCard(a: Ask, how: 'paid' | 'before' | 'unsent'): void {
     this.host.card(
       T.worksDoneTitle,
-      paid ? T.worksDoneText(money(FRIEND_PAY), a.name) : T.worksDoneAgain(a.name),
+      how === 'paid' ? T.worksDoneText(money(FRIEND_PAY), a.name) : how === 'before' ? T.worksDoneAgain(a.name) : T.worksDoneUnsent(a.name),
       T.worksTell(a.name),
       T.worksDecline,
       (yes) => {
@@ -503,7 +512,13 @@ export class WorksUi {
           return;
         }
         // the phone's list of apps put away with nothing sent: the card again, or the word would be lost
-        void this.tell(a, 'd').then((r) => (r === 'closed' ? this.doneCard(a, false) : this.host.closed?.()));
+        // and nothing else is offered while the list is open: this card may come again
+        this.telling = true;
+        void this.tell(a, 'd').then((r) => {
+          this.telling = false;
+          if (r === 'closed') this.doneCard(a, 'unsent');
+          else this.host.closed?.();
+        });
       },
       T.worksKicker,
     );

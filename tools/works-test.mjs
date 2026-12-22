@@ -340,7 +340,7 @@ try {
   const ownCash = await me.evaluate(() => game.cash);
   await me.goto(own);
   await playing(me);
-  await said(me, /This was your own mission\. Its load is in\./);
+  await said(me, /This was your own mission\. It is over\./);
   assert.equal(await me.evaluate(() => document.getElementById('mission').hidden), true);
   assert.equal(await me.evaluate(() => game.cash), ownCash);
   console.log('   ok');

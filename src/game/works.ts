@@ -112,13 +112,14 @@ export function readWorks(raw: string | null): Works {
     // no workshop: the codes stay, or a link of the player's own, opened after closing, would read as a friend's
     if (!shop) return { ...none(), over: codes(k.over), paid: codes(k.paid) };
     const m = k.mission as Partial<Mission> | null | undefined;
+    // the two ends as a link carries them: a mission kept from before they were stored so is judged as its link would be
     const mission: Mission | null =
-      m && isCode(m.id) && m.good === GOOD_OF[shop.make] && isSpot(m.from) && isSpot(m.to) && inReach(m.to, m.from) && (m.how === 'open' || m.how === 'self' || m.how === 'friend')
+      m && isCode(m.id) && m.good === GOOD_OF[shop.make] && isSpot(m.from) && isSpot(m.to) && inReach(fineSpot(m.to), fineSpot(m.from)) && (m.how === 'open' || m.how === 'self' || m.how === 'friend')
         ? {
             id: m.id,
             good: m.good,
-            from: { lat: m.from.lat, lon: m.from.lon, ...(PLACE_KINDS.includes(m.from.kind as PlaceKind) ? { kind: m.from.kind } : {}) },
-            to: { lat: m.to.lat, lon: m.to.lon },
+            from: { ...fineSpot(m.from), ...(PLACE_KINDS.includes(m.from.kind as PlaceKind) ? { kind: m.from.kind } : {}) },
+            to: fineSpot(m.to),
             how: m.how,
             ...(m.how === 'friend' && name(m.by) ? { by: name(m.by) } : {}),
           }
@@ -257,7 +258,8 @@ export interface Ask {
 
 const E5 = 1e5;
 /** a latitude or longitude as a link carries it: five decimals, about a metre */
-const fine = (v: number): number => Math.round(v * E5) / E5;
+export const fine = (v: number): number => Math.round(v * E5) / E5;
+const fineSpot = (s: Spot): Spot => ({ lat: fine(s.lat), lon: fine(s.lon) });
 
 function pack(a: unknown[]): string {
   let bin = '';

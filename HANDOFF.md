@@ -47,10 +47,10 @@ driver, a drive of 150 m to 1.2 km, 60 codes remembered in each list.
 - Not checked: real phones and a real share sheet, the online save carrying `3da-works` (a preview never
   writes one), a real city's shops (the browser check puts shops on the stand-in map).
 
-**Tests.** `tests/works.test.ts` (29: rules, links, the switch, and the review's findings, each of which
+**Tests.** `tests/works.test.ts` (30: rules, links, the switch, and the review's findings, each of which
 failed before its fix). `tools/works-test.mjs`: two browsers on the stand-in map, the whole way round,
 including nothing there without the switch, no second pay, the player's own link, and a nameless asker.
-A review by four readers and three checkers found 19 things; 17 were confirmed and are fixed or written above,
+A review by four readers and three checkers found 19 things, and a second pass over the fixes nine more; 17 of the first were confirmed and are fixed or written above,
 two (a friend's square of town not holding both ends) were refuted: the game loads more of the town as the
 car goes.
 ## The project index (#140): verified in a cloud session and merged (22 December 2026)

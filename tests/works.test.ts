@@ -290,3 +290,19 @@ describe('what the review of 22 December found', () => {
     expect(payFriend(w, 'code00').pay).toBe(FRIEND_PAY);
   });
 });
+
+describe('what the second review found', () => {
+  it('judges a mission kept with finer ends as its link will carry it', () => {
+    // kept before the ends were stored to five decimals: 150.07 m as kept, under 150 m in a link
+    const old = { ...shop(), mission: { id: 'aaa111', good: 'flour', from: { lat: 49.45440271349243, lon: 11.072679674337117 }, to: { lat: 49.4537453461635, lon: 11.074492970019334 }, how: 'open' } };
+    const read = readWorks(JSON.stringify(old));
+    const a = read.mission && askOf(read, 'Adam', 'Here');
+    // either dropped, to be planned anew, or one a friend's game reads
+    if (a) expect(readAsk(packAsk(a))).not.toBeNull();
+    else expect(read.mission).toBeNull();
+    // and one well inside the limits comes back with the ends a link carries
+    const kept = readWorks(JSON.stringify({ ...shop(), mission: { id: 'bbb222', good: 'flour', from: { lat: 49.4567891234, lon: 11.0712345678 }, to: { lat: 49.4537912345, lon: 11.0744987654 }, how: 'open' } }));
+    expect(kept.mission).toMatchObject({ from: { lat: 49.45679, lon: 11.07123 }, to: { lat: 49.45379, lon: 11.0745 } });
+    expect(readAsk(packAsk(askOf(kept, '', '')!))).toMatchObject({ from: kept.mission!.from, to: kept.mission!.to });
+  });
+});

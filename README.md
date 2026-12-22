@@ -12,6 +12,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 
 | Question | Where to look |
 | --- | --- |
+| Where did Claude or Codex leave the work? | [Master project index](docs/project-index.md) for repositories, branches, sessions and handoffs |
 | What does the player do? | [Game rules](#how-it-plays), [first delivery](src/game/firstDelivery.ts), [first three chapters](docs/arrival.md) |
 | What should it look and sound like? | [Brand](#brand), [HUD colours and type](src/styles.css), [browser audio](src/sound.ts), [radio](docs/3da-radio.md) |
 | How do people speak? | Short, practical lines such as “Meet me in the yellow ring.” Keep the next action clear in [English](src/lang/en.ts), [German](src/lang/de.ts) and [Portuguese](src/lang/pt.ts). |

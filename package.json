@@ -8,6 +8,8 @@
   "type": "module",
   "scripts": {
     "map": "node tools/codemap.mjs",
+    "project": "node tools/project.mjs",
+    "test:project": "node --test tools/project/*.check.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

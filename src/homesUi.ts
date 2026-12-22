@@ -344,6 +344,8 @@ export class HomesUi {
   private claiming: Lot | null = null;
   /** the homes were sent to the server on this visit; a send waiting (after a paint) */
   private synced = false;
+  private syncAfterClaim = false;
+  private syncing?: Promise<void>;
   private syncTimer = 0;
 
   /** Another player's claim on a lot, and whether it leaves nothing there to buy. */
@@ -364,6 +366,7 @@ export class HomesUi {
   private tick(dt: number): void {
     const { game } = this.host;
     if (game.world !== this.world) this.enter(game.world);
+    if (this.homes.refund) this.collectRefund();
     if (!this.welcomed) {
       this.welcomed = true;
       this.deliveredBefore = game.delivered;
@@ -858,7 +861,6 @@ export class HomesUi {
     this.marks.clear();
     this.taken = new Map();
     this.takenMarks = [];
-    this.claiming = null;
     this.shown = '';
     void this.loadTaken(world);
     if (!this.synced) {
@@ -928,6 +930,19 @@ export class HomesUi {
    * home was switched on are sorted out there, and those lost to someone who bought them first come back.
    */
   private async sendHomes(): Promise<void> {
+    if (this.claiming) {
+      this.syncAfterClaim = true;
+      return;
+    }
+    await this.syncNow();
+  }
+
+  private syncNow(): Promise<void> {
+    // A snapshot taken before a purchase must not remove the newly accepted claim.
+    return this.syncing = (this.syncing ?? Promise.resolve()).then(() => this.reconcile());
+  }
+
+  private async reconcile(): Promise<void> {
     const lost = await syncClaims(this.homes.homes);
     if (lost?.length) this.lose(lost);
   }
@@ -938,16 +953,36 @@ export class HomesUi {
     this.syncTimer = window.setTimeout(() => void this.sendHomes(), 3000);
   }
 
-  /** Homes another player bought first, before one owner per home: gone, and what was paid comes back. */
+  /** Store the unpaid balance with the removed homes. Pay it once when capacity opens. */
+  private collectRefund(removing = false): void {
+    const due = this.homes.refund ?? 0;
+    const { game } = this.host;
+    const cash = Math.min(due, Math.floor(MAX_CASH - game.cash));
+    const bank = Math.min(due - cash, Math.max(0, MAX_CASH - this.saved));
+    if (!removing && !cash && !bank) return;
+    game.cash += cash;
+    if (bank) {
+      this.saved += bank;
+      storeSaved(this.saved);
+    }
+    const waiting = due - cash - bank;
+    if (waiting) this.homes.refund = waiting;
+    else delete this.homes.refund;
+    saveHomes(this.homes);
+    this.host.save();
+    if (bank || waiting || !removing) {
+      this.host.toast(T.refundBalance(money(cash), money(bank), money(waiting)), 'info', 12000);
+    }
+  }
+
   /** Homes someone else bought first, each by its number and place: only those go (never all under a number). */
   private lose(lost: Lost[]): void {
-    const { game } = this.host;
     const gone = this.homes.homes.filter((h) => h.id !== '' && lost.some((l) => l.id === h.id && metresApart(l.lat, l.lon, h.lat, h.lon) < 5));
     if (!gone.length) return;
     const first = this.homes.homes[0];
     this.homes.homes = this.homes.homes.filter((h) => !gone.includes(h));
     for (const h of gone) {
-      game.cash += h.paid;
+      this.homes.refund = (this.homes.refund ?? 0) + h.paid;
       for (const [lot, home] of this.owned) {
         if (home !== h) continue;
         this.owned.delete(lot);
@@ -959,8 +994,7 @@ export class HomesUi {
       this.host.toast(T.homeLost(T.homeLine(h.kind, h.street), money(h.paid)), 'info', 12000);
     }
     if (gone.includes(first)) this.plate = homePlate(this.homes);
-    saveHomes(this.homes);
-    this.host.save();
+    this.collectRefund(true);
     this.shown = '';
     if (this.world) void this.loadTaken(this.world);
   }
@@ -2023,11 +2057,20 @@ export class HomesUi {
     const ll = world!.proj.toLngLat(lot.x, lot.y);
     // the first-home mission's worn-down flat comes with the rest of its building in the story: kept for the player
     const kind = what === 'flat' && this.worn(lot) ? 'building' : what;
-    void claim(lot.id, kind, lot.units, ll.lat, ll.lon).then((got) => {
-      if (this.claiming === lot) this.claiming = null;
-      if (this.world !== world) return;
+    const request = async () => {
+      if (this.syncing) await this.syncing;
+      if (this.world !== world || !this.buyable(lot, what)) return;
+      const got = await claim(lot.id, kind, lot.units, ll.lat, ll.lon);
       if (got === 'ok' || got === 'free') {
-        if (this.complete(lot, what)) after?.();
+        if (this.world === world && this.complete(lot, what)) after?.();
+        else {
+          // The server has reserved it, but the client cannot charge for this purchase.
+          // Reconcile before another purchase can begin, including after changing squares.
+          this.syncAfterClaim = got === 'ok' || this.syncAfterClaim;
+          this.host.toast(T.purchaseCancelled, 'info', 9000);
+        }
+      } else if (this.world !== world) {
+        return;
       } else if (got === 'taken') {
         this.taken.set(lot, { kind: lot.kind === 'house' ? 'house' : 'building', others: lot.units, colour: null, name: null, since: Date.now() });
         if (this.area?.lots.includes(lot)) this.dropArea();
@@ -2035,8 +2078,22 @@ export class HomesUi {
         // what else there is to know about the square, now that it changed
         void this.loadTaken(world!);
       } else this.host.toast(got === 'limit' ? T.claimLimit : T.realtorOffline, 'info', 9000);
-      this.shown = '';
-      this.look();
+    };
+    void request().finally(async () => {
+      try {
+        if (this.syncAfterClaim) {
+          this.syncAfterClaim = false;
+          await this.syncNow();
+        }
+      } finally {
+        this.claiming = null;
+        this.shown = '';
+        this.look();
+        if (this.syncAfterClaim) {
+          this.syncAfterClaim = false;
+          void this.sendHomes();
+        }
+      }
     });
     return false;
   }

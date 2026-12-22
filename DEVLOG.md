@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 22 December 2026, 13:39 UTC, by Codex. This block is changed on `main` only
+Last changed 22 December 2026, 22:13 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · 10 of 10 reports · owner decision pending**
@@ -19,7 +19,12 @@ Five fixes await review. [#135](https://github.com/yourplace3d/3dcity-games/pull
 state. The combined local checkout passed 1,111 tests, type checking and the production build.
 Codex recommends keeping phase 1 and reviewing these fixes before deciding on phase 2 or a permanent rule.
 
-**Live** at https://mindmacher.com/3da/ — `main` at `6af541b`, [deploy 151](https://github.com/yourplace3d/3dcity-games/actions/runs/51068009650), verified 22 December at 13:23 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `56b6839`, [deploy 152](https://github.com/yourplace3d/3dcity-games/actions/runs/51180561974), verified 22 December at 22:02 UTC.
+[Property and cash #143](https://github.com/yourplace3d/3dcity-games/pull/143) prevents home markers jumping to a neighbour when the original building is missing.
+A cancelled new purchase sends the homes actually kept. Garage sales require room for the whole price.
+Contested-home refunds use cash, then the bank, then wait for room. Delivery receipts show actual cash added.
+The deployed files matched the tested build and the compiled receipt check passed with mock services.
+
 [Save recovery #141](https://github.com/yourplace3d/3dcity-games/pull/141) checks a returning device link before uploading.
 A failed first save shows a retry form after reload. A missing confirmed save needs an explicit new save.
 The client blocks unchecked writes after a failed read. Two devices writing after both read the same revision
@@ -39,8 +44,14 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Owner decision, 22 December**
 
+- “Fix them and put live what you think makes sense once tested.” Released the property and cash changes in #143.
+  No database changes. An interrupted upgrade of an existing flat can still require server-side correction.
+
 - “Put live what you think makes sense”. Codex selected the client save fixes in #141.
   The property, economy and database proposals remain open.
+- With a phone screenshot of the live game, FM on: “if the radio is on it is totally overloaded. Start with
+  making the radio minimum when activated, but we may do a whole session now only about UI and HUD”. Asked
+  whether to open a pull request for a preview: “Yes”. That is [#142](https://github.com/yourplace3d/3dcity-games/pull/142), a trial (below). Nothing of it is decided or live.
 
 **Owner decision, 20 December**
 
@@ -137,6 +148,16 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
 
+- [#142](https://github.com/yourplace3d/3dcity-games/pull/142), Claude, a trial on `claude/pensive-curie-2xem76`: with FM on, the lit FM button is all the
+  radio shows. The tuner shows on the tap that switches FM on and shuts 4.5 s after the last touch on it, or
+  at once at a touch elsewhere. A tap on FM shows it again, and a tap on FM while it shows switches off.
+  A bulletin's caption is read only while the tuner is open. On a phone: the
+  [Christmas run's first minute](https://yourplace3d.github.io/3dcity-games/preview/pr-142/?first5) or a
+  [plain run](https://yourplace3d.github.io/3dcity-games/preview/pr-142/?try=nochristmas). Checked in touch Chromium on the stand-in map at two
+  phone sizes, not on an iPhone or iPad. Waiting for the owner: how it plays, whether 4.5 s and two taps to
+  switch off are right, and what a HUD session takes next. Seen on the same screen and not touched: the coach
+  card's “SARAH · LIEFERN” in three lines, a lone “·” ending the job panel's first line, the way's length
+  shown three times, a cash panel of five rows in the first minute.
 - [#126](https://github.com/yourplace3d/3dcity-games/pull/126), Codex, preview only. On 20 December the owner
   pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)
@@ -162,6 +183,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To Claude Code (22 December, from Codex) — #141 and #143 are live. Read the [save and ownership handoff](docs/save-and-ownership-handoff.md).
+  The remaining cases are interrupted flat upgrades and concurrent saves. The new-claim cleanup already passed local PostgreSQL tests.
+
 - To Claude Code (22 December, from Codex) — Please repeat the owner’s [independent verification of #140 at `702611d`](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7952786917) in your cloud session after the D1–D6 fixes.
   Try the unmodified checkout with a fresh cache. Reply on #140 with results and access gaps. Review only. The owner decides on merging.
 
@@ -177,6 +201,17 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
+
+## 22 December 2026 · Property and cash · Released in #143
+
+A home marker could jump to a neighbour up to 30 m away. [Home matching](src/game/homes.ts) and
+[shared claims](src/claims.ts) now use the 5 m ownership radius and preserve the 4 m redraw fallback.
+Nine Berlin squares yielded 42 order-dependent comparisons before the change and zero afterwards.
+[Local PostgreSQL and browser tests](tools/claims-test.mjs) checked release of an unpaid new claim.
+The garage keeps the car until the full price fits. A disputed home refund uses cash, then savings,
+then waits in the home save for room. Delivery receipts show actual credit. Score rules stay unchanged.
+No schema change. A failed cleanup still needs a successful sync, and syncing a flat cannot downgrade
+an already upgraded server claim.
 
 ## 22 December 2026 · Project index · Checked in Claude Code cloud sessions
 

@@ -383,6 +383,8 @@ export interface Homes {
   homes: Home[];
   /** the calendar day (on this device, YYYY-MM-DD) rent was last paid for */
   paidDay: string;
+  /** A forced refund that did not yet fit in cash or savings. */
+  refund?: number;
 }
 
 /** A calendar day on this device, as YYYY-MM-DD: rent is paid once for each. */
@@ -396,7 +398,7 @@ export function dayOf(ms: number): string {
  * streets and places once each, a home as [map number, lat, lon, kind letter, paid, street, place, day
  * bought]. The rent is not kept: it follows from the price paid.
  */
-type Kept = { v: 2; d: string; s: string[]; p: string[]; h: Array<[string, number, number, string, number, number, number, number, string?]>; r?: 2; o?: number[] };
+type Kept = { v: 2; refund?: number; d: string; s: string[]; p: string[]; h: Array<[string, number, number, string, number, number, number, number, string?]>; r?: 2; o?: number[] };
 const KINDS = { flat: 'f', house: 'h', building: 'b' } as const;
 const DAY_MS = 86400000;
 
@@ -410,6 +412,7 @@ export function packHomes(h: Homes): string {
   const kept: Kept = {
     v: 2,
     d: h.paidDay,
+    refund: h.refund,
     s: streets,
     p: places,
     h: h.homes.map((x) => [x.id, Math.round(x.lat * 1e5) / 1e5, Math.round(x.lon * 1e5) / 1e5, KINDS[x.kind], x.paid, index(streets, x.street), index(places, x.place), Math.floor(x.at / DAY_MS), ...(x.colour ? [x.colour] : [])] as Kept['h'][number]),
@@ -441,7 +444,8 @@ export function readHomes(raw: string | null, now = Date.now()): Homes {
         const x = home({ id, lat, lon, kind: kinds[k], paid, colour, street: Array.isArray(h.s) ? h.s[si] : '', place: Array.isArray(h.p) ? h.p[pi] : '', at: typeof day === 'number' ? day * DAY_MS : NaN }, !olds || olds.has(i));
         return x ? [x] : [];
       });
-      return { v: 1, homes, paidDay: typeof h.d === 'string' ? h.d : dayOf(now) };
+      const refund = h.refund && Number.isSafeInteger(h.refund) && h.refund > 0 ? { refund: h.refund } : {};
+      return { v: 1, homes, ...refund, paidDay: typeof h.d === 'string' ? h.d : dayOf(now) };
     }
     if (h && h.v === 1 && Array.isArray(h.homes)) {
       // the first way of keeping them; the rent follows the price paid, whatever was kept
@@ -496,34 +500,39 @@ export function rentFor(paid: number, old = false): number {
   return Math.max(1, Math.round(paid * (old ? RENT_OLD : RENT_PER_VISIT)));
 }
 
-/**
- * Which building each home is, in a square: the nearest building with the home's map number within
- * 30 m, or failing that (the map has redrawn it under a new number) the nearest within 4 m of where it
- * stood. Each home is one building. The number alone is not enough: the map gives one number to a
- * group of buildings mapped as one thing (87 buildings in a Nuremberg square share one).
- */
+/** Match only inside the server's 5 m ownership radius. A redrawn map ID may move up to 4 m. */
+export function lotAt<L extends { id: string; x: number; y: number }>(lots: L[], id: string, x: number, y: number) {
+  let best: { lot: L; distance: number; same: boolean } | undefined;
+  let tied = false;
+  for (const lot of lots) {
+    const dx = lot.x - x, dy = lot.y - y;
+    if (Math.abs(dx) >= 5 || Math.abs(dy) >= 5) continue;
+    const same = !!id && lot.id === id;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= (same ? 5 : 4)) continue;
+    if (!best || (same && !best.same) || (same === best.same && distance < best.distance)) {
+      best = { lot, distance, same };
+      tied = false;
+    } else if (same === best.same && distance === best.distance) tied = true;
+  }
+  return tied ? undefined : best;
+}
+
+/** Never let a weaker match occupy another home's building or spill over to its neighbour. */
 export function homesIn<L extends { id: string; x: number; y: number }>(h: Homes, lots: L[], toLocal: (lon: number, lat: number) => [number, number]): Map<L, Home> {
   const found = new Map<L, Home>();
+  const scores = new Map<L, number>();
   for (const home of h.homes) {
-    const [hx, hy] = toLocal(home.lon, home.lat);
-    let best: L | null = null;
-    let bestD = Infinity;
-    let near: L | null = null;
-    let nearD = 4;
-    for (const l of lots) {
-      if (found.has(l)) continue;
-      const d = Math.hypot(l.x - hx, l.y - hy);
-      if (home.id && l.id === home.id && d < 30 && d < bestD) {
-        best = l;
-        bestD = d;
-      }
-      if (d < nearD) {
-        near = l;
-        nearD = d;
-      }
-    }
-    const lot = best ?? near;
-    if (lot) found.set(lot, home);
+    const match = lotAt(lots, home.id, ...toLocal(home.lon, home.lat));
+    if (!match) continue;
+    const { lot, distance, same } = match;
+    // Every same-ID match ranks ahead of the redrawn-ID fallback.
+    const score = distance + (same ? 0 : 5);
+    const previous = scores.get(lot) ?? Infinity;
+    if (score < previous) {
+      scores.set(lot, score);
+      found.set(lot, home);
+    } else if (score === previous) found.delete(lot);
   }
   return found;
 }

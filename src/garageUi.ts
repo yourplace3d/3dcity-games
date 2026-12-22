@@ -1138,6 +1138,12 @@ export class GarageUi {
     }
     const r = sell(this.garage, id);
     if (!r) return;
+    if (this.host.game.cash + r.price > MAX_CASH) {
+      this.sure = 0;
+      this.shown = '';
+      this.host.toast(T.garageSaleFull(money(r.price)), 'info', 6000);
+      return;
+    }
     this.fetch(id);
     this.host.game.cash += r.price;
     this.host.game.onSave();

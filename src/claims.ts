@@ -17,7 +17,7 @@
 
 import { call, CallError, newCode, savedName } from './cloud';
 import { isPreview } from './preview';
-import type { Home } from './game/homes';
+import { lotAt, type Home } from './game/homes';
 
 const OWNER = '3da-owner';
 /** '1': the player chose to show their name on their homes */
@@ -117,42 +117,11 @@ export async function takenNear(s: number, w: number, n: number, e: number): Pro
   }
 }
 
-/**
- * Which building each claim is on, in a square: the nearest building with the claim's map number within
- * 30 m, or failing that (the map has redrawn it under a new number) the nearest within 4 m of its place, as
- * a home is found (`homesIn`). Several claims on one building are its flats held by others; a house or a
- * whole building is one player's.
- */
+/** Use the same position rule as owned homes. Several flat claims may share a building. */
 export function claimsIn<L extends { id: string; x: number; y: number }>(claims: Claim[], lots: L[], toLocal: (lon: number, lat: number) => [number, number]): Map<L, Taken> {
-  const byId = new Map<string, L[]>();
-  for (const l of lots) {
-    if (!l.id) continue;
-    const list = byId.get(l.id);
-    if (list) list.push(l);
-    else byId.set(l.id, [l]);
-  }
   const out = new Map<L, Taken>();
   for (const c of claims) {
-    const [cx, cy] = toLocal(c.lon, c.lat);
-    let lot: L | null = null;
-    let best = 30;
-    for (const l of byId.get(c.building) ?? []) {
-      const d = Math.hypot(l.x - cx, l.y - cy);
-      if (d < best) {
-        lot = l;
-        best = d;
-      }
-    }
-    if (!lot) {
-      best = 4;
-      for (const l of lots) {
-        const d = Math.hypot(l.x - cx, l.y - cy);
-        if (d < best) {
-          lot = l;
-          best = d;
-        }
-      }
-    }
+    const lot = lotAt(lots, c.building, ...toLocal(c.lon, c.lat))?.lot;
     if (!lot) continue;
     const t = out.get(lot);
     const whole = c.kind !== 'flat';

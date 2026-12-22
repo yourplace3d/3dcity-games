@@ -141,3 +141,20 @@ describe('homes', () => {
     });
   });
 });
+
+it('reserves the closest matching building for its owner regardless of save order', () => {
+  const local = (lon: number, lat: number): [number, number] => [lon, lat];
+  const home = { id: '7', lat: 0, lon: 0, kind: 'house' as const, paid: 700, rent: 80, street: '', place: '', at: 1 };
+  const lot = { id: '7', x: 0, y: 0 };
+  const save = { v: 1 as const, homes: [home], paidDay: '' };
+  const twins = [{ ...lot, x: -2 }, { ...lot, x: 2 }];
+  expect(homesIn(save, twins, local).size).toBe(0);
+  expect(homesIn(save, twins.reverse(), local).size).toBe(0);
+  for (const lon of [3, 5, 24]) {
+    const other = { ...home, lon };
+    for (const homes of [[other, home], [home, other]]) {
+      expect(homesIn({ v: 1, homes, paidDay: '' }, [lot], local).get(lot)).toBe(home);
+    }
+    if (lon >= 5) expect(homesIn({ v: 1, homes: [other], paidDay: '' }, [lot], local).size).toBe(0);
+  }
+});

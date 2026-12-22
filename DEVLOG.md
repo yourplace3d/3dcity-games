@@ -165,6 +165,14 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Offline trial · Estate E1
+
+The owner asked for a spec, integration review and example render. At the same camera angle, the Blender
+prototype showed a curved roof, cut wheel arches and a hinged hatch while retaining the [game estate’s](src/game/cars.ts)
+2.93 m wheelbase. The studio model uses 73,142 triangles versus 892 for the original. It loaded in Three.js.
+Browser performance remains untested. Keep the master for Animation Studio and compare a lighter, close-up
+version against the original in the [Geometry Lab](docs/geometry-lab.md) on iPad before any rollout.
+
 ## 22 December 2026 · Preview only · Adaptive driving and new crowd mesh
 
 The owner wanted another pedestrian approach before release. [Playable comparison](docs/geometry-lab.md#adaptive-playable-preview--pr-134) uses indexed body sections and existing poses. The plaza still dropped from 201 to 97 calls. Test the switch and recovery on physical devices.

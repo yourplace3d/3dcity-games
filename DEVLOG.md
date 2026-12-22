@@ -202,6 +202,22 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Save and ownership risks · Findings and proposals, nothing applied
+
+The owner — “Report findings and proposed solutions before making production database changes.”
+Codex's [handoff](docs/save-and-ownership-handoff.md) left three cases after #141 and #143. All three
+are reproduced, in a local PostgreSQL running the SQL the live project runs and in the shipped `src/cloud.ts`:
+an upgrade of a flat that the game never pays for keeps the server's building; a second device's save
+silently replaces the first's; unsent offline play is replaced by a newer server copy without a question.
+In production no unexplained case was found: the seven homes that are a flat in the save and a building
+on the server are first-home story players, where that is intended. This is a latent defect, not a live incident.
+
+[The findings](docs/save-and-ownership-findings.md) propose four steps: a history of replaced saves, a revision
+check with a conflict screen, a confirming sync after each purchase, and a 15-minute confirmation for
+upgrades. The SQL is in [docs/supabase/proposed](docs/supabase/proposed/README.md), the tests in
+[tools/db-test.mjs](tools/db-test.mjs) (a disposable PostgreSQL) and [tests/cloud.divergence.test.ts](tests/cloud.divergence.test.ts).
+Nothing is applied and the game is unchanged. Next: the owner decides on the steps and the four questions in the findings.
+
 ## 22 December 2026 · Property and cash · Released in #143
 
 A home marker could jump to a neighbour up to 30 m away. [Home matching](src/game/homes.ts) and

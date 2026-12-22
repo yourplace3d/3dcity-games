@@ -168,7 +168,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 22 December 2026 · Save recovery trial · Local only
+## 22 December 2026 · Save recovery · Release candidate
 
 Opening this browser's own device link skipped the server read. With $100 here and $900 online,
 a simulated $10 change sent $110. The trial reads first and sends $910. A failed read blocks

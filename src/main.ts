@@ -33,6 +33,10 @@ import { GarageUi } from './garageUi';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
+import { WORKS } from './worksTrial';
+import { hearLink, WorksUi } from './worksUi';
+import { readAsk, readNote, type Ask } from './game/works';
+import { tenantNames } from './game/names';
 import { homeKey } from './game/events';
 import { arriveLine, PartyUi } from './partyUi';
 import { readInvite, wantsMaker, type Invite } from './game/invite';
@@ -106,6 +110,8 @@ let homes: HomesUi | null = null;
 /** parties at the player's homes (`partyUi.ts`) */
 let party: PartyUi | null = null;
 let depot: DepotUi | null = null;
+/** the workshop trial (`worksUi.ts`): only with `?try=works` on a preview */
+let works: WorksUi | null = null;
 let company: CompanyUi | null = null;
 let companyDemo = false;
 let vanDemo = false;
@@ -164,6 +170,10 @@ addEventListener('pagehide', (e) => {
 let linkParty: SentParty | null = null;
 /** the party of the link, for the line under the place's name, for as long as its place is played */
 let partyShown: SentParty | null = null;
+/** a friend's workshop mission from the link (`game/works.ts`, a trial), until its card is up */
+let linkWork: Ask | null = null;
+/** what a friend's word from a link did to the player's workshop: said once the place is on screen */
+let worksNews: { line: string; good: boolean } | null = null;
 /** a birthday invitation from the link (`game/invite.ts`), until it starts; `at` once its place is known */
 let linkInvite: { inv: Invite; at?: LngLat } | null = null;
 /** the invitation, for the line under the place's name, for as long as its place is played */
@@ -575,6 +585,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     partyClosed();
   }
   partyShown = linkParty;
+  // a friend's workshop mission is for its own place too
+  if (linkWork && (Math.abs(at.lat - linkWork.from.lat) > 1e-6 || Math.abs(at.lon - linkWork.from.lon) > 1e-6)) {
+    linkWork = null;
+    worksClosed();
+  }
   // a birthday invitation is for its own place: the first place loaded (the address may have been looked up)
   if (linkInvite && linkInvite.at && (Math.abs(at.lat - linkInvite.at.lat) > 1e-6 || Math.abs(at.lon - linkInvite.at.lon) > 1e-6)) {
     linkInvite = null;
@@ -694,9 +709,21 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         resume:()=>{if(menuOpen)setPause(false);}, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
       depot = dep;
       (window as unknown as { depot: DepotUi }).depot = dep;
+      // the workshop trial, in the same part of a home's panel: never made in the live game
+      const wk = WORKS
+        ? new WorksUi({ game, toast, card: missionCard,
+            quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
+            owned: () => homes?.mine().homes ?? [],
+            spend: (price) => !!homes?.spend(price),
+            pay: (amount) => homes?.payOut(amount),
+            name: lastName, place: () => (placeKnown ? placeName : ''),
+            driver: (at, seed) => tenantNames(at.lat, at.lon, `works-${seed}`, 1)[0] ?? '',
+            stored: () => changed(), resume: () => { if (menuOpen) setPause(false); }, closed: worksClosed })
+        : null;
+      works = wk;
       homes = new HomesUi({
         propertyTeam:()=>company?.book.team??0,
-        depot: { draw: (h, panel) => dep.draw(h, panel), tag: () => dep.tag() },
+        depot: { draw: (h, panel) => { dep.draw(h, panel); wk?.draw(h, panel); }, tag: () => `${dep.tag()} ${wk?.tag() ?? ''}` },
         game,
         track: (h) => story?.followTenants(h),
         toast,
@@ -930,7 +957,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !companyDemo && !dropping && !sent && !linkParty && !linkWork && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -950,7 +977,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       }
     }
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
-    else if (linkParty || linkInvite) game.openPlay();
+    else if (linkParty || linkInvite || linkWork) game.openPlay();
     else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
@@ -977,7 +1004,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     arrived = false;
     save(at);
     // the address would give a city to guess away
-    if (!BAKED) history.replaceState(null, '', dropping ? withoutChallenge() : `${sent || linkParty || linkInvite ? location.search : withoutChallenge()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`);
+    if (!BAKED) history.replaceState(null, '', dropping ? withoutChallenge() : `${sent || linkParty || linkInvite || linkWork ? location.search : withoutChallenge()}#${at.lat.toFixed(5)},${at.lon.toFixed(5)}`);
     $('btn-menu').blur();
     status.textContent = '';
     // little on the map here: say so, and let them choose
@@ -1053,6 +1080,8 @@ function withoutChallenge(): string {
   q.delete('from');
   q.delete('xmas');
   q.delete('home');
+  q.delete('w');
+  q.delete('wk');
   const text = q.toString().replace(/=(?=&|$)/g, '');
   return location.pathname + (text ? `?${text}` : '');
 }
@@ -1061,6 +1090,20 @@ function begin(): void {
   $('thin').hidden = true;
   setScreen('play');
   if (placeKnown) arrive();
+  // a friend's word about the workshop, from a link: said once the place's name has been read
+  if (worksNews) {
+    const { line, good } = worksNews;
+    worksNews = null;
+    setTimeout(() => later(line, good ? 'good' : 'info', 10000), 2400);
+  }
+  // a friend's workshop mission from the link: its card, then the drive. Not the tour of the deliveries
+  if (linkWork && works) {
+    const a = linkWork;
+    linkWork = null;
+    works.startSent(a);
+    carHint = !coached();
+    return;
+  }
   // a friend's party from the link: its card, then the party. Not the tour of the deliveries, which says
   // nothing true of a party: a new player is told how to take a car once the party starts (`runOver`)
   if (linkParty && party) {
@@ -1224,6 +1267,14 @@ function inviteToRuns(): void {
   openJobs(false);
   startRun();
   toast(runToast(), 'info');
+}
+/** A friend's workshop mission is over or put down: its link leaves the address, so a reload is the game as usual. */
+function worksClosed(): void {
+  if (!BAKED && new URLSearchParams(location.search).has('w')) history.replaceState(null, '', withoutChallenge() + location.hash);
+  if (carHint) {
+    carHint = false;
+    setTimeout(() => playing && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), 600);
+  }
 }
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {
@@ -2034,7 +2085,7 @@ function paint(h: Hud): void {
     $('job').classList.toggle('late',!!h.job && h.job.left<10);
     $('job').dataset.kind= fare?'taxi':'supply';
     const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
-      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
+      : game.order.works ? T.worksLeg : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
     const title = fare && h.target && h.target.metres < 12 && passengerCar(game.car) ? T.rideStop : label;
     const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job ? fmtTime(h.job.left) : '',
       game.order.pay ? fmtMoney(game.order.pay) : ''].filter(Boolean).join(' · ');
@@ -2795,7 +2846,7 @@ $('btn-estate').addEventListener('click', () => {
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
   // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
+  return !!secret || !!rival || !!linkParty || !!linkInvite || !!linkWork || !!works?.busy() || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
@@ -3081,18 +3132,41 @@ if (makerKind)
     // card comes up before the place in the address has loaded (it said "Write the address first" on 8 December)
     makerKind === 'xmas' ? { here: () => (game?.world ? game.world.proj.toLngLat(...game.pos()) : undefined), from: lastName() } : {},
   );
-const sentGuess = BAKED || sentRun || sentParty || sentInvite ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
+// the workshop trial (`?try=works` on a preview): a friend's word back (`wk`) is taken into what this browser
+// keeps and leaves the address at once, so a reload does not say it again; a mission to drive (`w`) starts its place
+const heardWork = !WORKS || BAKED ? null : readNote(new URLSearchParams(location.search).get('wk') ?? '');
+let worksAt: LngLat | null = null;
+if (new URLSearchParams(location.search).has('wk') && WORKS && !BAKED) {
+  if (heardWork) {
+    const h = hearLink(heardWork);
+    worksNews = { line: h.line, good: h.good };
+    worksAt = h.at;
+  }
+  const q = new URLSearchParams(location.search);
+  q.delete('wk');
+  const text = q.toString().replace(/=(?=&|$)/g, '');
+  history.replaceState(null, '', location.pathname + (text ? `?${text}` : '') + location.hash);
+}
+const sentWork = !WORKS || BAKED || sentRun || sentParty || sentInvite ? null : readAsk(new URLSearchParams(location.search).get('w') ?? '');
+const sentGuess = BAKED || sentRun || sentParty || sentInvite || sentWork ? null : readGuess(new URLSearchParams(location.search).get('g') ?? '');
 if (sentGuess) countOpened(sentGuess.round.at);
 if (sentRun) void go(sentRun.course.start, sentRun.place || undefined, sentRun);
 else if (sentParty) {
   linkParty = sentParty;
   void go(sentParty.home, sentParty.place || undefined);
+} else if (sentWork) {
+  linkWork = sentWork;
+  void go(sentWork.from, sentWork.place || undefined);
 } else if (sentGuess) void drop(sentGuess);
+// a friend's word about the workshop: to the workshop, where it is said
+else if (worksAt) void go(worksAt);
 else if (fromLink) void go(fromLink);
 else if (linked) {
   $<HTMLInputElement>('q').value = linked;
   void search(linked);
 }
+// word of a mission this browser does not know, with no place to go to: said on the start screen
+else if (worksNews) status.textContent = worksNews.line;
 
 // The live build drops the stream tuner entirely, including the directory endpoints.
 const gameTuner = !!import.meta.env.VITE_PREVIEW && new URLSearchParams(location.search).get('try')?.split(',').includes('radio')

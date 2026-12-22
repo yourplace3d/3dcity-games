@@ -331,7 +331,7 @@ export class HomesUi {
         if (nearby && !nearby.hidden) nearby.click();
         return;
       }
-      this.panel.querySelector<HTMLButtonElement>('button:not(.swatch):not(.party):not(.talk):not(.sell)')?.click();
+      this.panel.querySelector<HTMLButtonElement>('button:not(.swatch):not(.party):not(.talk):not(.sell):not(.works)')?.click();
     });
   }
 

@@ -49,7 +49,7 @@ import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
-import { shownMetres } from './shownMetres';
+import { arrowPoints, shownMetres } from './shownMetres';
 import { wireStationTrial } from './radio/stationTrial';
 import { pursuitUi } from './pursuitUi';
 import { pursuitTrial } from './pursuitTrial';
@@ -2108,8 +2108,10 @@ function paint(h: Hud): void {
       put('arrow-m', '');
     } else {
       arrowSide = 0;
-      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
-      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      // at the edge of the screen: straight toward the goal (`shownMetres.ts`: the #142 trial; until then, in a
+      // car, the way the road goes next)
+      const [ax, ay] = arrowPoints([ndcX, ndcY], h.target.way);
+      const [dx, dy] = [ax * w / 2, ay * hh / 2];
       const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
       let x = w / 2 + dx * k;
       const y = hh / 2 - dy * k;

@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 22 December 2026, 21:43 UTC, by Claude. This block is changed on `main` only
+Last changed 22 December 2026, 22:02 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · 10 of 10 reports · owner decision pending**
@@ -19,7 +19,12 @@ Five fixes await review. [#135](https://github.com/yourplace3d/3dcity-games/pull
 state. The combined local checkout passed 1,111 tests, type checking and the production build.
 Codex recommends keeping phase 1 and reviewing these fixes before deciding on phase 2 or a permanent rule.
 
-**Live** at https://mindmacher.com/3da/ — `main` at `6af541b`, [deploy 151](https://github.com/yourplace3d/3dcity-games/actions/runs/51068009650), verified 22 December at 13:23 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `56b6839`, [deploy 152](https://github.com/yourplace3d/3dcity-games/actions/runs/51180561974), verified 22 December at 22:02 UTC.
+[Property and cash #143](https://github.com/yourplace3d/3dcity-games/pull/143) prevents home markers jumping to a neighbour when the original building is missing.
+A cancelled new purchase sends the homes actually kept. Garage sales require room for the whole price.
+Contested-home refunds use cash, then the bank, then wait for room. Delivery receipts show actual cash added.
+The deployed files matched the tested build and the compiled receipt check passed with mock services.
+
 [Save recovery #141](https://github.com/yourplace3d/3dcity-games/pull/141) checks a returning device link before uploading.
 A failed first save shows a retry form after reload. A missing confirmed save needs an explicit new save.
 The client blocks unchecked writes after a failed read. Two devices writing after both read the same revision
@@ -38,6 +43,9 @@ local game progress. The production game uses 3DA Radio. Until 26 December every
 a Christmas run (`?try=nochristmas` plays without it). The first five minutes and adaptive graphics remain live.
 
 **Owner decision, 22 December**
+
+- “Fix them and put live what you think makes sense once tested.” Released the property and cash changes in #143.
+  No database changes. An interrupted upgrade of an existing flat can still require server-side correction.
 
 - “Put live what you think makes sense”. Codex selected the client save fixes in #141.
   The property, economy and database proposals remain open.
@@ -191,7 +199,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 22 December 2026 · Property and cash · Release candidate
+## 22 December 2026 · Property and cash · Released in #143
 
 A home marker could jump to a neighbour up to 30 m away. [Home matching](src/game/homes.ts) and
 [shared claims](src/claims.ts) now use the 5 m ownership radius and preserve the 4 m redraw fallback.

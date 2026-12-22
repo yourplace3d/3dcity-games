@@ -53,6 +53,27 @@ including nothing there without the switch, no second pay, the player's own link
 A review by four readers and three checkers found 19 things; 17 were confirmed and are fixed or written above,
 two (a friend's square of town not holding both ends) were refuted: the game loads more of the town as the
 car goes.
+## The project index (#140): verified in a cloud session and merged (22 December 2026)
+
+By session_01SDAhzJJL67smZKZxrvDnCB. The owner, 22 December: "Ok merge #140 and update Now". Merged at `5174ba7`
+with the head pinned at `702611d`. No game file changed, nothing deployed.
+
+- **What it is.** `tools/project.mjs` reads GitHub across repositories (branches, pull requests, commit messages,
+  comments, Markdown at the branch heads) into a private cache and answers `related "symptom"`, `handoffs`,
+  `sessions` and others ([guide](docs/project-index.md)). The code map stays the tool for symbols in a checkout.
+- **What was tested**, on Node 22.23.5 and git 2.43.0 in a cloud session where repository listings and GraphQL
+  are refused: the six findings of the first review (D1 to D6) on the unmodified commit with an empty cache.
+  Counts equal GitHub's for the game repository (179 branches, 141 pull requests, 98 comments); all 362 stored
+  documents hash to their Git object IDs; a partial first refresh is saved, read offline with exit 2 and reused.
+  [Full results](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968689383). Before the merge, `main` merged with the head locally: 22 index tests, `tsc`, 1,124 game
+  tests and the build pass, and the tree on `main` after the merge is the tree tested (`3ecdde8`).
+- **Not tested.** A second GitHub login, the two companion repositories, review texts against real data (the
+  game repository has no reviews), Codex's environment, macOS and Windows.
+- **Open, handed to Codex** ([handoff](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156)). N1: an asked name is compared with GitHub's by exact letter case
+  (`sources.mjs` in `selectRepos` and `discover`, `cache.mjs` in `reusable`, `project.mjs` at the `--repo` check),
+  so `adam2kg/…` is left out with exit 0. N2: with listings refused and `PROJECT_REPOS` unset, a refresh with
+  `--repo X` saves X alone. Until both are fixed, a cloud session sets `PROJECT_REPOS` in GitHub's spelling.
+- **In a cloud session** the first build of the game repository took 70 to 192 s; cached reads about 1 s.
 
 ## "Bring your game over" taken off the start screen (live since 20 December 2026, 16:01 UTC)
 

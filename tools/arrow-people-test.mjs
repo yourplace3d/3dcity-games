@@ -2,8 +2,10 @@
 // (tools/stand-in-map.mjs): someone on foot walked through other people, and the yellow arrow pointed at
 // the goal as the crow flies, where the way was only on the little map.
 // 1. On foot: walk straight into someone standing still; you stop at them and step round, never through.
-// 2. In a car far from the goal: the arrow at the screen's edge points the way the route goes next
-//    (`hud().target.way`), and its turn on the screen is that direction.
+// 2. In a car far from the goal: the arrow at the screen's edge points straight at the goal (the owner, 22
+//    December 2026, the #142 trial: "it should point directly that helps find the spawned target"). From 5
+//    December until then it pointed the way the route goes next (`hud().target.way`), which is still worked
+//    out for the way drawn on the street.
 // node tools/arrow-people-test.mjs (SHOTS=<folder> for pictures)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -21,7 +23,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await fakeMap(page);
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
-  const base = server.resolvedUrls.local[0];
+  // a plain visit whatever the day: until 26 December a visit begins with a Christmas run, which lays no open jobs
+  const base = server.resolvedUrls.local[0] + '?try=nochristmas';
   await page.goto(base);
   // the tour done and open jobs: nothing on the screen but the game
   await page.evaluate(() => { localStorage.setItem('3da-coached', '1'); localStorage.setItem('3da-mode', 'jobs'); });
@@ -67,7 +70,7 @@ try {
   await page.waitForTimeout(800);
   await shot('people-on-foot');
 
-  console.log('2. In a car, far from the goal: the arrow points the way the road goes next');
+  console.log('2. In a car, far from the goal: the arrow points straight at the goal');
   await page.evaluate(() => {
     const g = window.game;
     const c = g.cars.filter((c) => c.driver === 'none' || c.driver === 'ai').sort((a, b) => Math.hypot(a.x - g.me.x, a.y - g.me.y) - Math.hypot(b.x - g.me.x, b.y - g.me.y))[0];
@@ -102,11 +105,11 @@ try {
   const t = seen.target;
   assert.ok(t, 'the arrow has a goal');
   assert.ok(Math.max(Math.abs(t.ndcX), Math.abs(t.ndcY)) >= 0.86, 'the goal is out of the picture');
-  assert.ok(t.way, 'in a car, the arrow knows the way ahead');
+  assert.ok(t.way, 'in a car, the way ahead is known (for the way drawn on the street)');
   const wayDeg = (Math.atan2(t.way[0] * seen.w, t.way[1] * seen.h) * 180) / Math.PI;
   const straightDeg = (Math.atan2(t.ndcX * seen.w, t.ndcY * seen.h) * 180) / Math.PI;
   console.log(`  the arrow turns ${seen.rot.toFixed(0)}°: the way ahead ${wayDeg.toFixed(0)}°, the goal as the crow flies ${straightDeg.toFixed(0)}°`);
-  assert.ok(Math.abs(((seen.rot - wayDeg + 540) % 360) - 180) < 2, 'the arrow on the screen points the way ahead');
+  assert.ok(Math.abs(((seen.rot - straightDeg + 540) % 360) - 180) < 2, 'the arrow on the screen points straight at the goal');
   await shot('arrow-in-car');
 
   console.log('3. Back on foot: the arrow points straight at the goal again');

@@ -202,6 +202,57 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Trial · The arrow points straight at the goal and says the straight-line distance (#142)
+
+The owner, with an iPad screenshot of the #142 preview in New York (free play, in a parked car, an arrow at the
+edge saying "760 m", the bell "Freunde" pulsing, friends in their pink ring beside the car): "It s not clear
+what should be done here. Take a look again at the arrow again maybe it s better the arrow shows direct
+distance instead of gps way m".
+
+In the trial the arrow at the edge and the task's line both say the straight line ([`src/shownMetres.ts`](src/shownMetres.ts),
+one place to turn it back). On the stand-in map in touch Chromium: "750 m" where the way by road was 980 m.
+
+The owner, having played that: "The arrow does not need to show the road it should point directly that helps
+find the spawned target which may sometimes be in unfamiliar places". So the arrow at the edge now also points
+straight at the goal, in a car as on foot (the same file). From 5 December, after a player on r/WebGames, a
+car's arrow pointed where the road goes next. The way by road is still drawn on the street and on the little
+map. In [the arrow's browser check](tools/arrow-people-test.mjs): the arrow turns -9°, straight at a package
+323 m off, where the road first led off at -90°. What it costs: across a river or a
+railway the number reads far too short again, 100 m for 1,300 m of road in [the test town](tests/arrowByRoad.test.ts),
+which is why 13 December changed it; and the number no longer counts down steadily while the arrow is followed.
+Not checked: real map tiles, an iPad.
+
+**A trial, not decided.** Seen on that screen and not changed: in free play nothing says what the arrow leads to
+(the nearest package; there is no task line until one is taken). Suggested: its name on the arrow, as
+"Lieferung · 760 m". Not found: why the friends' card did not come up beside the parked car. In Chromium, friends
+who ring while the car stands 26 m from the door are met at once. The owner: "The freunde bell was gone. I saw
+it briefly only". The friends' ring ends by itself at midnight by the player's clock, and the screenshot was
+taken at 23:50: likely that, not confirmed.
+
+## 22 December 2026 · Trial · With FM on, only the lit FM button stays (#142)
+
+The owner, with a screenshot of the live game on a phone (German, the Christmas run's first minute, FM on):
+"if the radio is on it is totally overloaded. Start with making the radio minimum when activated, but we may
+do a whole session now only about UI and HUD". On that screen the tuner sat under the little map, over the
+street ahead of the car, for as long as the radio played: 238 × 111 px on a 390 px phone.
+
+In [#142](https://github.com/yourplace3d/3dcity-games/pull/142) (asked whether to open it for a preview, the
+owner: "Yes") the tuner shows on the tap that switches FM on and shuts by
+itself 4.5 s after the last touch on it, or at once at a touch anywhere else. While the radio plays, the yellow
+FM button is all it shows. A tap on FM shows the tuner again; a tap on FM while it shows switches the radio
+off. Back in a car or back to the tab, the music returns without the tuner. Bulletins are heard where the
+announcer is on and read only while the tuner is open: a default listener (announcer off) no longer sees them
+pass. The same holds for the stream tuner of `?try=radio`. The listening room (`radio.html`) keeps its tuner open.
+
+Checked: [unit tests](tests/radio.test.ts) and a [phone check](tools/radio-panel-test.mjs) in touch Chromium
+on the stand-in map at 390 × 844 and 360 × 740, in German. Not checked: an iPhone or iPad, real map tiles,
+a screen on its side, the stream tuner in a browser. To play on a phone: the
+[Christmas run's first minute](https://yourplace3d.github.io/3dcity-games/preview/pr-142/?first5) or a
+[plain run](https://yourplace3d.github.io/3dcity-games/preview/pr-142/?try=nochristmas); get in a car and tap
+**FM**. **A trial, not decided.** Open with the owner: whether
+4.5 s is right, whether switching off in two taps is right, whether bulletins should pass as one line while
+the tuner is shut, and what the HUD session takes next.
+
 ## 22 December 2026 · Property and cash · Released in #143
 
 A home marker could jump to a neighbour up to 30 m away. [Home matching](src/game/homes.ts) and

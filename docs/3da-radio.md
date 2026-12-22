@@ -6,6 +6,8 @@
 
 Start silent on every page load. In a car, tap **FM** to tune in to **Local FM** on first use, then use the station button to cycle. Tap FM again to switch off. The compact tuner shows the station, city where known, track and a short caption during bulletins. Include track skip, volume and an optional local announcer. Keep the game sound switch as master mute. Use the existing placement rules for the mini-map and property card.
 
+**Trial, 22 December 2026, not on `main`'s live game until the owner says so.** In the game the tuner is shut while the radio plays, so that the lit FM button is all the radio shows ([`src/radio/drawer.ts`](../src/radio/drawer.ts)). It shows on the tap that switches FM on and shuts 4.5 s after the last touch on it, or at once at a touch elsewhere. A tap on FM shows it again, and a tap on FM while it shows switches the radio off. Music that returns by itself, in the next car or back in the tab, returns without the tuner. Captions are read only while the tuner is open. The listening room keeps its tuner open.
+
 | Station | Sound and programming |
 | --- | --- |
 | Local FM | Regional rhythm, chords, bass and lead. Compare Berlin's regular club kick with Rio's syncopated guitar-like chords and Tokyo's electric keys. |

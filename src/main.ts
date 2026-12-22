@@ -49,6 +49,7 @@ import { drawTrophies, earnedIn, SIGHT_POINTS, Trophies } from './trophies';
 import { flatsFree, FLAT_POINTS, HOUSE_POINTS, loadPoints, POINTS_MAX } from './game/homePoints';
 import { fullNote } from './full';
 import { wireRadio } from './radio';
+import { arrowPoints, shownMetres } from './shownMetres';
 import { wireStationTrial } from './radio/stationTrial';
 import { pursuitUi } from './pursuitUi';
 import { pursuitTrial } from './pursuitTrial';
@@ -2016,10 +2017,10 @@ function paint(h: Hud): void {
   // the task always in sight (the owner, 27 and 28 November 2026: "one must be able to read the task
   // somewhere"): a job; else the car looked for, step by step; else the open chapter while its way is shown
   const far = (m: number | null) => (m === null ? '' : ` · ${fmtM(m)}`);
-  // how far it is, as shown: by road while driving with the way known (`Hud.target.road`), else a straight line.
-  // Until 13 December 2026 always a straight line, which across a river or a railway read far too short
-  const toGoal = h.target ? h.target.road ?? h.target.metres : 0;
-  const toDoor = h.job ? fmtM(h.job.road ?? h.job.metres) : '';
+  // how far it is, as shown (`shownMetres.ts`): in the #142 trial a straight line, the same on the arrow and in
+  // the task's line. From 13 December 2026 until then by road while driving with the way known
+  const toGoal = h.target ? shownMetres(h.target.metres, h.target.road) : 0;
+  const toDoor = h.job ? fmtM(shownMetres(h.job.metres, h.job.road)) : '';
   const storyTask = !game?.teamTarget && !h.job && !h.find && h.target?.kind === 'guide' ? story?.taskLine(far(toGoal), h.target.metres) ?? null : null;
   // on the way to a door someone rang at (`doorbellUi.ts`): who waits there, and how far
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
@@ -2036,7 +2037,7 @@ function paint(h: Hud): void {
     const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
       : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
     const title = fare && h.target && h.target.metres < 12 && passengerCar(game.car) ? T.rideStop : label;
-    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job ? fmtTime(h.job.left) : '',
+    const metrics = [fmtM(h.job ? shownMetres(h.job.metres, h.job.road) : toGoal), h.job ? fmtTime(h.job.left) : '',
       game.order.pay ? fmtMoney(game.order.pay) : ''].filter(Boolean).join(' · ');
     const job = $('job');
     if (job.textContent !== title + metrics) {
@@ -2107,8 +2108,10 @@ function paint(h: Hud): void {
       put('arrow-m', '');
     } else {
       arrowSide = 0;
-      // at the edge of the screen: toward the goal, or in a car the way the road goes next (`wayAhead.ts`)
-      const [dx, dy] = h.target.way ? [h.target.way[0] * w / 2, h.target.way[1] * hh / 2] : [ndcX * w / 2, ndcY * hh / 2];
+      // at the edge of the screen: straight toward the goal (`shownMetres.ts`: the #142 trial; until then, in a
+      // car, the way the road goes next)
+      const [ax, ay] = arrowPoints([ndcX, ndcY], h.target.way);
+      const [dx, dy] = [ax * w / 2, ay * hh / 2];
       const k = Math.min((w / 2 - margin) / Math.abs(dx || 1e-6), (hh / 2 - margin) / Math.abs(dy || 1e-6));
       let x = w / 2 + dx * k;
       const y = hh / 2 - dy * k;
@@ -2120,7 +2123,7 @@ function paint(h: Hud): void {
       arrow.style.transform = `translate(${p.x}px, ${p.y}px)`;
       arrow.style.setProperty('--rot', `${(Math.atan2(dx, dy) * 180) / Math.PI}deg`);
       arrow.style.setProperty('--ly', p.y > hh / 2 ? '-30px' : '20px');
-      put('arrow-m', fmtM(h.target.road ?? h.target.metres));
+      put('arrow-m', fmtM(shownMetres(h.target.metres, h.target.road)));
     }
   }
 
@@ -3100,6 +3103,7 @@ const gameTuner = !!import.meta.env.VITE_PREVIEW && new URLSearchParams(location
 const radio = gameTuner({
   power: $<HTMLButtonElement>('btn-radio'),
   bar: $('radio-bar'),
+  minimal: true,
   output: () => sound.radioBus,
   message: toast,
   conditions: () => {

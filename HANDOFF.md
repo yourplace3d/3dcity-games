@@ -4,6 +4,66 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The arrow points straight and says the straight line (trial, 22 December 2026, #142)
+
+By session_01SDAhzKYJjnrpRUWyHQBDBV, on the owner's "maybe it s better the arrow shows direct distance instead of
+gps way m" (the devlog has the whole sentence and the screen).
+
+- **What changed:** `src/shownMetres.ts` (new) is the one place that says which distance the screen shows;
+  `src/main.ts` calls it for `toGoal`, `toDoor`, a taxi order's line and `#arrow-m`. It returns the straight line.
+  `Hud.target.road` and `Hud.job.road` are still worked out (`Game.byRoad`) and still tested
+  (`tests/arrowByRoad.test.ts`); the tour's check at `main.ts` ("metres > 32" for the drawn line) still reads the
+  road. To go back: return `road ?? air`.
+- **Then the direction too,** on the owner's "it should point directly that helps find the spawned target which
+  may sometimes be in unfamiliar places": `arrowPoints` in the same file returns the goal's direction, not
+  `Hud.target.way`. `way` is still worked out: the tour's stick hint (`dragAngle` in `main.ts`) and its "line
+  drawn" check read it. To go back: return `way ?? goal`. `tools/arrow-people-test.mjs` now expects the straight
+  direction, and opens the page with `?try=nochristmas`: as a Christmas visit it timed out waiting for open jobs
+  (it did before this change too, in December).
+- **Both lines, not the arrow alone,** so that the arrow and the task's line never show two numbers for one goal.
+  The owner spoke of the arrow only: the task's line is this session's choice, to be undone if they want it by road.
+- **Tested:** `tests/shownMetres.test.ts`, 1,120 tests, `tsc`, build; by hand in touch Chromium (iPad Pro 11,
+  German, stand-in map): arrow "750 m" with 746 m straight and 980 m by road; with a package on board the arrow
+  and the line agree.
+- **Open, about the owner's screen:** the doorbell's friends stood in their ring beside the owner's parked car
+  and their card did not come (the bell still pulsed, not answered). `DoorbellUi.look` meets them when
+  `atDoor(...) === 'here' && this.left && free`. Here that fired at once at 26 m. Not reproduced; candidates
+  not ruled out: `left` false, `game.offersPaused` (the street drawer's Taxi was lit), a door spot further off
+  than the ring looks. Ask the owner what came next before changing anything. The owner then: "The freunde bell
+  was gone. I saw it briefly only". `lapsed()` in `game/doorbell.ts` ends a friends' ring when the day changes,
+  and the screenshot's clock said 23:50, so midnight is the likely end of it. Not confirmed.
+
+## The radio's tuner shut while the radio plays (trial, 22 December 2026, #142, branch `claude/pensive-curie-2xem76`)
+
+By session_01SDAhzKYJjnrpRUWyHQBDBV. The owner, 22 December, with a phone screenshot of the live game: "if the
+radio is on it is totally overloaded. Start with making the radio minimum when activated, but we may do a whole
+session now only about UI and HUD". Not merged, not live. Pull request
+[#142](https://github.com/yourplace3d/3dcity-games/pull/142), opened on the owner's "Yes" for a preview on their phone.
+
+- **What changed:** `src/radio/drawer.ts` (new) owns `#radio-bar`'s `hidden`. `wireRadio` and `wireStationTrial`
+  take `minimal` (the game passes it in `src/main.ts`; the listening room `src/radio/studio.ts` does not, and
+  behaves as before). With `minimal`: the bar opens only from a tap (`tune()` in `radio.ts`; `byTap` in the
+  stream tuner), never from `sync()` alone, so getting back into a car or coming back to the tab brings the
+  music without the bar. FM: off → on and open; on and shut → open; on and open → off. `aria-expanded` on FM.
+- **Why 4.5 s (`OPEN_MS`):** a guess, long enough to read station and track and reach "Sender", not measured on
+  a player. A finger held on the bar (the volume) stops the clock until it lifts (`pointerup` on `window`). A
+  `pointerdown` anywhere outside the bar and FM shuts it at once (capture phase on `document`, so the stick's
+  own handlers cannot swallow it).
+- **What is lost, on purpose:** the bulletin's caption lives inside the bar, so with the bar shut it is not
+  seen. The announcer is off by default (`readDial`), so most players no longer see the news pass at all.
+  `body.radio-on` still means "playing", as `keepClear` reads it. `T.radioCaptions` ("Captions are on") is
+  unchanged and now true only for the open tuner.
+- **Tested:** `tests/radio.test.ts` (five new cases; they need `minimal` and `OPEN_MS`, which the code before
+  does not have), 1,118 tests, `tsc`, build. `tools/radio-panel-test.mjs` in touch Chromium on the stand-in map,
+  390 × 844 and 360 × 740, German: with FM on, nothing more is on the screen than before FM. The open tuner
+  is as before, 238 × 111 px. Map tiles are not reachable from the cloud container, so nothing ran on real tiles.
+- **Not tested:** iPhone or iPad Safari, a phone on its side, a desktop by hand, the stream tuner in a browser
+  (unit test only).
+- **Seen on the same screens, not touched** (for the HUD session the owner spoke of): on a 390 px phone the
+  coach card's "SARAH · LIEFERN" breaks into three lines beside "Einführung überspringen"; the job panel's first
+  line ends in a lone "·"; the way's length is shown three times (job panel, arrow, little map); the cash panel
+  is five rows in the first minute.
+
 ## "Bring your game over" taken off the start screen (live since 20 December 2026, 16:01 UTC)
 
 By session_01SDAhzH2XYMS8Lkoi4EZVeC. The owner, 20 December: "The idea of importing the old game saves is an old

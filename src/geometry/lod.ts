@@ -59,8 +59,8 @@ export function indexed(g: BufferGeometry, recipe?: Recipe) {
   out.computeBoundingSphere();
   return out;
 }
-export function fleet(kind: Kind) {
-  const plain = models(kind),
+export function fleet(kind: Kind, colour?: string) {
+  const plain = models(kind,colour),
     packed = plain.map((g, i) => indexed(g, recipes[kind][i]));
   return {
     plain,

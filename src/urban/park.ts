@@ -18,7 +18,7 @@ export async function district(state: ReturnType<typeof stage>, area: keyof type
   const { scene, camera, renderer } = state;
   const rig = cameraRig(state, w);
   const forest = w.trees && grove(w.trees);
-  const people = walkers((x, y) => w.groundY(x, y));
+  const people = walkers((x, y) => w.groundY(x, y), new URLSearchParams(location.search).get('mesh') === 'studio');
   scene.add(w.model.group, people.group, people.original);
   if (forest) scene.add(forest.group);
   let now = 0,

@@ -2,9 +2,8 @@ import { Body, box, buildBody, carBody, GLASS, prism, surf, wheel } from '../gam
 import { SPECS } from '../game/cars';
 export const paint = { sport: '#ffad0a', police: '#f2f2ee' };
 export type Kind = keyof typeof paint;
-export function models(kind: Kind) {
+export function models(kind: Kind, colour = paint[kind]) {
   const m = SPECS[kind],
-    colour = paint[kind],
     original = carBody(kind, '', colour, m);
   const medium = buildBody(kind, '', colour, m, 5);
   const police = kind === 'police',

@@ -60,11 +60,36 @@ export function stage(view: HTMLCanvasElement) {
 }
 
 export async function district(stageState: ReturnType<typeof stage>, area: keyof typeof centers) {
-  const { scene, camera, sun, renderer } = stageState;
+  const { scene } = stageState;
   const w = await World.load(centers[area], 2048);
+  if (!w.model.buildingLayer) {
+    w.dispose();
+    throw Error('No building data in this square.');
+  }
+  const rig = cameraRig(stageState, w);
+  scene.add(w.model.group);
+  const city = buildings(w, stageState, rig);
+  return {
+    ...city,
+    area,
+    info: () => ({ ...city.info(), area }),
+    pose: rig.pose,
+    update: rig.update,
+    dispose() {
+      scene.remove(w.model.group);
+      city.dispose();
+      w.dispose();
+    },
+  };
+}
+export function buildings(
+  w: World,
+  stageState: Pick<ReturnType<typeof stage>, 'scene' | 'camera' | 'sun' | 'renderer'>,
+  rig: { distance: number; focal: number; target: Stop },
+) {
+  const { scene, camera, sun, renderer } = stageState;
   const layer = w.model.buildingLayer;
   if (!layer) {
-    w.dispose();
     throw Error('No building data in this square.');
   }
   const { build } = layer;
@@ -79,22 +104,21 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
   const models = findModels(w, layer.build);
   const extras = new Group();
   for (const m of models) extras.add(...m.levels);
-  scene.add(w.model.group, extras, batch.mesh);
+  scene.add(extras, batch.mesh);
   const empty = new Set<number>();
   let skip = empty,
     mask = 0;
   const point = new Vector3();
   const hidden: Mesh[] = [];
-  const rig = cameraRig(stageState, w);
-  const { pose, update } = rig;
+
   function reset() {
     for (const m of models) m.level = -1;
   }
-  function render(mode: number) {
+  function render(mode: number, useFacades = true) {
     const detail = mode === 2,
       packed = mode !== 0;
     const near = !!w.detail?.batched;
-    const material = detail ? styled : normal;
+    const material = detail && useFacades ? styled : normal;
     let bits = 0;
     for (const [i, m] of models.entries()) {
       const depth = -point.copy(m.anchor).applyMatrix4(camera.matrixWorldInverse).z;
@@ -124,14 +148,17 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
             hidden.push(m);
           }
     }
-    if (detail && near)
+    if (detail && useFacades && near)
       for (const child of cells!.children)
         if (child instanceof Mesh && child.material === normal) child.material = styled;
     try {
+      extras.visible = true;
       renderer.render(scene, camera);
     } finally {
+      batch.mesh.visible = false;
+      extras.visible = false;
       for (const m of hidden) m.visible = true;
-      if (detail && near)
+      if (detail && useFacades && near)
         for (const child of cells!.children)
           if (child instanceof Mesh && child.material === styled) child.material = normal;
     }
@@ -141,7 +168,6 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
   function info() {
     return {
       place: rig.target.title,
-      area,
       buildings: build.count,
       baseTriangles: build.triangles,
       models: models.map((m) => m.kind),
@@ -153,7 +179,7 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
     };
   }
   function dispose() {
-    scene.remove(w.model.group, extras, batch.mesh);
+    scene.remove(extras, batch.mesh);
     for (const m of models)
       for (const mesh of m.levels) {
         mesh.geometry.dispose();
@@ -161,9 +187,8 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
       }
     batch.dispose();
     styled.dispose();
-    w.dispose();
   }
-  return { pose, update, reset, render, info, dispose, area };
+  return { reset, render, info, dispose };
 }
 export function cameraRig(state: ReturnType<typeof stage>, w: World) {
   const { camera, sun, renderer } = state;

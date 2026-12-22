@@ -165,6 +165,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Preview only · Adaptive driving and new crowd mesh
+
+The owner wanted another pedestrian approach before release. [Playable comparison](docs/geometry-lab.md#adaptive-playable-preview--pr-134) uses indexed body sections and existing poses. The plaza still dropped from 201 to 97 calls. Test the switch and recovery on physical devices.
+
 ## 22 December 2026 · Preview only · Berlin video playback
 
 The owner could not watch the attachments. [Watch both public comparisons](https://yourplace3d.github.io/3dcity-games/preview/pr-134/watch.html) with native controls or open each MP4 directly. The private chase stays local. Check playback on physical Safari.

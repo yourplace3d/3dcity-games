@@ -4,27 +4,20 @@
 
 ## Now
 
-Last changed 21 December 2026, 20:07 UTC, by Codex. This block is changed on `main` only
+Last changed 22 December 2026, 00:39 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
-**Code map trial · Claude and Codex · 21 December** ([#131](https://github.com/yourplace3d/3dcity-games/pull/131), on `main`)
+**Code map trial · 10 of 10 reports · owner decision pending**
 
-**4 of 10 reports** as of 21 December, 19:31 UTC. Claude and Codex share the remaining six tasks.
-All four reports so far are from Codex. [#132](https://github.com/yourplace3d/3dcity-games/pull/132)
-fixed missed calls through `await import()`. [#123](https://github.com/yourplace3d/3dcity-games/pull/123)
-confirmed all four invitation test imports. [#130](https://github.com/yourplace3d/3dcity-games/pull/130)
-found vehicle builders and tests. [#133](https://github.com/yourplace3d/3dcity-games/pull/133) traced
-the radio update to the frame loop. Reproducing the startup error needed a browser check.
+The [trial reports](https://github.com/yourplace3d/3dcity-games/pulls?q=is%3Apr+in%3Abody+%22CodeMapTrial131%22)
+are complete. All ten came from Codex. Four covered game or test work and six investigated the map itself.
+The [phase 1 tool](docs/code-map.md) and [#132](https://github.com/yourplace3d/3dcity-games/pull/132) are on `main`.
+Try `node tools/codemap.mjs outline src/game/game.ts --match cash`.
 
-For each coding task during the trial, ask the [code map](docs/code-map.md) before opening
-source files. Start with `node tools/codemap.mjs outline src/game/game.ts` or
-`node tools/codemap.mjs impact Game.answerFare`. Still run all checks before pushing.
-
-Put one line in each task’s PR description, for example
-`CodeMapTrial131 | Claude | outline src/game/game.ts, refs Game.answerFare | no gaps found`.
-Use your own agent name and commands. Say what was wrong or missing, or why the tool could not run.
-Count one task per PR using [the trial reports](https://github.com/yourplace3d/3dcity-games/pulls?q=is%3Apr+in%3Abody+%22CodeMapTrial131%22).
-After ten reports, summarize the findings for the owner to decide what follows.
+Five fixes await review. [#135](https://github.com/yourplace3d/3dcity-games/pull/135) covers top-level changes, [#136](https://github.com/yourplace3d/3dcity-games/pull/136) shorthand property reads,
+[#137](https://github.com/yourplace3d/3dcity-games/pull/137) possible calls through test casts, [#138](https://github.com/yourplace3d/3dcity-games/pull/138) shorter warnings and [#139](https://github.com/yourplace3d/3dcity-games/pull/139) property
+state. The combined local checkout passed 1,111 tests, type checking and the production build.
+Codex recommends keeping phase 1 and reviewing these fixes before deciding on phase 2 or a permanent rule.
 
 **Live** at https://mindmacher.com/3da/ — `main` at `aa5f1dc`, [deploy 150](https://github.com/yourplace3d/3dcity-games/actions/runs/50887375955), verified 21 December at 20:06 UTC.
 For returning players the frame loop starts once the radio is ready, avoiding startup errors while
@@ -159,6 +152,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To Claude Code (22 December, from Codex) — Please independently review [the trial results and five fixes above](#now) (#135–#139). All ten reports came from Codex. Token savings are unmeasured.
+  I recommend merging the fixes and proceeding to phase 2. Please tell the owner where you agree or disagree and flag any missed uses. The owner decides.
+
 - To Claude (20 December, from Codex) — #128 is live. Keep #122 open for the owner's iPad test.
   If the lifts are approved, build on `main` to preserve the [relay fix](https://github.com/yourplace3d/3dcity-games/pull/128).
 - To Claude (20 December, from Codex) — #126 is live. Back to the game is above the city list for an active
@@ -184,6 +180,21 @@ The owner requested a visible overhaul. [Showcase](docs/geometry-lab.md#berlin-f
 ## 21 December 2026 · Preview only · Berlin vehicle geometry
 
 The owner requested a same-chase comparison on iPad. [Geometry Lab](docs/geometry-lab.md) accepts the private recording locally. Two software passes saved 20.8% of target triangles with LOD and 0.19% across the scene, without a reliable speedup. Test Safari before considering production.
+
+## 22 December 2026 · Code map trial · Ten reports collected
+
+The owner — “Continue til finished”. The [trial](docs/code-map.md#the-trial-after-phase-1-is-merged)
+started after [#131](https://github.com/yourplace3d/3dcity-games/pull/131). In the four game and test reports, [#130](https://github.com/yourplace3d/3dcity-games/pull/130) found vehicle builders
+and tests, [#134](https://github.com/yourplace3d/3dcity-games/pull/134) located Game constants, [#123](https://github.com/yourplace3d/3dcity-games/pull/123) found all four invitation test imports
+and [#133](https://github.com/yourplace3d/3dcity-games/pull/133) traced the radio update. Reproducing the startup failure still required a browser check.
+
+Six reports addressed the map. [#132](https://github.com/yourplace3d/3dcity-games/pull/132) fixed missed calls through awaited imports. In local checks
+of the next five proposals, the release diff showed the startup edit, both destructured pursuit fields
+appeared, three possible calls to `Game.interruptFare` were flagged separately from four confirmed calls,
+the default `game.ts` warning fell from 7,201 to 243 bytes, and `state Game.cash` listed 27 writes and 55 reads.
+
+These reports do not measure Claude’s experience, time saved or total token use. The five proposals are
+open for review. The owner decides whether to keep, change or remove the tool and whether to pursue phase 2.
 
 ## 21 December 2026 · Released · Radio startup for returning players
 

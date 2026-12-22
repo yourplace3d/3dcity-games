@@ -4,11 +4,12 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## The radio's tuner shut while the radio plays (trial, 22 December 2026, branch `claude/pensive-curie-2xem76`)
+## The radio's tuner shut while the radio plays (trial, 22 December 2026, #142, branch `claude/pensive-curie-2xem76`)
 
 By session_01SDAhzKYJjnrpRUWyHQBDBV. The owner, 22 December, with a phone screenshot of the live game: "if the
 radio is on it is totally overloaded. Start with making the radio minimum when activated, but we may do a whole
-session now only about UI and HUD". Not merged, not live, no pull request yet (none was asked for).
+session now only about UI and HUD". Not merged, not live. Pull request
+[#142](https://github.com/yourplace3d/3dcity-games/pull/142), opened on the owner's "Yes" for a preview on their phone.
 
 - **What changed:** `src/radio/drawer.ts` (new) owns `#radio-bar`'s `hidden`. `wireRadio` and `wireStationTrial`
   take `minimal` (the game passes it in `src/main.ts`; the listening room `src/radio/studio.ts` does not, and

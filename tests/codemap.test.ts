@@ -84,6 +84,16 @@ it('finds tests via calls and imports and combines them with callers', () => {
     ...callers, path, run, warning]);
 });
 
+it('reports top-level edits once, including a hunk that also touches a declaration', () => {
+  const diff = '+++ b/src/trip.ts\n@@ -1 +1,3 @@\n@@ -8 +8 @@';
+  expect(lines('changed', '', { diff })).toEqual([
+    'top level  src/trip.ts:1', 'trip  function  src/trip.ts:3-6  export function trip(counter: Counter) {',
+    'called by (1)', '  tests/trip.test.ts  tests/trip.test.ts:2',
+    'tests/trip.test.ts → src/trip.ts', run, 'not seen: ' + blind]);
+  expect(lines('changed', '', { diff: '+++ b/src/trip.ts\n@@ -2 +1,0 @@' })).toEqual([
+    'top level  src/trip.ts:1', 'called by (0)', 'tests/trip.test.ts → src/trip.ts', run, 'not seen: ' + blind]);
+});
+
 it('prints a repeated caller once, marked, and follows imports to a file', () => {
   const twice = { ...graph, edges: [...graph.edges,
     { from: 'trip', to: 'Counter.run', kind: 'call' as const, line: 5 }] };

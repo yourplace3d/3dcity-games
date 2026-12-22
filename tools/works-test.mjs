@@ -162,6 +162,7 @@ try {
   await said(me, /This home is your workshop now: Bakery/);
   const made = await panel(me, home);
   assert.match(made.text, /Your workshop: Bakery/);
+  assert.match(made.text, /Workshop · trial/, 'the word trial in the panel');
   assert.match(made.text, /Flour: 0 of 2 · Bread made here: 0/);
   assert.deepEqual(made.buttons, ['Drive it myself', 'Ask a friend', 'Give it to a driver ($40)', 'Close the workshop']);
   const cash0 = await me.evaluate(() => game.cash);
@@ -234,7 +235,7 @@ try {
   await friend.waitForFunction(() => !document.getElementById('mission').hidden, null, { timeout: 60000 });
   const card = await friend.evaluate(() => ({ kicker: document.getElementById('mission-kicker').textContent, title: document.getElementById('mission-title').textContent, text: document.getElementById('mission-text').textContent, yes: document.getElementById('btn-mission-yes').textContent, no: document.getElementById('btn-mission-no').textContent }));
   assert.deepEqual(card, { kicker: 'Workshop · trial', title: 'Adam asks for a hand', text: card.text, yes: 'Accept and let Adam know', no: 'Not now' });
-  assert.match(card.text, /^Bring Flour to their workshop( in .+)?\. Fetch it at: Shop\. It pays \$120 in your game\.$/, card.text);
+  assert.match(card.text, /^Bring flour to their workshop( in .+)?\. Fetch it at: Shop\. It pays \$120 in your game\.$/, card.text);
   assert.equal(await friend.evaluate(() => game.run.over), true, 'no Christmas run, no run of three');
   if (process.env.SHOTS) await friend.screenshot({ path: `${process.env.SHOTS}/works-asked.png` });
   await friend.locator('#btn-mission-yes').click();
@@ -321,6 +322,38 @@ try {
   await playing(me);
   await said(me, /This is your own mission/);
   assert.equal(await me.evaluate(() => document.getElementById('mission').hidden), true);
+  console.log('   ok');
+
+  console.log('   The workshop closed, and the link opened again: still the player\'s own, no card and no pay');
+  // back to the part of town the home is in: the link opened the page at the place the load is fetched
+  await me.goto(`${base}?try=works,nochristmas&n=${Math.random()}`);
+  await me.locator('#start .places button').first().click();
+  await playing(me);
+  await me.waitForFunction(() => window.homes?.world === window.game.world, null, { timeout: 60000 });
+  await me.waitForTimeout(2000);
+  await panel(me, home);
+  await press(me, 'Close the workshop');
+  await me.waitForTimeout(2500);
+  k = await kept(me);
+  assert.equal(k.shop, null);
+  assert.ok(k.over.length >= 3, `the codes stay known: ${JSON.stringify(k.over)}`);
+  const ownCash = await me.evaluate(() => game.cash);
+  await me.goto(own);
+  await playing(me);
+  await said(me, /This was your own mission\. Its load is in\./);
+  assert.equal(await me.evaluate(() => document.getElementById('mission').hidden), true);
+  assert.equal(await me.evaluate(() => game.cash), ownCash);
+  console.log('   ok');
+
+  console.log('   A mission from a player with no name: the card and the buttons read without one');
+  const { packAsk } = await server.ssrLoadModule('/src/game/works.ts');
+  const nameless = packAsk({ id: 'nn0001', name: '', place: '', make: 'roastery', from: { lat: home.lat, lon: home.lon + 0.004, kind: 'cafe' }, to: { lat: home.lat, lon: home.lon } });
+  await friend.goto(`${base}?try=works,nochristmas&w=${nameless}`);
+  await playing(friend);
+  await friend.waitForFunction(() => !document.getElementById('mission').hidden, null, { timeout: 60000 });
+  const bare = await friend.evaluate(() => [document.getElementById('mission-title').textContent, document.getElementById('mission-text').textContent, document.getElementById('btn-mission-yes').textContent]);
+  assert.deepEqual(bare, ['A friend asks for a hand', 'Bring green coffee to their workshop. Fetch it at: Café. It pays $120 in your game.', 'Accept and let them know']);
+  await friend.locator('#btn-mission-no').click();
   console.log('   ok');
 
   assert.deepEqual(errors, [], 'no errors on either page');

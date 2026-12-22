@@ -109,7 +109,8 @@ export function readWorks(raw: string | null): Works {
       s && typeof s.home === 'string' && s.home && isSpot(s) && MAKES.includes(s.make as Make)
         ? { home: s.home.slice(0, 120), lat: s.lat, lon: s.lon, make: s.make as Make, since: typeof s.since === 'string' ? s.since.slice(0, 10) : '' }
         : null;
-    if (!shop) return { ...none(), paid: codes(k.paid) };
+    // no workshop: the codes stay, or a link of the player's own, opened after closing, would read as a friend's
+    if (!shop) return { ...none(), over: codes(k.over), paid: codes(k.paid) };
     const m = k.mission as Partial<Mission> | null | undefined;
     const mission: Mission | null =
       m && isCode(m.id) && m.good === GOOD_OF[shop.make] && isSpot(m.from) && isSpot(m.to) && inReach(m.to, m.from) && (m.how === 'open' || m.how === 'self' || m.how === 'friend')
@@ -164,12 +165,19 @@ export function inReach(to: Spot, from: Spot): boolean {
 }
 
 /** The next load, to be fetched at `from` and brought to the street at the door, `to`. One at a time: null while another is on its way. */
-export function plan(w: Works, id: string, from: Spot & { kind?: PlaceKind }, to: Spot): Works | null {
-  if (!w.shop || w.mission || !isCode(id) || w.over.includes(id) || !isSpot(from) || !isSpot(to) || !inReach(to, from)) return null;
-  return {
-    ...w,
-    mission: { id, good: GOOD_OF[w.shop.make], from: { lat: from.lat, lon: from.lon, ...(from.kind ? { kind: from.kind } : {}) }, to: { lat: to.lat, lon: to.lon }, how: 'open' },
-  };
+export function plan(w: Works, id: string, at: Spot & { kind?: PlaceKind }, door: Spot): Works | null {
+  if (!w.shop || w.mission || !isCode(id) || w.over.includes(id) || !isSpot(at) || !isSpot(door)) return null;
+  // the two ends as a link carries them (`packAsk`), about a metre fine: a mission the player's game takes is
+  // then one a friend's game takes too, also right at the shortest and the longest drive
+  const from = { lat: fine(at.lat), lon: fine(at.lon) };
+  const to = { lat: fine(door.lat), lon: fine(door.lon) };
+  if (!inReach(to, from)) return null;
+  return { ...w, mission: { id, good: GOOD_OF[w.shop.make], from: { ...from, ...(at.kind ? { kind: at.kind } : {}) }, to, how: 'open' } };
+}
+
+/** The workshop is given up, or its home is gone. The codes stay known, the open mission's with them: its link is over. */
+export function shut(w: Works): Works {
+  return { ...none(), over: w.mission ? [...w.over, w.mission.id].slice(-CODES_MAX) : w.over, paid: w.paid };
 }
 
 /** The player says how the load comes: they drive it, or a friend is asked. Taking it back from a friend is `choose(w, 'open')`. */
@@ -222,7 +230,8 @@ export function hear(w: Works, n: Note): Heard {
   if (w.over.includes(n.id)) return { kind: 'late', name: n.name };
   if (!w.mission || w.mission.id !== n.id) return { kind: 'unknown' };
   if (n.state === 'a') {
-    return { kind: 'accepted', name: n.name, works: { ...w, mission: { ...w.mission, how: 'friend', ...(n.name ? { by: n.name } : {}) } } };
+    const { id, good, from, to } = w.mission;
+    return { kind: 'accepted', name: n.name, works: { ...w, mission: { id, good, from, to, how: 'friend', ...(n.name ? { by: n.name } : {}) } } };
   }
   const a = arrive(w, n.id);
   return a ? { kind: 'done', name: n.name, works: a.works, made: a.made } : { kind: 'unknown' };
@@ -247,8 +256,8 @@ export interface Ask {
 }
 
 const E5 = 1e5;
-/** the furthest a mission's two ends lie apart in a link, in degrees: a few kilometres */
-const SPAN = 0.03;
+/** a latitude or longitude as a link carries it: five decimals, about a metre */
+const fine = (v: number): number => Math.round(v * E5) / E5;
 
 function pack(a: unknown[]): string {
   let bin = '';
@@ -300,7 +309,7 @@ export function readAsk(text: string): Ask | null {
   if (![kind, lat0, lon0, dLat, dLon].every((n) => num(n) && Number.isInteger(n))) return null;
   const from = { lat: (lat0 as number) / E5, lon: (lon0 as number) / E5 };
   const to = { lat: ((lat0 as number) + (dLat as number)) / E5, lon: ((lon0 as number) + (dLon as number)) / E5 };
-  if (!isSpot(from) || !isSpot(to) || Math.abs(dLat as number) > SPAN * E5 || Math.abs(dLon as number) > SPAN * E5) return null;
+  if (!isSpot(from) || !isSpot(to)) return null;
   // a link is only as good as its two ends: the same rule the asker's game went by
   if (!inReach(to, from)) return null;
   const k = PLACE_KINDS[kind as number];

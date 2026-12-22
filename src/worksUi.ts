@@ -27,12 +27,12 @@ import {
   LOADS,
   loadWorks,
   newCode,
-  none,
   packAsk,
   packNote,
   payFriend,
   plan,
   setUp,
+  shut,
   sourceFor,
   SOURCES,
   storeWorks,
@@ -73,6 +73,8 @@ export interface WorksHost {
   /** what is kept changed: for saving online */
   stored?: () => void;
   resume?: () => void;
+  /** a friend's mission from the link is accepted: the drive begins */
+  started?: () => void;
   /** a friend's mission from the link is over or put down: the link leaves the address */
   closed?: () => void;
 }
@@ -107,7 +109,9 @@ function linkOf(param: 'w' | 'wk', text: string): string {
 }
 
 const goodOf = (make: Make): string => T.worksGood(GOOD_OF[make]);
-const whereOf = (from: { kind?: PlaceKind }): string => (from.kind ? T.places[from.kind].name : T.worksStreet);
+/** Where a load is fetched, in words. A bakery fetching at a bakery says "another bakery": the workshop is called one too. */
+const whereOf = (from: { kind?: PlaceKind }, make: Make): string =>
+  !from.kind ? T.worksStreet : from.kind === 'bakery' && make === 'bakery' ? T.worksOtherBakery : T.places[from.kind].name;
 
 /** What a load's arrival is said as. */
 function arrivalLine(make: Make, a: Arrival): string {
@@ -188,8 +192,14 @@ export class WorksUi {
     // the home was sold, or went to another player: the workshop goes with it
     if (s.shop && !this.host.owned().some((h) => homeKey(h) === s.shop!.home)) {
       if (on && on === s.mission?.id) game.endOrder();
-      this.keep({ ...none(), paid: s.paid, over: s.over });
+      this.keep(shut(s));
       return;
+    }
+    // the load being driven for the player's own workshop is in already (a friend's link opened in another tab,
+    // the workshop closed there): the drive is over, and says so
+    if (on && on !== this.driving?.id && s.mission?.id !== on) {
+      game.endOrder();
+      if (s.over.includes(on)) this.host.toast(T.worksOwnOver, 'info', 7000);
     }
     // the player's own drive was lost (too late, another way of playing chosen): the load waits again
     if (s.mission?.how === 'self' && on !== s.mission.id) {
@@ -289,6 +299,8 @@ export class WorksUi {
       panel.append(b);
       return b;
     };
+    // the word "trial" in every state of the panel
+    line(T.worksKicker);
     if (!s.shop) {
       line(T.worksWhat);
       button(T.worksMakeBakery, () => this.make(home, 'bakery'));
@@ -306,7 +318,7 @@ export class WorksUi {
     panel.append(head);
     line(T.worksState(goodOf(make), s.loads, LOADS, T.worksProduct(make), s.made));
     const m = s.mission;
-    if (m) line(T.worksNeed(goodOf(make), whereOf(m.from)));
+    if (m) line(T.worksNeed(goodOf(make), whereOf(m.from, make)));
     if (m?.how === 'friend') {
       line(m.by ? T.worksAcceptedBy(m.by) : T.worksAsked);
       if (this.link) {
@@ -340,7 +352,7 @@ export class WorksUi {
     if (this.host.game.order?.works && this.host.game.order.id === ORDER + (s.mission?.id ?? '')) this.host.game.endOrder();
     this.note = '';
     this.link = '';
-    this.keep({ ...none(), paid: s.paid, over: s.over });
+    this.keep(shut(s));
   }
 
   /** "Drive it myself": the load waits where it is fetched. */
@@ -359,7 +371,7 @@ export class WorksUi {
     this.keep(s);
     game.startOrder({ id: ORDER + m.id, works: true, pick: m.from, drop: m.to, pay: 0, say: T.worksSay(goodOf(s.shop.make)) });
     this.host.resume?.();
-    this.host.toast(T.worksGo(goodOf(s.shop.make), whereOf(m.from)), 'info', 6000);
+    this.host.toast(T.worksGo(goodOf(s.shop.make), whereOf(m.from, s.shop.make)), 'info', 6000);
   }
 
   /** "Ask a friend": the mission's link, handed on. Straight from the tap: nothing is awaited before the phone's list opens. */
@@ -384,13 +396,14 @@ export class WorksUi {
     const s = this.state;
     const m = s.mission;
     if (!m || !s.shop) return;
-    if (this.host.game.order?.id === ORDER + m.id) this.host.game.endOrder();
     if (!this.host.spend(DRIVER_FEE)) {
       this.host.toast(T.worksNoCash(money(DRIVER_FEE)), 'bad');
       return;
     }
     const a = arrive(s, m.id);
     if (!a) return;
+    // the player's own drive for this load is over: the driver has it
+    if (this.host.game.order?.id === ORDER + m.id) this.host.game.endOrder();
     this.note = '';
     this.link = '';
     this.keep(a.works);
@@ -421,7 +434,7 @@ export class WorksUi {
     const s = this.fresh();
     // the player's own link, opened in the browser that made it: it is for someone else
     if (s.mission?.id === a.id || s.over.includes(a.id)) {
-      this.host.toast(T.worksOwn, 'info', 7000);
+      this.host.toast(s.mission?.id === a.id ? T.worksOwn : T.worksOwnOver, 'info', 7000);
       this.host.closed?.();
       return;
     }
@@ -429,16 +442,16 @@ export class WorksUi {
   }
 
   private offer(a: Ask, again: boolean): void {
-    const who = a.name || T.worksSomeone;
+    // '' where the one who asks wrote no name: each language then says it without one
     if (this.state.paid.includes(a.id)) {
       this.doneCard(a, false);
       return;
     }
-    const text = again ? T.worksAgainText : T.worksAskText(goodOf(a.make), whereOf(a.from), a.place, money(FRIEND_PAY));
+    const text = again ? T.worksAgainText : T.worksAskText(goodOf(a.make), whereOf(a.from, a.make), a.place, money(FRIEND_PAY));
     this.host.card(
-      again ? T.worksAgainTitle : T.worksAskTitle(who),
+      again ? T.worksAgainTitle : T.worksAskTitle(a.name || T.worksSomeone),
       text,
-      again ? T.worksAgainYes : T.worksAccept(who),
+      again ? T.worksAgainYes : T.worksAccept(a.name),
       T.worksDecline,
       (yes) => {
         if (!yes) {
@@ -448,23 +461,24 @@ export class WorksUi {
         // the word back first: the phone's list opens only straight from the tap
         if (!again) this.tell(a, 'a');
         this.driving = a;
-        this.host.game.startOrder({ id: ORDER + a.id, works: true, pick: a.from, drop: a.to, pay: 0, say: T.worksSayFriend(goodOf(a.make), who) });
-        this.host.toast(T.worksGoFriend(goodOf(a.make), whereOf(a.from)), 'info', 7000);
+        this.host.game.startOrder({ id: ORDER + a.id, works: true, pick: a.from, drop: a.to, pay: 0, say: T.worksSayFriend(goodOf(a.make), a.name) });
+        this.host.toast(T.worksGoFriend(goodOf(a.make), whereOf(a.from, a.make)), 'info', 7000);
+        this.host.started?.();
       },
       T.worksKicker,
     );
   }
 
   /** The friend's word back to the one who asked: a link, handed on. */
-  private tell(a: Ask, state: Note['state']): void {
+  private tell(a: Ask, state: Note['state']): Promise<Handed> {
     const me = this.host.name();
     const url = linkOf('wk', packNote({ id: a.id, state, name: me }));
-    const who = a.name || T.worksSomeone;
     const text = state === 'a' ? T.worksTellAccepted(me || T.worksSomeone) : T.worksTellDone(me || T.worksSomeone);
-    void hand(text, url).then((r) => {
-      if (r === 'copied') this.host.toast(T.worksCopiedFor(who), 'good', 7000);
+    return hand(text, url).then((r) => {
+      if (r === 'copied') this.host.toast(T.worksCopiedFor(a.name), 'good', 7000);
       // no list of apps and no clipboard: the link in a box, to copy by hand
-      else if (r === 'show') window.prompt(T.worksCopyFor(who), url);
+      else if (r === 'show') window.prompt(T.worksCopyFor(a.name), url);
+      return r;
     });
   }
 
@@ -478,15 +492,18 @@ export class WorksUi {
   }
 
   private doneCard(a: Ask, paid: boolean): void {
-    const who = a.name || T.worksSomeone;
     this.host.card(
       T.worksDoneTitle,
-      paid ? T.worksDoneText(money(FRIEND_PAY), who) : T.worksDoneAgain(who),
-      T.worksTell(who),
+      paid ? T.worksDoneText(money(FRIEND_PAY), a.name) : T.worksDoneAgain(a.name),
+      T.worksTell(a.name),
       T.worksDecline,
       (yes) => {
-        if (yes) this.tell(a, 'd');
-        this.host.closed?.();
+        if (!yes) {
+          this.host.closed?.();
+          return;
+        }
+        // the phone's list of apps put away with nothing sent: the card again, or the word would be lost
+        void this.tell(a, 'd').then((r) => (r === 'closed' ? this.doneCard(a, false) : this.host.closed?.()));
       },
       T.worksKicker,
     );

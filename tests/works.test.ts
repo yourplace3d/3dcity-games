@@ -20,6 +20,7 @@ import {
   readNote,
   readWorks,
   setUp,
+  shut,
   sourceFor,
   type Ask,
   type Works,
@@ -30,7 +31,9 @@ import { worksOn } from '../src/worksTrial';
 
 const AT = { lat: 49.45379, lon: 11.07449 };
 /** a point so many metres east and north of AT */
-const off = (e: number, n: number) => ({ lat: AT.lat + n / 111_320, lon: AT.lon + e / (111_320 * Math.cos((AT.lat * Math.PI) / 180)) });
+/** five decimals, as a mission keeps its two ends */
+const fine = (v: number) => Math.round(v * 1e5) / 1e5;
+const off = (e: number, n: number) => ({ lat: fine(AT.lat + n / 111_320), lon: fine(AT.lon + e / (111_320 * Math.cos((AT.lat * Math.PI) / 180))) });
 const place = (kind: PlaceKind, e: number, n: number) => ({ kind, ...off(e, n) });
 
 const shop = (make: 'bakery' | 'roastery' = 'bakery'): Works => setUp(none(), 'home-1', AT, make, '2026-12-22')!;
@@ -223,5 +226,67 @@ describe('the switch', () => {
     expect(worksOn('works', false)).toBe(false);
     expect(worksOn('workshop', true)).toBe(false);
     expect(worksOn(null, true)).toBe(false);
+  });
+});
+
+describe('what the review of 22 December found', () => {
+  const at = (lat: number, lon: number) => ({ lat, lon });
+
+  it('keeps the missions that are over where there is no workshop, and a closed workshop\'s open mission is over', () => {
+    expect(readWorks(JSON.stringify({ shop: null, over: ['abc123'], paid: ['def456'] }))).toMatchObject({ over: ['abc123'], paid: ['def456'] });
+    const w = { ...planned(), over: ['zzz111'], paid: ['yyy222'] };
+    const closed = shut(w);
+    expect(closed).toEqual({ ...none(), over: ['zzz111', w.mission!.id], paid: ['yyy222'] });
+    expect(readWorks(JSON.stringify(closed))).toEqual(closed);
+    // its link, opened by the player after closing, is known as their own
+    expect(hear(closed, { id: w.mission!.id, state: 'd', name: 'Anna' }).kind).toBe('late');
+  });
+
+  it('plans a mission as its link will carry it: a load just over the shortest drive still reads back', () => {
+    // 150.075 m apart as planned; rounded to the link's five decimals it was under 150 m, and the link read as nothing
+    const from = at(49.45440271349243, 11.072679674337117);
+    const to = at(49.4537453461635, 11.074492970019334);
+    const w = plan(shop(), 'aaa111', from, to);
+    if (w) {
+      const a = askOf(w, 'Adam', 'Here')!;
+      expect(readAsk(packAsk(a))).toMatchObject({ from: w.mission!.from, to: w.mission!.to });
+    }
+    // and any mission planned near either limit
+    let n = 0;
+    for (let i = 0; i < 4000; i++) {
+      const f = at(49.45 + i * 1e-7, 11.07 + i * 3e-7);
+      for (const km of [LOAD_MIN_KM + 0.0005 + (i % 7) * 0.0003, LOAD_MAX_KM - 0.0005 - (i % 7) * 0.0003]) {
+        const t = at(f.lat + (km / 111.19) * Math.cos(i), f.lon + ((km / 111.19) * Math.sin(i)) / Math.cos((f.lat * Math.PI) / 180));
+        const p = plan(shop(), 'aaa111', f, t);
+        if (!p) continue;
+        n++;
+        expect(readAsk(packAsk(askOf(p, '', '')!))).not.toBeNull();
+      }
+    }
+    expect(n).toBeGreaterThan(1000);
+  });
+
+  it('carries a mission far in the north, where a degree of longitude is short', () => {
+    const f = at(71.0, 28.0);
+    const t = at(71.0, 28.0 + 1.1 / (111.19 * Math.cos((71 * Math.PI) / 180)));
+    const p = plan(shop(), 'aaa111', f, t);
+    expect(p).not.toBeNull();
+    expect(readAsk(packAsk(askOf(p!, '', '')!))).not.toBeNull();
+  });
+
+  it('shows the latest word: an "accepted" with no name takes the earlier name away', () => {
+    const named = hear(planned('aaa111'), { id: 'aaa111', state: 'a', name: 'Anna' });
+    if (named.kind !== 'accepted') throw new Error(named.kind);
+    const nameless = hear(named.works, { id: 'aaa111', state: 'a', name: '' });
+    if (nameless.kind !== 'accepted') throw new Error(nameless.kind);
+    expect(nameless.works.mission).not.toHaveProperty('by');
+  });
+
+  it('remembers 60 codes and no more (known and open: a link cannot be held to one pay without a server)', () => {
+    let w = none();
+    for (let i = 0; i < 61; i++) w = payFriend(w, `code${String(i).padStart(2, '0')}`).works;
+    expect(w.paid).toHaveLength(60);
+    expect(payFriend(w, 'code60').pay).toBe(0);
+    expect(payFriend(w, 'code00').pay).toBe(FRIEND_PAY);
   });
 });

@@ -718,7 +718,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             pay: (amount) => homes?.payOut(amount),
             name: lastName, place: () => (placeKnown ? placeName : ''),
             driver: (at, seed) => tenantNames(at.lat, at.lon, `works-${seed}`, 1)[0] ?? '',
-            stored: () => changed(), resume: () => { if (menuOpen) setPause(false); }, closed: worksClosed })
+            stored: () => changed(), resume: () => { if (menuOpen) setPause(false); }, started: walkHint, closed: worksClosed })
         : null;
       works = wk;
       homes = new HomesUi({
@@ -1100,8 +1100,8 @@ function begin(): void {
   if (linkWork && works) {
     const a = linkWork;
     linkWork = null;
-    works.startSent(a);
     carHint = !coached();
+    works.startSent(a);
     return;
   }
   // a friend's party from the link: its card, then the party. Not the tour of the deliveries, which says
@@ -1271,10 +1271,13 @@ function inviteToRuns(): void {
 /** A friend's workshop mission is over or put down: its link leaves the address, so a reload is the game as usual. */
 function worksClosed(): void {
   if (!BAKED && new URLSearchParams(location.search).has('w')) history.replaceState(null, '', withoutChallenge() + location.hash);
-  if (carHint) {
-    carHint = false;
-    setTimeout(() => playing && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), 600);
-  }
+  walkHint();
+}
+/** A player who has never played, sent off on a friend's mission: how to walk and take a car, said once. */
+function walkHint(): void {
+  if (!carHint) return;
+  carHint = false;
+  setTimeout(() => playing && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), 600);
 }
 /** A party is over and its card closed: a friend's party leaves the address, so a reload is not the party again. */
 function partyClosed(): void {

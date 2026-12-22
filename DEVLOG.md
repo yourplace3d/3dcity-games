@@ -202,6 +202,29 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Workshop and loads from a friend · Trial on a preview, not live, not decided
+
+The owner, 22 December: "Yes we go as long as not necessary without an extra server. For now the worktree can
+be bound to a player and the "second" currency stays with the save game." And for a friend's help: "Can we
+just make this in accept the mission let know... mission done rewar let know link buttons". "If not we had
+the fallback to npc". Then: "Ok build it as a trial on a preview".
+
+Built behind `?try=works`, on a pull-request preview only ([switch](src/worksTrial.ts)). A home the player
+owns becomes a bakery or a roastery. It needs loads fetched in town; two loads make one product. A load is
+driven by the player, asked of a friend by a link, or given to a driver for $40. The friend's game shows who
+asks, pays $120 once in the friend's own game, and hands a link back at "accepted" and at "done". The
+player's game takes the load in when that link is opened, once for a mission. Nothing is sent to a server:
+the mission travels in the link and the workshop is kept with the save ([rules](src/game/works.ts),
+[screen](src/worksUi.ts)).
+
+Checked: [unit tests](tests/works.test.ts) and a [two-browser run](tools/works-test.mjs) on the stand-in map
+(set up, driver, own drive, friend's drive and pay, both links back, nothing counted twice, nothing there
+without the switch). Not checked: real phones, a real share sheet, the online save, a real city's shops.
+
+Every number here ($120, $40, two loads) and the two kinds of workshop are placeholders so that it can be
+played. Not built: products are not sold or used for anything yet. Open for the owner: what products are for,
+and whether this takes the place of anything in the multiplayer prototypes.
+
 ## 22 December 2026 · Property and cash · Released in #143
 
 A home marker could jump to a neighbour up to 30 m away. [Home matching](src/game/homes.ts) and

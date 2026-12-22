@@ -1,4 +1,8 @@
-import { district, stage, looks, square, stops } from './city';
+import * as architecture from './city';
+import * as park from './park';
+const life = document.body.dataset.scene === 'park';
+const { stage, square } = architecture;
+const { district, looks, stops } = life ? park : architecture;
 import { measure } from '../showcase/measure';
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const view = el<HTMLCanvasElement>('view'),
@@ -28,6 +32,7 @@ view.addEventListener('webglcontextrestored', () => location.reload());
 async function start() {
   const state = stage(view);
   let city: Awaited<ReturnType<typeof district>> | undefined;
+  let time = 0;
   let stop = stops[0],
     mode = 3,
     zoom = 1,
@@ -73,7 +78,7 @@ async function start() {
   };
   function draw() {
     if (!city) return;
-    city.pose(stop, zoom, orbit(angle));
+    city.pose(stop, zoom, orbit(angle), time);
     const line = (i: number, s: { triangles: number; calls: number }) =>
       looks[i] + ' · ' + fmt(s.triangles) + ' tris · ' + s.calls + ' calls';
     let text = '';
@@ -101,6 +106,7 @@ async function start() {
     if (change) {
       stop = stops[place.selectedIndex];
       angle = 0;
+      time = 0;
       zoom = 1;
       move(0.35);
       el('title').textContent = stop.title;
@@ -118,7 +124,7 @@ async function start() {
         city = await district(state, square(stop));
       }
       state.resize();
-      city.pose(stop, zoom, orbit(angle));
+      city.pose(stop, zoom, orbit(angle), time);
       city.reset();
       while (city.update()) await frame();
       draw();
@@ -150,6 +156,7 @@ async function start() {
   seek.oninput = () => {
     play(false);
     angle = +seek.value / 100;
+    time = angle * 5;
     dirty = true;
   };
   for (const [name, step] of [
@@ -176,7 +183,7 @@ async function start() {
         params.has('quick') ? 12 : 120,
         (name, t) => {
           if (t === 0) c.reset();
-          c.pose(stop, zoom, orbit(t / 15 - 1));
+          c.pose(stop, zoom, orbit(t / 15 - 1), t);
           return c.render(looks.indexOf(name));
         },
         (s) => (notice.textContent = s),
@@ -196,8 +203,10 @@ async function start() {
         ' × ' +
         view.height +
         ' · ' +
-        fmt(data.buildings) +
-        ' building parts\nEnhanced vs original   ' +
+        ('trees' in data
+          ? fmt(data.trees) + ' trees · ' + data.people + ' walkers'
+          : fmt(data.buildings) + ' building parts') +
+        '\nEnhanced vs original   ' +
         delta(2, 'triangles') +
         ' triangles · ' +
         delta(2, 'calls') +
@@ -223,7 +232,7 @@ async function start() {
       el('export').onclick = () => {
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-        link.download = 'berlin-' + place.value + '-architecture.json';
+        link.download = 'berlin-' + place.value + (life ? '-park.json' : '-architecture.json');
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       };
@@ -247,6 +256,7 @@ async function start() {
   function tick(now: number) {
     if (!busy && !document.hidden && city && !state.renderer.getContext().isContextLost() && (playing || dirty)) {
       if (playing && previous) {
+        time += Math.min(0.12, (now - previous) / 1000);
         phase += (now - previous) * 0.00031;
         angle = Math.sin(phase);
       }

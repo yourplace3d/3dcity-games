@@ -169,6 +169,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Preview only · Berlin park life
+
+The owner asked for the same before and after comparison for trees, vegetation and pedestrians. The [park trial](docs/geometry-lab.md#berlin-park-life--pr-134) halves plaza draw calls but extra detail costs software frame time. Test LOD alone and Enhanced on iPad before deciding.
+
 ## 22 December 2026 · Preview only · Berlin architecture
 
 The owner wanted to compare buildings at the same camera pose. The [seven-stop test](docs/geometry-lab.md#berlin-architecture-comparison--pr-134) separates batching from landmark detail. Reichstag draw calls fell but software FPS also fell. Check the exported passes on iPad before rollout.

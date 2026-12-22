@@ -1,7 +1,9 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-const out = process.env.OUT || '../berlin-results';
+const park = process.env.URL?.includes('/park.html');
+const middle = park ? 'LOD only' : 'Batch only';
+const out = process.env.OUT || (park ? '../park-results' : '../berlin-results');
 await mkdir(out, { recursive: true });
 const b = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
@@ -38,6 +40,13 @@ try {
     await p.locator('#' + mode).tap();
     await shot(mode);
   }
+  if (park) {
+    await p.selectOption('#place', '1');
+    await ready();
+    await p.locator('#play').tap();
+    await p.waitForFunction(() => Number(document.querySelector('#seek').value) > 0);
+    await p.locator('#play').tap();
+  }
   await p.locator('#test').tap();
   await p.locator('#export').waitFor({ timeout: 360000 });
   console.log(await p.locator('#report').innerText());
@@ -47,7 +56,7 @@ try {
   const report = JSON.parse(await readFile(out + '/report.json'));
   assert.deepEqual(
     report.passes.map((p) => p.mode),
-    ['Original', 'Batch only', 'Enhanced', 'Enhanced', 'Batch only', 'Original'],
+    ['Original', middle, 'Enhanced', 'Enhanced', middle, 'Original'],
   );
   assert(report.passes.every((p) => p.fps > 0 && p.triangles > 0));
   await p.locator('#close').tap();

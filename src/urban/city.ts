@@ -85,6 +85,88 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
     mask = 0;
   const point = new Vector3();
   const hidden: Mesh[] = [];
+  const rig = cameraRig(stageState, w);
+  const { pose, update } = rig;
+  function reset() {
+    for (const m of models) m.level = -1;
+  }
+  function render(mode: number) {
+    const detail = mode === 2,
+      packed = mode !== 0;
+    const near = !!w.detail?.batched;
+    const material = detail ? styled : normal;
+    let bits = 0;
+    for (const [i, m] of models.entries()) {
+      const depth = -point.copy(m.anchor).applyMatrix4(camera.matrixWorldInverse).z;
+      const px = depth > 0 ? (m.span * rig.focal) / depth : 0;
+      m.level = levelFor(px, m.level);
+      const visible = detail && m.level < 2 && (m.kind !== 'gate' || rig.distance < 310);
+      if (visible) bits |= 1 << i;
+      m.levels.forEach((v, j) => (v.visible = visible && j === m.level));
+    }
+    if (mask !== bits) {
+      mask = bits;
+      skip = new Set(models.flatMap((m, i) => (bits & (1 << i) ? m.parts : [])));
+    }
+    batch.mesh.visible = false;
+    hidden.length = 0;
+    if (packed) {
+      batch.mesh.material = material;
+      batch.prepare(camera, sun.shadow.getFrustum(), near, skip);
+      if (base.visible) {
+        base.visible = false;
+        hidden.push(base);
+      }
+      if (near)
+        for (const m of groups)
+          if (m.visible) {
+            m.visible = false;
+            hidden.push(m);
+          }
+    }
+    if (detail && near)
+      for (const child of cells!.children)
+        if (child instanceof Mesh && child.material === normal) child.material = styled;
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      for (const m of hidden) m.visible = true;
+      if (detail && near)
+        for (const child of cells!.children)
+          if (child instanceof Mesh && child.material === styled) child.material = normal;
+    }
+    const { triangles, calls } = renderer.info.render;
+    return { triangles, calls };
+  }
+  function info() {
+    return {
+      place: rig.target.title,
+      area,
+      buildings: build.count,
+      baseTriangles: build.triangles,
+      models: models.map((m) => m.kind),
+      roofGroups: w.detail?.details ?? 0,
+      sceneGeometryBytes: geometryBytes(w.model.group),
+      batchBytes: batch.bytes,
+      landmarkBytes: geometryBytes(extras),
+      distance: rig.distance,
+    };
+  }
+  function dispose() {
+    scene.remove(w.model.group, extras, batch.mesh);
+    for (const m of models)
+      for (const mesh of m.levels) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    batch.dispose();
+    styled.dispose();
+    w.dispose();
+  }
+  return { pose, update, reset, render, info, dispose, area };
+}
+export function cameraRig(state: ReturnType<typeof stage>, w: World) {
+  const { camera, sun, renderer } = state;
   const view = renderer.domElement;
   let target = stops[0],
     x = 0,
@@ -133,81 +215,17 @@ export async function district(stageState: ReturnType<typeof stage>, area: keyof
     w.updateGraphics(x, y, distance, camera.position.y, focal, tilt, 1);
     return w.detail?.pending;
   }
-  function reset() {
-    for (const m of models) m.level = -1;
-  }
-  function render(mode: number) {
-    const detail = mode === 2,
-      packed = mode !== 0;
-    const near = !!w.detail?.batched;
-    const material = detail ? styled : normal;
-    let bits = 0;
-    for (const [i, m] of models.entries()) {
-      const depth = -point.copy(m.anchor).applyMatrix4(camera.matrixWorldInverse).z;
-      const px = depth > 0 ? (m.span * focal) / depth : 0;
-      m.level = levelFor(px, m.level);
-      const visible = detail && m.level < 2 && (m.kind !== 'gate' || distance < 310);
-      if (visible) bits |= 1 << i;
-      m.levels.forEach((v, j) => (v.visible = visible && j === m.level));
-    }
-    if (mask !== bits) {
-      mask = bits;
-      skip = new Set(models.flatMap((m, i) => (bits & (1 << i) ? m.parts : [])));
-    }
-    batch.mesh.visible = false;
-    hidden.length = 0;
-    if (packed) {
-      batch.mesh.material = material;
-      batch.prepare(camera, sun.shadow.getFrustum(), near, skip);
-      if (base.visible) {
-        base.visible = false;
-        hidden.push(base);
-      }
-      if (near)
-        for (const m of groups)
-          if (m.visible) {
-            m.visible = false;
-            hidden.push(m);
-          }
-    }
-    if (detail && near)
-      for (const child of cells!.children)
-        if (child instanceof Mesh && child.material === normal) child.material = styled;
-    try {
-      renderer.render(scene, camera);
-    } finally {
-      for (const m of hidden) m.visible = true;
-      if (detail && near)
-        for (const child of cells!.children)
-          if (child instanceof Mesh && child.material === styled) child.material = normal;
-    }
-    const { triangles, calls } = renderer.info.render;
-    return { triangles, calls };
-  }
-  function info() {
-    return {
-      place: target.title,
-      area,
-      buildings: build.count,
-      baseTriangles: build.triangles,
-      models: models.map((m) => m.kind),
-      roofGroups: w.detail?.details ?? 0,
-      sceneGeometryBytes: geometryBytes(w.model.group),
-      batchBytes: batch.bytes,
-      landmarkBytes: geometryBytes(extras),
-      distance,
-    };
-  }
-  function dispose() {
-    scene.remove(w.model.group, extras, batch.mesh);
-    for (const m of models)
-      for (const mesh of m.levels) {
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-      }
-    batch.dispose();
-    styled.dispose();
-    w.dispose();
-  }
-  return { pose, update, reset, render, info, dispose, area };
+  return {
+    pose,
+    update,
+    get target() {
+      return target;
+    },
+    get distance() {
+      return distance;
+    },
+    get focal() {
+      return focal;
+    },
+  };
 }

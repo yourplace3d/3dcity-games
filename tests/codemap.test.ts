@@ -63,6 +63,28 @@ it('classifies construction, types, heritage, imports, re-exports and mapped tex
   expect(lines('refs', 'Texts.greeting')).toEqual(['src/lang/en.ts:3  read  greet', 'not seen: ' + blind]);
 });
 
+it('combines getter and setter state, preserving ambiguity across files', () => {
+  const field = graph.nodes.find(n => n.id === 'Counter.total')!;
+  const pair = ['get', 'set'].map((role, i) => ({
+    ...field, id: 'src/counter.ts:4.' + i + ':Counter.total', kind: 'accessor', signature: role + ' total() {',
+  }));
+  const sample = {
+    ...graph, nodes: [...graph.nodes.filter(n => n !== field), ...pair],
+    edges: graph.edges.map(e => e.to === field.id ? { ...e, to: pair[Number(e.kind === 'write')].id } : e),
+  };
+  expect(query(sample, 'state', field.id).rows.map(r => r.text)).toEqual([
+    'writes (4)', ...writes, 'reads (1)', read, warning]);
+  expect(query(sample, 'find', field.id).status).toBe(2);
+  pair[1].file = 'src/other.ts';
+  expect(query(sample, 'state', field.id).status).toBe(2);
+});
+
+it('includes callback calls in the read list without losing their edge kind', () => {
+  const sample = { ...graph, edges: [{ from: 'trip', to: 'Counter.total', kind: 'call' as const, line: 4 }] };
+  expect(query(sample, 'state', 'Counter.total').rows.map(r => r.text)).toEqual([
+    'writes (0)', 'reads (1)', 'src/trip.ts:4  call  trip', warning]);
+});
+
 it('reports assignment, increment, decrement, compound assignment, read and unresolved key', () => {
   expect(lines('refs', 'Counter.total')).toEqual([...writes, read, warning]);
   expect(lines('state', 'Counter.total')).toEqual(['writes (4)', ...writes, 'reads (1)', read, warning]);

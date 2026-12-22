@@ -95,6 +95,16 @@ function tests(roots, links, byId) {
   return [...found.values()];
 }
 
+// State belongs to the property. Keep both declarations individually
+// addressable for find/refs, and never combine members from different files.
+function accessorPair(matches) {
+  if (matches.length !== 2 || !matches.every(n => n.kind === 'accessor')) return false;
+  const [a, b] = matches;
+  const name = n => n.id.split(':').at(-1);
+  return a.file === b.file && name(a) === name(b) &&
+    matches.some(n => /\bget\s/.test(n.signature)) && matches.some(n => /\bset\s/.test(n.signature));
+}
+
 export function query(graph, command, target = '', options = {}) {
   const { nodes, edges } = graph;
   const byId = new Map(nodes.map(n => [n.id, n]));
@@ -136,7 +146,7 @@ export function query(graph, command, target = '', options = {}) {
       subjects.forEach(describe);
     } else {
       subjects = byId.has(target) ? [byId.get(target)] : nodes.filter(n => n.id.endsWith(target));
-      if (subjects.length !== 1) {
+      if (subjects.length !== 1 && !(command === 'state' && accessorPair(subjects))) {
         status = subjects.length ? 2 : 1;
         subjects.forEach(describe);
       } else if (command === 'find') describe(subjects[0]);
@@ -152,7 +162,8 @@ export function query(graph, command, target = '', options = {}) {
           a.line - b.line).forEach(reference);
       } else if (command === 'state') {
         for (const kind of ['write', 'read']) {
-          const group = uses.filter(e => e.kind === kind);
+          const group = subjects.flatMap(n => links.get(n.id) ?? []).filter(e =>
+            e.kind === kind || (kind === 'read' && e.kind === 'call'));
           add(kind + 's (' + group.length + ')', { kind, count: group.length });
           group.forEach(reference);
         }

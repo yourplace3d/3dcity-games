@@ -3,7 +3,7 @@
  * a name, carry it to another device, or stop.
  */
 
-import { cleanName, deviceLink, fitsOnline, savedName, savingOn, startSaving, stopSaving } from './cloud';
+import { cleanName, deviceLink, fitsOnline, savedName, saveConfirmed, saveMissing, savePending, savingOn, watchSaveStatus, startSaving, stopSaving } from './cloud';
 import { T } from './i18n';
 import { isPreview } from './preview';
 
@@ -25,8 +25,12 @@ async function hand(text: string, url: string): Promise<'shared' | 'copied' | 's
 /** The line on the start screen: save the game under a name, carry it to another device, stop. */
 export function wireCloud(box: HTMLElement, home: string, suggested: () => string): void {
   box.hidden = false;
-  const draw = (note = '', retry = false): void => {
-    if (!savingOn() || retry) {
+  const status = () => !savingOn() ? 'off' : saveMissing() ? 'missing' : !saveConfirmed() ? 'first' : savePending() ? 'pending' : 'saved';
+  let shown = status();
+  const draw = (note = ''): void => {
+    shown = status();
+    if (!saveConfirmed()) {
+      if (!note && savingOn()) note = saveMissing() ? T.cloudMissing : T.cloudPending;
       box.innerHTML =
         `<form id="cloud-form"><input type="text" maxlength="16" aria-label="${esc(T.yourName)}" placeholder="${esc(T.yourName)}" autocomplete="off" required /><button>${esc(T.saveOnline)}</button></form>` +
         `<p class="small" id="cloud-note" aria-live="polite">${esc(note) || esc(T.cloudWhy)}</p>`;
@@ -47,13 +51,13 @@ export function wireCloud(box: HTMLElement, home: string, suggested: () => strin
         input.blur();
         box.querySelector('#cloud-note')!.textContent = T.cloudSaving;
         const saved = await startSaving(name);
-        draw(saved ? '' : T.cloudFailed, !saved);
+        draw(saved ? '' : T.cloudFailed);
       });
       return;
     }
     box.innerHTML =
-      `<p class="small" role="status">${T.cloudSavedAs(`<b>${esc(savedName())}</b>`)}</p>` +
-      `<div class="row"><button type="button" id="cloud-link">${esc(T.cloudOtherDevice)}</button><button type="button" id="cloud-stop">${esc(T.cloudStop)}</button></div>` +
+      `<p class="small" role="status">${savePending() ? T.cloudPending : T.cloudSavedAs(`<b>${esc(savedName())}</b>`)}</p>` +
+      `<div class="row"><button type="button" id="cloud-link" ${savePending() ? 'hidden' : ''}>${esc(T.cloudOtherDevice)}</button><button type="button" id="cloud-stop">${esc(T.cloudStop)}</button></div>` +
       `<p class="small" id="cloud-note" aria-live="polite">${esc(note || (fitsOnline() ? '' : T.cloudTooBig))}</p><input id="cloud-url" type="text" readonly hidden aria-label="${esc(T.cloudLinkLabel)}" />`;
     const say = (t: string): void => {
       box.querySelector('#cloud-note')!.textContent = t;
@@ -78,5 +82,8 @@ export function wireCloud(box: HTMLElement, home: string, suggested: () => strin
       draw((await stopSaving()) ? T.cloudDeleted : T.cloudFailed);
     });
   };
+  watchSaveStatus(() => {
+    if (shown !== status()) draw();
+  });
   draw();
 }

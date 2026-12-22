@@ -149,3 +149,106 @@ describe('online saving', () => {
     expect(data.has('3da-save-dirty')).toBe(false);
   });
 });
+
+describe('save reconciliation on arrival', () => {
+  const newer = { name: 'Player', updated_at: '2026-11-17T10:00:00.000Z', data: { 'drive-it-3d': '{"cash":900}' } };
+  beforeEach(() => {
+    vi.stubGlobal('location', { search: '', pathname: '/', hash: '#play' });
+    vi.stubGlobal('history', { replaceState: vi.fn() });
+  });
+
+  it('checks a matching device link like an ordinary visit and preserves other URL parts', async () => {
+    location.search = '?save=' + CODE + '&try=saving';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(newer)));
+    const cloud = await import('../src/cloud');
+    const ask = vi.fn();
+    expect(await cloud.arrive(ask)).toBe('reload');
+    expect(history.replaceState).toHaveBeenCalledWith(null, '', '/?try=saving#play');
+    expect(ask).not.toHaveBeenCalled();
+    expect(data.get('drive-it-3d')).toBe(newer.data['drive-it-3d']);
+  });
+
+  it('leaves the local game intact when a different device link is declined', async () => {
+    location.search = '?save=' + 'b'.repeat(40);
+    const original = new Map(data);
+    const fetch = vi.fn().mockResolvedValue(response(newer));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    expect(await cloud.arrive(() => false)).toBe('ok');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(data).toEqual(original);
+    data.set('drive-it-3d', '{"cash":110}');
+    expect(await cloud.push(true)).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not acknowledge an upload without a server timestamp', async () => {
+    data.clear();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(null)));
+    const cloud = await import('../src/cloud');
+    expect(await cloud.startSaving('Player')).toBe(false);
+    expect(cloud.saveConfirmed()).toBe(false);
+    expect(data.get('3da-save-dirty')).toBe('1');
+  });
+
+  it('never sends a stale copy during a slow startup or after a failed read', async () => {
+    let finish!: (res: Response) => void;
+    const fetch = vi.fn().mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }))
+      .mockResolvedValue(response(newer));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    const arrival = cloud.arrive(() => true);
+    data.set('drive-it-3d', '{"cash":110}');
+    expect(await cloud.push(true)).toBe(false);
+    finish(new Response('{}', { status: 503 }));
+    await arrival;
+    expect(await cloud.push(true)).toBe(false);
+    expect(await cloud.push()).toBe(false);
+    expect(fetch.mock.calls.every(([url]) => url.endsWith('/save_get'))).toBe(true);
+    expect(data.get('3da-save-dirty')).toBe('1');
+    expect(data.get('drive-it-3d')).toBe('{"cash":110}');
+  });
+
+  it('resumes uploads once a failed read is retried and the revision still matches', async () => {
+    const fetch = vi.fn().mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(response({ ...newer, updated_at: AT })).mockResolvedValueOnce(response(newer.updated_at));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    await cloud.arrive(() => true);
+    data.set('drive-it-3d', '{"cash":110}');
+    expect(await cloud.push()).toBe(true);
+    expect(fetch.mock.calls.map(([url]) => url.split('/').pop())).toEqual(['save_get', 'save_get', 'save_put']);
+    expect(data.has('3da-save-dirty')).toBe(false);
+  });
+
+  it('requires an explicit new save with a fresh code when a confirmed copy is missing', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response(null)).mockResolvedValue(response(AT));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    await cloud.arrive(() => true);
+    data.set('drive-it-3d', '{"cash":110}');
+    expect(await cloud.push(true)).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(cloud.saveConfirmed()).toBe(false);
+    expect(await cloud.startSaving('Player')).toBe(true);
+    expect(data.get('3da-save-code')).not.toBe(CODE);
+    expect(cloud.saveConfirmed()).toBe(true);
+  });
+
+  it('keeps the first upload pending through a failed reload and retries with the original code', async () => {
+    data.clear();
+    data.set('drive-it-3d', '{"cash":10}');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(response(null)).mockResolvedValueOnce(response(AT)));
+    const first = await import('../src/cloud');
+    expect(await first.startSaving('Player')).toBe(false);
+    const code = data.get('3da-save-code');
+    vi.resetModules();
+    const next = await import('../src/cloud');
+    await next.arrive(() => true);
+    expect(next.saveConfirmed()).toBe(false);
+    expect(await next.startSaving('Player')).toBe(true);
+    expect(next.saveConfirmed()).toBe(true);
+    expect(data.get('3da-save-code')).toBe(code);
+  });
+});

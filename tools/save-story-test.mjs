@@ -110,6 +110,25 @@ try {
   await page.tap('#btn-resume');
   assert.equal(await page.locator('body').getAttribute('data-screen'),'play');
   assert.deepEqual(await page.evaluate(() => [homes.mine().homes[0].id,game.cash]), home.slice(0,2));
+  if (!preview) {
+    // A player can close the page after the first failure instead of retrying at once.
+    const returning = await browser.newPage({ locale: 'en-US', serviceWorkers: 'block' });
+    returning.on('pageerror', e => errors.push(e.message));
+    await returning.route('**/*.supabase.co/**', route =>
+      route.fulfill({ status: 503, json: { message: 'Test offline' } }));
+    await returning.goto(base);
+    await returning.evaluate(() => {
+      localStorage.setItem('3da-save-code', 'a'.repeat(40));
+      localStorage.setItem('3da-save-name', 'Driver');
+      localStorage.setItem('3da-save-dirty', '1');
+    });
+    await returning.reload();
+    await returning.locator('#cloud-form input').waitFor({ state: 'attached' });
+    assert.equal(await returning.inputValue('#cloud-form input'), 'Driver');
+    assert.match(await returning.textContent('#cloud-note'), /pending/);
+    assert.equal(await returning.locator('#cloud-link').count(), 0);
+    await returning.close();
+  }
   assert.deepEqual(errors,[]);
   console.log('Same flat, balance and story, city menu returns to play. Save attempts intercepted:', attempts);
 } finally {

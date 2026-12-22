@@ -169,6 +169,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Preview only · Berlin architecture
+
+The owner wanted to compare buildings at the same camera pose. The [seven-stop test](docs/geometry-lab.md#berlin-architecture-comparison--pr-134) separates batching from landmark detail. Reichstag draw calls fell but software FPS also fell. Check the exported passes on iPad before rollout.
+
 ## 21 December 2026 · Preview only · Berlin cinematic comparison
 
 The owner requested a visible overhaul. [Showcase](docs/geometry-lab.md#berlin-film-comparison--pr-134) compares the same moment in two looks. Extra detail costs 39 calls in a short software run. Test both on hardware. The separate lab now handles browser-specific police triangulation.

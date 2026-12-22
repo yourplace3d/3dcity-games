@@ -8,6 +8,7 @@ export async function measure(
   count: number,
   run: (mode: string, t: number) => Sample,
   progress: (msg: string) => void,
+  modes = ['original', 'cinema'],
 ) {
   const { width, height } = view;
   let interrupted = false;
@@ -23,14 +24,16 @@ export async function measure(
   }
   try {
     progress('Warming up six shots…');
-    for (const mode of ['original', 'cinema'])
+    for (const mode of modes)
       for (let i = 0; i < 6; i++) {
         run(mode, i * 5);
         await next();
       }
     const passes = [];
-    for (const mode of ['original', 'cinema', 'cinema', 'original']) {
-      progress('Pass ' + (passes.length + 1) + ' / 4 · ' + (mode === 'cinema' ? 'Cinematic' : 'Original'));
+    for (const mode of [...modes, ...modes.slice().reverse()]) {
+      progress(
+        'Pass ' + (passes.length + 1) + ' / ' + 2 * modes.length + ' · ' + (mode === 'cinema' ? 'Cinematic' : mode),
+      );
       run(mode, 0);
       await next();
       const intervals: number[] = [];

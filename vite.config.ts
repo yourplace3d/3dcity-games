@@ -33,7 +33,7 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 900,
     // The listening room, graphics comparison and drive test ship only in test builds.
-    ...(process.env.VITE_PREVIEW ? { rolldownOptions: { input: ['index.html', 'radio.html', 'trees.html', 'benchmark.html', 'geometry-lab.html', 'showcase.html'] } } : {}),
+    ...(process.env.VITE_PREVIEW ? { rolldownOptions: { input: ['index.html', 'radio.html', 'trees.html', 'benchmark.html', 'geometry-lab.html', 'showcase.html', 'berlin.html'] } } : {}),
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 } as Parameters<typeof defineConfig>[0]);

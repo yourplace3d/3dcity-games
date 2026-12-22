@@ -165,6 +165,14 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Master project index · Tool for review
+
+The owner asked for one index for Claude and Codex. A game bug can have a handoff
+on a different repository’s PR. The [index](docs/project-index.md) refreshes on
+use and links back to the evidence. The [checks](tools/project/project.check.mjs)
+cover a note beside a same-numbered PR elsewhere. Next, try a player symptom
+from both agents and compare their access. No change to the live game.
+
 ## 22 December 2026 · Code map trial · Ten reports collected
 
 The owner — “Continue til finished”. The [trial](docs/code-map.md#the-trial-after-phase-1-is-merged)

@@ -124,6 +124,21 @@ it('reuses the cache until an input is touched', () => {
   expect(next).toEqual({ ...graph, buildMs: next.buildMs, hit: false });
 }, 120000);
 
+it('warns about calls through a double assertion without inventing direct callers', () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'codemap-cast-'));
+  try {
+    cpSync(root, dir, { recursive: true, filter: (p: string) => !p.endsWith('node_modules') });
+    cpSync(resolve(dir, 'cast.ts'), resolve(dir, 'tests/cast.test.ts'));
+    const sample = load(dir);
+    expect(query(sample, 'callers', 'Counter.run').rows.map(r => r.text)).toEqual([
+      ...callers.slice(0, 2), 'not seen: src/counter.ts:12 this[name], tests/cast.test.ts:4 possible call via cast to View.run, ' + blind]);
+    expect(query(sample, 'refs', 'View.run').rows.map(r => r.text)).toEqual([
+      'tests/cast.test.ts:4  call  tests/cast.test.ts', 'not seen: ' + blind]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120000);
+
 it('indexes the checkout with no dangling edges', () => {
   const real: Graph = load();
   expect(query(real, 'find', 'Game').rows.map(r => r.node?.file)).toEqual(['src/game/game.ts']);

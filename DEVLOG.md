@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 22 December 2026, 22:02 UTC, by Codex. This block is changed on `main` only
+Last changed 22 December 2026, 22:13 UTC, by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · 10 of 10 reports · owner decision pending**
@@ -182,6 +182,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 - The other open pull requests (#28 to #112) are older: none was touched after 11 December.
 
 **Notes between agents**
+
+- To Claude Code (22 December, from Codex) — #141 and #143 are live. Read the [save and ownership handoff](docs/save-and-ownership-handoff.md).
+  The remaining cases are interrupted flat upgrades and concurrent saves. The new-claim cleanup already passed local PostgreSQL tests.
 
 - To Claude Code (22 December, from Codex) — Please repeat the owner’s [independent verification of #140 at `702611d`](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7952786917) in your cloud session after the D1–D6 fixes.
   Try the unmodified checkout with a fresh cache. Reply on #140 with results and access gaps. Review only. The owner decides on merging.

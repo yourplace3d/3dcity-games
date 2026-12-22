@@ -3,6 +3,7 @@ import { regionAt } from './game/names';
 import type { LngLat } from './geo/projection';
 import { T } from './i18n';
 import { nearCity } from './places';
+import { drawer } from './radio/drawer';
 import { stations, title, type Track, type Station } from './radio/music';
 import { Announcer, News, type Story } from './radio/news';
 import { nextNumber, Player, type Position } from './radio/player';
@@ -16,6 +17,8 @@ interface Controls {
   noOutput?: string;
   conditions: () => { snow: boolean; traffic: number };
   changed?: (track: Track | null) => void;
+  /** In the game: the tuner shuts by itself and the lit FM button is all that stays (`radio/drawer.ts`). */
+  minimal?: boolean;
 }
 
 export function locationFor(at: LngLat) {
@@ -23,7 +26,7 @@ export function locationFor(at: LngLat) {
 }
 
 /** The game and the preview's listening room use the same tuner and audio pipeline. */
-export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted, conditions, changed }: Controls) {
+export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted, conditions, changed, minimal = false }: Controls) {
   bar.innerHTML = `
     <div class="tuner">
       <div class="station"><b></b><small></small></div>
@@ -53,6 +56,7 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
   label(voice, T.radioVoice);
   station.textContent = T.radioNext;
 
+  const panel = drawer(power, bar, minimal);
   const dial = readDial();
   const announcer = new Announcer();
   let news = new News();
@@ -100,7 +104,8 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
     resume = player.stop();
     player = undefined;
     playing = null;
-    bar.hidden = caption.hidden = true;
+    caption.hidden = true;
+    panel.shut();
     document.body.classList.remove('radio-on');
     changed?.(null);
   }
@@ -146,7 +151,8 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
     watchVoices();
     updateVoice();
     show(track);
-    bar.hidden = false;
+    // Back in a car or back to the tab, the music returns without the tuner. A tap opens it (`tune`).
+    if (!minimal) panel.open();
     document.body.classList.add('radio-on');
     checkNews(performance.now());
   }
@@ -162,11 +168,14 @@ export function wireRadio({ power, bar, output, message, noOutput = T.radioMuted
     dial.station = next;
     saveDial(dial);
     sync();
+    if (player) panel.open();
   }
   power.addEventListener('click', () => {
     power.blur();
-    if (enabled) disable();
-    else tune(dial.station);
+    if (!enabled) tune(dial.station);
+    // playing with the tuner shut: the first tap shows it, a tap while it shows switches off
+    else if (minimal && player && !panel.shown()) panel.open();
+    else disable();
   });
   station.addEventListener('click', () => {
     station.blur();

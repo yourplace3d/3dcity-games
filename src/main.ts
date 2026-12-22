@@ -3100,6 +3100,7 @@ const gameTuner = !!import.meta.env.VITE_PREVIEW && new URLSearchParams(location
 const radio = gameTuner({
   power: $<HTMLButtonElement>('btn-radio'),
   bar: $('radio-bar'),
+  minimal: true,
   output: () => sound.radioBus,
   message: toast,
   conditions: () => {

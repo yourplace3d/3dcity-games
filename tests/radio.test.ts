@@ -6,6 +6,7 @@ import { wav } from '../src/radio/wav';
 import { Announcer, localVoice, News } from '../src/radio/news';
 import { dialKey, readDial, saveDial } from '../src/radio/preferences';
 import { nextNumber } from '../src/radio/player';
+import { OPEN_MS } from '../src/radio/drawer';
 import { T } from '../src/i18n';
 import { playableStations, wireStationTrial } from '../src/radio/stationTrial';
 
@@ -138,6 +139,7 @@ class Element extends EventTarget {
   classList = { add: vi.fn(), remove: vi.fn(), toggle: vi.fn() };
   setAttribute = vi.fn();
   blur = vi.fn();
+  contains(other: unknown) { return other === this; }
   click() { this.dispatchEvent(new Event('click')); }
 }
 class RenderWorker {
@@ -162,7 +164,7 @@ function tunerElements() {
   return { button, bar, fields, doc };
 }
 
-function setup(denySpeech = false) {
+function setup(denySpeech = false, minimal = false) {
   vi.useFakeTimers();
   const work: RenderWorker[] = [];
   vi.stubGlobal('Worker', class extends RenderWorker { constructor() { super(); work.push(this); } });
@@ -186,7 +188,7 @@ function setup(denySpeech = false) {
   const changed = vi.fn();
   const message = vi.fn();
   const radio = wireRadio({ power: button as unknown as HTMLButtonElement, bar: bar as unknown as HTMLElement,
-    output: () => bus as unknown as GainNode, message, conditions, changed });
+    output: () => bus as unknown as GainNode, message, conditions, changed, minimal });
   return { button, bar, radio, fields, sources, doc, bus, work, changed, message };
 }
 describe('car radio lifecycle', () => {
@@ -349,10 +351,84 @@ describe('car radio lifecycle', () => {
   });
 });
 
+describe('the tuner in the game: only the lit FM button stays', () => {
+  it('shuts by itself, opens again on FM and switches off on a tap while it shows', () => {
+    const { radio, button, bar } = setup(false, true);
+    radio.update(berlin, true);
+    button.click();
+    expect(bar.hidden).toBe(false);
+    vi.advanceTimersByTime(OPEN_MS);
+    expect(bar.hidden).toBe(true);
+    expect(radio.active()).toBe(true);
+    button.click();
+    expect(bar.hidden).toBe(false);
+    expect(radio.active()).toBe(true);
+    expect(button.setAttribute).toHaveBeenLastCalledWith('aria-expanded', 'true');
+    button.click();
+    expect(radio.active()).toBe(false);
+    expect(bar.hidden).toBe(true);
+  });
+
+  it('stays open while its controls are in use and for a finger held on it', () => {
+    const { radio, button, bar, fields, work } = setup(false, true);
+    radio.update(berlin, true);
+    button.click();
+    vi.advanceTimersByTime(OPEN_MS - 500);
+    fields.get('.next')!.click();
+    bar.dispatchEvent(new Event('click'));
+    // the new station's first two sections arrive: nothing stalls while the clock runs on
+    work[1].respond();
+    work[1].respond();
+    vi.advanceTimersByTime(OPEN_MS - 500);
+    expect(bar.hidden).toBe(false);
+    bar.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(OPEN_MS * 3);
+    expect(bar.hidden).toBe(false);
+    window.dispatchEvent(new Event('pointerup'));
+    vi.advanceTimersByTime(OPEN_MS - 1);
+    expect(bar.hidden).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(bar.hidden).toBe(true);
+    expect(radio.active()).toBe(true);
+  });
+
+  it('gets out of the way at a touch elsewhere and stays shut when the music returns in the next car', () => {
+    const { radio, button, bar, doc } = setup(false, true);
+    radio.update(berlin, true);
+    button.click();
+    doc.dispatchEvent(new Event('pointerdown'));
+    expect(bar.hidden).toBe(true);
+    expect(radio.active()).toBe(true);
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    expect(radio.active()).toBe(true);
+    expect(bar.hidden).toBe(true);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(radio.active()).toBe(true);
+    expect(bar.hidden).toBe(true);
+  });
+
+  it('keeps the listening room’s tuner open for as long as the radio plays', () => {
+    const { radio, button, bar, work } = setup();
+    radio.update(berlin, true);
+    button.click();
+    work[0].respond();
+    work[0].respond();
+    vi.advanceTimersByTime(OPEN_MS * 2);
+    expect(bar.hidden).toBe(false);
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    expect(bar.hidden).toBe(false);
+  });
+});
+
 describe('explicit station trial', () => {
   const local = { name: 'Local', url_resolved: 'https://station.example/local' };
   const next = { name: 'Next', url_resolved: 'https://station.example/next' };
-  function trial() {
+  function trial(minimal = false) {
     vi.useFakeTimers();
     const { button, bar, fields, doc } = tunerElements();
     const urls: string[] = [];
@@ -370,7 +446,7 @@ describe('explicit station trial', () => {
     const message = vi.fn();
     const output = vi.fn((): GainNode | null => ({} as GainNode));
     const radio = wireStationTrial({ power: button as unknown as HTMLButtonElement, bar: bar as unknown as HTMLElement,
-      output, message, conditions });
+      output, message, conditions, minimal });
     return { radio, button, bar, fields, doc, output, message, fetch, pause, urls };
   }
 
@@ -409,6 +485,28 @@ describe('explicit station trial', () => {
     radio.update(null, true);
     expect(button.hidden).toBe(true);
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('in the game shuts its tuner by itself, shows it on FM and switches off on a tap while it shows', async () => {
+    const { radio, button, bar, pause } = trial(true);
+    radio.update(berlin, true);
+    button.click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(bar.hidden).toBe(false);
+    await vi.advanceTimersByTimeAsync(OPEN_MS);
+    expect(bar.hidden).toBe(true);
+    expect(radio.active()).toBe(true);
+    radio.update(berlin, false);
+    radio.update(berlin, true);
+    expect(radio.active()).toBe(true);
+    expect(bar.hidden).toBe(true);
+    pause.mockClear();
+    button.click();
+    expect(bar.hidden).toBe(false);
+    expect(pause).not.toHaveBeenCalled();
+    button.click();
+    expect(radio.active()).toBe(false);
+    expect(bar.hidden).toBe(true);
   });
 
   it('plays again in the next car on iPad, where only an element first played on a tap may play without one', async () => {

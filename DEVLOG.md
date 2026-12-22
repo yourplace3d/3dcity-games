@@ -178,6 +178,26 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Trial · With FM on, only the lit FM button stays
+
+The owner, with a screenshot of the live game on a phone (German, the Christmas run's first minute, FM on):
+"if the radio is on it is totally overloaded. Start with making the radio minimum when activated, but we may
+do a whole session now only about UI and HUD". On that screen the tuner sat under the little map, over the
+street ahead of the car, for as long as the radio played: 238 × 111 px on a 390 px phone.
+
+On the trial branch `claude/pensive-curie-2xem76` the tuner shows on the tap that switches FM on and shuts by
+itself 4.5 s after the last touch on it, or at once at a touch anywhere else. While the radio plays, the yellow
+FM button is all it shows. A tap on FM shows the tuner again; a tap on FM while it shows switches the radio
+off. Back in a car or back to the tab, the music returns without the tuner. Bulletins are heard where the
+announcer is on and read only while the tuner is open: a default listener (announcer off) no longer sees them
+pass. The same holds for the stream tuner of `?try=radio`. The listening room (`radio.html`) keeps its tuner open.
+
+Checked: [unit tests](tests/radio.test.ts) and a [phone check](tools/radio-panel-test.mjs) in touch Chromium
+on the stand-in map at 390 × 844 and 360 × 740, in German. Not checked: an iPhone or iPad, real map tiles,
+a screen on its side, the stream tuner in a browser. **A trial, not decided.** Open with the owner: whether
+4.5 s is right, whether switching off in two taps is right, whether bulletins should pass as one line while
+the tuner is shut, and what the HUD session takes next.
+
 ## 22 December 2026 · Save recovery · Released in #141
 
 Opening this browser's own device link skipped the server read. With $100 here and $900 online,

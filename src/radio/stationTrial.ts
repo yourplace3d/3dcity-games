@@ -3,6 +3,7 @@
 import { T } from '../i18n';
 import type { LngLat } from '../geo/projection';
 import type { wireRadio } from '../radio';
+import { drawer } from './drawer';
 import { wav } from './wav';
 
 interface Station { name: string; url: string }
@@ -60,7 +61,7 @@ async function nearby(place: LngLat, hls: boolean, signal: AbortSignal) {
   return [];
 }
 
-export function wireStationTrial({ power, bar, output, message }: Parameters<typeof wireRadio>[0]) {
+export function wireStationTrial({ power, bar, output, message, minimal = false }: Parameters<typeof wireRadio>[0]) {
   bar.innerHTML = '<div class="tuner"><div class="station"><b></b><small></small></div><button class="next"></button></div>';
   const name = bar.querySelector('b')!;
   const info = bar.querySelector('small')!;
@@ -68,6 +69,7 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
   next.textContent = T.radioNext;
   next.setAttribute('aria-label', T.radioNextLabel);
   power.setAttribute('aria-pressed', 'false');
+  const panel = drawer(power, bar, minimal);
   let place: LngLat | null = null;
   let stations: Station[] = [];
   let index = 0;
@@ -102,7 +104,7 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
       audio.load();
       audio = undefined;
     }
-    bar.hidden = true;
+    panel.shut();
     document.body.classList.remove('radio-on');
   }
   function toggle(on: boolean) {
@@ -123,6 +125,7 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
     name.textContent = station.name;
     info.textContent = `LIVE · ${index + 1} / ${stations.length}`;
     next.hidden = stations.length < 2;
+    if (byTap) panel.open();
     const skip = () => {
       if (token !== attempt) return;
       if (++failures >= Math.min(3, stations.length)) return failed();
@@ -158,7 +161,8 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
     const player = audio = element ??= new Audio();
     player.preload = 'none';
     failures = 0;
-    bar.hidden = false;
+    // Back in a car or back to the tab, the stream returns without the tuner. A tap opens it.
+    if (byTap || !minimal) panel.open();
     document.body.classList.add('radio-on');
     if (!stations.length) {
       name.textContent = T.radioLooking;
@@ -189,6 +193,8 @@ export function wireStationTrial({ power, bar, output, message }: Parameters<typ
     power.blur();
     if (!eligible || !place) return;
     if (!enabled && !output()) return message(T.radioMuted);
+    // playing with the tuner shut: the first tap shows it, a tap while it shows switches off
+    if (minimal && enabled && audio && !panel.shown()) return panel.open();
     tapped = true;
     if (enabled && blocked) {
       // FM was on and held up by the browser: this tap plays it again

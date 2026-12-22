@@ -10,7 +10,7 @@ const local = (root, path) => relative(root, path).split(sep).join('/');
 function fingerprint(root, dependencies) {
   const hash = createHash('sha256').update(String(version));
   // Do not reuse a graph from a checkout without the assertion warnings.
-  hash.update(readFileSync(import.meta.url));
+  hash.update(readFileSync(new URL(import.meta.url)));
   const inputs = ['tsconfig.json', 'package.json', 'package-lock.json', ...dependencies];
   for (const dir of ['src', 'tests']) {
     for (const file of readdirSync(join(root, dir), { recursive: true })) {

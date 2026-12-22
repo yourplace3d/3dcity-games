@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 22 December 2026, 13:39 UTC, by Codex. This block is changed on `main` only
+Last changed 22 December 2026, 21:43 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **Code map trial · 10 of 10 reports · owner decision pending**
@@ -41,6 +41,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 - “Put live what you think makes sense”. Codex selected the client save fixes in #141.
   The property, economy and database proposals remain open.
+- With a phone screenshot of the live game, FM on: “if the radio is on it is totally overloaded. Start with
+  making the radio minimum when activated, but we may do a whole session now only about UI and HUD”. Asked
+  whether to open a pull request for a preview: “Yes”. That is [#142](https://github.com/yourplace3d/3dcity-games/pull/142), a trial (below). Nothing of it is decided or live.
 
 **Owner decision, 20 December**
 
@@ -137,6 +140,16 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **In progress** ([all open pull requests](https://github.com/yourplace3d/3dcity-games/pulls))
 
+- [#142](https://github.com/yourplace3d/3dcity-games/pull/142), Claude, a trial on `claude/pensive-curie-2xem76`: with FM on, the lit FM button is all the
+  radio shows. The tuner shows on the tap that switches FM on and shuts 4.5 s after the last touch on it, or
+  at once at a touch elsewhere. A tap on FM shows it again, and a tap on FM while it shows switches off.
+  A bulletin's caption is read only while the tuner is open. On a phone: the
+  [Christmas run's first minute](https://yourplace3d.github.io/3dcity-games/preview/pr-142/?first5) or a
+  [plain run](https://yourplace3d.github.io/3dcity-games/preview/pr-142/?try=nochristmas). Checked in touch Chromium on the stand-in map at two
+  phone sizes, not on an iPhone or iPad. Waiting for the owner: how it plays, whether 4.5 s and two taps to
+  switch off are right, and what a HUD session takes next. Seen on the same screen and not touched: the coach
+  card's “SARAH · LIEFERN” in three lines, a lone “·” ending the job panel's first line, the way's length
+  shown three times, a cash panel of five rows in the first minute.
 - [#126](https://github.com/yourplace3d/3dcity-games/pull/126), Codex, preview only. On 20 December the owner
   pressed Save after buying a first home and landed on the city picker. “i wouldn t know how to continue
   with the story”. The [Nuremberg preview](https://yourplace3d.github.io/3dcity-games/preview/pr-126/?first5&try=afterrun,nochristmas#49.45379,11.07449)

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSy
 import { join, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 
-const version = 5;
+const version = 6;
 const require = createRequire(import.meta.url);
 const local = (root, path) => relative(root, path).split(sep).join('/');
 
@@ -153,6 +153,15 @@ function index(ts, checker, root, files) {
           }
         }
         pending.push({ owner: module, target, kind: 'import', names, line: line(n.getStart()) });
+      }
+      // In { car } the sole identifier declares a local, so look up the
+      // property on the object being unpacked. In { car: c } the normal
+      // identifier walk already resolves the explicit property name.
+      if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent) &&
+          !n.propertyName && !n.dotDotDotToken && ts.isIdentifier(n.name)) {
+        const symbol = checker.getTypeAtLocation(n.parent).getProperty(n.name.text);
+        if (symbol) pending.push({ owner, symbol: unalias(symbol), kind: 'read',
+          line: line(n.getStart()), bindingKey: n });
       }
       if (ts.isElementAccessExpression(n)) {
         unseen.push({ file, line: line(n.getStart()), expression: n.getText().replace(/\s+/g, ' '),

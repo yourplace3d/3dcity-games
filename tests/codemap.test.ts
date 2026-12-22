@@ -60,7 +60,9 @@ it('classifies construction, types, heritage, imports, re-exports and mapped tex
   expect(lines('refs', 'Runner')).toEqual(['src/base.ts:3  extends  Fast', 'src/counter.ts:3  implements  Counter', 'not seen: ' + blind]);
   expect(lines('refs', 'Base')).toEqual(['src/counter.ts:3  extends  Counter', 'not seen: ' + blind]);
   expect(lines('refs', 'src/index.ts')).toEqual(['src/trip.ts:1  import  src/trip.ts  first as start', 'not seen: ' + blind]);
-  expect(lines('refs', 'Texts.greeting')).toEqual(['src/lang/en.ts:3  read  greet', 'not seen: ' + blind]);
+  expect(lines('refs', 'Texts.greeting')).toEqual([
+    'src/lang/en.ts:4  read  greet', 'src/lang/en.ts:5  read  greet',
+    'src/lang/en.ts:6  read  greet', 'not seen: ' + blind]);
 });
 
 it('reports assignment, increment, decrement, compound assignment, read and unresolved key', () => {
@@ -104,7 +106,7 @@ it('links a renamed export destructured from an awaited dynamic import', () => {
 it('counts files, declarations and edges', () => {
   expect(lines('stats')).toEqual(['files 9',
     'nodes 26  file 9, interface 2, method 4, class 2, field 1, function 3, const 3, text 1, type 1',
-    'edges 26  extends 2, import 7, implements 1, write 4, read 4, type 3, call 5',
+    'edges 28  extends 2, import 7, implements 1, write 4, read 6, type 3, call 5',
     'build ' + graph.buildMs + ' ms  cache miss']);
 });
 

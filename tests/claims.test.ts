@@ -123,10 +123,11 @@ describe('a claim is the building at its place, not every building under its num
     expect([...got.values()][0]).toEqual({ kind: 'building', others: 1, colour: null, name: null, since: 1 });
   });
 
-  it('a building 3 m off its place (drawn a little differently) is still it; nothing within 30 m is nothing', async () => {
+  it('a building 3 m off its place (drawn a little differently) is still it; a neighbour at 5 m is distinct', async () => {
     const c = await import('../src/claims');
     const lots = [{ id: '7', x: 3, y: 0 }, { id: '7', x: 10, y: 0 }, { id: '8', x: 100, y: 0 }];
     expect([...c.claimsIn([claim({ building: '7' })], lots, toLocal).keys()]).toEqual([lots[0]]);
+    for (const lon of [15, 24]) expect(c.claimsIn([claim({ building: '7', lon })], lots, toLocal).size).toBe(0);
     expect(c.claimsIn([claim({ building: '7', lon: 60 })], lots, toLocal).size).toBe(0);
   });
 

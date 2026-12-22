@@ -28,7 +28,7 @@ it('does not pay the player to upgrade a flat when the newly loaded square price
   expect(home.kind).toBe('building');
 });
 
-it('buys a home only once the server says it is free, and not when another player was faster', async () => {
+it.each(['normal', 'travel', 'spent'])('claim %s buys a home only once the server says it is free, and not when another player was faster', async scenario => {
   vi.stubGlobal('navigator', { webdriver: true });
   const kept = new Map<string, string>();
   vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k), key: () => null, length: 0 });
@@ -65,6 +65,18 @@ it('buys a home only once the server says it is free, and not when another playe
   (ui as unknown as { taken: Map<Lot, unknown> }).taken.clear();
   const after = vi.fn();
   expect(ui.buy(lot, 'house', after)).toBe(false);
+  if (scenario !== 'normal') {
+    if (scenario === 'travel') Object.assign(ui, { world: {} });
+    else game.cash = 0;
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    const [url, options] = vi.mocked(fetch).mock.calls[3];
+    expect(String(url)).toContain('homes_sync');
+    expect(JSON.parse(String(options?.body)).homes).toHaveLength(3);
+    expect(game.cash).toBe(scenario === 'travel' ? 5000 : 0);
+    expect(after).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledTimes(2);
+    return;
+  }
   await vi.waitFor(() => expect(after).toHaveBeenCalled());
   expect(game.cash).toBe(4300);
   expect((ui as unknown as { homes: { homes: Home[] } }).homes.homes.at(-1)?.id).toBe('w7');

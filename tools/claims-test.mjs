@@ -41,12 +41,13 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logL
 await server.listen();
 let browser;
 try {
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(60000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   let mode = 'missing';
+  let interrupt = false;
   const calls = [];
   await fakeMap(page);
   // never the live service: claims go to the local database, or are missing; the save is offline
@@ -56,7 +57,12 @@ try {
     calls.push(fn);
     if (mode === 'missing') return route.fulfill({ status: 404, json: { code: 'PGRST202', message: `Could not find the function public.${fn}` } });
     try {
-      return route.fulfill({ status: 200, json: answer(fn, JSON.parse(route.request().postData() ?? '{}')) });
+      const json = answer(fn, JSON.parse(route.request().postData() ?? '{}'));
+      if (interrupt && fn === 'home_claim' && json === 'ok') {
+        interrupt = false;
+        await page.evaluate(() => { game.cash = 0; homes.saved = 0; });
+      }
+      return route.fulfill({ status: 200, json });
     } catch (e) {
       return route.fulfill({ status: 400, json: { message: String(e.message).slice(0, 200) } });
     }
@@ -83,10 +89,11 @@ try {
       localStorage.clear();
       for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
     }, s);
-    await page.goto(`${base}?n=${Math.random()}`);
+    await page.goto(`${base}?try=nochristmas&n=${Math.random()}`);
     await page.locator('#start .places button').first().click();
     await page.locator('#btn-anyway').click({ timeout: 30000 });
     await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play' && window.homes?.world === window.game.world, null, { timeout: 90000 });
+    if (!process.env.SHOTS) await page.evaluate(() => { game.render = false; });
     await page.waitForTimeout(2500);
     if (await page.locator('#coach-skip').isVisible()) await page.locator('#coach-skip').click();
   };
@@ -157,8 +164,9 @@ try {
   ] });
   // this player had a flat in C too, bought later, before the start
   const mineC = { id: c.id, lat: c.lat, lon: c.lon, kind: 'flat', paid: 12345, rent: 1234, street: '', place: 'Here', at: Date.now() - 5 * 86400000 };
-  await load(seed([...filler, mineC]));
+  await load({ ...seed([...filler, mineC]), 'drive-it-3d': JSON.stringify({ cash: 999999, delivered: 500 }) });
   await page.waitForFunction((id) => !homes.homes.homes.some((h) => h.id === id), c.id, { timeout: 30000 });
+  assert.deepEqual(await page.evaluate(() => [game.cash, homes.saved]), [1000000, 12344]);
   const said = await page.evaluate(() => [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent).join(' | '));
   assert.match(said, /bought it first/, said);
   console.log('   C, bought first by another player before the start: taken back. Said:', said.match(/Another player bought it first[^|]*/)?.[0]);
@@ -254,6 +262,15 @@ try {
   console.log('   a third building under the same number is for sale:', panel.text.split('\n')[0]);
   // and the server sells a flat there
   assert.equal(answer('home_claim', { code: 't'.repeat(40), building: d.id, kind: 'flat', units: third.units, lat: third.lat, lon: third.lon }), 'ok');
+  console.log('4. An accepted purchase that is no longer affordable releases the reservation');
+  fresh();
+  await load(seed(filler));
+  const [unpaid] = await blocks();
+  interrupt = true;
+  await buyAt(unpaid.i, 'flat');
+  await page.waitForFunction(() => !homes.claiming && game.cash === 0, null, { timeout: 20000 });
+  assert.equal(await owns(unpaid.id), false);
+  assert.equal(sql(`select count(*) from public.home_claims where building = '${unpaid.id}'`), '0');
   assert.deepEqual(errors, []);
   console.log('All good.');
 } finally {

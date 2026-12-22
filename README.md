@@ -421,9 +421,12 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   **A building is its map number and its place** (6 December 2026, `docs/supabase/home_claims_positions.sql`):
   the map gives one number to groups of buildings (133 around Times Square share one), and until then one
   purchase took the whole group, grey sign and "Sold" on every building in it. Now a claim is the building at
-  its place, found as a home is (the nearest building with its number within 30 m); two claims are on the same
+  its place, found as a home is (nearest matching number within 5 m). Two claims are on the same
   building when they have the same number and stand within 5 m. A player can hold several homes under one
   number, and a home lost to someone who bought it first is named by its place, so no other home goes with it.
+  Matching prefers the same number, with a fallback within 4 m for redrawn numbers. An ambiguous
+  marker stays off the map. A stronger match wins regardless of the order in which homes were bought.
+  An accepted new purchase that can no longer finish is reconciled against the homes actually kept.
   The grey sign of another player's home is above the building only, not on the maps (the owner's choice); the
   maps' key explains the yellow sign of the player's own homes.
 - **Banks.** The town of your first home is your home plate. Its banks carry a symbol (made up, with a
@@ -433,7 +436,10 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 - **Cash stops at $1,000,000** for now (`MAX_CASH` in `game.ts`): above it, pay and rent are not added, and
   the game says so once. Open jobs pay more with each delivery made, up to the 50th; since no job pays more
   than $300, that shows on short ways only. A run of three still counts what each delivery is worth as its
-  score, above $300 too, so that runs compare with those made before; the cash for it stops at $300.
+  score, above $300 too, so that runs compare with those made before. The cash for it stops at $300.
+  Receipts use the actual increase in cash. A garage sale waits until the whole price fits.
+  A disputed home refund goes to cash first and savings second. The home save carries any unpaid
+  amount until space opens, including on a later visit.
 - **A place opens seen from above:** about a kilometre of it for a second, then the view comes down to you
   in three and a half seconds, so you see where in the town you are. You can move straight away. When a run ends
   the view rises again behind the result, and comes back down when you drive on.

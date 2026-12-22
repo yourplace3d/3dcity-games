@@ -172,9 +172,11 @@ on a different repository’s PR. The [index](docs/project-index.md) refreshes o
 use and links back to the evidence. The [checks](tools/project/project.check.mjs)
 cover a note beside a same-numbered PR elsewhere. After review, branch searches
 retain reachable fixes, offline reads require a choice between accounts and
-failed refreshes stay visible. Next, compare results from Claude and Codex
-using the [same handoff](docs/project-index.md#verify-in-a-second-agent-environment).
-No change to the live game.
+failed refreshes stay visible. [Claude’s cloud review](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7952305654)
+found blocked listings, blocked GraphQL and a Git 2.43 download problem.
+The index can now read named repos through REST and reuse partial results.
+Next, repeat the [handoff check](docs/project-index.md#verify-in-a-second-agent-environment)
+in Claude Code. No change to the live game.
 
 ## 22 December 2026 · Code map trial · Ten reports collected
 

@@ -58,11 +58,13 @@ async function main() {
     scope, branch: flags.branch, limit: flags.all ? Infinity : limit,
   });
   const asOf = new Date(data.time).toISOString();
+  const notices = data.notices ?? [];
   const lastAttempt = new Date(data.lastAttempt).toISOString();
   if (flags.json) console.log(JSON.stringify({ account: data.account, asOf, lastAttempt,
-    offline: !!data.offline, errors: data.errors, total, results }));
+    offline: !!data.offline, notices, errors: data.errors, total, results }));
   else {
     console.error((data.offline ? 'Offline snapshot for ' : 'Snapshot for ') + data.account + ' as of ' + asOf);
+    for (const notice of notices) console.error(notice);
     if (data.errors.length) console.error('Refresh incomplete at ' + lastAttempt + '. Run with --refresh to retry.');
     for (const error of data.errors) console.error('Incomplete: ' + error);
     console.log(results.map(format).join('\n') || 'No matches in indexed sources.');

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { snapshot } from './cache.mjs';
-import { documentPath, pulls, selectRepos } from './sources.mjs';
+import { conversations, discover, documentPath, missingBlobs, pulls, selectRepos } from './sources.mjs';
 import { search } from './search.mjs';
 
 const repo = {
@@ -101,7 +101,7 @@ function cacheFixture(t) {
   const provider = {
     login: 'one', time: 1000,
     identity: async () => provider.login,
-    discover: async () => [{ name: repo.name, indexed: true }],
+    discover: async () => ({ projects: [{ name: repo.name, indexed: true }] }),
     collect: async () => ({ rows: [{ kind: 'branch', branch: provider.login }], docs: [], warning: provider.warning }),
   };
   return { root, cacheHome, provider, read: options => snapshot({ root, ...options }, provider, () => provider.time) };
@@ -243,4 +243,119 @@ test('visible companion IDs survive renames without adding unseen projects', () 
   ], []);
   assert.deepEqual(selected.map(r => [r.name, r.indexed]), [['team/renamed', true], ['yourplace3d/second', true]]);
   assert.deepEqual(selectRepos([], []), []);
+});
+
+test('restricted listings still resolve explicit repositories and the default game', async () => {
+  const api = async command => {
+    if (command === '--paginate') throw Error('HTTP 403');
+    assert.match(command, /^repos\//);
+    return JSON.stringify({ name: command.slice(6), branch: 'main' });
+  };
+  const result = await discover(['org/game', 'org/maps'], api);
+  assert.deepEqual(result.projects.map(p => p.name), ['org/game', 'org/maps']);
+  assert(result.projects.every(p => p.indexed));
+  assert.equal(result.notices.length, 2);
+  assert.deepEqual(result.errors, []);
+  assert.equal((await discover([], api)).projects[0].name, 'yourplace3d/3dcity-games');
+});
+
+test('REST fallback restarts pagination and includes reviews and handoff comments', async () => {
+  const calls = [];
+  const api = async (command, path) => {
+    calls.push(command === 'graphql' ? command : path);
+    if (command === 'graphql') {
+      if (calls.length > 1) throw Error('GraphQL unavailable');
+      return JSON.stringify({ data: { repository: { pullRequests: {
+        nodes: [{ number: 3 }], pageInfo: { hasNextPage: true, endCursor: 'next' },
+      } } } });
+    }
+    assert.equal(command, '--paginate');
+    if (path.includes('/pulls?state=all&')) return JSON.stringify({
+      number: 3, title: 'Run', state: 'closed', merged_at: 'today', head: { ref: 'fix', sha: 'abc' },
+      base: { ref: 'main' }, html_url: 'https://github.com/team/game/pull/3',
+    });
+    if (path.includes('/pulls/3/reviews?')) return JSON.stringify({ body: 'Approved', author: { login: 'test' } });
+    if (path.includes('/issues/comments?')) return JSON.stringify({ url: 'https://github.com/team/game/pull/3#issuecomment-1', body: 'For Claude' });
+    return '';
+  };
+  const { rows, warning } = await conversations('team/game', api);
+  assert.deepEqual(calls.slice(0, 2), ['graphql', 'graphql']);
+  assert(!warning);
+  assert.deepEqual(rows.map(r => [r.kind, r.number, r.branch]), [['pr', 3, 'fix'], ['review', 3, 'fix'], ['comment', 3, 'fix']]);
+  assert.equal(rows[0].state, 'merged');
+  assert.equal(rows[0].sha, 'abc');
+  assert.equal(rows[1].author, 'test');
+});
+
+test('missing Markdown is determined without asking Git 2.43 to look up absent objects', async () => {
+  const git = async (...args) => {
+    assert(args.includes('--batch-all-objects'));
+    return Buffer.from('cached\nother\n');
+  };
+  assert.deepEqual(await missingBlobs(git, ['cached', 'absent']), ['absent']);
+});
+
+test('a first partial snapshot is usable offline and cached for 15 minutes', async t => {
+  const { read, provider } = cacheFixture(t);
+  let calls = 0;
+  provider.collect = async () => ({ rows: [], docs: [], warning: ++calls < 3 ? 'comment gap' : undefined });
+  const first = await read();
+  provider.time++;
+  for (const offline of [true, false]) {
+    const cached = await read({ offline });
+    assert.equal(cached.time, first.time);
+    assert.match(cached.errors[0], /comment gap/);
+  }
+  assert.equal(calls, 1);
+  provider.time += 900000;
+  const second = await read();
+  assert.equal(calls, 2);
+  assert.equal((await read({ offline: true })).time, second.time);
+  assert.deepEqual((await read({ refresh: true })).errors, []);
+  assert.deepEqual((await read({ offline: true })).errors, []);
+});
+
+test('unknown branch is distinct from a known branch with no matches', () => {
+  assert.throws(() => hits('find', 'none', { branch: 'typo' }), /branch.*typo/i);
+  assert.throws(() => hits('find', 'none', { branch: 'main', scope: 'team/other' }), /branch.*main/i);
+  assert.deepEqual(hits('find', 'none', { branch: 'main', scope: repo.name }), []);
+});
+
+test('a branch name cannot turn unrelated paragraphs into hits', () => {
+  const found = hits('find', 'replay', { branch: 'claude/replay' });
+  assert(found.some(r => r.kind === 'card'));
+  assert(!found.some(r => r.title.includes('DEVLOG.md')));
+});
+
+test('one blocked discussion endpoint cannot erase other handoffs', async () => {
+  const { rows, warning } = await conversations('team/game', async (command, path) => {
+    if (command === 'graphql' || path.includes('/pulls?')) throw Error('PRs unavailable');
+    if (path.includes('/issues/comments?')) return JSON.stringify({
+      url: 'https://github.com/team/game/pull/42#issuecomment-1', body: 'For Codex',
+    });
+    return '';
+  });
+  assert.match(warning, /PRs unavailable/);
+  assert.equal(rows[0].number, 42);
+  assert.equal(rows[0].body, 'For Codex');
+});
+
+test('one unavailable repository does not cause a retry loop for the others', async t => {
+  const { read, provider } = cacheFixture(t);
+  const extras = ['team/game', 'team/maps'];
+  let calls = 0;
+  provider.discover = async () => ({
+    projects: extras.map(name => ({ name, indexed: true })), notices: ['limited scope'],
+  });
+  provider.collect = async project => {
+    calls++;
+    if (project.name === 'team/maps') throw Error('unavailable');
+    return { rows: repo.rows, docs: [] };
+  };
+  await read({ extras });
+  const result = await read({ extras });
+  assert.equal(calls, 2);
+  assert.deepEqual(result.notices, ['limited scope']);
+  assert.match(result.errors[0], /team\/maps: unavailable/);
+  assert.equal(search(result, 'handoffs', 'stationary').results[0].url, '/comment');
 });

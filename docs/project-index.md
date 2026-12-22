@@ -14,8 +14,8 @@ Use the [code map](code-map.md) for symbols inside a checkout.
 > code map in the relevant checkout to trace the game bug.
 
 Replace the quoted symptom with yours. Run from this checkout or give either
-agent the absolute path to `tools/project.mjs`. Node 22+, Git with partial clone
-support and the GitHub CLI signed in to github.com are enough. No npm install
+agent the absolute path to `tools/project.mjs`. Use Node 22+, Git 2.43 or newer
+and the GitHub CLI signed in to github.com. No npm install
 is needed. Each environment needs its own GitHub access to the relevant
 repositories, including their discussions. Check `gh auth status` first.
 
@@ -43,14 +43,34 @@ branch documents, reachable commits and discussions attached to that head
 branch name. Branch dates are head commit dates. `related` expands the top
 five hits using the same repository's PR number, commit or work branch.
 With `--branch`, referenced commits must also be reachable from that branch.
+An unknown branch exits 1. Document paragraphs match their text, headings and
+file path. Sharing a branch name with a query does not make them all matches.
 An exact SHA match alone cannot tell you whether another branch contains an
 equivalent change under a different SHA.
 `history` orders dated records by Git commit or GitHub activity time.
 
+## Sessions with restricted GitHub access
+
+If a session cannot list repositories, the index tries the game repository by
+default. Supply `--repo` for one configured repository or set `PROJECT_REPOS`
+to a comma-separated list of the repositories available in this session.
+Include the game itself in the list if you need it.
+
+```sh
+node tools/project.mjs repos --refresh --repo yourplace3d/3dcity-games
+node tools/project.mjs related "radio startup" --branch codex/radio-startup
+```
+
+Check the scope notices in the terminal or the JSON `notices` array. A denied
+listing limits discovery even if every named repository succeeds. Additional
+projects still need to be granted to the session. If GraphQL is unavailable,
+the tool uses paginated GitHub REST calls, including a review request per PR.
+The first refresh can take several minutes. Both paths use the same local cache.
+
 ## What gets refreshed
 
 The first online query builds the index. The first query at least 15 minutes
-after a successful refresh updates it automatically, including new repositories,
+after a saved snapshot updates it automatically, including new repositories,
 branches, PRs and comments. There is no background job. Use `--refresh` on any
 query for a just-posted handoff. Recheck the source before acting. A refresh
 reads several endpoints over time and may race a push.
@@ -61,9 +81,12 @@ checking current permissions or age. If multiple accounts have snapshots,
 select one explicitly with `node tools/project.mjs stats --offline --account LOGIN`.
 A single snapshot can still be read with `--offline` alone.
 
-An incomplete refresh reports errors and exits 2, keeping the previous complete
-snapshot. A fatal error exits 1. After an account's collection fails, reads of
-its saved snapshot repeat the warning and exit 2 until a refresh succeeds.
+An incomplete refresh reports errors and exits 2. Cached reads prefer a fresh
+complete snapshot covering the request. Otherwise the index saves usable partial
+results separately for 15 minutes of online reuse and for offline reads. Check
+the errors before relying on coverage. A successful refresh clears the warnings
+and removes the partial copy. A fatal error exits 1. After a collection fails,
+reads of the saved data repeat the warning and exit 2 until a refresh succeeds.
 In JSON, check `account`, `asOf` (data time), `lastAttempt` (collection time)
 and `errors`. Use `--refresh` to retry before relying on a missing result.
 

@@ -26,8 +26,8 @@ async function gh(...args) {
 
 export const identity = () => gh('user', '--jq', '.login').then(s => s.trim());
 
-async function pages(path, filter) {
-  const data = await gh('--paginate', path + (path.includes('?') ? '&' : '?') + 'per_page=100', '--jq', '.[] | ' + filter + ' | @json');
+async function pages(path, filter, api = gh) {
+  const data = await api('--paginate', path + (path.includes('?') ? '&' : '?') + 'per_page=100', '--jq', '.[] | ' + filter + ' | @json');
   return data.trim() ? data.trim().split('\n').map(line => JSON.parse(line)) : [];
 }
 
@@ -47,23 +47,40 @@ export function selectRepos(visible, extras) {
   return [...result.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function discover(extras) {
+export async function discover(extras, api = gh) {
   const fields = '{id,name:.full_name,branch:.default_branch,private:.private,description:.description,archived:.archived}';
-  const visible = await pages('orgs/yourplace3d/repos', fields);
+  const notices = [], errors = [];
+  async function listing(path, query) {
+    try {
+      return await pages(path, query, api);
+    } catch (error) {
+      // A repository-bound session may read named projects but cannot enumerate them.
+      if (/HTTP 403|sessions are bound/i.test(error.message) && !/rate limit/i.test(error.message))
+        notices.push(path + ' listing denied. Discovery is limited. Use PROJECT_REPOS or --repo for known repositories.');
+      else errors.push(path + ': ' + error.message);
+      return [];
+    }
+  }
+  const visible = await listing('orgs/yourplace3d/repos', fields);
   const filter = '(.owner.login=="Adam2kg" and (.name|startswith("3da-")))';
   const companionsFilter = companions.map(id => '.id==' + id).join(' or ');
-  visible.push(...await pages('user/repos', 'select(' + filter + ' or ' + companionsFilter + ') | ' + fields));
-  for (const name of extras) {
+  visible.push(...await listing('user/repos', 'select(' + filter + ' or ' + companionsFilter + ') | ' + fields));
+  const requested = !extras.length && (notices.length || errors.length) ? ['yourplace3d/3dcity-games'] : extras;
+  for (const name of requested) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(name) || name.split('/').some(s => /^\.+$/.test(s)))
       throw Error('Expected owner/repository');
-    if (!visible.some(r => r.name === name))
-      visible.push(JSON.parse(await gh('repos/' + name, '--jq', fields)));
+    if (visible.some(r => r.name === name)) continue;
+    try {
+      visible.push(JSON.parse(await api('repos/' + name, '--jq', fields)));
+    } catch (error) {
+      errors.push(name + ': ' + error.message);
+    }
   }
-  return selectRepos(visible, extras);
+  return { projects: selectRepos(visible, requested), notices, errors };
 }
 
 // Each connection has its own cursor. Fetch review bodies as well as inline comments.
-export async function pulls(name, api = gh) {
+async function graphqlPulls(name, api) {
   const [owner, repo] = name.split('/');
   const rows = [];
   let cursor = null;
@@ -83,34 +100,68 @@ export async function pulls(name, api = gh) {
     const response = JSON.parse(await api(...args));
     if (response.errors) throw Error('Incomplete GitHub pull request response');
     const page = response.data.repository.pullRequests;
-    for (const pr of page.nodes) {
-      const title = '#' + pr.number + ' ' + pr.title;
-      rows.push({ kind: 'pr', author: pr.author?.login, number: pr.number, title, body: pr.body, url: pr.url,
-        date: pr.updatedAt, state: pr.isDraft && pr.state === 'OPEN' ? 'draft' : pr.state.toLowerCase(),
-        branch: pr.headRefName, base: pr.baseRefName, sha: pr.headRefOid });
-      const reviews = pr.reviews.pageInfo.hasNextPage
-        ? await pages('repos/' + name + '/pulls/' + pr.number + '/reviews', '{body,author:.user,url:.html_url,submittedAt:.submitted_at}')
-        : pr.reviews.nodes;
-      for (const review of reviews) {
-        if (review.body) rows.push({ kind: 'review', author: review.author?.login, title, body: review.body,
-          date: review.submittedAt, url: review.url, branch: pr.headRefName, number: pr.number });
-      }
-    }
+    rows.push(...page.nodes);
     cursor = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (cursor);
   return rows;
 }
 
-async function conversations(name) {
+export async function pulls(name, api = gh, warnings = []) {
+  const path = 'repos/' + name + '/pulls';
+  let prs;
+  try {
+    prs = await graphqlPulls(name, api);
+  } catch {
+    // Restart from page one so a failed GraphQL cursor cannot duplicate PRs.
+    const all = await pages(path + '?state=all',
+      '{number,title,body,user,html_url,updated_at,merged_at,state,draft,head:{ref:.head.ref,sha:.head.sha},base:{ref:.base.ref}}', api);
+    prs = all.map(pr => ({
+      number: pr.number, title: pr.title, body: pr.body, author: pr.user, url: pr.html_url,
+      updatedAt: pr.updated_at, state: pr.merged_at ? 'MERGED' : pr.state.toUpperCase(), isDraft: pr.draft,
+      headRefName: pr.head.ref, headRefOid: pr.head.sha, baseRefName: pr.base.ref,
+    }));
+  }
+  const rows = [];
+  for (const pr of prs) {
+    const title = '#' + pr.number + ' ' + pr.title;
+    rows.push({ kind: 'pr', author: pr.author?.login, number: pr.number, title, body: pr.body, url: pr.url,
+      date: pr.updatedAt, state: pr.isDraft && pr.state === 'OPEN' ? 'draft' : pr.state.toLowerCase(),
+      branch: pr.headRefName, base: pr.baseRefName, sha: pr.headRefOid });
+    let reviews = pr.reviews?.nodes;
+    if (!reviews || pr.reviews.pageInfo.hasNextPage) {
+      try {
+        reviews = await pages(path + '/' + pr.number + '/reviews', '{body,author:.user,url:.html_url,submittedAt:.submitted_at}', api);
+      } catch (error) {
+        warnings.push('Reviews #' + pr.number + ': ' + error.message);
+      }
+    }
+    for (const review of reviews ?? []) {
+      if (review.body) rows.push({ kind: 'review', title, author: review.author?.login, body: review.body,
+        date: review.submittedAt, url: review.url, branch: pr.headRefName, number: pr.number });
+    }
+  }
+  return rows;
+}
+
+export async function conversations(name, api = gh) {
   const path = 'repos/' + name;
-  const rows = await pulls(name);
-  const issues = await pages(path + '/issues?state=all',
-    'select(.pull_request == null) | {kind:"issue",author:.user.login,number,title,body,date:.updated_at,state,url:.html_url}');
+  const warnings = [];
+  // One unavailable endpoint should never discard an unrelated handoff.
+  async function available(label, request) {
+    try { return await request; } catch (error) {
+      warnings.push(label + ': ' + error.message);
+      return [];
+    }
+  }
+  const rows = await available('PRs', pulls(name, api, warnings));
+  const issues = await available('Issues', pages(path + '/issues?state=all',
+    'select(.pull_request == null) | {kind:"issue",author:.user.login,number,title,body,date:.updated_at,state,url:.html_url}', api));
   for (const issue of issues) issue.title = '#' + issue.number + ' ' + issue.title;
   rows.push(...issues);
   const parents = new Map(rows.filter(r => ['issue', 'pr'].includes(r.kind)).map(r => [r.number, r]));
   for (const endpoint of ['issues/comments', 'pulls/comments', 'comments']) {
-    const comments = await pages(path + '/' + endpoint, '{body,author:.user.login,date:.updated_at,url:.html_url,sha:.commit_id,path}');
+    const comments = await available(endpoint, pages(path + '/' + endpoint,
+      '{body,author:.user.login,date:.updated_at,url:.html_url,sha:.commit_id,path}', api));
     for (const comment of comments) {
       const number = Number(comment.url.match(/\/(?:pull|issues)\/(\d+)/)?.[1]);
       const parent = parents.get(number);
@@ -118,13 +169,21 @@ async function conversations(name) {
         branch: parent?.branch, number: number || undefined });
     }
   }
-  return rows;
+  return { rows, warning: warnings.join(' / ') };
 }
 
 export function documentPath(path) {
   return /\.md$/i.test(path) && !/(^|\/)(vendor|node_modules|dist|fixture|preview|\.git)\//i.test(path) &&
     (/^(docs|now|handoffs?|sessions?|notes)\//i.test(path) ||
       /(^|\/)(readme|now|agents|claude|devlog|handoff|session|decisions?)[^/]*\.md$/i.test(path));
+}
+
+// Git 2.43 ignores GIT_NO_LAZY_FETCH. Enumerate local objects without
+// probing missing IDs, which can trigger a network request per document.
+export async function missingBlobs(git, oids) {
+  const local = await git('cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objectname)');
+  const present = new Set(local.toString().split('\n'));
+  return oids.filter(id => !present.has(id));
 }
 
 async function history(repo, dir) {
@@ -183,8 +242,7 @@ async function history(repo, dir) {
   if (!oids.length) return { rows, docs };
   // Ask Git only for missing Markdown blobs. Avoid one HTTP request per document.
   const batch = (args, ids) => run('git', ['-C', mirror, ...args], ids.join('\n') + '\n');
-  const check = (await batch(['cat-file', '--batch-check'], oids)).toString();
-  const missing = check.split('\n').filter(s => s.endsWith(' missing')).map(s => s.split(' ')[0]);
+  const missing = await missingBlobs(git, oids);
   for (let i = 0; i < missing.length; i += 200) {
     const chunk = missing.slice(i, i + 200);
     try {
@@ -219,10 +277,6 @@ async function history(repo, dir) {
 
 export async function collect(repo, dir) {
   const { rows, docs } = await history(repo, dir);
-  try {
-    rows.push(...await conversations(repo.name));
-  } catch (e) {
-    return { rows, docs, warning: 'Discussions unavailable. ' + e.message };
-  }
-  return { rows, docs };
+  const discussion = await conversations(repo.name);
+  return { rows: rows.concat(discussion.rows), docs, warning: discussion.warning };
 }

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
@@ -23,12 +23,14 @@ function read(path) {
 }
 
 const indexFile = 'index-v1.gz';
+const partialFile = 'partial.gz';
 const validLogin = /^[\w-]+$/;
 
 function offlineAccount(root, login) {
   if (login !== undefined && !validLogin.test(login)) throw Error('Invalid GitHub account');
   const accounts = readdirSync(root, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && validLogin.test(entry.name) && existsSync(join(root, entry.name, indexFile)))
+    .filter(entry => entry.isDirectory() && validLogin.test(entry.name) &&
+      [indexFile, partialFile].some(file => existsSync(join(root, entry.name, file))))
     .map(entry => entry.name);
   if (login !== undefined) {
     const found = accounts.find(name => name.toLowerCase() === login.toLowerCase());
@@ -61,15 +63,17 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, acc
   privateDir(dir);
   const path = join(dir, indexFile);
   const attemptPath = join(dir, 'attempt.gz');
-  const previous = refresh ? null : read(path);
-  if (previous && previous.account !== account) throw Error('Snapshot account mismatch. Run project refresh.');
-  const fresh = previous && !previous.errors.length && now() - previous.time < ttl;
+  const partial = join(dir, partialFile);
   const requested = [...new Set([...extras, ...(scope ? [scope] : [])])];
-  if (offline || (fresh && requested.every(name => previous.projects.some(p => p.name === name && p.indexed)))) {
+  const reusable = saved => saved && now() - saved.time < ttl && requested.every(name =>
+    saved.projects.some(p => p.name === name && p.indexed) || saved.requested?.includes(name));
+  const previous = refresh ? null : read(partial) ?? read(path);
+  if (previous && previous.account !== account) throw Error('Snapshot account mismatch. Run project refresh.');
+  if (offline || reusable(previous)) {
     if (!previous) throw Error('No local snapshot for ' + account);
     const attempt = read(attemptPath);
     return { ...previous, offline: !!offline, lastAttempt: attempt?.time ?? previous.time,
-      errors: attempt?.errors ?? previous.errors };
+      errors: [...new Set([...previous.errors, ...(attempt?.errors ?? [])])] };
   }
 
   const lock = join(dir, 'refresh.lock');
@@ -89,10 +93,9 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, acc
     throw Error('A refresh is running. Retry shortly or use --offline.');
   }
   try {
-    const projects = await provider.discover(requested);
-    const errors = [];
+    const { projects, notices = [], errors = [] } = await provider.discover(requested);
     const queue = projects.filter(repo => repo.indexed);
-    if (!queue.length) throw Error('No project repositories visible. Check GitHub access.');
+    if (!queue.length) throw Error(errors.join('\n') || 'No project repositories visible. Check GitHub access.');
     async function worker() {
       while (queue.length) {
         const repo = queue.shift();
@@ -111,9 +114,15 @@ export async function snapshot({ root, extras = [], offline, refresh, scope, acc
     await Promise.all([worker(), worker(), worker()]);
     if (!projects.some(p => p.rows)) throw Error(errors.join('\n'));
     const time = now();
-    const result = { account, time, lastAttempt: time, projects, errors };
-    // A partial collection must not replace the complete snapshot or hide its own failure.
-    if (!errors.length) save(path, result);
+    const result = { account, time, lastAttempt: time, projects, notices, errors, requested };
+    // Prefer a fresh complete snapshot. Otherwise cache usable partial results
+    // separately so a persistent outage doesn't force collection on every read.
+    if (!errors.length) {
+      save(path, result);
+      rmSync(partial, { force: true });
+    } else if (!reusable(read(path))) {
+      save(partial, result);
+    }
     save(attemptPath, { time, errors });
     return result;
   } catch (error) {

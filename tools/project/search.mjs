@@ -52,13 +52,11 @@ function* paragraphs(repo, branch) {
   }
 }
 
-function branchRows(rows, branch) {
-  const head = rows.find(r => r.kind === 'branch' && r.branch === branch);
-  if (!head) return;
+function branchRows(rows, head) {
   const commits = new Map(rows.filter(r => r.kind === 'commit').map(r => [r.sha, r]));
   const reachable = new Set([head.sha]);
   for (const sha of reachable) for (const parent of commits.get(sha)?.parents ?? []) reachable.add(parent);
-  return rows.filter(r => r.kind === 'commit' ? reachable.has(r.sha) : r.branch === branch);
+  return rows.filter(r => r.kind === 'commit' ? reachable.has(r.sha) : r.branch === head.branch);
 }
 
 const inventory = new Set(['repos', 'stats', 'refresh']);
@@ -103,7 +101,9 @@ function classify(r, text) {
 function result(repo, row, terms) {
   const { kind, branch, number, state, date, author, sha, url, counts, base } = row;
   const title = clean(row.title), body = clean(row.body);
-  const fields = normalize([repo.name, branch, base, title, sha, author, body].join(' '));
+  // Document paragraphs inherit their source branch. Its name is not document text.
+  const branchLabel = ['doc', 'card', 'live'].includes(kind) ? '' : branch;
+  const fields = normalize([repo.name, branchLabel, base, title, sha, author, body].join(' '));
   if (!terms.every(t => /^#\d+$/.test(t)
     ? new RegExp(t + '(?!\\d)').test(fields) : fields.includes(t))) return;
   const tags = classify(row, title + ' ' + body);
@@ -113,7 +113,7 @@ function result(repo, row, terms) {
   for (const match of content.matchAll(/\bcodex-session:\s*([a-f0-9-]{32,36}|task_[\w-]+)/gi)) {
     if (!ids.includes(match[1])) ids.push(match[1]);
   }
-  const label = normalize([branch, title].join(' '));
+  const label = normalize([branchLabel, title].join(' '));
   let score = terms.filter(t => label.includes(t)).length * 8;
   if (row.current) score += 5;
   if (kind === 'card' && row.current && terms.some(t => title.toLowerCase().startsWith('now/' + t + '.md'))) score += 12;
@@ -122,7 +122,7 @@ function result(repo, row, terms) {
   if (isOpen(row)) score += 3;
   if (kind === 'comment' || kind === 'review') score += 4;
   if (kind === 'commit' && terms.some(t => t.length >= 7 && sha.startsWith(t))) score += 30;
-  if (terms.some(t => t === normalize(branch ?? ''))) score += 25;
+  if (terms.some(t => t === normalize(branchLabel ?? ''))) score += 25;
   const normalizedBody = normalize(body);
   const positions = terms.map(t => normalizedBody.indexOf(t)).filter(n => n >= 0);
   const pos = Math.max(0, ...positions);
@@ -137,8 +137,15 @@ export function search(data, command, query = '', { scope, branch, limit = 15 } 
   const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
   const matches = [];
   // The initial search and related links must use exactly the same set of commits.
-  const projects = data.projects.filter(repo => !scope || repo.name === scope).map(repo =>
-    branch && repo.rows && !inventory.has(command) ? { ...repo, rows: branchRows(repo.rows, branch) } : repo);
+  let projects = data.projects.filter(repo => !scope || repo.name === scope);
+  if (branch !== undefined) {
+    projects = projects.flatMap(repo => {
+      const head = repo.rows?.find(r => r.kind === 'branch' && r.branch === branch);
+      if (!head) return [];
+      return inventory.has(command) ? repo : { ...repo, rows: branchRows(repo.rows, head) };
+    });
+    if (!projects.length) throw Error('Unknown branch in this snapshot: ' + branch + '. Check branches or use --refresh.');
+  }
   for (const repo of projects) {
     for (const row of records(repo, command, branch)) {
       if (command === 'history' && !['commit', 'pr', 'issue', 'comment', 'review'].includes(row.kind)) continue;

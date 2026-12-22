@@ -165,6 +165,30 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Preview only · Adaptive driving and new crowd mesh
+
+The owner wanted another pedestrian approach before release. [Playable comparison](docs/geometry-lab.md#adaptive-playable-preview--pr-134) uses indexed body sections and existing poses. The plaza still dropped from 201 to 97 calls. Test the switch and recovery on physical devices.
+
+## 22 December 2026 · Preview only · Berlin video playback
+
+The owner could not watch the attachments. [Watch both public comparisons](https://yourplace3d.github.io/3dcity-games/preview/pr-134/watch.html) with native controls or open each MP4 directly. The private chase stays local. Check playback on physical Safari.
+
+## 22 December 2026 · Preview only · Berlin park life
+
+The owner asked for the same before and after comparison for trees, vegetation and pedestrians. The [park trial](docs/geometry-lab.md#berlin-park-life--pr-134) halves plaza draw calls but extra detail costs software frame time. Test LOD alone and Enhanced on iPad before deciding.
+
+## 22 December 2026 · Preview only · Berlin architecture
+
+The owner wanted to compare buildings at the same camera pose. The [seven-stop test](docs/geometry-lab.md#berlin-architecture-comparison--pr-134) separates batching from landmark detail. Reichstag draw calls fell but software FPS also fell. Check the exported passes on iPad before rollout.
+
+## 21 December 2026 · Preview only · Berlin cinematic comparison
+
+The owner requested a visible overhaul. [Showcase](docs/geometry-lab.md#berlin-film-comparison--pr-134) compares the same moment in two looks. Extra detail costs 39 calls in a short software run. Test both on hardware. The separate lab now handles browser-specific police triangulation.
+
+## 21 December 2026 · Preview only · Berlin vehicle geometry
+
+The owner requested a same-chase comparison on iPad. [Geometry Lab](docs/geometry-lab.md) accepts the private recording locally. Two software passes saved 20.8% of target triangles with LOD and 0.19% across the scene, without a reliable speedup. Test Safari before considering production.
+
 ## 22 December 2026 · Code map trial · Ten reports collected
 
 The owner — “Continue til finished”. The [trial](docs/code-map.md#the-trial-after-phase-1-is-merged)

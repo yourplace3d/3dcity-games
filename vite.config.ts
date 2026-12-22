@@ -9,6 +9,14 @@ function previewStorage(): Plugin {
   const name = process.env.VITE_PREVIEW;
   return {
     name: 'preview-storage',
+    generateBundle() {
+      if (!name) return;
+      // Only public map captures. Keep the private chase out of the preview.
+      for (const fileName of ['watch.html', 'park.mp4', 'park.jpg', 'architecture.mp4', 'architecture.jpg']) {
+        const source = readFileSync(new URL('./preview-films/' + fileName, import.meta.url));
+        this.emitFile({ type: 'asset', fileName, source });
+      }
+    },
     transformIndexHtml() {
       if (!name) {
         // the live game: takes along the progress a browser had on the old address (tools/carry-in.js)
@@ -33,7 +41,7 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 900,
     // The listening room, graphics comparison and drive test ship only in test builds.
-    ...(process.env.VITE_PREVIEW ? { rolldownOptions: { input: ['index.html', 'radio.html', 'trees.html', 'benchmark.html'] } } : {}),
+    ...(process.env.VITE_PREVIEW ? { rolldownOptions: { input: ['index.html', 'radio.html', 'trees.html', 'benchmark.html', 'geometry-lab.html', 'showcase.html', 'berlin.html', 'park.html'] } } : {}),
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 } as Parameters<typeof defineConfig>[0]);

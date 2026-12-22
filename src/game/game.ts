@@ -548,6 +548,8 @@ export class Game {
    * about the device.
    */
   adaptive = !navigator.webdriver;
+  /** Optional render pass in the isolated comparison build. */
+  previewDraw?: (sun:DirectionalLight,crowd:Crowd,pressure:number,height:number,focal:number)=>boolean;
   private fullRatio = 1;
   private ratio = 1;
   private readonly scenery = new VisualQuality();
@@ -4405,6 +4407,7 @@ export class Game {
     if (this.render) {
       w.updateGraphics?.(s.x, s.y, s.h, this.camera.position.y, this.canvas.height * s.h / (2 * halfH),
         s.tilt, this.pace.useless >= 2 ? 0.5 : this.ratio / this.fullRatio, this.loading, undefined, this.scenery.level);
+      if (import.meta.env.VITE_PREVIEW && this.previewDraw?.(this.sun,this.crowd,this.scenery.level,s.h,this.canvas.height*s.h/(2*halfH))) return;
       this.renderer.render(this.scene, this.camera);
     }
   }

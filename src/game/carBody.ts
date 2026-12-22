@@ -882,7 +882,7 @@ function scooter(b: Body, colour: string, m: Measures): Built {
   return done(b, 1.78);
 }
 
-function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
+export function buildBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures, wheelSegments = 12): Built {
   const b = new Body();
   const paint = surf(colour, 0.45);
   const L = m.len;
@@ -939,7 +939,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
   if (kind === 'sport' || look === 'coupe' || look === 'roadster') {
     const s = sporty(m, look === 'coupe');
     const across = hull(b, L, W, s, paint, 0.06);
-    wheels(b, [h - s.front, -h + s.rear], s.r, W);
+    wheels(b, [h - s.front, -h + s.rear], s.r, W, 0.22, 0.025, wheelSegments);
     faces(b, L, s, across, 0.06);
     const nose: XY[] = [
       [h - 0.12, s.nose],
@@ -986,7 +986,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
   const old = look === 'convertible';
   // an old car's ends are squarer, and its plates sit over the chrome bumpers
   const across = hull(b, L, W, s, white, BEV, W / 2, old ? [0.08, 0.08] : undefined);
-  wheels(b, [h - s.front, -h + s.rear], s.r, W);
+  wheels(b, [h - s.front, -h + s.rear], s.r, W, 0.22, 0.025, wheelSegments);
   faces(b, L, s, across, BEV, old ? 0.31 : 0.2);
   if (look === 'convertible') {
     // open to the sky: a windscreen, two seats, the folded top behind them, and chrome at both ends
@@ -1337,7 +1337,7 @@ export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measu
   const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}`;
   let b = built.get(k);
   if (!b) {
-    b = build(kind, look, colour, m);
+    b = buildBody(kind, look, colour, m);
     built.set(k, b);
   }
   return b;

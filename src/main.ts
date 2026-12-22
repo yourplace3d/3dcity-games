@@ -598,6 +598,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       companyDemo=seedCompany(at,name ?? nearCity(at) ?? T.yourHomeTown);
       if (companyDemo || afterRun) setMode('jobs');
       game = new Game(canvas, small);
+      if(import.meta.env.VITE_PREVIEW && query.has('graphics')){
+        const current=game;
+        void import('./urban/play').then(m=>m.install(current)).catch(e=>console.warn('Graphics preview unavailable',e));
+      }
       const saved = load();
       game.cash = saved.cash;
       // test builds only: `?try=rich` (VITE_TESTING=1), or every start (VITE_TESTING=rich), begins with the

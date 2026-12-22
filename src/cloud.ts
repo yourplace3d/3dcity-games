@@ -102,6 +102,17 @@ export const fitsOnline = (): boolean => JSON.stringify(gather()).length <= LIMI
 let last = get(CODE) && !get(DIRTY) ? JSON.stringify(gather()) : '';
 let uploading: Promise<boolean> | null = null;
 let stopping = false;
+// A hidden tab can try to upload even while the initial read is still in flight.
+let sync: 'checking' | 'unchecked' | 'missing' | 'conflict' | 'ready' = 'ready';
+export const saveMissing = (): boolean => sync === 'missing';
+export const saveConfirmed = (): boolean => savingOn() && !!get(STAMP) && !saveMissing();
+export const savePending = (): boolean => sync !== 'ready' || !!get(DIRTY);
+
+// The account panel is wired once. Refresh it when an automatic retry finishes.
+let onSaveStatus: (() => void) | undefined;
+export function watchSaveStatus(listener: () => void): void {
+  onSaveStatus = listener;
+}
 
 /** Send the game as it is now. Does nothing when saving is off or nothing changed. */
 export async function push(leaving = false): Promise<boolean> {
@@ -126,17 +137,38 @@ async function send(leaving: boolean): Promise<boolean> {
   if (!code || !name) return false;
   const data = gather();
   const text = JSON.stringify(data);
-  if (text === last) return true;
+  if (text === last) return sync === 'ready';
   set(DIRTY, '1');
-  if (text.length > LIMIT) return false;
+  if (text.length > LIMIT) {
+    onSaveStatus?.();
+    return false;
+  }
+  if (sync === 'unchecked' && !leaving) {
+    // Offline startup. Check again before sending, without replacing an active game.
+    try {
+      const got = await fetchSave(code, 2500);
+      if (code !== get(CODE) || stopping) return false;
+      if (got && got.updated_at !== get(STAMP)) sync = 'conflict';
+      else if (!got && get(STAMP)) sync = 'missing';
+      else sync = 'ready';
+      if (sync !== 'ready') onSaveStatus?.();
+    } catch {
+      return false;
+    }
+  }
+  if (sync !== 'ready') return false;
   try {
     const at = await call<string>('save_put', { code, name, data }, leaving);
     // on a page that is going away the answer may never be read: the mark then stays for the next visit
+    if (typeof at !== 'string' || !Number.isFinite(Date.parse(at)) || code !== get(CODE)) return false;
+    set(STAMP, at);
+    if (get(STAMP) !== at) return false;
     last = text;
-    if (at) set(STAMP, at);
     set(DIRTY, JSON.stringify(gather()) === text ? null : '1');
+    onSaveStatus?.();
     return true;
   } catch {
+    onSaveStatus?.();
     return false;
   }
 }
@@ -157,7 +189,14 @@ export async function startSaving(name: string): Promise<boolean> {
   if (stopping) return false;
   const clean = cleanName(name);
   if (!clean) return false;
-  if (!get(CODE)) set(CODE, newCode());
+  if (saveMissing()) {
+    // Only the player's explicit Save action may start again after a deletion.
+    const fresh = newCode();
+    set(CODE, fresh);
+    if (get(CODE) !== fresh) return false;
+    set(STAMP, null);
+    sync = 'ready';
+  } else if (!get(CODE)) set(CODE, newCode());
   set(NAME, clean);
   if (!get(CODE)) return false;
   last = '';
@@ -241,6 +280,7 @@ export async function stopSaving(): Promise<boolean> {
     set(STAMP, null);
     set(DIRTY, null);
     last = '';
+    sync = 'ready';
     return true;
   } catch {
     return false;
@@ -253,11 +293,12 @@ export async function stopSaving(): Promise<boolean> {
 
 /**
  * At the start of a visit. A link from another device (`?save=<code>`) brings its game here, after
- * asking when this browser has a game of its own. A browser that saves first sends what the server
- * has not confirmed, and otherwise checks whether another device has played since. Resolves to
+ * asking when this browser has a game of its own. A returning browser checks the server before sending
+ * unconfirmed play, including when it opens its own device link. Resolves to
  * 'reload' when the game in this browser was replaced and the page should start again.
  */
 export async function arrive(ask: (name: string) => boolean): Promise<'reload' | 'ok'> {
+  sync = 'checking';
   const q = new URLSearchParams(location.search);
   const given = q.get('save');
   if (given !== null) {
@@ -269,20 +310,37 @@ export async function arrive(ask: (name: string) => boolean): Promise<'reload' |
       try {
         const got = await fetchSave(given);
         if (got && (!hasGame() || ask(got.name))) {
-          return apply(got, given) ? 'reload' : 'ok';
+          if (apply(got, given)) {
+            sync = 'ready';
+            return 'reload';
+          }
         }
       } catch {
         /* the game here stays as it is */
       }
+      // Declining an import must leave the current game untouched. Check it before writing.
+      sync = savingOn() ? 'unchecked' : 'ready';
+      return 'ok';
     }
-    return 'ok';
   }
   const code = get(CODE);
-  if (!code || !get(NAME)) return 'ok';
+  if (!code || !get(NAME)) {
+    sync = 'ready';
+    return 'ok';
+  }
   const dirty = !!get(DIRTY);
   try {
     // the game must not wait long for this: an invited player's run starts at once
     const got = await fetchSave(code, 2500);
+    if (code !== get(CODE)) {
+      sync = 'unchecked';
+      return 'ok';
+    }
+    if (!got && get(STAMP)) {
+      sync = 'missing';
+      return 'ok';
+    }
+    sync = 'ready';
     if (got && got.updated_at !== get(STAMP)) {
       if (sameAsHere(got)) {
         // the copy sent while leaving did arrive: only its time was never read
@@ -294,7 +352,9 @@ export async function arrive(ask: (name: string) => boolean): Promise<'reload' |
       if (Date.parse(got.updated_at) > Date.parse(get(STAMP) ?? '1970-01-01')) {
         // another device has played since: its game is the newer one and is taken, also over
         // changes here that were sent while leaving and that it was built on
-        return apply(got, code) ? 'reload' : 'ok';
+        if (apply(got, code)) return 'reload';
+        sync = 'conflict';
+        return 'ok';
       }
     }
     // nobody else has written: what was played here and not yet confirmed is sent now
@@ -303,7 +363,7 @@ export async function arrive(ask: (name: string) => boolean): Promise<'reload' |
       void push();
     }
   } catch {
-    /* offline: play on with what is here; the mark stays and the game is sent later */
+    sync = 'unchecked';
   }
   return 'ok';
 }

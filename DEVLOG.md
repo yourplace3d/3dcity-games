@@ -168,6 +168,15 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Save recovery · Release candidate
+
+Opening this browser's own device link skipped the server read. With $100 here and $900 online,
+a simulated $10 change sent $110. The trial reads first and sends $910. A failed read blocks
+unchecked writes. A missing confirmed copy needs an explicit new save. After a failed first
+upload, reopening shows a retry form until the server confirms the save.
+See [save tests](tests/cloud.test.ts) and [first-home check](tools/save-story-test.mjs).
+Concurrent writes after a successful read still need a server revision check. No database changes.
+
 ## 22 December 2026 · Code map trial · Ten reports collected
 
 The owner — “Continue til finished”. The [trial](docs/code-map.md#the-trial-after-phase-1-is-merged)

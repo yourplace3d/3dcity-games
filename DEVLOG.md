@@ -178,6 +178,39 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Project index · Checked in Claude Code cloud sessions
+
+Status: open for the owner's decision. [#140](https://github.com/yourplace3d/3dcity-games/pull/140) adds one search across
+the project's repositories and agent handoffs. The owner asked for an independent check in a Claude Code
+cloud session, where the tool as first written could not run: two repository listings and GraphQL are
+refused there, and Git 2.43 stops on a partial-clone probe.
+[The first check](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7952305654) at `e6a380a` reported six gaps.
+Codex fixed all six (`480d4bb`, in head `702611d`).
+[A second check](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968689383), in a fresh cloud session on that
+commit, found them fixed (22 index tests, 1,113 game tests, build, counts equal to GitHub's) and
+recommends merging. It names two smaller follow-ups: a repository written in a different letter case
+is dropped without a notice, and in a restricted session a refresh with `--repo` narrows what later
+plain queries see, which the guide should say.
+Not checked: a second real GitHub login, the two companion repositories, macOS and Windows.
+The owner decides on merging. No change to the game or its database.
+
+## 22 December 2026 · Database review · Read-only, nothing changed
+
+The owner — “What else are we missing we can implement with sql and how we use supabase?”
+A read-only look at the live project (tables, migration names, extensions and Supabase's own advisor
+reports; no rows read, no function bodies, no changes) shows that the repository does not describe the
+database the game runs on. The live project has 33 migrations and 21 tables. [docs/supabase](docs/supabase)
+holds 14 SQL files and the creation of 7 of those tables. The rest were applied by hand and have no SQL here.
+There is no migrations folder, no SQL test and no database check in the checks workflow.
+The performance advisor reported nothing. Most of the security advisor's notices describe the design in
+[the saves file](docs/supabase/saves_and_rooms.sql): closed tables, and browsers calling only named functions.
+The exceptions, and findings about abuse limits, went to the owner directly and are not recorded in this public log.
+
+Proposed, not decided: a `supabase/migrations/` baseline taken from the live project, a check that
+fails when the two differ, tests for the claim, save and count functions, a scheduled cleanup, and
+the play-count queries kept as views.
+Next: the owner chooses whether to start with the baseline.
+
 ## 22 December 2026 · Save recovery · Released in #141
 
 Opening this browser's own device link skipped the server read. With $100 here and $900 online,

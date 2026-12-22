@@ -12,7 +12,7 @@ import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
 import { journey, cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
-import { arrive as cloudArrive, changed, savedName, savingOn } from './cloud';
+import { arrive as cloudArrive, changed, savedName, saveConfirmed, savePending, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
 import { FIXER_MIN, loadReno, type Reno } from './game/renovation';
@@ -1136,9 +1136,9 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
   $('firsthome-what').textContent = worn
     ? T.firstHomeWorn(what, rent)
     : T.firstHomeRent(what, rent);
-  const saving = savingOn();
+  const saving = saveConfirmed();
   $('firsthome-save').textContent = saving
-    ? T.firstHomeSaved(savedName() ?? '')
+    ? savePending() ? T.cloudPending : T.firstHomeSaved(savedName() ?? '')
     : T.firstHomeCanSave;
   $('btn-firsthome-save').hidden = saving || !savingOpen;
   $('firsthome-save').hidden = !savingOpen;

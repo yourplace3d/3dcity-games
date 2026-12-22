@@ -625,6 +625,8 @@ export const en = {
   cloudPreview: 'Online saving is off in this preview. You can keep playing here.',
   cloudSaving: 'Saving online…',
   cloudWhy: 'Optional. With a name, your game is kept online so you can go on with it on another device. No email, no password. Without a name nothing is sent. A game not played for six months is deleted.',
+  cloudPending: 'This game is on this device. Online saving is still pending.',
+  cloudMissing: 'The online copy is missing. Save again to create a new device link.',
   cloudFailed: 'That didn’t go through. Please try again in a moment.',
   /** `name` comes in as markup */
   cloudSavedAs: (name: string) => `Your game is saved online as ${name}.`,

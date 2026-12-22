@@ -632,6 +632,8 @@ export const de: Texts = {
   cloudPreview: 'In dieser Vorschau ist das Online-Speichern aus. Du kannst hier weiterspielen.',
   cloudSaving: 'Spiel wird online gespeichert…',
   cloudWhy: 'Freiwillig. Mit einem Namen wird dein Spiel online gespeichert, damit du auf einem anderen Gerät weiterspielen kannst. Keine E-Mail, kein Passwort. Ohne Namen wird nichts gesendet. Ein Spiel, das sechs Monate nicht gespielt wird, wird gelöscht.',
+  cloudPending: 'Dein Spiel ist auf diesem Gerät. Online ist es noch nicht gespeichert.',
+  cloudMissing: 'Die Online-Kopie fehlt. Speichere erneut, um einen neuen Link zu erhalten.',
   cloudFailed: 'Das hat nicht geklappt. Bitte versuch es gleich noch einmal.',
   cloudSavedAs: (name) => `Dein Spiel ist online als ${name} gespeichert.`,
   cloudOtherDevice: 'Auf einem anderen Gerät weiterspielen',

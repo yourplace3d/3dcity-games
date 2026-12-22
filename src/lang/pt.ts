@@ -682,6 +682,8 @@ export const pt: Texts = {
   cloudPreview: 'Nesta prévia, não dá pra salvar online. Você pode continuar jogando aqui.',
   cloudSaving: 'Salvando online…',
   cloudWhy: 'Opcional. Com um nome, seu jogo fica guardado online pra você continuar em outro aparelho. Sem e-mail, sem senha. Sem nome, nada é enviado. Jogo que ficar seis meses parado é apagado.',
+  cloudPending: 'Seu jogo está neste dispositivo. O salvamento online ainda está pendente.',
+  cloudMissing: 'A cópia online não foi encontrada. Salve de novo para criar um novo link.',
   cloudFailed: 'Não deu certo. Tente de novo daqui a pouco.',
   cloudSavedAs: (name) => `Seu jogo está salvo online como ${name}.`,
   cloudOtherDevice: 'Continuar em outro aparelho',

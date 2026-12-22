@@ -178,6 +178,25 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Trial · The arrow and the task's line say the straight-line distance (#142)
+
+The owner, with an iPad screenshot of the #142 preview in New York (free play, in a parked car, an arrow at the
+edge saying "760 m", the bell "Freunde" pulsing, friends in their pink ring beside the car): "It s not clear
+what should be done here. Take a look again at the arrow again maybe it s better the arrow shows direct
+distance instead of gps way m".
+
+In the trial the arrow at the edge and the task's line both say the straight line ([`src/shownMetres.ts`](src/shownMetres.ts),
+one place to turn it back). The arrow still points where the road goes next, and the way is still drawn. On the
+stand-in map in touch Chromium: "750 m" where the way by road was 980 m. What it costs: across a river or a
+railway the number reads far too short again, 100 m for 1,300 m of road in [the test town](tests/arrowByRoad.test.ts),
+which is why 13 December changed it; and the number no longer counts down steadily while the arrow is followed.
+Not checked: real map tiles, an iPad.
+
+**A trial, not decided.** Seen on that screen and not changed: in free play nothing says what the arrow leads to
+(the nearest package; there is no task line until one is taken). Suggested: its name on the arrow, as
+"Lieferung · 760 m". Not found: why the friends' card did not come up beside the parked car. In Chromium, friends
+who ring while the car stands 26 m from the door are met at once.
+
 ## 22 December 2026 · Trial · With FM on, only the lit FM button stays (#142)
 
 The owner, with a screenshot of the live game on a phone (German, the Christmas run's first minute, FM on):

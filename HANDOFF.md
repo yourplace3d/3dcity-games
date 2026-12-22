@@ -4,6 +4,27 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The arrow and the task's line say the straight line (trial, 22 December 2026, #142)
+
+By session_01SDAhzKYJjnrpRUWyHQBDBV, on the owner's "maybe it s better the arrow shows direct distance instead of
+gps way m" (the devlog has the whole sentence and the screen).
+
+- **What changed:** `src/shownMetres.ts` (new) is the one place that says which distance the screen shows;
+  `src/main.ts` calls it for `toGoal`, `toDoor`, a taxi order's line and `#arrow-m`. It returns the straight line.
+  `Hud.target.road` and `Hud.job.road` are still worked out (`Game.byRoad`) and still tested
+  (`tests/arrowByRoad.test.ts`); the tour's check at `main.ts` ("metres > 32" for the drawn line) still reads the
+  road. To go back: return `road ?? air`.
+- **Both lines, not the arrow alone,** so that the arrow and the task's line never show two numbers for one goal.
+  The owner spoke of the arrow only: the task's line is this session's choice, to be undone if they want it by road.
+- **Tested:** `tests/shownMetres.test.ts`, 1,120 tests, `tsc`, build; by hand in touch Chromium (iPad Pro 11,
+  German, stand-in map): arrow "750 m" with 746 m straight and 980 m by road; with a package on board the arrow
+  and the line agree.
+- **Open, about the owner's screen:** the doorbell's friends stood in their ring beside the owner's parked car
+  and their card did not come (the bell still pulsed, not answered). `DoorbellUi.look` meets them when
+  `atDoor(...) === 'here' && this.left && free`. Here that fired at once at 26 m. Not reproduced; candidates
+  not ruled out: `left` false, `game.offersPaused` (the street drawer's Taxi was lit), a door spot further off
+  than the ring looks. Ask the owner what came next before changing anything.
+
 ## The radio's tuner shut while the radio plays (trial, 22 December 2026, #142, branch `claude/pensive-curie-2xem76`)
 
 By session_01SDAhzKYJjnrpRUWyHQBDBV. The owner, 22 December, with a phone screenshot of the live game: "if the

@@ -191,6 +191,17 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 22 December 2026 · Property and cash · Release candidate
+
+A home marker could jump to a neighbour up to 30 m away. [Home matching](src/game/homes.ts) and
+[shared claims](src/claims.ts) now use the 5 m ownership radius and preserve the 4 m redraw fallback.
+Nine Berlin squares yielded 42 order-dependent comparisons before the change and zero afterwards.
+[Local PostgreSQL and browser tests](tools/claims-test.mjs) checked release of an unpaid new claim.
+The garage keeps the car until the full price fits. A disputed home refund uses cash, then savings,
+then waits in the home save for room. Delivery receipts show actual credit. Score rules stay unchanged.
+No schema change. A failed cleanup still needs a successful sync, and syncing a flat cannot downgrade
+an already upgraded server claim.
+
 ## 22 December 2026 · Save recovery · Released in #141
 
 Opening this browser's own device link skipped the server read. With $100 here and $900 online,

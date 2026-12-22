@@ -2697,8 +2697,9 @@ export class Game {
         // fifth more for a car that took no harm. The cash is never more than a job's most; a run of
         // three counts the whole worth as its score, so that runs compare with those made before
         const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1);
-        const cash = stock === 'in' ? 0 : jobCash(worth, this.payLevel());
-        this.cash += cash;
+        const before = this.cash;
+        if (stock !== 'in') this.cash += jobCash(worth, this.payLevel());
+        const cash = this.cash - before;
         this.delivered++;
         // a new dent on the car the load came on board in; a load moved to another car counts as dented
         const harmed = !!j.car0 && j.car0.hp < j.hp0 - 1;
@@ -3617,7 +3618,7 @@ export class Game {
     this.onSave();
   }
 
-  private endJob(done: boolean, why?: Exclude<JobOutcome, 'delivered'>): void {
+  private endJob(done: boolean, why?: Exclude<JobOutcome, 'delivered'>, carCredit = 0): void {
     this.routeLine.visible = false;
     // the way to the drop-off goes with it; the next is worked out at once
     this.routePts = null;
@@ -3655,7 +3656,7 @@ export class Game {
     if (!done && why !== 'dropped' && gift === 'tree' && this.xmas) delete this.xmas.onCar;
     if (special && !done) this.onSpecialLost(why === 'late' || why === 'caught' || why === 'offence' ? why : 'dropped');
     // a car delivery: whoever handed it out hears how it went
-    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, done ? jobCash(pay, this.payLevel()) : 0);
+    if (care) this.onCare(done ? 'done' : why === 'dented' ? 'dented' : why === 'late' ? 'late' : 'lost', care, carCredit);
   }
 
   // ------------------------------------------------------------------ a car to deliver (`specials.ts`)
@@ -3799,14 +3800,16 @@ export class Game {
     }
     // a customer's car handed over without a dent is a perfect delivery (the owner, 29 November: "Yes")
     this.skillBonus('perfect');
+    const before = this.cash;
     this.cash += jobCash(j.pay, this.payLevel());
+    const credit = this.cash - before;
     this.delivered++;
     this.onSound('deliver');
-    this.arrived(x, y, `+${money(jobCash(j.pay, this.payLevel()))}`, false);
+    this.arrived(x, y, `+${money(credit)}`, false);
     // handed over: the car is its owner's now, and you stand where it stood
     const [hx, hy] = [Math.cos(c.th), Math.sin(c.th)];
     this.remove(c);
-    this.endJob(true);
+    this.endJob(true, undefined, credit);
     // an ordinary car at the kerb to go on with, where there is room for one
     const w = this.world;
     const n = w.roads.nearest(x, y, 30, 'drive');

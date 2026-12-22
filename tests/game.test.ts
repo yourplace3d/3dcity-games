@@ -540,3 +540,60 @@ describe('first home camera', () => {
     expect(camera.homeView(.5,follow)).toBe(follow);
   });
 });
+
+describe('receipts at the cash limit', () => {
+  it.each([999900, 999999, 1000000])('sells only when the full price fits at %i', async cash => {
+    const { GarageUi } = await import('../src/garageUi');
+    const g = game();
+    g.cash = cash;
+    const toast = vi.fn();
+    const ui = Object.assign(Object.create(GarageUi.prototype), {
+      host: { game: g, toast }, garage: { cars: [{ id: 1, kind: 'sedan' }], owned: [] }, out: new Map(), working: () => false,
+    });
+    ui.sellCar(1);
+    expect(ui.garage.cars).toHaveLength(1);
+    ui.sellCar(1);
+    expect(ui.garage.cars).toHaveLength(cash === 999900 ? 0 : 1);
+    expect(g.cash).toBe(cash === 999900 ? 1000000 : cash);
+    expect(toast.mock.calls[0][0].includes('Sold')).toBe(cash === 999900);
+  });
+
+  it.each([0, 999999, 1000000])('preserves a forced refund with %i banked, even through reload', async saved => {
+    const { HomesUi } = await import('../src/homesUi');
+    const { packHomes, readHomes } = await import('../src/game/homes');
+    const g = game();
+    g.cash = 999999;
+    const h = { id: 'lost', kind: 'house', street: 'Test', lat: 49, lon: 11, paid: 2700, at: 1 };
+    const ui = Object.assign(Object.create(HomesUi.prototype), {
+      host: { game: g, toast: vi.fn(), save: vi.fn() }, homes: { homes: [{ ...h, id: 'kept' }, h] },
+      owned: new Map(), saved,
+    });
+    ui.lose([h]);
+    ui.lose([h]);
+    expect(ui.homes.homes).toHaveLength(1);
+    expect(g.cash).toBe(1000000);
+    expect(ui.saved).toBe(Math.min(1000000, saved + 2699));
+    ui.homes = readHomes(packHomes(ui.homes));
+    g.cash -= 3000;
+    ui.collectRefund();
+    ui.collectRefund();
+    expect(g.cash + ui.saved).toBe(999999 + saved + 2700 - 3000);
+  });
+
+  it.each([false, true])('reports the actual credit on arrival (car handover %s)', care => {
+    const g = game();
+    g.cash = 999999;
+    const arrived = vi.fn(), onCare = vi.fn();
+    const car = { x: 0, y: 0, hp: 100, th: 0, speed: 0 };
+    Object.assign(g, {
+      world: { roads: { nearest: () => null } }, local: () => [0, 0], pos: () => [0, 0], arrived, onCare,
+      car: care ? car : null, remove: vi.fn(), skillBonus: vi.fn(), speed: () => 0,
+      job: { to: { mesh: new Group() }, kind: 'plain', pay: 180, left: 30, hp0: 100, care: care ? car : null },
+    });
+    g.run.over = false;
+    (g as unknown as { jobs(dt: number): void }).jobs(0);
+    expect(arrived.mock.calls[0][2]).toBe('+$1');
+    if (care) expect(onCare).toHaveBeenCalledWith('done', car, 1);
+    else expect(g.run.score).toBeGreaterThan(1);
+  });
+});

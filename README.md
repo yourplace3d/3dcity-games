@@ -18,6 +18,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 | What stays true across cities? | [Story rules](src/game/story.ts), [regional names](src/game/names.ts) and [continuity tests](tests/arrival.test.ts). The [original brainstorm](docs/brainstorm-story.md) records ideas. |
 | Where do assets come from? | [Credits](#credits), [brand files](brand/), [roof data](docs/roof-squares.md), [generated cars](src/game/carBody.ts), [trees](src/game/trees.ts) and [music](src/radio/music.ts) |
 | How does the city adapt to the device? | [Graphics trial, controls, measurements and iPad test](docs/graphics.md) |
+| How are saves and home ownership kept on the server? | [What the server runs](docs/supabase/), [findings and proposals on saves and upgrades](docs/save-and-ownership-findings.md), [SQL proposed, not applied](docs/supabase/proposed/README.md) |
 
 ## How it plays
 

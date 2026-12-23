@@ -200,3 +200,25 @@ Not said: how fast demand rises and on what (days played, deliveries made, the c
 five and the ten count the player's own deliveries too. Today's game limits drivers by money in a day
 (`staff.ts`, `DAY_MAX` 600), not by a number of deliveries. This is a package of its own after the opening's
 five drives; nothing of it is built.
+
+### Otto's day in numbers (the tutorial session, calculated, nothing played)
+
+From `yourplace3d/3da-multiplayer`, branch `claude/eco-population` at `667f77a`,
+`docs/ecosystem/population/sim/opening_eight.py` part J. Assumed: the player keeps 60% of an order's base pay
+(`staff.ts` `WAGE` 0.4); orders of 0.3, 0.6, 0.9 and 1.2 km in turn; $72 rent given up on an assumed $900 home.
+
+| Deliveries a day | Brought to the player | Under today's `DAY_MAX` 600 | After the rent given up | Otto's minutes |
+| --- | --- | --- | --- | --- |
+| 1 (0.3 km) | $66 | $66 | −$6 | 1.7 |
+| 3 | $282 | $282 | +$210 | 8.5 |
+| 5 | $498 | $498 | +$426 | 15.2 |
+| 7 | $714 | $600 | +$528 | 21.9 |
+| 10 | $1,026 | $600 | +$528 | 31.5 |
+
+The owner, shown this table, 23 December: "But the numbers sound good. Write a note for codex to review".
+
+For the review: one delivery is worth the rent from 0.38 km on; today's board has four orders a day
+(`depot.ts` `ORDERS_DAY`), so five is one more than exists; `DAY_MAX` is met at about the seventh delivery, so
+ten needs the count to replace the money limit or the limit to rise to about $1,030 (the tutorial session's
+proposal, not decided); whether Otto's deliveries take real minutes of a visit or are settled by the day; what
+makes demand rise from five; whether five and ten include the player's own deliveries.

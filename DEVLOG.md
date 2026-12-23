@@ -278,6 +278,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · Short films for vehicles, missions and businesses · Preview
+
+The owner asked to “implement them in the build at the right positions” and “do the same for the missions businesses”.
+[Sixteen films](docs/short-films.md) introduce vehicles, jobs and business milestones once, with Skip and replay.
+No MP4 was requested on the tested city start. Review on iPad via `?films`. The current garage cue uses
+parking captions until the separate inherited-van handover exists.
+
 ## 23 December 2026 · The Keys · Cut approved, awaiting the haulage opening
 
 The owner on the eight-second preview said “Yes use this great”. The [recording handoff](docs/handoff-video-garage.md)

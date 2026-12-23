@@ -61,6 +61,31 @@ const on = (street: string) =>
         : ` (${street})`;
 
 export const de: Texts = {
+  filmsTitle: "Kurzfilme",
+  filmsAuto: "Einführungen einmal abspielen",
+  filmSkip: "Überspringen",
+  filmSound: "Ton",
+  filmUnavailable: "Film nicht verfügbar",
+  filmGroups: ["Fahrzeuge", "Aufträge", "Unternehmen"],
+  parkedVanFilm: ["Lieferwagen", "Dein Wagen steht in der Garage.", "Nutze ihn für Lieferungen"],
+  films: {
+    keys: ["Die Schlüssel", "Dein Onkel hat dir einen Lieferwagen hinterlassen.", "Fahr den Wagen nach Hause"],
+    truck: ["Müllwagen", "Das Heck schwenkt beim Abbiegen aus.", "Halte an jeder Tonne"],
+    taxi: ["Taxi", "Fahr neben deinen Fahrgast.", "Halte zum Einsteigen"],
+    bus: ["Stadtbus", "Lass Platz für die Hinterräder.", "Fahr weite Kurven"],
+    sport: ["Sportwagen", "Mehr Tempo heißt längerer Bremsweg.", "Bremse vor der Linie"],
+    plain: ["Erste Lieferung", "Das Paket ist an Bord.", "Folge dem Pfeil zum Ziel"],
+    supply: ["Versorgung", "Schütze deine Ladung.", "Ohne Beulen gibt es einen Bonus"],
+    rush: ["Eilauftrag", "Jede übrige Sekunde bringt mehr Geld.", "Nimm einen kurzen Weg"],
+    clean: ["Saubere Fahrt", "Ein Verstoß beendet den Auftrag.", "Fahr vorsichtig"],
+    find: ["Gestohlenes Auto", "Suche im orangefarbenen Kreis.", "Finde das vermisste Auto"],
+    home: ["Erstes Zuhause", "Das ist jetzt deine Heimatstadt.", "Bring dein Geld zur Bank"],
+    garage: ["Deine Garage", "Hier ist Platz für deine Lieblingsautos.", "Parke hier, um ein Auto zu behalten"],
+    hire: ["Erste Einstellung", "Deine Fahrkraft übernimmt das Steuer.", "Verdiene an jeder Fahrt"],
+    depot: ["Dein Lager", "Die Läden brauchen Nachschub.", "Sieh dir die Aufträge an"],
+    branch: ["Neue Filiale", "Dein Betrieb verbindet zwei Städte.", "Plane eine Frachtfahrt"],
+    freight: ["Fracht", "Deine Ladung verbindet zwei Standorte.", "Liefere die Kiste ab"],
+  },
   // ---------------------------------------------------------------- die Seite (index.html)
   pageTitle: '3DA: Fahr durch jede echte Stadt in 3D, kostenlos im Browser',
   mapLabel: 'Karte',

@@ -5,6 +5,8 @@
 
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
+import { FilmCues } from './filmCues';
+import { filmPlayer } from './films';
 import { Guidance, message, portrait } from './arrival';
 import { dragAngle, dragSpot } from './firstDrive';
 
@@ -558,6 +560,7 @@ function working(text: string | null): void {
 function setScreen(screen: 'start' | 'play'): void {
   document.body.dataset.screen = screen;
   playing = screen === 'play';
+  if (playing) snapshotBusiness();
   controls.enabled = playing;
   if (!playing) showMap(false);
   $('btn-resume').hidden = !game?.world;
@@ -2399,12 +2402,38 @@ function touchButtons(h: Hud): void {
 }
 
 let before = 0;
+const cues = new FilmCues();
+const films = filmPlayer(() => sound.on, active => {
+  controls.enabled = !active && playing && !paused && !mapOpen && !welcoming && !guessing && !game?.held;
+  before = 0;
+});
+$('btn-films').onclick = films.library;
+$('btn-films').hidden = !!BAKED;
+let checkBusiness = 0;
+function snapshotBusiness() {
+  if (!company || !homes || !garage || !depot) return;
+  return cues.business({
+    home: homes.mine().homes.length > 0,
+    garage: garage.owned().length > 0,
+    hire: garage.drivers().hired > 0,
+    depot: !!depot.depot().depot,
+    branch: !!company.book.branch,
+    keys: garage.kept().some(c => c.kind === 'van' && !c.special && (!c.look || c.look === 'boxvan')),
+  });
+}
+
 /** time spent playing in this visit (driving or walking, not paused, not on a card), for the counter */
 const addPlayTime = BAKED ? null : countTime();
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = before ? (now - before) / 1000 : 0;
   before = now;
+  if (films.active) {
+    radio.update(null, false);
+    sound.hear(null);
+    sound.song(false);
+    return;
+  }
   radio.update(secret ? null : game?.world?.centre ?? null,
     playing && !!(game?.car || game?.passengerIn) && !game.held && !mapOpen && !paused && !guessing && !welcoming && !party?.songOn());
   if (!game?.world || !playing || mapOpen || paused || guessing || welcoming) {
@@ -2471,6 +2500,17 @@ function frame(now: number): void {
     markTargets();
   }
   minimap.draw(game);
+
+  // Observe transitions even during the tutorial so they never replay out of context.
+  const cue = cues.drive(game);
+  if (!localJobs || step >= 0 || game.held || game.auto || game.teamTarget || game.party ||
+      game.recovering || game.job?.gift || screenBusy() || document.hidden) return;
+  if (cue) films.offer(cue);
+  else if (now >= checkBusiness && !game.job && !game.find && !game.order && !game.heat) {
+    checkBusiness = now + 1000;
+    const earned = snapshotBusiness();
+    if (earned) films.offer(earned, earned === 'keys');
+  }
 }
 $('fps').hidden = !showFps;
 document.addEventListener('visibilitychange', () => (before = 0));
@@ -3115,3 +3155,6 @@ keepClear([$('radio-bar'), $('song-bar')], $('minimap'));
 
 // Startup can yield while fetching an online save. The first frame needs the tuner above.
 requestAnimationFrame(frame);
+
+// Review a film without loading a city or starting a mission.
+if (!BAKED && new URLSearchParams(location.search).has('films') && !location.hash) films.library();

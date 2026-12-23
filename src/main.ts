@@ -2418,7 +2418,6 @@ function snapshotBusiness() {
     hire: garage.drivers().hired > 0,
     depot: !!depot.depot().depot,
     branch: !!company.book.branch,
-    keys: garage.kept().some(c => c.kind === 'van' && !c.special && (!c.look || c.look === 'boxvan')),
   });
 }
 
@@ -2509,7 +2508,7 @@ function frame(now: number): void {
   else if (now >= checkBusiness && !game.job && !game.find && !game.order && !game.heat) {
     checkBusiness = now + 1000;
     const earned = snapshotBusiness();
-    if (earned) films.offer(earned, earned === 'keys');
+    if (earned) films.offer(earned);
   }
 }
 $('fps').hidden = !showFps;

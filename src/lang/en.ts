@@ -33,6 +33,26 @@ export type Kind = 'flat' | 'house' | 'building';
 export type Case = 'nom' | 'acc' | 'dat' | 'gen';
 
 export const en = {
+  filmsTitle: "Short films",
+  filmsAuto: "Play introductions once",
+  filmSkip: "Skip",
+  filmSound: "Sound",
+  filmUnavailable: "Film unavailable",
+  filmGroups: ["Vehicles", "Businesses"],
+  parkedVanFilm: ["Delivery van", "Your van has a place in the garage.", "Use it for deliveries"],
+  films: {
+    keys: ["The Keys", "Your uncle left you a van.", "Take the van home"],
+    truck: ["Garbage truck", "Watch the rear swing on turns.", "Stop at each bin"],
+    taxi: ["Taxi", "Pull up beside your passenger.", "Stop for pickup"],
+    bus: ["City bus", "Leave room for the rear wheels.", "Take wide turns"],
+    sport: ["Sports car", "More speed means a longer stop.", "Brake before the line"],
+    home: ["First home", "This is your home town now.", "Visit the bank to protect your cash"],
+    garage: ["Your garage", "Keep the cars you want to drive again.", "Park inside to keep a car"],
+    hire: ["First driver", "Your driver takes the wheel.", "Earn money on each trip"],
+    depot: ["Your depot", "Local shops need supplies.", "Check the order board"],
+    branch: ["New branch", "Your business now connects two towns.", "Plan a freight run"],
+    freight: ["Freight", "Your cargo connects two branches.", "Deliver the crate"],
+  },
   // ---------------------------------------------------------------- the page (index.html)
   pageTitle: '3DA: drive any real city in 3D, free in your browser',
   mapLabel: 'Map',

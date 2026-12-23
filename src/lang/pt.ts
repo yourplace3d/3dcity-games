@@ -72,6 +72,26 @@ const FOOD = (shop: boolean) => (shop ? 'as bebidas e os salgadinhos' : 'a pizza
 const COLD = (shop: boolean) => (shop ? 'as bebidas esquentem' : 'ela esfrie');
 
 export const pt: Texts = {
+  filmsTitle: "Curtas",
+  filmsAuto: "Reproduzir introduções uma vez",
+  filmSkip: "Pular",
+  filmSound: "Som",
+  filmUnavailable: "Filme indisponível",
+  filmGroups: ["Veículos", "Negócios"],
+  parkedVanFilm: ["Van de entregas", "Sua van está na garagem.", "Use a van para entregas"],
+  films: {
+    keys: ["As chaves", "Seu tio deixou uma van para você.", "Leve a van para casa"],
+    truck: ["Caminhão de lixo", "A traseira se desloca nas curvas.", "Pare em cada lixeira"],
+    taxi: ["Táxi", "Aproxime-se do passageiro.", "Pare para o embarque"],
+    bus: ["Ônibus urbano", "Deixe espaço para as rodas traseiras.", "Faça curvas abertas"],
+    sport: ["Carro esportivo", "Mais velocidade exige mais distância.", "Freie antes da linha"],
+    home: ["Primeiro imóvel", "Esta é sua cidade agora.", "Proteja seu dinheiro no banco"],
+    garage: ["Sua garagem", "Guarde os carros que quer dirigir de novo.", "Estacione para guardar o carro"],
+    hire: ["Primeiro motorista", "Seu motorista assume o volante.", "Ganhe a cada viagem"],
+    depot: ["Seu depósito", "As lojas precisam de mercadorias.", "Confira os pedidos"],
+    branch: ["Nova filial", "Sua empresa conecta duas cidades.", "Planeje um frete"],
+    freight: ["Frete", "Sua carga conecta duas filiais.", "Entregue a caixa"],
+  },
   // ---------------------------------------------------------------- a página (index.html)
   pageTitle: '3DA: dirija por qualquer cidade de verdade em 3D, grátis no navegador',
   mapLabel: 'Mapa',

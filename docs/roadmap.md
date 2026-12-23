@@ -110,6 +110,9 @@ other towns or property staff.
 - A second business town, regional goods, intercity runs when the frame rates allow it.
 - Daily local challenges, records by city, collectible cars that handle differently, night with each city's own
   local time (after real-device frame rates).
+- **Wishlist only · Street-level mode** (23 December 2026). An optional view from behind the player
+  or car could also suit the wider 3D project. Keeping 3DA playable anywhere comes first, including
+  on mobile devices and in places with sparse map data.
 - Not planned: live multiplayer, a map editor, ray tracing or heavy lighting, required cloud AI, a second currency
   (on the wishlist since 23 November), big story additions before the opening works.
 

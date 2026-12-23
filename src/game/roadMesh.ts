@@ -3,6 +3,7 @@
  * close as the game's camera its pixels show; the ribbons keep kerbs and lane dashes sharp.
  */
 
+import { addSurface } from './surfaceDetail';
 import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Pt } from '../geo/polygon';
@@ -122,6 +123,12 @@ export function drawnAfterRoads(obj: Object3D): void {
 }
 
 export class Strip {
+  private readonly paving?: number[];
+
+  constructor(paved = false) {
+    if (paved) this.paving = [];
+  }
+
   private readonly pos: number[] = [];
   private readonly idx: number[] = [];
 
@@ -136,6 +143,7 @@ export class Strip {
     }
     const hw = width / 2;
     const cols = Math.max(1, Math.ceil(width / ACROSS_M));
+    let along = 0;
     const base = this.pos.length / 3;
     for (let i = 0; i < p.length; i++) {
       const a = p[Math.max(0, i - 1)];
@@ -148,6 +156,7 @@ export class Strip {
       let n1y = b[0] - c[0];
       const l0 = Math.hypot(n0x, n0y);
       const l1 = Math.hypot(n1x, n1y);
+      along += l0;
       if (l0 > 1e-6) {
         n0x /= l0;
         n0y /= l0;
@@ -172,6 +181,8 @@ export class Strip {
         const x = c[0] + nx * hw * m * s;
         const y = c[1] + ny * hw * m * s;
         this.pos.push(x, groundY(x, y) + lift, -y);
+        // Metres along the road and across its entire width.
+        this.paving?.push(along, hw * (1 - s));
       }
       if (i > 0) {
         const row = cols + 1;
@@ -187,12 +198,14 @@ export class Strip {
   disc(x: number, y: number, r: number, lift: number, groundY: (x: number, y: number) => number): void {
     const base = this.pos.length / 3;
     this.pos.push(x, groundY(x, y) + lift, -y);
+    this.paving?.push(x, y);
     const N = 10;
     for (let i = 0; i < N; i++) {
       const a = (i / N) * Math.PI * 2;
       const px = x + Math.cos(a) * r;
       const py = y + Math.sin(a) * r;
       this.pos.push(px, groundY(px, py) + lift, -py);
+      this.paving?.push(px, py);
     }
     for (let i = 0; i < N; i++) this.idx.push(base, base + 1 + i, base + 1 + ((i + 1) % N));
   }
@@ -207,9 +220,8 @@ export class Strip {
 
   /** `layer`: ribbons with a higher number are drawn over those with a lower one. */
   mesh(colour: string, layer: number): Mesh<BufferGeometry, MeshStandardMaterial> {
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(Float32Array.from(this.pos), 3));
-    geo.setIndex(new BufferAttribute(Uint32Array.from(this.idx), 1));
+    const geo = this.geometry();
+    if (this.paving) geo.setAttribute('uv', new BufferAttribute(Float32Array.from(this.paving), 2));
     geo.setAttribute('normal', new BufferAttribute(upNormals(this.pos, this.idx), 3));
     const mat = new MeshStandardMaterial({ color: colour, roughness: 0.95, metalness: 0, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false });
     drawnOverGround(mat);
@@ -279,8 +291,9 @@ export async function buildRoadMeshes(
   pause: () => Promise<void>,
   wet: (x: number, y: number) => boolean = () => false,
   river: (x: number, y: number) => boolean = () => false,
+  surfaces = false,
 ): Promise<Group> {
-  const kerb = new Strip();
+  const kerb = new Strip(surfaces);
   const fill = new Strip();
   const path = new Strip();
   const paint = new Strip();
@@ -412,8 +425,14 @@ export async function buildRoadMeshes(
   }
   await pause();
   const g = new Group();
+  const pavement = kerb.mesh(PALETTE.roadCasing, 4);
+  const asphalt = fill.mesh(PALETTE.roadFill, 5);
+  if (surfaces) {
+    addSurface(pavement.material, 'paving');
+    addSurface(asphalt.material, 'asphalt');
+  }
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
-  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), kerb.mesh(PALETTE.roadCasing, 4), fill.mesh(PALETTE.roadFill, 5), paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), ...shade.map((st, k) => st.mesh(SHADES[k], 6)));
+  g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), pavement, asphalt, paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), ...shade.map((st, k) => st.mesh(SHADES[k], 6)));
   for (const [parts, color] of [[concrete, '#d9d3c7'], [earth, PALETTE.forest], [dark, '#121417']] as const) {
     if (!parts.length) continue;
     const mesh = new Mesh(mergeGeometries(parts), new MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 }));

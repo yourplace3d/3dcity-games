@@ -18,6 +18,7 @@
  * `?try=notrees` leaves them out, to compare.
  */
 
+import { addSurface } from './surfaceDetail';
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, CircleGeometry, Color, ConeGeometry, CylinderGeometry, MeshBasicMaterial, DodecahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { pointInRing, ringBounds } from '../geo/polygon';
 import type { AreaFeature } from '../geo/osm';
@@ -274,7 +275,7 @@ const PATCH = 125;
  * is four draws, and those off screen are skipped. A tree throws no real shadow (that doubled the cost of
  * drawing it): a soft dark patch lies where its shadow would fall.
  */
-export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number, latitude?: number): TreeGroup | null {
+export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number, latitude?: number, surfaces = false): TreeGroup | null {
   if (!trees.length) return null;
   const group = new TreeGroup();
   group.name = 'trees';
@@ -288,11 +289,12 @@ export function treeMesh(trees: Tree[], ground: (x: number, y: number) => number
   // A gradual latitude blend keeps colour changes small across map edges.
   // Both full geometry and aerial cards read the same instance colours.
   const warmth = latitude === undefined ? 0 : Math.max(0, Math.min(1, (46-Math.abs(latitude))/22));
-  for (const list of patches.values()) patchMesh(group, list, ground, warmth);
+  for (const list of patches.values()) patchMesh(group, list, ground, warmth, surfaces);
   return group;
 }
 
 const leafMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+const fleckedLeaves = leafMat.clone();
 const firMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
 // At Christmas snow (`snowCover.ts`) lies as a cap, with the green around and below it: on a round crown on the faces
 // that look up, above 0.55 of its own height (the shape reaches 0.93); on a fir on its steep sides too, as on its
@@ -300,6 +302,8 @@ const firMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShad
 // close above a crown was a white lump with green edges and a fir a white cone, and in Rio's woods the owner took
 // them for rocks (10 December 2026, on the preview of the rocks).
 snowOn(leafMat, true, 0.3, 0.9, [0.55, 0.62]);
+snowOn(fleckedLeaves, true, 0.3, 0.9, [0.55, 0.62]);
+addSurface(fleckedLeaves, 'leaf');
 snowOn(firMat, true, 0, 0.35, [0.5, 0.56]);
 const crownGeo = new DodecahedronGeometry(1, 0);
 const firGeo = new ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
@@ -314,7 +318,7 @@ const SUN_RUN = 0.55 / 0.78;
 /** shared by every square: a square's dispose must leave them be */
 for (const g of [crownGeo, firGeo, shadeGeo, trunkGeo]) g.dispose = () => {};
 
-function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: number) => number, warmth: number): void {
+function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: number) => number, warmth: number, surfaces: boolean): void {
   const meshes: Parameters<TreeGroup['addPatch']>[2] = [];
   let highest = -Infinity, width = 0;
   const round = trees.filter((t) => !t.fir);
@@ -324,7 +328,7 @@ function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: numbe
   const up = new Vector3(0, 1, 0);
   const colour = new Color();
   if (round.length) {
-    const crowns = new InstancedMesh(crownGeo, leafMat, round.length);
+    const crowns = new InstancedMesh(crownGeo, surfaces ? fleckedLeaves : leafMat, round.length);
     round.forEach((t, k) => {
       const g = ground(t.x, t.y);
       const r = crownRadius(t);

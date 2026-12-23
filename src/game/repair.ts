@@ -10,8 +10,12 @@
 export const PUMP_PRICE = 40;
 /** how near the road spot beside a pump, or its symbol, counts as "at the pump" for a repair (m): as the garage's symbol */
 export const PUMP_M = 14;
-/** stopped: slower than this (m/s), as beside a garage */
-export const PUMP_STOP = 1.2;
+/**
+ * Standing: slower than this (m/s) for `PUMP_WAIT` seconds on end. The garage's 1.2 m/s with no wait let the
+ * card come up over a car still rolling past, and the pump's spot is on the road itself: a trial's numbers.
+ */
+export const PUMP_STOP = 0.5;
+export const PUMP_WAIT = 0.5;
 
 /** Make a car whole. Whether it did: false where nothing was broken. */
 export function makeWhole(car: { hp: number }): boolean {
@@ -28,7 +32,7 @@ export interface PumpCase {
   jobs: boolean;
   /** in a car, within `PUMP_M` of a pump (`Game.pumpHere`) */
   atPump: boolean;
-  /** slower than `PUMP_STOP` */
+  /** slower than `PUMP_STOP` for `PUMP_WAIT` seconds */
   stopped: boolean;
   /** the condition of the car driven, 100 down to 0; null on foot */
   hp: number | null;
@@ -36,9 +40,9 @@ export interface PumpCase {
   busy: boolean;
   /** a job or an order is on */
   job: boolean;
-  /** a customer's car of the garage, on its delivery or left on the street: never repaired here */
+  /** a customer's car: the garage's, on its delivery or left on the street, or the car found and just handed back. Never repaired here */
   customer: boolean;
-  /** this stop has had its answer: not again until the pump is left */
+  /** this car has had its answer at this stop: not again until the pump is left */
   asked: boolean;
   /** the story's first repair, which costs nothing, is still to be had */
   free: boolean;

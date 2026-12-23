@@ -226,28 +226,44 @@ job: “Would not rule this out just yet.”
 Built on `claude/pump-repair` behind `?try=pump`, which works on a pull request's preview and on the dev server
 and never in the live game. Stopped at a pump in a car that has taken harm, the player gets one card with the
 price, “Repair · $40” and “Not now”; yes takes $40 and makes the car whole. Short of cash there is no card:
-one line says what it costs, and nothing is taken. The card comes once a stop. Until 26 December a visit begins
+one line says what it costs, and nothing is taken. The card comes once a stop for a car, when the car has
+stood for half a second, and before the station's own job card. Until 26 December a visit begins
 with a Christmas run, during which the pump keeps quiet: try `?try=pump,nochristmas`.
 [What is built, and the notes](docs/pump-repair.md).
 
-**Rules of the trial, not decisions:** with `?try=pump,pumpjob` a repair is also sold during a job or an order,
-and that job then counts as dented (no fifth on top, no perfect delivery), even where the dent was older than
-the job. The story's free first repair is two hooks nothing uses yet; where it is due, the car is repaired
-without a card. Reach is 14 m and under 1.2 m/s, as beside a garage. Still the owner's: a repair during a job
-or not, Mira's free pump, made-up pumps, a map square without a pump.
+**Rules of the trial, not decisions:** with `?try=pump,pumpjob` a repair is also sold during a job or an order.
+A car dented on that job and then repaired still counts as dented (no fifth on top, no perfect delivery); a
+car with no new dent since the load came on board loses nothing. The story's free first repair is two hooks
+nothing uses yet; where it is due, the car is repaired without a card. Reach is 14 m, as beside a garage;
+standing is under 0.5 m/s for half a second. The repair is asked before the station's own job at the same
+stop. Still the owner's: a repair during a job or not, Mira's free pump, made-up pumps, a map square without
+a pump.
 
-**Checked:** type check, 1,179 unit tests, the build. Unit tests for the price, the rules, the switch, the reach
-and the dent rule; the dent rule's test fails on the code before. In a test browser on the stand-in map, on the
-dev server (`tools/pump-test.mjs`, the car stood by hand at a made-up pump): the card, condition 55 to 100 on
-the bar and $500 to $460; “Not now” quiet for 12 steps and back after leaving; with $25 the line and nothing
-taken; a supply run on board, nothing without `pumpjob` and a repair with it; without `?try=pump` nothing. One
-picture of the card at 390 px, in English.
+**After a review by three readers, the same day:** the story's found car, handed back at the ring beside the
+pump, got the repair card the moment the search ended; it is now a customer's car for as long as the player
+sits in it. “Not now” was forgotten by getting out and in again; it now holds until the pump is left. The
+card came up over a car rolling at 1 m/s; it now waits for a stand. The job card came before the repair and,
+taken, shut the pump; the repair now comes first. A repair right after taking a job cost the fifth with no
+dent to wipe; it now costs nothing.
+
+**Checked:** type check, 1,190 unit tests, the build. Unit tests for the price, the rules, the switch, the reach,
+the dent rule and each point of the review; nine of them fail on the code before the review's fixes. In a
+test browser on the stand-in map, on the dev server (`tools/pump-test.mjs`, the car stood by hand at a made-up
+pump): the card, condition 55 to 100 on the bar and $500 to $460; “Not now” quiet for 30 steps and back after
+leaving; with $25 the line and nothing taken; a supply run on board, nothing without `pumpjob`; with it a
+repair without a new dent leaves the job unmarked ($500 to $460) and one after a dent marks it; a supply
+package laid at the pump by hand and the car rolled in at 1.4 m/s: the repair card first, with the car at
+0 m/s, then “Supply run”, and after yes to both a supply job on board, condition 100, $460, unmarked; without
+`?try=pump` nothing. The picture of the card at 390 px was taken before the review and not again.
 
 **Not checked:** not driven by a person, not on a phone, not on a pull request's preview (none is open for this
 branch), not on real map tiles or at a pump from the map. German and Portuguese were written and not seen on
-the screen. The station's own job card and the repair card at the same stop were not met in the browser check:
-on the road the job's card can come first. Savings in the home town, the garage's customer cars, a chase, a
-party and the tour are covered by unit tests with stand-ins only. No change to the live game or the database.
+the screen. The found car at the pump was tested with the game's own search code and the pump's screen in a
+unit test, not in the browser with the story; getting out and in again in a unit test with a stand-in, not
+with the exit button. Savings in the home town, the garage's customer cars, a chase, a party and the tour are
+covered by unit tests with stand-ins only. The job card's wait is one new line in `Game.jobs` that does
+nothing while no trial is on (`offerWait` is null); the live game's offers were not played. No change to the
+live game or the database.
 
 ## 23 December 2026 · Counts for the haulage opening and the pump · Built, not switched on
 
@@ -260,6 +276,10 @@ for a repair during a job). The database drops all three until
 was written from the function live that day and changes nothing else. Nothing calls most of them yet: the
 opening, Otto's card and the pump's card are not built here. In a preview the same words are listed in the
 developer console with the minute they happened at, and nothing is sent. [The words and how to read them](docs/opening-counts.md).
+No count carries what the browser keeps for them (the day the opening was finished, how often Otto asked, the
+list of what was counted once), but all three are `3da-` keys and so go into the online save of a player who
+saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
+is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
 
 ## 22 December 2026 · Master project index · Merged in #140

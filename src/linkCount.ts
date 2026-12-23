@@ -333,7 +333,10 @@ const COUNTED = '3da-counted';
 /** counted on this page, for a browser that keeps nothing */
 const countedHere = new Set<string>();
 
-/** Whether this is the first time in this browser for the key: it is noted in the browser's list, never sent. */
+/**
+ * Whether this is the first time in this browser for the key: it is noted in the browser's list, which no count
+ * carries. The list is a `3da-` key, so it is part of a game saved online under a name (`cloud.ts`).
+ */
 function firstTime(key: string): boolean {
   let before = countedHere.has(key);
   countedHere.add(key);
@@ -413,7 +416,10 @@ export const OPENING = [
 ] as const;
 export type OpeningStage = (typeof OPENING_STAGES)[number];
 
-/** The day the opening was finished, kept in the browser like `3da-visit-day` and never sent. */
+/**
+ * The day the opening was finished, kept in the browser like `3da-visit-day`. No count carries it; as a `3da-`
+ * key it is part of a game saved online under a name (`cloud.ts`).
+ */
 const OPENING_DAY = '3da-opening-day';
 
 /** A stage of the opening reached, once a browser. "done" also keeps the day, for `countOpeningBack`. */
@@ -484,7 +490,8 @@ export function countOpeningBack(): void {
  * - "no": each time he is turned down;
  * - "yes1", "yes2", "yes3plus": the yes, with the showing it came on (the first, the second, a later one),
  *   once a browser.
- * How often the card was shown is a number kept in the browser (`3da-otto-asks`); only the word is sent.
+ * How often the card was shown is a number kept in the browser (`3da-otto-asks`); the count carries only the
+ * word. As a `3da-` key the number is part of a game saved online under a name (`cloud.ts`).
  */
 export const OTTO = ['offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus'] as const;
 const OTTO_ASKS = '3da-otto-asks';

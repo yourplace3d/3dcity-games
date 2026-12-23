@@ -360,6 +360,16 @@ describe('counting the haulage opening, Otto and the pump', () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
+  it.each(['localhost', '127.0.0.1'])('sends nothing from a build served on %s', async (hostname) => {
+    vi.stubEnv('DEV', false);
+    vi.stubGlobal('location', { hostname });
+    const c = await page();
+    all(c);
+    expect(fetched).not.toHaveBeenCalled();
+    // and a build that is neither a preview nor the dev server keeps no list
+    expect(c.notSent()).toEqual([]);
+  });
+
   it('sends nothing from a preview, and keeps there what would have been counted, with the active minute and second', async () => {
     vi.stubEnv('VITE_PREVIEW', 'pr-999');
     const c = await page();
@@ -382,6 +392,10 @@ describe('counting the haulage opening, Otto and the pump', () => {
     // once a browser holds in a preview too: "begin" is on the list once
     expect(c.notSent().filter((w) => w.detail === 'begin')).toHaveLength(1);
     expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('run:');
+    // the list is in the page's memory alone: the browser's store got what the live game keeps there and
+    // nothing of the list, which under a `3da-` key would travel into an online save
+    expect([...store.keys()].sort()).toEqual(['3da-counted', '3da-opening-day', '3da-otto-asks']);
+    for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump/);
   });
 
   it('keeps no list on the live game', async () => {
@@ -389,6 +403,15 @@ describe('counting the haulage opening, Otto and the pump', () => {
     const c = await page();
     all(c);
     expect(fetched).toHaveBeenCalled();
+    expect(c.notSent()).toEqual([]);
+  });
+
+  it('keeps no list in a program-driven browser on the live game either, where nothing is sent', async () => {
+    vi.stubEnv('DEV', false);
+    vi.stubGlobal('navigator', { webdriver: true });
+    const c = await page();
+    all(c);
+    expect(fetched).not.toHaveBeenCalled();
     expect(c.notSent()).toEqual([]);
   });
 

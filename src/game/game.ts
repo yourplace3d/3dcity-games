@@ -173,7 +173,7 @@ export interface Job {
   light?: number;
   /** the car the package came on board in, if any: whether the load took a dent is judged on it */
   car0?: Car | null;
-  /** the car was repaired at a pump on the way (`Game.repairedOnJob`): a trial's rule, it counts as dented */
+  /** the car was repaired at a pump on the way, after a dent taken with the load on board (`Game.repairedOnJob`): a trial's rule, it counts as dented */
   mended?: boolean;
   /** a party's food (`Game.party`): no pay, and the time from pickup to door is what counts */
   party?: boolean;
@@ -573,6 +573,11 @@ export class Game {
   readonly hints: Array<() => string | null> = [];
   /** asked every step of the game, with the seconds it covers */
   readonly ticks: Array<(dt: number) => void> = [];
+  /**
+   * Asked before a station's job is offered on a card: true keeps the card back for now. Null, as in the live
+   * game, changes nothing. The pump's repair (`pumpUi.ts`, a trial) asks first at the same stop with it.
+   */
+  offerWait: (() => boolean) | null = null;
   /** while true the game stands still (an add-on has a menu open); the picture is still drawn */
   held = false;
   /** A spot an add-on sends the player to (a mission's): the arrow points there, unless a package is on board. */
@@ -703,14 +708,21 @@ export class Game {
   }
 
   /**
-   * The car was repaired at a pump while a job is on. A rule of the trial "a repair at every pump", built so
-   * that it can be played, not a decision of the owner's (23 December 2026, on a repair during a job: "Would
-   * not rule this out just yet."): the job counts as dented from then on, so a supply run's fifth on top, a
-   * package "arrived whole" and the perfect delivery are gone, whatever the car looks like at the door.
-   * Without it a repair would wipe the dent the delivery is judged by (`hp0`).
+   * The car was repaired at a pump while a job is on; `before` is its condition as it came to the pump. A
+   * rule of the trial "a repair at every pump", built so that it can be played, not a decision of the owner's
+   * (23 December 2026, on a repair during a job: "Would not rule this out just yet.").
+   *
+   * A car that took a dent since the load came on board counts as dented from then on, so a supply run's
+   * fifth on top, a package "arrived whole" and the perfect delivery are gone, whatever the car looks like at
+   * the door: without this a repair would wipe the dent the delivery is judged by (`hp0`). A car with no new
+   * dent loses nothing: the delivery is judged from the repaired car on (`hp0` 100), so a dent after the
+   * repair counts as any other.
    */
-  repairedOnJob(): void {
-    if (this.job && !this.job.care) this.job.mended = true;
+  repairedOnJob(before: number): void {
+    const j = this.job;
+    if (!j || j.care) return;
+    if (before < j.hp0 - 1) j.mended = true;
+    else if (!j.mended) j.hp0 = 100;
   }
 
   get canAnswerFare(): boolean {
@@ -2833,7 +2845,7 @@ export class Game {
       const d = Math.hypot(x - px, y - py);
       // a station's job (the open jobs): a card first, once the player has stopped at the ring
       if (this.asks(m)) {
-        if (!this.moved || this.offersPaused) continue;
+        if (!this.moved || this.offersPaused || this.offerWait?.()) continue;
         const atIt = d < OFFER_M || (d < 160 && this.atStationOf(m));
         if (this.declined.has(m)) {
           // asked once: again only after driving off, away from the ring and from the station
@@ -3237,7 +3249,12 @@ export class Game {
    * beside a fuel station or of its symbol. A made-up pump counts like a real one.
    */
   pumpHere(): boolean {
-    return !!this.car && this.stationHere('fuel', PUMP_M) !== null;
+    return !!this.car && this.nearPump();
+  }
+
+  /** The same place, in a car or on foot: getting out beside the pump is not leaving it. */
+  nearPump(): boolean {
+    return this.stationHere('fuel', PUMP_M) !== null;
   }
 
   /** Driving distances to a marker, in the square that is loaded now. */

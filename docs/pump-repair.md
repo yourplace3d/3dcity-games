@@ -12,17 +12,25 @@ Play it on a pull request's preview or on the dev server with **`?try=pump`** in
 (`?try=pump,nochristmas`) to try it at once. In the live game the switch does nothing, whatever the address says.
 
 - **Where.** In a car, within 14 m of the road spot beside a fuel station or of its symbol
-  (`Game.pumpHere`, `PUMP_M`), slower than 1.2 m/s. Made-up pumps count like real ones.
+  (`Game.pumpHere`, `PUMP_M`), standing: slower than 0.5 m/s for half a second (`PUMP_STOP`, `PUMP_WAIT`).
+  Made-up pumps count like real ones.
 - **What happens.** With a car whose condition is under 100: one card, "A repair at the pump", with the price
   and two buttons, "Repair · $40" and "Not now". Yes takes $40 (cash, and in the home town the savings, as the
-  garage pays) and makes the car whole. Asked once a stop: after any answer nothing more comes until the pump
-  has been left.
+  garage pays) and makes the car whole. Asked once a stop for a car: after any answer nothing more comes
+  until the pump has been left. Getting out beside the pump and in again is not leaving it; another dented
+  car taken there is asked about.
 - **Short of cash** there is no card: one line, "A repair costs $40 at the pump. You have $25: not enough.",
   and nothing is taken.
 - **When it keeps quiet:** another card, a menu or the map up; the first visit's tour, a guessed city, a
   friend's run (the same test the garage gets); the game held; the arrival; a doorbell; the search for a
-  customer's car; a chase; a party; a recovery; on foot; a wreck (condition 0). A customer's car of the
-  garage is never repaired, on its delivery or left on the street.
+  customer's car; a chase; a party; a recovery; on foot; a wreck (condition 0). A customer's car is never
+  repaired: the garage's, on its delivery or left on the street, and the story's found car once it is
+  handed back at the ring beside the pump, for as long as the player sits in it (the search ends there with
+  the player still in the car). Taken again later, that car is a car like any other.
+- **The station's own job waits for the repair.** At a pump with a package, a player in a dented car is
+  asked about the repair first, and about the job once that has had its answer (`Game.offerWait`). So the
+  car can be repaired and the job then taken at one stop. With a whole car, on foot, or with the switch off,
+  the job card comes as it always did.
 - **During a job or an order: nothing**, unless the address also says `pumpjob` (`?try=pump,pumpjob`).
 - **The first repair of the story** costs nothing. The story is not built: the screen takes two optional
   hooks from its host, `free()` and `freeUsed()`. Where `free()` says yes the car is repaired at once, with no
@@ -36,21 +44,25 @@ Play it on a pull request's preview or on the dev server with **`?try=pump`** in
 
 Built so that the trial can be played. The owner has not agreed them for the live game.
 
-1. **A car repaired during a job counts as dented for that job** (`Game.repairedOnJob`, only reachable with
-   `pumpjob`): no fifth on top of a supply run, a mission's package does not "arrive whole", no perfect
-   delivery. The owner on a repair during a job: "Would not rule this out just yet." One edge to know when
-   playing it: this holds even where the car took no new dent since the load came on board, so a repair bought
-   right after taking a job costs the fifth, and one bought right before it costs nothing.
+1. **A car dented during a job and then repaired counts as dented for that job** (`Game.repairedOnJob`, only
+   reachable with `pumpjob`): no fifth on top of a supply run, a mission's package does not "arrive whole",
+   no perfect delivery. The owner on a repair during a job: "Would not rule this out just yet." A car that
+   took no new dent since the load came on board loses nothing by the repair: the delivery is judged from
+   the repaired car on, so a dent after it counts like any other. The repair therefore never takes a bonus
+   that was not lost already, and the card says nothing about the job.
 2. **The free repair comes without a card.** Nothing is charged, so nothing is asked. The story's build may
    want it otherwise.
 3. **The free repair obeys the same quiet rules as the paid one**, the first visit's tour among them. The
    opening's repair happens inside the first visit, so the story's build has to let it through.
-4. **Reach 14 m and "nearly stopped" 1.2 m/s**, as beside a garage. The station's own job is offered from
-   35 m and under 1.5 m/s, so on the road its card can come first; taken, it is a job on board and the pump
-   keeps quiet (without `pumpjob`).
+4. **Reach 14 m, as beside a garage; standing is under 0.5 m/s for half a second.** The garage's 1.2 m/s
+   with no wait brought the card up over a car still rolling at 1 m/s, and the pump's spot is on the road
+   itself. Both numbers are this build's, nobody's decision.
+5. **The repair is asked before the station's own job** (above). The job's card used to come first, since it
+   is offered under 1.5 m/s; taken, it silenced the pump for the whole job.
 
 Files: `src/game/repair.ts` (the price and the rules, no screen), `src/pumpTrial.ts` (the switch),
-`src/pumpUi.ts` (the card), `src/game/game.ts` (`pumpHere`, `repairedOnJob`, `pausedBesideJob`),
+`src/pumpUi.ts` (the card), `src/game/game.ts` (`pumpHere`, `nearPump`, `repairedOnJob`, `pausedBesideJob`,
+`offerWait`),
 `src/garageUi.ts` (`mend()` uses the shared `makeWhole`; `customerCar`), the three language files,
 `tests/pump.test.ts`, `tools/pump-test.mjs`.
 

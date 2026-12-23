@@ -16,39 +16,63 @@ what is open with the owner: [`docs/pump-repair.md`](docs/pump-repair.md).
   module loads, before the address is tidied, and is allowed on a preview (`isPreview()`) or the dev server
   only. `pump` turns it on; `pumpjob` beside it allows a repair during a job or an order and does nothing
   alone. With it off `main.ts` makes no `PumpUi` at all, and a `PumpUi` made with it off adds no tick.
-- **The rules** (`src/game/repair.ts`): `PUMP_PRICE` 40, `PUMP_M` 14, `PUMP_STOP` 1.2; `makeWhole(car)` sets
+- **The rules** (`src/game/repair.ts`): `PUMP_PRICE` 40, `PUMP_M` 14, `PUMP_STOP` 0.5 m/s held for
+  `PUMP_WAIT` 0.5 s (the garage's 1.2 m/s with no wait put the card over a car rolling at 1 m/s; the wait is
+  counted in `PumpUi.tick(dt)`, and `pumpDoes` still gets a plain `stopped`); `makeWhole(car)` sets
   the condition to 100 and says whether it did; `pumpDoes(case)` answers nothing, offer, short or free from
   plain values. The garage's `mend()` now calls `makeWhole` after its own conditions; its line and behaviour
   are as before.
-- **`game.ts`.** `stationHere(kind, reach = STATION_M)`: the callers are unchanged. `pumpHere()`: in a car and
-  `stationHere('fuel', PUMP_M)`. `offersPaused` is split, with the same result: `order || job ||
+- **`game.ts`.** `stationHere(kind, reach = STATION_M)`: the callers are unchanged. `nearPump()`:
+  `stationHere('fuel', PUMP_M)`, on foot too; `pumpHere()`: in a car and `nearPump()`. `offerWait`, null
+  unless the trial sets it: `Game.jobs` skips a station's job card while it answers true (one condition
+  beside `offersPaused`; with null nothing changes). `offersPaused` is split, with the same result: `order || job ||
   pausedBesideJob`. The pump uses `pausedBesideJob` (team target, recovery, heat, a fare to retry, a search, a
-  party, the pause after an offer), so that a job can be let through by the switch. `repairedOnJob()` sets
-  `Job.mended`; at the door `mended` makes the supply run's `whole` false and `harmed` true, so the event's
-  `dented`, `onSpecialDone` and the perfect bonus follow. It leaves a `care` job alone.
+  party, the pause after an offer), so that a job can be let through by the switch. `repairedOnJob(before)`
+  takes the car's condition as it came to the pump: under `hp0 - 1` (a dent taken with the load on board) it
+  sets `Job.mended`, and at the door `mended` makes the supply run's `whole` false and `harmed` true, so the
+  event's `dented`, `onSpecialDone` and the perfect bonus follow; otherwise it sets `hp0` to 100, so nothing
+  is lost and a later dent is judged from the repaired car. It leaves a `care` job alone.
 - **The screen** (`src/pumpUi.ts`), ticked from `game.ticks` as the garage is. `quiet` is the garage's own
   expression. `blocked` is `screenBusy()` and the team sheet, not `offersBlocked`, which would shut it during a
   job. Money goes through `budget`/`spend` as the garage's does (`homes.budget()`, `homes.spend()`). The card
   holds the game, so no step runs while it is up; the answer checks that the car is still the one driven and
   that the money still reaches. `GarageUi.customerCar(car)` is the one new door into the garage.
-- **A trial's rule, not a decision:** the dent rule above. Known edge: `hp0` is the condition as the load came
-  on board, so a repair straight after taking a job, with no new dent, still loses the fifth. A fairer rule
-  would be: no new dent at the repair, then set `hp0` to 100 and lose nothing. Not built: the task was the
-  plain rule, and the owner has not said that a repair during a job is allowed at all.
+  `asked` is the car that had its answer, cleared when `nearPump()` is false, so getting out beside the pump
+  does not bring the card back and another car there is asked about. `handed`: on the game's `found` event
+  the screen keeps `game.car`, the story's found car just handed back (`endFind('done')` clears `game.find`
+  with the player still in it, on the road spot the pump measures from), and treats it as a customer's car
+  until the player is in no car or another. A new square makes new car objects; then the mark is gone too.
+  `game.offerWait` is set to "the pump would do something for this car once it stands" (`pumpDoes` with
+  `stopped: true`): quiet, busy, a whole car, a job on board or an answered stop all let the job card through.
+- **Trial's rules, not decisions:** the dent rule above (first built as "any repair on a job counts as
+  dented"; a review showed a repair straight after taking a job losing the fifth with no dent to wipe, hence
+  `before`), the stand of 0.5 m/s for 0.5 s, and the repair before the station's job. The owner has not said
+  that a repair during a job is allowed at all.
 - **For the story's build.** `free?: () => boolean` and `freeUsed?: () => void` on the host: nothing passes
   them yet. Free repairs at once, without a card, and is counted `free`. It still obeys `quiet`, and the
   opening's repair is inside the first visit (`step >= 0`), so the story has to open that gate.
-- **Not solved:** at a pump the station's own job is offered from 35 m under 1.5 m/s, the repair from 14 m
-  under 1.2 m/s. Where the job's card comes first and is taken, the pump is quiet (no `pumpjob`). The repair
-  first would need a say in `Game.jobs`; left alone, since offers are not this change's subject.
-- **Tested.** `tests/pump.test.ts`, 40 tests: the switch, `pumpDoes`, the words, the screen over a stand-in
-  game (card, pay, "Not now", short, the host's purse, each gate, a job with `pumpjob`, free), `pumpHere` at
-  13.9 and 14.1 m and at the symbol, the dent rule on `Game.jobs`. With the two `mended` lines taken out, "a
-  dented car repaired on the way still counts as dented" fails (300 for 260). `npx tsc --noEmit`, `npx vitest
-  run` (98 files, 1,179 tests) and `npm run build` pass. `NODE_PATH=$(npm root -g) node tools/pump-test.mjs`
-  on the stand-in map ends in OK; its figures are in the devlog's entry.
+- **Left as it is:** a dented car that creeps within 14 m of a pump under 1.5 m/s and never stands gets
+  neither card until it stands or leaves; the job card for it waits on the stand. Between 14 and 35 m the
+  job card comes as before.
+- **The counts' notes** (`docs/opening-counts.md`, comments in `src/linkCount.ts`): `3da-counted`,
+  `3da-opening-day` and `3da-otto-asks` were called "never sent". No count carries them, but `cloud.ts`
+  `gather()` puts every `3da-` key outside `PRIVATE` into a named online save, and `apply()` replaces them on
+  a load, which can make a once-a-browser word count twice. Said so now; `cloud.ts` is untouched (saves stay
+  as they are). The same words about `3da-visit-day` and the first-home list at the top of `linkCount.ts`
+  are older than this branch and were left. `tests/playCounts.test.ts` gained three cases that fail when
+  the gate in `keep()` is removed, the list is written to the browser's store, or `localhost` is taken out
+  of `quiet()` (each tried by changing the line and putting it back).
+- **Tested.** `tests/pump.test.ts`, 47 tests: the switch, `pumpDoes`, the words, the screen over a stand-in
+  game (card, pay, "Not now", short, the host's purse, each gate, a job with `pumpjob`, free, the stand, out
+  and in again, the found car, the job card's wait), `pumpHere` and `nearPump` at 13.9 and 14.1 m and at the
+  symbol, the game's own `findTick` ending a search at the pump with the real screen on it, the dent rule on
+  `Game.jobs`; `tests/game.test.ts` holds that a station's job card waits on `offerWait`. With `src/` as it
+  was before the review, nine of these fail. `npx tsc --noEmit`, `npx vitest run` (98 files, 1,190 tests)
+  and `npm run build` pass. `NODE_PATH=$(npm root -g) node tools/pump-test.mjs` on the stand-in map ends in
+  OK; its figures are in the devlog's entry.
 - **Not tested.** No person drove it; no phone; no preview build (no pull request is open for the branch); no
-  real tiles. The browser check stands the car by hand and puts the job on board by hand. German and
+  real tiles. The browser check stands the car by hand, puts the job on board by hand and lays the package at
+  the pump by hand; the story's search and the exit button were not used in it. German and
   Portuguese were not seen on a screen. The three counts were seen only through a mock in the unit tests.
 
 ## The project index (#140): verified in a cloud session and merged (22 December 2026)

@@ -3,7 +3,8 @@
 // "Repair" takes $40 and fills the condition bar (#carhp); "Not now" does not come back until the pump is
 // left; with too little cash one line and nothing taken; with a job on board nothing, unless the address also
 // says `pumpjob`; and without `?try=pump` nothing at all. The car is stood by hand: the test browser runs too
-// slowly to drive. Should the station's own job card come up first, it is answered "Not now" and reported.
+// slowly to drive. The card waits until the car has stood for half a second of the game, and the station's own
+// job card waits for the repair's answer: a job card that comes before the pump's fails the check.
 // Needs Playwright (see tools/ui-test.mjs). PHONE_SHOT=<file.png> keeps a picture of the card on a phone.
 // NODE_PATH=$(npm root -g) node tools/pump-test.mjs
 import assert from 'node:assert/strict';
@@ -95,6 +96,7 @@ async function visit(tries, viewport = { width: 1180, height: 820 }) {
       card: document.querySelector('#mission').hidden ? null : document.querySelector('#mission-title').textContent,
       job: game.job ? game.job.kind : null,
       mended: !!game.job?.mended,
+      hp0: game.job?.hp0 ?? null,
       at: game.pumpHere(),
       toasts: [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent),
     }));
@@ -102,7 +104,7 @@ async function visit(tries, viewport = { width: 1180, height: 820 }) {
    * Wait for the pump's card. Another card that comes first (the station's own job) is answered with
    * `others` (false: "Not now") and noted. Null if no pump's card comes within `wait` steps of the game.
    */
-  const pumpCard = async (others = false, wait = 12) => {
+  const pumpCard = async (others = false, wait = 40) => {
     const seen = [];
     for (let k = 0; k < 4; k++) {
       const from = await page.evaluate(() => window.steps);
@@ -115,7 +117,23 @@ async function visit(tries, viewport = { width: 1180, height: 820 }) {
     }
     throw new Error(`cards kept coming: ${seen.join(' | ')}`);
   };
-  return { ctx, page, steps, stand, dent, state, pumpCard };
+  /** answer "Not now" to whatever card is up (the station's own job, offered once the repair has had its answer) */
+  const settle = async () => {
+    for (let k = 0; k < 4; k++) {
+      await steps(3);
+      if (await page.evaluate(() => document.querySelector('#mission').hidden)) return;
+      await page.locator('#btn-mission-no').click();
+    }
+    throw new Error('cards kept coming');
+  };
+  /** drive off: 60 m along the road, with no card left up */
+  const leave = async () => {
+    await settle();
+    const far = await stand(60);
+    await settle();
+    return far;
+  };
+  return { ctx, page, steps, stand, dent, state, pumpCard, settle, leave };
 }
 
 try {
@@ -129,7 +147,7 @@ try {
   let before = await v.state();
   assert.equal(before.at, true, 'at the pump');
   let c = await v.pumpCard();
-  if (c.seen.length) console.log(`  first came, and was answered "Not now": ${c.seen.join(' | ')}`);
+  assert.deepEqual(c.seen, [], 'no other card before the pump’s');
   assert.ok(c.card, 'the pump’s card is up');
   console.log(`  the card: ${c.card.kicker} / ${c.card.title} / ${c.card.text} / [${c.card.yes}] [${c.card.no}]`);
   assert.deepEqual(c.card, { kicker: 'The pump', title: PUMP_CARD, text: 'The pump makes this car whole again for $40.', yes: 'Repair · $40', no: 'Not now', later: false });
@@ -146,25 +164,26 @@ try {
   assert.equal(after.cash, 460);
   assert.ok(after.toasts.some((t) => t.startsWith('Repaired: the pump has made this car whole.')), `the line: ${after.toasts.join(' | ')}`);
   await v.steps(8);
-  assert.equal((await v.state()).card, null, 'a whole car is not asked about');
+  assert.notEqual((await v.state()).card, PUMP_CARD, 'a whole car is not asked about');
 
   console.log('"Not now" does not come back until the pump is left');
   await v.dent(70);
-  let far = await v.stand(60);
-  await v.steps(3);
+  let far = await v.leave();
   assert.equal((await v.state()).at, false, `${far} m along the road is away from the pump`);
   await v.stand();
   c = await v.pumpCard();
   assert.ok(c.card, 'asked again at a new stop');
   await v.page.locator('#btn-mission-no').click();
-  await v.steps(12);
+  // the station's own job may be offered now that the repair has had its answer: answered "Not now" too
+  let later = await v.pumpCard(false, 30);
+  assert.equal(later.card, null, 'the pump does not ask again');
+  if (later.seen.length) console.log(`  after the repair's answer came, and was answered "Not now": ${later.seen.join(' | ')}`);
   let s = await v.state();
-  console.log(`  12 steps later: card ${s.card === null ? 'none' : s.card}, condition ${s.hp}, cash $${s.cash}`);
+  console.log(`  30 steps later: card ${s.card === null ? 'none' : s.card}, condition ${s.hp}, cash $${s.cash}`);
   assert.equal(s.card, null);
   assert.equal(s.hp, 70);
   assert.equal(s.cash, 460);
-  await v.stand(60);
-  await v.steps(3);
+  await v.leave();
   await v.stand();
   c = await v.pumpCard();
   assert.ok(c.card, 'left and come back: asked again');
@@ -172,16 +191,18 @@ try {
   await v.page.locator('#btn-mission-no').click();
 
   console.log('Too little cash: one line, nothing taken');
-  await v.stand(60);
-  await v.steps(3);
+  await v.leave();
   await v.page.evaluate(() => {
     game.cash = 25;
     document.querySelector('#toasts').replaceChildren();
   });
   await v.stand();
-  c = await v.pumpCard();
-  assert.equal(c.card, null, 'no card');
+  {
+    const from = await v.page.evaluate(() => window.steps);
+    await v.page.waitForFunction((f) => window.steps >= f + 60 || [...document.querySelectorAll('#toasts > *')].some((e) => e.textContent.startsWith('A repair costs')), from, { timeout: 180000 });
+  }
   s = await v.state();
+  assert.notEqual(s.card, PUMP_CARD, 'no card about the repair');
   const shortLines = s.toasts.filter((t) => t.startsWith('A repair costs'));
   console.log(`  ${shortLines.join(' | ')} (condition ${s.hp}, cash $${s.cash})`);
   assert.deepEqual(shortLines, ['A repair costs $40 at the pump. You have $25: not enough.']);
@@ -189,20 +210,14 @@ try {
   assert.equal(s.cash, 25);
 
   console.log('A job on board, without `pumpjob`: nothing');
-  await v.stand(60);
-  await v.steps(3);
+  await v.leave();
   await v.page.evaluate(() => {
     game.cash = 500;
     document.querySelector('#toasts').replaceChildren();
   });
   /** a supply run put on board by hand, away from the pump (no card is offered there), then the car stood at the pump */
   const onBoard = async (w) => {
-    await w.stand(60);
-    await w.steps(3);
-    if ((await w.state()).card) {
-      await w.page.locator('#btn-mission-no').click();
-      await w.steps(2);
-    }
+    await w.leave();
     await w.page.evaluate(() => {
       const [x, y] = game.world.roads.point(window.pumpAt.line, Math.max(0, window.pumpAt.s - 300));
       const to = game.markerAt('#ffd400', game.world.proj.toLngLat(x, y));
@@ -214,9 +229,9 @@ try {
     return 'by hand';
   };
   let how = await onBoard(v);
-  await v.steps(12);
+  await v.steps(30);
   s = await v.state();
-  console.log(`  a ${s.job} job on board (${how}), stopped at the pump for 12 steps: card ${s.card === null ? 'none' : s.card}, condition ${s.hp}, cash $${s.cash}`);
+  console.log(`  a ${s.job} job on board (${how}), stopped at the pump for 30 steps: card ${s.card === null ? 'none' : s.card}, condition ${s.hp}, cash $${s.cash}`);
   assert.equal(s.at, true);
   assert.equal(s.card, null);
   assert.equal(s.hp, 70);
@@ -224,7 +239,7 @@ try {
   assert.equal(s.toasts.filter((t) => t.includes('repair') || t.includes('Repaired')).length, 0);
   await v.ctx.close();
 
-  console.log('With ?try=pump,pumpjob: a job on board is repaired, and counts as dented');
+  console.log('With ?try=pump,pumpjob: a job on board is repaired');
   v = await visit(['pump', 'pumpjob']);
   await v.dent(70);
   how = await onBoard(v);
@@ -234,11 +249,68 @@ try {
   await v.page.locator('#btn-mission-yes').click();
   await v.page.waitForFunction(() => document.querySelector('#carhp').style.width === '100%', null, { timeout: 120000 });
   after = await v.state();
-  console.log(`  a ${after.job} job on board (${how}): condition ${before.hp} to ${after.hp}, bar ${before.bar} to ${after.bar}, cash $${before.cash} to $${after.cash}, the job marked as repaired on the way: ${after.mended}`);
+  console.log(`  no dent since the load came on board (${how}, at condition ${before.hp0}): condition ${before.hp} to ${after.hp}, cash $${before.cash} to $${after.cash}; marked as repaired on the way: ${after.mended}, judged from condition ${after.hp0} on`);
   assert.equal(after.hp, 100);
   assert.equal(after.cash, before.cash - 40);
   assert.ok(after.job, 'the job is still on');
+  assert.equal(after.mended, false, 'nothing is lost by a repair without a new dent');
+  assert.equal(after.hp0, 100);
+  // a dent with the load on board, then a repair at the next stop: the job counts as dented
+  await v.leave();
+  await v.dent(60);
+  await v.stand();
+  c = await v.pumpCard();
+  assert.ok(c.card, 'the pump’s card again, at a new stop');
+  before = await v.state();
+  await v.page.locator('#btn-mission-yes').click();
+  await v.page.waitForFunction(() => document.querySelector('#carhp').style.width === '100%', null, { timeout: 120000 });
+  after = await v.state();
+  console.log(`  a dent with the load on board: condition ${before.hp} to ${after.hp}, cash $${before.cash} to $${after.cash}; marked as repaired on the way: ${after.mended}`);
+  assert.equal(after.cash, before.cash - 40);
   assert.equal(after.mended, true);
+  await v.ctx.close();
+
+  console.log('The station’s own job and the repair at one stop (?try=pump,pumpjob): the repair is asked first');
+  v = await visit(['pump', 'pumpjob']);
+  await v.dent(55);
+  // a supply package waiting at the pump, and the car rolling in at 1.4 m/s: under the job card's 1.5 m/s
+  await v.leave();
+  const laid = await v.page.evaluate(() => {
+    const p = window.pumpAt;
+    for (const m of game.pickups.splice(0)) game.scene.remove(m.mesh);
+    const m = game.markerAt('#ff8a00', game.world.proj.toLngLat(p.x, p.y));
+    m.kind = 'supply';
+    game.pickups.push(m);
+    game.moved = true;
+    const [hx, hy] = [Math.cos(game.car.th), Math.sin(game.car.th)];
+    Object.assign(game.car, { x: p.x, y: p.y, vx: hx * 1.4, vy: hy * 1.4 });
+    return { speed: game.speed(), over: game.run.over, asks: !!game.onOffer };
+  });
+  console.log(`  rolled in at ${laid.speed.toFixed(2)} m/s (no run on: ${laid.over}; jobs are offered on a card: ${laid.asks})`);
+  c = await v.pumpCard(false, 60);
+  assert.deepEqual(c.seen, [], 'no job card before the pump’s');
+  assert.ok(c.card, 'the pump’s card first');
+  const rolling = await v.page.evaluate(() => game.speed());
+  console.log(`  first card: ${c.card.title}, with the car at ${rolling.toFixed(2)} m/s`);
+  assert.ok(rolling < 0.5, 'the car stands');
+  await v.page.locator('#btn-mission-yes').click();
+  await v.page.waitForFunction(() => document.querySelector('#carhp').style.width === '100%', null, { timeout: 120000 });
+  {
+    const from = await v.page.evaluate(() => window.steps);
+    await v.page.waitForFunction((f) => window.steps >= f + 60 || !document.querySelector('#mission').hidden, from, { timeout: 180000 });
+  }
+  s = await v.state();
+  console.log(`  second card: ${s.card === null ? 'none' : s.card}`);
+  assert.ok(s.card && s.card !== PUMP_CARD, 'then the station’s own job');
+  await v.page.locator('#btn-mission-yes').click();
+  await v.page.waitForFunction(() => !!game.job, null, { timeout: 120000 });
+  await v.steps(30);
+  s = await v.state();
+  console.log(`  after yes to both: a ${s.job} job on board, condition ${s.hp}, cash $${s.cash}, marked as repaired on the way: ${s.mended}, card ${s.card === null ? 'none' : s.card}`);
+  assert.equal(s.hp, 100);
+  assert.equal(s.cash, 460);
+  assert.equal(s.mended, false);
+  assert.equal(s.card, null);
   await v.ctx.close();
 
   console.log('Without ?try=pump: nothing at all');
@@ -256,8 +328,7 @@ try {
   assert.equal(s.cash, 500);
   assert.equal(s.toasts.filter((t) => t.includes('repair') || t.includes('Repaired')).length, 0);
   // too little cash: no line either
-  await v.stand(60);
-  await v.steps(3);
+  await v.leave();
   await v.page.evaluate(() => void (game.cash = 25));
   await v.stand();
   c = await v.pumpCard(false, 15);

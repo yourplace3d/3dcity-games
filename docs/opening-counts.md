@@ -35,15 +35,23 @@ price, no place.
 Functions: `countPump(word)`, `countOpening(stage)`, `countOpeningHomeTime()`, `countOpeningHarm(what)`,
 `countOpeningBack()`, `countOtto('shown' | 'no' | 'yes')`.
 
-## What is kept in the browser, and never sent
+## What is kept in the browser
+
+No count carries any of these three; the counts are words and numbers only.
 
 - `3da-counted`: the list of what was counted once (as `opening:begin`, `otto:yes`), the same list the way to a
   first home uses.
 - `3da-opening-day`: the day the opening was finished, like `3da-visit-day`.
 - `3da-otto-asks`: how often Otto's card was shown.
 
-All three begin with `3da-`, so they travel with the game into the online save of a player who saves under a
-name, as `3da-visit-day` and `3da-counted` do today.
+**They do leave the browser with an online save.** All three begin with `3da-`, and a player who saves under a
+name sends every `3da-` key with the game (`gather()` in [`src/cloud.ts`](../src/cloud.ts)), as `3da-visit-day`
+and `3da-counted` go today. So for such a player the day the opening was finished and the number of times
+Otto asked are stored on the server with the saved game, under that name. Loading a saved game puts its keys
+in place of the browser's: an older save takes `3da-counted` and `3da-opening-day` back to what they were, and
+a "once a browser" word can then be counted a second time from that browser. Keeping the three out of the save
+would be one line in `cloud.ts` (its `PRIVATE` list); not done here, because saves stay as they are unless the
+owner asks for it. Nothing of this happens yet: the opening and Otto have no caller, and the pump keeps nothing.
 
 ## Reading them
 
@@ -53,8 +61,13 @@ name, as `3da-visit-day` and `3da-counted` do today.
 - `back-next` is also counted as `back-week`: `back-week` over `done` is the share back within a week,
   `back-next` over `done` the share back the day after. Both undercount (a browser that keeps nothing, another
   device) and need two weeks live.
-- The price of a repair is not sent. Write each price and its date in the devlog; `short` against `shown` is
-  the number to watch when it changes.
+- The price of a repair is not sent. Write each price and its date in the devlog.
+- **`shown` is not every stop at a pump.** A player short of cash gets no card: that stop is counted `short`
+  and not `shown`, and the story's free repair is counted `free` and not `shown`. Stops with a damaged car
+  are `shown + short + free`, and the share refused for lack of money is `short` over that sum: with 70
+  shown and 30 short it is 30%, not 30 over 70. This is the number to watch when the price changes. (A
+  `short` after a `shown`, money gone between the card and the yes, is counted in both; it should be rare.)
+  `paid` over `shown` is the share of cards answered yes, `closed` over `shown` the share left.
 - The opening must not send today's `journey` and `tour` words, or those series stop meaning what they mean.
 
 ## In a preview: a list on the screen, no database

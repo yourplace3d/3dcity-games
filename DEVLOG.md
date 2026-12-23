@@ -284,6 +284,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · Marmor vehicle and business introductions
+
+The owner wrote “Looks great put the vehicle and business intros live at the right positions and keep the missions as is”.
+[Five vehicle and six business films](docs/short-films.md) play once, on demand, with Skip and replay.
+Ordinary missions and stolen-car searches keep their existing flow. The current opening uses the first kept
+delivery van for The Keys until the inherited-van handover exists.
+
 ## 23 December 2026 · The Keys · Cut approved, awaiting the haulage opening
 
 The owner on the eight-second preview said “Yes use this great”. The [recording handoff](docs/handoff-video-garage.md)

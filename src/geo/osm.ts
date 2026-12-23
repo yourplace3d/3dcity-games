@@ -57,6 +57,7 @@ export type AreaKind = 'water' | 'green' | 'forest' | 'farmland' | 'sand' | 'pla
 
 export interface AreaFeature {
   kind: AreaKind;
+  wetland?: boolean;
   polys: Polygon[];
   /** from the map tiles: the map's own word for it (water: pond, lake, river, swimming_pool, ocean; land: pitch, stadium, playground, cemetery; land cover: park, garden, grass, meadow) */
   cls?: string;

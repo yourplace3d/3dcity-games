@@ -18,7 +18,8 @@
  * `?try=notrees` leaves them out, to compare.
  */
 
-import { CircleGeometry, Color, ConeGeometry, CylinderGeometry, MeshBasicMaterial, DodecahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, CircleGeometry, Color, ConeGeometry, CylinderGeometry, MeshBasicMaterial, DodecahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { pointInRing, ringBounds } from '../geo/polygon';
 import type { AreaFeature } from '../geo/osm';
 import type { LngLat, Projector } from '../geo/projection';
 import { decodePng } from '../geo/png';
@@ -162,10 +163,11 @@ interface Tree {
   fir: boolean;
   /** how far its shadow patch may run from the foot of the trunk (m): it stops short of water, roads and walls */
   shade: number;
+  edge?: number;
 }
 
 /** Where the trees of a square stand. */
-export function placeTrees(site: TreeSite): Tree[] {
+export function placeTrees(site: TreeSite, edges = false): Tree[] {
   const { proj, half } = site;
   const PX = 512;
   const places = placeRaster(site.areas, half, PX);
@@ -223,6 +225,10 @@ export function placeTrees(site: TreeSite): Tree[] {
   // water lies lower, so a patch reaching out over it hung in the air beside the bank (seen by the
   // Thames at Westminster). It ends before water, a road or a wall.
   for (const t of trees) {
+    // Only change silhouettes after collision filtering and thinning.
+    if (edges && placeAt(t.x, t.y) === PLACE_WOOD) {
+      t.edge = forestEdge(t.x, t.y, half, placeAt);
+    }
     const full = shadeLength(t);
     let len = 0;
     while (len < full) {
@@ -235,7 +241,16 @@ export function placeTrees(site: TreeSite): Tree[] {
   return trees;
 }
 
-const crownRadius = (t: Tree) => (t.fir ? 2 + 1.3 * t.r1 : 2.6 + 2 * t.r1);
+// Estimate distance to the nearest clearing. Outside the loaded map is unknown.
+export function forestEdge(x: number, y: number, half: number, at: (x: number, y: number) => number): number {
+  const clearing = (a: number, b: number) => Math.abs(a) < half && Math.abs(b) < half && at(a, b) !== PLACE_WOOD;
+  for (let d = 4; d <= 24; d += 4) {
+    if (clearing(x-d,y) || clearing(x+d,y) || clearing(x,y-d) || clearing(x,y+d)) return 1 - (d-4)/24;
+  }
+  return 0;
+}
+
+const crownRadius = (t: Tree) => (t.fir ? 2 + 1.3 * t.r1 : 2.6 + 2 * t.r1) * (1 - 0.26 * (t.edge ?? 0));
 /** a round crown's height against its width */
 const FLAT = 0.6;
 /** a trunk, to bump into (m): wide enough that a car never slips through a tree */
@@ -246,7 +261,7 @@ function shadeLength(t: Tree): number {
   const lift = t.fir ? treeHeight(t) * 0.4 : treeHeight(t) - crownRadius(t) * FLAT;
   return lift * SUN_RUN * Math.SQRT2 + r;
 }
-const treeHeight = (t: Tree) => (t.fir ? 8 + 5 * t.r2 : 5.5 + 3.5 * t.r2);
+const treeHeight = (t: Tree) => (t.fir ? 8 + 5 * t.r2 : 5.5 + 3.5 * t.r2) * (1 - 0.32 * (t.edge ?? 0));
 
 const LEAVES = ['#5f8f4a', '#6b9a50', '#55844a', '#7aa45a', '#4f7d43', '#668f3f'].map((c) => new Color(c));
 const NEEDLES = ['#3f6b45', '#46744a', '#365f3e'].map((c) => new Color(c));
@@ -320,6 +335,7 @@ function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: numbe
       crowns.setMatrixAt(k, m);
       colour.copy(LEAVES[Math.floor(t.r1 * 977) % LEAVES.length]).offsetHSL(0, 0, (t.r2 - 0.5) * 0.06);
       if (warmth) colour.offsetHSL(warmth * (0.025 + 0.06*t.r2), 0.09*warmth, -0.035*warmth);
+      if (t.edge !== undefined) colour.multiplyScalar(0.82 + 0.48 * t.edge);
       crowns.setColorAt(k, colour);
     });
     meshes.push([crowns, 'leaf']);
@@ -334,6 +350,7 @@ function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: numbe
       m.compose(new Vector3(t.x, g + h * 0.15, -t.y), q, new Vector3(r, h * 0.62, r));
       cones.setMatrixAt(k, m);
       colour.copy(NEEDLES[Math.floor(t.r1 * 977) % NEEDLES.length]);
+      if (t.edge !== undefined) colour.multiplyScalar(0.82 + 0.48 * t.edge);
       cones.setColorAt(k, colour);
     });
     meshes.push([cones, 'fir']);
@@ -367,4 +384,89 @@ function patchMesh(group: TreeGroup, trees: Tree[], ground: (x: number, y: numbe
   shades.renderOrder = 1;
   meshes.push([shades, 'shade']);
   group.addPatch(highest, width, meshes);
+}
+
+// A single draw for the whole marsh. Reeds have no collision or shadow passes.
+export function reedMesh(site: TreeSite): InstancedMesh | null {
+  const spots = new Map<number, [number, number, number]>();
+  const spacing = 7;
+  const { half } = site;
+  for (const area of site.areas) {
+    if (area.kind !== 'green' || !(area.wetland || ['wetland', 'marsh', 'bog', 'reedbed'].includes(area.cls ?? ''))) continue;
+    for (const { outer, holes } of area.polys) {
+      const [west, south, east, north] = ringBounds(outer);
+      for (let j = Math.floor(Math.max(-half, south)/spacing); j < Math.min(half, north)/spacing; j++) {
+        for (let i = Math.floor(Math.max(-half, west)/spacing); i < Math.min(half, east)/spacing; i++) {
+          const x = (i + hash(i,j,7)) * spacing, y = (j + hash(i,j,8)) * spacing;
+          if (Math.abs(x) >= half || Math.abs(y) >= half) continue;
+          if (!pointInRing([x,y], outer) || holes.some(h => pointInRing([x,y], h))) continue;
+          spots.set(i + j*65536, [x, y, hash(i,j,9)]);
+        }
+      }
+    }
+  }
+  if (!spots.size) return null;
+  // Sample across the entire wetland before doing expensive road and building checks.
+  const selected = [...spots.values()].sort((a,b) => a[2]-b[2]).slice(0, 512)
+    .filter(([x,y]) => !site.onRoad(x,y) && !site.blocked(x,y));
+  if (!selected.length) return null;
+  const vertices: number[] = [];
+  for (let k = 0; k < 5; k++) {
+    const angle = k * 2.4, x = Math.cos(angle), z = Math.sin(angle);
+    const r = 0.115 * k;
+    vertices.push(x*r-z*0.21,-0.12,z*r+x*0.21, x*r+z*0.21,-0.12,z*r-x*0.21,
+      x*(r+0.54), 1.65-r*1.6, z*(r+0.54));
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geo.computeVertexNormals();
+  const mesh = new InstancedMesh(geo, new MeshStandardMaterial({ side: DoubleSide, roughness: 1 }), selected.length);
+  mesh.name = 'wetland reeds';
+  const matrix = new Matrix4(), colour = new Color(), straw = new Color('#c3ac55');
+  selected.forEach(([x,y], k) => {
+    const seed = hash(Math.floor(x), Math.floor(y), 10);
+    const size = 0.75 + seed * 0.65;
+    matrix.makeRotationY(seed * Math.PI * 2).scale(new Vector3(size,size,size));
+    mesh.setMatrixAt(k, matrix.setPosition(x, site.ground(x,y), -y));
+    mesh.setColorAt(k, colour.set('#64792d').lerp(straw, seed));
+  });
+  // Keep the full bounds even when just a few clumps are in the draw buffer.
+  mesh.computeBoundingSphere();
+  reedSources.set(mesh, {
+    matrices: mesh.instanceMatrix.array.slice(), colors: mesh.instanceColor!.array.slice(),
+    x: 0, y: 0, radius: Infinity,
+  });
+  return mesh;
+}
+
+const reedSources = new WeakMap<InstancedMesh, {
+  matrices: ArrayLike<number>; colors: ArrayLike<number>; x: number; y: number; radius: number;
+}>();
+
+// Keep the switching heights apart to avoid flicker during a zoom.
+export function updateReeds(mesh: InstancedMesh, height: number, reduced: boolean, x = 0, y = 0, tilted = false) {
+  mesh.visible = !reduced && height < (mesh.visible ? 370 : 310);
+  if (!mesh.visible) return;
+  const source = reedSources.get(mesh);
+  if (!source) return;
+  // Refresh only on crossing a 32 m cell or zoom band. Allow for wide screens
+  // and a full cell diagonal. A tilted camera can see far beyond this radius.
+  const cx = Math.round(x / 32) * 32, cy = Math.round(y / 32) * 32;
+  const radius = tilted ? Infinity : Math.ceil(height * 1.4 / 32) * 32 + 32;
+  if (radius === source.radius && (tilted || (cx === source.x && cy === source.y))) return;
+  source.x = cx;
+  source.y = cy;
+  source.radius = radius;
+  const { matrices, colors } = source;
+  const color = mesh.instanceColor!;
+  mesh.count = 0;
+  for (let i = 0; i < matrices.length / 16; i++) {
+    const dx = matrices[i*16+12] - cx, dy = -matrices[i*16+14] - cy;
+    if (dx*dx + dy*dy > radius*radius) continue;
+    const k = mesh.count++;
+    for (let j = 0; j < 16; j++) mesh.instanceMatrix.array[k*16+j] = matrices[i*16+j];
+    for (let j = 0; j < 3; j++) color.array[k*3+j] = colors[i*3+j];
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  color.needsUpdate = true;
 }

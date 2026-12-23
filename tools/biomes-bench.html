@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
+<style>body{margin:0}</style><canvas width="800" height="600"></canvas>
+<script type="module">
+import * as T from 'three';
+import { makeProjector } from '../src/geo/projection';
+import { placeTrees, treeMesh, reedMesh, updateReeds } from '../src/game/trees';
+import { waterMesh } from '../src/game/river';
+
+const renderer = new T.WebGLRenderer({canvas: document.querySelector('canvas'), antialias:true});
+const gl = renderer.getContext(), pixel = new Uint8Array(4);
+const camera = new T.PerspectiveCamera(42, 4/3, 1, 3000);
+const box = (a,b,c,d) => ({outer:[[a,b],[c,b],[c,d],[a,d]],holes:[]});
+const ground = () => 0, clear = () => false;
+const site = { proj:makeProjector({lat:52,lon:13}), half:750, cover:null, ground,
+  blocked:clear, onRoad:clear, areas:[
+    {kind:'forest',polys:[box(-750,-750,-20,750)]},
+    {kind:'green',wetland:true,polys:[box(-20,-750,20,750)]},
+  ] };
+const bodies = [{poly:box(20,-750,750,750),quay:false}];
+function build(on) {
+  const start = performance.now();
+  const trees = placeTrees(site,on);
+  const canopy = treeMesh(trees,ground,52);
+  const reeds = on && reedMesh(site);
+  const water = waterMesh(bodies,{n:193,sizeM:1500},ground,750,clear,true,on);
+  const ms = performance.now()-start;
+  const scene = new T.Scene();
+  const land = new T.Mesh(new T.PlaneGeometry(770,1500).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:'#96ae67'}));
+  land.position.x = -365;
+  const sun = new T.DirectionalLight('#fff',2);
+  sun.position.set(-275,390,-275);
+  scene.add(land,water,canopy,sun,new T.HemisphereLight('#fff','#888',1.5));
+  if (reeds) scene.add(reeds);
+  return {scene,canopy,trees,reeds,ms};
+}
+const median = xs => { const sorted = xs.slice().sort((a,b)=>a-b); const mid = sorted.length/2; return (sorted[mid-1]+sorted[mid])/2; };
+const pair = [build(false),build(true)];
+if (!pair[0].trees.every(({x,y},i)=>x===pair[1].trees[i]?.x && y===pair[1].trees[i]?.y)
+    || pair[0].trees.length !== pair[1].trees.length) throw Error('trunks moved');
+const results = {trees:pair[0].trees.length,reeds:pair[1].reeds.count};
+const order = Array.from({length:10},(_,i)=>i%2 ? [1,0] : [0,1]).flat();
+const load = [[],[]];
+for (const i of order) load[i].push(build(!!i).ms);
+results.buildMs = load.map(median);
+function render(i,h) {
+  const {scene,canopy,reeds} = pair[i];
+  camera.position.set(0,h,0);
+  camera.lookAt(0,0,0);
+  if (reeds) updateReeds(reeds,h,false);
+  canopy.updateDetail(h,300/Math.tan(42*Math.PI/360),false,true);
+  renderer.render(scene,camera);
+  gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+}
+window.showScene = render;
+for (const h of [90,1100]) {
+  const times = [[],[]], stats = [];
+  for (const i of [0,1]) {
+    for(let k=0;k<4;k++) render(i,h);
+    const {calls,triangles} = renderer.info.render;
+    stats.push({calls,triangles});
+  }
+  for(const i of order) {
+    const start = performance.now();
+    for(let k=0;k<5;k++) render(i,h);
+    times[i].push((performance.now()-start)/5);
+  }
+  results[h] = {stats,ms:times.map(median),times};
+}
+window.result = results;
+</script>

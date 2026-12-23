@@ -180,3 +180,23 @@ Nothing was run, timed or played. The Home page of pull request 31 was read as s
 The open pull requests on the game were read by title, file list and the Now block, not line by line. No owner
 sentence on GitHub is first-hand: every comment there is posted from one account, and each of his sentences was
 written down by a session.
+
+## After the opening: how much Otto can drive (the owner, 23 December, evening)
+
+Asked about the rent given up when Otto is hired, the owner: "Yes that s exactly the point Otto can make an
+amount of deliveries per day. One alone is worth the rent but more is in question how many. I would introduce it
+as first only few available demand rises. Until one driver is not enough. I d start with five and max ten he can
+do".
+
+Read by the building session, to be confirmed in play:
+
+- Hiring Otto stops his rent (the owner, to the tutorial session: he "is paying rent as normal as long as you
+  don't hire him"). One delivery of his a day is already worth that rent.
+- There are only a few deliveries a day at first: **five**. Demand rises from there.
+- Otto can drive **ten a day at most**. Once demand is above ten, one driver is not enough: that is the moment
+  for a second driver.
+
+Not said: how fast demand rises and on what (days played, deliveries made, the company's level), and whether the
+five and the ten count the player's own deliveries too. Today's game limits drivers by money in a day
+(`staff.ts`, `DAY_MAX` 600), not by a number of deliveries. This is a package of its own after the opening's
+five drives; nothing of it is built.

@@ -22,9 +22,12 @@ So:
 - **Deliveries come first.** A haulage company with one van needs no parts, no bins and no crew.
 - **The garbage truck stays, as a later branch.** What is written below about it is not withdrawn; it is not
   the start. It needs more than one person, which is what makes it later.
-- **Not said by the owner:** whether the gas station is still earned through a story mission and owned by the
-  player, at whatever level. His three lines on it below are from before the exchange. In the haulage opening
-  the pump is where the van is repaired.
+- **The gas station comes later, and is bought.** The owner, 23 December, asked whether it is still earned
+  through a story mission and owned at a later level: "It should be able to be bought later yes." So it is
+  not part of the opening, where the pump is only where the van is repaired. His earlier lines below
+  ("You earn the gas station through the story mission", "The station is yours") are from before the
+  exchange: that the player can own it stands; whether a story mission still has a part in it, he has not
+  said. At which level and for how much is open.
 
 A check of the haulage opening against the live game, step by step, is in the multiplayer repository as a
 comment on pull request 19 there (23 December).

@@ -29,6 +29,19 @@ So:
   exchange: that the player can own it stands; whether a story mission still has a part in it, he has not
   said. At which level and for how much is open.
 
+**Later the same day,** the owner's answers as the population session records them in the multiplayer
+repository (pull request 28 there; known here through that session, not said to this one):
+
+- The haulage opening is confirmed, "Yes we do that", and of today's opening: "It will replace it". That is a
+  decision on the design. Nothing is built, and going live remains his word.
+- The loan is a gag: "With the first delivery after the loan was taken the minus is gone ... it s just a gag
+  at this point so it must not necessarily be accounted". No debt is kept or repaid.
+- Saying no to Otto costs nothing: "the task stays same until the offer is accepted besides that nothing it
+  is the tutorial".
+- Otto at the gate: "He does offer the delivery and starts the tutorial doesn t he?"
+- Names: "Just use the word uncle. The player s name can be taken for the name of the company".
+- The player's own car: at home when needed, "no explanation game magic".
+
 ![The haulage opening: the first five drives](spedition-opening.svg)
 
 The picture is the working sequence as Codex gives it on pull request 28 of the multiplayer repository; it is

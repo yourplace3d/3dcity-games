@@ -5,7 +5,31 @@ a crafting tree on 22 and 23 December, what follows from it, what the game alrea
 **Nothing in this page is built, and only the lines under "Decided" are decisions.** The workshop trial
 (pull request #146, `?try=works`) is the one piece that exists; its engineering notes are in `HANDOFF.md`.
 
-![The garbage-truck branch](crafting-tree-garbage-truck.svg)
+## Changed on 23 December: delivery first, garbage later
+
+After this page was written the owner exchanged the first step. As Codex reports him in the private
+multiplayer repository (pull request 28 there): the game opens with an uncle's small haulage company and an old
+delivery van, and "Garbage may be even level 3 or 4 as it s complex and needs more than one person".
+
+The owner to this session, 23 December, asked whether this page should be marked superseded: "It s not an
+error just an exchange ... delivery is easier needs no bins explanation. Follow rule complexity slowly built
+up. commit to this"
+
+So:
+
+- **The rule: complexity is built up slowly.** The first thing a player runs is the simplest one that needs
+  no explaining. Each later step adds one thing.
+- **Deliveries come first.** A haulage company with one van needs no parts, no bins and no crew.
+- **The garbage truck stays, as a later branch.** What is written below about it is not withdrawn; it is not
+  the start. It needs more than one person, which is what makes it later.
+- **Not said by the owner:** whether the gas station is still earned through a story mission and owned by the
+  player, at whatever level. His three lines on it below are from before the exchange. In the haulage opening
+  the pump is where the van is repaired.
+
+A check of the haulage opening against the live game, step by step, is in the multiplayer repository as a
+comment on pull request 19 there (23 December).
+
+![The garbage-truck branch, now a later one](crafting-tree-garbage-truck.svg)
 
 ## Decided by the owner
 
@@ -23,7 +47,7 @@ a crafting tree on 22 and 23 December, what follows from it, what the game alrea
   enhancement, that s what id like to have for us too. Well not skills but say we already have some unicorn
   cars. Let s say you want to have it you get when fulfilling the full delivery chain and having these items
   necessary to craft it."
-- The first branch: "You want to have the garbage truck, therefore you need the garbage company. You ll need a
+- The first branch (since exchanged, see above: now a later one): "You want to have the garbage truck, therefore you need the garbage company. You ll need a
   repetitive part ( say for all trucks) fetching tires a chassis somehwere (someone selling an old car on a
   scrap metal market something) you need part of the can lifting engine you ll need some cans you ll need at
   least two employers, you ll need somewhere to get fuel. and then you can set up your garbe truck and then
@@ -43,7 +67,7 @@ every line ends at a source in the world (a boss, a chest, a merchant), so the t
 and do; stations gate where a join can be made; harder items are marked. It reuses what the game already has
 and gives it a second purpose.
 
-## The first branch, as proposed from those words
+## The garbage-truck branch, as proposed from those words (a later branch now)
 
 1. The story mission at the pump: the player earns the gas station, and it is theirs.
 2. With the station, a garbage company can be set up in a building the player owns.
@@ -58,8 +82,10 @@ A next truck reuses step 3 and swaps the company and step 4.
 
 ## What the game has today that this can stand on
 
-- **Special cars earned by a mission** (`src/game/specials.ts`): six, won by delivering one without a dent,
-  then for sale at the garage. No garbage truck among them. Car kinds are sedan, sport, van, police, bus,
+- **Special cars earned by a mission** (`src/game/specials.ts`): three won by delivering one without a dent,
+  then for sale at the garage, and three hidden gems won by a mission of their own. One gem is a rubbish
+  truck (driving level 6, never for sale): a prize for one player, with no company, crew or paid round.
+  (Corrected 23 December: this line first said there was none.) Car kinds are sedan, sport, van, police, bus,
   tram, train (`src/game/cars.ts`).
 - **Employees** (`src/game/staff.ts`): tenants of the player's homes work as drivers on routes the player
   has driven once.

@@ -12,7 +12,11 @@ So: a vehicle can be repaired at every fuel station of the game. The repair in t
 five, see [the picture](spedition-opening.svg) and [the crafting tree notes](crafting-tree.md)) is then
 nothing special: it is the first time the player uses a rule that holds everywhere.
 
-That is all he said. Free or paid, and everything under "Open with the owner" below, is not decided.
+Shown this page with "free or paid?" as its first open question, he answered the same day: **"Sorry that was
+wrong pumps do not repair for free i just meant every pump can do the job"**.
+
+So: **the repair at a pump costs money, and every pump offers it.** The price, and everything under "Open
+with the owner" below, is not decided.
 
 ## What the game does today
 
@@ -55,13 +59,15 @@ rest corrected and used here as corrected). Nothing was run or played.
    and paint shop" (`src/lang/en.ts` 1200, 1216), and two browser checks assert those words
    (`tools/garage-test.mjs` 120, 173; `tools/find-test.mjs` 171). With a repair at every pump the garage
    still gives: three spots, cars that are never lost, selling a car, the bus's paint, the special cars and
-   the garage's own jobs. If the pump is free too, "repair" is no longer a reason to buy one.
+   the garage's own jobs. Since the pump charges and the garage does not, **the garage keeps its reason**: a
+   free repair is what the $5,000 buys, and the sale words can stay.
 5. **An earlier decision on Mira.** On 26 November the owner said "Yes" to this: lending Mira $3,000 opens a
    free repair "at her pump", "for her pump only" (`docs/brainstorm-story.md` 566–591, kept at 1096). It is
-   not built. Under the new rule that reward has no content, unless it becomes "free at hers, paid elsewhere".
-6. **The wreck fine and the limp.** A repair at hand every 1.2 km makes the 15% fine easy to avoid and ends
-   the slow, smoking stretch early. That may be exactly what is wanted for a newcomer; it is a change to how
-   hard the game is.
+   not built. With pumps charging, that reward keeps its content as it was agreed: free at hers, paid at
+   every other. No conflict.
+6. **The wreck fine and the limp.** A repair at hand every 1.2 km lets the player buy their way out of the
+   slow, smoking stretch and of the 15% fine. The price sets how much easier the game gets: below $50 it is
+   always cheaper than a wreck.
 7. **Reach.** 35 m is wide: a car stopped at a junction near a pump would be mended without the player
    meaning it. The garage asks for 9 m from its spot and nearly standing still (under 1.2 m/s).
 8. **Words.** The one repair line says "your garage has made this car whole" and cannot be reused. A new line
@@ -76,27 +82,29 @@ rest corrected and used here as corrected). Nothing was run or played.
 - A "player is at a pump, in a car, nearly stopped" check of its own, outside the job-offer code, with the
   garage's gates: not during the first-visit tour or a guessed city, not while a job, order, search, party or
   chase is on, not for a customer's car.
-- A toast in three languages. If it costs money: the garage's pattern of asking first and taking nothing when
-  the player is short (`src/garageUi.ts` 337–348), and then it needs a card with a button, since a charge
-  must not happen just by stopping.
+- A card with the price and one button, in three languages, since a charge must not happen just by stopping;
+  the garage's pattern of asking first and taking nothing when the player is short (`src/garageUi.ts`
+  337–348); a line for "repaired" and one for "not enough money".
 - A test that fails before the change (none exists for `mend()` to extend), and a browser check that reads
   the condition bar before and after.
 
 Files: `src/game/game.ts`, `src/garageUi.ts` or a small new screen file wired in `src/main.ts`, the three
-language files, one test, one browser check. An estimate: about a day free, about two with a price and a card.
+language files, one test, one browser check. An estimate: about two days.
 
 ## Open with the owner
 
-1. **Free or paid?** The notes hold both: "repair for cash at fuel stations" (the plan of 14 November) and
-   free (Mira's reward). Paid keeps the garage's free repair worth something and gives money a use early.
-   Free is simpler and kinder to a newcomer. A middle: free in the opening's drive five, paid afterwards.
-2. **If paid, how much?** For scale: a delivery pays $50 to $300; a wreck costs at least $50.
-3. **By stopping, or by a button?** Today's garage repairs by stopping. A paid repair needs a button.
+1. **Decided: paid** (above). This is the plan of 14 November, "repair for cash at fuel stations".
+2. **How much?** For scale: a delivery pays $50 to $300; a wreck costs at least $50. One price, or by how
+   much is broken?
+3. **The opening's drive five.** The van arrives at the pump with a third of its condition left, after one
+   paid delivery. Does the player pay like anyone, or is this first repair on the house? If paid, the price
+   must be below what that one delivery leaves in hand, or the opening stops there. The population session
+   had proposed it free as part of the story, before this answer.
+3a. **Short of cash:** refused, as every purchase is today, or repaired as far as the money goes?
 4. **During a job?** Proposed: no (point 1).
-5. **Mira's reward** (point 5): dropped, or changed to "free at her pump"?
-6. **The garage's sale words** (point 4): do they still open with "A repair and paint shop"?
-7. **Made-up pumps** (the dashed ring): do they repair like real ones? As the code stands they would.
-8. **A map square with no pump:** accepted, or must every square have one?
+5. **Mira's reward** (point 5): stays as agreed on 26 November, free at her pump? Proposed: yes.
+6. **Made-up pumps** (the dashed ring): do they repair like real ones? As the code stands they would.
+7. **A map square with no pump:** accepted, or must every square have one?
 
 ## Not checked
 

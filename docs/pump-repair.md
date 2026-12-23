@@ -48,8 +48,8 @@ rest corrected and used here as corrected). Nothing was run or played.
    pick-up, once, at the end (`src/game/game.ts` 2699, 2705). A repair in between wipes the dent: the supply
    run's fifth on top comes back, and so do "arrived whole" for a mission's package and the perfect-delivery
    bonus. The supply run *starts* at a pump. The garage is safe from this today only because its panel is
-   shut while a job is on. **A pump repair needs the same guard: none while a job, an order, a search or a
-   party is on** (`offersPaused`, `src/game/game.ts` 691–694), unless the owner wants otherwise.
+   shut while a job is on (`offersPaused`, `src/game/game.ts` 691–694). This session proposed the same guard
+   for the pump; the owner did not rule a repair during a job out (open point 4), so it is a switch, not a rule.
 2. **A chase.** The same guard keeps the garage shut while the police are after the player. A pump without it
    would be a way to mend a car mid-chase.
 3. **Customers' cars and the car-to-find.** The garage's delivery of a customer's car ends at the first new
@@ -82,8 +82,9 @@ rest corrected and used here as corrected). Nothing was run or played.
 - One shared function that makes a car whole and says whether it did; the garage's `mend()` and the pump both
   call it, each with its own conditions and its own line.
 - A "player is at a pump, in a car, nearly stopped" check of its own, outside the job-offer code, with the
-  garage's gates: not during the first-visit tour or a guessed city, not while a job, order, search, party or
-  chase is on, not for a customer's car.
+  garage's gates: not during a guessed city, not for a customer's car; "not while a job, order, search, party
+  or chase is on" as one switch (open point 4). The opening's own free repair must pass these gates: it happens
+  inside the first visit.
 - A card with the price and one button, in three languages, since a charge must not happen just by stopping;
   the garage's pattern of asking first and taking nothing when the player is short (`src/garageUi.ts`
   337–348); a line for "repaired" and one for "not enough money".

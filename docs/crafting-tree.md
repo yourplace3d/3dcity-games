@@ -7,6 +7,10 @@ a crafting tree on 22 and 23 December, what follows from it, what the game alrea
 
 ## Changed on 23 December: delivery first, garbage later
 
+**This section is newer than everything below it and wins where they differ**, including against the lines
+under "Decided" further down about the gas station being earned and being the first step.
+What is ready to build and in what order: [the build plan](spedition-build-plan.md).
+
 After this page was written the owner exchanged the first step. As Codex reports him in the private
 multiplayer repository (pull request 28 there): the game opens with an uncle's small haulage company and an old
 delivery van, and "Garbage may be even level 3 or 4 as it s complex and needs more than one person".

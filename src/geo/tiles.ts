@@ -430,7 +430,11 @@ export function parseTiles(tiles: LoadedTile[], center: LngLat, sizeM: number): 
         const before = areas.length;
         clipArea(kind, polygonsOf(f, toLocal));
         // what the green is (park, garden, grass, meadow): a lawn is painted over a square, a park under it
-        if (areas.length > before && str(f.properties.subclass)) areas[before].cls = str(f.properties.subclass);
+        if (areas.length > before) {
+          if (str(f.properties.subclass)) areas[before].cls = str(f.properties.subclass);
+          // Keep the parent class even for reedbeds or tiles missing a subclass.
+          if (f.properties.class === 'wetland') areas[before].wetland = true;
+        }
       });
     }
     {

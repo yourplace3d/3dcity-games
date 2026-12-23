@@ -23,10 +23,21 @@ export const KEY = 'haulage-opening';
 export const DEBT = 1200;
 /** today's rent, which Otto hands over at the gate ($) */
 export const OTTO_RENT = 60;
-/** what the one delivery pays ($): for the build of the later stages */
+/** what the one delivery pays ($), before the time left over that any delivery pays on top */
 export const DELIVERY_PAY = 120;
-/** the van's condition after it breaks down: for the build of the later stages */
+/** the van's condition after it breaks down: under 35 a car is slow and smokes (`cars.ts`) */
 export const LIMP_HP = 33;
+/**
+ * The one delivery's clock does not run out: it is the game's own, and holds at this many seconds (s). A long
+ * clock set at the start would have paid for itself, $2 for every second left over: with 240 s the delivery
+ * paid the most a job can ($300) instead of its own pay and a little on top.
+ */
+export const DELIVERY_HOLD = 20;
+/** the names of the opening's orders (`Game.startOrder`): Otto's one delivery, and the one driven after his offer */
+export const ORDER = 'opening';
+export const ORDER_MORE = 'opening-more';
+/** nearer the pump than this (m) the way is led so that the pump's own screen answers (`openingUi.ts`) */
+export const PUMP_NEAR_M = 45;
 /** a place is reached this near it (m), slower than this (m/s) */
 export const ARRIVE_M = 12;
 export const ARRIVE_SPEED = 1.2;
@@ -60,15 +71,15 @@ export interface OpeningRecord {
   rent: boolean;
   /** the free repair was had */
   free: boolean;
-  /** after a no: a delivery is being driven before Otto asks again */
-  driving: boolean;
+  /** how often Otto's offer was turned down: the one thing a no changes */
+  asks: number;
   /** Otto was said yes to */
   otto: boolean;
   /** active seconds in the opening so far, over reloads: for the time to the home */
   s: number;
 }
 
-export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, driving: false, otto: false, s: 0 });
+export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, asks: 0, otto: false, s: 0 });
 
 const isPlace = (p: unknown): p is LngLat =>
   !!p && typeof p === 'object' && Number.isFinite((p as LngLat).lon) && Number.isFinite((p as LngLat).lat);
@@ -82,9 +93,10 @@ export function readRecord(raw: string | null): OpeningRecord {
     const p = r.places as Record<string, unknown> | null | undefined;
     if (p != null && !(typeof p === 'object' && PLACES.every((k) => isPlace(p[k])))) return fresh();
     const s = Number(r.s);
+    const asks = Number(r.asks);
     return {
       v: 1, stage: r.stage as Stage, places: (p as unknown as Places | null) ?? null,
-      debt: r.debt === true, rent: r.rent === true, free: r.free === true, driving: r.driving === true, otto: r.otto === true,
+      debt: r.debt === true, rent: r.rent === true, free: r.free === true, asks: Number.isFinite(asks) && asks > 0 ? Math.floor(asks) : 0, otto: r.otto === true,
       s: Number.isFinite(s) && s > 0 ? s : 0,
     };
   } catch {
@@ -130,6 +142,15 @@ export const begun = (r: OpeningRecord): boolean => r.places !== null || r.stage
 export function debtText(r: OpeningRecord, cash: number, money: (n: number) => string): string | null {
   if (!r.debt || r.stage === 'done') return null;
   return '−' + money(cash < DEBT ? DEBT - cash : DEBT);
+}
+
+/**
+ * Otto's offer answered. A yes ends the opening: he drives from now on. A no changes nothing but the number of
+ * times he was turned down (the owner, 23 December 2026: "the task stays same until the offer is accepted
+ * besides that nothing it is the tutorial"); he asks again.
+ */
+export function ottoAfter(r: OpeningRecord, yes: boolean): OpeningRecord {
+  return yes ? { ...r, otto: true, stage: 'done' } : { ...r, asks: r.asks + 1 };
 }
 
 /** Whether a place `metres` away is reached: stopped near it, with nothing else on the screen. */
@@ -278,4 +299,19 @@ export function pickPlaces(world: PlacesWorld, at: { x: number; y: number }, rnd
     customer: earth(customer),
     pump: pump.made ? { ...earth(P), made: true } : earth(P),
   };
+}
+
+/**
+ * Where a further delivery goes (the one the player drives of Otto's two): a road spot a few hundred metres
+ * from where they are, inside the square, or null where the streets yield none. Numbers of the trial.
+ */
+export function dropFor(world: PlacesWorld, at: { x: number; y: number }, rnd: () => number = Math.random): LngLat | null {
+  const { roads } = world;
+  for (let k = 0; k < 30; k++) {
+    const p = roads.randomPlace('traffic', at.x, at.y, 250, 500, rnd);
+    if (!p || roads.lines[p.line].tunnel) continue;
+    const [x, y] = roads.point(p.line, p.s);
+    if (Math.max(Math.abs(x), Math.abs(y)) <= world.half - EDGE_M) return world.proj.toLngLat(x, y);
+  }
+  return null;
 }

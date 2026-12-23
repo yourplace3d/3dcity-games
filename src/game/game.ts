@@ -2997,7 +2997,7 @@ export class Game {
     this.routeT = 0;
     this.routePts = null;
     for (const p of this.pickups.splice(0)) this.scene.remove(p.mesh);
-    if (!o.fare) this.onToast(o.say, 'info');
+    if (!o.fare && o.say) this.onToast(o.say, 'info');
     this.onSound('pickup');
   }
 

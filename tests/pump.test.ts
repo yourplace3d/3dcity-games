@@ -400,6 +400,16 @@ describe('the repair at a pump, on screen', () => {
     expect(toasts).toEqual([en.pumpFree]);
     expect(counted).toEqual(['free']);
   });
+
+  it('a host that says the free repair itself (the opening’s pump man) gets no line from the pump', () => {
+    let due = true;
+    const { ui, car, toasts } = screen({ cash: 0, host: { free: () => due, freeUsed: () => ((due = false), true) } });
+    ui.tick(1);
+    ui.tick(1);
+    expect(car.hp).toBe(100);
+    expect(toasts).toEqual([]);
+    expect(counted).toEqual(['free']);
+  });
 });
 
 function game(): Game {

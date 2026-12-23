@@ -21,8 +21,8 @@
  * trial, so that it can be played, not a decision: the owner has only said he would not rule a repair during
  * a job out.
  *
- * The story's first repair costs nothing. The story is not built yet: the host says when it is due (`free`)
- * and is told that it was had (`freeUsed`); without them every repair is paid.
+ * The story's first repair costs nothing: the host says when it is due (`free`) and is told that it was had
+ * (`freeUsed`); without them every repair is paid. The haulage opening's trial (`openingUi.ts`) is that host.
  */
 import type { Car } from './game/cars';
 import type { Game } from './game/game';
@@ -50,8 +50,8 @@ export interface PumpHost {
   customer?: (car: Car) => boolean;
   /** the story's first repair, which costs nothing, is due */
   free?: () => boolean;
-  /** and it has been had */
-  freeUsed?: () => void;
+  /** and it has been had. True where the host says so itself (the pump man's line in the opening): no line from here then */
+  freeUsed?: () => boolean | void;
 }
 
 export class PumpUi {
@@ -126,9 +126,9 @@ export class PumpUi {
     const price = money(PUMP_PRICE);
     if (does === 'free') {
       if (!this.mend(car)) return;
-      host.freeUsed?.();
+      const said = host.freeUsed?.() === true;
       countPump('free');
-      host.toast(T.pumpFree, 'good', 6000);
+      if (!said) host.toast(T.pumpFree, 'good', 6000);
     } else if (does === 'short') {
       countPump(job ? 'short-job' : 'short');
       host.toast(T.pumpShort(price, money(Math.max(0, Math.floor(this.budget())))), 'bad', 7000);

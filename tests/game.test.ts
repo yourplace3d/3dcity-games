@@ -161,6 +161,36 @@ describe('city changes', () => {
   });
 });
 
+describe('an order whose goods lie where the player stands (the haulage opening’s delivery, a trial)', () => {
+  it('is on board at the next step with no line when it has none to say, and at the door it tells who listens which order it was', async () => {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const toasts: string[] = [];
+    g.onToast = (text) => void toasts.push(text);
+    const seen: Array<string | undefined> = [];
+    g.events.push((e) => void (e.kind === 'delivered' && seen.push(e.order)));
+    const ended: string[] = [];
+    g.onJobEnd = (o) => void ended.push(o);
+    const jobs = (g as unknown as { jobs: (dt: number) => void }).jobs;
+    const [px, py] = g.pos();
+    const before = g.cash;
+    g.startOrder({ id: 'opening', pick: { lon: px, lat: py }, drop: { lon: 200, lat: 0 }, pay: 120, say: '' });
+    jobs.call(g, 0.016);
+    expect(g.job).toMatchObject({ order: 'opening', kind: 'supply', pay: 120 });
+    expect(toasts).toEqual([]);
+    g.me.x = 200;
+    g.me.y = 0;
+    jobs.call(g, 0.016);
+    expect(g.job).toBeNull();
+    expect(g.order).toBeNull();
+    expect(seen).toEqual(['opening']);
+    expect(ended).toEqual(['delivered']);
+    expect(g.cash).toBeGreaterThanOrEqual(before + 120);
+    expect(g.delivered).toBe(1);
+  });
+});
+
 describe('fare recovery', () => {
   const ride = { id: 'ride', pick: {lon: 0, lat: 0}, drop: {lon: 2, lat: 1}, pay: 180, say: '',
     fare: { passenger: 'Ria', destination: 'Market' } };

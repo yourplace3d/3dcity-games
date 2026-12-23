@@ -1,17 +1,20 @@
 // The haulage opening (a trial behind `?try=haulage`, src/openingUi.ts), in a browser on the stand-in map
-// (tools/stand-in-map.mjs), on the dev server, as far as it is built: the start, the lawyer, the bank with the
-// minus on the cash and the change into the van, the drive home, Otto at the gate with today's rent, and his
-// ask for the one delivery. (Taking the delivery, the pump and Otto's offer are not built yet: after the ask
-// the opening ends, see `afterGate` in src/openingUi.ts.)
+// (tools/stand-in-map.mjs), on the dev server, from a fresh browser to "done": the start, the lawyer, the bank
+// with the minus on the cash and the change into the van, the drive home, Otto at the gate with today's rent,
+// his one delivery and the customer's line, the breakdown, the pump's free repair, Otto's offer with a no (a
+// delivery, and he asks again) and a yes, and the pump's price afterwards.
 //
 // A fresh browser, no seed. The car is stood by hand at `opening.places()`: the test browser runs too slowly
-// to drive. Checked: no tour card and none of today's `tour` and `journey` words; each card's speaker and line
-// as written, in English, German and Portuguese; nothing while 20 m off; the minus on the cash with
-// `game.cash` unchanged; a page loaded again at the bank and on the drive home keeps its stage; the rent once;
-// what the opening keeps in the browser; with the switch off the tour as today and no key; with a friend's run
-// in the link, the run. It prints the ways by road it found, in metres.
-// Needs Playwright (see tools/ui-test.mjs). PHONE_SHOT=<directory> keeps two pictures from a phone 390 px wide:
-// opening-lawyer.png (the lawyer's card) and opening-minus.png (the cash with the minus); with PHONE_ONLY=1 that pass alone.
+// to drive, so the active seconds it prints are those of a car put from place to place, not of a drive.
+// Checked: no tour card and none of today's `tour` and `journey` words; each card's speaker and line as
+// written, in English, German and Portuguese; nothing while 20 m off; the minus on the cash with `game.cash`
+// unchanged; a page loaded again at the bank, on the drive home, at Otto's second card and on the way to the
+// pump keeps its stage; the rent once; what the opening keeps in the browser; with the switch off the tour as
+// today and no key; with a friend's run in the link, the run. It prints the ways by road it found, in metres,
+// and for each whole play the active seconds and the list of the developer console's "Counts (not sent)".
+// Needs Playwright (see tools/ui-test.mjs). PHONE_SHOT=<directory> keeps four pictures from a phone 390 px wide:
+// opening-lawyer.png, opening-minus.png (the cash with the minus), opening-pump.png (the free repair) and
+// opening-otto.png (Otto's offer); with PHONE_ONLY=1 that pass alone.
 // NODE_PATH=$(npm root -g) node tools/opening-test.mjs
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -34,6 +37,10 @@ const WORDS = {
     debt: "Your uncle's debt at the bank",
     otto: "I'm Otto, I live here. I kept the rent aside since your uncle died; that settles the bank. And here is today's.",
     delivery: 'Your uncle promised one last delivery. Can you take it?',
+    customer: 'The customer', customerSays: 'Finally. I thought the company was gone. Thank you.', breakdown: 'The van is done for today. Get it to the pump.',
+    toPump: 'To the pump', pump: 'The pump', pumpSays: "For your uncle's van? This one is on the house.",
+    offer: 'Two deliveries are waiting. I could take one with my van. What do you say?', yes: 'Take one, Otto', no: "I'll drive myself",
+    afterYes: 'Good. I drive for you now, so the rent stops. Fair?', afterNo: 'All right. The offer stands.', again: 'Two again. Shall I take one this time?',
     minus: '−$1,200', rent: '$60',
   },
   de: {
@@ -43,6 +50,10 @@ const WORDS = {
     debt: 'Die Schulden deines Onkels bei der Bank',
     otto: 'Ich bin Otto, ich wohne hier. Seit dein Onkel gestorben ist, habe ich die Miete zurückgelegt; damit ist die Bank erledigt. Und hier ist die von heute.',
     delivery: 'Dein Onkel hat noch eine Lieferung zugesagt. Übernimmst du sie?',
+    customer: 'Die Kundin', customerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.', breakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
+    toPump: 'Zur Tankstelle', pump: 'Die Tankstelle', pumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',
+    offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
+    afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
     minus: '−1.200 $', rent: '60 $',
   },
   pt: {
@@ -52,6 +63,10 @@ const WORDS = {
     debt: 'A dívida do seu tio no banco',
     otto: 'Sou o Otto, moro aqui. Desde que seu tio morreu, guardei o aluguel; isso quita o banco. E aqui está o de hoje.',
     delivery: 'Seu tio prometeu uma última entrega. Você faz?',
+    customer: 'A cliente', customerSays: 'Finalmente. Achei que a empresa tinha acabado. Obrigado.', breakdown: 'A van não aguenta mais hoje. Leve-a ao posto.',
+    toPump: 'Ao posto', pump: 'O posto', pumpSays: 'Para a van do seu tio? Essa é por conta da casa.',
+    offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
+    afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
     minus: '−US$\u00a01.200', rent: 'US$\u00a060',
   },
 };
@@ -116,6 +131,14 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       running: !!window.opening?.running(),
       car: game.car?.kind ?? null,
       dent: game.car?.dent ?? null,
+      hp: game.car?.hp ?? null,
+      bar: document.querySelector('#carbar').hidden ? null : document.querySelector('#carhp').style.width,
+      order: game.order?.id ?? null,
+      onBoard: game.job?.order ?? null,
+      left: game.job?.left ?? null,
+      delivered: game.delivered,
+      guide: game.guide ? { x: game.guide.x, y: game.guide.y } : null,
+      atPump: game.pumpHere(),
       cash: game.cash,
       shown: document.querySelector('#cash').textContent,
       red: document.querySelector('#cash').classList.contains('debt'),
@@ -147,6 +170,26 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
     await page.locator('#btn-mission-yes').click();
     await page.waitForFunction((was) => document.querySelector('#mission').hidden || document.querySelector('#mission-text').textContent !== was, was);
   };
+  /** the card's second button */
+  const no = async () => {
+    const was = await page.evaluate(() => document.querySelector('#mission-text').textContent);
+    await page.locator('#btn-mission-no').click();
+    await page.waitForFunction((was) => document.querySelector('#mission').hidden || document.querySelector('#mission-text').textContent !== was, was);
+  };
+  /** the order's goods are on board (they lie where the player stands), then the car is stood at its door, stopped */
+  const carry = async (id) => {
+    await page.waitForFunction((id) => game.job?.order === id, id, { timeout: 180000 });
+    return page.evaluate(() => {
+      const [x, y] = game.world.proj.toLocal(game.job.to.at.lon, game.job.to.at.lat);
+      const [px, py] = game.pos();
+      Object.assign(game.car ?? game.me, { x, y, vx: 0, vy: 0 });
+      return Math.round(Math.hypot(x - px, y - py));
+    });
+  };
+  /** what would have been counted on this page, with the active minute and second, as the developer console lists it */
+  const tally = () => page.evaluate(async () => (await import('/src/linkCount.ts')).notSent().map((c) => `${c.minute}:${String(c.second).padStart(2, '0')} ${c.kind} ${c.detail}`));
+  /** the active seconds: of this page (the clock behind the counts), and of the opening over its reloads (its record) */
+  const seconds = () => page.evaluate(async () => ({ page: Math.round((await import('/src/linkCount.ts')).activeSeconds()), opening: Math.round(JSON.parse(localStorage.getItem('haulage-opening')).s) }));
   /** what would have been counted on this page, as "kind:word" */
   const counts = () => page.evaluate(async () => (await import('/src/linkCount.ts')).notSent().map((c) => `${c.kind}:${c.detail}`));
   /** the ways by road between the places, in metres */
@@ -162,11 +205,15 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       const real = (k) => (JSON.parse(localStorage.getItem('haulage-opening')).places[k].made ? 'made up' : 'on the map');
       return { 'home → lawyer': way('home', 'lawyer'), 'lawyer → bank': way('lawyer', 'bank'), 'bank → home': way('bank', 'home'), 'home → customer': way('home', 'customer'), 'customer → pump': way('customer', 'pump'), bank: real('bank'), pump: real('pump') };
     });
-  return { ctx, page, landed, steps, getIn, stand, state, card, yes, counts, ways };
+  return { ctx, page, landed, steps, getIn, stand, state, card, yes, no, carry, tally, seconds, counts, ways };
 }
 
-/** One language's pass to the gate, each card read once. `shots`: a directory for the phone's two pictures. */
-async function pass(lang, tries, { viewport, shots } = {}) {
+/**
+ * One whole play in a language, from a fresh browser to "done", with no page loaded again: each card read once,
+ * Otto's offer answered as `answers` says. It prints the active seconds and what would have been counted.
+ * `shots`: a directory for the phone's pictures.
+ */
+async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
   const W = WORDS[lang];
   const v = await visit(tries, { lang, viewport });
   await v.steps(3);
@@ -214,14 +261,85 @@ async function pass(lang, tries, { viewport, shots } = {}) {
   s = await v.state();
   assert.equal(s.shown, W.rent, `${lang}: the minus is gone and today's rent is there`);
   assert.equal(s.caption, null);
-  console.log(`  ${lang}: ${W.lawyer} / ${W.bank} / Otto: each card as written; the cash ${W.minus}, then ${W.rent}`);
+  // the one delivery, the customer, the breakdown
+  await v.yes();
+  await v.carry('opening');
+  c = await v.card(400);
+  assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.customer, text: W.customerSays, no: null }, `${lang}: the customer's line`);
+  await v.yes();
+  c = await v.card();
+  assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: '', text: W.breakdown, no: null }, `${lang}: the breakdown`);
+  await v.yes();
+  await v.steps(3);
+  s = await v.state();
+  assert.ok(s.job.startsWith(W.toPump), `${lang}: the task is the pump: ${s.job}`);
+  assert.equal(s.hp, 33, `${lang}: the van is at a third`);
+  // the pump: the first repair is free
+  const cash = s.cash;
+  await v.stand('pump');
+  c = await v.card(400);
+  assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.pump, text: W.pumpSays, no: null }, `${lang}: the pump man's line`);
+  s = await v.state();
+  assert.equal(s.hp, 100, `${lang}: the van is whole`);
+  assert.equal(s.cash, cash, `${lang}: and it cost nothing`);
+  if (shots) {
+    await v.page.screenshot({ path: path.join(shots, 'opening-pump.png') });
+    console.log(`  ${path.join(shots, 'opening-pump.png')}`);
+  }
+  await v.yes();
+  // Otto's offer, answered as asked for
+  let asked = 0;
+  for (const answer of answers) {
+    c = await v.card(400);
+    assert.deepEqual({ kicker: c.kicker, title: c.title, text: c.text, yes: c.yes, no: c.no }, { kicker: 'Otto', title: W.company, text: asked ? W.again : W.offer, yes: W.yes, no: W.no }, `${lang}: Otto's offer, ask ${asked + 1}`);
+    if (shots && !asked) {
+      await v.page.screenshot({ path: path.join(shots, 'opening-otto.png') });
+      console.log(`  ${path.join(shots, 'opening-otto.png')}`);
+    }
+    asked++;
+    if (answer === 'no') {
+      const before = (await v.state()).cash;
+      await v.no();
+      c = await v.card();
+      assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: 'Otto', text: W.afterNo, no: null }, `${lang}: after a no`);
+      assert.equal((await v.state()).cash, before, `${lang}: a no costs nothing`);
+      await v.yes();
+      await v.carry('opening-more');
+    } else {
+      await v.yes();
+      c = await v.card();
+      assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: 'Otto', text: W.afterYes, no: null }, `${lang}: after a yes`);
+      await v.yes();
+    }
+  }
+  await v.steps(3);
+  s = await v.state();
+  assert.equal(s.stage, 'done', `${lang}: the opening is done`);
+  assert.equal(s.running, false);
+  assert.equal(s.lawOff, false);
+  assert.equal(s.order, 'opening-more', `${lang}: the player drives the other delivery`);
+  const took = await v.seconds();
+  const list = await v.tally();
+  console.log(`  ${lang}, Otto answered ${answers.join(', then ')}: every card as written; the cash ${W.minus}, then ${W.rent}`);
+  console.log(`  active seconds from the first frame to "done": ${took.page} on the page's clock, ${took.opening} in the opening's record (the car was put from place to place: not a drive)`);
+  console.log('  Counts (not sent), with the active minute and second:');
+  for (const l of list) console.log(`    ${l}`);
+  const words = list.map((l) => l.split(' ').slice(1).join(':'));
+  for (const w of ['opening:begin', 'opening:lawyer', 'opening:bank', 'opening:home', 'opening:delivered', 'opening:pump', 'opening:repaired', 'opening:done', 'pump:free', 'otto:offered'])
+    assert.equal(words.filter((x) => x === w).length, 1, `${lang}: ${w} once: ${words.join(' ')}`);
+  assert.equal(words.filter((x) => x === 'otto:no').length, answers.length - 1);
+  assert.equal(words.filter((x) => x === 'otto:again').length, answers.length - 1);
+  assert.ok(words.includes(answers.length === 1 ? 'otto:yes1' : 'otto:yes2'), `${lang}: the yes with the ask it came on: ${words.join(' ')}`);
+  assert.deepEqual(words.filter((x) => /^(tour|journey|firsthome):/.test(x)), [], `${lang}: none of today's tour, journey or first-home words`);
+  assert.deepEqual(words.filter((x) => /^opening:(limp|wrecked)$/.test(x)), [], `${lang}: the breakdown is not counted as harm`);
+  assert.deepEqual(words.filter((x) => x.startsWith('pump:') && x !== 'pump:free'), [], `${lang}: the free repair is no card and no refusal`);
   await v.ctx.close();
 }
 
 try {
   // PHONE_ONLY=1 with PHONE_SHOT: the phone's pass alone, for a quick look at the pictures
   if (process.env.PHONE_ONLY && process.env.PHONE_SHOT) {
-    for (const lang of ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined });
+    for (const lang of process.env.PHONE_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined, answers: ['no', 'yes'] });
     process.exit(0);
   }
   console.log('A fresh browser with ?try=haulage,nochristmas: the start');
@@ -345,30 +463,169 @@ try {
   assert.equal(s.cash, 60);
   assert.equal(s.shown, '$60');
   await v.yes();
+
+  console.log('The one delivery');
+  assert.equal(await v.getIn(), 'van');
   await v.steps(4);
   s = await v.state();
-  console.log(`  taken: stage ${s.stage} (the delivery is not built: the opening ends here), cash ${s.cash}`);
+  assert.equal(s.stage, 'delivery');
+  assert.equal(s.running, true);
+  const drop = await v.page.evaluate(() => {
+    const o = game.order ?? { drop: game.job.to.at, pay: game.job.pay };
+    const [x, y] = game.world.proj.toLocal(o.drop.lon, o.drop.lat);
+    const c = opening.places().customer;
+    return { off: Math.round(Math.hypot(x - c.x, y - c.y)), pay: o.pay };
+  });
+  assert.equal(drop.off, 0, 'the order goes to the customer');
+  assert.equal(drop.pay, 120);
+  const way = await v.carry('opening');
+  s = await v.state();
+  // (the car is at the door already and the game may have delivered within the same step)
+  console.log(`  an order of the game's own, ${way} m in a straight line to the customer, $${drop.pay} before the time left over`);
+  c = await v.card(400);
+  s = await v.state();
+  console.log(`  the card: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}]`);
+  assert.deepEqual(c, { kicker: WORDS.en.customer, title: WORDS.en.company, text: WORDS.en.customerSays, yes: 'Got it', no: null, later: false });
+  assert.equal(s.stage, 'pump');
+  assert.equal(s.delivered, 1, 'one delivery, counted by the game as any other');
+  // (the car was put at the door at once, so nearly the whole clock is left over and paid for: a drive leaves less)
+  assert.ok(s.cash >= 60 + 120 && s.cash <= 60 + 300, `paid its own pay and the time left over, as any job: ${s.cash}`);
+  const paid = s.cash;
+  await v.yes();
+  c = await v.card();
+  console.log(`  the card: ${c.kicker || '(nobody)'} / ${c.title} / ${c.text} / [${c.yes}]`);
+  assert.deepEqual(c, { kicker: '', title: WORDS.en.company, text: WORDS.en.breakdown, yes: 'Got it', no: null, later: false });
+  await v.yes();
+  await v.steps(4);
+  s = await v.state();
+  console.log(`  paid: cash ${s.cash}; the van at ${s.hp}, the bar ${s.bar}; task "${s.job}"`);
+  assert.equal(s.hp, 33, 'the van breaks down: a third');
+  assert.ok(parseFloat(s.bar) < 35, `#carhp under 35%: ${s.bar}`);
+  assert.ok(s.job.startsWith('To the pump'), s.job);
+  assert.ok(s.target, 'the way to the pump is led as a shared job’s: no package on the way');
+  assert.equal(s.dent, 0, 'still no knock becomes harm');
+  counted.push(...(await v.counts()));
+
+  console.log('A page loaded again on the way to the pump');
+  await v.page.reload();
+  await v.landed();
+  await v.steps(3);
+  s = await v.state();
+  assert.equal(s.stage, 'pump', 'the stage is kept');
+  assert.equal(await v.getIn(), 'van', 'beside a van');
+  await v.steps(3);
+  s = await v.state();
+  console.log(`  stage ${s.stage}, in a van at ${s.hp}; task "${s.job}"`);
+  assert.equal(s.hp, 33, 'the van is at a third again');
+  assert.equal(s.cash, paid);
+
+  console.log('The pump: the first repair is free');
+  off = await v.stand('pump', 30);
+  await v.steps(6);
+  s = await v.state();
+  assert.equal(s.hp, 33, `nothing ${off} m off`);
+  assert.ok(s.guide && !s.target, 'near the pump the way is a way asked for, so that the pump’s own screen answers');
+  await v.stand('pump');
+  c = await v.card(400);
+  s = await v.state();
+  console.log(`  at the pump: ${s.atPump}; the van at ${s.hp}, the bar ${s.bar}; cash ${s.cash}`);
+  console.log(`  the card: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}]`);
+  assert.deepEqual(c, { kicker: WORDS.en.pump, title: WORDS.en.company, text: WORDS.en.pumpSays, yes: 'Got it', no: null, later: false }, 'the pump man’s line, and no card with a price');
+  assert.equal(s.hp, 100, 'the van is whole');
+  assert.equal(s.cash, paid, 'and it cost nothing');
+  assert.equal(s.stage, 'offer');
+  assert.equal(s.dent, 1, 'from here on knocks are harm');
+  const pumpToasts = await v.page.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent));
+  assert.ok(!pumpToasts.some((t) => t.includes('costs nothing')), `the pump says nothing of its own beside the pump man's line: ${pumpToasts.join(' | ')}`);
+  await v.yes();
+
+  console.log('Otto’s offer: a no');
+  c = await v.card(400);
+  console.log(`  the card: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}] [${c.no}]`);
+  assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.offer, yes: WORDS.en.yes, no: WORDS.en.no, later: false });
+  let kept = JSON.parse((await v.state()).kept);
+  await v.no();
+  c = await v.card();
+  console.log(`  the card: ${c.kicker} / ${c.text} / [${c.yes}]`);
+  assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.afterNo, yes: 'Got it', no: null, later: false });
+  s = await v.state();
+  assert.equal(s.cash, paid, 'a no costs nothing');
+  assert.deepEqual({ ...JSON.parse(s.kept), s: 0 }, { ...kept, asks: 1, s: 0 }, 'a no changes nothing in the record but the number of noes');
+  await v.yes();
+  const more = await v.carry('opening-more');
+  console.log(`  the player drives one: an order ${more} m off in a straight line`);
+  c = await v.card(400);
+  s = await v.state();
+  console.log(`  at its end: ${c.kicker} / ${c.text} / [${c.yes}] [${c.no}]; deliveries ${s.delivered}, cash ${s.cash}`);
+  assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.again, yes: WORDS.en.yes, no: WORDS.en.no, later: false });
+  assert.equal(s.stage, 'offer');
+  assert.equal(s.lawOff, true, 'still no fines: the opening is not done');
+  assert.equal(s.delivered, 2);
+
+  console.log('Otto’s offer: a yes');
+  await v.yes();
+  c = await v.card();
+  console.log(`  the card: ${c.kicker} / ${c.text} / [${c.yes}]`);
+  assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.afterYes, yes: 'Got it', no: null, later: false });
+  await v.yes();
+  await v.steps(4);
+  s = await v.state();
+  console.log(`  stage ${s.stage}; the law is back: ${!s.lawOff}; the order on: ${s.order ?? s.onBoard}; cash ${s.cash}`);
   assert.equal(s.stage, 'done');
   assert.equal(s.running, false);
   assert.equal(s.lawOff, false, 'the law is back');
   assert.equal(s.target, null);
-  assert.equal(await v.page.evaluate(() => game.cars.every((c) => c.dent === 1)), true, 'knocks are harm again');
+  assert.equal(s.guide, null);
+  assert.ok(s.order === 'opening-more' || s.onBoard === 'opening-more', 'the player drives the other delivery, as ordinary play');
+  assert.equal(await v.page.evaluate(() => game.cars.every((c) => c.dent === 1)), true, 'knocks are harm');
+  await v.carry('opening-more');
+  await v.page.waitForFunction(() => !game.job && !game.order, null, { timeout: 180000 });
+  await v.steps(30);
+  assert.equal(await v.card(30), null, 'no card of the opening’s after it: Otto does not ask again');
   counted.push(...(await v.counts()));
+  const after = await v.tally();
+
+  console.log('After the opening: a dented van at the pump is asked the price');
+  await v.page.evaluate(() => {
+    if (!game.car) game.seat(game.cars.filter((c) => c.kind === 'van' && !c.gone)[0]);
+    game.car.hp = 60;
+    game.cash = Math.max(game.cash, 100);
+  });
+  await v.steps(6);
+  const pumpAt = await v.page.evaluate(() => {
+    const s = game.world.services.filter((s) => s.kind === 'fuel').map((s) => game.world.roads.nearest(s.x, s.y, 150, 'traffic')).filter(Boolean)[0];
+    const [x, y] = game.world.roads.point(s.line, s.s);
+    Object.assign(game.car, { x, y, vx: 0, vy: 0 });
+    return game.pumpHere();
+  });
+  assert.equal(pumpAt, true);
+  c = await v.card(400);
+  console.log(`  the card: ${c?.kicker} / ${c?.title} / ${c?.text} / [${c?.yes}] [${c?.no}]`);
+  assert.ok(c && c.yes.includes('$40'), 'the repair is offered at $40');
+  await v.no();
+  s = await v.state();
+  assert.equal(s.hp, 60, 'left: nothing repaired');
 
   console.log('What would have been counted, and what is kept');
   const opened = [...new Set(counted.filter((w) => w.startsWith('opening:')))];
   console.log(`  ${opened.join(', ')}`);
-  console.log(`  other kinds: ${[...new Set(counted.filter((w) => !w.startsWith('opening:')).map((w) => w.split(':')[0]))].join(', ') || 'none'}`);
-  for (const w of ['opening:begin', 'opening:lawyer', 'opening:bank', 'opening:home']) assert.ok(opened.includes(w), `${w} is counted`);
+  console.log(`  otto: ${counted.filter((w) => w.startsWith('otto:')).join(', ')}; pump: ${counted.filter((w) => w.startsWith('pump:')).join(', ')}; and for the stop at the pump after it: ${(await v.counts()).filter((w) => w.startsWith('pump:') && w !== 'pump:free').join(', ')}`);
+  console.log(`  other kinds: ${[...new Set(counted.filter((w) => !/^(opening|otto|pump):/.test(w)).map((w) => w.split(':')[0]))].join(', ') || 'none'}`);
+  console.log('  Counts (not sent) on the last page (from the way to the pump on), with the active minute and second:');
+  for (const l of after) console.log(`    ${l}`);
+  for (const w of ['opening:begin', 'opening:lawyer', 'opening:bank', 'opening:home', 'opening:delivered', 'opening:pump', 'opening:repaired', 'opening:done']) assert.ok(opened.includes(w), `${w} is counted`);
   assert.equal(opened.filter((w) => w.startsWith('opening:home-')).length, 1, 'one band of the time to the home');
-  assert.ok(!opened.includes('opening:done'), '"done" is not counted: the later stages are not built');
+  assert.deepEqual(counted.filter((w) => w.startsWith('otto:')), ['otto:offered', 'otto:no', 'otto:again', 'otto:yes2']);
+  assert.deepEqual(counted.filter((w) => w.startsWith('pump:')), ['pump:free']);
   assert.deepEqual(counted.filter((w) => /^(tour|journey|firsthome):/.test(w)), [], 'none of today’s tour, journey or first-home words');
-  for (const w of opened) assert.equal(counted.filter((x) => x === w).length, 1, `${w} once, over three reloads`);
+  assert.deepEqual(counted.filter((w) => /^opening:(limp|wrecked)$/.test(w)), [], 'the breakdown is not counted as harm');
+  for (const w of opened) assert.equal(counted.filter((x) => x === w).length, 1, `${w} once, over four reloads`);
+  s = await v.state();
   console.log(`  kept in the browser after it: ${s.keys.join(', ')}`);
   assert.ok(s.keys.includes('haulage-opening'));
   // (once it is over, today's story begins: `3da-story` and the move-in clock are the ordinary game's)
   for (const k of ['3da-coached', '3da-homes', '3da-garage']) assert.ok(!s.keys.includes(k), `${k} is not written`);
-  assert.equal(JSON.parse(s.kept).stage, 'done');
+  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0 }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0 });
 
   console.log('The next visit of that browser, the switch still on: no tour, no opening');
   await v.page.reload();
@@ -391,9 +648,13 @@ try {
   assert.ok(s.job?.startsWith(WORDS.en.goal));
   await v.ctx.close();
 
-  console.log('In German and in Portuguese: each card once');
-  await pass('de', ['haulage', 'nochristmas']);
-  await pass('pt', ['haulage', 'nochristmas']);
+  console.log('A whole play from a fresh browser, no page loaded again: Otto answered yes');
+  await pass('en', ['haulage', 'nochristmas']);
+  console.log('A whole play from a fresh browser: Otto answered no, then yes');
+  await pass('en', ['haulage', 'nochristmas'], { answers: ['no', 'yes'] });
+  console.log('In German and in Portuguese: each card once, a no and then a yes');
+  await pass('de', ['haulage', 'nochristmas'], { answers: ['no', 'yes'] });
+  await pass('pt', ['haulage', 'nochristmas'], { answers: ['no', 'yes'] });
 
   console.log('Without ?try=haulage: today’s first visit');
   v = await visit(['nochristmas']);
@@ -427,7 +688,7 @@ try {
 
   if (process.env.PHONE_SHOT) {
     console.log('On a phone (390 px wide)');
-    for (const lang of ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined });
+    for (const lang of ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined, answers: ['no', 'yes'] });
   }
   assert.deepEqual(errors, [], 'no error on the page');
   console.log('OK');

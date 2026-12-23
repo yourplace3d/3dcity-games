@@ -12,29 +12,44 @@
  * one delivery ("He does offer the delivery and starts the tutorial doesn t he?"). "The damage physics should
  * start only later." "complexity is built up slowly".
  *
+ * After the delivery the van breaks down, and at the pump "The first repair is free as part of the story";
+ * afterwards every pump repairs at its price. Then Otto offers to drive, and a no costs nothing: "the task stays
+ * same until the offer is accepted besides that nothing it is the tutorial"; he asks again.
+ *
  * RULES OF THE TRIAL, built so that it can be played, NOT decisions of the owner's:
  * - no fines and no police chase until the opening is done (`Game.lawOff`);
- * - no knock becomes harm to the car the player drives (`Car.dent = 0`) for as long as the opening runs here;
+ * - no knock becomes harm to the car the player drives (`Car.dent = 0`) until the free repair is had; the
+ *   breakdown after the delivery is the story's (`LIMP_HP`), and the van is repaired at once at the pump;
  * - at the bank the player is put into the van when the card closes, and a van that is gone stands beside
  *   them again;
  * - the home is the spot the visit starts at: no home, tenant or garage record is made, saves stay as they are;
- * - Otto's ask at the gate has one button;
- * - the amounts (`DEBT`, `OTTO_RENT`).
+ * - Otto's ask at the gate has one button; the delivery cannot be lost: too late or put down, it begins again
+ *   from where the player is;
+ * - Otto takes one of two deliveries and the player drives the other; his is not shown and pays nothing, and
+ *   he is hired nowhere: his yes is a flag in the opening's record and a line. After a yes his rent stops
+ *   (his line says so);
+ * - after a no the player drives one delivery, and Otto asks again at its end, whatever its outcome;
+ * - the opening is done with the yes; the delivery driven then is ordinary play;
+ * - where the map has no pump in reach, the repair is done at a made-up spot by the opening itself;
+ * - the amounts (`DEBT`, `OTTO_RENT`, `DELIVERY_PAY`, `LIMP_HP`).
  *
- * Built here: the frame, and the stages `lawyer`, `bank`, `home` and `gate`. THE SEAM for the build of the
- * later stages is `afterGate()`: it is called when Otto's delivery card is closed, and for now calls `rest()`,
- * a stand-in that ends the opening without counting `done`, so that this much can be played and leaves an
- * ordinary game. `delivery`, `pump` and `offer` take its place; `repairDue()` and `repaired()` are the pump's
- * hooks (`pumpUi.ts`: `free`, `freeUsed`) and answer nothing yet.
+ * The stages: `lawyer`, `bank`, `home` and `gate` (Otto's two cards), then `delivery` (an order of the game's
+ * own, `Game.startOrder`), `pump` (`repairDue()` and `repaired()` are the pump's hooks, `pumpUi.ts`: `free`,
+ * `freeUsed`), `offer` and `done`.
  */
 import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
 import type { Game } from './game/game';
-import { arrived, begun, clearRecord, debtText, EDGE_M, fresh, inVan, loadRecord, OTTO_RENT, pickPlaces, PLACES, storeRecord, type OpeningRecord, type Places, type Stage } from './game/opening';
+import {
+  arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_RENT,
+  pickPlaces, PLACES, PUMP_NEAR_M, storeRecord, type OpeningRecord, type Places, type Stage,
+} from './game/opening';
+import type { LngLat } from './geo/projection';
+import { makeWhole, PUMP_M } from './game/repair';
 import { RING } from './game/services';
 import { startSpot } from './game/startSpot';
 import { money, T } from './i18n';
-import { countOpening, countOpeningHomeTime } from './linkCount';
+import { countOpening, countOpeningHarm, countOpeningHomeTime, countOtto, countPump } from './linkCount';
 import type { OpeningTrial } from './openingTrial';
 
 export interface OpeningHost {
@@ -121,6 +136,14 @@ export class OpeningUi {
   private marked = false;
   private noted = false;
   private keep = KEEP_S;
+  /** lines waiting to be said, one card after another: the customer's, the breakdown, the pump man's */
+  private readonly lines: Array<{ kicker: string; text: string }> = [];
+  /** what the opening last set as the way (`Game.teamTarget` or `Game.guide`) */
+  private led: { x: number; y: number } | null = null;
+  /** after a no: the player drives a delivery, and Otto asks again at its end. Not kept: a page loaded again asks at once */
+  private driving = false;
+  /** the arrival at the pump was counted on this page */
+  private atPump = false;
 
   constructor(private readonly host: OpeningHost) {
     if (!host.trial.on) return;
@@ -131,6 +154,10 @@ export class OpeningUi {
     // a station's job card waits while the opening runs (the later stages lead by `guide`, where packages lie again)
     const before = game.offerWait;
     game.offerWait = () => this.running() || !!before?.();
+    // Otto's one delivery is at the door: the game's own order, seen as any delivery is
+    game.events.push((e) => {
+      if (e.kind === 'delivered' && e.order === ORDER) this.delivered();
+    });
   }
 
   /** Whether the place about to be loaded is the opening's: asked once for each place, before it is loaded. */
@@ -193,7 +220,7 @@ export class OpeningUi {
   /** The line under the place's name as the visit starts. */
   arriveLine(): string {
     const s = this.record.stage;
-    return s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : this.company();
+    return s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : this.company();
   }
 
   /** The company's name: the player's, or a plain one where no name is kept. */
@@ -211,18 +238,30 @@ export class OpeningUi {
   taskLine(far: string): string | null {
     if (!this.running() || !this.laid) return null;
     const s = this.record.stage;
-    const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : null;
+    const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : null;
     return line && line + far;
   }
 
-  /** The story's free repair at the pump is due. Not yet: a later stage's. */
+  /** The story's free repair at the pump is due (the owner: "The first repair is free as part of the story"). */
   repairDue(): boolean {
-    return false;
+    return this.running() && this.laid && this.record.stage === 'pump' && !this.record.free;
   }
 
-  /** And it was had. Not yet: a later stage's. */
-  repaired(): void {
-    /* the build of the stage `pump` */
+  /**
+   * And it was had: knocks are harm from here on, and the pump man's line is said, then Otto's offer. True
+   * where it was the opening's (the pump then says nothing of its own).
+   */
+  repaired(): boolean {
+    if (!this.repairDue()) return false;
+    const r = this.record;
+    r.free = true;
+    for (const c of [...this.spared]) this.unspare(c);
+    if (!this.atPump) countOpening('pump');
+    this.atPump = true;
+    countOpening('repaired');
+    this.lines.push({ kicker: T.thePump, text: T.openingPumpSays });
+    this.go('offer');
+    return true;
   }
 
   /** The places in the loaded square (local metres), for the browser check. */
@@ -294,24 +333,39 @@ export class OpeningUi {
       this.keep = KEEP_S;
       storeRecord(r);
     }
-    // trial rules, not decisions: no fines, no chase, and no knock becomes harm to the car driven
+    // trial rules, not decisions: no fines and no chase; and until the free repair is had no knock becomes
+    // harm to the car driven ("The damage physics should start only later.")
     game.lawOff = true;
-    if (game.car && !this.spared.has(game.car)) {
-      this.spared.add(game.car);
-      game.car.dent = 0;
+    const car = game.car;
+    if (!r.free) {
+      if (car && !this.spared.has(car)) {
+        this.spared.add(car);
+        car.dent = 0;
+      }
+    } else {
+      for (const c of [...this.spared]) this.unspare(c);
+      // after the repair harm is real: these two are counted on the drives after a no only
+      if (car && car.hp <= 0) countOpeningHarm('wrecked');
+      else if (car && car.hp < 35) countOpeningHarm('limp');
     }
     const spots = this.local();
     const stage = r.stage;
-    const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : spots.home;
+    // the breakdown: the van driven is slow and smokes until the pump has had it, over a reload and a change of car
+    if (stage === 'pump' && !r.free && car && car.hp > LIMP_HP) car.hp = LIMP_HP;
+    const [px, py] = game.pos();
+    const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : stage === 'home' || stage === 'gate' ? spots.home : stage === 'pump' ? spots.pump : null;
     // the way there, as a shared job leads (`teamDrive.ts`): no package is laid out or offered meanwhile, and
-    // the square is held. Put back each step: a new place and a new square drop it
-    if (game.teamTarget !== to) game.teamTarget = to;
-    const ringed = stage !== 'gate' && Math.max(Math.abs(to.x), Math.abs(to.y)) <= game.world.half;
+    // the square is held. Put back each step: a new place and a new square drop it. At a pump of the map the
+    // last metres are led by `guide` instead: a shared job's way keeps the pump's own screen quiet
+    const made = !!r.places!.pump.made;
+    const near = stage === 'pump' && !made && Math.hypot(spots.pump.x - px, spots.pump.y - py) <= PUMP_NEAR_M;
+    this.lead(near ? null : to, near ? to : null);
+    const ringed = !!to && stage !== 'gate' && Math.max(Math.abs(to.x), Math.abs(to.y)) <= game.world.half;
     if (this.ring && (!ringed || this.ring.at !== to)) {
       this.ring.remove();
       this.ring = null;
     }
-    if (ringed && !this.ring) this.ring = { ...game.ring(RING.home, to.x, to.y), at: to };
+    if (ringed && !this.ring) this.ring = { ...game.ring(RING.home, to!.x, to!.y), at: to! };
     const minus = this.cashText(game.cash) !== null;
     if (minus !== this.noted) {
       this.noted = minus;
@@ -323,16 +377,39 @@ export class OpeningUi {
     this.firstSeconds(dt, busy);
     // a van that is gone (sunk, left far behind, lost with a square) stands beside the player again
     if (inVan(stage) && !game.car && !game.recovering && !busy) {
-      const [px, py] = game.pos();
       if (!game.cars.some((c) => c.kind === 'van' && !c.gone && c.hp > 0 && c.driver === 'none' && Math.hypot(c.x - px, c.y - py) < 80)) {
         const spot = this.kerb(px, py);
         if (spot) game.place('van', spot.x, spot.y, spot.th);
       }
     }
+    // the one delivery's clock is the game's own and does not run out: it is the first, and it cannot be lost
+    const job = game.job;
+    if (job && job.order === ORDER && job.left < DELIVERY_HOLD) job.left = DELIVERY_HOLD;
     if (busy) return;
+    const line = this.lines.shift();
+    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined);
     if (stage === 'gate') return this.gate();
-    const [px, py] = game.pos();
-    if (!arrived(Math.hypot(to.x - px, to.y - py), game.speed(), false)) return;
+    if (stage === 'delivery') {
+      // too late or put down, and after a page loaded again: it begins again from where the player is
+      if (!game.order && !game.job) this.deliver(ORDER, r.places!.customer);
+      return;
+    }
+    if (stage === 'offer') return this.offer();
+    if (!to) return;
+    const d = Math.hypot(to.x - px, to.y - py);
+    if (stage === 'pump') {
+      // at a pump of the map the pump's own screen repairs (`repairDue`, `repaired`); at a made-up one, the opening
+      if (!this.atPump && (made ? !!car && d <= PUMP_M : game.pumpHere())) {
+        this.atPump = true;
+        countOpening('pump');
+      }
+      if (made && car && arrived(d, game.speed(), false) && makeWhole(car)) {
+        countPump('free');
+        this.repaired();
+      }
+      return;
+    }
+    if (!arrived(d, game.speed(), false)) return;
     if (stage === 'lawyer') {
       countOpening('lawyer');
       this.say(T.openingLawyer, T.openingLawyerSays, T.gotIt, () => this.go('bank'));
@@ -350,6 +427,15 @@ export class OpeningUi {
       this.ownCarHome(spots.home);
       this.go('gate');
     }
+  }
+
+  /** The way: as a shared job's (`team`), or as a way asked for (`guide`); what the opening set before is taken back. */
+  private lead(team: { x: number; y: number } | null, guide: { x: number; y: number } | null): void {
+    const { game } = this.host;
+    const mine = (p: { x: number; y: number } | null): boolean => p !== null && p === this.led;
+    if (game.teamTarget !== team && (team || mine(game.teamTarget))) game.teamTarget = team;
+    if (game.guide !== guide && (guide || mine(game.guide))) game.guide = guide;
+    this.led = team ?? guide;
   }
 
   /** The first seconds: how to get into the car, then how to drive it, in the tour's words, until a little way is driven. */
@@ -411,17 +497,71 @@ export class OpeningUi {
     this.say('Otto', T.openingOttoDelivery, T.takeJob, () => this.afterGate());
   }
 
-  /**
-   * THE SEAM: Otto's delivery was taken. The stages `delivery`, `pump` and `offer` begin here; until they are
-   * built, the opening ends (`rest`).
-   */
+  /** Otto's delivery was taken: the stage `delivery` begins, and the order with its next step. */
   private afterGate(): void {
-    this.rest();
+    this.go('delivery');
   }
 
-  /** A stand-in for the stages not built yet: the opening is over, nothing is said, and `done` is NOT counted. */
-  private rest(): void {
-    this.go('done');
+  /** An order of the game's own, from where the player is to `drop`: the goods are on board at once. */
+  private deliver(id: string, drop: LngLat): void {
+    const { game } = this.host;
+    const [px, py] = game.pos();
+    game.startOrder({ id, pick: game.world.proj.toLngLat(px, py), drop, pay: DELIVERY_PAY, say: '' });
+  }
+
+  /** The one delivery is at the door: the customer's line, and the van breaks down on the spot. */
+  private delivered(): void {
+    if (!this.running() || !this.laid || this.record.stage !== 'delivery') return;
+    countOpening('delivered');
+    this.lines.push({ kicker: T.openingCustomer, text: T.openingCustomerSays }, { kicker: '', text: T.openingBreakdown });
+    this.go('pump');
+  }
+
+  /**
+   * Otto's offer: two deliveries wait, he would take one. A yes ends the opening. A no costs nothing: the
+   * player drives one themselves, and he asks again at its end.
+   */
+  private offer(): void {
+    const { host } = this;
+    const { game } = host;
+    const r = this.record;
+    if (this.driving) {
+      if (game.order || game.job) return;
+      this.driving = false;
+    }
+    countOtto('shown');
+    this.asking = true;
+    host.coach(null);
+    host.card(this.company(), r.asks > 0 ? T.openingOttoAgain : T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo, (yes) => {
+      this.asking = false;
+      countOtto(yes ? 'yes' : 'no');
+      Object.assign(r, ottoAfter(r, yes));
+      if (!yes) {
+        storeRecord(r);
+        this.say('Otto', T.openingOttoAfterNo, T.gotIt, () => {
+          this.driving = true;
+          this.deliver(ORDER_MORE, this.further());
+        });
+        return;
+      }
+      // the opening is done: the law and the harm are as in any play, and the delivery driven now is ordinary
+      countOpening('done');
+      const drop = this.further();
+      this.go('done');
+      this.say('Otto', T.openingOttoAfterYes, T.gotIt, () => this.deliver(ORDER_MORE, drop));
+    }, 'Otto');
+  }
+
+  /** Where the delivery the player drives of Otto's two goes: a road spot some way off, else the farthest of the opening's places. */
+  private further(): LngLat {
+    const { game } = this.host;
+    const [x, y] = game.pos();
+    const drop = dropFor(game.world, { x, y });
+    if (drop) return drop;
+    const p = this.record.places!;
+    const spots = this.local();
+    const far = (k: (typeof PLACES)[number]): number => Math.hypot(spots[k].x - x, spots[k].y - y);
+    return p[[...PLACES].sort((a, b) => far(b) - far(a))[0]];
   }
 
   private say(kicker: string, text: string, yes: string, then: () => void): void {
@@ -444,7 +584,9 @@ export class OpeningUi {
     if (!this.host.trial.on) return;
     const { host } = this;
     const { game } = host;
-    if (this.spots && Object.values(this.spots).includes(game.teamTarget as { x: number; y: number })) game.teamTarget = null;
+    this.lead(null, null);
+    this.lines.length = 0;
+    this.driving = false;
     this.ring?.remove();
     this.ring = null;
     this.spots = null;

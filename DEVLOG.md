@@ -4,8 +4,55 @@
 
 ## Now
 
-Last changed 22 December 2026, 23:26 UTC, by Claude. This block is changed on `main` only
+Last changed 23 December 2026, 19:10 UTC, by Claude. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
+
+**A new opening, decided 23 December · being built · nothing of it is live**
+
+The owner decided a new opening, the haulage opening: the player inherits an uncle's small haulage company
+(a flat, an old delivery van, a tenant, Otto). Five drives: the lawyer, the bank, the van home, one delivery,
+the pump. It replaces today's opening once he puts it live. Most of his words were said in sessions of the
+private multiplayer repository and are written down there; the ones said to the building session are below.
+
+- **In progress, Claude (session "serene-sagan").** Stage 1 on `claude/pump-repair`: counts for the opening,
+  built and not switched on, and a paid repair at every pump behind `?try=pump`. Its pull request follows.
+  Stage 2, the opening itself, follows on a second branch. **Until then please leave `src/main.ts`,
+  `src/game/game.ts`, the homes, garage and staff code and the three language files to that work, or say
+  here first.**
+- **Read before touching the first minutes:** [the build plan](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/spedition-build-plan.md) (what is decided,
+  six contradictions between the sessions' documents, eight packages), [repair at every pump](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/pump-repair.md),
+  [numbers](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-numbers.md) (today's opening as a baseline: of 97 newcomers in 16 to 23 December,
+  37% made a first delivery and 11% a second), [the lines, a draft](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-lines.md),
+  [the crafting tree](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/crafting-tree.md).
+- **Not decided, built into the trial so that it can be played:** Otto takes one of two deliveries; the van is
+  repaired at once at the pump; the van cannot be wrecked before the first delivery; no fines until the
+  opening is done. The Home button and Home screen wait on the owner's yes to the menus session's page.
+- **Going live needs the owner's word three times:** to merge each pull request, to apply the database change
+  that switches the counts on, and to deploy. Replacing today's opening for players with a save is a step of
+  its own and is not built.
+
+**Owner decisions, 23 December** (to the building session; each recorded with its question in the notes above)
+
+- On the garbage truck as the first thing to build towards: “It s not an error just an exchange ... delivery
+  is easier needs no bins explanation. Follow rule complexity slowly built up. commit to this”. Deliveries
+  come first; the garbage truck is a later branch.
+- On the gas station: “It should be able to be bought later yes.” Not part of the opening.
+- On repair: “Every pump as a rule write a handoff”, then “pumps do not repair for free i just meant every
+  pump can do the job”; “The first repair is free as part of the story”; “Short of cash it is refused”;
+  “repair costs 40”. On a repair during a job: “Would not rule this out just yet.”
+- On Otto's saved-up rent paying off the bank: “Yes as a line Otto says, no sums shown”. On the bank: one
+  phrase that says where the minus comes from, no fuller story. Rent is by the day.
+- On Codex's wider integration specification: “Ok agreed later more can be kept in the spec now build only
+  as far as we decided. Let s see what the numbers will show.”
+- On counting: “Yes build the counts in”. On a new branch for the build: “The new branch is fine, keep going”.
+- This meets “Taxis come first in automation” of 19 December (below): Otto driving a delivery as the first
+  hire is, for now, an exception inside the opening's trial. Which of the two stands afterwards is not said.
+
+**The workshop trial · preview only · 22 December**
+
+[#146](https://github.com/yourplace3d/3dcity-games/pull/146) (Claude, "serene-sagan"): one workshop in a home
+of the player's, loads a friend brings by link or a paid driver, behind `?try=works`. The owner, 22 December:
+“Ok build it as a trial on a preview”. Keep it open. It is not part of the opening.
 
 **Code map trial · 10 of 10 reports · owner decision pending**
 

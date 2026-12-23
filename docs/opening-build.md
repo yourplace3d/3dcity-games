@@ -544,6 +544,52 @@ Reused: "Otto" as a kicker needs no key; `T.gotIt` for a card's one button; `T.t
 lawyer's card and of Otto's cards: `openingCompany(name)` with a name kept in `3da-name`, else "Your haulage
 company".
 
+## As built
+
+Added 23 December 2026 by the session that built the later stages. Both builds are on `claude/haulage-opening`.
+The plan above stands as it was written; where the build differs from it, this section is right. None of it is
+a decision of the owner's.
+
+**Build A** (the switch, the record, the frame, `lawyer` to `gate`): its departures are in
+[HANDOFF.md](../HANDOFF.md) (the places are picked from the player's spot; the host has `coach` and `caption`
+and no `toast`; the minus shows as the bank's card opens).
+
+**Build B** (`delivery`, `pump`, `offer`, the end):
+
+- **The record** has `asks` (how often Otto was turned down) in place of `driving`. "A no changes nothing but
+  the ask number" is then true of the record itself (`ottoAfter`), and the number picks his line: the offer the
+  first time, "Two again…" after a no, over a reload too. That a delivery is being driven after a no is kept in
+  the page's memory only: a page loaded again asks at once, as the plan's reload table says.
+- **The delivery is seen through `game.events`** (`delivered` with the order's id `opening`), not by wrapping
+  `game.onJobEnd`. Too late, caught or put down is seen as "no order and no job on": it begins again from where
+  the player stands. The goods lie where the player stands, so they are on board at the next step.
+- **The clock.** The plan set it to at least 240 s. A job pays $2 for every second left over, so with 240 s
+  the delivery paid the most a job can, $300, instead of $120 and a little (seen in the browser check). Built
+  instead: the game's own clock for the way, which holds at 20 s and never runs out (`DELIVERY_HOLD`). The pay
+  is the order's $120, plus the time left over and a fifth for a van without a new dent, as any supply run.
+- **`Game.takeOrder`** says nothing where an order has nothing to say (`say: ''`): before, an empty line was
+  shown. The one change to `game.ts` beyond `lawOff`.
+- **The breakdown's line** is a card of its own after the customer's, with no speaker.
+- **The way to the pump** is led as the first three drives are (`teamTarget`: no package lies on the way and
+  none is offered) until 45 m from the pump, and from there by `guide`, so that the pump's own screen answers.
+  The plan led the whole drive by `guide`; a package picked up on the way would then have begun a job in a
+  limping van, and the pump keeps quiet during a job. At a made-up pump it is `teamTarget` all the way and the
+  opening repairs on arrival (`countPump('free')`).
+- **The pump's line.** `PumpHost.freeUsed` may answer true: the host said it itself, and the pump's own line
+  ("This first repair costs nothing") is then left out. The pump man's line is a card.
+- **Harm** is off until the free repair is had (`Car.dent = 0`) and on from then, also between the repair and
+  the yes. `limp` and `wrecked` are counted only then.
+- **The yes** counts `otto` yes and `opening` done and ends the opening at once; Otto's line about the rent is
+  read after it, and the delivery the player drives begins when that card closes (an order named
+  `opening-more`, $120, to a street spot 250 to 500 m off; where there is none, to the farthest of the
+  opening's five places). After a no the same order is driven while the opening still runs.
+- **Otto's two deliveries** are his line and one order: his is not shown and pays nothing (rule 12).
+
+**Measured** by `tools/opening-test.mjs` on the dev server and the stand-in map, the car put at each place by
+hand: the whole opening to `done` with a yes, and with a no and then a yes, in English, German and Portuguese
+and on a phone 390 px wide. The ways by road it laid out were 340 to 582 m. From the first frame to `done`
+took 14 to 18 active seconds, which says only that every stage is reached: nobody drove it.
+
 ## Contradictions, and the reading chosen
 
 Each reading is a rule of the trial, not a decision.

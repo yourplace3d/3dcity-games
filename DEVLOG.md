@@ -274,41 +274,63 @@ a tenant, Otto ("Just use the word uncle"); five drives, to the lawyer, to the b
 to the pump; the loan is a gag ("it s just a gag at this point so it must not necessarily be accounted"), the
 bank explains the minus in one phrase ("One phrase is ok though"), and Otto's saved-up rent settles it ("Yes
 as a line Otto says, no sums shown"), with rent by the day; Otto gives the delivery ("He does offer the delivery
-and starts the tutorial doesn t he?"); "The damage physics should start only later."; "complexity is built up
-slowly".
+and starts the tutorial doesn t he?"); after it the van breaks down and "The first repair is free as part of
+the story"; then Otto offers to drive, and a no costs nothing ("the task stays same until the offer is accepted
+besides that nothing it is the tutorial"); "The damage physics should start only later."; "complexity is built
+up slowly".
 
 Built on `claude/haulage-opening` behind `?try=haulage`, which works on a pull request's preview and on the dev
 server and never in the live game. With the switch off the game is as it was, and today's opening is not
-replaced. **Built so far, the first three drives:** the goal line at the start ("The lawyer is expecting
+replaced. **What a player gets, all five drives:** the goal line at the start ("The lawyer is expecting
 you."), the drive to the lawyer and his line, the drive to the bank and its one phrase, the cash as a minus
 with "Your uncle's debt at the bank" under it, the change into the van, the drive home, Otto at the gate (the
-minus goes, today's rent is handed over), and his ask for the one delivery. **Not built yet:** taking that
-delivery, the breakdown, the free repair at the pump and Otto's offer to drive. Until they are, the opening
-ends when Otto's ask is closed and leaves an ordinary game. The lines are those of
-[the lines page](docs/opening-lines.md) in English, German and Portuguese; [the plan](docs/opening-build.md).
+minus goes, today's rent is handed over) and his ask for the one delivery; the delivery to the customer, who
+says her line; the van breaks down there and limps to the pump, where it is made whole for nothing and the
+pump man says his line; then Otto's offer, "Take one, Otto" or "I'll drive myself". After a no he says the
+offer stands, the player drives a delivery, and he asks again at its end. After a yes he says that the rent
+stops, the opening is done, and the player drives the other delivery as ordinary play. The lines are those of
+[the lines page](docs/opening-lines.md) in English, German and Portuguese; [the plan, and how it was
+built](docs/opening-build.md#as-built).
 
-**Rules of the trial, not decisions:** no fines and no police chase while the opening runs; no knock becomes
-harm to the car driven; at the bank the player is put into the van when the card closes; the home is the spot
-the visit starts at, and no home, tenant or garage is recorded; Otto's ask has one button. The amounts are the
-plan's: the minus $1,200, today's rent $60. The minus is on the screen only: the cash itself is not touched,
-and with $50 carried it reads −$1,150. The lawyer and the customer are spots on the street, and where no bank
-or pump lies at the right distance a spot on the street stands in, with a ring and no symbol. Drafted, for the
-owner to change: the speakers "The lawyer" and "The bank", the tasks "To the bank" and "Drive the van home",
-and the company's name with a player's name ("Ada Haulage", "Spedition Ada", "Transportadora Ada").
+**Rules of the trial, not decisions:** no fines and no police chase until the opening is done; no knock
+becomes harm to the car driven until the free repair is had, and the breakdown sets the van to a third (33);
+the van is repaired at once at the pump; at the bank the player is put into the van when the card closes; the
+home is the spot the visit starts at, and no home, tenant or garage is recorded; Otto's ask at the gate has
+one button, and that delivery cannot be lost (its clock holds at 20 s; caught or put down, it begins again
+where the player is); Otto takes one of two deliveries and the player drives the other, his is not shown and
+pays nothing, and he is hired nowhere; after a yes his rent stops, as his line says; after a no the player
+drives one delivery before he asks again; when the opening is done, today's story begins at its chapter 1.
+The amounts are the plan's: the minus $1,200, today's rent $60, a delivery $120 before the time left over. The
+minus is on the screen only: the cash itself is not touched, and with $50 carried it reads −$1,150. The lawyer
+and the customer are spots on the street, and where no bank or pump lies at the right distance a spot on the
+street stands in, with a ring and no symbol. Drafted, for the owner to change: the speakers "The lawyer", "The
+bank" and "The customer", the tasks "To the bank", "Drive the van home" and "To the pump", and the company's
+name with a player's name ("Ada Haulage", "Spedition Ada", "Transportadora Ada"). The line about the breakdown
+has no speaker.
 
 **What it keeps and counts.** One browser key, `haulage-opening`, used only with the switch on and named
-outside `3da-` so that no online save holds or replaces it; `?try=haulage,again` clears it to play twice. The
-stages `begin`, `lawyer`, `bank`, `home` and the band of the time to the home are counted (on a preview: a list
-on the screen, nothing sent); none of today's `tour` and `journey` words is. `?try=haulage` switches the pumps'
-repair on too ([pump notes](docs/pump-repair.md)). Until 26 December the opening takes the Christmas run's
-place for a browser that has not finished it.
+outside `3da-` so that no online save holds or replaces it; `?try=haulage,again` clears it to play twice.
+Counted (on a preview: a list in the developer console, nothing sent): the stages `begin`, `lawyer`, `bank`,
+`home`, `delivered`, `pump`, `repaired`, `done`, the band of the time to the home, Otto's card shown, each no
+and the yes with the ask it came on, the pump's free repair, and after the repair a van under 35 or wrecked.
+None of today's `tour` and `journey` words is. The counts keep their own three keys
+([counts](docs/opening-counts.md)). `?try=haulage` switches the pumps' repair on too
+([pump notes](docs/pump-repair.md)): after the opening every pump asks $40. Until 26 December the opening
+takes the Christmas run's place for a browser that has not finished it.
 
-**Measured:** `tools/opening-test.mjs`, on the dev server and the stand-in map, with the car stood at each place
-by hand: every card as written in three languages, the minus and `game.cash` unchanged, a page loaded again at
-the bank, on the drive home and at Otto's second card, the rent once, the tour and `tour:1` as today with the
-switch off, a friend's run left alone, and a phone 390 px wide in the three languages (the English pictures looked at). The ways by road it laid out there were 340 to
-580 m each. **Not checked:** nobody has driven it, on a real map or a real phone; how long the three drives
-take is not known.
+**Measured:** `tools/opening-test.mjs`, on the dev server and the stand-in map, with the car put at each place
+by hand: the whole opening from a fresh browser to `done`, with a yes and with a no and then a yes, every card
+as written in three languages; the minus with `game.cash` unchanged; a page loaded again at the bank, on the
+drive home, at Otto's second card and on the way to the pump; the rent once; the van at 33 after the delivery
+and whole after the pump at no cost; a no changing nothing but the number of noes; $40 asked at a pump
+afterwards; the tour and `tour:1` as today with the switch off; a friend's run left alone; a phone 390 px wide
+in the three languages (the English pictures looked at). The ways by road it laid out were 340 to 582 m each.
+From the first frame to `done` it took 14 to 18 active seconds: that is a car put from place to place and says
+only that every stage is reached. With the car put at the door at once, each delivery paid $300, the most a
+job pays, because nearly its whole clock was left over; a drive leaves less. **Not checked:** nobody has driven
+it, on a real map or a real phone, so how long the five drives take is not known, nor what the delivery pays
+after a real drive, nor how the limping van feels on the way to the pump. A made-up pump was tried in the
+unit tests only: the stand-in map has a pump of its own.
 
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 

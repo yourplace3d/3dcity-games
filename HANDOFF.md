@@ -4,11 +4,12 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
-## The haulage opening, build A: the frame and the first three drives, behind `?try=haulage` (23 December 2026, not live, not merged)
+## The haulage opening: all five drives and Otto's offer, behind `?try=haulage` (23 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening`, on top of `claude/pump-repair`. The plan is
 [`docs/opening-build.md`](docs/opening-build.md); this is its "build A". The owner's words are quoted there and
-at the top of `src/openingUi.ts`. Build B (the delivery, the pump, Otto's offer) extends this entry.
+at the top of `src/openingUi.ts`. Build A first, as its builder left it; build B (the delivery, the pump, Otto's
+offer) follows under "Build B".
 
 - **The switch** (`src/openingTrial.ts`): `openingTrial(search, allowed)` is pure; `OPENING_TRIAL` is read once,
   allowed on a preview or the dev server. `haulage` turns it on, `again` beside it clears the record as the
@@ -16,7 +17,7 @@ at the top of `src/openingUi.ts`. Build B (the delivery, the pump, Otto's offer)
   and an `OpeningUi` made with it off pushes no tick, wraps nothing and never touches its key.
 - **The rules** (`src/game/opening.ts`, no DOM): the record and its one key `haulage-opening` (`readRecord`
   answers a fresh record for anything it cannot read), `inVan`, `begun`, `debtText`, `arrived` (12 m, under
-  1.2 m/s), `choose` and `pickPlaces`. `DELIVERY_PAY` and `LIMP_HP` are there for build B and unused.
+  1.2 m/s), `choose` and `pickPlaces`. `DELIVERY_PAY` and `LIMP_HP` are build B's.
 - **The places.** `pickPlaces(world, at, rnd)` takes the spot the player stands at, not a car's heading as the
   plan wrote: the home is the nearest road spot, and "straight on from the parked car" is `onAlong` from there
   the way `wayToFace` faces a car, which is how `Game.start` stands it. Every way is `roads.field` + `route`;
@@ -45,10 +46,8 @@ at the top of `src/openingUi.ts`. Build B (the delivery, the pump, Otto's offer)
   the opening runs". The pump's screen is made for either switch; its `quiet` still reads `step >= 0`.
 - **`game.ts`**: `lawOff`, read in `offence()` and `fine()`. A fine still moves the player beside a car (a
   player knocked down on foot has to start somewhere) and takes nothing.
-- **THE SEAM for build B**: `OpeningUi.afterGate()`, called when Otto's delivery card is closed. It calls
-  `rest()`, which sets the stage `done` and counts nothing. Replace `rest()`; `repairDue()` and `repaired()`
-  are the pump's hooks and answer false and nothing. At `done`, `leave()` sets every spared car's `dent` back to
-  1: build B has to keep harm off until the free repair, so its stages must stay "running".
+- **The seam for build B** was `OpeningUi.afterGate()`, called when Otto's delivery card is closed: see "Build
+  B" below for what it does now.
 - **Tested.** `tests/opening.test.ts` (34): the switch, the record, the minus, arrival, `choose`, `pickPlaces`
   on a grid of streets, the switch off (nothing reached, the key untouched), who gets it, each stage with its
   card and counts, the rent once, a reload at each stage, another town, the lines against
@@ -60,6 +59,71 @@ at the top of `src/openingUi.ts`. Build B (the delivery, the pump, Otto's offer)
   way was not tried in a browser (the spots are worked out again from the places on the earth). At 390 px the
   three languages were checked for the cards' words and for the cash box keeping clear of the task; only the
   English pictures were looked at.
+
+### Build B: the delivery, the breakdown, the pump, Otto's offer, the end
+
+Same session id, same branch, on top of build A's two commits. What is the owner's and what is a rule of the
+trial is listed at the top of `src/openingUi.ts` and in the devlog; the plan's
+["As built"](docs/opening-build.md#as-built) says where this differs from the plan and why.
+
+- **The seam is gone.** `afterGate()` sets the stage `delivery`; `rest()` is removed. `repairDue()` is true at
+  `pump` until the record's `free`; `repaired()` answers true when it was the opening's repair.
+- **The record**: `asks` (noes to Otto) replaced `driving`. `readRecord` reads an older record without it as 0.
+  `ottoAfter(r, yes)` is the whole rule of his card: a no adds one to `asks` and nothing else, a yes sets
+  `otto` and the stage `done`.
+- **`delivery`.** `tick` starts `game.startOrder({ id: 'opening', pick: where the player is, drop: the
+  customer, pay: 120, say: '' })` whenever no order and no job is on, so a reload, a job too late, caught or
+  put down all begin it again the same way. `teamTarget` is null meanwhile; the order itself keeps packages
+  away. The delivery is seen in `game.events` (`delivered`, `order: 'opening'`), which fires after
+  `main.ts`'s `onJobEnd`: `delivered()` counts, queues the customer's line and the breakdown's, and goes to
+  `pump`. Lines wait in `lines` and come one card a tick when nothing else is up. The clock: `job.left` is
+  held at `DELIVERY_HOLD` (20 s) so it never runs out. Why not the plan's 240 s: $2 a second left over made
+  the delivery pay `JOB_MAX` ($300) every time.
+- **`pump`.** Each tick: a car driven over `LIMP_HP` (33) is set to it, so a reload and another van limp too.
+  The way is `teamTarget` (as drives 1 to 3) until `PUMP_NEAR_M` (45 m), then `guide`: `teamTarget` makes
+  `Game.pausedBesideJob` true, which is one of the pump's quiet gates. `lead(team, guide)` sets one and takes
+  back what the opening set before (`led`), and `leave()` calls it with nulls. `countOpening('pump')` the first
+  time `game.pumpHere()` is true on this page. The repair itself is `PumpUi`'s (`pumpDoes` answers `free`);
+  it calls `freeUsed` → `repaired()`, which sets `free`, gives every spared car its `dent` back, counts
+  `repaired`, queues the pump man's line and goes to `offer`. `PumpUi` leaves its own toast out when
+  `freeUsed` answers true (`tests/pump.test.ts`). A made-up pump (`places.pump.made`): `teamTarget` all the
+  way, and on arrival the opening calls `makeWhole`, `countPump('free')` and `repaired()` itself.
+- **`offer`.** `offer()` shows Otto's card (`countOtto('shown')`), the first line or, with `asks > 0`, "Two
+  again…". No: `countOtto('no')`, the record through `ottoAfter`, his line, then `driving = true` (memory
+  only) and an order `opening-more` to `further()` (`dropFor`: a street spot 250 to 500 m off, 200 m inside
+  the square; else the farthest of the five places). When no order and no job is on any more, he asks again.
+  Yes: `countOtto('yes')`, `countOpening('done')`, `go('done')` (which calls `leave()`: the law and harm are
+  back), then his line about the rent, and when that card closes the same kind of order as ordinary play.
+- **Harm.** `spared` cars have `dent = 0` only while the record's `free` is false. After it, `tick` counts
+  `limp` under 35 and `wrecked` at 0 (`countOpeningHarm`, once a page). `lawOff` stays true until `done`.
+- **`game.ts`**: `takeOrder` shows the order's `say` only when it has one. Depot orders all have one.
+- **What the ordinary game does with these orders**: the depot's and the company's listeners look the id up
+  and find none; the garage's route note is silenced while the opening runs (`tutoring()`), and after `done`
+  the last delivery may be noted as a route like any other. Each delivery adds one to `game.delivered`. After
+  `done` the story's chapter 1 opened in the browser check (`chapter 1` on the list of counts).
+- **Tested.** `tests/opening.test.ts` (53): to build A's, the order and its held clock; lost three ways and
+  begun again with nothing counted; delivered once, both lines, the van at 33 and kept there; a delivery that
+  is not the opening's; harm off until the repair and counted only after it; the way to the pump switching
+  from `teamTarget` to `guide` and back; the repair due only at `pump` and once; the made-up pump; `ottoAfter`;
+  a no three ways (delivered, late, put down) with the record equal but for `asks`, and the cash equal; a yes
+  with `yes` before `done`, the law back and nothing after it; a reload at `delivery`, `pump`, `offer` (first
+  and later line) and `done`; with the switch off, nothing reached from any kept stage; the nine new lines
+  against the lines page in three languages. `tests/game.test.ts`: an order whose goods lie where the player
+  stands, with nothing to say (fails on the code before: an empty line was shown). `tests/pump.test.ts`: no
+  toast when `freeUsed` answers true. `tools/opening-test.mjs` plays the whole opening four times and on a
+  phone three times; `PHONE_SHOT=<dir>` keeps `opening-pump.png` and `opening-otto.png` as well.
+- **Open, and not checked.** Nobody drove it. The pay of the first delivery after a real drive is not known
+  (put at the door at once it was $300); the 20 s the clock holds at, the 45 m and the 250 to 500 m are
+  guesses. The breakdown's card with no speaker was read in the check but not looked at as a picture; of the
+  phone's pictures only the English pump's and Otto's were looked at. The delivery can be carried on foot, as
+  any order's goods can. A run or a party started from the menu during a stage is still not handled: at
+  `delivery` the order would simply begin again afterwards. Between the yes and the close of Otto's last card
+  a page loaded again finds the opening done and no delivery begun. Whether "Supply run", the game's own title
+  for an order's line, is the right word for the uncle's last delivery is the owner's to say. The stand-in map
+  has a pump of its own, so the made-up pump was tried in unit tests only. The time to the home is counted
+  from the record's `s`, which adds up the game's own steps: it leaves out the time a card is read, and in the
+  slow test browser it read 2 to 3 s where the page's active clock read 14 to 18. Which of the two the band
+  should use is open.
 
 ## The repair at every pump: a trial behind `?try=pump` (23 December 2026, not live, not merged)
 

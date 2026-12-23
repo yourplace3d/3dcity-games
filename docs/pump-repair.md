@@ -32,10 +32,14 @@ Play it on a pull request's preview or on the dev server with **`?try=pump`** in
   car can be repaired and the job then taken at one stop. With a whole car, on foot, or with the switch off,
   the job card comes as it always did.
 - **During a job or an order: nothing**, unless the address also says `pumpjob` (`?try=pump,pumpjob`).
-- **The first repair of the story** costs nothing. The story is not built: the screen takes two optional
-  hooks from its host, `free()` and `freeUsed()`. Where `free()` says yes the car is repaired at once, with no
-  card, and a line says that this first repair costs nothing. Nothing passes these hooks yet, so in the trial
-  every repair is paid.
+- **The first repair of the story** costs nothing. The screen takes two optional hooks from its host,
+  `free()` and `freeUsed()`. Where `free()` says yes the car is repaired at once, with no card, and a line
+  says that this first repair costs nothing; a host whose `freeUsed()` answers true says so itself, and the
+  pump then adds no line. With `?try=pump` alone nothing passes these hooks and every repair is paid. The
+  haulage opening's trial (`?try=haulage`, [how it is built](opening-build.md#as-built)) passes them: its
+  fifth drive ends at a pump, the van is made whole there for nothing, and the pump man's line is said on a
+  card. That switch turns the pumps on too, without `?try=pump` in the address, and after the opening every
+  pump asks $40 for as long as it is on.
 - **Counts** (`countPump`, [the words](opening-counts.md)): `shown`, `paid`, `closed`, `short`, `free`, and
   `paid-job` and `short-job` with a job or an order on. In a preview nothing is sent; the words are listed in
   the developer console.
@@ -53,7 +57,9 @@ Built so that the trial can be played. The owner has not agreed them for the liv
 2. **The free repair comes without a card.** Nothing is charged, so nothing is asked. The story's build may
    want it otherwise.
 3. **The free repair obeys the same quiet rules as the paid one**, the first visit's tour among them. The
-   opening's repair happens inside the first visit, so the story's build has to let it through.
+   opening's repair happens inside the first visit, so the story's build has to let it through. The haulage
+   opening's trial does: it never starts the tour, and it leads the last 45 m to the pump as a way asked for
+   and not as a shared job's way, which would keep the pump quiet.
 4. **Reach 14 m, as beside a garage; standing is under 0.5 m/s for half a second.** The garage's 1.2 m/s
    with no wait brought the card up over a car still rolling at 1 m/s, and the pump's spot is on the road
    itself. Both numbers are this build's, nobody's decision.

@@ -6,9 +6,10 @@ switched on later by one database change on his word: "Yes build the counts in".
 Three new kinds of `count_play` are in the game's code ([`src/linkCount.ts`](../src/linkCount.ts)). The
 database does not know them yet, so it drops them: nothing is counted until
 [`supabase/play_counts_opening.sql`](supabase/play_counts_opening.sql) is applied, and that waits for the
-owner's word. Otto's card and the opening's stages are not built on this branch either: most of the functions
-below have no caller yet. The pump's card is built as a trial behind `?try=pump` ([notes](pump-repair.md)) and
-calls `countPump`; a trial runs on a preview or the dev server only, where nothing is sent.
+owner's word. Every function below has its caller on the branch `claude/haulage-opening`: the opening's
+stages and Otto's card are built there as a trial behind `?try=haulage` ([how](opening-build.md#as-built)), and
+the pump's card as a trial behind `?try=pump` ([notes](pump-repair.md)). A trial runs on a preview or the dev
+server only, where nothing is sent.
 
 Like every count, each is a word and a number for the day. Nothing about the player, no time in seconds, no
 price, no place.
@@ -25,7 +26,7 @@ price, no place.
 | | `paid-job`, `short-job` | the same two during a job, if a repair is allowed there (open with the owner) | every time |
 | `opening` | `begin`, `lawyer`, `bank`, `home`, `delivered`, `pump`, `repaired`, `done` | a stage reached | once a browser |
 | | `home-u3`, `home-3to5`, `home-5to8`, `home-over8` | the home reached: active minutes it took, as a band | once a browser |
-| | `limp`, `wrecked` | the van under 35, the van wrecked | once a page load |
+| | `limp`, `wrecked` | the van under 35, the van wrecked. In the trial: only after the free repair, on the drives after a no to Otto. The breakdown after the first delivery is the story's and is not counted | once a page load |
 | | `back-next`, `back-week` | a browser that finished the opening is here again on the next day, or on one of the seven days after | once a browser |
 | `otto` | `offered` | his card shown for the first time in a browser | once a browser |
 | | `again` | each later showing | every time |
@@ -51,7 +52,9 @@ Otto asked are stored on the server with the saved game, under that name. Loadin
 in place of the browser's: an older save takes `3da-counted` and `3da-opening-day` back to what they were, and
 a "once a browser" word can then be counted a second time from that browser. Keeping the three out of the save
 would be one line in `cloud.ts` (its `PRIVATE` list); not done here, because saves stay as they are unless the
-owner asks for it. Nothing of this happens yet: the opening and Otto have no caller, and the pump keeps nothing.
+owner asks for it. In the trial the three are written as the opening is played (seen in the browser check:
+`3da-opening-day` and `3da-otto-asks` are there once it is done), beside the opening's own one key
+`haulage-opening`, which is named outside `3da-` and travels nowhere. The pump keeps nothing.
 
 ## Reading them
 

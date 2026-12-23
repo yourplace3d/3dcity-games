@@ -1,0 +1,32 @@
+dialog.film-player, dialog.film-library {
+  color: #fff9ee; background: #101f29; border: 0; border-radius: 16px;
+  margin: auto; padding: 0; width: min(96vw, 1100px); max-width: 100vw;
+  max-height: 96dvh; overscroll-behavior: contain;
+}
+dialog.film-player::backdrop, dialog.film-library::backdrop {background: #071219dc}
+dialog.film-player {width: min(100vw, 170dvh, 1280px); aspect-ratio: 16/9; overflow: hidden}
+.film-player video {display:block; width:100%; height:100%; object-fit:contain}
+.film-player div:first-of-type {position:absolute; inset:3% 2% auto; display:flex; justify-content:space-between}
+.film-player button {background:#0b141bd9; color:white; padding:8px 14px; min-height:40px}
+.film-player button[aria-pressed="false"] {text-decoration:line-through}
+.film-player div:last-of-type {
+  position:absolute; bottom:5%; left:50%; transform:translateX(-50%); width:max-content;
+  max-width:94%; padding:.5em 1em; text-align:center; background:#0b1c28ed;
+  border-radius:12px; font-size:clamp(14px,min(3vw,5dvh),32px); line-height:1.25; font-weight:700;
+}
+.film-player strong {display:block; font-size:.72em; color:#ffc668; letter-spacing:.06em; text-transform:uppercase}
+dialog.film-library {padding:20px; width:min(94vw,1000px); text-align:left; touch-action:pan-y; overflow:auto}
+.film-library h2 {margin:0 0 16px}
+.film-library h3 {margin:18px 0 8px; color:#ffcb83}
+.film-library > button {float:right}
+.film-library label {display:flex; align-items:center; gap:9px; cursor:pointer}
+.film-library input {width:20px; height:20px; accent-color:#ffc668}
+.film-library div {display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px}
+.film-library button {min-height:42px; font-size:15px; padding:8px 12px}
+
+.film-library button, .film-player button {border:1px solid #ffffff30; border-radius:10px; font-weight:600}
+.film-library button {background:#223541; color:#fff9ee}
+.film-library div button {display:flex; flex-direction:column; gap:6px; align-items:center; overflow:hidden; padding:0 0 8px; font-size:14px}
+.film-library button:hover, .film-player button:hover {border-color:#ffbf69}
+.film-library img {display:block; width:100%; aspect-ratio:2.1; object-fit:cover}
+@media (max-width:380px) { .film-library div {grid-template-columns:repeat(2,minmax(0,1fr))} }

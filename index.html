@@ -252,6 +252,15 @@
           </div>
           <div id="business"></div>
           <button id="btn-camera" class="camera" title="C switches it while you drive. On a touch screen, with the view turning, hold the stick to one side to steer that way." data-ta="title:cameraTitle" data-t="cameraNorth">Camera: north up</button>
+          <div id="drive-zoom" role="group" aria-labelledby="zoom-label" hidden>
+            <span id="zoom-label" data-t="driveZoom">Driving zoom</span>
+            <button value="auto" data-t="zoomAuto">Auto</button>
+            <button value="1">1×</button><button value="1.5">1.5×</button><button value="2">2×</button>
+          </div>
+          <div id="drive-extras" hidden>
+            <button id="tilt-view" aria-pressed="false" data-t="tiltView">Tilt camera</button>
+            <a id="open-showroom" href="./showroom.html" data-t="showroom" hidden>Showroom</a>
+          </div>
           <p class="small" data-t="pauseHow">☰, P or Esc opens this; P, Esc or ✕ closes it. The game waits while it is open.</p>
           <p class="small" id="discord-menu" hidden></p>
         </div>

@@ -11,12 +11,12 @@ export type Point = readonly [number, number];
 // east and north of each square centre. Neither routing nor GPS runs during a pass.
 export const routes = [
   {
-    place: 'Berlin · Zehlendorf', centre: { lat: 52.4366691, lon: 13.261642 },
+    parkingSide: -1, place: 'Berlin · Zehlendorf', centre: { lat: 52.4366691, lon: 13.261642 },
     points: [[-247,-134],[-232,-140],[-218,-145],[-183,-157],[-162,-163],[-113,-177],[-90,-183],
       [-53,-193],[-17,-203],[-7,-205],[6,-207],[24,-208],[43,-206],[57,-202],[71,-198],[97,-187],[109,-182]],
   },
   {
-    place: 'Tokyo · Setagaya', centre: { lat: 35.6472332, lon: 139.6514574 },
+    parkingSide: 1, place: 'Tokyo · Setagaya', centre: { lat: 35.6472332, lon: 139.6514574 },
     points: [[-67,-206],[-73,-203],[-106,-183],[-137,-162],[-167,-140],[-178,-130],[-192,-99],
       [-198,-96],[-198,-80],[-183,-43],[-181,-14],[-169,19],[-167,36],[-163,63],[-158,87],[-153,109],[-137,179]],
   },
@@ -82,7 +82,14 @@ export function frameStats(samples: number[]) {
   };
 }
 
+export type Trial = 'city' | 'coach' | 'fleet';
+export function trialFlags(trial: Trial, mode: Mode | 'prepare') {
+  if (trial === 'city') return (mode === modes[0] ? 'classic,' : '')+'standard,nosnow';
+  return (mode === modes[1] ? trial : 'standard')+',nosnow';
+}
+
 export interface Pass {
+  fleet?: { zoomWorst: number; vehicles: number; seconds: number[]; peakBytes: number; peakCalls: number; peakTriangles: number };
   mode: Mode;
   loadMs: number;
   firstMs: number;
@@ -103,6 +110,8 @@ export interface Pass {
   calls: number;
 }
 export interface Result {
+  trial?: Trial;
+  fixed?: boolean;
   version: string;
   when: string;
   route: number;
@@ -135,17 +144,29 @@ export const measurements: [string, (p: Pass) => string][] = [
   ['Shadow map side', p => p.shadow+' px'],
 ];
 
+export const trafficMeasurements: typeof measurements = [
+  ['Slowest zoom frame', p => p.fleet!.zoomWorst.toFixed(1)+' ms'],
+  ['Peak sampled geometry', p => mb(p.fleet!.peakBytes)],
+  ['Peak calls', p => String(p.fleet!.peakCalls)],
+  ['Peak triangles', p => String(p.fleet!.peakTriangles)],
+  ...['Close','Middle','Far','Original'].map((level,i): typeof measurements[number] =>
+    [level + ' bus time', p => p.fleet!.seconds[i].toFixed(2)+' s']),
+];
+
 export function report(r: Result, device: string) {
   const [a,b] = modes.map(mode => r.passes.find(p => p.mode === mode)!);
   return [
     '3DA · Drive test · '+r.version+' · '+r.when,
     routes[r.route].place+' · '+distance+' m · '+driveMs/1000+' s each · '+r.viewport,
     ...(device.trim() ? ['Device: '+device.trim()] : []),
+    a.fleet ? 'Vehicle replay v2 · continuous · '+r.trial+' · '+a.fleet.vehicles+' fixed vehicles + driver · seed 130 · '+(r.fixed ? 'fixed full scale' : 'adaptive WebGL')+' · clear weather' :
     'Graphics replay v1 · adaptive WebGL · no traffic, HUD or snow',
     'Shared map preparation: '+Math.round(r.preparationMs)+' ms',
     'Run order: '+r.passes.map(p => p.mode).join(' → '),
     '', 'Original / Optimized',
     ...measurements.map(([title,value]) => title+': '+value(a)+' / '+value(b)),
+    ...(a.fleet ? [...trafficMeasurements.map(([title,value]) => title+': '+value(a)+' / '+value(b)),
+      'Bus time sums visible bus-seconds during the drive. Geometry peaks sampled every second and at start and finish.'] : []),
     ...r.passes.flatMap(p => [
       '',p.mode+' · '+p.buildings+' buildings · '+p.jobs+' roof worker jobs',
       p.drive.frames+' drive frames in '+Math.round(p.drive.ms)+' ms · '+p.descent.frames+' descent frames in '+Math.round(p.descent.ms)+' ms',

@@ -260,3 +260,148 @@ node tools/square-change-test.mjs Berlin=52.434,13.259 Paris=48.8738,2.295
 ONLY=0,1,2,3,4,5,6,7,8 node tools/first-minute-test.mjs
 npm run preview -- --outDir dist/graphics-test --host 127.0.0.1 --port 4177 --strictPort
 ```
+
+## Bus detail pilot · 21 December 2026
+
+Use `?try=coach` on this branch. Reload without it for the original. The box-car comparison still takes priority.
+Only standard-length buses opt in. Keep carRegions.ts in charge of the local traffic mix and taxi liveries.
+City buses are yellow in every region in this build. A garage repaint retains its chosen colour.
+The pilot supplies no fictional local route or logo and leaves the simulation, saves, cargo height and road order unchanged.
+
+ScreenDetail uses projected size in drawing-buffer pixels, so dynamic resolution also reduces detail.
+For a bus it projects 2.74 m at the vehicle origin. Initial thresholds are 50 and 180 px with 15% hysteresis.
+To prevent flicker, a returning camera must cross 57.5 and 207 px before recovering each finer model.
+Each bus uses three cached geometries with the original vertex-colour material. One mesh draws per pass.
+The Blender reference stays outside the bundle. This avoids its 12 primitives, texture and mismatched length.
+
+| Bus | Triangles | Attribute bytes |
+| --- | ---: | ---: |
+| Original | 664 | 87,648 |
+| Close | 1,592 | 210,144 |
+| Middle | 632 | 83,424 |
+| Far | 132 | 17,424 |
+
+All levels together use 310,992 attribute bytes per unique appearance, plus object and driver overhead.
+The original can also remain cached when cargo asks for its roof. All-close views are more expensive.
+Ten close, thirty middle and sixty far buses would submit 42,800 triangles versus 66,400 originally.
+That is an illustrative mix, not a measured frame-rate improvement.
+
+At 02af021 the Vite events chunk was 398.26 kB gzipped. The pilot measured 400.10 kB.
+Local Chromium with SwiftShader, one bus alone, shadows off, a square 512 px view at 60 degrees and distances
+6, 14 and 55 m, recorded one draw per frame and the three counts above using renderer.info.render.
+For comparison images run the following from the repository with Playwright available and an existing output folder.
+
+```sh
+ONLY=after node tools/car-shots.mjs /tmp \
+  'current:view=tiles&set=long&pick=0&from=coach' \
+  'pilot:view=tiles&set=long&pick=0&from=coach&try=coach' \
+  'side:view=tiles&set=long&pick=0,1&from=side&try=coach' \
+  'drive:view=long&try=coach'
+```
+
+Before enabling by default, compare fixed Berlin and Tokyo drives at matched resolution on iPad.
+Record load, p95 frame time, peak memory, shadow cost and visible transitions. Keep the existing regional
+vehicle, roof and building selectors in charge of each subsequent family. Compare matched street and overhead
+views before expanding beyond this pilot. The current graphics benchmark compares city modes and cannot
+by itself isolate the bus switch.
+
+## Vehicle comparison and fleet · PR 130
+
+21 December 2026 · [Play Berlin](https://yourplace3d.github.io/3dcity-games/preview/pr-130/?try=fleet#Berlin) · [Play Tokyo](https://yourplace3d.github.io/3dcity-games/preview/pr-130/?try=fleet#Tokyo) · [Fleet benchmark](https://yourplace3d.github.io/3dcity-games/preview/pr-130/benchmark.html?test=fleet)
+
+### Play and measure
+
+The fleet is the default in the pr-130 preview build. Explicit `?try=fleet` selects it elsewhere on this branch.
+Use `?try=standard` for current vehicle shapes, `?try=coach` for buses alone or `?try=boxcars` for the older comparison.
+This is a test. Keep production unchanged.
+
+In Safari choose Berlin or Tokyo, keep the same orientation and tap **Run both drives**. The first run compares
+the original vehicles with the trial. A second pair reverses order. Choose **Save .txt** or **Copy results**
+after each pair. The report stays local until shared. Note your device and iPadOS version. Compare p95,
+frames over 50 ms, mean resolution, shadow size and peak geometry alongside FPS. For a second check,
+switch to full scale before running to hold resolution and disable scenery adaptation in both passes.
+Fixed mode is a stress test. Ordinary play keeps adaptive quality.
+
+- `benchmark.html?test=fleet` compares the whole trial. `?test=coach` isolates buses. Add `&scale=fixed`
+  to either for a controlled replay. The bare benchmark retains its original city comparison.
+- Both vehicle passes use the same city renderer, map preparation, clear weather, driver and camera.
+  Seventeen stationary vehicles use a repeatable local mix with two buses, a taxi and a van reserved.
+  Their positions are synthetic, with opposite curb offsets in Berlin and Tokyo. No live routing or scores.
+- The 24 s drive moves continuously at 15 m/s and passes the first bus at 120 m after eight seconds. Visible bus time
+  adds submitted bus-seconds per detail level. Two visible buses contribute two seconds per second.
+  Peak calls and triangles cover the descent and drive. Peak geometry samples scene attribute buffers
+  roughly once per second plus endpoints. GPU allocations, textures and total Safari memory are excluded.
+- To reproduce with Playwright, build with `VITE_PREVIEW=pr-130 npm run build`, then use
+  `BUILD_DIR=dist VEHICLES=fleet node tools/drive-benchmark-test.mjs`. Set `TOKYO=1` for Tokyo.
+
+### Vehicle detail
+
+Traffic selection stays in carRegions.ts. Keep regional taxi colours, the tall cab and two-tone roof,
+the kei silhouette and the existing city-bus and garage paint rules. The same seed and model choice feed
+all three views. Standard passenger cars, sports cars, taxis, cargo vans, box vans, buses, trams and trains
+use screen detail. Police lights, emergency vehicles, scooters, garage specials and the short funicular
+retain their original models. No changes to steering, collision dimensions, boarding, roof anchors or saves.
+
+The bus pilot figures above describe the earlier eager allocation. The updated trial creates a level on
+first use and retains one per active vehicle. Identical appearances share it until the last reference
+switches or leaves the scene. The original roof lookup may still cache a separate body. Offscreen vehicles
+beyond a margin use inexpensive shadow silhouettes. The same two thresholds apply across the fleet,
+using 85% of length for short road vehicles and body height plus 0.44 m for transit. Verify the transition
+near tall buildings, on slopes, while zooming and after crossing map boundaries. Measure on hardware before
+deciding whether to expand beyond the preview.
+
+Touch Chromium on Linux with software WebGL at 1180 × 820, DPR 1, completed both adaptive pairs.
+Berlin recorded 144 peak calls in both passes and 29.96 / 28.84 MiB peak sampled geometry.
+Tokyo recorded 160 peak calls in both passes and 52.33 / 51.35 MiB. Timing, scene load order and roof jobs
+vary on this host. These checks verify the report flow only. iPad performance and fixed-scale comparisons remain open.
+
+
+## Driving zoom and continuous replay · #130
+
+The Berlin report on 21 December (benchmark-BrHSIlxv, 580 × 542 CSS px, rendered at 870 × 813)
+recorded 60 FPS and a 17 ms p95 on both passes. The slowest frames were 19 and 20 ms.
+The old script held the driver at 120 m from 8 to 10 seconds. Its intentional stop could feel
+like a freeze. This evidence covers the measured drive only. The new comparison keeps moving
+and measures the worst interval overlapping seconds 4–12. Repeat both passes in the new build.
+The time spent zoomed in changed, so do not compare absolute figures across replay versions.
+
+At 100.5 m a bus projected to 29 pixels on that viewport. The pilot recorded 5.58 visible
+bus-seconds at far detail, none at middle. The new overview cutoff is 18 px with 15% hysteresis.
+The 180 px close threshold and regional vehicle rules are unchanged.
+
+In the pause menu choose Auto, 1×, 1.5× or 2×. Auto uses the shorter CSS dimension and speed so
+a render-scale change cannot cause camera oscillation. Zoom eases in after descent. Clearance
+above roofs and room ahead may limit the requested magnification. Traffic uses the unzoomed radius.
+The selection is saved in preview storage. Use `?try=standard&zoom=1` for the old framing and vehicles.
+The benchmark ignores the saved zoom and uses the same fixed camera path in both passes.
+
+## Showroom and optional tilt · #130
+
+Open the [showroom](https://yourplace3d.github.io/3dcity-games/preview/pr-130/showroom.html).
+Drag to rotate, pinch to zoom and tap the circular arrow to reset. Select the taxi and switch
+between Berlin, Tokyo, London, New York and São Paulo. The game supplies the taxi look and paint
+through `carMixAt` and `taxiOf`. The bus starts in city yellow. Swatches preview garage paint on
+the bus and sedan. Drive opens the selected city with its usual starting vehicle and saves intact.
+
+The showroom uses the actual close meshes, studio lights and soft contact shadows. It renders
+on demand and caps device pixel ratio at 2. Game lighting and weather still vary by place.
+The new bodies use vertex colours, including a baked glass gradient, without model or texture downloads.
+
+| Mesh | Close triangles | Middle | Far |
+| --- | ---: | ---: | ---: |
+| Bus | 4,880 | 1,168 | 132 |
+| Sedan | 2,956 | 710 | 144 |
+| Taxi, single or two-tone | 3,488 | 726 | 144 |
+| London cab | 3,484 | 720 | 144 |
+
+These counts supersede the first bus trial above. At 132 attribute bytes per triangle, one
+close bus uses about 629 KiB before driver overhead. Each appearance shares geometry at each level.
+During normal play these vehicles can switch to close detail within 9 m of the player at 32 or more
+projected pixels. The extra detail stops beyond 12 m or below 26 pixels. Regular distance rules
+still apply elsewhere.
+
+Use **Pause → Tilt camera** with any driving zoom. The camera eases back by up to 25 degrees,
+limited near roofs. The switch is stored on the device. Use `?try=fleet&tilt=1` or `tilt=0` for
+a specific initial view. Check visibility behind buildings and zoom transitions in actual play.
+The scripted benchmark controls its own camera and does not exercise the manual tilt or player
+proximity rule. The earlier Tokyo 60 FPS sample predates these meshes.

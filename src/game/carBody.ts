@@ -14,6 +14,7 @@
  */
 
 import { BufferGeometry, Color, Float32BufferAttribute, MeshStandardMaterial } from 'three';
+import type { Detail } from './screenDetail';
 import earcut from 'earcut';
 
 export type XY = [number, number];
@@ -62,6 +63,8 @@ function shade(s: Surf, k: number): Surf {
 
 /** The triangles of a car, as they are made. Each three corners face out when read counter-clockwise. */
 export class Body {
+  constructor(readonly detail?: Detail) {}
+
   readonly pos: number[] = [];
   readonly col: number[] = [];
   readonly srf: number[] = [];
@@ -310,6 +313,7 @@ export function wheel(body: Body, x: number, y: number, r: number, zIn: number, 
 
 /** The four (or more) wheels of a car `wid` wide, at `xs` along it, their outer faces `inset` in from its sides. */
 function wheels(body: Body, xs: number[], r: number, wid: number, tread = 0.22, inset = 0.025, n = 12): void {
+  if (body.detail === 'middle') n = Math.min(n, 6);
   const z = wid / 2 - inset;
   for (const x of xs) {
     wheel(body, x, r, r, z - tread, z, n);
@@ -515,6 +519,14 @@ function faces(body: Body, L: number, s: Shape, across: Across, bevel: number, p
   // the grille between the head lamps, up the face and a little over the edge
   const g0 = Math.max(c + 0.36, s.nose - 0.3);
   const zg = zF - 0.4;
+  if (body.detail === 'near') {
+    // Narrow grille bars in the opening, below the bevel of the bonnet.
+    const gap = s.nose - 0.12 - g0;
+    for (const fraction of [0.28, 0.68]) {
+      const y = g0 + fraction * gap;
+      box(body,h+0.009,h+0.019,y,y+0.012,-zg+0.02,zg-0.02,NUT);
+    }
+  }
   prism(
     body,
     [
@@ -700,6 +712,7 @@ function trafficCar(b: Body, look: TrafficLook, colour: string, m: Measures): Bu
   const upper = look === 'taxi2' ? surf('#ece0b4', 0.45) : paint;
   doors(b, L, s, across, bev, paint, cab(b, L, W, s, upper));
   mirrors(b, L, W, s, upper);
+  finishCab(b, m, s, look === 'taxi' || look === 'taxi2' || look === 'cab');
   const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
   let roof = s.roof + (s.bow ?? 0);
   if (look === 'taxi' || look === 'taxi2' || look === 'cab') {
@@ -730,6 +743,14 @@ function boxTruck(b: Body, look: 'boxvan' | 'ambulance' | 'fire', colour: string
   const rears = fire ? [-h + 2.2, -h + 1.0] : [-h + 1.25];
   const paint = surf(colour, 0.45);
   const cabPaint = paint;
+  if (look === 'boxvan' && b.detail === 'far') {
+    box(b,-h,cabBack-0.06,0.9,3,-W/2,W/2,PLATE);
+    box(b,cabBack,h,clear,top,-W/2,W/2,paint);
+    box(b,h-0.04,h+0.01,1.35,2.1,-W/2+0.1,W/2-0.1,GLASS);
+    box(b,-h+0.14,cabBack,clear,1,-W/2+0.2,W/2-0.2,TRIM);
+    for (const x of [xf,...rears]) pair(b,x-r,x+r,0,r*2,W/2-0.3,W/2,TYRE);
+    return done(b,3);
+  }
   const boxPaint = look === 'boxvan' ? surf('#f2f2ee', 0.35) : paint;
   // the chassis behind the cab
   const chassisTop = fire ? 1.15 : 1.0;
@@ -766,6 +787,13 @@ function boxTruck(b: Body, look: 'boxvan' | 'ambulance' | 'fire', colour: string
   // the box
   const boxTop = fire ? 2.75 : 3.0;
   box(b, -h, cabBack - 0.06, chassisTop - 0.05, boxTop, -W / 2 + 0.02, W / 2 - 0.02, boxPaint, 0.08);
+  if (look === 'boxvan' && b.detail) {
+    pair(b,-h+0.13,cabBack-0.2,boxTop-0.04,boxTop+0.01,W/2-0.2,W/2-0.12,HUB);
+    if (b.detail === 'near') {
+      box(b,-h-0.01,-h+0.03,1.18,boxTop-0.1,-0.02,0.02,NUT);
+      pair(b,-h-0.025,-h+0.02,1.21,boxTop-0.2,0.45,0.49,HUB);
+    }
+  }
   if (look === 'ambulance') {
     const red = surf('#c8262e', 0.45);
     box(b, -h - 0.006, h + 0.006, 1.25, 1.5, -W / 2 - 0.006, W / 2 + 0.006, red);
@@ -882,16 +910,83 @@ function scooter(b: Body, colour: string, m: Measures): Built {
   return done(b, 1.78);
 }
 
-function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
-  const b = new Body();
+/** Decorative geometry stays on the same mesh and follows the existing cab outline. */
+function finishCab(b: Body, m: Measures, s: Shape, taxi: boolean) {
+  if (!b.detail) return;
+  const left = -m.len / 2 + s.boot + s.back;
+  const right = m.len / 2 - s.bonnet - s.screen;
+  const mid = (left + right) / 2;
+  const top = s.roof + (s.bow ?? 0);
+  const w = m.wid * s.tuck[1] / 2;
+  if (taxi) {
+    // Dark pedestal and inset amber face keep the lit sign readable from above.
+    box(b, mid - 0.21, mid + 0.21, top - 0.04, top + 0.035, -0.41, 0.41, TRIM);
+    if (b.detail === 'near') {
+      box(b, mid + 0.155, mid + 0.17, top + 0.05, top + 0.13, -0.29, 0.29, GRILLE);
+      for (const z of [-0.24, -0.08, 0.08, 0.24])
+        box(b, mid + 0.169, mid + 0.18, top + 0.065, top + 0.115, z, z + 0.06, HEAD);
+    }
+  } else {
+    // Follow the camber on each half of the glass roof.
+    for (const side of [-1, 1]) {
+      const x = mid + side * (right - left) * 0.33;
+      const y = top - (s.bow ?? 0) * 0.66;
+      const strip: XY[] = side < 0 ? [[x,y],[mid,top]] : [[mid,top],[x,y]];
+      stripe(b, strip.map(([a,h]) => [a,h + 0.006]), -w * 0.71, w * 0.71, PILLAR);
+      if (b.detail === 'near') stripe(b, strip.map(([a,h]) => [a,h + 0.011]), -w * 0.62, w * 0.62, GLASS);
+    }
+  }
+  if (b.detail === 'near') {
+    // Blades sit on the sloping windscreen.
+    const y = (t: number) => s.belt - 0.02 + t * (s.roof - s.belt + 0.02) + 0.012;
+    const x = (t: number) => right + (1 - t) * s.screen;
+    for (const z of [-0.82, 0.04]) stripe(b, [[x(0.22),y(0.22)],[x(0.16),y(0.16)]], w*z, w*(z+0.76), TRIM);
+  }
+}
+
+/** At overview scale preserve each silhouette, the taxi's two-tone paint and sign,
+ * the pickup bed and the sports stripe. Never roll a second regional choice. */
+function distantRoad(b: Body, m: Measures, look: BodyLook, paint: Surf, sport: boolean): Built {
+  const s = sport ? sporty(m) : isTrafficLook(look) ? everyday(look,m) : saloon(m);
+  const h = m.len / 2, w = m.wid / 2;
+  const upper = look === 'taxi2' ? surf('#ece0b4', 0.45) : paint;
+  prism(b, [[-h,s.clear],[h,s.clear],[h,s.nose],[h-s.bonnet,s.belt],[-h+s.boot,s.belt],[-h,s.tail]],
+    paint, paint, w);
+  const profile = cabOutline(m.len,s);
+  const top = s.roof + (s.bow ?? 0);
+  prism(b, profile, profile.map((_,i) => i === 1 || i === profile.length - 1 ? GLASS : upper),
+    GLASS, profile.map((_,i) => w * s.tuck[i < 2 ? 0 : 1]));
+  for (const x of [h-s.front,-h+s.rear]) pair(b,x-s.r,x+s.r,0,s.clear+0.04,w-0.21,w,TYRE);
+  pair(b,h-0.03,h+0.01,s.nose-0.15,s.nose-0.03,w-0.45,w-0.1,HEAD);
+  pair(b,-h-0.01,-h+0.03,s.tail-0.15,s.tail-0.03,w-0.45,w-0.1,TAIL);
+  if (look === 'pickup') box(b,-h+0.1,-h+s.boot-0.1,s.belt-0.1,s.belt+0.012,-w+0.17,w-0.17,TRIM);
+  if (sport) stripe(b, profile.slice(2), -0.16, 0.16, PLATE);
+  else if (!['taxi','taxi2','cab'].includes(look)) {
+    const mid = (s.boot+s.back-s.bonnet-s.screen)/2;
+    const radius = (m.len-s.boot-s.back-s.bonnet-s.screen)*0.33;
+    box(b,mid-radius,mid+radius,s.roof-0.03,top+0.01,-w*s.tuck[1]*0.64,w*s.tuck[1]*0.64,GLASS);
+  }
+  if (look === 'taxi' || look === 'taxi2' || look === 'cab') {
+    const mid = (s.boot+s.back-s.bonnet-s.screen)/2;
+    box(b,mid-0.16,mid+0.16,top-0.03,top+0.15,-0.36,0.36,surf('#ffe9a0',0.4,0.55));
+    return done(b,top+0.15);
+  }
+  return done(b,sport ? s.roof : top);
+}
+
+function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures, detail?: Detail): Built {
+  const b = new Body(detail);
   const paint = surf(colour, 0.45);
   const L = m.len;
   const h = L / 2;
   const W = m.wid;
   if (kind === 'train' && look === 'funicular') return funicular(b, m);
-  if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m);
+  if (kind === 'bus' || kind === 'tram' || kind === 'train') return long(b, kind, look === 'painted' ? colour : null, m, detail);
   if (look === 'scooter') return scooter(b, colour, m);
   if (look === 'boxvan' || look === 'ambulance' || look === 'fire') return boxTruck(b, look, colour, m);
+  if (detail === 'far' && (kind === 'sedan' || kind === 'sport')) return distantRoad(b,m,look,paint,kind === 'sport');
+  if (detail === 'near' && kind === 'sedan' && ['', 'taxi', 'taxi2', 'cab'].includes(look))
+    return touring(b,m,look,paint);
   if (isTrafficLook(look)) return trafficCar(b, look, colour, m);
   if (look === 'truck') return truck(b, m, paint);
   if (look === 'round') return round(b, m, paint);
@@ -901,6 +996,21 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     const belt = 0.95;
     const top = clear + m.body + 0.3;
     const s: Shape = { clear, belt, nose: belt - 0.12, tail: belt, roof: top, bonnet: 0.55, screen: 0.62, boot: 0.2, back: 0, r: 0.34, front: 0.9, rear: 1.0, tuck: [0.985, 0.95], pillars: 0 };
+    if (detail === 'far') {
+      prism(b,[[-h,clear],[h,clear],[h,s.nose],[h-s.bonnet,belt],[h-s.bonnet-s.screen,top],[-h,top]],
+        [DARK,paint,paint,GLASS,paint,paint],paint,W/2);
+      for (const x of [h-s.front,-h+s.rear]) pair(b,x-s.r,x+s.r,0,clear+0.02,W/2-0.25,W/2,TYRE);
+      pair(b,h-0.05,h+0.01,0.5,0.7,W/2-0.45,W/2-0.1,HEAD);
+      pair(b,-h-0.01,-h+0.05,0.56,0.82,W/2-0.3,W/2-0.09,TAIL);
+      return done(b,top);
+    }
+    if (detail) {
+      // Pressed roof ribs and split rear cargo doors.
+      for (const z of [-0.54,-0.27,0,0.27,0.54])
+        box(b,-h+0.25,h-1.6,top-0.02,top+0.015,z-0.035,z+0.035,shade(paint,0.68));
+      box(b,-h-0.01,-h+0.02,0.45,top-0.18,-0.018,0.018,TRIM);
+      if (detail === 'near') pair(b,-h-0.02,-h+0.02,1.05,top-0.27,0.075,W/2-0.2,GLASS);
+    }
     // its back square, as the tall body above it
     const across = hull(b, L, W, s, paint, 0.1, W / 2, [0.16, 0]);
     const y0 = belt - 0.02;
@@ -941,6 +1051,12 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
     const across = hull(b, L, W, s, paint, 0.06);
     wheels(b, [h - s.front, -h + s.rear], s.r, W);
     faces(b, L, s, across, 0.06);
+    if (detail && !look) {
+      for (const k of [0.23,0.35,0.47]) {
+        const height = (x: number) => s.nose + (x-0.12)*(s.belt-s.nose)/(s.bonnet-0.12);
+        for (const z of [-0.62,0.29]) stripe(b,[[h-k-0.055,height(k+0.055)+0.01],[h-k,height(k)+0.01]],z,z+0.33,TRIM);
+      }
+    }
     const nose: XY[] = [
       [h - 0.12, s.nose],
       [h - s.bonnet, s.belt],
@@ -1006,6 +1122,7 @@ function build(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Bui
   }
   doors(b, L, s, across, BEV, white, cab(b, L, W, s, white));
   mirrors(b, L, W, s, white);
+  if (kind === 'sedan' && !look) finishCab(b, m, s, false);
   const roofMid = (h - s.bonnet - s.screen + (-h + s.boot + s.back)) / 2;
   if (kind === 'police') {
     // blue doors, and the light bar on the roof (its two lamps are parts of their own, to blink: `cars.ts`)
@@ -1193,14 +1310,218 @@ function truck(b: Body, m: Measures, paint: Surf): Built {
   return done(b, 2.7);
 }
 
+/** Keep the local fleet's paint and dimensions. No baked route, script or boarding side. */
+function coach(b: Body, m: Measures, paint: Surf, band: Surf, detail: Detail): Built {
+  const h = m.len / 2, w = m.wid / 2, top = m.body + 0.36;
+  const roof = surf('#f4f2ec', 0.3);
+  const axles = [h - 2.5, -h + 3];
+  if (detail === 'far') {
+    box(b, -h, h, 0.36, top, -w, w, paint);
+    box(b, -h - 0.01, h + 0.01, 1.24, top - 0.38, -w - 0.01, w + 0.01, GLASS);
+    box(b, -h + 0.24, h - 0.32, top - 0.02, top + 0.08, -w + 0.17, w - 0.17, roof);
+    for (const x of axles) pair(b, x - 0.45, x + 0.45, 0, 0.82, w - 0.32, w + 0.02, TYRE);
+    pair(b, h - 0.04, h + 0.02, 0.66, 0.86, w - 0.55, w - 0.15, HEAD);
+    pair(b, -h - 0.02, -h + 0.04, 0.85, 1.1, w - 0.5, w - 0.15, TAIL);
+    return done(b, top + 0.08);
+  }
+  return coachwork(b,m,paint,band);
+}
+
+/** A stack of closed rings. Rings wind counterclockwise as seen from the last cap.
+ * Surface transitions can share the same plane, for inset lenses and machined rims. */
+function shell(b: Body, layers: [V3[], Surf][], back: Surf) {
+  const cap = (ring: V3[], material: Surf) => {
+    for (let i=2; i<ring.length; i++) b.tri(ring[0],ring[i-1],ring[i],material);
+  };
+  cap([...layers[0][0]].reverse(),back);
+  for (let i=1;i<layers.length;i++) {
+    const prev = layers[i-1][0], [ring, material] = layers[i];
+    for (let j=0;j<ring.length;j++) {
+      const k = (j+1)%ring.length;
+      b.quad(prev[j],prev[k],ring[k],ring[j],material);
+    }
+  }
+  cap(layers.at(-1)![0],layers.at(-1)![1]);
+}
+
+function rounded(a: number, b: number, r: number, n: number): XY[] {
+  const pts: XY[] = [];
+  for (let i=0;i<4;i++) for (let j=0;j<=n;j++) {
+    const angle = (i+j/n)*Math.PI/2;
+    pts.push([(i===0 || i===3 ? 1 : -1)*(a-r)+r*Math.cos(angle),
+      (i<2 ? 1 : -1)*(b-r)+r*Math.sin(angle)]);
+  }
+  return pts;
+}
+
+function alloy(b: Body, x: number, r: number, width: number, inset: number, hub: Surf) {
+  const n = r > 0.4 ? 20 : 16;
+  for (const sign of [-1,1]) {
+    const ring = (radius: number, depth: number): V3[] => Array.from({length:n}, (_,i) => {
+      const a = i * Math.PI*2/n;
+      return [x+r*radius*Math.cos(a),r+r*radius*Math.sin(a)*sign,sign*(width/2-inset+depth*r)];
+    });
+    shell(b,[
+      [ring(0.89,-0.62),TYRE],[ring(1,-0.51),TYRE],[ring(1,-0.11),TYRE],
+      [ring(0.91,0),surf('#242632',0.15)],[ring(0.68,0),TYRE],
+      [ring(0.64,0.026),CHROME],[ring(0.55,0.026),HUB],[ring(0.46,-0.03),NUT],
+      [ring(0.29,0.04),hub],[ring(0.19,0.064),CHROME],
+    ],TYRE);
+    for(let i=0;i<6;i++) {
+      const a = Math.PI*i/3;
+      const spoke = (t: number, d: number): XY => [x+r*d*Math.cos(a+t),r+r*d*Math.sin(a+t)];
+      prism(b,[spoke(-0.15,0.28),spoke(-0.1,0.54),spoke(0.1,0.54),spoke(0.15,0.28)],
+        HUB,CHROME,r*0.042,0,sign*(width/2-inset+r*0.012));
+    }
+  }
+}
+
+function endPanel(b: Body, x: number, y: number, z: number, width: number, height: number,
+  radius: number, depth: number, surface: Surf, n=2) {
+  const sign = Math.sign(x);
+  const pts = rounded(width/2,height/2,radius,n);
+  const ring = (offset: number): V3[] => pts.map(([u,v]) => [x+sign*offset,y+v,z-sign*u]);
+  shell(b,[[ring(0),surface],[ring(depth),surface]],surface);
+}
+
+function glaze(b: Body, bottom: number, top: number) {
+  // Bake a sky gradient into the glass vertices. No extra texture, shader or draw call.
+  for (let i=0, j=0; i<b.pos.length; i+=3, j+=2) {
+    if (b.srf[j+1] !== 1) continue;
+    const t = Math.max(0, Math.min(1, (b.pos[i+1]-bottom)/(top-bottom)));
+    b.col[i] = 0.006 + 0.065*t;
+    b.col[i+1] = 0.017 + 0.138*t;
+    b.col[i+2] = 0.036 + 0.205*t;
+  }
+}
+
+function coachwork(b: Body, m: Measures, paint: Surf, band: Surf): Built {
+  const h=m.len/2, w=m.wid/2, top=0.36+m.body, near=b.detail==='near';
+  const axles=[-h+3,h-2.5];
+  const cream=surf('#fff1cf',0.45), glass=surf('#274562',1), amber=surf('#ff972c',0.6,0.22);
+  const p=new Path().to(-h+0.15,0.36,TRIM);
+  for (const x of axles) p.arch(x,0.5,0.36,0.06,near?10:5);
+  p.to(h-0.15,0.36,TRIM).to(h,0.5,paint).to(h,1.28,paint).to(-h,1.28,paint).to(-h,0.5,TRIM);
+  prism(b,p.pts,p.edges,paint,w,0.085);
+  if (near) for (const x of axles) alloy(b,x,0.5,m.wid,0.041,paint);
+  else wheels(b,axles,0.5,m.wid,0.3,0.04,6);
+  const rim = (y:number, d:number): V3[] => rounded(h+d,w+d,0.28+d*0.5,near?4:2).map(([x,z])=>[x,y,-z]);
+  shell(b,[
+    [rim(1.13,-0.01),cream],[rim(1.185,0.012),cream],[rim(1.25,0.012),band],
+    [rim(1.295,0.01),cream],[rim(top-0.24,0),cream],[rim(top-0.195,0.012),paint],
+    [rim(top-0.11,-0.035),cream],[rim(top-0.035,-0.145),cream],[rim(top,-0.31),cream],
+  ],cream);
+  const pitch=(m.len-0.68)/9;
+  for(let i=0;i<9;i++) {
+    const x=(i-4)*pitch;
+    const window = (d:number, z:number, surface:Surf) => {
+      const outline = rounded(pitch/2-0.035-d,0.497-d,0.115-d,near?3:1);
+      prism(b,outline.map(([u,v])=>[x+u,1.855+v]),surface,surface,z);
+    };
+    if(near) window(0,w+0.018,PILLAR);
+    window(near?0.045:0,w+0.026,glass);
+  }
+  for(const s of [-1,1]) {
+    const x=2.86*s;
+    box(b,x-0.52,x+0.52,top-0.01,top+0.08,-0.61,0.61,HUB,near?0.035:0);
+    if(near) for(let j=-2;j<=2;j++) {
+      const a=x+j*0.16;
+      box(b,a-0.033,a+0.033,top+0.067,top+0.085,-0.41,0.41,NUT);
+    }
+    endPanel(b,s*(h-0.006),1.85,0,2.035,1.065,0.115,0.026,near?PILLAR:glass,1);
+    if(near) {
+      endPanel(b,s*(h+0.021),s>0?1.755:1.85,0,1.94,s>0?0.785:0.96,0.079,0.006,glass);
+      // Slim belt trim, running lamps and engine vents.
+      const z=s*(w+0.016);
+      box(b,-h+0.24,h-0.24,1.116,1.143,z-0.01,z+0.01,CHROME);
+      for(const a of [-h+0.5,h-0.5]) box(b,a-0.09,a+0.09,0.63,0.69,z-0.02,z+0.02,amber);
+      for(let j=0;j<5;j++) box(b,-h+0.35,-h+1.05,0.76+j*0.061,0.79+j*0.061,z-0.018,z+0.01,TRIM);
+      box(b,h-0.52,h-0.45,2.17,2.22,Math.min(s*w,z+s*0.13),Math.max(s*w,z+s*0.13),TRIM);
+      box(b,h-0.56,h-0.41,1.91,2.235,z-0.062+s*0.108,z+0.062+s*0.108,TRIM,0.036);
+    }
+    endPanel(b,s*(h-0.068),0.445,0,2.27,0.154,0.061,0.115,HUB,1);
+    endPanel(b,h-0.008,0.805,s*0.825,0.36,0.36,0.175,0.035,CHROME,near?3:1);
+    endPanel(b,h+0.027,0.805,s*0.825,0.268,0.268,0.13,0.019,HEAD,near?3:1);
+    endPanel(b,-h,0.84,s*0.87,0.22,0.32,0.105,0.03,TAIL,1);
+    if(near) endPanel(b,h,1.055,s*0.825,0.129,0.09,0.044,0.024,amber);
+  }
+  box(b,h,h+0.033,1.34,2.176,-0.024,0.024,HUB);
+  endPanel(b,h,0.806,0,1.11,0.532,0.13,0.025,HUB,1);
+  endPanel(b,h+0.025,0.806,0,1.02,0.45,0.094,0.005,GRILLE,1);
+  if(near) {
+    for(let i=-2;i<=2;i++) box(b,h+0.03,h+0.044,0.794+i*0.077,0.818+i*0.077,-0.468,0.468,HUB);
+    box(b,h+0.044,h+0.051,0.58,1.025,-0.02,0.02,CHROME);
+    for (const z of [-0.46,0.46]) box(b,h+0.027,h+0.038,1.425,1.453,z-0.302,z+0.302,PILLAR);
+    for (let j=0;j<5;j++) box(b,-h-0.021,-h,0.65+j*0.078,0.684+j*0.078,-0.52,0.52,TRIM);
+    // Blank destination display with a small amber stop pattern, no invented operator or route.
+    for(const z of [-0.26,0,0.26]) endPanel(b,h+0.021,2.256,z,0.084,0.084,0.04,0.008,amber,1);
+    box(b,h+0.021,h+0.026,2.246,2.266,-0.25,0.25,amber);
+  }
+  glaze(b,1.35,2.38);
+  return done(b,top+0.08);
+}
+
+/** Keep the region's wheelbase, cab proportions and sign height. */
+function touring(b:Body, m:Measures, look:BodyLook, paint:Surf): Built {
+  const taxi = look !== '', L=m.len, h=L/2, W=m.wid, w=W/2;
+  const s = look==='cab' ? everyday('cab',m) : saloon(m);
+  const upper = look==='taxi2' ? surf('#ece0b4',0.45) : paint;
+  const roof = s.roof+(s.bow ?? 0);
+  const mid=(s.boot+s.back-s.bonnet-s.screen)/2;
+  const across=hull(b,L,W,s,paint,0.105,w,[0.195,0.15]);
+  doors(b,L,s,across,0.105,paint,cab(b,L,W,s,upper,upper,0.052));
+  for (const x of [h-s.front,-h+s.rear]) alloy(b,x,s.r,W,0.034,taxi?TRIM:paint);
+  finishCab(b,m,s,taxi);
+  const amber=surf('#f79b37',0.45,0.11);
+  const brow=s.nose-0.155;
+  const intake=look==='cab'?0.55:0.48;
+  endPanel(b,h-0.012,brow-0.023,0,intake+0.07,0.23,0.065,0.038,CHROME);
+  endPanel(b,h+0.026,brow-0.023,0,intake,0.19,0.047,0.009,GRILLE);
+  for(let i=-1;i<=1;i++) box(b,h+0.035,h+0.043,brow-0.03+i*0.049,brow-0.018+i*0.049,-intake*0.44,intake*0.44,NUT);
+  for(const sign of [-1,1]) {
+    const z=sign*(w-0.44);
+    endPanel(b,h-0.023,brow,z,0.332,0.146,0.065,0.045,TRIM);
+    endPanel(b,h+0.022,brow,z,0.29,0.109,0.053,0.012,HEAD);
+    endPanel(b,h+0.034,brow,z+sign*0.11,0.066,0.102,0.032,0.004,amber,1);
+    endPanel(b,-h-0.005,s.tail-0.191,z,0.411,0.146,0.05,0.02,TRIM);
+    endPanel(b,-h-0.025,s.tail-0.191,z,0.378,0.117,0.043,0.012,TAIL);
+    endPanel(b,-h-0.037,s.tail-0.19,z-sign*0.11,0.108,0.036,0.017,0.007,PLATE,1);
+    const x=sign*h;
+    endPanel(b,x-sign*0.04,s.clear+0.156,0,1.34,0.124,0.055,0.076,TRIM);
+    endPanel(b,x+sign*0.036,s.clear+0.158,0,0.435,0.106,0.021,0.012,PLATE,1);
+    // Hood creases follow the slope of the bonnet.
+    const slope=(s.belt-s.nose)/(s.bonnet-0.12);
+    stripe(b,[[h-0.225,s.nose+slope*0.105],[h-s.bonnet+0.08,s.belt-slope*0.08]],z-0.014,z+0.014,shade(paint,1.22));
+    const mx = h-s.bonnet-0.15, mz=sign*(w+0.052);
+    box(b,mx-0.045,mx+0.045,s.belt-0.016,s.belt+0.04,mz-0.14,mz+0.14,PILLAR);
+    box(b,mx-0.113,mx+0.041,s.belt+0.022,s.belt+0.14,mz-0.116,mz+0.116,upper,0.042);
+    endPanel(b,mx-0.114,s.belt+0.082,mz,0.182,0.077,0.03,0.006,HUB,1);
+  }
+  pair(b,-h+s.rear+0.41,h-s.front-0.41,s.clear+0.064,s.clear+0.113,w-0.048,w-0.007,TRIM);
+  for (const x of [-0.82,0.016]) pair(b,x,x+0.166,s.belt-0.166,s.belt-0.13,w-0.022,w+0.014,HUB);
+  if(taxi) {
+    box(b,mid-0.158,mid+0.158,roof+0.023,roof+0.15,-0.36,0.36,surf('#ffcb4e',0.45,0.25),0.032);
+    for(const sign of [-1,1]) {
+      const z=sign*(w-0.009);
+      for(let j=0;j<20;j++) {
+        const x=-0.88+j*0.088, y=s.belt-0.29+0.043*(j%2);
+        box(b,x,x+0.044,y,y+0.043,z-0.005,z+0.005,look==='cab'?PLATE:TRIM);
+      }
+    }
+  }
+  glaze(b,s.belt,roof);
+  return done(b,roof+(taxi?0.15:0));
+}
+
 /** A bus, a tram or a train: long, its windows in a band, its wheels (a tram's and a train's on bogies) half hidden. */
-function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Measures): Built {
+function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Measures, detail?: Detail): Built {
   const L = m.len;
   const W = m.wid;
   const h = L / 2;
   const paint = surf(kind === 'bus' ? (own ?? '#e8b923') : kind === 'train' ? '#2f5d8a' : '#e9e6df', 0.45);
   const band = surf(kind === 'bus' ? '#20242b' : kind === 'train' ? '#e9e6df' : '#c8362e', 0.45);
   if (kind === 'bus') {
+    if (detail) return coach(b, m, paint, band, detail);
     const clear = 0.36;
     const top = clear + m.body;
     const r = 0.5;
@@ -1235,11 +1556,28 @@ function long(b: Body, kind: 'bus' | 'tram' | 'train', own: string | null, m: Me
   }
   if (kind === 'tram') box(b, -0.4, 0.4, clear + 0.06, top - 0.06, -W / 2 + 0.08, W / 2 - 0.08, grey);
   // the bogies under it, each on two axles, and the pantograph on the roof
+  if (detail && detail !== 'far') {
+    // The front of the train slopes. Keep the rooftop units clear of its cab and pantograph.
+    for (const x of [-h * 0.56, h * 0.72]) {
+      box(b,x-0.86,x+0.86,top-0.02,top+0.1,-0.57,0.57,HUB);
+      if (detail === 'near') for (let i=-3;i<=3;i++)
+        box(b,x+i*0.2-0.04,x+i*0.2+0.04,top+0.085,top+0.116,-0.41,0.41,NUT);
+    }
+    for (const [a,z,back,front] of halves) {
+      const l = a + (back ? rake : 0.16), r = z - (front ? rake : 0.16);
+      const n = Math.ceil((r-l)/1.55);
+      for (let i=1;i<n;i++) {
+        const x = l+(r-l)*i/n;
+        box(b,x-0.055,x+0.055,clear+0.97,top-0.57,-W/2-0.022,W/2+0.022,paint);
+      }
+    }
+  }
   const bogies = kind === 'tram' ? [h - 2.4, 0, -h + 2.4] : [h - 3.6, -h + 3.6];
   const r = kind === 'train' ? 0.42 : 0.32;
   for (const x of bogies) {
     box(b, x - 1.1, x + 1.1, r * 0.6, clear + 0.02, -W / 2 + 0.45, W / 2 - 0.45, DARK);
-    wheels(b, [x - 0.7, x + 0.7], r, W, 0.16, 0.32, 10);
+    if (detail !== 'far') wheels(b, [x - 0.7, x + 0.7], r, W, 0.16, 0.32, 10);
+    else box(b,x-0.98,x+0.98,0,clear,-W/2+0.3,W/2-0.3,DARK);
   }
   const xp = kind === 'tram' ? h * 0.5 : h * 0.25;
   box(b, xp - 0.45, xp + 0.45, top, top + 0.12, -0.4, 0.4, grey);
@@ -1333,12 +1671,15 @@ function done(b: Body, roof: number): Built {
 const built = new Map<string, Built>();
 
 /** A car's body, nose along +x, the ground at y = 0, made once for each kind, look, colour and size and kept. */
-export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures): Built {
-  const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}`;
+export function carBody(kind: BodyKind, look: BodyLook, colour: string, m: Measures, detail?: Detail): Built {
+  if (detail && kind === 'bus' && look !== 'painted') colour = '#e8b923';
+  if (detail && (kind === 'tram' || kind === 'train')) colour = '#ffffff';
+  const k = `${kind}|${look}|${colour}|${m.len}|${m.wid}|${m.body}|${detail ?? ''}`;
   let b = built.get(k);
   if (!b) {
-    b = build(kind, look, colour, m);
+    b = build(kind, look, colour, m, detail);
     built.set(k, b);
+    if (detail) b.geometry.addEventListener('dispose', () => built.delete(k));
   }
   return b;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BufferGeometry } from 'three';
+import { closed } from './closedGeometry';
 import { carBody, TRAFFIC_LOOKS, trafficKind, type BodyKind, type BodyLook } from '../src/game/carBody';
 import { LOOK_SPECS, SPECS } from '../src/game/cars';
 import { GEMS, SPECIALS } from '../src/game/specials';
@@ -15,33 +15,6 @@ const CARS: Array<{ name: string; kind: BodyKind; look: BodyLook; len?: number }
 /** a car's triangles at most: a long one (bus, tram, train) has more */
 const CAP = 1100;
 const LONG_CAP = 2600;
-
-/** Each edge as often one way round as the other: every part closed, every face turned out. */
-function closed(g: BufferGeometry): { open: number; volume: number } {
-  const p = g.getAttribute('position');
-  const key = (i: number): string => `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
-  const count = new Map<string, number>();
-  let volume = 0;
-  for (let t = 0; t < p.count; t += 3) {
-    const k = [key(t), key(t + 1), key(t + 2)];
-    if (k[0] === k[1] || k[1] === k[2] || k[0] === k[2]) continue;
-    for (let e = 0; e < 3; e++) {
-      const a = k[e];
-      const b = k[(e + 1) % 3];
-      count.set(`${a}>${b}`, (count.get(`${a}>${b}`) ?? 0) + 1);
-    }
-    const [ax, ay, az] = [p.getX(t), p.getY(t), p.getZ(t)];
-    const [bx, by, bz] = [p.getX(t + 1), p.getY(t + 1), p.getZ(t + 1)];
-    const [cx, cy, cz] = [p.getX(t + 2), p.getY(t + 2), p.getZ(t + 2)];
-    volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
-  }
-  let open = 0;
-  for (const [e, n] of count) {
-    const [a, b] = e.split('>');
-    if ((count.get(`${b}>${a}`) ?? 0) !== n) open++;
-  }
-  return { open, volume };
-}
 
 describe('car bodies', () => {
   for (const c of CARS) {
@@ -71,4 +44,26 @@ describe('car bodies', () => {
     expect(carBody('sedan', '', '#2f6fb5', SPECS.sedan)).toBe(carBody('sedan', '', '#2f6fb5', SPECS.sedan));
     expect(carBody('sedan', '', '#2f6fb5', SPECS.sedan)).not.toBe(carBody('sedan', '', '#e8e6df', SPECS.sedan));
   });
+});
+
+describe('coach trial', () => {
+  for (const [detail, cap] of [['near', 5000], ['middle', 1500], ['far', 150]] as const) {
+    it(`keeps both ${detail} buses closed, on budget and at the original cargo height`, () => {
+      const city = carBody('bus', '', '#fff', SPECS.bus, detail);
+      expect(city).toBe(carBody('bus', '', '#123456', SPECS.bus, detail));
+      const painted = carBody('bus', 'painted', '#123456', SPECS.bus, detail);
+      expect(city.geometry.attributes.color.array).not.toEqual(painted.geometry.attributes.color.array);
+      for (const body of [city, painted]) {
+        expect(closed(body.geometry).open).toBe(0);
+        expect(closed(body.geometry).volume).toBeGreaterThan(0);
+        expect(body.triangles).toBeLessThanOrEqual(cap);
+        expect(body.roof).toBe(carBody('bus', '', '#fff', SPECS.bus).roof);
+        body.geometry.computeBoundingBox();
+        const bounds = body.geometry.boundingBox!;
+        expect(bounds.max.x - bounds.min.x).toBeCloseTo(SPECS.bus.len, 0);
+        expect(bounds.max.z - bounds.min.z).toBeLessThan(SPECS.bus.wid + 0.4);
+        expect(bounds.min.y).toBeGreaterThanOrEqual(0);
+      }
+    });
+  }
 });

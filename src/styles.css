@@ -703,6 +703,15 @@ body.touch #skill .meter { height: 7px; }
 body.touch .pop { font-size: 20px; }
 body.touch .pop.cash { font-size: 26px; }
 @keyframes pop { 0% { opacity: 0; translate: -50% 0; scale: 0.7; } 12% { opacity: 1; scale: 1.1; } 25% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -60px; } }
+#drive-zoom:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:12px 0; }
+#drive-extras:not([hidden]) { display:flex; gap:8px; align-items:center; }
+#drive-extras button, #drive-extras a { flex:1; padding:8px; min-height:44px; }
+#drive-extras a:not([hidden]) { display:grid; place-items:center; color:inherit; }
+#tilt-view[aria-pressed="true"] { background:#ffdc54; color:#101c24; }
+#tilt-view[aria-pressed="true"]::before { content:"✓ "; }
+#drive-zoom span { flex-basis:100%; font-weight:650; }
+#drive-zoom button { flex:1; padding:8px 6px; min-height:44px; min-width:48px; }
+#drive-zoom [aria-pressed="true"] { background:#ffdc54; color:#101c24; }
 #btn-camera { display: block; margin: 10px 0 2px; }
 .skill-card { border: 1px solid rgba(255, 179, 71, 0.45); border-radius: 12px; padding: 10px 12px; margin: 2px 0 12px; background: rgba(255, 179, 71, 0.07); }
 .skill-card b { color: #ffb347; }

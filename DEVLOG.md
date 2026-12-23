@@ -214,6 +214,32 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 ## Entries
 
+## 21 December 2026 · Preview only · Vehicle showroom and tilted driving camera (#130)
+
+The owner asked to start with a bus, a regional taxi and an ordinary car, with a showroom and
+optional tilt. [The trial](docs/graphics.md#showroom-and-optional-tilt--130) shares close models
+between showroom and driving, keeps city paint rules and adds tilt beside zoom. The earlier Tokyo
+measurement predates this change. Awaiting a fresh iPad test.
+
+## 21 December 2026 · Preview only · Closer driving view and continuous benchmark (#130)
+
+The owner reported weaker distant vehicles and a pause near the bus. The Berlin report showed a
+20 ms worst trial frame. The old replay deliberately stopped for two seconds. [The revised test](docs/graphics.md#driving-zoom-and-continuous-replay--130)
+keeps moving, records the worst zoom frame and retains middle detail longer. The preview adds Auto and
+three manual zoom choices in the pause menu. Awaiting repeat iPad measurements.
+
+## 21 December 2026 · Preview only · Vehicle comparison and regional fleet (#130)
+
+The owner asked for phases 1 and 2 on #130 to try on iPad. [Fleet test and controls](docs/graphics.md#vehicle-comparison-and-fleet--pr-130)
+compare the current and trial fleet on identical Berlin or Tokyo drives. Local touch Chromium completed both pairs.
+Keep #130 open for iPad testing. No release decision.
+
+## 21 December 2026 · Trial · Bus detail by viewing distance
+
+The owner asked to verify the graphics upgrade first and preserve regional standards.
+[Bus pilot](docs/graphics.md#bus-detail-pilot--21-december-2026) on `?try=coach` keeps town yellow and garage paint,
+with one draw per bus and three levels of detail. Default graphics remain unchanged. Device testing is pending.
+
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
 ## 22 December 2026 · Master project index · Merged in #140

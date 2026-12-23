@@ -48,3 +48,33 @@ describe('same drive comparison', () => {
     expect(geometryBytes(root)).toBe(data.byteLength+6);
   });
 });
+
+import { fixture, fleetCamera } from '../src/benchmark/fleet';
+import { trialFlags } from '../src/benchmark/metrics';
+
+it('keeps both vehicle passes on the current city renderer and keeps moving past the bus', () => {
+  for (const trial of ['coach','fleet'] as const) {
+    expect(trialFlags(trial,'Original')).toBe('standard,nosnow');
+    expect(trialFlags(trial,'Optimized')).toBe(trial+',nosnow');
+    for (const route of routes) {
+      const path = drivePath(route.points);
+      for (let t = 4000; t < 12000; t += 100) {
+        const a = path(t), b = path(t + 100);
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1.3);
+      }
+    }
+  }
+  expect(fleetCamera(8).h).toBeLessThan(14);
+  expect(fleetCamera(24)).toEqual(fleetCamera(0));
+  expect(fleetCamera(8).h).toBeLessThan(fleetCamera(9).h);
+});
+
+it('repeats the local traffic fixture and preserves each taxi and boarding side', () => {
+  for (const route of routes) {
+    const items = () => fixture(route).map(({metres,car}) => [metres,car.kind,car.look,car.colour]);
+    const a = items();
+    expect(items()).toEqual(a);
+    expect(a.filter(row => row[1] === 'bus').map(row => row[0])).toEqual([120,260]);
+    expect(a[6].slice(2)).toEqual(route.parkingSide < 0 ? ['taxi','#efe3b8'] : ['taxi2','#2f4f3a']);
+  }
+});

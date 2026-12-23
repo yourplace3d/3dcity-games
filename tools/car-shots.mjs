@@ -12,7 +12,7 @@ const views = asked.length ? asked : ['tiles', 'top', 'near', 'long'];
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
   for (const asked of views) {
     // a view of its own: name:query, as `pick:view=tiles&set=new&from=low&pick=0,1,3,4`

@@ -4,6 +4,7 @@
  */
 
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { ScreenDetail } from './screenDetail';
 import { bodiesOn, carBody, carMaterial, type TrafficLook } from './carBody';
 import { drawnAfterRoads } from './roadMesh';
 import type { PathState } from './roads';
@@ -93,6 +94,24 @@ function part(colour: string, sx: number, sy: number, sz: number, x: number, y: 
  */
 function buildMesh(kind: CarKind, colour: string, look: CarLook, s: Spec): { group: Group; lights: Mesh[] } {
   if (!bodiesOn()) return boxMesh(kind, colour, look, s);
+  const tries = typeof location === 'undefined' ? [] : new URLSearchParams(location.search).get('try')?.split(',') ?? [];
+  const fleet = tries.includes('fleet') || (import.meta.env.VITE_PREVIEW === 'pr-130' &&
+    typeof location !== 'undefined' && !tries.includes('coach') && !tries.includes('standard'));
+  // Keep the original special bodies, scooters, emergency lights and inclined funicular.
+  const road = (kind === 'sedan' && ['', 'taxi', 'taxi2', 'cab', 'hatch', 'estate', 'kei', 'suv', 'pickup'].includes(look))
+    || (kind === 'sport' && !look) || (kind === 'van' && (!look || look === 'boxvan'));
+  const rail = (kind === 'tram' || kind === 'train') && !look;
+  const bus = kind === 'bus' && s.len === SPECS.bus.len;
+  if ((bus && tries.includes('coach')) || (fleet && (road || rail || bus))) {
+    const group = new Group();
+    // Use the short dimension for long transit vehicles. For cars use most of their visible length.
+    const lod = new ScreenDetail(road ? s.len * 0.85 : s.body + 0.44, carMaterial(),
+      level => carBody(kind, look, colour, s, level).geometry,
+      bus || (kind === 'sedan' && ['', 'taxi', 'taxi2', 'cab'].includes(look)));
+    group.add(lod);
+    group.addEventListener('removed', () => lod.release());
+    return { group, lights: [] };
+  }
   const body = carBody(kind, look, kind === 'police' ? '#f2f2ee' : colour, s);
   const g = new Group();
   const m = new Mesh(body.geometry, carMaterial());

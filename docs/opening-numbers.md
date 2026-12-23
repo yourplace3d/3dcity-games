@@ -37,6 +37,9 @@ between old and new means anything (an estimate).
 
 ## What to add, in order
 
+**Decided.** The owner, 23 December, asked whether the seven counts are built into the trial now, to be
+switched on by one database change on his word when it goes live: "Yes build the counts in".
+
 1. **A tally on the screen of the preview. No database.** The same words that would later be counted are shown
    in the developer console with the minute each first happened. It is the only way the trial yields numbers:
    single plays by people who know the game, good for timing and for seeing that each word fires. About half a

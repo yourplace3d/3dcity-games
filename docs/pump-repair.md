@@ -97,8 +97,8 @@ language files, one test, one browser check. An estimate: about two days.
 ## Open with the owner
 
 1. **Decided: paid** (above). This is the plan of 14 November, "repair for cash at fuel stations".
-2. **How much?** For scale: a delivery pays $50 to $300; a wreck costs at least $50. One price, or by how
-   much is broken?
+2. **Decided: $40.** The owner, 23 December: "repair costs 40". One price, whatever is broken. It is below
+   the least a wreck costs ($50), so a repair is always the cheaper way out.
 3. **Decided: the opening's first repair is free.** The owner, 23 December: "The first repair is free as
    part of the story". So drive five costs nothing, as the population session had proposed, and every repair
    after it is paid. The build needs to know that this one has been had (one stored flag with the opening's

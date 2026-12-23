@@ -267,6 +267,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · Surface detail at driving height · Preview trial
+
+The owner asked to try the [surface study](docs/graphics.md#surface-study--23-december-2026)
+while keeping the game playable anywhere. Generic roof rows, paving, asphalt, ground, foliage
+and water detail reuse the current map and camera. Check motion and frame time on iPad
+before deciding on release. Street-level mode remains on the wishlist.
+
 ## 23 December 2026 · Street-level mode stays on the wishlist
 
 The owner wrote “Our focus stays on playable anywhere first”. The [roadmap](docs/roadmap.md)

@@ -275,7 +275,7 @@ Use `window.showScene(0,90)` and `window.showScene(1,90)` to compare. The fixtur
 1,500 m square with 8,961 identical trunk locations, a marsh at the reed cap and a wide lake.
 It isolates scenery without driving, traffic, buildings, terrain loading or real city data.
 
-Chromium with SwiftShader, 800 × 600, antialiasing on. Each frame includes a synchronous
+Original preview before distance filtering, Chromium with SwiftShader, 800 × 600, antialiasing on. Each frame includes a synchronous
 pixel read. Times are medians of ten batches of five frames per setting in alternating order.
 
 | Camera | Previous ms/frame | Trial ms/frame | Draw calls | Triangles |
@@ -287,3 +287,12 @@ The final median scenery construction time was 87.45 → 86.80 ms. Two earlier r
 same placement code added 7–12 ms. Software rendering varied widely, particularly overhead.
 Treat the counts as reproducible and timing differences as indicative only. Test an actual
 drive on an iPad before using these figures for a device budget.
+
+
+### Driving view follow-up
+
+After the first Berlin-Buch drive tests, the overhead camera now submits only nearby reed
+clumps. Crossing a 32 m cell or zoom band refreshes the instance buffer. The extra margin
+keeps the edges of the screen covered. Tilted views keep the full batch. The altitude and
+frame-time limits still apply to both views. The benchmark above now exercises this filter
+at 90 m, so the trial triangle count will be lower than in the original preview.

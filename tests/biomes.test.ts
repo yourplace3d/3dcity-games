@@ -39,6 +39,7 @@ test('reeds respect holes, roads and obstacles and use one deterministic bounded
     updateReeds(mesh, height, reduced);
     expect(mesh.visible).toBe(visible);
   }
+  updateReeds(mesh, 90, false, 0, 0, true);
   expect(mesh.instanceMatrix.array).toEqual(reedMesh(site)!.instanceMatrix.array);
   const m = new Matrix4();
   for(let i=0;i<mesh.count;i++) {
@@ -50,4 +51,25 @@ test('reeds respect holes, roads and obstacles and use one deterministic bounded
   }
   expect(reedMesh({...site,onRoad:()=>false,blocked:()=>false})!.count).toBe(512);
   expect(reedMesh({...site,areas:[]})).toBeNull();
+});
+
+test('a moving camera submits nearby reeds and restores the full batch for tilted views', () => {
+  const mesh = reedMesh({
+    half:750, proj:makeProjector({lat:52,lon:13}), cover:null,
+    onRoad:()=>false, blocked:()=>false, ground:()=>0,
+    areas:[{kind:'green', wetland:true, polys:[{
+      outer:[[-750,-750],[750,-750],[750,750],[-750,750]], holes:[],
+    }]}],
+  })!;
+  const matrices = mesh.instanceMatrix.array.slice(), colors = mesh.instanceColor!.array.slice();
+  for (const x of [-500, 500, -500]) {
+    updateReeds(mesh, 100, false, x, 0);
+    expect(mesh.count).toBeGreaterThan(0);
+    expect(mesh.count).toBeLessThan(80);
+    for (let k=0;k<mesh.count;k++) expect(Math.abs(mesh.instanceMatrix.array[16*k+12]-x)).toBeLessThan(200);
+  }
+  updateReeds(mesh, 100, false, 0, 0, true);
+  expect(mesh.count).toBe(512);
+  expect(mesh.instanceMatrix.array).toEqual(matrices);
+  expect(mesh.instanceColor!.array).toEqual(colors);
 });

@@ -221,7 +221,9 @@ Add a short entry at the top for each decision, trial or release. Give the date,
 The owner asked for more varied woods, water and wetlands and a performance check.
 The [scenery comparison](docs/graphics.md#forest-edges-water-and-reeds--23-december-2026-trial)
 kept all 8,961 test trunks in place. Reeds cost one draw near the ground and none overhead.
-Compare a real marsh drive on a tablet before release.
+The owner on 23 December said “Looks better put it on if it doesn t slow down the game too much”.
+After variable timings on a Berlin-Buch drive, the overhead view now submits only nearby reeds.
+The [moving-camera test](tests/biomes.test.ts) checks that the full batch returns when tilted.
 
 ## 22 December 2026 · Master project index · Merged in #140
 

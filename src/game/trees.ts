@@ -430,10 +430,43 @@ export function reedMesh(site: TreeSite): InstancedMesh | null {
     mesh.setMatrixAt(k, matrix.setPosition(x, site.ground(x,y), -y));
     mesh.setColorAt(k, colour.set('#64792d').lerp(straw, seed));
   });
+  // Keep the full bounds even when just a few clumps are in the draw buffer.
+  mesh.computeBoundingSphere();
+  reedSources.set(mesh, {
+    matrices: mesh.instanceMatrix.array.slice(), colors: mesh.instanceColor!.array.slice(),
+    x: 0, y: 0, radius: Infinity,
+  });
   return mesh;
 }
 
+const reedSources = new WeakMap<InstancedMesh, {
+  matrices: ArrayLike<number>; colors: ArrayLike<number>; x: number; y: number; radius: number;
+}>();
+
 // Keep the switching heights apart to avoid flicker during a zoom.
-export function updateReeds(mesh: InstancedMesh, height: number, reduced: boolean) {
+export function updateReeds(mesh: InstancedMesh, height: number, reduced: boolean, x = 0, y = 0, tilted = false) {
   mesh.visible = !reduced && height < (mesh.visible ? 370 : 310);
+  if (!mesh.visible) return;
+  const source = reedSources.get(mesh);
+  if (!source) return;
+  // Refresh only on crossing a 32 m cell or zoom band. Allow for wide screens
+  // and a full cell diagonal. A tilted camera can see far beyond this radius.
+  const cx = Math.round(x / 32) * 32, cy = Math.round(y / 32) * 32;
+  const radius = tilted ? Infinity : Math.ceil(height * 1.4 / 32) * 32 + 32;
+  if (radius === source.radius && (tilted || (cx === source.x && cy === source.y))) return;
+  source.x = cx;
+  source.y = cy;
+  source.radius = radius;
+  const { matrices, colors } = source;
+  const color = mesh.instanceColor!;
+  mesh.count = 0;
+  for (let i = 0; i < matrices.length / 16; i++) {
+    const dx = matrices[i*16+12] - cx, dy = -matrices[i*16+14] - cy;
+    if (dx*dx + dy*dy > radius*radius) continue;
+    const k = mesh.count++;
+    for (let j = 0; j < 16; j++) mesh.instanceMatrix.array[k*16+j] = matrices[i*16+j];
+    for (let j = 0; j < 3; j++) color.array[k*3+j] = colors[i*3+j];
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  color.needsUpdate = true;
 }

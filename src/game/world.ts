@@ -367,7 +367,7 @@ export class World {
   /** One switch for the camera, the isolated comparison and repeatable browser checks. */
   updateGraphics(x: number, y: number, height: number, cameraY: number, focalPixels: number, tilt: number,
                  quality: number, loading = false, original = this.original, pressure = 0) {
-    if (this.reeds) updateReeds(this.reeds, height, original || pressure > 0);
+    if (this.reeds) updateReeds(this.reeds, height, original || pressure > 0, x, y, Math.abs(tilt) > 0.001);
     this.trees?.updateDetail(cameraY, focalPixels, Math.abs(tilt) > 0.001, !original && !this.trials.has('noimpostors'), pressure > 0);
     this.detail?.update(x, y, height, pressure >= 2 ? 0.5 : quality, !original && !this.trials.has('noroofs'), !original && !this.trials.has('nobatches'), loading, pressure);
     for (const mesh of this.decorations) mesh.visible = !original && height < (mesh.visible ? 370 : 310);

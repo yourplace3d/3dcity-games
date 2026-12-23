@@ -311,7 +311,10 @@ drives one delivery before he asks again; the drive home, the breakdown and the 
 (in another car or on foot the home is not reached), and a page loaded again on the drive home starts in the
 van at the bank; while it runs the menu offers no run of three and no level banner or driving-skill row is
 shown; with the switch on, today's story (the first-flat meter, chapter 1) stays quiet after it too.
-The amounts are the plan's: the minus $1,200, today's rent $60, a delivery $120 before the time left over. The
+The amounts are sessions' numbers, not the owner's: the minus $750 and today's rent $72 as the Home page he
+accepted draws them, a delivery $120 before the time left over. After a yes Otto's own delivery brings the player
+$96 once, more than the rent given up, and his card says so (the owner: "Otto can make an amount of deliveries
+per day. One alone is worth the rent"; five a day at first and ten at most are his words too and are not built). The
 minus is on the screen only: the cash itself is not touched, and it reads −$1,200 whatever is carried. The lawyer
 and the customer are spots on the street, and where no bank or pump lies at the right distance a spot on the
 street stands in, with a ring and no symbol. Drafted, for the owner to change: the speakers "The lawyer", "The

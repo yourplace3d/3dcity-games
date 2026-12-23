@@ -55,7 +55,7 @@ const WORDS = {
     customer: 'Die Kundin', customerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.', breakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
     toPump: 'Zur Tankstelle', pump: 'Die Tankstelle', aDelivery: 'Die Lieferung', pumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
-    afterYes: 'Dann bringt dir meine Lieferung heute 96\u00a0$; die Miete waren 72\u00a0$. Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
+    afterYes: 'Dann bringt dir meine Lieferung heute 96 $; die Miete waren 72 $. Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
     minus: '−750 $', rent: '72 $',
   },
   pt: {
@@ -693,7 +693,7 @@ try {
   const quiet = await v.page.evaluate(() => ({ savings: document.querySelector('#savings').hidden, movein: document.querySelector('#movein').hidden }));
   assert.deepEqual(quiet, { savings: true, movein: true }, 'no first-flat meter and no move-in clock after the opening');
   assert.deepEqual(counted.filter((w) => /^(chapter|story):/.test(w)), [], 'no chapter of today’s story');
-  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0 }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0 });
+  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0 }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0, brought: true });
 
   console.log('The next visit of that browser, the switch still on: no tour, no opening');
   await v.page.reload();

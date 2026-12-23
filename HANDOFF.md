@@ -4,6 +4,53 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The repair at every pump: a trial behind `?try=pump` (23 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/pump-repair`, on top of the counts of the same day. The owner,
+23 December: "Every pump as a rule write a handoff"; "Sorry that was wrong pumps do not repair for free i just
+meant every pump can do the job"; "repair costs 40"; "Short of cash it is refused"; "The first repair is free
+as part of the story"; on a repair during a job: "Would not rule this out just yet." What a player sees and
+what is open with the owner: [`docs/pump-repair.md`](docs/pump-repair.md).
+
+- **The switch** (`src/pumpTrial.ts`): `pumpTrial(search, allowed)` is pure; `PUMP_TRIAL` is read once as the
+  module loads, before the address is tidied, and is allowed on a preview (`isPreview()`) or the dev server
+  only. `pump` turns it on; `pumpjob` beside it allows a repair during a job or an order and does nothing
+  alone. With it off `main.ts` makes no `PumpUi` at all, and a `PumpUi` made with it off adds no tick.
+- **The rules** (`src/game/repair.ts`): `PUMP_PRICE` 40, `PUMP_M` 14, `PUMP_STOP` 1.2; `makeWhole(car)` sets
+  the condition to 100 and says whether it did; `pumpDoes(case)` answers nothing, offer, short or free from
+  plain values. The garage's `mend()` now calls `makeWhole` after its own conditions; its line and behaviour
+  are as before.
+- **`game.ts`.** `stationHere(kind, reach = STATION_M)`: the callers are unchanged. `pumpHere()`: in a car and
+  `stationHere('fuel', PUMP_M)`. `offersPaused` is split, with the same result: `order || job ||
+  pausedBesideJob`. The pump uses `pausedBesideJob` (team target, recovery, heat, a fare to retry, a search, a
+  party, the pause after an offer), so that a job can be let through by the switch. `repairedOnJob()` sets
+  `Job.mended`; at the door `mended` makes the supply run's `whole` false and `harmed` true, so the event's
+  `dented`, `onSpecialDone` and the perfect bonus follow. It leaves a `care` job alone.
+- **The screen** (`src/pumpUi.ts`), ticked from `game.ticks` as the garage is. `quiet` is the garage's own
+  expression. `blocked` is `screenBusy()` and the team sheet, not `offersBlocked`, which would shut it during a
+  job. Money goes through `budget`/`spend` as the garage's does (`homes.budget()`, `homes.spend()`). The card
+  holds the game, so no step runs while it is up; the answer checks that the car is still the one driven and
+  that the money still reaches. `GarageUi.customerCar(car)` is the one new door into the garage.
+- **A trial's rule, not a decision:** the dent rule above. Known edge: `hp0` is the condition as the load came
+  on board, so a repair straight after taking a job, with no new dent, still loses the fifth. A fairer rule
+  would be: no new dent at the repair, then set `hp0` to 100 and lose nothing. Not built: the task was the
+  plain rule, and the owner has not said that a repair during a job is allowed at all.
+- **For the story's build.** `free?: () => boolean` and `freeUsed?: () => void` on the host: nothing passes
+  them yet. Free repairs at once, without a card, and is counted `free`. It still obeys `quiet`, and the
+  opening's repair is inside the first visit (`step >= 0`), so the story has to open that gate.
+- **Not solved:** at a pump the station's own job is offered from 35 m under 1.5 m/s, the repair from 14 m
+  under 1.2 m/s. Where the job's card comes first and is taken, the pump is quiet (no `pumpjob`). The repair
+  first would need a say in `Game.jobs`; left alone, since offers are not this change's subject.
+- **Tested.** `tests/pump.test.ts`, 40 tests: the switch, `pumpDoes`, the words, the screen over a stand-in
+  game (card, pay, "Not now", short, the host's purse, each gate, a job with `pumpjob`, free), `pumpHere` at
+  13.9 and 14.1 m and at the symbol, the dent rule on `Game.jobs`. With the two `mended` lines taken out, "a
+  dented car repaired on the way still counts as dented" fails (300 for 260). `npx tsc --noEmit`, `npx vitest
+  run` (98 files, 1,179 tests) and `npm run build` pass. `NODE_PATH=$(npm root -g) node tools/pump-test.mjs`
+  on the stand-in map ends in OK; its figures are in the devlog's entry.
+- **Not tested.** No person drove it; no phone; no preview build (no pull request is open for the branch); no
+  real tiles. The browser check stands the car by hand and puts the job on board by hand. German and
+  Portuguese were not seen on a screen. The three counts were seen only through a mock in the unit tests.
+
 ## The project index (#140): verified in a cloud session and merged (22 December 2026)
 
 By session_01SDAhzJJL67smZKZxrvDnCB. The owner, 22 December: "Ok merge #140 and update Now". Merged at `5174ba7`

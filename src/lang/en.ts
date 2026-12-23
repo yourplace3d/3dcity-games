@@ -1223,6 +1223,13 @@ export const en = {
   garageFeeShort: (fee: string) => `Your garage: today’s fee is ${fee}. Your cars stay in until it is paid.`,
   garageFeeDue: (fee: string, each: string) => `Today’s fee is ${fee} (${each} a car). Your cars stay in until it is paid.`,
   garageRepaired: 'Repaired: your garage has made this car whole.',
+  // the repair at a pump: a trial behind `?try=pump`, not live (`pumpUi.ts`)
+  pumpRepairTitle: 'A repair at the pump',
+  pumpRepairText: (price: string) => `The pump makes this car whole again for ${price}.`,
+  pumpRepairYes: (price: string) => `Repair · ${price}`,
+  pumpRepaired: (price: string) => `Repaired: the pump has made this car whole.  −${price}`,
+  pumpShort: (price: string, have: string) => `A repair costs ${price} at the pump. You have ${have}: not enough.`,
+  pumpFree: 'Repaired: the pump has made this car whole. This first repair costs nothing.',
   /** a kept car, as its line in the garage names it */
   garageCar: (kind: KeptKind | SpecialId) => cap(CAR[kind]),
   garageMine: (kind: KeptKind | SpecialId) => `This ${CAR[kind]} is kept here. Leave it anywhere: it comes back.`,

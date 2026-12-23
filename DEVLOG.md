@@ -216,6 +216,39 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · Repair at every pump · Trial on a preview, not live
+
+The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.
+Then: “Sorry that was wrong pumps do not repair for free i just meant every pump can do the job”, “repair costs
+40”, “Short of cash it is refused”, “The first repair is free as part of the story”, and on a repair during a
+job: “Would not rule this out just yet.”
+
+Built on `claude/pump-repair` behind `?try=pump`, which works on a pull request's preview and on the dev server
+and never in the live game. Stopped at a pump in a car that has taken harm, the player gets one card with the
+price, “Repair · $40” and “Not now”; yes takes $40 and makes the car whole. Short of cash there is no card:
+one line says what it costs, and nothing is taken. The card comes once a stop. Until 26 December a visit begins
+with a Christmas run, during which the pump keeps quiet: try `?try=pump,nochristmas`.
+[What is built, and the notes](docs/pump-repair.md).
+
+**Rules of the trial, not decisions:** with `?try=pump,pumpjob` a repair is also sold during a job or an order,
+and that job then counts as dented (no fifth on top, no perfect delivery), even where the dent was older than
+the job. The story's free first repair is two hooks nothing uses yet; where it is due, the car is repaired
+without a card. Reach is 14 m and under 1.2 m/s, as beside a garage. Still the owner's: a repair during a job
+or not, Mira's free pump, made-up pumps, a map square without a pump.
+
+**Checked:** type check, 1,179 unit tests, the build. Unit tests for the price, the rules, the switch, the reach
+and the dent rule; the dent rule's test fails on the code before. In a test browser on the stand-in map, on the
+dev server (`tools/pump-test.mjs`, the car stood by hand at a made-up pump): the card, condition 55 to 100 on
+the bar and $500 to $460; “Not now” quiet for 12 steps and back after leaving; with $25 the line and nothing
+taken; a supply run on board, nothing without `pumpjob` and a repair with it; without `?try=pump` nothing. One
+picture of the card at 390 px, in English.
+
+**Not checked:** not driven by a person, not on a phone, not on a pull request's preview (none is open for this
+branch), not on real map tiles or at a pump from the map. German and Portuguese were written and not seen on
+the screen. The station's own job card and the repair card at the same stop were not met in the browser check:
+on the road the job's card can come first. Savings in the home town, the garage's customer cars, a chase, a
+party and the tour are covered by unit tests with stand-ins only. No change to the live game or the database.
+
 ## 23 December 2026 · Counts for the haulage opening and the pump · Built, not switched on
 
 The owner, asked whether the new counts are built in now and switched on by one database change on his word:

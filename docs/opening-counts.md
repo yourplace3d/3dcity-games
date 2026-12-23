@@ -6,8 +6,9 @@ switched on later by one database change on his word: "Yes build the counts in".
 Three new kinds of `count_play` are in the game's code ([`src/linkCount.ts`](../src/linkCount.ts)). The
 database does not know them yet, so it drops them: nothing is counted until
 [`supabase/play_counts_opening.sql`](supabase/play_counts_opening.sql) is applied, and that waits for the
-owner's word. The pump's card, Otto's card and the opening's stages are not built on this branch either: most
-of the functions below have no caller yet.
+owner's word. Otto's card and the opening's stages are not built on this branch either: most of the functions
+below have no caller yet. The pump's card is built as a trial behind `?try=pump` ([notes](pump-repair.md)) and
+calls `countPump`; a trial runs on a preview or the dev server only, where nothing is sent.
 
 Like every count, each is a word and a number for the day. Nothing about the player, no time in seconds, no
 price, no place.

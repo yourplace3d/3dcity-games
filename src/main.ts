@@ -30,6 +30,8 @@ import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
+import { PumpUi } from './pumpUi';
+import { PUMP_TRIAL } from './pumpTrial';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
@@ -766,6 +768,29 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the repair at a pump: a trial behind `?try=pump`, on a preview and the dev server only (`pumpTrial.ts`).
+      // With the switch off nothing is made. Quiet as the garage is; its own gates are in `pumpUi.ts`, and a
+      // job on board is one of them, so `blocked` here is the screen alone, not `offersBlocked`
+      if (PUMP_TRIAL.on) {
+        const g = garage;
+        (window as unknown as { pump: PumpUi }).pump = new PumpUi({
+          game,
+          trial: PUMP_TRIAL,
+          toast,
+          card: missionCard,
+          quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
+          blocked: () => screenBusy() || !!$('team-hud').querySelector('.team-sheet'),
+          budget: () => homes?.budget() ?? game!.cash,
+          spend: (amount) => {
+            if (homes) return homes.spend(amount);
+            if (game!.cash < amount) return false;
+            game!.cash -= amount;
+            save();
+            return true;
+          },
+          customer: (car) => g.customerCar(car),
+        });
+      }
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
       {
         const g = garage;

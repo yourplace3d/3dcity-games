@@ -1,0 +1,597 @@
+# The haulage opening: how to build the trial
+
+Written 23 December 2026 by a Claude session as the designer's plan for two builders. **A plan. Nothing here
+is built, and nothing here is a decision of the owner's beyond the sentences quoted under "The owner's word".**
+The game was read on the branch `claude/haulage-opening` at `fe26aa26` (on top of `claude/pump-repair`).
+Nothing was run, timed or played for this page: every distance, time and amount below is an estimate or a
+number of this plan, to tune from play. Line numbers are those of that commit.
+
+The trial runs behind **`?try=haulage`**, on a pull request's preview and on the dev server only, never in the
+live game. With the switch off the game is today's game. It does not replace today's opening.
+
+Read with it: [the build plan](spedition-build-plan.md), [the lines](opening-lines.md),
+[the numbers](opening-numbers.md), [the counts](opening-counts.md), [the pump](pump-repair.md),
+[the picture](spedition-opening.svg) (older in four spots, see [contradictions](#contradictions-and-the-reading-chosen)).
+
+## The owner's word
+
+All of 23 December 2026. Quote these; invent no more.
+
+- The player inherits an uncle's small haulage company: a flat, an old delivery van, a tenant, Otto. "Just use
+  the word uncle." The company takes the player's name; with none, "Your haulage company".
+- Five drives: to the lawyer, to the bank, the van home, one delivery, to the pump.
+- The player's own car: "It is when needed at the house no explanation game magic".
+- The loan is a gag. At the bank the cash shows a minus; the bank explains it in one phrase ("Explain it at the
+  bank with a sentence … One phrase is ok though"). Otto at the gate says his saved-up rent settles it: "Yes as
+  a line Otto says, no sums shown". The minus is then gone. "it s just a gag at this point so it must not
+  necessarily be accounted". "No debt hint at the bank, rent by the day": Otto hands over today's rent.
+- Otto at the gate gives the one delivery: "He does offer the delivery and starts the tutorial doesn t he?"
+- After the delivery the van breaks down. "The first repair is free as part of the story"; after it every pump
+  repairs for $40 ("repair costs 40").
+- Then Otto offers to drive. A no costs nothing: "the task stays same until the offer is accepted besides that
+  nothing it is the tutorial". He asks again.
+- "The damage physics should start only later."
+- "complexity is built up slowly": one new thing a drive, few words. No bins, no garbage truck, no gas
+  station to buy, no Home screen (it waits on him).
+
+## Rules of the trial that are not decisions
+
+Built so that the trial can be played. Say so in the code's comments and in the devlog. The first five were
+given to this plan; the rest are this plan's own.
+
+1. Otto takes one of two deliveries and the player drives the other.
+2. The van is repaired at once at the pump.
+3. The van cannot be wrecked, and takes no harm, before the first repair is had.
+4. No fines and no police chase until the opening is done.
+5. After a yes Otto's rent stops (his line says so).
+6. The home is the spot the visit starts at. No home, tenant or garage record is made: saves stay as they are.
+7. At the bank the player is put into the van when the card closes. (The other way, walking to it, is in
+   [open points](#open-points-for-the-owner).)
+8. Otto's delivery ask at the gate has one button. It cannot be refused.
+9. The delivery cannot be lost: too late or put down, it begins again from where the player is.
+10. The opening ends with the yes to Otto (`done`). The delivery the player then drives is ordinary play.
+11. After a no the player drives one delivery, and Otto asks again at its end.
+12. Otto is not hired anywhere: his yes is a flag in the opening's record and a line. His van and his delivery
+    are not shown and pay nothing.
+13. With the switch on, the trial runs for any browser whose record is not `done`, also one that has played
+    before. Money earned in it is real cash of that browser's game, as in any play.
+14. When the opening is done, today's story begins as for a player who skipped the tour: its chapter 1 opens.
+15. The amounts: the minus 1,200, today's rent 60, the delivery's own pay 120, the van's condition after the
+    breakdown 33.
+16. Where no bank or no pump is in reach, a made-up spot stands in, with a ring and no symbol.
+
+## What a first visit does today
+
+### The start
+
+| Step | Where | What |
+| --- | --- | --- |
+| A place is chosen | `go()` `src/main.ts` 571 | builds `Game` and every screen class once (597–928), then `await game.start(at, afterRun ? 'van' : 'sedan')` (945) |
+| The square, the car | `Game.start` `src/game/game.ts` 1119 | loads the 1,500 m square, stands a car of the starter kind at the kerb (`parkedBeside`, 2324), the player on foot beside it, the camera at 1,100 m for the descent. `'van'` is a starter kind already |
+| What is played | `go()` 951–979 | Christmas run first (`xmasNow`, 958: until 26 December every visit's first place, new players too; `?try=nochristmas` switches it off in `game/christmas.ts` 48); else a friend's link; else `startRun()` (a run of three, 126) or `game.openPlay()` |
+| The banner | `arrive()` 1034 | the place's name and one line (`T.runArrive`, `T.openJobsArrive`, … 1053–1057) |
+| The first card | `begin()` 1085 | party, invitation, rival, guessed city return early; a coached browser gets a toast (1124) or the open-jobs note (1114); **a new one gets `step = 0` and `game.markStart = true` (1126–1131): the tour** |
+
+### The tour
+
+- `step` (1507) is -1 or 0…3; `TOUR` (1500) holds the words; `tourMove` in `src/tourSteps.ts` 49 says when a
+  step is passed (in a car, a package on board, the first delivery).
+- `tour(h, dt)` (1600) is called every frame from `frame()` (2483). With `step < 0` it returns at once
+  (1602–1607) unless the tour was skipped (`afterSkip`).
+- It counts: `countTour('1')` (1610) and on each step (`tourOn`, 1539); `journey.start()` (1612) for a
+  newcomer; `journey.mark(...)` (1626, 1692, 1693). `countPlay('tour', 'skipN')` 1731, `'left1'` 1741.
+- `endTour()` (1560) writes `3da-coached`. `coached()` (1472) reads it; `firstLook()` (1485) shapes the start
+  screen from it.
+- **`journey` cannot send a word in a page where `journey.start()` never ran**: `newJourney` in
+  `src/linkCount.ts` (`mark` drops everything before `begin`). Its other callers are `go()` 663–664
+  (`journey.delivery()`, `'timeout'`, both behind `!storyQuiet()`), `main.ts` 1995 (`'story'`/`'jobs'`), and
+  `countFirstHome` in `linkCount.ts` (`'keys'`, `'repair'`).
+- **`countTour` is only called from `tour()` with `step >= 0` or `afterSkip >= 0`.**
+
+So: a page in which `step` stays -1 sends no `tour` word and no `journey` word. That is the whole guard.
+
+### The story's chapters 1 to 3
+
+- `src/game/story.ts` 324 (`finished`) and 363 (`played`): chapter 1 is a delivery, chapter 2 a second one,
+  chapter 3 a home bought and the first flat repaired, each counted from the chapter's `base`.
+- `StoryUi.tick` (`src/storyUi.ts` 700) returns at once while `host.quiet()` is true, and so do its other
+  entries (181, 201, 480, 913, 926, 943). `host.quiet` is `storyQuiet` (`main.ts` 2821).
+- `storyQuiet()` also gates: the street's delivery line (653), the journey words (662–665), the savings meter
+  and the move-in clock (904, 916), the doorbell (845), the company screen (808).
+- The first-home offer: `HomesUi.missionTick` (`src/homesUi.ts` 609). After the first delivery it says "one
+  more for a flat" unless `host.explainingFlat()` answers (`main.ts` 709); the offer card needs two deliveries,
+  $200 (`FIXER_AFTER`, `FIXER_MIN`, `game/renovation.ts` 43–45) and `host.blocked()` false (`offersBlocked`,
+  `main.ts` 1144). `countFirstHome` is called at 632, 716, 723, 822, 2162 of `homesUi.ts`.
+
+## Where the trial steps in
+
+All in `src/main.ts`, plus one switch in `src/game/game.ts`. `opening` is the one `OpeningUi`, null with the
+switch off, so every `opening?.…` below is false or undefined then and the line behaves as today.
+
+| # | Line | Change |
+| --- | --- | --- |
+| 1 | 34 | import `OPENING_TRIAL` and `OpeningUi` |
+| 2 | by 120 | `let opening: OpeningUi \| null = null;` |
+| 3 | 774–794 | the pump's screen is made when `PUMP_TRIAL.on \|\| OPENING_TRIAL.on`, with `trial: { on: true, jobs: PUMP_TRIAL.jobs }`, and gets `free: () => !!opening?.repairDue()` and `freeUsed: () => opening?.repaired()`. Its `quiet` stays as it is (`step >= 0`): the opening keeps `step` at -1, so the pump is not silenced by it ([pump notes](pump-repair.md), trial rule 3) |
+| 4 | after 794 | `if (OPENING_TRIAL.on) opening = new OpeningUi({ … })` (host below), and `window.opening = opening` for the browser check. After the pump, because it wraps `game.offerWait` |
+| 5 | before 945 | `const opens = !!opening?.wanted({ guess: dropping \|\| !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite, demo: companyDemo \|\| afterRun, baked: !!BAKED });` then `game.start(at, afterRun \|\| (opens && opening!.inVan()) ? 'van' : 'sedan')` |
+| 6 | 958 | `xmasNow` begins with `!opens &&`. No `nochristmas` is needed to try the opening |
+| 7 | 978 | a branch before `sent \|\| mode === 'run'`: `else if (opens) { game.openPlay(); xmasStarted = true; }` (the opening is the visit's first place: no Christmas run follows it in the same visit) |
+| 8 | 1053 | `arrive()`: before `game?.run.over`, `opening?.running() ? opening.arriveLine()` |
+| 9 | 1113 | `begin()`: after the guessed city's block and before `if (game?.run.over && coached())`: `if (opening?.running() && opening.begin()) return;` (`begin()` picks the places; false where none can be laid out, and the visit is then today's) |
+| 10 | 1126 | `else if (step < 0 && !opening?.begun())`: a browser with a record of the opening never gets the tour while the switch is on. Without this a browser that finished the opening would get the tour on its next visit, since the opening does not write `3da-coached` |
+| 11 | 2821 | `storyQuiet()`: `\|\| !!opening?.running()`. This one line silences the story, the journey words of 663–664, the street's delivery line, the savings meter, the move-in clock, the doorbell and the company screen |
+| 12 | 1144 | `offersBlocked()`: `\|\| !!opening?.running()` (the homes' cards and events, the garage's panel, the story's messages) |
+| 13 | 696, 737, 797 | the `quiet` of the depot, the garage and the crew: `step >= 0` becomes `tutoring()`, a new `const tutoring = () => step >= 0 \|\| !!opening?.running();`. The garage's `quiet` is also what keeps `noteRoute` from writing a route for the opening's delivery (`garageUi.ts` 181). **Not** at 781, the pump's |
+| 14 | 819, 845, 2485, 2487 | the same `tutoring()` in `story.blocked`, `doorbell.quiet`, `company.team.paint` and `street.paint` |
+| 15 | 709 | `explainingFlat`: `opening?.running() ? 'wait' :` in front, so "one more for a flat" is not said after the opening's delivery |
+| 16 | 2026 | `put('cash', opening?.cashText(h.cash) ?? fmtMoney(h.cash));` |
+| 17 | 2048–2053 | a task line: `const openingTask = h.target?.kind === 'guide' && !h.job ? opening?.taskLine(far(toGoal)) ?? null : null;`, part of `hideJob`, and a branch before `bellTask` that puts it with `dataset.kind = 'story'` |
+| 18 | 3086 | `if (!BAKED && OPENING_TRIAL.on) countOpeningBack();` beside `countVisit` |
+
+`src/game/game.ts`, one switch (build A):
+
+```ts
+/** No heat and no fine while set: the haulage opening's trial (`openingUi.ts`), not a decision. False in the live game. */
+lawOff = false;
+```
+
+- `offence()` 2428: `if (this.lawOff) return;` as its first line. No heat, so no chase and no "caught".
+- `fine()` 2551: `const cost = this.lawOff ? 0 : …`. A player knocked down on foot (4144) still starts again
+  beside a car, since something has to happen at health 0; it costs nothing.
+
+Nothing else in `game.ts` changes. Roads, collisions, doors, saves and shared scores are not touched.
+
+**Who gets the opening** (`wanted`): the switch is on, the record's stage is not `done`, and the visit is not a
+guessed city, a friend's run, party or invitation, a Christmas wish, a company or after-run sample, or a baked
+page. Those keep their own start, as the build plan's package 2 asks.
+
+## Places, markers and arrival: what exists
+
+- **A package's ring**: `Marker` (`game.ts` 126), laid by `markerAt` (2679) at a place on the earth; taken
+  within 6.5 m.
+- **An order**: `Game.startOrder(o: OrderRun)` (907, type at 227): `openPlay()`, then one ring at `o.pick`
+  and nothing else (2828–2841); within 6.5 m of it `takeOrder` (2975) makes a `Job` to `o.drop` with a supply
+  run's clock plus 15 s and `o.pay`; delivered within 6.5 m of the drop (2727), which pays, adds one to
+  `delivered`, emits `{ kind: 'delivered', job: 'supply', order: o.id }` and calls `onJobEnd('delivered')`.
+  Too late: `onJobEnd('late')` and `order` is null again (2767–2774). `Job` is a public field.
+- **A way without a load**: `game.guide = { x, y }` (584), local metres: the arrow, the road line and the
+  little map lead there while `run.over` and no job, order or party is on (`goal()` 3278, `hud()` 4660).
+  Nothing is drawn at the spot and nothing notices arrival: whoever set it checks the distance
+  (`naviTick`, `main.ts` 395, uses 30 m; the garage and the homes alike).
+- **`game.teamTarget = { x, y }`** (586): as `guide`, and before it. While it is set and no job or order is
+  on, `jobs()` returns at once (2693: no package is laid out, none offered), `offersPaused` is true (700–707),
+  the square is kept from changing (1264–1269), and package rings are hidden (3980). `teamDrive.ts` 63–68
+  sets it together with `game.ring(...)`: the pattern to follow.
+- **A ring of one's own**: `game.ring(colour, x, y)` (1363) returns `{ remove }`; it goes with the square.
+- **The story's destinations** are `game.guide` too (`storyUi.ts` 1040–1075), the homes' (`homesUi.ts` 627–682)
+  and the bank's (1116–1128).
+- **The pump's car to find**: `planFind`/`startFind` (3471, 3517), a circle and a parked car. Not needed here.
+- **Being at a pump**: `Game.pumpHere()` (3251): in a car within 14 m of the road spot beside a fuel
+  service, or of its symbol.
+- **Real places of the square**: `world.services` (`fuel`, `fire`, `police`; `game/world.ts` 377, filled at
+  666–671), `world.banks` (380, 673–676), `world.garages`, `world.lots` (396, homes' lots). Fuel, fire, police,
+  banks and garages are made up where the map has none, about one per 1.2 km cell
+  (`inventServices`, `game/services.ts` 288), so most squares have a pump and a bank, but not every one.
+- **Roads**: `world.roads.nearest(x, y, maxD, 'traffic')` (916), `.point(line, s)` (1004),
+  `.randomPlace('traffic', x, y, minD, maxD, rnd)` (1073), `.field(x, y)` (416) and
+  `.route(field, fromX, fromY)` (488) for the way by road in metres and whether it runs `against` a one-way
+  street. `onAlong(roads, from, metres)` and `streetAt` in `game/firstDelivery.ts` (160, 145) walk on along the
+  street a car faces. `startSpot` and `besideCar` in `game/startSpot.ts` (57, 77) find the kerb for a car.
+- **The square**: 1,500 m across (`AREA_SIZE_M`, `world.ts` 46). The next one loads once the player is 450 m
+  from its centre (`RECENTRE_M`, 49). `guide` and `teamTarget` are local metres and go stale then; places on
+  the earth (`LngLat`) do not.
+
+## The five destinations, the smallest way
+
+Kept in the record as places on the earth. Picked once, in `begin()`, when the square is loaded; kept over a
+reload (a reload starts at the same spot, since `save(at)` and the address keep where the place was started).
+Picked again only if a kept place lies outside the loaded square.
+
+`pickPlaces` in `src/game/opening.ts`, from the start car's spot `S`:
+
+1. **Home = `S`**, the road spot the visit starts at (trial rule 6).
+2. **Pump**: of `world.services` with `kind === 'fuel'` (made-up ones count), the road spot beside each
+   (`roads.nearest(s.x, s.y, 150, 'traffic')`, as `stationHere` does); keep those inside the square by 200 m.
+3. **Bank**: of `world.banks`, the same.
+4. Sample about 40 road spots with `roads.randomPlace('traffic', Sx, Sy, 150, 600, rnd)`, inside the square by
+   200 m, and work out ways by road with `field` and `route`. A way is good if it is not `against` and lies
+   in its band.
+5. Choose, by `choose()` (a function of plain numbers, see tests):
+   - bank `B`: the real or made-up bank with way `S→B` in 350–900 m, nearest first; else a sampled spot
+     (`made: true`).
+   - lawyer `L`: a sampled spot with `S→L` in 250–500 and `L→B` in 250–600, nearest to 400 and 400. First try
+     `onAlong(roads, streetAt(start car), 350)`: straight on from the parked car, never against a one-way.
+   - pump `P`: the fuel spot with way `S→P` in 300–1,000; else a sampled spot (`made: true`).
+   - customer `C`: a sampled spot with `S→C` in 300–500 and `C→P` in 300–600.
+6. If a band finds nothing, widen it once by half; if still nothing, `begin()` returns false and the visit is
+   today's (a thin map).
+
+Target ways: lawyer 300–450 m, bank 300–500, home 300–700, customer 300–500, pump 300–600: about 2.2 km in
+all. At a careful 8 m/s that is under five minutes of driving; with seven short cards the whole lies near six
+active minutes. **An estimate: nobody has driven it.** The browser check prints the ways it found.
+
+**No bank in the square:** a sampled spot, ringed; the bank's card and words are the same. The map then shows
+no bank symbol there, and the game claims one. Accepted for the trial (rule 16).
+
+**No pump in reach:** `pumpHere()` needs a fuel service, so the pump's screen cannot do the repair at a
+made-up spot. The opening then does it itself on arrival: `makeWhole` (`game/repair.ts`), `countPump('free')`,
+the same line. One code path in build B, marked as the fallback.
+
+**The way there, by stage:**
+
+| Drive | Leads by | Arrival |
+| --- | --- | --- |
+| 1 lawyer, 2 bank, 3 home | `game.teamTarget` + `game.ring(RING.home, …)`, as `teamDrive.ts` does. It keeps packages, station cards, homes' panels and a change of square away with no new switch | within 12 m, slower than 1.2 m/s, in a car or on foot, no card up |
+| 4 delivery | `game.startOrder({ id: 'opening', pick: <where the van stands>, drop: C, pay: 120, say: '' })`; `teamTarget` null | the game's own: `onJobEnd('delivered')` |
+| 5 pump | `game.guide` + a ring. Not `teamTarget`: it makes `pausedBesideJob` true and the pump's screen would stay quiet (`pumpUi.ts` `busy`) | the pump's screen: `freeUsed()`; at a made-up pump the opening's own check |
+
+In drive 5 the stations' packages are laid out again. Their cards are held back through the existing hook:
+the opening wraps `game.offerWait` (580), `const before = game.offerWait; game.offerWait = () => this.running() || !!before?.();`
+(the pump's screen sets it in its constructor, so the opening is made after it).
+
+Each tick the opening puts its target back if something cleared it (`Game.start` nulls `teamTarget`, 1136),
+and works the local spot out again from the place on the earth when `game.world` is another object.
+
+## Cars, cards, cash, fines and harm
+
+- **The own car to the van.** `game.place('van', x, y, th, { colour })` (1316) stands a van at the kerb beside
+  the bank (`startSpot` + `roads.lanePoint`, as `parkedBeside` does); `game.seat(van)` (1342) puts the player
+  in it and lets go of the sedan, which stays where it is. At home a sedan is stood at the kerb with
+  `game.place('sedan', …)` and the one left at the bank is taken out with `game.remove(car)` (1329): "It is
+  when needed at the house no explanation game magic". A reload from the stage `home` on starts beside a van
+  (change 5).
+- **If the van is gone** (sunk: `sink()` 1396; or dropped with a square): a new one stands beside the player,
+  silently. The same magic, a trial rule.
+- **A card with a person's line.** `missionCard(title, text, yes, no, answer, kicker)` (`main.ts` 1174): it
+  holds the game (the clock and the active time stop). `no = ''` hides the second button (1191), so a line
+  with one button is a card with `no` empty. The kicker is the speaker ("Otto"). The portrait row
+  (`#contact-note`, `message()` in `src/arrival.ts` 11) is only shown for two fixed titles and belongs to
+  today's cast; the opening does not use it. `workContacts.ts` builds offers for hired people and needs homes
+  and a garage: not used.
+- **The first seconds.** `host.firstStep(true)` (`main.ts` 1555) rings the starting car and pulses the Get in
+  button, as the tour's first step does. Until the player is in the car and has driven 30 m, the opening shows
+  one line in `#coach` (index.html 154; the tour leaves it alone while `step < 0`) with the tour's own words:
+  `T.tourGetInKeys`/`Touch`, then `T.firstDrive.driveKeys`/`drag`. `#coach-skip` hidden. No new words.
+- **The cash with a minus.** `game.cash` cannot go below 0 (`game.ts` 453) and is not touched. The record
+  holds `debt: true` from the bank's card to Otto's line; `cashText(cash)` then returns
+  `'−' + money(DEBT - cash)` and the opening shows the caption "Your uncle's debt at the bank" in a
+  `<small id="opening-debt">` it makes itself after `#cash` (index.html 79), with a red class in
+  `src/styles.css`. It calls `host.invalidate()` (`invalidateBoxes`) when the caption comes and goes, so the
+  arrow keeps clear of the taller box.
+- **Fines and the police**: `game.lawOff = true` while the opening runs, false at `done` and on a visit the
+  opening does not own.
+- **Harm**: `Car.dent` (`game/cars.ts` 262, used at 426) is how much of a knock becomes damage. The opening
+  sets `game.car.dent = 0` for whichever car the player drives until the free repair is had, and back to 1 on
+  the car driven at `repaired`. An existing field, no switch on `Game`. "The damage physics should start only
+  later."
+- **The breakdown**: at `delivered`, and for as long as the stage is `pump`, the car driven has at most 33:
+  `if (car.hp > LIMP_HP) car.hp = LIMP_HP`. Under 35 a car is slow and smokes (`cars.ts` 329). Written as a
+  rule of the tick, so a reload and a change of car keep it.
+- **Otto's rent**: `game.cash += OTTO_RENT; game.onSave();`, once (`rent: true` in the record).
+
+## The state machine
+
+A stage is what the player is on the way to. Counts are `src/linkCount.ts` 426–526.
+
+| Stage | Begins | On the screen | Ends when | Counted as it ends |
+| --- | --- | --- | --- | --- |
+| `lawyer` | `begin()`, first visit | banner and task: "The lawyer is expecting you."; the get-in line | stopped at `L`; the lawyer's card closed | `countOpening('begin')` as it begins; `countOpening('lawyer')` on arrival |
+| `bank` | | task: the bank | stopped at `B`; the bank's card closed: `debt` on, the van stood, the player seated | `countOpening('bank')` |
+| `home` | | the minus and its caption; task: home | stopped at `S` | `countOpening('home')`, `countOpeningHomeTime(record.s)` |
+| `gate` | on arrival | Otto's card (the line, one button): `debt` off, rent paid once. Then his second card: the delivery (one button) | the second card closed | |
+| `delivery` | | the order's own line and clock | `onJobEnd('delivered')`. Any other outcome: the order begins again from where the player is | `countOpening('delivered')`; the customer's card, then the line "The van is done for today…" |
+| `pump` | | the car at 33; task: the pump | the pump's `freeUsed()` (or the made-up pump's arrival) | `countOpening('pump')` the first time `game.pumpHere()` is true (or within 14 m of a made-up pump); `countOpening('repaired')` |
+| `offer` | at once, at the pump | the pump's line as a card, then Otto's offer with yes and no | yes | `countOtto('shown')` each time his card comes up; `countOtto('no')`; `countOtto('yes')` then `countOpening('done')` |
+| `done` | | "Good. I drive for you now…"; one delivery begins as an ordinary order | never | |
+
+After a **no**: "All right. The offer stands.", nothing is taken, an order begins (`record.driving = true`),
+and at its end, whatever the outcome, Otto's card comes with "Two again. Shall I take one this time?".
+
+`countOpeningHarm`: harm is off until `repaired`, and the breakdown is the story's, so it is **not** counted as
+`limp`. Between `repaired` and `done` (the drives after a no) harm is on: `limp` the first time the car driven
+is under 35, `wrecked` at 0. Read these two as "after a no" only, for as long as rule 3 stands.
+
+### The one key
+
+`haulage-opening` in `localStorage`, read and written only with the switch on. **Not** a `3da-` name: every
+`3da-` key is gathered into an online save and replaced when one is loaded (`src/cloud.ts` 85–96, 225–244),
+and saves stay as they are. In a preview every key is kept under the preview's own prefix anyway
+(`tools/preview-storage.js`), and with `?first5` in memory only: `?first5&try=haulage` is a first visit on
+every reload.
+
+```ts
+interface OpeningRecord {
+  v: 1;
+  stage: 'lawyer' | 'bank' | 'home' | 'gate' | 'delivery' | 'pump' | 'offer' | 'done';
+  /** places on the earth; `made`: no bank or pump of the map there */
+  places: { lawyer: LngLat; bank: LngLat & { made?: true }; home: LngLat; customer: LngLat; pump: LngLat & { made?: true } } | null;
+  /** the minus is showing */
+  debt: boolean;
+  /** today's rent was handed over */
+  rent: boolean;
+  /** the free repair was had */
+  free: boolean;
+  /** after a no: a delivery is being driven before Otto asks again */
+  driving: boolean;
+  /** Otto said yes to */
+  otto: boolean;
+  /** active seconds in the opening so far, over reloads: for the time to the home */
+  s: number;
+}
+```
+
+Nothing else: no name, no address in words, no day. `readRecord(raw)` answers a fresh record for anything it
+cannot read. Written at each change of stage and every 5 s of play (`s`).
+
+`?try=haulage,again` clears the key as the page opens, so the owner can play it twice in one preview. The
+"once a browser" counts stay counted (`3da-counted`): in a preview they are only a list on the screen.
+
+### A reload, stage by stage
+
+The page starts where the place was started, which is the home.
+
+| Stage | After a reload |
+| --- | --- |
+| `lawyer`, `bank` | beside the own sedan at the start; the same places; on from there. `begin` is not counted twice (once a browser) |
+| `home` | beside a van, the minus showing, **at the home**: Otto's card comes once the camera is down. The drive is skipped. Accepted: the time to the home leans short, as the counts page says of reloads |
+| `gate` | beside the van at home; Otto's cards again; the rent only if `rent` is false |
+| `delivery` | beside the van at home; the order begins again from there, clock fresh |
+| `pump` | beside a whole van; in it, the tick sets 33; the way to the pump |
+| `offer` | Otto's card again once the camera is down (counted `again`); `driving` is dropped: he asks at once |
+| `done` | today's game. `opening.begun()` keeps the tour away; `countOpeningBack()` runs as the page opens |
+
+Another city chosen mid-way: the stage is kept, the places are picked again there.
+
+### What `done` leaves behind
+
+- `running()` is false: `storyQuiet()`, `offersBlocked()` and `tutoring()` are today's again, `lawOff` false,
+  harm on, the pump charges $40 at every pump for as long as the switch is on.
+- The story (`3da-story`) begins on its next look: what the player has is ticked silently and **chapter 1,
+  "Arrival", opens**, asking for a delivery counted from that moment (`begin`, `story.ts` 424). The delivery
+  after the yes does it; "Making rent" and the first-home offer follow as today. Proposed as the least
+  surprising, because it is exactly what a player who skipped the tour gets. **A trial rule (14), not agreed:**
+  what becomes of chapters 1 to 3 is the build plan's "Later", on the owner's word.
+- Cash, the number of deliveries, the driving skill and trophies earned are the browser's ordinary game, as
+  after any play. No home, no tenant, no garage, no hire.
+- The next visit starts beside a sedan, as every visit does.
+
+## The module split
+
+### `src/openingTrial.ts` (build A)
+
+The pattern of `src/pumpTrial.ts`:
+
+```ts
+export interface OpeningTrial { on: boolean; again: boolean }
+export function openingTrial(search: string, allowed: boolean): OpeningTrial;
+export const OPENING_TRIAL: OpeningTrial; // isPreview() || import.meta.env.DEV, read once
+```
+
+### `src/game/opening.ts` (rules, no screen, no DOM; build A, extended by B)
+
+```ts
+export const KEY = 'haulage-opening';
+export const DEBT = 1200, OTTO_RENT = 60, DELIVERY_PAY = 120, LIMP_HP = 33; // this plan's numbers
+export const ARRIVE_M = 12, ARRIVE_SPEED = 1.2;
+export type Stage = …; export const STAGES: readonly Stage[];
+export interface OpeningRecord { … }
+export const fresh = (): OpeningRecord;
+export function readRecord(raw: string | null): OpeningRecord;
+export function loadRecord(): OpeningRecord; export function storeRecord(r: OpeningRecord): void; export function clearRecord(): void;
+/** from this stage on the player drives the van: the starter kind of a reload */
+export const inVan = (s: Stage): boolean;            // home, gate, delivery, pump, offer
+/** the ways one candidate has, and the bands: pure numbers */
+export interface Cand { at: number; metres: number[]; against: boolean }
+export function choose(cands: Cand[], bands: Array<[number, number]>, ideal: number[]): number | null;
+/** the five places for a square, or null */
+export function pickPlaces(world: PlacesWorld, start: { x: number; y: number; th: number }, rnd?: () => number): Places | null;
+// build B:
+/** what Otto's card does next: pure */
+export function ottoAfter(r: OpeningRecord, answer: boolean): OpeningRecord;
+```
+
+`PlacesWorld` is the part of `World` it reads (`roads`, `services`, `banks`, `half`, `proj`), so a test can
+hand it a small net.
+
+### `src/openingUi.ts` (the screen; build A makes it, build B fills three stages)
+
+```ts
+export interface OpeningHost {
+  game: Game;
+  trial: OpeningTrial;
+  toast: (text: string, kind?: 'good' | 'bad' | 'info', ms?: number) => void;
+  card: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string) => void;
+  /** another card, a menu, the map, a result */
+  blocked: () => boolean;                 // screenBusy
+  firstStep: (on: boolean) => void;
+  /** the player's name for the company, '' where none is kept */
+  name: () => string;                     // lastName (scores.ts 72)
+  touch: () => boolean;
+  invalidate: () => void;                 // invalidateBoxes
+}
+export class OpeningUi {
+  constructor(host: OpeningHost);         // with the switch off: returns at once, reads and writes nothing
+  wanted(v: { guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean;
+  running(): boolean;                     // this place is the opening's and it is not done
+  begun(): boolean;                       // a record beyond a fresh one, or done
+  inVan(): boolean;
+  begin(): boolean;
+  arriveLine(): string;
+  cashText(cash: number): string | null;
+  taskLine(far: string): string | null;
+  repairDue(): boolean;                   // build A: false
+  repaired(): void;                       // build A: nothing
+  places(): Record<string, { x: number; y: number }> | null; // local metres, for the browser check
+  tick(dt: number): void;                 // public for the tests; pushed to game.ticks
+}
+```
+
+**The seam between the builds.** Build A's machine has every stage in its type and a table of handlers. For
+`delivery`, `pump` and `offer` build A has one stand-in, `rest()`: it sets the stage to `done` **without**
+counting `done` and says nothing, so build A's pull request can be played to the gate and leaves an ordinary
+game. Build B replaces `rest()` and nothing else of A's.
+
+### Build A: the switch, the record, stages `lawyer` to `gate`, the frame
+
+Files: `src/openingTrial.ts`, `src/game/opening.ts`, `src/openingUi.ts`, `src/main.ts` (changes 1–18, with 3's
+hooks answering false until B), `src/game/game.ts` (`lawOff`), `src/styles.css` (the caption), the three
+language files, `tests/opening.test.ts`, `tests/game.test.ts`, `tools/opening-test.mjs`, a devlog entry.
+
+Tests (`tests/opening.test.ts`, set up as `tests/pump.test.ts` is: `three` mocked, `linkCount` mocked into a
+list):
+
+- the switch: on with `?try=haulage` only where allowed; `again`; off for `?try=pump`;
+- with the switch off `new OpeningUi(host)` pushes no tick, wraps nothing, and never reads or writes `KEY`
+  (spy on `localStorage`);
+- `KEY` does not begin with `3da-`; `readRecord` gives a fresh record for null, rubbish, an unknown stage,
+  another `v`;
+- `choose`: inside the bands, nearest the ideal, never one that is `against`, null when none fits;
+  `pickPlaces` on a small net: five places inside the square, the home is the start, a real bank and pump
+  taken when in reach, `made` when not;
+- arrival: nothing while moving or 20 m off; once, when stopped within 12 m; not while `blocked()`;
+- the stages in order, with what is counted: `begin`, `lawyer`, `bank`, `home`, a home-time band from
+  `record.s`; **`countPlay` never called with `tour` or `journey`**;
+- the minus: `cashText` null before the bank, `−$1,200` after its card (and `−$1,150` with $50), null after
+  Otto's line; `game.cash` unchanged by it;
+- the rent once: a second `OpeningUi` on the same storage at `gate` pays nothing more;
+- a reload at each of A's stages: `inVan()`, the stage kept, the places kept;
+- `wanted` false for a guessed city, a sent run, a party, an invitation, a sample, a done record;
+- every new word is in `en`, `de` and `pt`, and each line of [opening-lines.md](opening-lines.md) equals its
+  entry (the test reads the table: "use them as written").
+
+`tests/game.test.ts`: with `lawOff` an offence adds no heat and a fine takes nothing; without it both are as
+before (a test that fails before the change).
+
+### Build B: stages `delivery`, `pump`, `offer`, the end, their counts
+
+Files: `src/openingUi.ts` (`rest()` replaced), `src/game/opening.ts` (`ottoAfter`), `src/main.ts` (nothing
+new: change 3's hooks now answer), the three language files (B's lines), `tests/opening.test.ts`,
+`tools/opening-test.mjs`, `docs/opening-counts.md` and `docs/pump-repair.md` brought in step, a devlog entry.
+
+How:
+
+- `delivery`: `game.teamTarget = null`, `startOrder`; `game.onJobEnd` is wrapped (keep `main.ts`'s own, call
+  it first). After the take, `game.job.left = game.job.clock0 = Math.max(game.job.left, 240)`: a generous
+  clock, as package 4 of the build plan asks. `game.events` listeners that see the delivery: the depot
+  (`depotUi.ts` 62, an unknown id: check that it does nothing), the garage (silenced by change 13), the
+  company (`companyUi.ts` 89: looks the id up, finds none), the trophies (as in any play).
+- `pump`: `repairDue = () => stage === 'pump' && !record.free`; `repaired()` sets `free`, `dent = 1`, counts,
+  and opens the pump's card with the line. The pump's own toast `T.pumpFree` comes too; if both read as one
+  too many, drop the toast for a host that has `freeUsed` (one line in `pumpUi.ts`, with its test).
+- `offer`: `card(company name, line, T.openingOttoYes, T.openingOttoNo, answer, 'Otto')`.
+
+Tests added:
+
+- the delivery starts an order to the customer; `late`, `caught`, `dropped` start it again and count nothing;
+  `delivered` counts once, shows the customer's line, and the car driven is at 33 and stays there;
+- harm: `dent` 0 on the car driven until `repaired`, 1 after;
+- `repairDue()` only at `pump` with `free` false; `repaired()` counts `repaired`, and with `pumpDoes` the next
+  stop is `offer` (paid) or `short`;
+- the made-up pump: repaired on arrival, `countPump('free')`;
+- Otto: shown counts `shown`; no counts `no`, cash unchanged, a delivery begins, and at its end the card comes
+  again with the "again" line; yes counts `yes` then `done`, `running()` false, `lawOff` false;
+- a reload at `delivery`, `pump`, `offer` and `done`.
+
+### The browser check, `tools/opening-test.mjs` (A writes it to the gate, B to the end)
+
+In the style of `tools/pump-test.mjs`: the dev server, the stand-in map (`tools/stand-in-map.mjs`),
+`**/*.supabase.co/**` answered 503, the car stood by hand at `opening.places()` because the test browser is
+too slow to drive. A fresh browser, no seed, `?try=haulage` (no `nochristmas`: the opening must take the
+Christmas run's place by itself).
+
+1. Landed: no tour card ("1 of 4", `T.tourStep`), the get-in line, the starting car ringed, the banner's line, the task line.
+2. At each place: nothing while rolling; stopped, the card with the line as written, in English; one pass in
+   German and one in Portuguese reads each card once.
+3. After the bank: `#cash` begins with "−", the caption is up, `game.cash` is unchanged, the player sits in a
+   van. After Otto: the minus and the caption are gone, the cash is up by the rent, once.
+4. `page.reload()` at `bank`, `home` and `pump`: the stage is kept, a van from `home` on.
+5. The delivery: stood at the drop, "Delivered"; `#carhp` under 35%.
+6. At the pump: the bar full, the cash unchanged, no price card. Then Otto: no, a delivery, his card again,
+   yes. Then a dented car at a pump is asked $40.
+7. The words that would have been counted, read from the page
+   (`(await import('/src/linkCount.ts')).notSent()`): `opening` begin, lawyer, bank, home, a home band,
+   delivered, pump, repaired, done; `otto` offered, no, again, yes2; `pump` free; **none of kind `tour` or
+   `journey`**, no `firsthome`.
+8. `localStorage`: `haulage-opening` holds `done`; `3da-coached`, `3da-story` (until done), `3da-homes`,
+   `3da-garage` were not written by the opening.
+9. The switch off (`?try=nochristmas`, a fresh browser): the tour's first card as today, `tour` 1 kept, and no
+   `haulage-opening` key. And `?try=haulage` with a seeded friend's run link: the run, not the opening.
+10. A phone (390×844, touch): the cards cover no button; `PHONE_SHOT` keeps a picture of the minus.
+11. It prints the five ways by road it found, in metres.
+
+`tools/first-minute-test.mjs` and `tools/pump-test.mjs` must pass unchanged.
+
+## The words
+
+From [opening-lines.md](opening-lines.md), as written, under keys `opening…` in `en.ts`, `de.ts`, `pt.ts`.
+
+**Not in that page, and needed.** Drafts of this plan for the owner to change, German and Portuguese not read
+by a native speaker:
+
+| Key | English | Deutsch | Português |
+| --- | --- | --- | --- |
+| `openingLawyer` (kicker) | The lawyer | Der Anwalt | O advogado |
+| `openingBank` (kicker) | The bank | Die Bank | O banco |
+| `openingCustomer` (kicker) | The customer | Die Kundin | A cliente |
+| `openingToBank` (task) | To the bank | Zur Bank | Ao banco |
+| `openingToHome` (task) | Drive the van home | Fahr den Transporter nach Hause | Leve a van para casa |
+| `openingToPump` (task) | To the pump | Zur Tankstelle | Ao posto |
+| `openingCompany(name)` | `${name}` Haulage | Spedition `${name}` | Transportadora `${name}` |
+
+Reused: "Otto" as a kicker needs no key; `T.gotIt` for a card's one button; `T.takeJob` for the delivery's;
+`T.thePump` for the pump's line; the tour's get-in and drive lines. The company's name is the title of the
+lawyer's card and of Otto's cards: `openingCompany(name)` with a name kept in `3da-name`, else "Your haulage
+company".
+
+## Contradictions, and the reading chosen
+
+Each reading is a rule of the trial, not a decision.
+
+1. **When the minus goes.** The build plan (packages 3 and 4) and the picture: with the first delivery's pay.
+   The owner's later word: Otto's saved-up rent settles it. Chosen: at Otto's line at the gate.
+2. **What Otto takes** (build plan, point 1). Chosen as given: one of two, the player the other. Not shown.
+3. **The van at the pump** (point 2). Chosen as given: repaired at once, the player stays in it.
+4. **How the van is kept** (point 3). Chosen: not at all. The van is a car in the world and a starter kind on
+   a reload; no garage record, no field in the save, because saves must not change.
+5. **Harm before the delivery** (point 4). Chosen: no harm until the free repair (`Car.dent = 0`), then the
+   breakdown sets 33. No floor at a third.
+6. **Fines** (point 5). Chosen as given: none, and no chase, until `done`.
+7. **Otto as the first hire against 19 December** (point 6: "Taxis come first in automation"). The trial hires
+   nobody (rule 12), so the code writes down neither. It stays open with the owner.
+8. **The base "at the address you typed"** (package 3, the picture). The trial makes no home: the home is the
+   start spot. So "rent by the day" is today's rent once; a rent on later days needs a home record and waits.
+9. **"Home opens"** in the picture: not built; the Home screen waits on the owner.
+10. **"One key."** The opening keeps one key. The counts keep three of their own, built before on this branch
+    (`3da-counted`, `3da-opening-day`, `3da-otto-asks`, [counts](opening-counts.md)), and ordinary play keeps
+    the game's own (cash, deliveries, skill, trophies). Read as: one key for what the opening remembers.
+11. **The key's name.** The numbers page warns that `3da-` keys travel into an online save. Chosen: a name
+    outside `3da-`, so no save holds it and none replaces it.
+12. **The pump needs its own switch.** The pump's screen exists only with `?try=pump`. Chosen: `?try=haulage`
+    switches the pump on too; after the opening every pump charges $40 for as long as the switch is on.
+13. **The pump keeps quiet in "the first visit's tour"** ([pump notes](pump-repair.md), trial rule 3: "the
+    story's build has to let it through"). The opening never sets `step`, so the pump is not silenced; and
+    drive 5 uses `guide`, not `teamTarget`, for the same reason.
+14. **`pump: shown`** is not counted for a free repair ([counts](opening-counts.md)), and `opening: pump` is
+    the arrival. Kept as written.
+15. **`limp`.** The counts page: "the van under 35". Every van is under 35 after the breakdown, so that would
+    say nothing. Chosen: counted only for harm after `repaired`.
+16. **Until 26 December every visit begins with a Christmas run.** With the switch on the opening takes its
+    place for a browser that has not finished it; afterwards Christmas is as today.
+17. **The lines page has no task lines, speakers or company name with a name.** Drafted above.
+18. **"The van is outside."** The bank's line reads as if the player walks to it. The trial seats them (rule 7).
+
+## Open points for the owner
+
+- Walking to the van at the bank instead of being seated in it.
+- The three amounts and the 33 (rule 15); whether the minus should be a number at all.
+- What the story does after the opening (rule 14).
+- Whether Otto's delivery should be seen or paid (rule 12), and what a no should cost in time (rule 11).
+- The drafted words.
+
+## Not checked
+
+Nothing was run. The ways by road, the six minutes and the behaviour of `teamTarget` outside a shared job were
+read from the code, not tried. `companyUi.ts`, `depotUi.ts` and `trophies.ts` were read only at the lines
+named. The stand-in map was not checked for a bank or a pump within the bands. Open pull requests that touch
+`src/main.ts` were not compared with the changes listed here.

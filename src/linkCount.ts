@@ -21,6 +21,15 @@
  * opened, its delivery made, as "bday-made", "party-opened" and so on. Not the names, the plan, what is brought,
  * the place or the link (the owner, 30 November 2026: "how many parties get thrown and wishes are sent").
  *
+ * The haulage opening and the pump (`count_play`, kinds "opening", "otto" and "pump"; the owner, 23 December 2026:
+ * "Yes build the counts in"). Built, and counted by nobody yet: the database drops these three kinds until
+ * `docs/supabase/play_counts_opening.sql` is applied on the owner's word, and most of them have no caller before
+ * the opening is built. Their words are listed and explained where they are sent, at the end of this file.
+ *
+ * A preview and the dev server send nothing. There, each word that would have been counted is kept in a list
+ * in the page's memory with the active minute and second it happened at (`notSent`), and the developer console
+ * shows it as "Counts (not sent)".
+ *
  * What is sent is one word ("made", "opened" or "youtube") and that square, for example "53,10".
  * Not the link, not a name, not the street or the town. The tally is a number per day, word and
  * square. Nothing is kept in the player's browser for it, so a link opened twice is counted twice.
@@ -118,8 +127,32 @@ export function playingAt(at: Place): void {
 
 // ---------------------------------------------------------------- play
 
+/** Seconds of active play on this page: the clock `countTime` keeps (driving or walking, not paused, not on a card). */
+let active = 0;
+export const activeSeconds = (): number => active;
+
+/** A word that would have been counted, and when on the active clock. Kept in memory only, never sent. */
+export interface NotSent {
+  kind: string;
+  detail: string;
+  minute: number;
+  second: number;
+}
+const tally: NotSent[] = [];
+/** What a preview or the dev server would have counted on this page, oldest first. */
+export const notSent = (): readonly NotSent[] => tally;
+const TALLY_MOST = 500;
+
+/** In a preview or on the dev server: the word goes on the list instead of to the database. No network. */
+function keep(kind: string, detail: string): void {
+  if (!isPreview() && !import.meta.env.DEV) return;
+  const s = Math.floor(active);
+  tally.push({ kind, detail, minute: Math.floor(s / 60), second: s % 60 });
+  if (tally.length > TALLY_MOST) tally.shift();
+}
+
 function send(kind: string, detail = ''): void {
-  if (quiet()) return;
+  if (quiet()) return keep(kind, detail);
   // nothing waits for this and nothing depends on it
   void fetch(PLAY, {
     method: 'POST',
@@ -272,6 +305,7 @@ export function countTime(
   }
   return (dt) => {
     seconds += dt;
+    active = seconds;
     if (next && next < thresholds.length && seconds >= thresholds[next]) advance();
   };
 }
@@ -299,12 +333,8 @@ const COUNTED = '3da-counted';
 /** counted on this page, for a browser that keeps nothing */
 const countedHere = new Set<string>();
 
-/** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
-export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
-  if (step === 'bought' || step === 'otherflat') journey.mark('keys');
-  if (step === 'repaired') journey.mark('repair');
-  if (step === 'later') return send('firsthome', step);
-  const key = `firsthome:${step}`;
+/** Whether this is the first time in this browser for the key: it is noted in the browser's list, never sent. */
+function firstTime(key: string): boolean {
   let before = countedHere.has(key);
   countedHere.add(key);
   try {
@@ -315,7 +345,15 @@ export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
   } catch {
     /* nothing kept in this browser: once for this page */
   }
-  if (!before) send('firsthome', step);
+  return !before;
+}
+
+/** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
+export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
+  if (step === 'bought' || step === 'otherflat') journey.mark('keys');
+  if (step === 'repaired') journey.mark('repair');
+  if (step === 'later') return send('firsthome', step);
+  if (firstTime(`firsthome:${step}`)) send('firsthome', step);
   else if (step === 'offered') send('firsthome', 'again');
 }
 
@@ -336,3 +374,143 @@ export function newJourney(report: (word: Milestone) => void) {
   return { start: () => mark('begin'), mark, delivery: () => mark(seen.has('first') ? 'second' : 'first') };
 }
 export const journey = newJourney(word => send('journey', word));
+
+// ---------------------------------------------------------------- the haulage opening, Otto and the pump
+
+/**
+ * Built on the owner's word of 23 December 2026 ("Yes build the counts in") and not switched on: the database
+ * drops the kinds "pump", "opening" and "otto" until `docs/supabase/play_counts_opening.sql` is applied, which
+ * waits for his word. What they are for: `docs/opening-counts.md`. Counts only, as everywhere: a word and a
+ * number for the day. The word lists below are the ones the database lists (`tests/playCounts.test.ts`).
+ */
+
+/**
+ * The repair at a pump, kind "pump", each counted every time:
+ * - "shown": the card with the repair on the screen;
+ * - "free": the opening's first repair, which costs nothing; "paid": a repair paid for;
+ * - "short": refused for lack of money; "closed": the card left without a repair;
+ * - "paid-job" and "short-job": the same two during a job, should a repair be allowed there.
+ * The price is not sent: each price and its date belong in the devlog.
+ */
+export const PUMP = ['shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job'] as const;
+export type PumpWord = (typeof PUMP)[number];
+export function countPump(word: PumpWord): void {
+  send('pump', word);
+}
+
+/** The stages of the haulage opening, in order: each once a browser. */
+export const OPENING_STAGES = ['begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done'] as const;
+/** How long it took to the home, in active minutes: under 3, 3 to 5, 5 to 8, over 8. Once a browser. */
+export const OPENING_HOME_TIME = ['home-u3', 'home-3to5', 'home-5to8', 'home-over8'] as const;
+/** The van's harm: slow and smoking for the first time on this page (under 35), and wrecked. Once a page load. */
+export const OPENING_HARM = ['limp', 'wrecked'] as const;
+/** Here again after the opening was finished: on the next day, and within a week. Once a browser. */
+export const OPENING_BACK = ['back-next', 'back-week'] as const;
+/** Every word of the kind "opening". */
+export const OPENING = [...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK] as const;
+export type OpeningStage = (typeof OPENING_STAGES)[number];
+
+/** The day the opening was finished, kept in the browser like `3da-visit-day` and never sent. */
+const OPENING_DAY = '3da-opening-day';
+
+/** A stage of the opening reached, once a browser. "done" also keeps the day, for `countOpeningBack`. */
+export function countOpening(stage: OpeningStage): void {
+  if (!firstTime(`opening:${stage}`)) return;
+  if (stage === 'done') {
+    try {
+      localStorage.setItem(OPENING_DAY, today());
+    } catch {
+      /* nothing kept: no return is counted for this browser */
+    }
+  }
+  send('opening', stage);
+}
+
+/** The band a time to the home falls in. What is sent is the band, never the time. */
+export function homeTimeBand(seconds: number): (typeof OPENING_HOME_TIME)[number] {
+  return seconds < 180 ? 'home-u3' : seconds < 300 ? 'home-3to5' : seconds < 480 ? 'home-5to8' : 'home-over8';
+}
+
+/**
+ * The home reached: how long it took, as a band, once a browser. The time is the active clock of this page
+ * (`activeSeconds`), so a page loaded again on the way counts only what came after: the caller may pass its own.
+ */
+export function countOpeningHomeTime(seconds = activeSeconds()): void {
+  if (firstTime('opening:home-time')) send('opening', homeTimeBand(seconds));
+}
+
+const harmed = new Set<string>();
+/** The van under 35 ("limp") or wrecked, once a page load. */
+export function countOpeningHarm(what: (typeof OPENING_HARM)[number]): void {
+  if (harmed.has(what)) return;
+  harmed.add(what);
+  send('opening', what);
+}
+
+/** Whole days from one YYYY-MM-DD to another, on this device's calendar; NaN where either is not a day. */
+function daysBetween(from: string, to: string): number {
+  const at = (day: string): number => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  };
+  return Math.round((at(to) - at(from)) / 86400000);
+}
+
+/**
+ * A browser that finished the opening is here again: "back-next" on the day after, "back-week" on any of the
+ * seven days after (so the day after counts as both), each once a browser. It undercounts: a browser that
+ * keeps nothing, or another device, is not seen. To be called as a visit begins.
+ */
+export function countOpeningBack(): void {
+  let done: string | null = null;
+  try {
+    done = localStorage.getItem(OPENING_DAY);
+  } catch {
+    return;
+  }
+  if (!done) return;
+  const days = daysBetween(done, today());
+  if (!(days >= 1 && days <= 7)) return;
+  if (days === 1 && firstTime('opening:back-next')) send('opening', 'back-next');
+  if (firstTime('opening:back-week')) send('opening', 'back-week');
+}
+
+/**
+ * Otto's offer, kind "otto":
+ * - "offered": his card shown for the first time in this browser; "again": each later showing;
+ * - "no": each time he is turned down;
+ * - "yes1", "yes2", "yes3plus": the yes, with the showing it came on (the first, the second, a later one),
+ *   once a browser.
+ * How often the card was shown is a number kept in the browser (`3da-otto-asks`); only the word is sent.
+ */
+export const OTTO = ['offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus'] as const;
+const OTTO_ASKS = '3da-otto-asks';
+/** shown on this page, for a browser that keeps nothing */
+let ottoAsksHere = 0;
+
+function ottoAsks(): number {
+  try {
+    const n = Number(localStorage.getItem(OTTO_ASKS) ?? '0');
+    return Math.max(ottoAsksHere, Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
+  } catch {
+    return ottoAsksHere;
+  }
+}
+
+/** Otto's card shown, or its answer. */
+export function countOtto(what: 'shown' | 'no' | 'yes'): void {
+  if (what === 'no') return send('otto', 'no');
+  if (what === 'shown') {
+    const asks = ottoAsks() + 1;
+    ottoAsksHere = asks;
+    try {
+      localStorage.setItem(OTTO_ASKS, String(asks));
+    } catch {
+      /* nothing kept in this browser: counted for this page */
+    }
+    return send('otto', asks === 1 ? 'offered' : 'again');
+  }
+  if (!firstTime('otto:yes')) return;
+  const asks = ottoAsks();
+  send('otto', asks <= 1 ? 'yes1' : asks === 2 ? 'yes2' : 'yes3plus');
+}

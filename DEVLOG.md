@@ -216,6 +216,19 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · Counts for the haulage opening and the pump · Built, not switched on
+
+The owner, asked whether the new counts are built in now and switched on by one database change on his word:
+“Yes build the counts in”. Three kinds are in the code: `opening` (each stage once a browser, the time to the
+home as a band of minutes, the van slow or wrecked, back the next day or within a week), `otto` (offered,
+again, no, and the yes with the ask it came on) and `pump` (shown, free, paid, short, closed, and two words
+for a repair during a job). The database drops all three until
+[`play_counts_opening.sql`](docs/supabase/play_counts_opening.sql) is applied, which waits for his word; it
+was written from the function live that day and changes nothing else. Nothing calls most of them yet: the
+opening, Otto's card and the pump's card are not built here. In a preview the same words are listed in the
+developer console with the minute they happened at, and nothing is sent. [The words and how to read them](docs/opening-counts.md).
+No change to the live game or the database.
+
 ## 22 December 2026 · Master project index · Merged in #140
 
 The owner: “Ok merge #140 and update Now”. Claude verified the six findings of its first review

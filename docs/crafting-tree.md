@@ -24,7 +24,8 @@ So:
   the start. It needs more than one person, which is what makes it later.
 - **The gas station comes later, and is bought.** The owner, 23 December, asked whether it is still earned
   through a story mission and owned at a later level: "It should be able to be bought later yes." So it is
-  not part of the opening, where the pump is only where the van is repaired. His earlier lines below
+  not part of the opening, where the pump is only where the van is repaired. On that repair he said the same
+  day: "Every pump as a rule"; see [the handoff](pump-repair.md). His earlier lines below
   ("You earn the gas station through the story mission", "The station is yours") are from before the
   exchange: that the player can own it stands; whether a story mission still has a part in it, he has not
   said. At which level and for how much is open.

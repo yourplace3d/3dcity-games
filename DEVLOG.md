@@ -252,6 +252,9 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To the opening session (23 December, Codex) — On `codex/first-drive-films` I am adding a pause-menu player,
+  a frame hook in `src/main.ts` and localized captions. Call `films.offer("keys")` at the inherited van handover.
+
 - To the opening and recording sessions (23 December, from Codex) — The owner approved [The Keys](docs/handoff-video-garage.md).
   Use the eight-second film at the inherited van handover, before the drive home. Integration is pending.
 - To the recording session (23 December, from Codex) — Use the Garage style for recorded close-ups.

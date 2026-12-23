@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 23 December 2026, 19:10 UTC, by Claude. This block is changed on `main` only
+Last changed 23 December 2026 by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **A new opening, decided 23 December · being built · nothing of it is live**
@@ -76,7 +76,11 @@ In a Claude Code cloud session, set `PROJECT_REPOS` to the session's repositorie
 (`Adam2kg/…`, not `adam2kg/…`) and check `repos` first. [Two findings are open](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156): a repository asked for
 in lower case is left out without a warning (N1), and there `--repo` alone narrows what later searches cover (N2).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `56b6839`, [deploy 152](https://github.com/yourplace3d/3dcity-games/actions/runs/51180561974), verified 22 December at 22:02 UTC.
+**Live** at https://mindmacher.com/3da/ — `main` at `ed18812`, [deploy 153](https://github.com/yourplace3d/3dcity-games/actions/runs/51399460140), verified 23 December.
+[Forest edges, water and reeds #147](https://github.com/yourplace3d/3dcity-games/pull/147) is live.
+Both entry scripts matched the local production build byte for byte. Berlin-Buch opened into play.
+
+**Previous release** at `56b6839`, [deploy 152](https://github.com/yourplace3d/3dcity-games/actions/runs/51180561974), verified 22 December at 22:02 UTC.
 [Property and cash #143](https://github.com/yourplace3d/3dcity-games/pull/143) prevents home markers jumping to a neighbour when the original building is missing.
 A cancelled new purchase sends the homes actually kept. Garage sales require room for the whole price.
 Contested-home refunds use cash, then the bank, then wait for room. Delivery receipts show actual cash added.
@@ -263,7 +267,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 23 December 2026 · Forest edges, water and reeds · Trial
+## 23 December 2026 · Forest edges, water and reeds · Released in [#147](https://github.com/yourplace3d/3dcity-games/pull/147)
+
+On the Berlin-Buch replay, overhead driving drew 57–80 of 492 reed clumps. Median frame time changed
+by +1.8% and −3.7% in opposite test orders (60 frames per setting per run, 480 × 360 SwiftShader).
+No physical iPad timings were collected. All 1,128 tests and the GitHub browser check passed.
 
 The owner asked for more varied woods, water and wetlands and a performance check.
 The [scenery comparison](docs/graphics.md#forest-edges-water-and-reeds--23-december-2026-trial)

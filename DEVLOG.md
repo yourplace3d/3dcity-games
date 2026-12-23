@@ -76,7 +76,11 @@ In a Claude Code cloud session, set `PROJECT_REPOS` to the session's repositorie
 (`Adam2kg/…`, not `adam2kg/…`) and check `repos` first. [Two findings are open](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156): a repository asked for
 in lower case is left out without a warning (N1), and there `--repo` alone narrows what later searches cover (N2).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `ed18812`, [deploy 153](https://github.com/yourplace3d/3dcity-games/actions/runs/51399460140), verified 23 December.
+**Live** at https://mindmacher.com/3da/ — `main` at `71dae06`, [deploy 154](https://github.com/yourplace3d/3dcity-games/actions/runs/51423863208), verified 23 December.
+[Adaptive surface detail #149](https://github.com/yourplace3d/3dcity-games/pull/149) is enabled by default.
+Both entry scripts matched the local production build byte for byte.
+
+**Previous release** at `ed18812`, [deploy 153](https://github.com/yourplace3d/3dcity-games/actions/runs/51399460140), verified 23 December.
 [Forest edges, water and reeds #147](https://github.com/yourplace3d/3dcity-games/pull/147) is live.
 Both entry scripts matched the local production build byte for byte. Berlin-Buch opened into play.
 
@@ -267,12 +271,16 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 23 December 2026 · Surface detail at driving height · Preview trial
+## 23 December 2026 · Surface detail at driving height · Released in #149
 
 The owner asked to try the [surface study](docs/graphics.md#surface-study--23-december-2026)
 while keeping the game playable anywhere. Generic roof rows, paving, asphalt, ground, foliage
-and water detail reuse the current map and camera. Check motion and frame time on iPad
-before deciding on release. Street-level mode remains on the wishlist.
+and water detail reuse the current map and camera. Street-level mode remains on the wishlist.
+
+The owner wrote “Ok then put it live with the automatic graphics adjustment”.
+The first connection timed out before upload. The retry succeeded. In the live Berlin WebGL test,
+simulated slow and fast frames switched roof detail from full to off and back to full, and shadow
+resolution from 2048 to 1024 and back. Physical iPad performance remains unmeasured.
 
 ## 23 December 2026 · Street-level mode stays on the wishlist
 

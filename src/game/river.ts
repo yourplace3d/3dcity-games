@@ -18,6 +18,7 @@
  * wall stands across the river where two tiles meet.
  */
 
+import { addSurface } from './surfaceDetail';
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial } from 'three';
 import polygonClipping, { type Geom, type MultiPolygon } from 'polygon-clipping';
 import type { AreaFeature, LineFeature } from '../geo/osm';
@@ -337,7 +338,7 @@ const WATER = '#5d9dc8';
  * height of the ground as drawn; `covered` says where the coping would show through something that
  * lies over the edge (a pier, the end of a bridge). Put the group into the scene as it is.
  */
-export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'sizeM'>, ground: (x: number, y: number) => number, half: number, covered: (x: number, y: number) => boolean, shaded = false, variation = false): Group | null {
+export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'sizeM'>, ground: (x: number, y: number) => number, half: number, covered: (x: number, y: number) => boolean, shaded = false, variation = false, surfaces = false): Group | null {
   if (!bodies.length) return null;
   const wet = waterTest(bodies);
   const g = new Group();
@@ -444,6 +445,7 @@ export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'siz
   const water = new Mesh(wgeo, new MeshStandardMaterial({
     color: shaded ? 0xffffff : WATER, vertexColors: shaded, roughness: 0.42, metalness: 0.05,
   }));
+  if (shaded && surfaces) addSurface(water.material, 'water');
   water.receiveShadow = true;
   // drawn before the ground, which is cut away over it: where the ground is not cut it covers the water
   water.renderOrder = -1;

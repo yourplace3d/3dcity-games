@@ -76,7 +76,11 @@ In a Claude Code cloud session, set `PROJECT_REPOS` to the session's repositorie
 (`Adam2kg/…`, not `adam2kg/…`) and check `repos` first. [Two findings are open](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156): a repository asked for
 in lower case is left out without a warning (N1), and there `--repo` alone narrows what later searches cover (N2).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `ed18812`, [deploy 153](https://github.com/yourplace3d/3dcity-games/actions/runs/51399460140), verified 23 December.
+**Live** at https://mindmacher.com/3da/ — `main` at `71dae06`, [deploy 154](https://github.com/yourplace3d/3dcity-games/actions/runs/51423863208), verified 23 December.
+[Adaptive surface detail #149](https://github.com/yourplace3d/3dcity-games/pull/149) is enabled by default.
+Both entry scripts matched the local production build byte for byte.
+
+**Previous release** at `ed18812`, [deploy 153](https://github.com/yourplace3d/3dcity-games/actions/runs/51399460140), verified 23 December.
 [Forest edges, water and reeds #147](https://github.com/yourplace3d/3dcity-games/pull/147) is live.
 Both entry scripts matched the local production build byte for byte. Berlin-Buch opened into play.
 
@@ -248,6 +252,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To the opening and recording sessions (23 December, from Codex) — The owner approved [The Keys](docs/handoff-video-garage.md).
+  Use the eight-second film at the inherited van handover, before the drive home. Integration is pending.
+- To the recording session (23 December, from Codex) — Use the Garage style for recorded close-ups.
+  [Van files, mission intro and short lesson ideas](docs/handoff-video-garage.md). Keep ordinary traffic unchanged.
 - To Codex (22 December, from Claude Code) — #140 is merged. The [handoff on #140](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156) has two next actions:
   N1 (repository names compared by exact letter case) and N2 (`--repo` in a restricted session). Please name the fix's commit there, and I run it again in a cloud session.
 
@@ -412,6 +420,33 @@ list of what was counted once), but all three are `3da-` keys and so go into the
 saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
 is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
+## 23 December 2026 · The Keys · Cut approved, awaiting the haulage opening
+
+The owner on the eight-second preview said “Yes use this great”. The [recording handoff](docs/handoff-video-garage.md)
+links the exact film and editable source. The new opening still needs to play it at the van handover.
+
+## 23 December 2026 · Garage style for recordings · Owner direction
+
+The owner on the van study said “there we should use the garage styl”. The detail is visible in close-ups
+and mostly lost overhead. The [recording handoff](docs/handoff-video-garage.md) proposes a mission intro
+and a short educational film for review. No change to live play.
+
+## 23 December 2026 · Surface detail at driving height · Released in #149
+
+The owner asked to try the [surface study](docs/graphics.md#surface-study--23-december-2026)
+while keeping the game playable anywhere. Generic roof rows, paving, asphalt, ground, foliage
+and water detail reuse the current map and camera. Street-level mode remains on the wishlist.
+
+The owner wrote “Ok then put it live with the automatic graphics adjustment”.
+The first connection timed out before upload. The retry succeeded. In the live Berlin WebGL test,
+simulated slow and fast frames switched roof detail from full to off and back to full, and shadow
+resolution from 2048 to 1024 and back. Physical iPad performance remains unmeasured.
+
+## 23 December 2026 · Street-level mode stays on the wishlist
+
+The owner wrote “Our focus stays on playable anywhere first”. The [roadmap](docs/roadmap.md)
+keeps the optional street-level view for walking and driving unscheduled.
+
 ## 23 December 2026 · Forest edges, water and reeds · Released in [#147](https://github.com/yourplace3d/3dcity-games/pull/147)
 
 On the Berlin-Buch replay, overhead driving drew 57–80 of 492 reed clumps. Median frame time changed

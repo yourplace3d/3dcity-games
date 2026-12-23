@@ -296,3 +296,20 @@ clumps. Crossing a 32 m cell or zoom band refreshes the instance buffer. The ext
 keeps the edges of the screen covered. Tilted views keep the full batch. The altitude and
 frame-time limits still apply to both views. The benchmark above now exercises this filter
 at 90 m, so the trial triangle count will be lower than in the original preview.
+
+## Surface study · 23 December 2026
+
+Compare `?fps&try=nosnow` with `?fps&try=nosnow,plainsurfaces` before the same location hash.
+Try `#52.435624,13.259009` for Berlin roofs, `#52.632972,13.487913` for Berlin-Buch water and trees,
+and `#35.644762,139.652874` for Tokyo streets. Keep the device orientation and zoom fixed.
+Check frame time alongside resolution and watch the roof rows as the camera rises.
+
+The [surface shader](../src/game/surfaceDetail.ts) uses one locally generated 128 × 128 texture
+with mipmaps. Pitched roofs use the slope or painted ridge to orient rows. A row is an illustration,
+not a claim about a building's actual roof material. Flat roofs keep a matte finish. The pavement
+mesh records distances along and across each street for paving joints. Asphalt, terrain, water
+and round tree crowns use the same texture at different scales. No map request or mesh is added.
+
+The finishes fade from 120 to 260 metres of camera height. The first scenery reduction turns
+them off and the existing recovery logic restores them. Classic mode and `plainsurfaces` omit
+the shader changes and pavement coordinates. The trial leaves collision and road geometry intact.

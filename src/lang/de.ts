@@ -1238,6 +1238,7 @@ export const de: Texts = {
   openingOttoYes: 'Fahr eine, Otto',
   openingOttoNo: 'Ich fahre selbst',
   openingOttoAfterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?',
+  openingOttoBrings: (sum, rent) => `Dann bringt dir meine Lieferung heute ${sum}; die Miete waren ${rent}.`,
   openingOttoAfterNo: 'In Ordnung. Das Angebot steht.',
   openingOttoAgain: 'Wieder zwei. Soll ich diesmal eine fahren?',
   garageCar: (kind) => CAR[kind].name,

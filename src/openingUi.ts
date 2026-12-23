@@ -45,7 +45,7 @@ import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
 import type { Game } from './game/game';
 import {
-  arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_RENT,
+  arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_BRINGS, OTTO_RENT,
   pickPlaces, PLACES, PUMP_NEAR_M, storeRecord, type OpeningRecord, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
@@ -599,7 +599,14 @@ export class OpeningUi {
       const drop = this.further();
       this.go('done');
       // (his line ends in a question: the button answers it)
-      this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, drop));
+      // his delivery brings its share, once, and the card says how much: more than the rent given up
+      if (!r.brought) {
+        r.brought = true;
+        game.cash += OTTO_BRINGS;
+        game.onSave();
+        storeRecord(r);
+      }
+      this.say('Otto', `${T.openingOttoBrings(money(OTTO_BRINGS), money(OTTO_RENT))} ${T.openingOttoAfterYes}`, T.garageOfferOk, () => this.deliver(ORDER_MORE, drop));
     }, 'Otto');
   }
 

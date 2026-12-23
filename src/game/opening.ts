@@ -19,10 +19,23 @@ import type { Pt } from '../geo/polygon';
 import type { RoadNet } from './roads';
 
 export const KEY = 'haulage-opening';
-/** the minus on the cash after the bank ($): shown, never taken */
-export const DEBT = 1200;
-/** today's rent, which Otto hands over at the gate ($) */
-export const OTTO_RENT = 60;
+/**
+ * the minus on the cash after the bank ($): shown, never taken. $750 is the other sessions' number (an assumed
+ * debt in Codex's simulation, drawn in the Home page the owner accepted), not the owner's own
+ */
+export const DEBT = 750;
+/**
+ * today's rent, which Otto hands over at the gate ($): what the game's own rule gives a first $900 flat
+ * (`homes.ts`), and the sum in the Home page the owner accepted; not a number the owner named
+ */
+export const OTTO_RENT = 72;
+/**
+ * what the delivery Otto takes after a yes brings the player ($), once: the player's share (60%, `staff.ts`
+ * `WAGE`) of a 0.6 km order's base pay ($160), as the tutorial session calculated it. It is more than the rent
+ * given up. The owner, 23 December 2026: "Otto can make an amount of deliveries per day. One alone is worth the
+ * rent". How many a day he drives after the opening (five at first, ten at most) is not built.
+ */
+export const OTTO_BRINGS = 96;
 /** what the one delivery pays ($), before the time left over that any delivery pays on top */
 export const DELIVERY_PAY = 120;
 /** the van's condition after it breaks down: under 35 a car is slow and smokes (`cars.ts`) */
@@ -75,6 +88,8 @@ export interface OpeningRecord {
   asks: number;
   /** Otto was said yes to */
   otto: boolean;
+  /** his first delivery's share was paid (`OTTO_BRINGS`); absent in a record kept before it existed */
+  brought?: boolean;
   /** active seconds in the opening so far, over reloads: for the time to the home */
   s: number;
 }
@@ -138,7 +153,7 @@ export const begun = (r: OpeningRecord): boolean => r.places !== null || r.stage
  * The cash as the opening shows it while the uncle's debt is on it, or null for the cash as it is. A gag on
  * the screen only: nothing is taken, and nothing is reckoned ("it s just a gag at this point so it must not
  * necessarily be accounted"): the minus is the debt alone, whatever cash the browser carries. Reckoned against
- * the cash it grew with it at $1,200: a tester's save with $1,100 read −$100, one with $1,300 read −$1,200.
+ * the cash it grew with it at $1,200, the debt then: a tester's save with $1,100 read −$100, one with $1,300 read −$1,200.
  */
 export function debtText(r: OpeningRecord, _cash: number, money: (n: number) => string): string | null {
   if (!r.debt || r.stage === 'done') return null;

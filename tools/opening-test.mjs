@@ -42,8 +42,8 @@ const WORDS = {
     customer: 'The customer', customerSays: 'Finally. I thought the company was gone. Thank you.', breakdown: 'The van is done for today. Get it to the pump.',
     toPump: 'To the pump', pump: 'The pump', aDelivery: 'The delivery', pumpSays: "For your uncle's van? This one is on the house.",
     offer: 'Two deliveries are waiting. I could take one with my van. What do you say?', yes: 'Take one, Otto', no: "I'll drive myself",
-    afterYes: 'Good. I drive for you now, so the rent stops. Fair?', afterNo: 'All right. The offer stands.', again: 'Two again. Shall I take one this time?',
-    minus: '−$1,200', rent: '$60',
+    afterYes: 'Then my delivery brings you $96 today; the rent was $72. Good. I drive for you now, so the rent stops. Fair?', afterNo: 'All right. The offer stands.', again: 'Two again. Shall I take one this time?',
+    minus: '−$750', rent: '$72',
   },
   de: {
     goal: 'Der Anwalt erwartet dich.', lawyer: 'Der Anwalt', bank: 'Die Bank', company: 'Deine Spedition', toBank: 'Zur Bank', toHome: 'Fahr den Transporter nach Hause',
@@ -55,8 +55,8 @@ const WORDS = {
     customer: 'Die Kundin', customerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.', breakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
     toPump: 'Zur Tankstelle', pump: 'Die Tankstelle', aDelivery: 'Die Lieferung', pumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
-    afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
-    minus: '−1.200 $', rent: '60 $',
+    afterYes: 'Dann bringt dir meine Lieferung heute 96\u00a0$; die Miete waren 72\u00a0$. Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
+    minus: '−750 $', rent: '72 $',
   },
   pt: {
     goal: 'O advogado está à sua espera.', lawyer: 'O advogado', bank: 'O banco', company: 'Sua transportadora', toBank: 'Ao banco', toHome: 'Leve a van para casa',
@@ -68,8 +68,8 @@ const WORDS = {
     customer: 'O cliente', customerSays: 'Finalmente. Achei que a empresa tinha acabado. Obrigado.', breakdown: 'A van não aguenta mais hoje. Leve-a ao posto.',
     toPump: 'Ao posto', pump: 'O posto', aDelivery: 'A entrega', pumpSays: 'Para a van do seu tio? Essa é por conta da casa.',
     offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
-    afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
-    minus: '−US$\u00a01.200', rent: 'US$\u00a060',
+    afterYes: 'Então minha entrega rende US$\u00a096 para você hoje; o aluguel era US$\u00a072. Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
+    minus: '−US$\u00a0750', rent: 'US$\u00a072',
   },
 };
 const LOCALE = { en: 'en-GB', de: 'de-DE', pt: 'pt-BR' };
@@ -443,12 +443,12 @@ try {
   console.log(`  the card: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}]`);
   assert.deepEqual(c, { kicker: WORDS.en.bank, title: WORDS.en.company, text: WORDS.en.bankSays, yes: 'Got it', no: null, later: false });
   await v.page.waitForFunction(() => document.querySelector('#cash').textContent.startsWith('−'));
-  assert.equal((await v.state()).shown, '−$1,200', 'the minus is up while the phrase is read');
+  assert.equal((await v.state()).shown, '−$750', 'the minus is up while the phrase is read');
   await v.yes();
   await v.steps(3);
   s = await v.state();
   console.log(`  after the card: #cash "${s.shown}", under it "${s.caption}", game.cash ${s.cash}, in a ${s.car}; task "${s.job}"`);
-  assert.equal(s.shown, '−$1,200');
+  assert.equal(s.shown, '−$750');
   assert.equal(s.red, true);
   assert.equal(s.caption, WORDS.en.debt);
   assert.equal(s.cash, 0, 'game.cash is unchanged: the minus is on the screen only');
@@ -475,7 +475,7 @@ try {
   assert.equal(await v.card(25), null, 'no card of Otto’s before the van is home');
   assert.ok(!(await v.counts()).some((w) => w.startsWith('opening:home')), 'and the home is not counted');
   assert.ok(s.job.startsWith('Drive the van home'), s.job);
-  assert.equal(s.shown, '−$1,200', 'the minus is still up');
+  assert.equal(s.shown, '−$750', 'the minus is still up');
   assert.equal(s.caption, WORDS.en.debt);
 
   console.log('Home in the player’s own car: the van’s drive is not made');
@@ -503,8 +503,8 @@ try {
   c = await v.card();
   s = await v.state();
   console.log(`  after his line: #cash "${s.shown}", game.cash ${s.cash}, the line under it ${s.caption === null ? 'gone' : 'still there'}`);
-  assert.equal(s.cash, 60, 'today’s rent');
-  assert.equal(s.shown, '$60', 'the minus is gone');
+  assert.equal(s.cash, 72, 'today’s rent');
+  assert.equal(s.shown, '$72', 'the minus is gone');
   assert.equal(s.red, false);
   assert.equal(s.caption, null);
   console.log(`  the card: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}]`);
@@ -519,8 +519,8 @@ try {
   c = await v.card();
   s = await v.state();
   assert.equal(c.text, WORDS.en.delivery);
-  assert.equal(s.cash, 60);
-  assert.equal(s.shown, '$60');
+  assert.equal(s.cash, 72);
+  assert.equal(s.shown, '$72');
   await v.yes();
 
   console.log('The one delivery');
@@ -552,7 +552,7 @@ try {
   assert.equal(s.stage, 'pump');
   assert.equal(s.delivered, 1, 'one delivery, counted by the game as any other');
   // (the car was put at the door at once, so nearly the whole clock is left over and paid for: a drive leaves less)
-  assert.ok(s.cash >= 60 + 120 && s.cash <= 60 + 300, `paid its own pay and the time left over, as any job: ${s.cash}`);
+  assert.ok(s.cash >= 72 + 120 && s.cash <= 72 + 300, `paid its own pay and the time left over, as any job: ${s.cash}`);
   const paid = s.cash;
   await v.yes();
   c = await v.card();

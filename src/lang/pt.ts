@@ -1319,6 +1319,7 @@ export const pt: Texts = {
   openingOttoYes: 'Faça uma, Otto',
   openingOttoNo: 'Eu mesmo dirijo',
   openingOttoAfterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?',
+  openingOttoBrings: (sum, rent) => `Então minha entrega rende ${sum} para você hoje; o aluguel era ${rent}.`,
   openingOttoAfterNo: 'Tudo bem. A oferta continua de pé.',
   openingOttoAgain: 'Duas de novo. Faço uma desta vez?',
   garageCar: (kind) => cap(CAR[kind].name),

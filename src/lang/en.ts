@@ -1257,6 +1257,7 @@ export const en = {
   openingOttoYes: 'Take one, Otto',
   openingOttoNo: "I'll drive myself",
   openingOttoAfterYes: 'Good. I drive for you now, so the rent stops. Fair?',
+  openingOttoBrings: (sum: string, rent: string) => `Then my delivery brings you ${sum} today; the rent was ${rent}.`,
   openingOttoAfterNo: 'All right. The offer stands.',
   openingOttoAgain: 'Two again. Shall I take one this time?',
   /** a kept car, as its line in the garage names it */

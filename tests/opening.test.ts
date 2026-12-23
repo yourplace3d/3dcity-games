@@ -134,14 +134,14 @@ describe('the minus on the cash', () => {
   it('shows only while the debt is on: the debt alone, whatever cash is carried, so more cash is never a bigger minus', () => {
     expect(debtText(fresh(), 0, money)).toBeNull();
     const owing = { ...fresh(), stage: 'home' as const, debt: true };
-    expect(debtText(owing, 0, money)).toBe('−$1,200');
-    expect(debtText(owing, 50, money)).toBe('−$1,200');
-    expect(debtText(owing, 1100, money)).toBe('−$1,200');
-    expect(debtText(owing, 1300, money)).toBe('−$1,200');
-    expect(debtText(owing, 5000, money)).toBe('−$1,200');
+    expect(debtText(owing, 0, money)).toBe('−$750');
+    expect(debtText(owing, 50, money)).toBe('−$750');
+    expect(debtText(owing, 1100, money)).toBe('−$750');
+    expect(debtText(owing, 1300, money)).toBe('−$750');
+    expect(debtText(owing, 5000, money)).toBe('−$750');
     expect(debtText({ ...owing, debt: false }, 50, money)).toBeNull();
     expect(debtText({ ...owing, stage: 'done' }, 50, money)).toBeNull();
-    expect(DEBT).toBe(1200);
+    expect(DEBT).toBe(750);
   });
 });
 
@@ -460,7 +460,7 @@ describe('the opening, stage by stage', () => {
     ui.tick(0.1);
     expect(cards[1]).toMatchObject({ kicker: 'The bank', title: 'Your haulage company', text: 'Here are the keys. Your uncle still owed us a little, hence the minus. The van is outside.', yes: 'Got it', no: '' });
     // the minus is up while the phrase is read
-    expect(ui.cashText(game.cash)).toBe('−$1,200');
+    expect(ui.cashText(game.cash)).toBe('−$750');
     const sedan = game.car!;
     cards[1].answer(true);
     expect(counted).toEqual(['opening:begin', 'opening:lawyer', 'opening:bank']);
@@ -493,7 +493,7 @@ describe('the opening, stage by stage', () => {
     expect(record().stage).toBe('gate');
     ui.tick(0.1);
     expect(cards[2]).toMatchObject({ kicker: 'Otto', text: 'I\'m Otto, I live here. I kept the rent aside since your uncle died; that settles the bank. And here is today\'s.', yes: 'Got it', no: '' });
-    expect(ui.cashText(game.cash)).toBe('−$1,200');
+    expect(ui.cashText(game.cash)).toBe('−$750');
     expect(game.cash).toBe(50);
     cards[2].answer(true);
     expect(ui.cashText(game.cash)).toBeNull();
@@ -639,7 +639,7 @@ describe('a page loaded again', () => {
     const start = next.game.place('van', 0, 8, 0);
     counted.length = 0;
     expect(next.ui.lay()).toBe(true);
-    expect(next.ui.cashText(50)).toBe('−$1,200');
+    expect(next.ui.cashText(50)).toBe('−$750');
     expect(next.ui.arriveLine()).toBe('Drive the van home');
     const p = next.ui.places()!;
     expect(next.game.car!.kind).toBe('van');
@@ -1055,12 +1055,13 @@ describe('Otto’s offer', () => {
     expect(game.teamTarget).toBeNull();
     expect(game.guide).toBeNull();
     // (his line ends in a question: the button answers it)
-    expect(cards[1]).toMatchObject({ kicker: 'Otto', text: 'Good. I drive for you now, so the rent stops. Fair?', yes: 'OK', no: '' });
+    expect(cards[1]).toMatchObject({ kicker: 'Otto', text: 'Then my delivery brings you $96 today; the rent was $72. Good. I drive for you now, so the rent stops. Fair?', yes: 'OK', no: '' });
     expect([de.garageOfferOk, pt.garageOfferOk]).toEqual(['OK', 'OK']);
     expect(game.orders).toHaveLength(1);
     cards[1].answer(true);
     expect(game.order).toMatchObject({ id: ORDER_MORE });
-    expect(game.cash).toBe(cash);
+    // his delivery's share, once: more than the rent given up
+    expect(game.cash).toBe(cash + 96);
     // nothing more of the opening's: no card, no way, no count, whatever becomes of that delivery
     game.order = null;
     ui.tick(1);
@@ -1253,5 +1254,22 @@ describe('the words', () => {
 
   it('every stage counted is a word the database is to list', () => {
     for (const w of ['begin', 'lawyer', 'bank', 'home', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'delivered', 'pump', 'repaired', 'done', 'limp', 'wrecked']) expect(OPENING).toContain(w);
+  });
+});
+
+describe("Otto's delivery after a yes is worth more than the rent given up", () => {
+  it('brings more than today’s rent, and the amounts are the ones written down', async () => {
+    const { OTTO_BRINGS, OTTO_RENT, DEBT } = await import('../src/game/opening');
+    expect(OTTO_BRINGS).toBeGreaterThan(OTTO_RENT);
+    expect([DEBT, OTTO_RENT, OTTO_BRINGS]).toEqual([750, 72, 96]);
+  });
+  it('says the sum and the rent in all three languages', async () => {
+    for (const lang of ['en', 'de', 'pt'] as const) {
+      const words = (await import(`../src/lang/${lang}.ts`)).default ?? (await import(`../src/lang/${lang}.ts`));
+      const t = (words.openingOttoBrings ?? Object.values(words).map((w) => (w as { openingOttoBrings?: unknown }).openingOttoBrings).find(Boolean)) as (a: string, b: string) => string;
+      const line = t('$96', '$72');
+      expect(line).toContain('$96');
+      expect(line).toContain('$72');
+    }
   });
 });

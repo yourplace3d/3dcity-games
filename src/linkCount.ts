@@ -406,8 +406,11 @@ export const OPENING_HOME_TIME = ['home-u3', 'home-3to5', 'home-5to8', 'home-ove
 export const OPENING_HARM = ['limp', 'wrecked'] as const;
 /** Here again after the opening was finished: on the next day, and within a week. Once a browser. */
 export const OPENING_BACK = ['back-next', 'back-week'] as const;
-/** Every word of the kind "opening". */
-export const OPENING = [...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK] as const;
+/** Every word of the kind "opening": the four lists above, written out so that a build without a caller drops it. */
+export const OPENING = [
+  'begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done',
+  'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week',
+] as const;
 export type OpeningStage = (typeof OPENING_STAGES)[number];
 
 /** The day the opening was finished, kept in the browser like `3da-visit-day` and never sent. */

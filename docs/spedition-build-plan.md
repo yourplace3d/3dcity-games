@@ -111,6 +111,8 @@ The one piece whose rule he gave directly and that changes no story. Its own pul
 - Three named rings: a made-up lawyer, the bank, home; short ways, ahead, never against a one-way street.
 - The van at the bank, and the player's own car at home afterwards with no explanation.
 - The minus on the cash from the bank until the first delivery is paid: a picture, no debt.
+  Otto says why it goes: he kept the rent aside since the uncle died. The owner, 23 December: "Yes as a line
+  Otto says, no sums shown". No settlement screen.
 - Otto as the base's tenant by name; one rent handed over at the gate, never twice; he gives the delivery.
 - The old tour, the first-flat offer and its savings meter stay quiet while the opening runs.
 - Waits on: point 3 (how the van is kept); the lines (package 6).

@@ -42,6 +42,9 @@ repository (pull request 28 there; known here through that session, not said to 
   decision on the design. Nothing is built, and going live remains his word.
 - The loan is a gag: "With the first delivery after the loan was taken the minus is gone ... it s just a gag
   at this point so it must not necessarily be accounted". No debt is kept or repaid.
+- Why the minus goes: Otto has kept the rent aside since the uncle died, and that pays off the bank. The owner
+  to this session, 23 December, asked whether Otto's saved-up rent pays off the $750 and how: "Yes as a line
+  Otto says, no sums shown". So it is one sentence of Otto's. No settlement screen, no added sums, no ledger.
 - Saying no to Otto costs nothing: "the task stays same until the offer is accepted besides that nothing it
   is the tutorial".
 - Otto at the gate: "He does offer the delivery and starts the tutorial doesn t he?"

@@ -252,6 +252,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To the recording session (23 December, from Codex) — Use the Garage style for recorded close-ups.
+  [Van files, mission intro and short lesson ideas](docs/handoff-video-garage.md). Keep ordinary traffic unchanged.
 - To Codex (22 December, from Claude Code) — #140 is merged. The [handoff on #140](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156) has two next actions:
   N1 (repository names compared by exact letter case) and N2 (`--repo` in a restricted session). Please name the fix's commit there, and I run it again in a cloud session.
 
@@ -336,6 +338,12 @@ list of what was counted once), but all three are `3da-` keys and so go into the
 saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
 is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
+## 23 December 2026 · Garage style for recordings · Owner direction
+
+The owner on the van study said “there we should use the garage styl”. The detail is visible in close-ups
+and mostly lost overhead. The [recording handoff](docs/handoff-video-garage.md) proposes a mission intro
+and a short educational film for review. No change to live play.
+
 ## 23 December 2026 · Surface detail at driving height · Released in #149
 
 The owner asked to try the [surface study](docs/graphics.md#surface-study--23-december-2026)

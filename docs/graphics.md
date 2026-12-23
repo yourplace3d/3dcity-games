@@ -260,3 +260,30 @@ node tools/square-change-test.mjs Berlin=52.434,13.259 Paris=48.8738,2.295
 ONLY=0,1,2,3,4,5,6,7,8 node tools/first-minute-test.mjs
 npm run preview -- --outDir dist/graphics-test --host 127.0.0.1 --port 4177 --strictPort
 ```
+
+## Forest edges, water and reeds · 23 December 2026 trial
+
+Use `?try=nobiomes` for the previous graphics on the same square. Forest crowns shrink and brighten
+within about 24 m of clearings after trunk placement. Water uses local width and bank type as a
+proxy for depth. It does not depend on knowing a lake's full extent. Up to 512 wetland clumps
+share one draw. They disappear above 370 m or under scenery pressure and return below 310 m
+when pressure clears.
+
+Run `npm run dev`, open [/tools/biomes-bench.html](../tools/biomes-bench.html) on the dev server
+and read `window.result` in the console. Each pair lists the previous graphics first.
+Use `window.showScene(0,90)` and `window.showScene(1,90)` to compare. The fixture uses a
+1,500 m square with 8,961 identical trunk locations, a marsh at the reed cap and a wide lake.
+It isolates scenery without driving, traffic, buildings, terrain loading or real city data.
+
+Chromium with SwiftShader, 800 × 600, antialiasing on. Each frame includes a synchronous
+pixel read. Times are medians of ten batches of five frames per setting in alternating order.
+
+| Camera | Previous ms/frame | Trial ms/frame | Draw calls | Triangles |
+|---|---:|---:|---|---|
+| 90 m | 65.38 | 67.67 | 21 → 22 | 49,788 → 52,348 |
+| 1,100 m | 343.11 | 313.32 | 156 → 156 | 59,922 → 59,922 |
+
+The final median scenery construction time was 87.45 → 86.80 ms. Two earlier runs with the
+same placement code added 7–12 ms. Software rendering varied widely, particularly overhead.
+Treat the counts as reproducible and timing differences as indicative only. Test an actual
+drive on an iPad before using these figures for a device budget.

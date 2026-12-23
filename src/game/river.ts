@@ -337,7 +337,7 @@ const WATER = '#5d9dc8';
  * height of the ground as drawn; `covered` says where the coping would show through something that
  * lies over the edge (a pier, the end of a bridge). Put the group into the scene as it is.
  */
-export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'sizeM'>, ground: (x: number, y: number) => number, half: number, covered: (x: number, y: number) => boolean, shaded = false): Group | null {
+export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'sizeM'>, ground: (x: number, y: number) => number, half: number, covered: (x: number, y: number) => boolean, shaded = false, variation = false): Group | null {
   if (!bodies.length) return null;
   const wet = waterTest(bodies);
   const g = new Group();
@@ -415,6 +415,8 @@ export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'siz
     // darker channels and tiny normal variations pick up the moving sunlight.
     const rgb = new Uint8Array(pos.length);
     const deep = new Color('#4480a9'), shallow = new Color('#72acb2'), colour = new Color();
+    const pond = new Color('#719e78'), channel = new Color('#548f98'), open = new Color('#275f93');
+    const reach = Math.max(1, Math.round(54 / step));
     for (let k = 0; k < vert.length; k++) {
       if (vert[k] < 0) continue;
       const i = k % n, j = Math.floor(k/n), at = vert[k]*3;
@@ -425,6 +427,12 @@ export function waterMesh(bodies: WaterBody[], grid: Pick<HeightGrid, 'n' | 'siz
       if (j < n-3 && !drop[k+3*n]) dry++;
       const ripple = Math.sin(i*1.7 + j*0.8) * Math.sin(j*2.7 - i*0.4);
       colour.copy(deep).lerp(shallow, Math.min(1, 0.15 + dry*0.38 + ripple*0.09));
+      if (variation) {
+        // Local width survives tile clipping. Ignore samples beyond the loaded square.
+        const width = waterOpenness(drop, n, i, j, reach);
+        colour.lerp(drop[k] === Math.fround(QUAY_DROP_M) ? channel : pond, 0.66 * (1-width));
+        colour.lerp(open, 0.6 * width * (1 - dry/4));
+      }
       rgb[at] = colour.r*255;
       rgb[at+1] = colour.g*255;
       rgb[at+2] = colour.b*255;
@@ -695,4 +703,17 @@ export function onBridgeDeck(net: RoadNet): (x: number, y: number) => boolean {
     }
     return false;
   };
+}
+
+// Fraction of opposing sample pairs that are wet. A narrow straight river
+// has one open axis, a pond has none and broad water has both.
+export function waterOpenness(mask: Float32Array, n: number, x: number, y: number, reach: number): number {
+  const k = y*n+x;
+  let wet = 0, count = 0;
+  for (let d = reach; d > 0; d = Math.floor(d/2)) {
+    if (x >= d && x+d < n) { count++; if (mask[k-d] && mask[k+d]) wet++; }
+    if (y >= d && y+d < n) { count++; if (mask[k-d*n] && mask[k+d*n]) wet++; }
+    if (d <= 3) break;
+  }
+  return count ? wet/count : 0.5;
 }

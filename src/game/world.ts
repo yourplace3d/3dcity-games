@@ -37,7 +37,7 @@ import { findLots, type Lot } from './homes';
 import { entranceSpot, subwayEntrances, subwayLetter, type EntranceSpot } from './subwaySign';
 import { kerbSpot, stopShapes, type StopSign, type StopSpot } from './stopShapes';
 import { addWindows, styleWindows, windowsOn } from './windows';
-import { loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
+import { reedMesh, updateReeds, type TreeSite, loadLandCover, placeTrees, SATELLITE_TREES, treeMesh, treesWanted, TRUNK_R } from './trees';
 import { carvePassagesInSteps, keepPassages, Roofs } from './passages';
 import { readPlaces, type CargoPlace } from './cargo';
 import { snowing } from './snow';
@@ -358,6 +358,7 @@ export class World {
   }
 
   trees?: TreeGroup;
+  private reeds?: InstancedMesh;
   detail?: BuildingDetail;
   private decorations: ReturnType<typeof monumentDetail>[] = [];
   private readonly trials = new Set((new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(','));
@@ -366,6 +367,7 @@ export class World {
   /** One switch for the camera, the isolated comparison and repeatable browser checks. */
   updateGraphics(x: number, y: number, height: number, cameraY: number, focalPixels: number, tilt: number,
                  quality: number, loading = false, original = this.original, pressure = 0) {
+    if (this.reeds) updateReeds(this.reeds, height, original || pressure > 0);
     this.trees?.updateDetail(cameraY, focalPixels, Math.abs(tilt) > 0.001, !original && !this.trials.has('noimpostors'), pressure > 0);
     this.detail?.update(x, y, height, pressure >= 2 ? 0.5 : quality, !original && !this.trials.has('noroofs'), !original && !this.trials.has('nobatches'), loading, pressure);
     for (const mesh of this.decorations) mesh.visible = !original && height < (mesh.visible ? 370 : 310);
@@ -440,6 +442,7 @@ export class World {
   static async load(centre: LngLat, texturePx: number, original = false): Promise<World> {
     const trials = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(',');
     const advanced = !original && !trials.includes('classic');
+    const biomes = advanced && !trials.includes('nobiomes');
     // Optional shape files are never on the path to the first playable frame.
     const mapped = advanced && !trials.includes('nobatches') && roofsOn() ? loadMapRoofs(centre, AREA_SIZE_M).catch(() => null) : null;
     const [grid, tiles, cover, roofs] = await Promise.all([
@@ -592,15 +595,16 @@ export class World {
     const onDeck = onBridgeDeck(roads);
     const pierTest = waterTest(decks.map((d) => ({ poly: d.poly, quay: true })));
     const waterShape = waterMesh(bodies, model.grid, (x, y) => surfaceY(model, x, y), AREA_SIZE_M / 2,
-      (x, y) => onDeck(x, y) || pierTest(x, y), advanced && !trials.includes('plainwater'));
+      (x, y) => onDeck(x, y) || pierTest(x, y), advanced && !trials.includes('plainwater'), biomes);
     if (waterShape) signs.add(waterShape);
     const bridgeShape = bridgeMesh(roads, (x, y) => surfaceY(model, x, y), river);
     if (bridgeShape) signs.add(bridgeShape);
     let treeGroup: TreeGroup | undefined;
+    let reeds: InstancedMesh | null = null;
     if (treesWanted()) {
       await breathe();
       const streams = new Streams(data.features.lines);
-      const trees = placeTrees({
+      const site: TreeSite = {
         proj: makeProjector(centre),
         half: AREA_SIZE_M / 2,
         areas: treeAreas,
@@ -608,7 +612,12 @@ export class World {
         ground: (x, y) => surfaceY(model, x, y),
         onRoad: (x, y) => roads.onRoad(x, y),
         blocked: (x, y) => solids.inside(x, y) || water.at(x, y) || streams.at(x, y) || onDeck(x, y) || pierTest(x, y),
-      });
+      };
+      const trees = placeTrees(site, biomes && !trials.includes('plainleaves'));
+      if (biomes) {
+        reeds = reedMesh(site);
+        if (reeds) signs.add(reeds);
+      }
       const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y),
         advanced && !trials.includes('plainleaves') ? centre.lat : undefined);
       // the trunks are solid: cars bump off them, people walk round
@@ -618,6 +627,7 @@ export class World {
     }
     const world = new World(centre, model, roads, solids, water, new Streams(data.features.lines), ribbons, stops, signs, buildings.length);
     world.trees = treeGroup;
+    if (reeds) world.reeds = reeds;
     for (const [site, heights] of ground) {
       if (heights.length < 4 || Math.max(Math.abs(site.x), Math.abs(site.y)) > world.half - 40) continue;
       heights.sort((a,b) => a-b);

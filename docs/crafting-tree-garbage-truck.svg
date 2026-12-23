@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 930" font-family="Inter, Helvetica, Arial, sans-serif" font-size="15">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
+  </defs>
+  <rect width="1000" height="930" fill="#f8fafc"/>
+  <text x="500" y="34" text-anchor="middle" font-size="21" font-weight="700" fill="#0f172a">First branch of the crafting tree · the garbage truck</text>
+  <text x="500" y="56" text-anchor="middle" fill="#64748b">A sketch from the owner's words of 23 December 2026. Nothing here is built.</text>
+
+  <g stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M500 132V156"/>
+    <path d="M500 222V256"/>
+    <path d="M500 322V466"/>
+    <path d="M300 350H335V490H366"/>
+    <path d="M700 320H665V490H634"/>
+    <path d="M700 432H682V512H634"/>
+    <path d="M500 532V566"/>
+    <path d="M500 642V676"/>
+    <path d="M500 732V752H340V766"/>
+    <path d="M500 732V752H660V766"/>
+  </g>
+  <path d="M370 190H22V412H56" stroke="#16a34a" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#a)"/>
+  <text x="200" y="182" text-anchor="middle" fill="#15803d" font-size="13">your station gives the fuel</text>
+
+  <rect x="40" y="250" width="260" height="200" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="170" y="270" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">EVERY TRUCK NEEDS · repeats</text>
+  <rect x="700" y="250" width="260" height="140" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="830" y="270" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">ONLY THIS TRUCK</text>
+
+  <rect x="370" y="82" width="260" height="50" rx="10" fill="#1e293b"/>
+  <text x="500" y="112" text-anchor="middle" fill="#fff" font-weight="700">Story mission at the pump</text>
+
+  <rect x="370" y="156" width="260" height="66" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="500" y="184" text-anchor="middle" font-weight="700" fill="#14532d">Your gas station</text>
+  <text x="500" y="206" text-anchor="middle" fill="#14532d">earned, not bought · it is yours</text>
+
+  <rect x="370" y="256" width="260" height="66" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+  <text x="500" y="284" text-anchor="middle" font-weight="700" fill="#0c4a6e">Garbage company</text>
+  <text x="500" y="306" text-anchor="middle" fill="#0c4a6e">set up in a building you own</text>
+
+  <g fill="#fff" stroke="#475569" stroke-width="1.5">
+    <rect x="60" y="282" width="220" height="46" rx="8"/>
+    <rect x="60" y="336" width="220" height="46" rx="8"/>
+    <rect x="60" y="390" width="220" height="46" rx="8" stroke="#16a34a"/>
+    <rect x="720" y="282" width="220" height="46" rx="8"/>
+    <rect x="720" y="336" width="220" height="46" rx="8"/>
+    <rect x="700" y="408" width="260" height="50" rx="8"/>
+  </g>
+  <g text-anchor="middle" fill="#0f172a">
+    <text x="170" y="302" font-weight="700">Chassis</text><text x="170" y="320" font-size="13" fill="#475569">an old vehicle, a scrap market</text>
+    <text x="170" y="356" font-weight="700">Tyres</text><text x="170" y="374" font-size="13" fill="#475569">source open</text>
+    <text x="170" y="410" font-weight="700">Fuel</text><text x="170" y="428" font-size="13" fill="#15803d">from your gas station</text>
+    <text x="830" y="302" font-weight="700">Can-lifting gear</text><text x="830" y="320" font-size="13" fill="#475569">source open</text>
+    <text x="830" y="356" font-weight="700">Bins</text><text x="830" y="374" font-size="13" fill="#475569">source open</text>
+    <text x="830" y="430" font-weight="700">Two employees</text><text x="830" y="448" font-size="13" fill="#475569">today: tenants of your homes</text>
+  </g>
+
+  <rect x="370" y="466" width="260" height="66" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+  <text x="500" y="494" text-anchor="middle" font-weight="700" fill="#78350f">Build it at the company</text>
+  <text x="500" y="516" text-anchor="middle" fill="#78350f">all parts and people in place</text>
+
+  <rect x="350" y="566" width="300" height="76" rx="12" fill="#1e293b"/>
+  <text x="500" y="598" text-anchor="middle" fill="#fde047" font-size="18" font-weight="700">The garbage truck</text>
+  <text x="500" y="622" text-anchor="middle" fill="#e2e8f0">the reward: a vehicle and its own work</text>
+
+  <rect x="370" y="676" width="260" height="56" rx="10" fill="#fff" stroke="#475569" stroke-width="2"/>
+  <text x="500" y="700" text-anchor="middle" font-weight="700" fill="#0f172a">Drive the round once yourself</text>
+  <text x="500" y="720" text-anchor="middle" font-size="13" fill="#475569">as drivers' routes work today</text>
+
+  <rect x="220" y="766" width="240" height="56" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>
+  <text x="340" y="790" text-anchor="middle" font-weight="700" fill="#78350f">Hand it to a friend</text>
+  <text x="340" y="810" text-anchor="middle" font-size="13" fill="#78350f">by link, as in the workshop trial</text>
+  <rect x="540" y="766" width="240" height="56" rx="10" fill="#fff" stroke="#475569" stroke-width="2"/>
+  <text x="660" y="790" text-anchor="middle" font-weight="700" fill="#0f172a">Hand it to a driver</text>
+  <text x="660" y="810" text-anchor="middle" font-size="13" fill="#475569">the NPC fallback</text>
+
+  <rect x="60" y="852" width="880" height="56" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="500" y="876" text-anchor="middle" fill="#334155">The next truck reuses the left box (chassis, tyres, fuel) and swaps the company and the right box.</text>
+  <text x="500" y="896" text-anchor="middle" fill="#334155">Decided by the owner: the reward is a vehicle · the station is earned through the story and is yours.</text>
+</svg>

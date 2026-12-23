@@ -396,6 +396,8 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 #forsale button.staff.route { background: #30353e; color: var(--ink); border-color: var(--line); }
 /* the depot's orders board, in its home's panel (`depotUi.ts`): an order is orange, as a supply run's ring */
 #forsale b.depot-head { margin-top: 6px; }
+/* the workshop trial (`worksUi.ts`): the link handed on, to copy by hand */
+#forsale input.works-link { width: 100%; box-sizing: border-box; margin: 4px 0; font: inherit; font-size: 12px; }
 #forsale button.depot.order { background: #ff8a1f; color: #1c1f24; border-color: transparent; }
 #forsale button.depot.off { background: #30353e; color: var(--ink); border-color: var(--line); }
 #forsale p.small.depot-done { opacity: 0.55; }

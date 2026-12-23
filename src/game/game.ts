@@ -224,6 +224,8 @@ export interface PartyRun {
 export interface OrderRun {
   fare?: { passenger: string; destination: string; tenant?: string };
   stock?: 'in' | 'out';
+  /** a load for the player's own workshop, or a friend's (`works.ts`, a trial): it pays nothing here, and is no route for a driver */
+  works?: true;
   id: string;
   pick: LngLat;
   drop: LngLat;
@@ -2687,6 +2689,7 @@ export class Game {
       }
       const fare = this.order?.fare;
       const stock = this.order?.stock;
+      const works = !!this.order?.works;
       if (fare && (!passengerCar(this.car) || this.car !== j.car0 || !this.car || this.car.hp <= 0)) {
         this.interruptFare('dropped');
         this.onToast(T.rideLost, 'bad');
@@ -2698,7 +2701,7 @@ export class Game {
         // three counts the whole worth as its score, so that runs compare with those made before
         const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1);
         const before = this.cash;
-        if (stock !== 'in') this.cash += jobCash(worth, this.payLevel());
+        if (stock !== 'in' && !works) this.cash += jobCash(worth, this.payLevel());
         const cash = this.cash - before;
         this.delivered++;
         // a new dent on the car the load came on board in; a load moved to another car counts as dented
@@ -2707,7 +2710,7 @@ export class Game {
         const r = this.run;
         // an ordinary job, from a place to a place: a route a driver can work later (`staff.ts`)
         // an order keeps its own pay, which went by its distance
-        const route = this.from && !j.special ? { from: this.from, to: j.to.at, pay: j.order ? Math.min(JOB_MAX, j.pay) : openPay(j.kind, j.pay) } : undefined;
+        const route = this.from && !j.special && !works ? { from: this.from, to: j.to.at, pay: j.order ? Math.min(JOB_MAX, j.pay) : openPay(j.kind, j.pay) } : undefined;
         if (!r.over) {
           r.done++;
           r.score += worth;
@@ -2715,9 +2718,9 @@ export class Game {
           const paid = cash < worth ? T.forRunAndCash(money(worth), money(cash)) : `+${money(worth)}`;
           // at Christmas, what has happened at the home: the tree is up, the presents under it, Santa's sled back
           this.onToast(j.gift ? `${T.xmasDelivered(j.gift)} (${r.done}/${r.of})  ${paid}` : `${T.deliveryOf(r.done, r.of)}  ${paid}`, 'good');
-        } else this.onToast(stock === 'in' ? T.stockIn : `${fare ? T.fareDone : T.delivered}  +${money(cash)}`, 'good');
+        } else if (!works) this.onToast(stock === 'in' ? T.stockIn : `${fare ? T.fareDone : T.delivered}  +${money(cash)}`, 'good');
         this.onSound(!r.over && r.done >= r.of ? 'run' : 'deliver');
-        this.arrived(x, y, stock === 'in' ? T.stockIn : `+${money(cash)}`, !r.over && r.done >= r.of);
+        this.arrived(x, y, works ? T.delivered : stock === 'in' ? T.stockIn : `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
         this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? { fare: fare.destination, tenant: fare.tenant } : {}), ...(stock ? {stock} : {}) });
@@ -2953,7 +2956,7 @@ export class Game {
     const metres = r ? r.metres : Math.hypot(tx - px, ty - py) * 1.35;
     const [clock] = this.terms('supply', metres, RUN_STEPS[2][2]);
     const left = clock + 15;
-    this.job = { to, metres, left, clock0: left, pay: Math.min(JOB_MAX, o.pay), kind: o.fare ? 'plain' : 'supply', hp0: this.car ? this.car.hp : 100, car0: this.car, order: o.id };
+    this.job = { to, metres, left, clock0: left, pay: Math.min(JOB_MAX, o.pay), kind: o.fare || o.works ? 'plain' : 'supply', hp0: this.car ? this.car.hp : 100, car0: this.car, order: o.id };
     this.from = m.at;
     this.lastFrom = m.at;
     this.routeT = 0;

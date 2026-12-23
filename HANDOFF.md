@@ -4,6 +4,55 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Trial: a workshop in a home, and loads a friend brings by link (`?try=works`, preview only, 22 December 2026)
+
+By session_01SDAhzGodewHNkeJDj9BdwW. Not live, not decided. The owner, 22 December: "Yes we go as long as not
+necessary without an extra server. For now the worktree can be bound to a player and the "second" currency stays
+with the save game"; for a friend's help "accept the mission let know... mission done rewar let know link
+buttons"; "If not we had the fallback to npc"; then "Ok build it as a trial on a preview".
+
+**What is built.** `src/worksTrial.ts` is the switch (a preview or the dev server, and `works` in `?try=`).
+`src/game/works.ts` holds the rules with no screen: one workshop in an owned home (bakery or roastery), one
+mission at a time, `LOADS` (2) loads to a product, the two once-only lists (`over`: missions of the player's
+that have ended; `paid`: missions this player was paid for as a friend), and the two links. `src/worksUi.ts`
+draws into the home panel through the depot's slot (`HomesHost.depot`, composed in `main.ts`), starts the drive
+as an order marked `works`, and shows the friend's cards with the game's mission card.
+
+**The links.** `?try=works&w=…` is a mission: version, code, the asker's name, the town's name, the make, the
+kind of place and the two ends, as base64url JSON. The two ends are kept to five decimals from the moment the
+mission is planned (`plan`), so the link carries exactly what the player's game holds; before that a mission
+of 150.07 m read back as under the shortest drive and the friend's game showed nothing. `?try=works&wk=…` is
+the friend's word back: code, `a` (accepted) or `d` (done), the friend's name. It is taken into `3da-works` as
+the page opens (`hearLink`, before any game runs) and leaves the address at once. Links carry the other `try`
+switches of the page that made them, or a friend's page would begin with the Christmas run.
+
+**The engine.** `OrderRun.works` (`game.ts`): no cash from the game, no "+$" line, no `route` in the
+`delivered` event (so the garage learns no route for a driver from it), and the job is `plain`, not `supply`
+(the story does not count it as a station's job). It still adds one to `game.delivered`, as every order does.
+
+**Numbers, all placeholders.** $120 for the friend (the top of what one job pays, `JOB_MAX`), $40 for a
+driver, a drive of 150 m to 1.2 km, 60 codes remembered in each list.
+
+**Known and open.**
+- A link cannot be held to one pay without a server. Anyone can write a link with a new code, and each new
+  code pays $120 once in the game that drives it; the 61st code forgets the first (a test states this). If
+  this leaves the trial, pay by distance and a count per day are the cheap brakes.
+- The word back depends on the friend pressing the button and sending the link. Where the phone's list is put
+  away with nothing sent, the done card comes again; "Not now" ends it, and the load then never counts for
+  the one who asked (they can still drive it or pay a driver).
+- A product does nothing yet: it is counted, not sold or used.
+- A first home still in repair shows no workshop (the panel returns before the slot). While an order is on,
+  the home panel is hidden, as for every order: a drive is called off as any order is.
+- The friend is shown as the name they last wrote on a score or card, else no name.
+- Not checked: real phones and a real share sheet, the online save carrying `3da-works` (a preview never
+  writes one), a real city's shops (the browser check puts shops on the stand-in map).
+
+**Tests.** `tests/works.test.ts` (30: rules, links, the switch, and the review's findings, each of which
+failed before its fix). `tools/works-test.mjs`: two browsers on the stand-in map, the whole way round,
+including nothing there without the switch, no second pay, the player's own link, and a nameless asker.
+A review by four readers and three checkers found 19 things, and a second pass over the fixes nine more; 17 of the first were confirmed and are fixed or written above,
+two (a friend's square of town not holding both ends) were refuted: the game loads more of the town as the
+car goes.
 ## The project index (#140): verified in a cloud session and merged (22 December 2026)
 
 By session_01SDAhzJJL67smZKZxrvDnCB. The owner, 22 December: "Ok merge #140 and update Now". Merged at `5174ba7`

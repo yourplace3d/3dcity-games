@@ -18,6 +18,8 @@ wrong pumps do not repair for free i just meant every pump can do the job"**.
 So: **the repair at a pump costs money, and every pump offers it.** The price, and everything under "Open
 with the owner" below, is not decided.
 
+And on the opening: **"The first repair is free as part of the story"**.
+
 ## What the game does today
 
 Read on `main` at `4c47644d` by four readers, each followed by a checker (70 of 82 statements confirmed, the
@@ -96,10 +98,10 @@ language files, one test, one browser check. An estimate: about two days.
 1. **Decided: paid** (above). This is the plan of 14 November, "repair for cash at fuel stations".
 2. **How much?** For scale: a delivery pays $50 to $300; a wreck costs at least $50. One price, or by how
    much is broken?
-3. **The opening's drive five.** The van arrives at the pump with a third of its condition left, after one
-   paid delivery. Does the player pay like anyone, or is this first repair on the house? If paid, the price
-   must be below what that one delivery leaves in hand, or the opening stops there. The population session
-   had proposed it free as part of the story, before this answer.
+3. **Decided: the opening's first repair is free.** The owner, 23 December: "The first repair is free as
+   part of the story". So drive five costs nothing, as the population session had proposed, and every repair
+   after it is paid. The build needs to know that this one has been had (one stored flag with the opening's
+   stage), and the card needs a line for it in three languages.
 3a. **Short of cash:** refused, as every purchase is today, or repaired as far as the money goes?
 4. **During a job?** Proposed: no (point 1).
 5. **Mira's reward** (point 5): stays as agreed on 26 November, free at her pump? Proposed: yes.

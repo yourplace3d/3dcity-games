@@ -141,9 +141,11 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
         later: !document.querySelector('#btn-mission-later').hidden,
       });
   };
+  /** the card's one button; done once that card is gone (the next one may be up already) */
   const yes = async () => {
+    const was = await page.evaluate(() => document.querySelector('#mission-text').textContent);
     await page.locator('#btn-mission-yes').click();
-    await page.waitForFunction(() => document.querySelector('#mission').hidden);
+    await page.waitForFunction((was) => document.querySelector('#mission').hidden || document.querySelector('#mission-text').textContent !== was, was);
   };
   /** what would have been counted on this page, as "kind:word" */
   const counts = () => page.evaluate(async () => (await import('/src/linkCount.ts')).notSent().map((c) => `${c.kind}:${c.detail}`));
@@ -192,14 +194,16 @@ async function pass(lang, tries, { viewport, shots } = {}) {
   if (shots) {
     await v.page.screenshot({ path: path.join(shots, 'opening-minus.png') });
     console.log(`  ${path.join(shots, 'opening-minus.png')}`);
-    // nothing of the head-up display lies under another part of it
+  }
+  if (viewport) {
+    // on a phone: the box with the cash, taller by the line under the minus, does not lie over the task
     const over = await v.page.evaluate(() => {
       const box = (q) => document.querySelector(q).getBoundingClientRect();
       const a = box('#hud .stats');
       const b = box('#job');
       return a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top;
     });
-    assert.equal(over, false, 'the cash box with the minus does not lie over the task');
+    assert.equal(over, false, `${lang}: the cash box with the minus does not lie over the task`);
   }
   await v.stand('home');
   c = await v.card();
@@ -217,7 +221,7 @@ async function pass(lang, tries, { viewport, shots } = {}) {
 try {
   // PHONE_ONLY=1 with PHONE_SHOT: the phone's pass alone, for a quick look at the pictures
   if (process.env.PHONE_ONLY && process.env.PHONE_SHOT) {
-    await pass('en', ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: process.env.PHONE_SHOT });
+    for (const lang of ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined });
     process.exit(0);
   }
   console.log('A fresh browser with ?try=haulage,nochristmas: the start');
@@ -423,7 +427,7 @@ try {
 
   if (process.env.PHONE_SHOT) {
     console.log('On a phone (390 px wide)');
-    await pass('en', ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: process.env.PHONE_SHOT });
+    for (const lang of ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined });
   }
   assert.deepEqual(errors, [], 'no error on the page');
   console.log('OK');

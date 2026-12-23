@@ -4,6 +4,63 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening, build A: the frame and the first three drives, behind `?try=haulage` (23 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening`, on top of `claude/pump-repair`. The plan is
+[`docs/opening-build.md`](docs/opening-build.md); this is its "build A". The owner's words are quoted there and
+at the top of `src/openingUi.ts`. Build B (the delivery, the pump, Otto's offer) extends this entry.
+
+- **The switch** (`src/openingTrial.ts`): `openingTrial(search, allowed)` is pure; `OPENING_TRIAL` is read once,
+  allowed on a preview or the dev server. `haulage` turns it on, `again` beside it clears the record as the
+  page opens. With it off `main.ts` makes no `OpeningUi` (`opening` stays null, and every use is `opening?.…`),
+  and an `OpeningUi` made with it off pushes no tick, wraps nothing and never touches its key.
+- **The rules** (`src/game/opening.ts`, no DOM): the record and its one key `haulage-opening` (`readRecord`
+  answers a fresh record for anything it cannot read), `inVan`, `begun`, `debtText`, `arrived` (12 m, under
+  1.2 m/s), `choose` and `pickPlaces`. `DELIVERY_PAY` and `LIMP_HP` are there for build B and unused.
+- **The places.** `pickPlaces(world, at, rnd)` takes the spot the player stands at, not a car's heading as the
+  plan wrote: the home is the nearest road spot, and "straight on from the parked car" is `onAlong` from there
+  the way `wayToFace` faces a car, which is how `Game.start` stands it. Every way is `roads.field` + `route`;
+  a spot a straight line already rules out is left aside, and at most 12 spots a place have their ways worked
+  out. Order: the bands as they are, for the map's own place and then a road spot; then the same with the
+  bands widened by half. The home may lie anywhere in the square (a visit can start near its edge); the other
+  four lie 200 m inside it. On the stand-in map the bank was made up every time (the map's own lay outside
+  350 to 900 m) and the pump was the map's.
+- **The screen** (`src/openingUi.ts`). `wanted()` is asked in `go()` before `game.start` and decides whether
+  the place is the opening's; `begin()` is called from `main.ts`'s `begin()` and lays the places out, or keeps
+  those of the record where they lie in this square. `running()` is true from `wanted()` on, so the story is
+  quiet from the first frame. The way is `game.teamTarget` with a ring, put back every step; at the gate it
+  stays on the home with no ring, so that no package is laid out between Otto's two cards. The first seconds'
+  line uses the tour's box and words through `host.coach` (`openingPage()` holds the two bits of DOM, so the
+  class is tested without one) and goes once 30 m are driven on this page. `leave()` gives everything back
+  (target, ring, `lawOff`, `dent`, the lines) and runs whenever the opening does not run here.
+- **Differing from the plan, on purpose.** The host has `coach` and `caption` and no `toast`. The minus is set
+  when the bank's card opens, so that it is seen while "hence the minus" is read; it is written to the key when
+  the card closes, so a page loaded again behind that card is at the bank without a minus. The van stands at
+  the kerb ten metres on from the car the player came in; where that is no clear spot it takes that car's
+  place. The player's car left at the bank is taken out and one stood at home when home is reached, on that
+  page only: after a reload there is none ("when needed", and build A never needs it). With more cash than the
+  debt the cash reads the debt alone (−$1,200). The driving skill's row is hidden while the line under the
+  cash shows, as the savings do on a phone: with it the box lay 4 px over the task line at 390 px.
+- **`main.ts`**: the plan's 18 changes, as listed there. `tutoring()` is the new name for "the tour is on, or
+  the opening runs". The pump's screen is made for either switch; its `quiet` still reads `step >= 0`.
+- **`game.ts`**: `lawOff`, read in `offence()` and `fine()`. A fine still moves the player beside a car (a
+  player knocked down on foot has to start somewhere) and takes nothing.
+- **THE SEAM for build B**: `OpeningUi.afterGate()`, called when Otto's delivery card is closed. It calls
+  `rest()`, which sets the stage `done` and counts nothing. Replace `rest()`; `repairDue()` and `repaired()`
+  are the pump's hooks and answer false and nothing. At `done`, `leave()` sets every spared car's `dent` back to
+  1: build B has to keep harm off until the free repair, so its stages must stay "running".
+- **Tested.** `tests/opening.test.ts` (34): the switch, the record, the minus, arrival, `choose`, `pickPlaces`
+  on a grid of streets, the switch off (nothing reached, the key untouched), who gets it, each stage with its
+  card and counts, the rent once, a reload at each stage, another town, the lines against
+  `docs/opening-lines.md`. `tests/game.test.ts`: `lawOff`, which fails on the code before. In a browser:
+  `tools/opening-test.mjs` (`PHONE_SHOT=<dir>` keeps the two pictures).
+- **Open, and not checked.** Nobody drove it: the car was stood at each place by hand, on the stand-in map. A
+  run or a party started from the menu while the opening runs is not handled (the target stays, and no package
+  is laid out). The home is reached in any car or on foot, not only in the van. A square that changes on the
+  way was not tried in a browser (the spots are worked out again from the places on the earth). At 390 px the
+  three languages were checked for the cards' words and for the cash box keeping clear of the task; only the
+  English pictures were looked at.
+
 ## The repair at every pump: a trial behind `?try=pump` (23 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/pump-repair`, on top of the counts of the same day. The owner,

@@ -267,6 +267,49 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · The haulage opening · Trial on a preview, not live
+
+The owner, 23 December: the player inherits an uncle's small haulage company, a flat, an old delivery van and
+a tenant, Otto ("Just use the word uncle"); five drives, to the lawyer, to the bank, the van home, one delivery,
+to the pump; the loan is a gag ("it s just a gag at this point so it must not necessarily be accounted"), the
+bank explains the minus in one phrase ("One phrase is ok though"), and Otto's saved-up rent settles it ("Yes
+as a line Otto says, no sums shown"), with rent by the day; Otto gives the delivery ("He does offer the delivery
+and starts the tutorial doesn t he?"); "The damage physics should start only later."; "complexity is built up
+slowly".
+
+Built on `claude/haulage-opening` behind `?try=haulage`, which works on a pull request's preview and on the dev
+server and never in the live game. With the switch off the game is as it was, and today's opening is not
+replaced. **Built so far, the first three drives:** the goal line at the start ("The lawyer is expecting
+you."), the drive to the lawyer and his line, the drive to the bank and its one phrase, the cash as a minus
+with "Your uncle's debt at the bank" under it, the change into the van, the drive home, Otto at the gate (the
+minus goes, today's rent is handed over), and his ask for the one delivery. **Not built yet:** taking that
+delivery, the breakdown, the free repair at the pump and Otto's offer to drive. Until they are, the opening
+ends when Otto's ask is closed and leaves an ordinary game. The lines are those of
+[the lines page](docs/opening-lines.md) in English, German and Portuguese; [the plan](docs/opening-build.md).
+
+**Rules of the trial, not decisions:** no fines and no police chase while the opening runs; no knock becomes
+harm to the car driven; at the bank the player is put into the van when the card closes; the home is the spot
+the visit starts at, and no home, tenant or garage is recorded; Otto's ask has one button. The amounts are the
+plan's: the minus $1,200, today's rent $60. The minus is on the screen only: the cash itself is not touched,
+and with $50 carried it reads −$1,150. The lawyer and the customer are spots on the street, and where no bank
+or pump lies at the right distance a spot on the street stands in, with a ring and no symbol. Drafted, for the
+owner to change: the speakers "The lawyer" and "The bank", the tasks "To the bank" and "Drive the van home",
+and the company's name with a player's name ("Ada Haulage", "Spedition Ada", "Transportadora Ada").
+
+**What it keeps and counts.** One browser key, `haulage-opening`, used only with the switch on and named
+outside `3da-` so that no online save holds or replaces it; `?try=haulage,again` clears it to play twice. The
+stages `begin`, `lawyer`, `bank`, `home` and the band of the time to the home are counted (on a preview: a list
+on the screen, nothing sent); none of today's `tour` and `journey` words is. `?try=haulage` switches the pumps'
+repair on too ([pump notes](docs/pump-repair.md)). Until 26 December the opening takes the Christmas run's
+place for a browser that has not finished it.
+
+**Measured:** `tools/opening-test.mjs`, on the dev server and the stand-in map, with the car stood at each place
+by hand: every card as written in three languages, the minus and `game.cash` unchanged, a page loaded again at
+the bank, on the drive home and at Otto's second card, the rent once, the tour and `tour:1` as today with the
+switch off, a friend's run left alone, and a phone 390 px wide in the three languages (the English pictures looked at). The ways by road it laid out there were 340 to
+580 m each. **Not checked:** nobody has driven it, on a real map or a real phone; how long the three drives
+take is not known.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

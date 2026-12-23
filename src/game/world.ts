@@ -3,6 +3,7 @@
  * walls and the water. Squares sit on a fixed grid; the next one loads as you near the edge.
  */
 
+import { addSurface, updateSurfaces } from './surfaceDetail';
 import { CanvasTexture, CircleGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { upright } from './upright';
 import { pointInRing, ringBounds, type Polygon } from '../geo/polygon';
@@ -367,6 +368,7 @@ export class World {
   /** One switch for the camera, the isolated comparison and repeatable browser checks. */
   updateGraphics(x: number, y: number, height: number, cameraY: number, focalPixels: number, tilt: number,
                  quality: number, loading = false, original = this.original, pressure = 0) {
+    updateSurfaces(height, original || pressure > 0);
     if (this.reeds) updateReeds(this.reeds, height, original || pressure > 0, x, y, Math.abs(tilt) > 0.001);
     this.trees?.updateDetail(cameraY, focalPixels, Math.abs(tilt) > 0.001, !original && !this.trials.has('noimpostors'), pressure > 0);
     this.detail?.update(x, y, height, pressure >= 2 ? 0.5 : quality, !original && !this.trials.has('noroofs'), !original && !this.trials.has('nobatches'), loading, pressure);
@@ -442,6 +444,7 @@ export class World {
   static async load(centre: LngLat, texturePx: number, original = false): Promise<World> {
     const trials = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(',');
     const advanced = !original && !trials.includes('classic');
+    const surfaces = advanced && !trials.includes('plainsurfaces');
     const biomes = advanced && !trials.includes('nobiomes');
     // Optional shape files are never on the path to the first playable frame.
     const mapped = advanced && !trials.includes('nobatches') && roofsOn() ? loadMapRoofs(centre, AREA_SIZE_M).catch(() => null) : null;
@@ -514,6 +517,7 @@ export class World {
     // parks, gardens and water with sharp edges, not stretched soft
     if (!softGroundWanted()) sharpenGround(model.terrain.surface.material, texturePx);
     await breathe();
+    if (surfaces) addSurface(model.terrain.surface.material, 'ground');
     // windows and doors on the walls (`?try=nowindows` leaves them out in that browser)
     const famous = sightsIn(squareProj, AREA_SIZE_M / 2 + 50);
     const monuments = advanced && !trials.includes('nomonuments') ? monumentsIn(famous) : [];
@@ -527,6 +531,7 @@ export class World {
     const sites = monuments.length ? shapes.map(s => monumentAt(s.whole ?? s.poly, monuments)) : [];
     model.setBuildingSpecs(sites.length ? shapes.map((s, i) => monumentProfile(s, sites[i])) : shapes);
     const layer = model.buildingLayer;
+    if (layer && surfaces) addSurface(layer.mesh.material, 'roof');
     const protectedParts = new Set<Polygon>();
     const ground = new Map<typeof monuments[number], number[]>();
     if (layer && monuments.length) {
@@ -574,7 +579,7 @@ export class World {
     const wet: AreaFeature[] = [...data.features.areas, { kind: 'water', polys: basins.map((b) => b.poly) }];
     const water = new WaterMask(wet, data.features.lines, data.features.sea ?? [], AREA_SIZE_M, decks.map((d) => d.poly));
     const river = waterTest(bodies);
-    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river);
+    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river, surfaces);
     model.group.add(ribbons);
     await breathe();
     // the homes for sale are the buildings as the map has them, as before passages were cut: an
@@ -595,7 +600,7 @@ export class World {
     const onDeck = onBridgeDeck(roads);
     const pierTest = waterTest(decks.map((d) => ({ poly: d.poly, quay: true })));
     const waterShape = waterMesh(bodies, model.grid, (x, y) => surfaceY(model, x, y), AREA_SIZE_M / 2,
-      (x, y) => onDeck(x, y) || pierTest(x, y), advanced && !trials.includes('plainwater'), biomes);
+      (x, y) => onDeck(x, y) || pierTest(x, y), advanced && !trials.includes('plainwater'), biomes, surfaces);
     if (waterShape) signs.add(waterShape);
     const bridgeShape = bridgeMesh(roads, (x, y) => surfaceY(model, x, y), river);
     if (bridgeShape) signs.add(bridgeShape);
@@ -619,7 +624,7 @@ export class World {
         if (reeds) signs.add(reeds);
       }
       const treeShape = treeMesh(trees, (x, y) => surfaceY(model, x, y),
-        advanced && !trials.includes('plainleaves') ? centre.lat : undefined);
+        advanced && !trials.includes('plainleaves') ? centre.lat : undefined, surfaces && !trials.includes('plainleaves'));
       // the trunks are solid: cars bump off them, people walk round
       solids.addPosts(trees.map((t) => ({ x: t.x, y: t.y, r: TRUNK_R })));
       if (treeShape) { signs.add(treeShape); treeGroup = treeShape; }

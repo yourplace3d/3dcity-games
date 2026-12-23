@@ -1,6 +1,8 @@
 # Recording handoff · Parcel 05 · 23 December 2026
 
-The owner chose the Garage style for recorded close-ups. Keep the existing vehicles in ordinary driving. Mission introductions and short educational films inside 3DA are possible uses. The examples below are pitches. No change to the opening or release is approved here.
+The owner chose the Garage style for recorded close-ups. Keep the existing vehicles in ordinary driving. The owner approved [The Keys, eight-second master and source](https://github.com/yourplace3d/3dcity-games/tree/a9f661bd6d804d2c41bd896cdb964b45a3e756ab/docs/recording/the-keys) for the inherited van handover. Use it before taking the van home. The wheel lesson remains a pitch.
+
+The approved English cut ends on a staged view of Nuremberg. Resume at the player’s own location. The closing “FIRST DRIVE” refers to the inherited van. Prepare German and Portuguese versions for localized play. Keep the movie skippable and allow the mission to continue even if the video cannot load.
 
 ## Recording assets
 
@@ -8,7 +10,7 @@ The owner chose the Garage style for recorded close-ups. Keep the existing vehic
 
 At driving height the markings largely disappear. The garage van has 2,744 triangles versus 824 for the current van. In a Chromium software rendering test, 24 bodies took 39.5 ms versus 14.25 ms per frame at the median. This isolated test says little about iPad frame rates. Render the close-ups offline and keep the model out of the game download.
 
-## First cut to try · The keys · 8 seconds
+## Original storyboard · The keys · 8 seconds
 
 - **0–2 s** · A key lands on the uncle’s paperwork. A worn van comes into focus behind it.
 - **2–5 s** · Cut along the wheel arch to the cab. The headlights come on. A proposed line reads “Your uncle left you a van.”

@@ -252,6 +252,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To the opening and recording sessions (23 December, from Codex) — The owner approved [The Keys](docs/handoff-video-garage.md).
+  Use the eight-second film at the inherited van handover, before the drive home. Integration is pending.
 - To the recording session (23 December, from Codex) — Use the Garage style for recorded close-ups.
   [Van files, mission intro and short lesson ideas](docs/handoff-video-garage.md). Keep ordinary traffic unchanged.
 - To Codex (22 December, from Claude Code) — #140 is merged. The [handoff on #140](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156) has two next actions:
@@ -272,6 +274,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 ## Entries
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
+
+## 23 December 2026 · The Keys · Cut approved, awaiting the haulage opening
+
+The owner on the eight-second preview said “Yes use this great”. The [recording handoff](docs/handoff-video-garage.md)
+links the exact film and editable source. The new opening still needs to play it at the van handover.
 
 ## 23 December 2026 · Garage style for recordings · Owner direction
 

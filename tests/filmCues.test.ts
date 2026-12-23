@@ -4,7 +4,7 @@ import { T } from '../src/i18n';
 import type { Game } from '../src/game/game';
 
 const empty = { car: null, order: null, find: null, job: null };
-const city = { home: false, hire: false, garage: false, depot: false, branch: false, keys: false };
+const city = { home: false, hire: false, garage: false, depot: false, branch: false };
 
 describe('short films', () => {
   it('lists every localized scene once', () => {
@@ -41,13 +41,24 @@ describe('short films', () => {
     expect(cues.drive({ ...empty, car })).toBeUndefined();
   });
 
-  it('uses the accepted fare or freight order, not the car used to drive it', () => {
+  it('waits for a taxi even after a fare is accepted and introduces freight at acceptance', () => {
     const cues = new FilmCues();
     const car = { kind: 'sport' } as Game['car'];
     const order = { id: 'ride', fare: {} } as Game['order'];
-    expect(cues.drive({ ...empty, order, car })).toBe('taxi');
+    expect(cues.drive({ ...empty, order, car })).toBeUndefined();
+    const taxi = { kind: 'sedan', look: 'taxi' } as Game['car'];
+    expect(cues.drive({ ...empty, order, car: taxi })).toBe('taxi');
     expect(cues.drive({ ...empty, order, car })).toBeUndefined();
     expect(cues.drive({ ...empty, order: { id: 'freight' } as Game['order'] })).toBe('freight');
+  });
+
+  it('keeps The Keys available for replay without introducing it on a garage purchase', () => {
+    const cues = new FilmCues();
+    cues.business(city);
+    expect(cues.business({ ...city, garage: true })).toBe('garage');
+    const withVan = { ...city, garage: true, keys: true };
+    expect(cues.business(withVan)).toBeUndefined();
+    expect(groups[0]).toContain('keys');
   });
 
   it('ignores existing assets on load and responds to new acquisitions', () => {

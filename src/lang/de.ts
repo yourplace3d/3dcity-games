@@ -67,7 +67,6 @@ export const de: Texts = {
   filmSound: "Ton",
   filmUnavailable: "Film nicht verfügbar",
   filmGroups: ["Fahrzeuge", "Unternehmen"],
-  parkedVanFilm: ["Lieferwagen", "Dein Wagen steht in der Garage.", "Nutze ihn für Lieferungen"],
   films: {
     keys: ["Die Schlüssel", "Dein Onkel hat dir einen Lieferwagen hinterlassen.", "Fahr den Wagen nach Hause"],
     truck: ["Müllwagen", "Das Heck schwenkt beim Abbiegen aus.", "Halte an jeder Tonne"],

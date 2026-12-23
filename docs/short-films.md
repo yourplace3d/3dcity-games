@@ -6,14 +6,14 @@ Open the build with `?films` to review the 11 films without loading a city. Duri
 
 | Moment | First introduction |
 | --- | --- |
-| First ordinary delivery van kept in a garage | The Keys with parking captions. The library uses the original inheritance captions. |
+| Manual replay only | The Keys awaits the inherited van handover. |
 | First bin round or entry into the garbage truck | Rear lift, rear swing and bin stops |
-| Fare accepted or first taxi, two-tone taxi or cab entered | Hotel pickup |
+| First taxi, two-tone taxi or cab entered | Hotel pickup |
 | First bus or sports car entered | Wide turns or stopping distance |
 | First home, garage, hire, depot or branch acquired | The relevant business film, once the decision screen closes |
 | Freight order accepted at the destination branch | Last-mile delivery |
 
-The inherited-van sequence is being developed separately. Call `films.offer('keys')` after the handover card closes and before the drive home. Remove the interim parking cue at that point. The filmed map in The Keys is a staged 3DA view of Nuremberg (© OpenStreetMap contributors). Playback leaves the player's real location unchanged.
+The inherited-van sequence is being developed separately. Call `films.offer('keys')` after the handover card closes and before the drive home. The filmed map in The Keys is a staged 3DA view of Nuremberg (© OpenStreetMap contributors). Playback leaves the player's real location unchanged.
 
 The browser remembers automatic offers, including skipped ones. The first-visit tutorial, shared challenges, parties, recovery and automatic driving take precedence. Existing holdings establish a baseline on arrival. The films add no missions or rewards. The example vehicles and streets illustrate the task and can differ from the current city.
 

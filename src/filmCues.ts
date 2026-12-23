@@ -8,7 +8,8 @@ export const groups: Film[][] = [
 ];
 
 type Drive = Pick<Game, 'car' | 'order' | 'find' | 'job'>;
-export type Holdings = Record<'home' | 'garage' | 'hire' | 'depot' | 'branch' | 'keys', boolean>;
+const milestones = ['home', 'garage', 'hire', 'depot', 'branch'] as const;
+export type Holdings = Record<typeof milestones[number], boolean>;
 
 /** Compare references at the end of a game tick. Remaining in the same car or changing
  * a job's destination never reopens a film. Don't follow one event with two films. */
@@ -27,12 +28,12 @@ export class FilmCues {
     this.order = order;
     this.job = job;
     if (find || job?.gift || job?.party) return;
-    if (accepted && order.fare) return 'taxi';
     if (accepted && order.id === 'freight') return 'freight';
     if (started && job.gem?.what === 'stops') return 'truck';
-    if (!seated || order || job) return;
-    if (car.look === 'truck') return 'truck';
+    if (!seated || job || (order && !order.fare)) return;
     if (car.look === 'taxi' || car.look === 'taxi2' || car.look === 'cab') return 'taxi';
+    if (order) return;
+    if (car.look === 'truck') return 'truck';
     if (car.kind === 'bus' || car.kind === 'sport') return car.kind;
   }
 
@@ -41,7 +42,7 @@ export class FilmCues {
     const previous = this.owned;
     this.owned = now;
     if (!previous) return;
-    for (const key of Object.keys(now) as (keyof Holdings)[]) {
+    for (const key of milestones) {
       if (now[key] && !previous[key]) return key;
     }
   }

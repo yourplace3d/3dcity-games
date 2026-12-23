@@ -102,7 +102,8 @@ language files, one test, one browser check. An estimate: about two days.
    part of the story". So drive five costs nothing, as the population session had proposed, and every repair
    after it is paid. The build needs to know that this one has been had (one stored flag with the opening's
    stage), and the card needs a line for it in three languages.
-3a. **Short of cash:** refused, as every purchase is today, or repaired as far as the money goes?
+3a. **Decided: short of cash, it is refused.** The owner, 23 December: "Short of cash it is refused". This
+   is how every purchase in the game behaves today: nothing is taken, nothing is repaired, and the card says so.
 4. **During a job?** Proposed: no (point 1).
 5. **Mira's reward** (point 5): stays as agreed on 26 November, free at her pump? Proposed: yes.
 6. **Made-up pumps** (the dashed ring): do they repair like real ones? As the code stands they would.

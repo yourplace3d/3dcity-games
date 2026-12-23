@@ -7,6 +7,10 @@ organize a building workload. Who builds it where is the design questions about 
 the opening by five readers, each followed by a checker (88 of 112 statements confirmed; the rest corrected and
 used here as corrected). Nothing was run or played. The game was read at `main` `4c47644d`.
 
+**Later the same day,** shown Codex's wider integration specification, the owner: "Ok agreed later more can be
+kept in the spec now build only as far as we decided. Let s see what the numbers will show." So the opening is
+to be built as far as decided, and no further. What to count: [the numbers page](opening-numbers.md).
+
 ## Where things stand
 
 | Question | Answer |

@@ -104,7 +104,9 @@ language files, one test, one browser check. An estimate: about two days.
    stage), and the card needs a line for it in three languages.
 3a. **Decided: short of cash, it is refused.** The owner, 23 December: "Short of cash it is refused". This
    is how every purchase in the game behaves today: nothing is taken, nothing is repaired, and the card says so.
-4. **During a job?** Proposed: no (point 1).
+4. **During a job?** This session proposed: no (point 1). The owner, 23 December: "Would not rule this out
+   just yet." So it stays open, and a build must not close it: make the guard one switch, and if a repair
+   is allowed during a job, decide what happens to the no-dent bonus (kept, or lost once repaired).
 5. **Mira's reward** (point 5): stays as agreed on 26 November, free at her pump? Proposed: yes.
 6. **Made-up pumps** (the dashed ring): do they repair like real ones? As the code stands they would.
 7. **A map square with no pump:** accepted, or must every square have one?

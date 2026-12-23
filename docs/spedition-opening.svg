@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1045" font-family="Inter, Helvetica, Arial, sans-serif" font-size="15">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+<rect width="1000" height="1045" fill="#f8fafc"/>
+<text x="500" y="34" text-anchor="middle" font-size="21" font-weight="700" fill="#0f172a">The Spedition opening · the first five drives</text>
+<text x="500" y="56" text-anchor="middle" fill="#64748b">A working sequence from 23 December 2026. Research only: nothing here is built.</text>
+<rect x="290" y="76" width="420" height="52" rx="10" fill="#1e293b"/>
+<text x="500" y="100" text-anchor="middle" fill="#fff" font-weight="700">You inherit your uncle's small haulage company</text>
+<text x="500" y="119" text-anchor="middle" fill="#cbd5e1" font-size="13">a flat, an old delivery van, a tenant · every new game starts here</text>
+<text x="225" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#64748b">YOU DRIVE</text>
+<text x="835" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#64748b">AT ITS END</text>
+<path d="M500 128V148" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="330" y="152" width="340" height="64" rx="10" fill="#fff" stroke="#475569" stroke-width="2"/>
+<circle cx="358" cy="184" r="15" fill="#1e293b"/><text x="358" y="189" text-anchor="middle" fill="#fff" font-weight="700">1</text>
+<text x="515" y="180" text-anchor="middle" font-weight="700" fill="#0f172a">To the lawyer</text><text x="515" y="200" text-anchor="middle" font-size="13" fill="#475569">a made-up address</text>
+<rect x="150" y="168" width="150" height="32" rx="16" fill="#e2e8f0"/><text x="225" y="189" text-anchor="middle" font-size="14" font-weight="700" fill="#334155">your own car</text>
+<path d="M300 184H326" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<path d="M670 184H702" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="712" y="189" font-size="14" fill="#14532d">the paperwork</text>
+<path d="M500 216V244" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="330" y="248" width="340" height="64" rx="10" fill="#fff" stroke="#475569" stroke-width="2"/>
+<circle cx="358" cy="280" r="15" fill="#1e293b"/><text x="358" y="285" text-anchor="middle" fill="#fff" font-weight="700">2</text>
+<text x="515" y="276" text-anchor="middle" font-weight="700" fill="#0f172a">To the bank</text><text x="515" y="296" text-anchor="middle" font-size="13" fill="#475569">they knew your uncle</text>
+<rect x="150" y="264" width="150" height="32" rx="16" fill="#e2e8f0"/><text x="225" y="285" text-anchor="middle" font-size="14" font-weight="700" fill="#334155">your own car</text>
+<path d="M300 280H326" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<path d="M670 280H702" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="712" y="285" font-size="14" fill="#14532d">the van's keys · one loan</text>
+<path d="M500 312V340" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="330" y="344" width="340" height="64" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+<circle cx="358" cy="376" r="15" fill="#1e293b"/><text x="358" y="381" text-anchor="middle" fill="#fff" font-weight="700">3</text>
+<text x="515" y="372" text-anchor="middle" font-weight="700" fill="#0f172a">Drive the van home</text><text x="515" y="392" text-anchor="middle" font-size="13" fill="#475569">the base: the address you typed</text>
+<rect x="150" y="360" width="150" height="32" rx="16" fill="#0284c7"/><text x="225" y="381" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">the van</text>
+<path d="M300 376H326" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<path d="M670 376H702" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="712" y="371" font-size="14" fill="#14532d">Otto pays his rent at the gate</text>
+<text x="712" y="390" font-size="14" fill="#14532d">the Home screen opens</text>
+<path d="M500 408V436" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="330" y="440" width="340" height="64" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+<circle cx="358" cy="472" r="15" fill="#1e293b"/><text x="358" y="477" text-anchor="middle" fill="#fff" font-weight="700">4</text>
+<text x="515" y="468" text-anchor="middle" font-weight="700" fill="#0f172a">One outstanding delivery</text><text x="515" y="488" text-anchor="middle" font-size="13" fill="#475569">alone, no crew</text>
+<rect x="150" y="456" width="150" height="32" rx="16" fill="#0284c7"/><text x="225" y="477" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">the van</text>
+<path d="M300 472H326" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<path d="M670 472H702" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="712" y="467" font-size="14" fill="#14532d">done · then the van breaks down:</text>
+<text x="712" y="486" font-size="14" fill="#14532d">a third of its condition left</text>
+<path d="M500 504V532" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<rect x="330" y="536" width="340" height="64" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+<circle cx="358" cy="568" r="15" fill="#1e293b"/><text x="358" y="573" text-anchor="middle" fill="#fff" font-weight="700">5</text>
+<text x="515" y="564" text-anchor="middle" font-weight="700" fill="#0f172a">To the pump</text><text x="515" y="584" text-anchor="middle" font-size="13" fill="#475569">for the repair</text>
+<rect x="150" y="552" width="150" height="32" rx="16" fill="#0284c7"/><text x="225" y="573" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">the van</text>
+<path d="M300 568H326" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<path d="M670 568H702" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<text x="712" y="563" font-size="14" fill="#14532d">Otto offers himself</text>
+<text x="712" y="582" font-size="14" fill="#14532d">and his own van</text>
+<g stroke="#475569" stroke-width="2" fill="none" marker-end="url(#a)">
+<path d="M500 600V622H330V640"/><path d="M500 600V622H670V640"/></g>
+<rect x="180" y="644" width="300" height="70" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+<text x="330" y="672" text-anchor="middle" font-weight="700" fill="#78350f">You hire Otto</text>
+<text x="330" y="694" text-anchor="middle" font-size="13" fill="#78350f">he covers the next delivery · his rent stops</text>
+<rect x="520" y="644" width="300" height="70" rx="10" fill="#fff" stroke="#475569" stroke-width="2"/>
+<text x="670" y="672" text-anchor="middle" font-weight="700" fill="#0f172a">You say no</text>
+<text x="670" y="694" text-anchor="middle" font-size="13" fill="#475569">you keep driving yourself · the cost is open</text>
+<g stroke="#475569" stroke-width="2" fill="none"><path d="M330 714V734H500"/><path d="M670 714V734H500"/><path d="M500 734V750" marker-end="url(#a)"/></g>
+<rect x="310" y="754" width="380" height="64" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="500" y="782" text-anchor="middle" font-weight="700" fill="#14532d">Ordinary paid deliveries to customers</text>
+<text x="500" y="802" text-anchor="middle" font-size="13" fill="#14532d">customers introduce what comes next</text>
+<path d="M690 786H738" stroke="#475569" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#a)"/>
+<rect x="742" y="758" width="218" height="56" rx="10" fill="#fff" stroke="#475569" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="851" y="782" text-anchor="middle" font-weight="700" fill="#0f172a">Taxi</text>
+<text x="851" y="801" text-anchor="middle" font-size="13" fill="#475569">found through the work</text>
+<path d="M500 818V846" stroke="#475569" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#a)"/>
+<rect x="60" y="850" width="880" height="118" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="500" y="872" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">LATER · one step at a time, not in the opening</text>
+<rect x="100" y="886" width="370" height="64" rx="10" fill="#fff" stroke="#475569" stroke-width="1.5"/>
+<text x="285" y="912" text-anchor="middle" font-weight="700" fill="#0f172a">The gas station</text>
+<text x="285" y="932" text-anchor="middle" font-size="13" fill="#475569">can be bought later</text>
+<rect x="530" y="886" width="370" height="64" rx="10" fill="#fff" stroke="#475569" stroke-width="1.5"/>
+<text x="715" y="912" text-anchor="middle" font-weight="700" fill="#0f172a">The garbage truck</text>
+<text x="715" y="932" text-anchor="middle" font-size="13" fill="#475569">level 3 or 4 · complex, needs a crew</text>
+<text x="500" y="996" text-anchor="middle" fill="#334155" font-weight="700">The rule: complexity is built up slowly. Delivery first: it needs no explaining.</text>
+<text x="500" y="1018" text-anchor="middle" fill="#64748b" font-size="13">Not in the opening: a second employee, a garage to buy, parts to collect, a new city, a server.</text>
+</svg>

@@ -29,6 +29,11 @@ So:
   exchange: that the player can own it stands; whether a story mission still has a part in it, he has not
   said. At which level and for how much is open.
 
+![The haulage opening: the first five drives](spedition-opening.svg)
+
+The picture is the working sequence as Codex gives it on pull request 28 of the multiplayer repository; it is
+research, and nothing in it is built.
+
 A check of the haulage opening against the live game, step by step, is in the multiplayer repository as a
 comment on pull request 19 there (23 December).
 

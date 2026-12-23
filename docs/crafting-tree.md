@@ -1,0 +1,94 @@
+# The crafting tree: handoff (23 December 2026)
+
+Written by session_01SDAhzGodewHNkeJDj9BdwW for whoever takes this on next. It holds what the owner said about
+a crafting tree on 22 and 23 December, what follows from it, what the game already has, and what is open.
+**Nothing in this page is built, and only the lines under "Decided" are decisions.** The workshop trial
+(pull request #146, `?try=works`) is the one piece that exists; its engineering notes are in `HANDOFF.md`.
+
+![The garbage-truck branch](crafting-tree-garbage-truck.svg)
+
+## Decided by the owner
+
+22 December:
+- "Yes we go as long as not necessary without an extra server. For now the worktree can be bound to a player
+  and the "second" currency stays with the save game."
+- A friend's help runs over link buttons: "accept the mission let know... mission done rewar let know link
+  buttons". "If not we had the fallback to npc".
+
+23 December:
+- The model is a tree like the "Soul of Eternity" crafting tree of a Terraria mod, which the owner showed:
+  "that one is pretty elaborated. We don t need that right now, but that s where we can want to go. And we
+  can build also one after the other."
+- What a branch gives: "with each branch you get (in case of soul of eternity) a skill or a certain
+  enhancement, that s what id like to have for us too. Well not skills but say we already have some unicorn
+  cars. Let s say you want to have it you get when fulfilling the full delivery chain and having these items
+  necessary to craft it."
+- The first branch: "You want to have the garbage truck, therefore you need the garbage company. You ll need a
+  repetitive part ( say for all trucks) fetching tires a chassis somehwere (someone selling an old car on a
+  scrap metal market something) you need part of the can lifting engine you ll need some cans you ll need at
+  least two employers, you ll need somewhere to get fuel. and then you can set up your garbe truck and then
+  you can hand off the tasks to friends or npc".
+- The start: "Maybe the first thing you ll need to have is the gas station. A mission about one is coming up
+  in story mode and every tile has one as we ruled."
+- "You earn the gas station through the story mission."
+- "The station is yours."
+
+The owner also wrote "More realism (maybe we need to push back on that )": how real the chain should be is
+open, and pushing back is invited.
+
+## How the example tree is read
+
+One item at the bottom; a handful of big branches, each a theme; each theme piece made of many ordinary items;
+every line ends at a source in the world (a boss, a chest, a merchant), so the tree is a map of things to go
+and do; stations gate where a join can be made; harder items are marked. It reuses what the game already has
+and gives it a second purpose.
+
+## The first branch, as proposed from those words
+
+1. The story mission at the pump: the player earns the gas station, and it is theirs.
+2. With the station, a garbage company can be set up in a building the player owns.
+3. Parts every truck needs, the part that repeats for later trucks: a chassis (an old vehicle, a scrap
+   market), tyres, fuel (from the player's station).
+4. Parts only this truck needs: the can-lifting gear, bins.
+5. Two employees.
+6. The truck is built at the company. The reward is the vehicle and its own kind of work.
+7. The player drives the round once, then hands it to a friend (by link) or to a driver.
+
+A next truck reuses step 3 and swaps the company and step 4.
+
+## What the game has today that this can stand on
+
+- **Special cars earned by a mission** (`src/game/specials.ts`): six, won by delivering one without a dent,
+  then for sale at the garage. No garbage truck among them. Car kinds are sedan, sport, van, police, bus,
+  tram, train (`src/game/cars.ts`).
+- **Employees** (`src/game/staff.ts`): tenants of the player's homes work as drivers on routes the player
+  has driven once.
+- **Fuel stations** (`src/game/services.ts`): places from the map that hand out supply jobs. Owning one does
+  not exist.
+- **The pump in the story** (`src/game/story.ts`, `docs/brainstorm-story.md`): a person at the fuel station
+  nearest the first home ("Mira · the pump"). The brainstorm has her saving to buy the station herself; with
+  "The station is yours" that sketch changes, for instance to her running it for the player. Not decided.
+- **The workshop trial** (`src/game/works.ts`, `src/worksUi.ts`): one building the player owns, loads fetched
+  in town, a friend by link or a driver. Its bakery and roastery are stand-ins. It is the pattern of one join.
+- The multiplayer prototypes (a separate repository) have chains of goods and fictional building roles; how
+  the tree stands next to them is not settled.
+
+## Proposed by the session, not decided
+
+- Parts are fetched, not manufactured: three or four fetch missions, no tree under each part.
+- Fuel is a gate (you need the station to build trucks), not a tank that runs empty.
+- Every part needs a source that exists on every tile, or a fallback as the workshop's stop in the street:
+  every tile has a fuel station, not every tile a scrap yard.
+- The garbage round has to be a good job to drive, or the reward is a chore.
+
+## Open
+
+- What the one thing at the bottom of the whole tree is, and which branches there are besides trucks.
+- Where tyres, the lifting gear and the bins come from.
+- Whether the garbage company is a home turned into one (as the workshop) or a building of its own kind.
+- Whether "two employees" means two homes with tenants, as drivers work today.
+- What the garbage round is as a job, and what it pays.
+- What becomes of the trial's bakery and roastery.
+- The story mission itself: which chapter, what the player does to earn the station, what Mira becomes.
+- Friends: a link cannot be held to one pay without a server (see `HANDOFF.md`).
+- The owner said more insight is to come; it had not been given when this was written.

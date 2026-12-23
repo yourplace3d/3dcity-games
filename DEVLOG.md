@@ -267,6 +267,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 23 December 2026 · Street-level mode stays on the wishlist
+
+The owner wrote “Our focus stays on playable anywhere first”. The [roadmap](docs/roadmap.md)
+keeps the optional street-level view for walking and driving unscheduled.
+
 ## 23 December 2026 · Forest edges, water and reeds · Released in [#147](https://github.com/yourplace3d/3dcity-games/pull/147)
 
 On the Berlin-Buch replay, overhead driving drew 57–80 of 492 reed clumps. Median frame time changed

@@ -1318,3 +1318,8 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
   #hud #team-hud:has(.team-sheet) { top:calc(5px + env(safe-area-inset-top)); }
   #team-hud .team-sheet { max-height:calc(100dvh - 44px - env(safe-area-inset-top)); }
 }
+/* the haulage opening's trial (`openingUi.ts`): the cash with the uncle's debt on it, and the line under it */
+#hud #cash.debt { color: #ff7a6b; }
+/* the driving skill's row makes room for it, as it does for the savings on a phone: the box keeps clear of the task */
+#hud .stats:has(#opening-debt:not([hidden])) #skill { display: none; }
+#opening-debt { display: block; max-width: 13em; color: #ff9d91; font-size: 11px; line-height: 1.25; font-weight: 600; }

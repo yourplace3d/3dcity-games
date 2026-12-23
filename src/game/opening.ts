@@ -1,0 +1,281 @@
+/**
+ * The haulage opening: its rules, with no screen in them. A trial behind `?try=haulage` (`openingTrial.ts`), on
+ * a preview and the dev server only; the screen is `openingUi.ts`, the plan `docs/opening-build.md`.
+ *
+ * The owner, 23 December 2026: the player inherits an uncle's small haulage company ("Just use the word
+ * uncle"): a flat, an old delivery van, a tenant, Otto. Five drives: to the lawyer, to the bank, the van home,
+ * one delivery, to the pump. The loan is a gag: "it s just a gag at this point so it must not necessarily be
+ * accounted".
+ *
+ * What the opening remembers is one record in one browser key, read and written only with the switch on. The
+ * key's name is outside `3da-` on purpose: every `3da-` key is gathered into a game saved online and replaced
+ * when one is loaded (`cloud.ts`), and saves stay as they are.
+ *
+ * The amounts and the bands of the ways are numbers of the plan, to tune from play: none is the owner's.
+ */
+import type { LngLat } from '../geo/projection';
+import { onAlong, wayToFace } from './firstDelivery';
+import type { Pt } from '../geo/polygon';
+import type { RoadNet } from './roads';
+
+export const KEY = 'haulage-opening';
+/** the minus on the cash after the bank ($): shown, never taken */
+export const DEBT = 1200;
+/** today's rent, which Otto hands over at the gate ($) */
+export const OTTO_RENT = 60;
+/** what the one delivery pays ($): for the build of the later stages */
+export const DELIVERY_PAY = 120;
+/** the van's condition after it breaks down: for the build of the later stages */
+export const LIMP_HP = 33;
+/** a place is reached this near it (m), slower than this (m/s) */
+export const ARRIVE_M = 12;
+export const ARRIVE_SPEED = 1.2;
+/** places are laid out this far inside the square (m): the square is held while the way leads to one */
+export const EDGE_M = 200;
+
+/** What the player is on the way to. `gate`: Otto's cards at home. */
+export const STAGES = ['lawyer', 'bank', 'home', 'gate', 'delivery', 'pump', 'offer', 'done'] as const;
+export type Stage = (typeof STAGES)[number];
+
+export type Place = LngLat & { made?: true };
+export interface Places {
+  lawyer: LngLat;
+  /** `made`: no bank of the map there */
+  bank: Place;
+  home: LngLat;
+  customer: LngLat;
+  /** `made`: no pump of the map there */
+  pump: Place;
+}
+export const PLACES = ['lawyer', 'bank', 'home', 'customer', 'pump'] as const;
+
+export interface OpeningRecord {
+  v: 1;
+  stage: Stage;
+  /** places on the earth; null until a first visit laid them out */
+  places: Places | null;
+  /** the minus is showing */
+  debt: boolean;
+  /** today's rent was handed over */
+  rent: boolean;
+  /** the free repair was had */
+  free: boolean;
+  /** after a no: a delivery is being driven before Otto asks again */
+  driving: boolean;
+  /** Otto was said yes to */
+  otto: boolean;
+  /** active seconds in the opening so far, over reloads: for the time to the home */
+  s: number;
+}
+
+export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, driving: false, otto: false, s: 0 });
+
+const isPlace = (p: unknown): p is LngLat =>
+  !!p && typeof p === 'object' && Number.isFinite((p as LngLat).lon) && Number.isFinite((p as LngLat).lat);
+
+/** The record a kept text holds; a fresh one for anything that cannot be read. */
+export function readRecord(raw: string | null): OpeningRecord {
+  if (!raw) return fresh();
+  try {
+    const r = JSON.parse(raw) as Partial<OpeningRecord> | null;
+    if (!r || typeof r !== 'object' || r.v !== 1 || !STAGES.includes(r.stage as Stage)) return fresh();
+    const p = r.places as Record<string, unknown> | null | undefined;
+    if (p != null && !(typeof p === 'object' && PLACES.every((k) => isPlace(p[k])))) return fresh();
+    const s = Number(r.s);
+    return {
+      v: 1, stage: r.stage as Stage, places: (p as unknown as Places | null) ?? null,
+      debt: r.debt === true, rent: r.rent === true, free: r.free === true, driving: r.driving === true, otto: r.otto === true,
+      s: Number.isFinite(s) && s > 0 ? s : 0,
+    };
+  } catch {
+    return fresh();
+  }
+}
+
+export function loadRecord(): OpeningRecord {
+  try {
+    return readRecord(localStorage.getItem(KEY));
+  } catch {
+    return fresh();
+  }
+}
+
+export function storeRecord(r: OpeningRecord): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(r));
+  } catch {
+    /* nothing kept in this browser: the opening begins again on the next visit */
+  }
+}
+
+export function clearRecord(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing was kept */
+  }
+}
+
+/** From this stage on the player drives the van: the kind of car a reload starts beside. */
+export const inVan = (s: Stage): boolean => s === 'home' || s === 'gate' || s === 'delivery' || s === 'pump' || s === 'offer';
+
+/** A record beyond a fresh one: the opening was begun in this browser, or finished. */
+export const begun = (r: OpeningRecord): boolean => r.places !== null || r.stage !== 'lawyer';
+
+/**
+ * The cash as the opening shows it while the uncle's debt is on it, or null for the cash as it is. A gag on
+ * the screen only: nothing is taken. With more cash than the debt it is the debt alone, so that it is a minus
+ * all the same.
+ */
+export function debtText(r: OpeningRecord, cash: number, money: (n: number) => string): string | null {
+  if (!r.debt || r.stage === 'done') return null;
+  return '−' + money(cash < DEBT ? DEBT - cash : DEBT);
+}
+
+/** Whether a place `metres` away is reached: stopped near it, with nothing else on the screen. */
+export const arrived = (metres: number, speed: number, blocked: boolean): boolean => !blocked && metres <= ARRIVE_M && speed < ARRIVE_SPEED;
+
+/** One candidate for a place: which it is, its ways by road (m), and whether one of them runs against a one-way street. */
+export interface Cand {
+  at: number;
+  metres: number[];
+  against: boolean;
+}
+
+/**
+ * The candidate whose ways lie each in its band (m, both ends counted) and together nearest the ideal; never one
+ * with a way against a one-way street. Null when none fits. Among equals, the first.
+ */
+export function choose(cands: Cand[], bands: Array<[number, number]>, ideal: number[]): number | null {
+  let best: number | null = null;
+  let off = Infinity;
+  for (const c of cands) {
+    if (c.against || c.metres.length < bands.length) continue;
+    if (!bands.every(([a, b], i) => c.metres[i] >= a && c.metres[i] <= b)) continue;
+    const d = bands.reduce((n, _, i) => n + Math.abs(c.metres[i] - ideal[i]), 0);
+    if (d < off) {
+      off = d;
+      best = c.at;
+    }
+  }
+  return best;
+}
+
+/** The part of a loaded square the places are laid out from. */
+export interface PlacesWorld {
+  roads: RoadNet;
+  services: Array<{ kind: string; x: number; y: number }>;
+  banks: Array<{ x: number; y: number }>;
+  half: number;
+  proj: { toLngLat(x: number, y: number): LngLat };
+}
+
+/** road spots tried for the lawyer, the customer and a made-up bank or pump */
+const SAMPLES = 40;
+/** and of those, how many have their ways by road worked out */
+const WORKED = 12;
+/** the bands of the ways by road (m), and what is aimed at */
+const BANK: [number, number] = [350, 900];
+const LAWYER: Array<[number, number]> = [[250, 500], [250, 600]];
+const PUMP: [number, number] = [300, 1000];
+const CUSTOMER: Array<[number, number]> = [[300, 500], [300, 600]];
+/** a band that found nothing is tried once more, wider by half at each end */
+const wider = (bands: Array<[number, number]>): Array<[number, number]> => bands.map(([a, b]) => [a * 0.5, b * 1.5]);
+
+/**
+ * The five places for a square, from where the visit starts (local metres), or null where the streets yield
+ * none (a thin map): the home is the road spot at the start; the bank and the pump are the map's or made-up ones
+ * where a way of the right length leads there, else a road spot (`made`); the lawyer and the customer are road
+ * spots. Every way is by road and none against a one-way street.
+ */
+export function pickPlaces(world: PlacesWorld, at: { x: number; y: number }, rnd: () => number = Math.random): Places | null {
+  const { roads } = world;
+  const n = roads.nearest(at.x, at.y, 80, 'traffic') ?? roads.nearest(at.x, at.y, 80, 'drive');
+  if (!n) return null;
+  const S = roads.point(n.line, n.s);
+  const inside = ([x, y]: Pt): boolean => Math.max(Math.abs(x), Math.abs(y)) <= world.half - EDGE_M;
+  const beside = (list: Array<{ x: number; y: number }>): Pt[] => {
+    const out: Pt[] = [];
+    for (const p of list) {
+      const q = roads.nearest(p.x, p.y, 150, 'traffic');
+      if (q && inside([q.x, q.y])) out.push(roads.point(q.line, q.s));
+    }
+    return out;
+  };
+  const sampled: Pt[] = [];
+  for (let k = 0; k < SAMPLES; k++) {
+    const p = roads.randomPlace('traffic', S[0], S[1], 150, 600, rnd);
+    if (!p || roads.lines[p.line].tunnel) continue;
+    const q = roads.point(p.line, p.s);
+    if (inside(q)) sampled.push(q);
+  }
+  /** the way by road from one spot to another: a field for each goal, worked out once */
+  const fields = new Map<Pt, ReturnType<RoadNet['field']>>();
+  const way = (from: Pt, to: Pt): { metres: number; against: boolean } | null => {
+    if (!fields.has(to)) fields.set(to, roads.field(to[0], to[1]));
+    const f = fields.get(to);
+    return f ? roads.route(f, from[0], from[1]) : null;
+  };
+  /** a way from or to another spot, in a band (m), aimed at so many metres */
+  interface Leg {
+    other: Pt;
+    way: (c: Pt) => ReturnType<typeof way>;
+    band: [number, number];
+    ideal: number;
+  }
+  const from = (other: Pt, band: [number, number], ideal: number): Leg => ({ other, way: (c) => way(other, c), band, ideal });
+  const to = (other: Pt, band: [number, number], ideal: number): Leg => ({ other, way: (c) => way(c, other), band, ideal });
+  /**
+   * Of these spots, the one whose ways fit their bands (`wide`: the bands widened once). Only a few have their
+   * ways worked out: those a straight line already rules out are left aside first.
+   */
+  const pick = (spots: Pt[], legs: Leg[], wide = false): Pt | null => {
+    const bands = wide ? wider(legs.map((l) => l.band)) : legs.map((l) => l.band);
+    const near = spots.filter((c) => legs.every((l, i) => Math.hypot(c[0] - l.other[0], c[1] - l.other[1]) <= bands[i][1])).slice(0, WORKED);
+    const cands: Cand[] = [];
+    near.forEach((c, at) => {
+      const ways = legs.map((l) => l.way(c));
+      if (ways.every((w) => w)) cands.push({ at, metres: ways.map((w) => w!.metres), against: ways.some((w) => w!.against) });
+    });
+    const i = choose(cands, bands, legs.map((l) => l.ideal));
+    return i === null ? null : near[i];
+  };
+  /** the map's own places first, then road spots (`made`); the bands as they are first, then widened */
+  const real = (own: Pt[], spots: Pt[], band: [number, number]): { at: Pt; made: boolean } | null => {
+    for (const wide of [false, true]) {
+      const mine = pick(own, [from(S, band, band[0])], wide);
+      if (mine) return { at: mine, made: false };
+      const spot = pick(spots, [from(S, band, 500)], wide);
+      if (spot) return { at: spot, made: true };
+    }
+    return null;
+  };
+
+  const bank = real(beside(world.banks), sampled, BANK);
+  if (!bank) return null;
+  const B = bank.at;
+  // the lawyer: first straight on from the parked car, never against a one-way street; else a road spot
+  const on = onAlong(roads, { line: n.line, s: n.s, dir: wayToFace(roads, n.line, n.s, rnd) }, 350, rnd);
+  const ahead = on ? [roads.point(on.line, on.s)].filter(inside) : [];
+  const free = sampled.filter((p) => p !== B);
+  const lawyers = [from(S, LAWYER[0], 400), to(B, LAWYER[1], 400)];
+  const lawyer = pick(ahead, lawyers) ?? pick(free, lawyers) ?? pick(ahead, lawyers, true) ?? pick(free, lawyers, true);
+  if (!lawyer) return null;
+
+  const pump = real(beside(world.services.filter((s) => s.kind === 'fuel')), free.filter((p) => p !== lawyer), PUMP);
+  if (!pump) return null;
+  const P = pump.at;
+  const customers = [from(S, CUSTOMER[0], 400), to(P, CUSTOMER[1], 450)];
+  const others = free.filter((p) => p !== lawyer && p !== P);
+  const customer = pick(others, customers) ?? pick(others, customers, true);
+  if (!customer) return null;
+
+  const earth = (p: Pt): LngLat => world.proj.toLngLat(p[0], p[1]);
+  return {
+    lawyer: earth(lawyer),
+    bank: bank.made ? { ...earth(B), made: true } : earth(B),
+    home: earth(S),
+    customer: earth(customer),
+    pump: pump.made ? { ...earth(P), made: true } : earth(P),
+  };
+}

@@ -578,6 +578,11 @@ export class Game {
    * game, changes nothing. The pump's repair (`pumpUi.ts`, a trial) asks first at the same stop with it.
    */
   offerWait: (() => boolean) | null = null;
+  /**
+   * No heat and no fine while set: the haulage opening's trial (`openingUi.ts`), a rule built so that the trial
+   * can be played, not a decision of the owner's. False in the live game.
+   */
+  lawOff = false;
   /** while true the game stands still (an add-on has a menu open); the picture is still drawn */
   held = false;
   /** A spot an add-on sends the player to (a mission's): the arrow points there, unless a package is on board. */
@@ -2426,6 +2431,8 @@ export class Game {
   // ------------------------------------------------------------------ the law
 
   private offence(points: number, text: string, wrongWayOnly = false): void {
+    // the haulage opening's trial: no heat, so no chase and no "caught"
+    if (this.lawOff) return;
     // one crash is one offence, however many things it hit
     if (this.clock < this.offenceAt) return;
     this.offenceAt = this.clock + 1.2;
@@ -2548,7 +2555,7 @@ export class Game {
 
   /** Stopped by the police or knocked out: pay up and start again a few streets away. */
   private fine(title: string, share: number): void {
-    const cost = Math.min(this.cash, Math.max(50, Math.round((this.cash * share) / 10) * 10));
+    const cost = this.lawOff ? 0 : Math.min(this.cash, Math.max(50, Math.round((this.cash * share) / 10) * 10));
     this.cash -= cost;
     if (!this.run.over) this.run.score = Math.max(0, this.run.score - cost);
     this.finedIn = this.run;

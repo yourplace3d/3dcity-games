@@ -70,6 +70,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('the law switched off (the haulage opening’s trial)', () => {
+  const law = (g: Game) => g as unknown as { offence: (points: number, text: string) => void; fine: (title: string, share: number) => void };
+
+  it('is on in any game: an offence brings heat and a fine takes money', async () => {
+    vi.spyOn(World, 'load').mockResolvedValueOnce(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    expect(g.lawOff).toBe(false);
+    g.cash = 400;
+    law(g).offence(1, 'Careful');
+    expect(g.heat).toBe(1);
+    law(g).fine('Caught', 0.25);
+    expect(g.cash).toBe(300);
+  });
+
+  it('switched off, an offence brings no heat and a fine takes nothing', async () => {
+    vi.spyOn(World, 'load').mockResolvedValueOnce(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.lawOff = true;
+    g.cash = 400;
+    const said = vi.fn();
+    g.onToast = said;
+    law(g).offence(1, 'Careful');
+    expect(g.heat).toBe(0);
+    expect(said).not.toHaveBeenCalled();
+    law(g).fine('Knocked out', 0.15);
+    expect(g.cash).toBe(400);
+    // and with the switch back, the law is as it was
+    g.lawOff = false;
+    inside(g).clock += 5;
+    law(g).offence(1, 'Careful');
+    expect(g.heat).toBe(1);
+  });
+});
+
 describe('city changes', () => {
   it('leaves an old wreck, car marker, movement and route behind when starting another city', async () => {
     vi.spyOn(World, 'load').mockResolvedValueOnce(world()).mockResolvedValueOnce(world());

@@ -1230,6 +1230,23 @@ export const en = {
   pumpRepaired: (price: string) => `Repaired: the pump has made this car whole.  −${price}`,
   pumpShort: (price: string, have: string) => `A repair costs ${price} at the pump. You have ${have}: not enough.`,
   pumpFree: 'Repaired: the pump has made this car whole. This first repair costs nothing.',
+  /**
+   * The haulage opening, a trial behind `?try=haulage` (`openingUi.ts`). The lines are those of
+   * `docs/opening-lines.md`, as written; the speakers, the two tasks and the company with a name are drafts of
+   * the build plan (`docs/opening-build.md`).
+   */
+  openingGoal: 'The lawyer is expecting you.',
+  openingLawyerSays: 'Your uncle left you his haulage company: a flat, a van and a tenant. The bank has the keys.',
+  openingBankSays: 'Here are the keys. Your uncle still owed us a little, hence the minus. The van is outside.',
+  openingDebt: "Your uncle's debt at the bank",
+  openingOttoGate: "I'm Otto, I live here. I kept the rent aside since your uncle died; that settles the bank. And here is today's.",
+  openingOttoDelivery: 'Your uncle promised one last delivery. Can you take it?',
+  openingCompanyNone: 'Your haulage company',
+  openingCompany: (name: string) => `${name} Haulage`,
+  openingLawyer: 'The lawyer',
+  openingBank: 'The bank',
+  openingToBank: 'To the bank',
+  openingToHome: 'Drive the van home',
   /** a kept car, as its line in the garage names it */
   garageCar: (kind: KeptKind | SpecialId) => cap(CAR[kind]),
   garageMine: (kind: KeptKind | SpecialId) => `This ${CAR[kind]} is kept here. Leave it anywhere: it comes back.`,

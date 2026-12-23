@@ -285,7 +285,7 @@ replaced. **What a player gets, all five drives:** the goal line at the start ("
 you."), the drive to the lawyer and his line, the drive to the bank and its one phrase, the cash as a minus
 with "Your uncle's debt at the bank" under it, the change into the van, the drive home, Otto at the gate (the
 minus goes, today's rent is handed over) and his ask for the one delivery; the delivery to the customer, who
-says her line; the van breaks down there and limps to the pump, where it is made whole for nothing and the
+says the customer's line; the van breaks down there and limps to the pump, where it is made whole for nothing and the
 pump man says his line; then Otto's offer, "Take one, Otto" or "I'll drive myself". After a no he says the
 offer stands, the player drives a delivery, and he asks again at its end. After a yes he says that the rent
 stops, the opening is done, and the player drives the other delivery as ordinary play. The lines are those of
@@ -299,12 +299,16 @@ home is the spot the visit starts at, and no home, tenant or garage is recorded;
 one button, and that delivery cannot be lost (its clock holds at 20 s; caught or put down, it begins again
 where the player is); Otto takes one of two deliveries and the player drives the other, his is not shown and
 pays nothing, and he is hired nowhere; after a yes his rent stops, as his line says; after a no the player
-drives one delivery before he asks again; when the opening is done, today's story begins at its chapter 1.
+drives one delivery before he asks again; the drive home, the breakdown and the free repair are the van's
+(in another car or on foot the home is not reached), and a page loaded again on the drive home starts in the
+van at the bank; while it runs the menu offers no run of three and no level banner or driving-skill row is
+shown; with the switch on, today's story (the first-flat meter, chapter 1) stays quiet after it too.
 The amounts are the plan's: the minus $1,200, today's rent $60, a delivery $120 before the time left over. The
-minus is on the screen only: the cash itself is not touched, and with $50 carried it reads −$1,150. The lawyer
+minus is on the screen only: the cash itself is not touched, and it reads −$1,200 whatever is carried. The lawyer
 and the customer are spots on the street, and where no bank or pump lies at the right distance a spot on the
 street stands in, with a ring and no symbol. Drafted, for the owner to change: the speakers "The lawyer", "The
-bank" and "The customer", the tasks "To the bank", "Drive the van home" and "To the pump", and the company's
+bank" and "The customer", the tasks "To the bank", "Drive the van home", "To the pump" and "The delivery" (in
+place of the game's "Supply run"), the button "OK" under Otto's line after a yes, and the company's
 name with a player's name ("Ada Haulage", "Spedition Ada", "Transportadora Ada"). The line about the breakdown
 has no speaker.
 
@@ -313,8 +317,10 @@ outside `3da-` so that no online save holds or replaces it; `?try=haulage,again`
 Counted (on a preview: a list in the developer console, nothing sent): the stages `begin`, `lawyer`, `bank`,
 `home`, `delivered`, `pump`, `repaired`, `done`, the band of the time to the home, Otto's card shown, each no
 and the yes with the ask it came on, the pump's free repair, and after the repair a van under 35 or wrecked.
-None of today's `tour` and `journey` words is. The counts keep their own three keys
-([counts](docs/opening-counts.md)). `?try=haulage` switches the pumps' repair on too
+None of today's `tour` and `journey` words is. Where nothing is sent (a preview, the dev server) the counts keep
+nothing in the browser and "once" is once a page; in a game that sends them they keep three keys of their own
+([counts](docs/opening-counts.md)). Cash earned in the trial (the rent, the deliveries' pay) is that browser's
+ordinary game. `?try=haulage` switches the pumps' repair on too
 ([pump notes](docs/pump-repair.md)): after the opening every pump asks $40. Until 26 December the opening
 takes the Christmas run's place for a browser that has not finished it.
 
@@ -326,7 +332,16 @@ and whole after the pump at no cost; a no changing nothing but the number of noe
 afterwards; the tour and `tour:1` as today with the switch off; a friend's run left alone; a phone 390 px wide
 in the three languages (the English pictures looked at). The ways by road it laid out were 340 to 582 m each.
 From the first frame to `done` it took 14 to 18 active seconds: that is a car put from place to place and says
-only that every stage is reached. With the car put at the door at once, each delivery paid $300, the most a
+only that every stage is reached. **After three reviewers' findings** (the same day; [what
+changed](docs/opening-build.md#after-the-review)) the check was run again and also covers: the menu with no run
+of three; a page loaded again on the drive home starting 7 m from the bank with no card until the van is home;
+the sedan stood at the home doing nothing; the task "The delivery" with no clock; no first-flat meter and no
+chapter after `done`; only `haulage-opening` kept of the opening and its counts; and a phone 320 px wide in
+the three languages, where the minus and its line keep clear of the radio's button (they end at 77 to 99 px,
+the button begins at 112 px). On that run a play took 10 to 19 active seconds, the car again put from place to
+place. **Left for the owner from the review:** the line under the cash beside "One phrase is ok though"; the
+pump keeps quiet during the delivery after a no, so a van knocked under 35 there stays slow until the yes; a
+no can be repeated for a delivery's pay each time, with no fines meanwhile; what follows the opening. With the car put at the door at once, each delivery paid $300, the most a
 job pays, because nearly its whole clock was left over; a drive leaves less. **Not checked:** nobody has driven
 it, on a real map or a real phone, so how long the five drives take is not known, nor what the delivery pays
 after a real drive, nor how the limping van feels on the way to the pump. A made-up pump was tried in the

@@ -337,9 +337,10 @@ const countedHere = new Set<string>();
  * Whether this is the first time in this browser for the key: it is noted in the browser's list, which no count
  * carries. The list is a `3da-` key, so it is part of a game saved online under a name (`cloud.ts`).
  */
-function firstTime(key: string): boolean {
+function firstTime(key: string, here = false): boolean {
   let before = countedHere.has(key);
   countedHere.add(key);
+  if (here) return !before;
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(COUNTED) ?? '[]');
     const list = Array.isArray(kept) ? kept.filter((v): v is string => typeof v === 'string') : [];
@@ -422,10 +423,19 @@ export type OpeningStage = (typeof OPENING_STAGES)[number];
  */
 const OPENING_DAY = '3da-opening-day';
 
+/**
+ * Where nothing is sent (a preview, the dev server, a test browser) the opening and Otto are counted for the
+ * page alone: nothing of them is read from or written to the browser. The haulage opening is a trial that runs
+ * only there, and what it remembers is its one key (`game/opening.ts`); `3da-` keys would travel into a game
+ * saved online. So `3da-counted`, `3da-opening-day` and `3da-otto-asks` get their first entry of this kind
+ * only in a game that sends its counts.
+ */
+const pageOnly = (): boolean => quiet();
+
 /** A stage of the opening reached, once a browser. "done" also keeps the day, for `countOpeningBack`. */
 export function countOpening(stage: OpeningStage): void {
-  if (!firstTime(`opening:${stage}`)) return;
-  if (stage === 'done') {
+  if (!firstTime(`opening:${stage}`, pageOnly())) return;
+  if (stage === 'done' && !pageOnly()) {
     try {
       localStorage.setItem(OPENING_DAY, today());
     } catch {
@@ -445,7 +455,7 @@ export function homeTimeBand(seconds: number): (typeof OPENING_HOME_TIME)[number
  * (`activeSeconds`), so a page loaded again on the way counts only what came after: the caller may pass its own.
  */
 export function countOpeningHomeTime(seconds = activeSeconds()): void {
-  if (firstTime('opening:home-time')) send('opening', homeTimeBand(seconds));
+  if (firstTime('opening:home-time', pageOnly())) send('opening', homeTimeBand(seconds));
 }
 
 const harmed = new Set<string>();
@@ -471,6 +481,7 @@ function daysBetween(from: string, to: string): number {
  * keeps nothing, or another device, is not seen. To be called as a visit begins.
  */
 export function countOpeningBack(): void {
+  if (pageOnly()) return;
   let done: string | null = null;
   try {
     done = localStorage.getItem(OPENING_DAY);
@@ -499,6 +510,7 @@ const OTTO_ASKS = '3da-otto-asks';
 let ottoAsksHere = 0;
 
 function ottoAsks(): number {
+  if (pageOnly()) return ottoAsksHere;
   try {
     const n = Number(localStorage.getItem(OTTO_ASKS) ?? '0');
     return Math.max(ottoAsksHere, Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
@@ -514,13 +526,13 @@ export function countOtto(what: 'shown' | 'no' | 'yes'): void {
     const asks = ottoAsks() + 1;
     ottoAsksHere = asks;
     try {
-      localStorage.setItem(OTTO_ASKS, String(asks));
+      if (!pageOnly()) localStorage.setItem(OTTO_ASKS, String(asks));
     } catch {
       /* nothing kept in this browser: counted for this page */
     }
     return send('otto', asks === 1 ? 'offered' : 'again');
   }
-  if (!firstTime('otto:yes')) return;
+  if (!firstTime('otto:yes', pageOnly())) return;
   const asks = ottoAsks();
   send('otto', asks <= 1 ? 'yes1' : asks === 2 ? 'yes2' : 'yes3plus');
 }

@@ -1232,6 +1232,7 @@ export const de: Texts = {
   openingCustomerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.',
   openingBreakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
   openingToPump: 'Zur Tankstelle',
+  openingDelivery: 'Die Lieferung',
   openingPumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',
   openingOttoOffer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?',
   openingOttoYes: 'Fahr eine, Otto',

@@ -324,8 +324,10 @@ interface OpeningRecord {
 Nothing else: no name, no address in words, no day. `readRecord(raw)` answers a fresh record for anything it
 cannot read. Written at each change of stage and every 5 s of play (`s`).
 
-`?try=haulage,again` clears the key as the page opens, so the owner can play it twice in one preview. The
-"once a browser" counts stay counted (`3da-counted`): in a preview they are only a list on the screen.
+`?try=haulage,again` clears the key as the page opens, so the owner can play it twice in one preview. Since
+the review ([below](#after-the-review)) the counts keep nothing in the browser where nothing is sent, so a
+second play lists every stage again. Cash is not put back: the rent and the deliveries' pay of the first play
+stay in that browser's game.
 
 ### A reload, stage by stage
 
@@ -333,8 +335,8 @@ The page starts where the place was started, which is the home.
 
 | Stage | After a reload |
 | --- | --- |
-| `lawyer`, `bank` | beside the own sedan at the start; the same places; on from there. `begin` is not counted twice (once a browser) |
-| `home` | beside a van, the minus showing, **at the home**: Otto's card comes once the camera is down. The drive is skipped. Accepted: the time to the home leans short, as the counts page says of reloads |
+| `lawyer`, `bank` | beside the own sedan at the start; the same places; on from there. `begin` is listed once a page where nothing is sent (a preview, the dev server), once a browser in a game that sends its counts |
+| `home` | **in the van at the bank**, the minus showing: the drive home is still to be made (`atBank`; the van the visit started beside at the home is taken away). Until the review the page started at the home and the drive was skipped and counted |
 | `gate` | beside the van at home; Otto's cards again; the rent only if `rent` is false |
 | `delivery` | beside the van at home; the order begins again from there, clock fresh |
 | `pump` | beside a whole van; in it, the tick sets 33; the way to the pump |
@@ -347,7 +349,8 @@ Another city chosen mid-way: the stage is kept, the places are picked again ther
 
 - `running()` is false: `storyQuiet()`, `offersBlocked()` and `tutoring()` are today's again, `lawOff` false,
   harm on, the pump charges $40 at every pump for as long as the switch is on.
-- The story (`3da-story`) begins on its next look: what the player has is ticked silently and **chapter 1,
+- **Changed by the review ([below](#after-the-review)): with the switch on the story stays quiet after `done`
+  too.** As first built: the story (`3da-story`) begins on its next look: what the player has is ticked silently and **chapter 1,
   "Arrival", opens**, asking for a delivery counted from that moment (`begin`, `story.ts` 424). The delivery
   after the yes does it; "Making rent" and the first-home offer follow as today. Proposed as the least
   surprising, because it is exactly what a player who skipped the tour gets. **A trial rule (14), not agreed:**
@@ -590,6 +593,57 @@ hand: the whole opening to `done` with a yes, and with a no and then a yes, in E
 and on a phone 390 px wide. The ways by road it laid out were 340 to 582 m. From the first frame to `done`
 took 14 to 18 active seconds, which says only that every stage is reached: nobody drove it.
 
+### After the review
+
+Added 23 December 2026 by the session that went through three reviewers' findings. Where this differs from the
+text above, this is right. All of it is trial rules; none is a decision of the owner's.
+
+- **The van's drives are the van's.** The home is reached only in the van (before: in any car or on foot, so
+  the sedan left at the bank could finish drive 3, be "broken down" and get the free repair "for your uncle's
+  van"). The breakdown sets a van to 33, never another car; `repairDue()` is true only in a van; the arrival at
+  the pump is counted only in a van. Not closed: Otto's delivery is an order of the game's own and can still be
+  carried in the sedan that stands at the house; the breakdown and the repair then wait for the van.
+- **A visit that starts on the drive home starts at the bank**, in the van (`atBank()`, in `lay()`): a page
+  loaded again, or another town chosen. Seen in the browser: 7 m from the bank, 353 m from the home, no card
+  until the van is stood at the home.
+- **`lay()` and `begin()`.** The places are laid out in `go()` right after `game.start`, before the visit's way
+  of playing is chosen; `begin()` only counts `begin`. Where no places can be laid out the visit now gets its
+  Christmas run or its run of three as today, and the tour is not kept away on that visit. Left: such a visit
+  from the stage `home` on still starts beside a van, since the kind of car is chosen before the place is
+  loaded. Tried in the unit tests only: the stand-in map always yields places.
+- **The menu** offers no "Start a run of three" while the opening runs (`btn-switch` hidden), and the company's
+  block is hidden as in the tour (`tutoring()`). Before, a run started there took the arrow and the task line
+  away.
+- **`opening: pump`** is counted at the opening's own pump (within 45 m of it), not at any station of the map.
+- **The minus is the debt alone** (−$1,200), whatever cash the browser carries. Before it was the debt less the
+  cash below $1,200 and the debt from there up, so $1,100 read −$100 and $1,300 read −$1,200.
+- **The counts keep nothing in the browser where nothing is sent** (`linkCount.ts`, `pageOnly()`): on a preview,
+  the dev server and in a test browser the opening's and Otto's "once" is once a page, and `3da-counted`,
+  `3da-opening-day` and `3da-otto-asks` are neither read nor written for them. So the trial's one key is all it
+  keeps there, and `?try=haulage,again` lists every stage again. In a game that sends its counts (none does
+  yet: the trial is not live) they are kept as [the counts page](opening-counts.md) says. Reading 10 below is
+  from before this.
+- **After `done` today's story stays quiet** for as long as the switch is on (`storyQuiet()` asks
+  `opening.begun()`): no first-flat meter with its move-in clock, no chapter 1. Before, "First flat ◷ 9:59"
+  came up as Otto's last card closed, for a player who had just inherited a flat. Rule 14 above is no longer
+  what the code does. What follows the opening is the owner's.
+- **No level banner and no driving-skill row** while the opening runs (the banner came up with Otto's second
+  ask). The skill itself is earned as in any play.
+- **The task line calls the opening's orders "The delivery"** / "Die Lieferung" / "A entrega" (a drafted word,
+  `openingDelivery`) in place of "Supply run", and shows no clock for Otto's one delivery, whose clock is held.
+- **The button under Otto's line after a yes** is "OK" (`garageOfferOk`, a word the game had), since the line
+  ends in a question.
+- **Portuguese:** the speaker is "O cliente", to agree with the line as written ("Obrigado.").
+- **A narrow phone.** Up to 440 px the line under the cash is no wider than the room left of the radio's
+  button, and up to 350 px the minus is set in 14 px. Measured at 320 px in the three languages: the minus ends
+  at 77 to 99 px, the line at 82 to 97 px, the button begins at 112 px. The box itself still reaches under that
+  button at 320 px, as it does in today's game.
+
+**Left as they are, for the owner** (see [open points](#open-points-for-the-owner)): the pump is quiet during
+the delivery driven after a no, so a van knocked under 35 there stays slow until the yes; a no can be repeated
+for a delivery's pay each time, with no fines meanwhile; the line under the cash is a second explanation of
+the minus beside the bank's one phrase.
+
 ## Contradictions, and the reading chosen
 
 Each reading is a rule of the trial, not a decision.
@@ -633,7 +687,12 @@ Each reading is a rule of the trial, not a decision.
 - The three amounts and the 33 (rule 15); whether the minus should be a number at all.
 - What the story does after the opening (rule 14).
 - Whether Otto's delivery should be seen or paid (rule 12), and what a no should cost in time (rule 11).
-- The drafted words.
+- The drafted words, "The delivery" among them.
+- From the review: whether the line under the cash ("Your uncle's debt at the bank", a row of the lines page)
+  stays, given "One phrase is ok though"; whether a pump may repair during the delivery after a no (the pump
+  notes' open point on a repair during a job) or harm should wait for the yes; what a repeated no may earn;
+  what follows `done` (today's story is kept quiet for the trial); whether the trial's cash belongs in the
+  browser's ordinary game (the rent is paid again on a second play with `again`).
 
 ## Not checked
 

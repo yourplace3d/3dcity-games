@@ -1251,6 +1251,7 @@ export const en = {
   openingCustomerSays: 'Finally. I thought the company was gone. Thank you.',
   openingBreakdown: 'The van is done for today. Get it to the pump.',
   openingToPump: 'To the pump',
+  openingDelivery: 'The delivery',
   openingPumpSays: "For your uncle's van? This one is on the house.",
   openingOttoOffer: 'Two deliveries are waiting. I could take one with my van. What do you say?',
   openingOttoYes: 'Take one, Otto',

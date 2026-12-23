@@ -52,9 +52,14 @@ Otto asked are stored on the server with the saved game, under that name. Loadin
 in place of the browser's: an older save takes `3da-counted` and `3da-opening-day` back to what they were, and
 a "once a browser" word can then be counted a second time from that browser. Keeping the three out of the save
 would be one line in `cloud.ts` (its `PRIVATE` list); not done here, because saves stay as they are unless the
-owner asks for it. In the trial the three are written as the opening is played (seen in the browser check:
-`3da-opening-day` and `3da-otto-asks` are there once it is done), beside the opening's own one key
-`haulage-opening`, which is named outside `3da-` and travels nowhere. The pump keeps nothing.
+owner asks for it. The pump keeps nothing.
+
+**Where nothing is sent, nothing is kept** (since the review of the opening's build, 23 December 2026). On a
+preview, on the dev server and in a test browser the opening and Otto are counted for the page alone
+(`pageOnly()` in `linkCount.ts`): the three keys are neither read nor written for them, "once a browser" is
+once a page there, and `countOpeningBack` does nothing. The haulage opening is a trial that runs only in those
+places, so playing it leaves its own one key `haulage-opening` and no `3da-` key (seen in the browser check).
+The way to a first home, which is today's game, notes itself in `3da-counted` there as before.
 
 ## Reading them
 

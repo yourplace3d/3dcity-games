@@ -136,12 +136,13 @@ export const begun = (r: OpeningRecord): boolean => r.places !== null || r.stage
 
 /**
  * The cash as the opening shows it while the uncle's debt is on it, or null for the cash as it is. A gag on
- * the screen only: nothing is taken. With more cash than the debt it is the debt alone, so that it is a minus
- * all the same.
+ * the screen only: nothing is taken, and nothing is reckoned ("it s just a gag at this point so it must not
+ * necessarily be accounted"): the minus is the debt alone, whatever cash the browser carries. Reckoned against
+ * the cash it grew with it at $1,200: a tester's save with $1,100 read −$100, one with $1,300 read −$1,200.
  */
-export function debtText(r: OpeningRecord, cash: number, money: (n: number) => string): string | null {
+export function debtText(r: OpeningRecord, _cash: number, money: (n: number) => string): string | null {
   if (!r.debt || r.stage === 'done') return null;
-  return '−' + money(cash < DEBT ? DEBT - cash : DEBT);
+  return '−' + money(DEBT);
 }
 
 /**

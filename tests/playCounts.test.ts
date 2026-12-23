@@ -392,10 +392,34 @@ describe('counting the haulage opening, Otto and the pump', () => {
     // once a browser holds in a preview too: "begin" is on the list once
     expect(c.notSent().filter((w) => w.detail === 'begin')).toHaveLength(1);
     expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('run:');
-    // the list is in the page's memory alone: the browser's store got what the live game keeps there and
-    // nothing of the list, which under a `3da-` key would travel into an online save
-    expect([...store.keys()].sort()).toEqual(['3da-counted', '3da-opening-day', '3da-otto-asks']);
-    for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump/);
+    // the list is in the page's memory alone, and so is what the opening and Otto count once: the trial keeps
+    // its one key and no `3da-` key, which would travel into an online save. Only the way to a first home,
+    // which is today's game, notes itself in the browser as it does live
+    expect([...store.keys()]).toEqual(['3da-counted']);
+    expect(JSON.parse(store.get('3da-counted')!)).toEqual(['firsthome:offered']);
+    for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump|opening|otto/);
+  });
+
+  it('where nothing is sent, the opening and Otto are counted for the page alone: a second play in that browser lists them again', async () => {
+    vi.stubEnv('VITE_PREVIEW', 'pr-999');
+    // what an earlier build of the trial left in this browser is not read either
+    store.set('3da-counted', JSON.stringify(['opening:begin', 'otto:yes']));
+    store.set('3da-otto-asks', '4');
+    store.set('3da-opening-day', '2027-01-09');
+    const before = JSON.stringify([...store]);
+    for (let play = 0; play < 2; play++) {
+      const c = await page();
+      c.countOpeningBack();
+      c.countOpening('begin');
+      c.countOpening('begin');
+      c.countOpeningHomeTime(100);
+      c.countOtto('shown');
+      c.countOtto('yes');
+      c.countOpening('done');
+      expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toEqual(['opening:begin', 'opening:home-u3', 'otto:offered', 'otto:yes1', 'opening:done']);
+    }
+    expect(JSON.stringify([...store])).toBe(before);
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   it('keeps no list on the live game', async () => {

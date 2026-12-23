@@ -53,12 +53,43 @@ offer) follows under "Build B".
   card and counts, the rent once, a reload at each stage, another town, the lines against
   `docs/opening-lines.md`. `tests/game.test.ts`: `lawOff`, which fails on the code before. In a browser:
   `tools/opening-test.mjs` (`PHONE_SHOT=<dir>` keeps the two pictures).
-- **Open, and not checked.** Nobody drove it: the car was stood at each place by hand, on the stand-in map. A
-  run or a party started from the menu while the opening runs is not handled (the target stays, and no package
-  is laid out). The home is reached in any car or on foot, not only in the van. A square that changes on the
+- **Open, and not checked.** Nobody drove it: the car was stood at each place by hand, on the stand-in map.
+  (Two points that stood here, a run started from the menu and the home reached in any car, were closed by the
+  review: see "After the review" below.) A square that changes on the
   way was not tried in a browser (the spots are worked out again from the places on the earth). At 390 px the
   three languages were checked for the cards' words and for the cash box keeping clear of the task; only the
   English pictures were looked at.
+
+### After the review: three reviewers' findings (23 December 2026)
+
+Each finding was checked against the code; the list with what changed for a player is in
+[`docs/opening-build.md`](docs/opening-build.md#after-the-review). For the next session:
+
+- **`OpeningUi.lay()`** is new and is called in `go()` right after `game.start`; `begin()` calls it too and
+  then counts `begin`. `opened` (not `opens`) decides the Christmas run and open play. `failed` makes `begun()`
+  false for a visit whose place yielded no places, so the tour is not kept away there.
+- **`atBank()`** (in `lay()`, stage `home`): the van the visit started beside (within 30 m) is removed and the
+  player is seated in a van at the bank's kerb. In the browser the camera comes down on the bank.
+- **`van`** in `tick()` is the car driven where it is a van: the arrival at the home, the limp, the count
+  `pump` and a made-up pump's repair ask for it; `repairDue()` asks `game.car?.kind === 'van'`. The delivery's
+  order still starts in any car: gating it would leave a player on foot after a reload with no task line.
+- **`debtText`** ignores the cash: −$1,200 always.
+- **`linkCount.ts`, `pageOnly()`** (= `quiet()`): `firstTime(key, here)` skips the browser's list for the
+  opening's and Otto's words where nothing is sent; `3da-opening-day` and `3da-otto-asks` are not written
+  there and `countOpeningBack` returns. `tests/playCounts.test.ts` has the preview case; the live cases are as
+  they were. The first-home words still use the browser's list everywhere.
+- **`main.ts`**: `storyQuiet()` also asks `opening.begun()`; `btn-switch` is hidden and `business` uses
+  `tutoring()` while it runs; `levelUp()` returns while it runs; `paintSkill` sets `#skill`'s `display` only
+  where an `OpeningUi` exists; the order's label asks `opening.orderName(id)` and its clock `opening.held(id)`.
+  All of it is behind `opening?.`, null with the switch off.
+- **CSS**: two rules after `#opening-debt` for phones up to 440 px and up to 350 px.
+- **Tested.** `tests/opening.test.ts` (58; new: the home only in the van, the reload at the bank, `lay`, the
+  pump only in the van and only the opening's own, the debt alone, the words), `tests/playCounts.test.ts`
+  (33). `tools/opening-test.mjs` passed with `PHONE_SHOT` set, at 390 px and now at 320 px too.
+  `tools/pump-test.mjs` failed once at "left and come back: asked again" and passed when run again with
+  nothing changed; the pump's code was not touched, and the cause was not looked for.
+- **Not done, on purpose** (the owner's to say): the pump stays quiet during the delivery after a no; a
+  repeated no pays a delivery each time; the line under the cash stays. A thin map was tried in unit tests only.
 
 ### Build B: the delivery, the breakdown, the pump, Otto's offer, the end
 

@@ -131,11 +131,13 @@ describe('what the opening remembers', () => {
 
 describe('the minus on the cash', () => {
   const money = (n: number) => `$${n.toLocaleString('en-US')}`;
-  it('shows only while the debt is on: the debt less the cash carried, and never a plus', () => {
+  it('shows only while the debt is on: the debt alone, whatever cash is carried, so more cash is never a bigger minus', () => {
     expect(debtText(fresh(), 0, money)).toBeNull();
     const owing = { ...fresh(), stage: 'home' as const, debt: true };
     expect(debtText(owing, 0, money)).toBe('−$1,200');
-    expect(debtText(owing, 50, money)).toBe('−$1,150');
+    expect(debtText(owing, 50, money)).toBe('−$1,200');
+    expect(debtText(owing, 1100, money)).toBe('−$1,200');
+    expect(debtText(owing, 1300, money)).toBe('−$1,200');
     expect(debtText(owing, 5000, money)).toBe('−$1,200');
     expect(debtText({ ...owing, debt: false }, 50, money)).toBeNull();
     expect(debtText({ ...owing, stage: 'done' }, 50, money)).toBeNull();
@@ -349,11 +351,39 @@ describe('who gets the opening', () => {
   it('where no places can be laid out the visit is today’s', () => {
     const s = screen({ world: town({ roads: new RoadNet([{ kind: 'minor', pts: [[-60, 0], [60, 0]], widthM: 6, bridge: false }] as ConstructorParameters<typeof RoadNet>[0], 750) }) });
     expect(s.ui.wanted(s.visit)).toBe(true);
-    expect(s.ui.begin()).toBe(false);
+    // asked as the place is loaded, before the visit's way of playing is chosen (`main.ts`)
+    expect(s.ui.lay()).toBe(false);
     expect(s.ui.running()).toBe(false);
+    expect(s.ui.begin()).toBe(false);
     expect(s.ui.begun()).toBe(false);
     expect(counted).toEqual([]);
     expect(store.kept.has(KEY)).toBe(false);
+  });
+
+  it('nor does such a visit keep the tour away from a browser that is past the first stage', () => {
+    store.kept.set(KEY, JSON.stringify({ ...fresh(), stage: 'bank' }));
+    const lane = town({ roads: new RoadNet([{ kind: 'minor', pts: [[-60, 0], [60, 0]], widthM: 6, bridge: false }] as ConstructorParameters<typeof RoadNet>[0], 750) });
+    const s = screen({ world: lane });
+    expect(s.ui.begun()).toBe(true);
+    expect(s.ui.wanted(s.visit)).toBe(true);
+    expect(s.ui.lay()).toBe(false);
+    expect(s.ui.begun()).toBe(false);
+    // the next place of that visit is asked afresh
+    s.ui.wanted(s.visit);
+    expect(s.ui.begun()).toBe(true);
+  });
+
+  it('laying the places out counts nothing and is done once: the opening begins as the place is shown', () => {
+    const s = screen();
+    s.ui.wanted(s.visit);
+    expect(s.ui.lay()).toBe(true);
+    const places = s.record().places;
+    expect(places).not.toBeNull();
+    expect(counted).toEqual([]);
+    expect(s.ui.lay()).toBe(true);
+    expect(s.ui.begin()).toBe(true);
+    expect(s.record().places).toEqual(places);
+    expect(counted).toEqual(['opening:begin']);
   });
 });
 
@@ -430,7 +460,7 @@ describe('the opening, stage by stage', () => {
     ui.tick(0.1);
     expect(cards[1]).toMatchObject({ kicker: 'The bank', title: 'Your haulage company', text: 'Here are the keys. Your uncle still owed us a little, hence the minus. The van is outside.', yes: 'Got it', no: '' });
     // the minus is up while the phrase is read
-    expect(ui.cashText(game.cash)).toBe('−$1,150');
+    expect(ui.cashText(game.cash)).toBe('−$1,200');
     const sedan = game.car!;
     cards[1].answer(true);
     expect(counted).toEqual(['opening:begin', 'opening:lawyer', 'opening:bank']);
@@ -463,7 +493,7 @@ describe('the opening, stage by stage', () => {
     expect(record().stage).toBe('gate');
     ui.tick(0.1);
     expect(cards[2]).toMatchObject({ kicker: 'Otto', text: 'I\'m Otto, I live here. I kept the rent aside since your uncle died; that settles the bank. And here is today\'s.', yes: 'Got it', no: '' });
-    expect(ui.cashText(game.cash)).toBe('−$1,150');
+    expect(ui.cashText(game.cash)).toBe('−$1,200');
     expect(game.cash).toBe(50);
     cards[2].answer(true);
     expect(ui.cashText(game.cash)).toBeNull();
@@ -509,13 +539,46 @@ describe('the opening, stage by stage', () => {
     const { ui, game, visit } = screen();
     ui.wanted(visit);
     ui.begin();
+    // (the visit began in the van at the bank: it is gone, and the player stands somewhere else)
+    game.remove(game.car!);
     game.me = { x: 150, y: 148 };
     ui.tick(0.1);
-    const vans = game.cars.filter((c) => c.kind === 'van');
+    const vans = game.cars.filter((c) => c.kind === 'van' && !c.gone);
     expect(vans).toHaveLength(1);
     expect(Math.hypot(vans[0].x - 150, vans[0].y - 148)).toBeLessThan(12);
     ui.tick(0.1);
-    expect(game.cars.filter((c) => c.kind === 'van')).toHaveLength(1);
+    expect(game.cars.filter((c) => c.kind === 'van' && !c.gone)).toHaveLength(1);
+  });
+
+  it('the van home is driven in the van: in the player’s own car, or on foot, the home is not reached', () => {
+    const { ui, game, cards, stand, record } = begunVisit();
+    stand('lawyer');
+    ui.tick(0.1);
+    cards[0].answer(true);
+    stand('bank');
+    ui.tick(0.1);
+    const own = game.car!;
+    cards[1].answer(true);
+    const van = game.car!;
+    // back into the car they came in, which stands a few metres off, and home in that
+    game.seat(own);
+    stand('home');
+    ui.tick(0.1);
+    ui.tick(0.1);
+    expect(record().stage).toBe('home');
+    expect(counted).not.toContain('opening:home');
+    expect(cards).toHaveLength(2);
+    // on foot
+    game.remove(own);
+    stand('home');
+    ui.tick(0.1);
+    expect(record().stage).toBe('home');
+    // in the van
+    game.seat(van);
+    stand('home');
+    ui.tick(0.1);
+    expect(record().stage).toBe('gate');
+    expect(counted).toContain('opening:home');
   });
 
   it('holds a station’s job card back while it runs, and asks what held it before', () => {
@@ -570,17 +633,32 @@ describe('a page loaded again', () => {
     }
   });
 
-  it('at the drive home: the minus is still up, and Otto is at the gate once the camera is down', () => {
+  it('at the drive home: the minus is still up, and the drive is still to be made, from the bank in the van', () => {
     const { next } = reload('home');
-    next.ui.begin();
-    expect(next.ui.cashText(50)).toBe('−$1,150');
+    // the visit starts at the home, beside a van (`main.ts`)
+    const start = next.game.place('van', 0, 8, 0);
+    counted.length = 0;
+    expect(next.ui.lay()).toBe(true);
+    expect(next.ui.cashText(50)).toBe('−$1,200');
     expect(next.ui.arriveLine()).toBe('Drive the van home');
-    next.game.landed = false;
+    const p = next.ui.places()!;
+    expect(next.game.car!.kind).toBe('van');
+    expect(Math.hypot(next.game.car!.x - p.bank.x, next.game.car!.y - p.bank.y)).toBeLessThan(25);
+    expect(Math.hypot(next.game.car!.x - p.home.x, next.game.car!.y - p.home.y)).toBeGreaterThan(200);
+    // the van the visit started beside is that van: none is left standing at the home
+    expect(start.gone).toBe(true);
+    expect(next.ui.begin()).toBe(true);
+    next.ui.tick(0.1);
     next.ui.tick(0.1);
     expect(next.cards).toHaveLength(0);
-    next.game.landed = true;
+    expect(next.record().stage).toBe('home');
+    expect(counted).toEqual(['opening:begin']);
+    expect(next.game.teamTarget).toEqual(p.home);
+    // driven home: Otto is at the gate
+    next.stand('home');
     next.ui.tick(0.1);
     next.ui.tick(0.1);
+    expect(counted).toContain('opening:home');
     expect(next.cards[0]).toMatchObject({ kicker: 'Otto', yes: 'Got it' });
   });
 
@@ -835,7 +913,23 @@ describe('the pump', () => {
     stand('pump');
     ui.tick(0.1);
     expect(counted).toEqual([]);
+    // another station of the map on the way is not the arrival
+    stand('pump', 300);
     game.pump = true;
+    ui.tick(0.1);
+    expect(counted).toEqual([]);
+    stand('pump');
+    // nor is the pump reached in another car: that one is neither broken down nor repaired for the uncle's van
+    const van = game.car!;
+    const other = game.place('sedan', van.x, van.y, 0);
+    game.seat(other);
+    ui.tick(0.1);
+    expect(counted).toEqual([]);
+    expect(ui.repairDue()).toBe(false);
+    expect(ui.repaired()).toBe(false);
+    expect(other.hp).toBe(100);
+    game.seat(van);
+    expect(ui.repairDue()).toBe(true);
     ui.tick(0.1);
     ui.tick(0.1);
     expect(counted).toEqual(['opening:pump']);
@@ -870,6 +964,15 @@ describe('the pump', () => {
     ui.tick(0.1);
     expect(counted).toEqual(['opening:pump']);
     expect(game.car!.hp).toBe(LIMP_HP);
+    // on foot beside it nothing is repaired
+    const van = game.car!;
+    game.car = null;
+    game.me = { x: van.x, y: van.y };
+    stand('pump');
+    ui.tick(0.1);
+    expect(van.hp).toBe(LIMP_HP);
+    expect(record().stage).toBe('pump');
+    game.seat(van);
     stand('pump');
     ui.tick(0.1);
     expect(game.car!.hp).toBe(100);
@@ -951,7 +1054,9 @@ describe('Otto’s offer', () => {
     expect(game.cars.every((c) => c.dent === 1)).toBe(true);
     expect(game.teamTarget).toBeNull();
     expect(game.guide).toBeNull();
-    expect(cards[1]).toMatchObject({ kicker: 'Otto', text: 'Good. I drive for you now, so the rent stops. Fair?', yes: 'Got it', no: '' });
+    // (his line ends in a question: the button answers it)
+    expect(cards[1]).toMatchObject({ kicker: 'Otto', text: 'Good. I drive for you now, so the rent stops. Fair?', yes: 'OK', no: '' });
+    expect([de.garageOfferOk, pt.garageOfferOk]).toEqual(['OK', 'OK']);
     expect(game.orders).toHaveLength(1);
     cards[1].answer(true);
     expect(game.order).toMatchObject({ id: ORDER_MORE });
@@ -1126,6 +1231,24 @@ describe('the words', () => {
     expect(en.openingCompany('Ada')).toBe('Ada Haulage');
     expect(de.openingCompany('Ada')).toBe('Spedition Ada');
     expect(pt.openingCompany('Ada')).toBe('Transportadora Ada');
+  });
+
+  it('the customer who says “Obrigado” is a man in Portuguese: the speaker agrees with the line as written', () => {
+    expect(pt.openingCustomerSays.endsWith('Obrigado.')).toBe(true);
+    expect(pt.openingCustomer).toBe('O cliente');
+  });
+
+  it('the opening’s orders are called a delivery in the task line, not by the game’s name for a supply run; no clock is shown for the one whose clock is held', () => {
+    expect([en.openingDelivery, de.openingDelivery, pt.openingDelivery]).toEqual(['The delivery', 'Die Lieferung', 'A entrega']);
+    const { ui } = atDelivery();
+    expect(ui.orderName(ORDER)).toBe('The delivery');
+    expect(ui.orderName(ORDER_MORE)).toBe('The delivery');
+    expect(ui.orderName('d3')).toBeNull();
+    expect(ui.held(ORDER)).toBe(true);
+    expect(ui.held(ORDER_MORE)).toBe(false);
+    const off = screen({ trial: { on: false, again: false } });
+    expect(off.ui.orderName(ORDER)).toBeNull();
+    expect(off.ui.held(ORDER)).toBe(false);
   });
 
   it('every stage counted is a word the database is to list', () => {

@@ -974,6 +974,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // invitation, a Christmas wish or a sample: those keep their own start. From the drive home on, beside the van
     const opens = !!opening?.wanted({ guess: dropping || !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite, demo: companyDemo || afterRun, baked: !!BAKED });
     await game.start(at, afterRun || (opens && opening!.inVan()) ? 'van' : 'sedan');
+    // its places are laid out now, before the visit's way of playing is chosen: where the streets yield none
+    // (a thin map) the visit is today's, with its Christmas run or its run of three
+    const opened = opens && opening!.lay();
     chase.reset();
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -986,7 +989,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !opens && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !opened && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -1008,7 +1011,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
     else if (linkParty || linkInvite) game.openPlay();
     // the opening is the visit's first place: no run of three, and no Christmas run after it in the same visit
-    else if (opens) {
+    else if (opened) {
       game.openPlay();
       xmasStarted = true;
     }
@@ -1148,8 +1151,8 @@ function begin(): void {
     setTimeout(() => playing && secret && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), guessRival ? 6200 : 3400);
     return;
   }
-  // the haulage opening's trial: its places are laid out and it leads from here. Where none can be (a thin
-  // map), the visit is today's
+  // the haulage opening's trial: its places were laid out as the place was loaded (`lay`), and it leads from
+  // here. Where none could be (a thin map), the visit is today's
   if (opening?.running() && opening.begin()) return;
   // open jobs from the start: say where they are, once the place's name has been read
   if (game?.run.over && coached()) {
@@ -2105,9 +2108,9 @@ function paint(h: Hud): void {
     $('job').classList.toggle('late',!!h.job && h.job.left<10);
     $('job').dataset.kind= fare?'taxi':'supply';
     const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
-      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
+      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : opening?.orderName(game.order.id) ?? T.jobSupply;
     const title = fare && h.target && h.target.metres < 12 && passengerCar(game.car) ? T.rideStop : label;
-    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job ? fmtTime(h.job.left) : '',
+    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job && !opening?.held(game.order.id) ? fmtTime(h.job.left) : '',
       game.order.pay ? fmtMoney(game.order.pay) : ''].filter(Boolean).join(' · ');
     const job = $('job');
     if (job.textContent !== title + metrics) {
@@ -2341,6 +2344,8 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
 /** A new level: a banner across the middle for a few seconds, over the game but not in its way. */
 let levelT = 0;
 function levelUp(level: number): void {
+  // (not while the haulage opening's trial runs: one new thing per drive, and this banner came up with Otto's ask)
+  if (opening?.running()) return;
   $('levelup-title').textContent = T.levelUpTitle;
   $('levelup-name').textContent = T.levelUpName(level + 1, T.skillLevels[rankOf(level)]);
   $('levelup-next').textContent = T.levelUpNext;
@@ -2355,6 +2360,14 @@ function levelUp(level: number): void {
 /** The total under the cash (once there is any), and the combo open. */
 function paintSkill(h: Hud): void {
   const s = h.skill;
+  // (the haulage opening's trial keeps the row away while it runs: the opening introduces no driving skill)
+  if (opening) {
+    const off = opening.running() ? 'none' : '';
+    if ($('skill').style.display !== off) {
+      $('skill').style.display = off;
+      invalidateBoxes();
+    }
+  }
   // the level and a bar to the next, the open combo shown paler on top of it
   const { level, from, next } = levelOf(s.total);
   put('skill-lv', T.skillHud(level + 1, T.skillLevels[rankOf(level)]));
@@ -2654,10 +2667,11 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (tab === 'story') story?.draw($('pane-story'), playing);
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
-  $('business').hidden=!!secret || !!rival || !company || step>=0 || !!BAKED;
+  $('business').hidden=!!secret || !!rival || !company || tutoring() || !!BAKED;
   if (!$('business').hidden) company?.menu($('business'), companyDemo || vanDemo);
   const jobs = !!game?.run.over;
-  $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare;
+  // (while the haulage opening's trial runs there is no run of three to switch to: a run took its arrow and its task away)
+  $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare || !!opening?.running();
   if (secret) {
     $('pause-line').textContent = T.pauseGuess;
     return;
@@ -2870,8 +2884,10 @@ $('btn-estate').addEventListener('click', () => {
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
   // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
-  // (nor while the haulage opening's trial runs: it sends none of the story's or the journey's words)
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party) || !!opening?.running();
+  // (nor while the haulage opening's trial runs: it sends none of the story's or the journey's words; nor,
+  // with that switch on, in a browser that began or finished it: the player inherited a flat, and today's
+  // story would ask them to save for a first one. A trial rule: what follows the opening is the owner's)
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party) || !!opening?.running() || !!opening?.begun();
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */

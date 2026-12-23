@@ -21,7 +21,9 @@
  * - no knock becomes harm to the car the player drives (`Car.dent = 0`) until the free repair is had; the
  *   breakdown after the delivery is the story's (`LIMP_HP`), and the van is repaired at once at the pump;
  * - at the bank the player is put into the van when the card closes, and a van that is gone stands beside
- *   them again;
+ *   them again; the drive home, the breakdown and the free repair are the van's: in another car, or on foot,
+ *   the home is not reached and the pump repairs nothing for nothing. A visit that starts on the drive home (a
+ *   page loaded again) starts in the van at the bank;
  * - the home is the spot the visit starts at: no home, tenant or garage record is made, saves stay as they are;
  * - Otto's ask at the gate has one button; the delivery cannot be lost: too late or put down, it begins again
  *   from where the player is;
@@ -29,7 +31,9 @@
  *   he is hired nowhere: his yes is a flag in the opening's record and a line. After a yes his rent stops
  *   (his line says so);
  * - after a no the player drives one delivery, and Otto asks again at its end, whatever its outcome;
- * - the opening is done with the yes; the delivery driven then is ordinary play;
+ * - the opening is done with the yes; the delivery driven then is ordinary play. With the switch on, today's
+ *   story (the first flat, its chapters) stays quiet after it too (`main.ts`, `storyQuiet`);
+ * - while it runs the menu offers no run of three, and no level banner and no driving-skill row is shown;
  * - where the map has no pump in reach, the repair is done at a made-up spot by the opening itself;
  * - the amounts (`DEBT`, `OTTO_RENT`, `DELIVERY_PAY`, `LIMP_HP`).
  *
@@ -144,6 +148,8 @@ export class OpeningUi {
   private driving = false;
   /** the arrival at the pump was counted on this page */
   private atPump = false;
+  /** this visit's place yielded no places for the opening: the visit is today's, tour and all */
+  private failed = false;
 
   constructor(private readonly host: OpeningHost) {
     if (!host.trial.on) return;
@@ -164,6 +170,7 @@ export class OpeningUi {
   wanted(v: { guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean {
     this.leave();
     this.laid = false;
+    this.failed = false;
     this.owns = this.host.trial.on && this.record.stage !== 'done' && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
     return this.owns;
   }
@@ -175,7 +182,7 @@ export class OpeningUi {
 
   /** The opening was begun in this browser, or finished: the tour is not for it while the switch is on. */
   begun(): boolean {
-    return this.host.trial.on && begun(this.record);
+    return this.host.trial.on && !this.failed && begun(this.record);
   }
 
   /** The car a reload starts beside is the van. */
@@ -188,11 +195,14 @@ export class OpeningUi {
   }
 
   /**
-   * The place is loaded and shown: lay the places out, or keep those of a visit before where they lie in this
-   * square. False where none can be laid out (a thin map): the visit is then today's.
+   * The place is loaded: lay the places out, or keep those of a visit before where they lie in this square.
+   * False where none can be laid out (a thin map): the visit is then today's. Asked before the visit's way of
+   * playing is chosen (`main.ts`), so that such a visit gets its Christmas run or its run of three as today;
+   * until 23 December it was asked once the place was shown, when open play had already been chosen for it.
    */
-  begin(): boolean {
+  lay(): boolean {
     if (!this.running()) return false;
+    if (this.laid) return true;
     const { game } = this.host;
     const w = game.world;
     const kept = this.record.places;
@@ -205,6 +215,7 @@ export class OpeningUi {
       const places = pickPlaces(w, { x, y });
       if (!places) {
         this.owns = false;
+        this.failed = true;
         return false;
       }
       this.record.places = places;
@@ -213,8 +224,31 @@ export class OpeningUi {
     this.world = null;
     this.driven = 0;
     storeRecord(this.record);
+    if (this.record.stage === 'home') this.atBank();
+    return true;
+  }
+
+  /** The place is shown: the opening leads from here. False where no places could be laid out. */
+  begin(): boolean {
+    if (!this.lay()) return false;
     countOpening('begin');
     return true;
+  }
+
+  /**
+   * A visit that starts on the drive home (a page loaded again, another town chosen) starts where that drive
+   * starts: in the van at the bank, as the bank's card left the player. The visit's start is the home, so
+   * without this the third drive was over before it began, and counted. A trial rule, not a decision.
+   */
+  private atBank(): void {
+    const { game } = this.host;
+    const bank = this.local().bank;
+    const spot = this.kerb(bank.x, bank.y);
+    if (!spot) return;
+    const [px, py] = game.pos();
+    // the van the visit started beside is the one that stands at the bank
+    for (const c of game.cars) if (c.kind === 'van' && !c.gone && c.driver === 'none' && Math.hypot(c.x - px, c.y - py) < 30) game.remove(c);
+    game.seat(game.place('van', spot.x, spot.y, spot.th));
   }
 
   /** The line under the place's name as the visit starts. */
@@ -234,6 +268,16 @@ export class OpeningUi {
     return this.running() ? debtText(this.record, cash, money) : null;
   }
 
+  /** What an order of the opening's is called in the task line (the game's own names are a supply run's), or null for another order. */
+  orderName(id: string): string | null {
+    return this.host.trial.on && (id === ORDER || id === ORDER_MORE) ? T.openingDelivery : null;
+  }
+
+  /** The order on board is Otto's one delivery, whose clock is held: no countdown is shown for it. */
+  held(id: string): boolean {
+    return this.running() && id === ORDER;
+  }
+
   /** The task in sight on the way to a place; `far`: how far it is, as the game writes it. */
   taskLine(far: string): string | null {
     if (!this.running() || !this.laid) return null;
@@ -244,7 +288,7 @@ export class OpeningUi {
 
   /** The story's free repair at the pump is due (the owner: "The first repair is free as part of the story"). */
   repairDue(): boolean {
-    return this.running() && this.laid && this.record.stage === 'pump' && !this.record.free;
+    return this.running() && this.laid && this.record.stage === 'pump' && !this.record.free && this.host.game.car?.kind === 'van';
   }
 
   /**
@@ -337,6 +381,8 @@ export class OpeningUi {
     // harm to the car driven ("The damage physics should start only later.")
     game.lawOff = true;
     const car = game.car;
+    /** the van, where it is the car driven: the drives from the bank on are the van's */
+    const van = car?.kind === 'van' ? car : null;
     if (!r.free) {
       if (car && !this.spared.has(car)) {
         this.spared.add(car);
@@ -351,7 +397,8 @@ export class OpeningUi {
     const spots = this.local();
     const stage = r.stage;
     // the breakdown: the van driven is slow and smokes until the pump has had it, over a reload and a change of car
-    if (stage === 'pump' && !r.free && car && car.hp > LIMP_HP) car.hp = LIMP_HP;
+    // (the van alone: another car the player took is neither broken down nor repaired for the uncle's van)
+    if (stage === 'pump' && !r.free && van && van.hp > LIMP_HP) van.hp = LIMP_HP;
     const [px, py] = game.pos();
     const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : stage === 'home' || stage === 'gate' ? spots.home : stage === 'pump' ? spots.pump : null;
     // the way there, as a shared job leads (`teamDrive.ts`): no package is laid out or offered meanwhile, and
@@ -399,11 +446,12 @@ export class OpeningUi {
     const d = Math.hypot(to.x - px, to.y - py);
     if (stage === 'pump') {
       // at a pump of the map the pump's own screen repairs (`repairDue`, `repaired`); at a made-up one, the opening
-      if (!this.atPump && (made ? !!car && d <= PUMP_M : game.pumpHere())) {
+      // (the opening's own pump, in the van: another station of the map on the way is not the arrival)
+      if (!this.atPump && van && (made ? d <= PUMP_M : d <= PUMP_NEAR_M && game.pumpHere())) {
         this.atPump = true;
         countOpening('pump');
       }
-      if (made && car && arrived(d, game.speed(), false) && makeWhole(car)) {
+      if (made && van && arrived(d, game.speed(), false) && makeWhole(van)) {
         countPump('free');
         this.repaired();
       }
@@ -422,6 +470,8 @@ export class OpeningUi {
         this.go('home');
       });
     } else if (stage === 'home') {
+      // the van home: in the player's own car, or on foot, the drive is not made
+      if (!van) return;
       countOpening('home');
       countOpeningHomeTime(r.s);
       this.ownCarHome(spots.home);
@@ -548,7 +598,8 @@ export class OpeningUi {
       countOpening('done');
       const drop = this.further();
       this.go('done');
-      this.say('Otto', T.openingOttoAfterYes, T.gotIt, () => this.deliver(ORDER_MORE, drop));
+      // (his line ends in a question: the button answers it)
+      this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, drop));
     }, 'Otto');
   }
 

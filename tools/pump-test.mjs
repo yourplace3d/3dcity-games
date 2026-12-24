@@ -68,6 +68,30 @@ async function visit(tries, viewport = { width: 1180, height: 820 }) {
     const { s, n } = pumps[0];
     const [x, y] = game.world.roads.point(n.line, n.s);
     window.pumpAt = { x, y, line: n.line, s: n.s, invented: !!s.invented, pumps: pumps.length };
+    // The spot `off` metres along that road from the pump, in the lane a car drives in there, and what is in the
+    // way: another car on it (7 m), or traffic coming up that lane within 32 m. Stood by hand on the middle
+    // line (as this check did), the car is not ahead of anyone: traffic looks 1.5 m to each side of its own
+    // way (`Game.pilot`), drives on at full speed and clips it. Stood into another car it is rammed. Either
+    // way it is dented, shoved off at up to 8 m/s, and still rolling long after the steps allowed for a card.
+    window.spotAt = (off) => {
+      const p = window.pumpAt;
+      const roads = game.world.roads;
+      const len = roads.lines[p.line].len;
+      const at = { line: p.line, s: !off ? p.s : p.s > off + 5 ? p.s - off : Math.min(len, p.s + off), dir: 1 };
+      const [x, y] = roads.lanePoint(at, game.lane(at, game.car.kind));
+      const [hx, hy] = roads.heading(at);
+      const [px, py] = roads.point(p.line, p.s);
+      const inWay = game.cars.filter((c) => {
+        if (c === game.car || c.gone) return false;
+        const [dx, dy] = [x - c.x, y - c.y];
+        if (Math.hypot(dx, dy) < 7) return true;
+        if (c.driver !== 'ai' && c.driver !== 'cop') return false;
+        const [fx, fy] = [Math.cos(c.th), Math.sin(c.th)];
+        const ahead = dx * fx + dy * fy;
+        return ahead > 0 && ahead < 32 && Math.abs(dx * fy - dy * fx) < 3;
+      });
+      return { x, y, th: Math.atan2(hy, hx), far: Math.round(Math.hypot(x - px, y - py)), inWay: inWay.map((c) => `${c.driver} ${c.kind} at ${Math.hypot(c.x - x, c.y - y).toFixed(1)} m`) };
+    };
     if (!game.car) {
       const car = game.cars.filter((c) => c.driver === 'none' && !c.gone && c.hp > 0 && ['sedan', 'sport', 'van'].includes(c.kind)).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0];
       game.seat(car);
@@ -78,16 +102,31 @@ async function visit(tries, viewport = { width: 1180, height: 820 }) {
     const from = await page.evaluate(() => window.steps);
     await page.waitForFunction(([f, n]) => window.steps >= f + n || !document.querySelector('#mission').hidden, [from, n], { timeout: 120000 });
   };
-  /** stand the car at the pump (`off` metres along the road from it), stopped */
-  const stand = (off = 0) =>
-    page.evaluate((off) => {
-      const p = window.pumpAt;
-      const len = game.world.roads.lines[p.line].len;
-      const s = !off ? p.s : p.s > off + 5 ? p.s - off : Math.min(len, p.s + off);
-      const [x, y] = game.world.roads.point(p.line, s);
-      Object.assign(game.car, { x, y, vx: 0, vy: 0 });
-      return Math.round(Math.hypot(x - p.x, y - p.y));
-    }, off);
+  /**
+   * Stand the car at the pump (`off` metres along the road from it), in its lane and along it, stopped, once
+   * the road is free there (`window.spotAt`). A card that comes up meanwhile (the station's own job) holds the
+   * game: answered "Not now". `roll`: rolling in at that speed (m/s) along the road, instead of stopped.
+   */
+  const stand = async (off = 0, roll = 0) => {
+    let inWay = [];
+    for (let k = 0; k < 1200; k++) {
+      // (looked at and placed in one go: nothing drives in between)
+      const at = await page.evaluate(
+        ([off, roll]) => {
+          const at = window.spotAt(off);
+          if (at.inWay.length || !document.querySelector('#mission').hidden) return at;
+          Object.assign(game.car, { x: at.x, y: at.y, th: at.th, vx: Math.cos(at.th) * roll, vy: Math.sin(at.th) * roll });
+          return { ...at, stood: true };
+        },
+        [off, roll],
+      );
+      if (at.stood) return at.far;
+      inWay = at.inWay;
+      if (await page.evaluate(() => !document.querySelector('#mission').hidden)) await page.locator('#btn-mission-no').click();
+      await steps(1);
+    }
+    throw new Error(`the road ${off} m from the pump never came free: ${inWay.join(', ')}`);
+  };
   const dent = (hp) => page.evaluate((hp) => void (game.car.hp = hp), hp);
   const state = () =>
     page.evaluate(() => ({
@@ -181,7 +220,8 @@ try {
   if (later.seen.length) console.log(`  after the repair's answer came, and was answered "Not now": ${later.seen.join(' | ')}`);
   let s = await v.state();
   console.log(`  30 steps later: card ${s.card === null ? 'none' : s.card}, condition ${s.hp}, cash $${s.cash}`);
-  assert.equal(s.card, null);
+  // (the station's own job can still be offered at any step: `leave` answers it)
+  assert.notEqual(s.card, PUMP_CARD);
   assert.equal(s.hp, 70);
   assert.equal(s.cash, 460);
   await v.leave();
@@ -283,10 +323,10 @@ try {
     m.kind = 'supply';
     game.pickups.push(m);
     game.moved = true;
-    const [hx, hy] = [Math.cos(game.car.th), Math.sin(game.car.th)];
-    Object.assign(game.car, { x: p.x, y: p.y, vx: hx * 1.4, vy: hy * 1.4 });
-    return { speed: game.speed(), over: game.run.over, asks: !!game.onOffer };
+    return { over: game.run.over, asks: !!game.onOffer };
   });
+  await v.stand(0, 1.4);
+  laid.speed = await v.page.evaluate(() => game.speed());
   console.log(`  rolled in at ${laid.speed.toFixed(2)} m/s (no run on: ${laid.over}; jobs are offered on a card: ${laid.asks})`);
   c = await v.pumpCard(false, 60);
   assert.deepEqual(c.seen, [], 'no job card before the pump’s');

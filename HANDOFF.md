@@ -100,6 +100,15 @@ looked into). `preview-check` was run as the workflow runs it (`VITE_PREVIEW=pr-
 scratchpad): both sizes reached play in 12 s, the arrow steps, the Story tab scene and the garage scene all
 reported.
 
+**`pump-test` failing about one run in seven (looked into the same night, in `/home/user/3dcity-opening`): the
+check, not the game.** It stood the car by hand on the road's middle line, sometimes into another car. Traffic
+looks 1.5 m to each side of its own way (`Game.pilot`), so a car on the middle line is ahead of no one: it was
+clipped at full speed or rammed, dented (70 to 65) and shoved off at 5 to 8 m/s, still rolling after the 40 steps
+allowed for a card (`asked` clear, at the pump, never 0.5 s under 0.5 m/s). Now `stand` puts it in its lane,
+along the road, once no car is on the spot and none is coming up that lane within 32 m; 13 runs of 13 passed
+after (4 of 37 failed before). `pumpUi.ts` is unchanged. A player who stops astride the middle line is clipped
+the same way, at any place: a rule of the traffic, left as it is.
+
 **Open:**
 
 - **The two `haulage-` records do not travel in an online save** (`game/returning.ts` has said from the start

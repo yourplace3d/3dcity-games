@@ -182,3 +182,8 @@ accordingly)". So the third is not fixed; driving skill and home points are avai
 qualify; skill may become experience points; trophies are adapted later. The ecosystem session's proposal of
 three gates (price by level, home points that rise with what is owned, a low driving level per tree level) is
 in the same file at `c2a71ae`; not his decision.
+
+After a review by Codex that the owner pasted to it (he has decided nothing on it), the ecosystem session
+withdrew two of its three gates, home points as a price and a driving level as a gate. Its proposal now, at
+`475cc04`: three drives of the kind to qualify, then buy; every enterprise costs a third more than the last
+one bought, whatever its level. Not his decision.

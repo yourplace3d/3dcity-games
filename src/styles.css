@@ -1294,6 +1294,9 @@ body:has(#pause:not([hidden])) #dev-open { display:none; }
 #team-hud .team-switch .crew-face { width:28px; height:28px; }
 #team-hud .team-switch button { font-size:13px; }
 body:has(.team-sheet) #dev-open { visibility:hidden; }
+/* the driver's name tag makes room for the panel of a garage or a building, whose title it lay over: the panel is up
+   only standing still with no job on, a team's included, so the tag is not needed there. A sheet opened from it stays */
+#hud:has(#forsale[data-open], #forsale:not([data-lot]):not([hidden])) #team-hud:not(:has(.team-sheet)) { visibility:hidden; }
 body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, #toasts, #hint, #job, #arrow) { visibility:hidden; }
 #team-hud .team-sheet > button.team-lift small { color:#17293b; }
 @media (max-width:640px) {

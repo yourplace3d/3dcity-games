@@ -71,6 +71,13 @@ try {
           };
         });
         assert.deepEqual(seen.rows, [1, 1, 4], `${lang}: every kind of row is there`);
+        // a driver's name tag lies over none of it: it is away while the panel is up
+        const under = await page.evaluate(() => {
+          const p = document.querySelector('#forsale'), a = p.getBoundingClientRect(), t = document.querySelector('#team-hud'), b = t.getBoundingClientRect();
+          const seen = !t.hidden && getComputedStyle(t).visibility !== 'hidden';
+          return seen && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        });
+        if (under) cut.push(`${lang} ${width}: the driver's name tag lies over the panel`);
         assert.equal(seen.low, 0, 'buttons a thumb can hit');
         // a second tap where Sell was has to meet its question, and no other button
         const now = await page.evaluate(() => {
@@ -86,10 +93,19 @@ try {
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/garage-${lang}-${width}${sure ? '-sure' : ''}.png` });
       }
     }
+    // and it is back as soon as the car has left the garage
+    await page.evaluate(() => {
+      const [x, y] = game.pos();
+      const n = game.world.roads.nearest(x + 150, y, 120, 'traffic');
+      const [tx, ty] = game.world.roads.point(n.line, n.s);
+      Object.assign(game.car, { x: tx, y: ty, vx: 0, vy: 0 });
+    });
+    await page.locator('#forsale').waitFor({ state: 'hidden' });
+    await page.locator('#team-hud .team-chip').waitFor();
     await context.close();
   }));
-  assert.deepEqual(cut, [], 'nothing past the panel’s edge, and Sell stays in its place');
-  console.log(`garage: ${Object.keys(LANGS).length} languages at ${SIZES.length} sizes, nothing cut off, and Sell stays in its place`);
+  assert.deepEqual(cut, [], 'nothing past the panel’s edge, Sell stays in its place, no name tag over it');
+  console.log(`garage: ${Object.keys(LANGS).length} languages at ${SIZES.length} sizes, nothing cut off, Sell stays in its place, and no name tag over it`);
 } finally {
   await browser?.close();
   await server.close();

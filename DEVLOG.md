@@ -820,6 +820,10 @@ and on a phone held sideways, in English at 320 px. The name now has a line of i
 side by side where both fit, and Sell stays in its place as it turns into "Really sell?". This holds for every player, not only with the new opening. `tools/garage-panel-test.mjs`
 measures it in three languages at eight sizes, in a test browser; no real phone and no Safari.
 
+And "yes move the name tag out of the way too": the tag of a driver at work lay over the panel's title. It is away while a
+garage's or a building's panel is up, and back as the car leaves. During a job with the driver the panel does not come up,
+so the tag with its buttons is never missing then.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

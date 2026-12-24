@@ -20,7 +20,7 @@ try {
   page.on('console', m => {
     if (/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST/i.test(m.text())) errors.push(m.text());
   });
-  await page.route('**/*.supabase.co/**', r => r.abort());
+  await page.route('**/*.supabase.co/**', r => r.fulfill({ status: 503, body: '' }));
   page.setDefaultTimeout(90000);
   await page.goto(server.resolvedUrls.local[0] + '?fps&try=nosnow#52.435624,13.259009');
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play');
@@ -36,7 +36,11 @@ try {
     const g = window.game, w = g.world;
     const state = () => {
       g.watch(0);
-      return { level: g.scenery.level, shadow: g.sun.shadow.map.width, roofs: w.detail.details,
+      const gl = g.renderer.getContext();
+      const strength = kind => g.renderer.info.programs
+        .filter(p => p.cacheKey.includes('surface-' + kind))
+        .map(p => gl.getUniform(p.program, gl.getUniformLocation(p.program, 'uSurfaceAmount')));
+      return { ground: strength('ground'), roof: strength('roof'), level: g.scenery.level, shadow: g.sun.shadow.map.width, roofs: w.detail.details,
         boxes: w.detail.equipmentCount, ratio: g.drawn().ratio, triangles: g.drawn().triangles };
     };
     const start = state();
@@ -56,6 +60,11 @@ try {
   assert.ok(result.slow.roofs <= 4 && result.slow.boxes === 0);
   assert.ok(result.start.boxes > 0 && result.restored.boxes > 0);
   for (const stage of Object.values(result)) assert.ok(stage.triangles > 0);
+  for (const kind of ['ground', 'roof']) {
+    assert.ok(result.start[kind].some(x => x > 0));
+    assert.ok(result.slow[kind].includes(0));
+    assert.ok(result.restored[kind].some(x => x > 0));
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

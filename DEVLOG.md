@@ -290,6 +290,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Adaptive terrain and roof finishes
+
+The owner wrote “Looks better let s put the terrain and roof changes live with the automatic graphics adjustment if it doesn t slow down the game too much”.
+[Controlled renders](docs/graphics.md#terrain-and-roof-finishes--24-december-2026) in Lisbon, Tokyo and Berlin took 3.7% longer overall on software WebGL. The first automatic reduction removes the added shading. The tablet cost is unmeasured.
+
 ## 23 December 2026 · Use only confirmed film placements
 
 The owner wrote “Ok find where to put them if you are unsure leave it out for now”.

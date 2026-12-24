@@ -5,6 +5,8 @@
 
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
+// then: whether this player was here before the haulage opening (its trial only), before anything writes to the store
+import { gameReplaced, returning } from './returningStart';
 import { FilmCues } from './filmCues';
 import { filmPlayer } from './films';
 import { Guidance, message, portrait } from './arrival';
@@ -35,6 +37,7 @@ import { GarageUi } from './garageUi';
 import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
+import { inStory } from './game/returning';
 import { OpeningUi, openingPage } from './openingUi';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
@@ -978,7 +981,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     recovering = false;
     // the haulage opening's trial takes this place, unless it is a city to guess, a friend's run, party or
     // invitation, a Christmas wish or a sample: those keep their own start. From the drive home on, beside the van
-    const opens = !!opening?.wanted({ guess: dropping || !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite, demo: companyDemo || afterRun, baked: !!BAKED });
+    // (nor for a player from before who has not chosen the story: `game/returning.ts`)
+    const who = returning();
+    const opens = !!opening?.wanted({ other: !!who && !inStory(who), guess: dropping || !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite, demo: companyDemo || afterRun, baked: !!BAKED });
     await game.start(at, afterRun || (opens && opening!.inVan()) ? 'van' : 'sedan');
     // its places are laid out now, before the visit's way of playing is chosen: where the streets yield none
     // (a thin map) the visit is today's, with its Christmas run or its run of three
@@ -3178,7 +3183,10 @@ const savingTrial = ((): boolean => {
 })();
 if (!BAKED && savingTrial) {
   // a game saved on another device comes first: it replaces what this browser has, then the page starts again
-  if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') location.reload();
+  if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') {
+    gameReplaced();
+    location.reload();
+  }
   if (savingOn() || loadHomes().homes.length) openSaving();
 }
 markPreview();

@@ -237,13 +237,16 @@ export class OpeningUi {
     });
   }
 
-  /** Whether the place about to be loaded is the opening's: asked once for each place, before it is loaded. */
-  wanted(v: { guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean {
+  /**
+   * Whether the place about to be loaded is the opening's: asked once for each place, before it is loaded.
+   * `other`: the player is from before the opening and has not chosen the story (`game/returning.ts`).
+   */
+  wanted(v: { other?: boolean; guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean {
     this.leave();
     this.endNext();
     this.laid = false;
     this.failed = false;
-    this.owns = this.host.trial.on && this.record.stage !== 'done' && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
+    this.owns = this.host.trial.on && this.record.stage !== 'done' && !v.other && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
     return this.owns;
   }
 

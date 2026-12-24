@@ -148,3 +148,20 @@ A next truck reuses step 3 and swaps the company and step 4.
 - The story mission itself: which chapter, what the player does to earn the station, what Mira becomes.
 - Friends: a link cannot be held to one pay without a server (see `HANDOFF.md`).
 - The owner said more insight is to come; it had not been given when this was written.
+
+## Level one of expansion: taxi or meals on wheels · the owner, 24 December 2026
+
+Said to the ecosystem session (ECO-POPULATION) and passed on by it; not said to this session.
+
+**The owner:** "Ok but still it stands when does the mission show up? Immediately? I wanted to look with our
+business building tree. Lvl one expansion should be taxi yes and maybe let s call it meals on wheels between
+these two you should decide (if there s not a third option) this is how the build up tree works the other one
+can be bought too if there s enough money but then it takes longer to get lvl 2 buildings and so forth
+(buildings might stand for enterprises here as well)"
+
+The ecosystem session's reading, which it has not had confirmed: level one of expansion has two branches, taxi
+and meals on wheels (a working name); the player decides between them; the other can be bought too with
+enough money, and level 2 then comes later; "buildings" in the tree may be enterprises. Its proposal for when
+the branch shows (visible in Home from the end of the opening as one closed line, opening after the first
+list of five delivered with Otto) is in the private multiplayer repository, `claude/eco-population`,
+`docs/ecosystem/population/next-business.md`. Nothing of this is built or decided beyond his words above.

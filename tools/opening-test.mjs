@@ -878,7 +878,12 @@ async function loop(v, lang, end, counted) {
   assert.deepEqual(after, held, 'the game and his clock stand while Home is open');
   await v.homeButton('skip');
   assert.equal((await v.state()).cash, cash0, 'nothing to report yet: nothing paid');
-  assert.equal(await v.page.evaluate(() => game.job?.left ?? null), clock, 'and the order on board has the clock it had: it was not begun again');
+  {
+    // the game runs again once Home is closed, so a tick or two may have passed before this reads the clock;
+    // an order begun again would have its whole clock back, which is far more
+    const now = await v.page.evaluate(() => game.job?.left ?? null);
+    assert.ok(now !== null && now <= clock && clock - now < 1, `and the order on board has the clock it had: it was not begun again (${clock} → ${now})`);
+  }
 
   // the player's order, driven: the game's own "Delivered", with nothing of the opening over it
   await v.carry(mine.id);

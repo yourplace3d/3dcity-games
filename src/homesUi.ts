@@ -192,6 +192,8 @@ export interface HomesHost {
    * (hold the hint back, and ask again); nothing, the tour has no say, so the homes give the hint themselves.
    */
   explainingFlat?: () => 'told' | 'wait' | undefined;
+  /** the haulage opening's trial was begun in this browser, its switch on: no word and no card about a first flat */
+  inherited?: () => boolean;
   /** a card over the game that waits for an answer (the mission's); with no `no`, a single button; `later`: a third button, which answers nothing */
   card?: (title: string, text: string, yes: string, no: string, answer: (yes: boolean) => void, kicker?: string, later?: string) => void;
   /** the side menu with the homes (real estate and trophies) */
@@ -687,6 +689,9 @@ export class HomesUi {
       this.setReno({ stage: 'done' });
       return;
     }
+    // (the haulage opening's trial, `?try=haulage`: there the player inherited a flat and the house button is
+    // Home, where none can be bought. Never true with that switch off)
+    if (this.host.inherited?.()) return;
     // no home yet: a word after the first delivery, and the offer after the second
     const d = game.delivered;
     if (d === 1 && !this.noted.has('one')) {

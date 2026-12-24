@@ -35,7 +35,7 @@ import { GarageUi } from './garageUi';
 import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
-import { OpeningUi, openingPage } from './openingUi';
+import { OpeningUi, openingPage, type OpeningFact } from './openingUi';
 import { homeScreen } from './openingHome';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
@@ -722,6 +722,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
+        // (the haulage opening's trial: the player inherited a flat, so no word and no card about buying a first one)
+        inherited: () => !!opening?.begun(),
         explainingFlat: () => opening?.running() ? 'wait' : flatTold ? 'told'
           : step === LAST_STEP && !BAKED && !storyQuiet() && !!game && !game.run.over && game.delivered <= 1 ? 'wait' : undefined,
         card: missionCard,
@@ -802,7 +804,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           card: OPENING_TRIAL.on
             ? (...a) => {
                 missionCard(...a);
-                openingLook('pump');
+                // (the painting is the uncle's van at the pump: any other car gets the plain band)
+                openingLook(game!.car?.kind === 'van' ? 'pump' : 'repair');
               }
             : missionCard,
           quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
@@ -1259,6 +1262,8 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   // (the haulage opening's trial paints its own cards by this attribute, `openingLook`: a card of today's game
   // shown later in the same visit is never painted. With the switch off the attribute is never there)
   $('mission').removeAttribute('data-opening');
+  const fact = document.getElementById('opening-fact');
+  if (fact) fact.hidden = true;
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
   $('btn-mission-no').textContent = no;
@@ -1284,8 +1289,21 @@ function closeMission(yes: boolean | null): void {
  * card: `pump`). Called by the trial's own hosts only, right after `missionCard`, which takes the mark off again
  * as the next card opens. The look only (`styles.css`, `body.haulage #mission[data-opening]`).
  */
-function openingLook(which: string): void {
-  if (OPENING_TRIAL.on) $('mission').dataset.opening = which;
+function openingLook(which: string, fact?: OpeningFact): void {
+  if (!OPENING_TRIAL.on) return;
+  $('mission').dataset.opening = which;
+  // one fact under the line (the free repair: the price struck out, "On the house"). The element is made the
+  // first time a card has one, so with the switch off the page never holds it; a card without one hides it
+  let row = document.getElementById('opening-fact');
+  if (!row && fact) {
+    row = document.createElement('p');
+    row.id = 'opening-fact';
+    row.append(document.createElement('span'), document.createElement('s'), document.createElement('b'));
+    $('mission-text').after(row);
+  }
+  if (!row) return;
+  row.hidden = !fact;
+  if (fact) [fact.label, fact.struck, fact.now].forEach((t, i) => (row!.children[i].textContent = t));
 }
 $('btn-mission-yes').addEventListener('click', () => closeMission(true));
 $('btn-mission-no').addEventListener('click', () => closeMission(false));

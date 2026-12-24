@@ -85,9 +85,9 @@ const WORDS = {
     delivered: 'Delivered', backHome: 'Drive home: Otto is waiting', earned: (n) => `Your own deliveries brought $${n}.`,
     money: (n) => `$${n}`, home: 'Home', homeSub: 'Yard & haulage office', ottoFirst: 'Mine is delivered: $96 for you. The rent was $72. Which one do I take next?',
     today: (n, sum) => `Today: ${n} ${n === 1 ? 'delivery' : 'deliveries'} · ${sum} for you`, orders: (open, of) => `Orders today · ${open} of ${of} open`,
-    pickOtto: 'Tap one for Otto', pickYou: 'Now tap one for yourself', forOtto: (sum) => `Otto · ${sum} for you`, you: 'You', drive: 'Drive', sendOtto: 'Send Otto', just: 'Just drive',
+    pickOtto: 'Tap one for Otto', pickYou: 'Now tap one for yourself', forOtto: (sum, keeps) => `Otto · ${sum} for you, ${keeps} for him`, row: (far) => `Delivery · ${far}`, atPump: 'At the pump', price: 'Price', onHouse: 'On the house', pickBusy: 'You have a job on board: finish it first', brought: (sum) => `Delivered: ${sum} for you.`, you: 'You', drive: 'Drive', sendOtto: 'Send Otto', just: 'Just drive',
     ottoBack: (sum) => `Delivered. ${sum} for you. Which one next?`, ottoOut: "I'm on the road with one. Back soon.", ottoReady: 'Ready. Which one is mine?', ottoAway: "I'm back. Come home and I'll report.",
-    newDay: (done, next) => `All ${done} delivered. Word gets around: ${next} orders today.`, limit: 'All 10 delivered. Ten a day is all I can drive.', own: (sum) => `You delivered: +${sum}`,
+    newDay: (done, next) => `All ${done} delivered. Word gets around: ${next} orders today.`, full: 'All 10 delivered. 10 again today.', own: (sum) => `You delivered: +${sum}`,
     wayHome: 'Show the way home', backToDriving: 'Back to driving', ottoPaid: (sum) => `Otto delivered: +${sum}`,
     ottoTrip: 'Otto delivered: +$96', jobs: ['Supply run', 'Rush job'],
   },
@@ -105,9 +105,9 @@ const WORDS = {
     minus: '−750 $', rent: '72 $',
     delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
     money: (n) => `${n} $`, home: 'Zuhause', homeSub: 'Hof & Spedition', ottoFirst: 'Meine ist ausgeliefert: 96 $ für dich. Die Miete waren 72 $. Welche fahre ich als Nächste?',
-    today: (n, sum) => `Heute: ${n} ${n === 1 ? 'Lieferung' : 'Lieferungen'} · ${sum} für dich`, orders: (open, of) => `Aufträge heute · ${open} von ${of} offen`,
-    pickOtto: 'Tippe eine für Otto an', pickYou: 'Jetzt eine für dich', forOtto: (sum) => `Otto · ${sum} für dich`, you: 'Du', drive: 'Losfahren', sendOtto: 'Otto losschicken', just: 'Einfach fahren',
-    ottoTrip: 'Otto hat geliefert: +96 $', jobs: ['Versorgungsfahrt', 'Eilauftrag'],
+    today: (n, sum) => `Heute: ${n} ${n === 1 ? 'Lieferung' : 'Lieferungen'} · ${sum} für dich`, orders: (open, of) => `Lieferungen heute · ${open} von ${of} offen`,
+    pickOtto: 'Tippe eine für Otto an', pickYou: 'Jetzt eine für dich', forOtto: (sum, keeps) => `Otto · ${sum} für dich, ${keeps} für ihn`, row: (far) => `Lieferung · ${far}`, atPump: 'An der Tankstelle', price: 'Preis', onHouse: 'Aufs Haus', you: 'Du', drive: 'Losfahren', sendOtto: 'Otto losschicken', just: 'Einfach fahren',
+    ottoTrip: 'Otto hat geliefert: +96\u00a0$', jobs: ['Versorgungsfahrt', 'Eilauftrag'],
   },
   pt: {
     goal: 'O advogado está à sua espera.', lawyer: 'O advogado', bank: 'O banco', company: 'Sua transportadora', toBank: 'Ao banco', toHome: 'Leve a van para casa',
@@ -123,8 +123,8 @@ const WORDS = {
     minus: '−US$\u00a0750', rent: 'US$\u00a072',
     delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
     money: (n) => `US$ ${n}`, home: 'Casa', homeSub: 'Pátio e transportadora', ottoFirst: 'A minha já foi entregue: US$ 96 para você. O aluguel era US$ 72. Qual eu faço agora?',
-    today: (n, sum) => `Hoje: ${n} ${n === 1 ? 'entrega' : 'entregas'} · ${sum} para você`, orders: (open, of) => `Pedidos de hoje · ${open} de ${of} em aberto`,
-    pickOtto: 'Toque em uma para o Otto', pickYou: 'Agora uma para você', forOtto: (sum) => `Otto · ${sum} para você`, you: 'Você', drive: 'Dirigir', sendOtto: 'Mandar o Otto', just: 'Só dirigir',
+    today: (n, sum) => `Hoje: ${n} ${n === 1 ? 'entrega' : 'entregas'} · ${sum} para você`, orders: (open, of) => `Entregas de hoje · ${open} de ${of} em aberto`,
+    pickOtto: 'Toque em uma para o Otto', pickYou: 'Agora uma para você', forOtto: (sum, keeps) => `Otto · ${sum} para você, ${keeps} para ele`, row: (far) => `Entrega · ${far}`, atPump: 'No posto', price: 'Preço', onHouse: 'Por conta da casa', you: 'Você', drive: 'Dirigir', sendOtto: 'Mandar o Otto', just: 'Só dirigir',
     ottoTrip: 'Otto entregou: +US$\u00a096', jobs: ['Carga pesada', 'Serviço urgente'],
   },
 };
@@ -304,7 +304,7 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       return {
         first: r.dataset.first, at: r.dataset.at, title: t('.oh-title'), sub: t('.oh-sub'), line: r.querySelector('.oh-otto').dataset.line, name: t('.oh-name'), says: t('.oh-says'), today: t('.oh-today'),
         heading: t('.oh-h'), own: t('.oh-own'), step: t('.oh-step'), stepFor: r.querySelector('.oh-step').dataset.for, none: t('.oh-none'),
-        rows: [...r.querySelectorAll('.oh-row')].map((b) => ({ id: b.dataset.id, mark: b.dataset.mark, can: !b.disabled, what: b.querySelector('.oh-what').textContent, pay: b.querySelector('.oh-pay').textContent, who: seen(b.querySelector('.oh-who')) ? b.querySelector('.oh-who').textContent : null })),
+        rows: [...r.querySelectorAll('.oh-row')].map((b) => ({ id: b.dataset.id, mark: b.dataset.mark, can: !b.disabled, dim: getComputedStyle(b).opacity, what: b.querySelector('.oh-what').textContent, pay: b.querySelector('.oh-pay').textContent, who: seen(b.querySelector('.oh-who')) ? b.querySelector('.oh-who').textContent : null })),
         go: seen(go) ? { kind: go.dataset.kind, label: go.textContent, on: !go.disabled } : null, skip: { kind: skip.dataset.kind, label: skip.textContent },
         // what the screen holds beside its header and its footer: Otto's card and the orders, and nothing else
         parts: [...r.querySelector('.oh-body').children].filter(seen).map((e) => e.className),
@@ -380,6 +380,21 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       small: buttons.map(box).filter((r) => r.width < 43.5 || r.height < 43.5).length,
       buttonsIn: buttons.map(box).every((r) => r.bottom <= innerHeight + 0.5 && r.top >= b.top),
       yellow: buttons.filter((e) => getComputedStyle(e).backgroundColor === 'rgb(255, 212, 0)').length,
+      // how far the title's words reach into the part of the band where the painting is at full strength (its left 22% fades in)
+      titleOver: (() => {
+        const st = getComputedStyle(c, '::before');
+        if (st.content === 'none' || st.backgroundImage === 'none') return -1;
+        const r = document.createRange();
+        r.selectNodeContents(title);
+        const right = Math.max(...[...r.getClientRects()].map((q) => q.right));
+        return Math.round(right - (b.right - parseFloat(st.width) * 0.78));
+      })(),
+      fact: (() => {
+        const f = document.querySelector('#opening-fact');
+        if (!f || f.hidden || !f.getClientRects().length) return null;
+        const [label, struck, now] = [...f.children];
+        return { label: label.textContent, struck: struck.textContent, now: now.textContent, line: getComputedStyle(struck).textDecorationLine, oneLine: box(f).height < 40 };
+      })(),
       titleCut: title.scrollHeight > title.clientHeight + 1, textCut: text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1,
     };
   });
@@ -431,7 +446,7 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
 /** which paintings a card of the opening's carries: in its band, and beside its words (the plan's B3) */
 const PAINTED = {
   lawyer: ['yard', null], bank: [null, 'van-uncle'], gate: ['yard', 'otto'], customer: [null, 'van-uncle'], breakdown: [null, 'van-damaged'],
-  pump: ['pump-damaged', null], offer: ['pump-repaired', 'otto'], otto: [null, 'otto'],
+  pump: ['pump-damaged', null], free: ['pump-repaired', null], repair: [null, null], offer: ['pump-repaired', 'otto'], otto: [null, 'otto'],
 };
 /** how large the painting beside the words is, and how high the band */
 const FACE = { gate: [56, 56], offer: [76, 76], otto: [76, 76], bank: [53, 42], customer: [53, 42], breakdown: [53, 42] };
@@ -450,12 +465,16 @@ async function painted(v, what, want) {
   const loaded = v.noArt ? 0 : 410;
   assert.equal(m.body, true, `${what}: the class of the trial is on the body`);
   assert.equal(m.opening, want, `${what}: the card names its painting`);
-  assert.deepEqual(m.head && { file: m.head.file, wide: m.head.wide, h: m.head.h }, head && { file: head, wide: loaded, h: want === 'pump' || want === 'offer' ? 92 : 68 }, `${what}: the band's painting, loaded`);
+  assert.deepEqual(m.head && { file: m.head.file, wide: m.head.wide, h: m.head.h }, head && { file: head, wide: loaded, h: want === 'pump' || want === 'free' || want === 'offer' ? 92 : 68 }, `${what}: the band's painting, loaded`);
   assert.deepEqual(m.face && { file: m.face.file, wide: m.face.wide, w: m.face.w, h: m.face.h }, face && { file: face, wide: loaded, w: FACE[want][0], h: FACE[want][1] }, `${what}: the painting beside the words, loaded`);
   assert.deepEqual({ radius: m.radius, padding: m.padding, yellow: m.yellow }, { radius: '18px', padding: '0px', yellow: 1 }, `${what}: the painted card, with one yellow button`);
   assert.ok(m.wide <= 0, `${what}: nothing is wider than the screen: ${m.wide}`);
   assert.deepEqual({ inView: m.inView, scrolls: m.scrolls, page: m.pageScrolls, small: m.small, buttonsIn: m.buttonsIn, titleCut: m.titleCut, textCut: m.textCut },
     { inView: true, scrolls: false, page: false, small: 0, buttonsIn: true, titleCut: false, textCut: false }, `${what}: the whole card is in view, nothing is cut, every button is at least 44 px`);
+  // the title keeps to the dark part of the band: its words do not lie on the painting (the paid repair's did)
+  assert.ok(m.titleOver <= 0, `${what}: the title's words end ${m.titleOver} px inside the painting`);
+  // one fact under the line on the free repair's card alone: the price struck out, "On the house"
+  if (want !== 'free') assert.equal(m.fact, null, `${what}: no fact row`);
   return m;
 }
 
@@ -564,7 +583,9 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   await v.stand('pump');
   c = await v.card(400);
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.pump, text: W.pumpSays, no: null }, `${lang}: the pump man's line`);
-  await painted(v, `${lang}: the pump man's line`, 'pump');
+  // said after the repair: the van whole in the painting, and the price it would have cost struck out
+  const free = await painted(v, `${lang}: the pump man's line`, 'free');
+  assert.deepEqual({ ...free.fact, struck: plain(free.fact?.struck ?? '') }, { label: W.price, struck: W.money(40), now: W.onHouse, line: 'line-through', oneLine: true }, `${lang}: the price struck out, on the house`);
   s = await v.state();
   assert.equal(s.hp, 100, `${lang}: the van is whole`);
   assert.equal(s.cash, cash, `${lang}: and it cost nothing`);
@@ -577,9 +598,11 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   let asked = 0;
   for (const answer of answers) {
     c = await v.card(400);
-    assert.deepEqual({ kicker: c.kicker, title: c.title, text: c.text, yes: c.yes, no: c.no }, { kicker: 'Otto', title: W.company, text: asked ? W.again : W.offer, yes: W.yes, no: W.no }, `${lang}: Otto's offer, ask ${asked + 1}`);
-    // at the pump the pump's painting; asked again where the player's own delivery ended, the plain band
+    // at the pump the pump's painting, headed as the approved study has it ("At the pump", "Otto"); asked again
+    // where the player's own delivery ended, the plain band under the company's name
     const where = asked ? 'otto' : 'offer';
+    const heads = asked ? { kicker: 'Otto', title: W.company } : { kicker: W.atPump, title: 'Otto' };
+    assert.deepEqual({ kicker: c.kicker, title: c.title, text: c.text, yes: c.yes, no: c.no }, { ...heads, text: asked ? W.again : W.offer, yes: W.yes, no: W.no }, `${lang}: Otto's offer, ask ${asked + 1}`);
     await painted(v, `${lang}: Otto's offer, ask ${asked + 1}`, where);
     if (shots && !asked) {
       await v.page.screenshot({ path: path.join(shots, 'opening-otto.png') });
@@ -591,7 +614,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
       const before = (await v.state()).cash;
       await v.no();
       c = await v.card();
-      assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: 'Otto', text: W.afterNo, no: null }, `${lang}: after a no`);
+      assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: heads.kicker, text: W.afterNo, no: null }, `${lang}: after a no`);
       await painted(v, `${lang}: after a no`, where);
       assert.equal((await v.state()).cash, before, `${lang}: a no costs nothing`);
       await v.yes();
@@ -602,7 +625,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
       const cashAtYes = (await v.state()).cash;
       await v.yes();
       c = await v.card();
-      assert.deepEqual({ kicker: c.kicker, text: c.text, yes: c.yes, no: c.no }, { kicker: 'Otto', text: W.afterYes, yes: 'OK', no: null }, `${lang}: after a yes, a button that answers his question, and no sum`);
+      assert.deepEqual({ kicker: c.kicker, text: c.text, yes: c.yes, no: c.no }, { kicker: heads.kicker, text: W.afterYes, yes: 'OK', no: null }, `${lang}: after a yes, a button that answers his question, and no sum`);
       await painted(v, `${lang}: after a yes`, where);
       await v.yes();
       await ending(v, lang, { cashAtYes, shots, how, secs, viewport });
@@ -714,7 +737,7 @@ async function firstVisit(v, lang, { cash, reload = false, how = 'drive', secs =
   assert.equal(h.rows.length, 5, `${lang}: five rows`);
   for (const row of h.rows) {
     assert.deepEqual({ mark: row.mark, can: row.can, who: row.who }, { mark: '', can: true, who: null });
-    assert.match(plain(row.what), /^\d+ m$/, `${lang}: a row's distance: ${row.what}`);
+    assert.match(plain(row.what), new RegExp('^' + W.row('\\d+ m') + '$'), `${lang}: a row says what it is and how far: ${row.what}`);
     assert.ok(Number(row.pay.replace(/\D/g, '')) >= 120, `${lang}: a row's pay is worth the rent given up: ${row.pay}`);
   }
   assert.ok(!W.jobs.some((j) => h.text.includes(j)), `${lang}: no station's job is named: ${h.text}`);
@@ -750,9 +773,10 @@ async function firstVisit(v, lang, { cash, reload = false, how = 'drive', secs =
   if (how === 'just') await v.homeButton('skip');
   else {
     const share = (row) => W.money(Math.round(Number(row.pay.replace(/\D/g, '')) * 0.6));
+    const keeps = (row) => W.money(Number(row.pay.replace(/\D/g, '')) - Math.round(Number(row.pay.replace(/\D/g, '')) * 0.6));
     await v.tapRow(0);
     h = await v.home();
-    assert.deepEqual({ mark: h.rows[0].mark, who: plain(h.rows[0].who) }, { mark: 'otto', who: W.forOtto(share(h.rows[0])) }, `${lang}: the first row tapped is Otto's, with 60% of its pay for the player`);
+    assert.deepEqual({ mark: h.rows[0].mark, who: plain(h.rows[0].who) }, { mark: 'otto', who: W.forOtto(share(h.rows[0]), keeps(h.rows[0])) }, `${lang}: the first row tapped is Otto's: 60% of its pay for the player, the rest for him`);
     assert.equal(h.step, W.pickYou);
     assert.deepEqual(h.go, { kind: 'send', label: W.sendOtto, on: true });
     await v.tapRow(1);
@@ -827,6 +851,13 @@ async function loop(v, lang, end, counted) {
   let s = await v.state();
   const cash0 = s.cash;
   const t0 = await v.page.evaluate(() => window.gameS);
+  // every line that comes up under the task from here to the first page loaded again
+  await v.page.evaluate(() => {
+    window.saidLines = [];
+    new MutationObserver(() => {
+      for (const t of document.querySelectorAll('#toasts .toast')) if (!window.saidLines.includes(t.textContent)) window.saidLines.push(t.textContent);
+    }).observe(document.querySelector('#toasts'), { childList: true, subtree: true, characterData: true });
+  });
   const left0 = await left();
   console.log(`  Otto is out: ${left0.toFixed(1)} s of his 45 left`);
   assert.ok(left0 <= 45 && left0 > 35, `his delivery takes 45 s of the game's time: ${left0}`);
@@ -834,7 +865,12 @@ async function loop(v, lang, end, counted) {
   // while Home holds the game, his clock stands (and the game makes no step)
   let h = await open();
   assert.deepEqual({ at: h.at, line: h.line, says: h.says }, { at: 'home', line: 'out', says: W.ottoOut }, 'at home, Otto out');
-  assert.deepEqual(h.rows.map((r) => [r.mark, r.can, r.who]), [['out', false, 'Otto'], ['you', false, W.you], ['', true, null], ['', true, null], ['', true, null]], 'his row says Otto, the player’s own says so, and neither answers');
+  // (until the reviews of 24 December the open rows answered here: "Now tap one for yourself", a second row
+  // marked "You", and "Drive" began the order on board again)
+  assert.deepEqual(h.rows.map((r) => [r.mark, r.can, r.who]), [['out', false, 'Otto'], ['you', false, W.you], ['', false, null], ['', false, null], ['', false, null]], 'his row says Otto, the player’s own says so, and with both out no row answers');
+  assert.deepEqual({ step: h.step, go: h.go, heading: h.heading }, { step: null, go: null, heading: W.orders(3, 5) }, 'no second order is offered to the player, no yellow button, and the two that are out are not "open"');
+  assert.deepEqual(h.rows.map((r) => r.dim), ['1', '1', '0.75', '0.75', '0.75'], 'the rows given out keep their full strength, the others are dimmed');
+  const clock = await v.page.evaluate(() => game.job?.left ?? null);
   const held = { left: await left(), s: await v.page.evaluate(() => window.gameS) };
   await v.page.waitForTimeout(2500);
   const after = { left: await left(), s: await v.page.evaluate(() => window.gameS) };
@@ -842,6 +878,7 @@ async function loop(v, lang, end, counted) {
   assert.deepEqual(after, held, 'the game and his clock stand while Home is open');
   await v.homeButton('skip');
   assert.equal((await v.state()).cash, cash0, 'nothing to report yet: nothing paid');
+  assert.equal(await v.page.evaluate(() => game.job?.left ?? null), clock, 'and the order on board has the clock it had: it was not begun again');
 
   // the player's order, driven: the game's own "Delivered", with nothing of the opening over it
   await v.carry(mine.id);
@@ -852,6 +889,20 @@ async function loop(v, lang, end, counted) {
   let b = await v.board();
   assert.deepEqual(b.own, { n: 1, sum: m.paid }, 'what the game paid is the player’s own result');
   assert.equal(b.orders[1].at, 'done');
+  // "come home": the way leads home from here, and the task box says so (until the reviews of 24 December
+  // nothing did, and the game's arrow led to a station). And no word about buying a first flat: the player
+  // inherited one, and the house button is Home
+  await v.steps(8);
+  const homeward = await v.page.evaluate(async () => {
+    const { T } = await import('/src/i18n.ts');
+    const p = JSON.parse(localStorage.getItem('haulage-opening')).places.home;
+    const [hx, hy] = game.world.proj.toLocal(p.lon, p.lat);
+    const job = document.querySelector('#job');
+    return { guide: !!game.guide && Math.hypot(game.guide.x - hx, game.guide.y - hy) < 1, job: job.hidden ? null : job.textContent };
+  });
+  console.log(`  after it: the way leads home: ${homeward.guide}; the task: ${homeward.job}`);
+  assert.equal(homeward.guide, true, 'the way leads home after the player’s own delivery');
+  assert.ok(homeward.job?.startsWith(W.home), `the task box says Home: ${homeward.job}`);
 
   // Otto's clock runs out: nothing is shown or paid on the road; the badge shows 1
   await v.page.waitForFunction(() => !opening.record.board.out, null, { timeout: 600000 });
@@ -859,7 +910,7 @@ async function loop(v, lang, end, counted) {
   await v.steps(3);
   s = await v.state();
   b = await v.board();
-  console.log(`  Otto's delivery was done after ${took.toFixed(1)} s of the game's time; cash ${s.cash} (${cash0} + ${m.paid}); the Home button: ${JSON.stringify(s.button)}; lines up: ${(await v.toasts()).join(' | ') || 'none'}`);
+  console.log(`  Otto's delivery was done after ${took.toFixed(1)} s of the game's time; cash ${s.cash} (${cash0} + ${m.paid}); the Home button: ${JSON.stringify(s.button)}; lines up: ${(await v.toasts()).join(' | ') || 'none'}; lines since "Drive": ${(await v.page.evaluate(() => window.saidLines)).join(' | ')}; the car at ${await v.page.evaluate(() => game.car?.hp ?? 'on foot')}`);
   assert.ok(took >= 44.5 && took <= 47, `45 s of the game's time: ${took}`);
   assert.deepEqual(b.owed, { n: 1, sum: share(his) }, 'his share is owed, once');
   assert.equal(s.cash, cash0 + m.paid, 'and not paid on the road');
@@ -873,11 +924,17 @@ async function loop(v, lang, end, counted) {
   assert.ok(h, 'stopping at the home opens Home by itself');
   console.log(`  home again: ${h.name}: ${h.says} / ${h.today} · ${h.heading} / ${h.own} / ${h.step}`);
   assert.deepEqual({ first: h.first, at: h.at, line: h.line, says: h.says, today: h.today, heading: h.heading, own: h.own, n: h.rows.length },
-    { first: 'false', at: 'home', line: 'back', says: W.ottoBack(W.money(share(his))), today: W.today(1, W.money(share(his))), heading: W.orders(3, 5), own: W.own(W.money(m.paid)), n: 3 });
+    { first: 'false', at: 'home', line: 'back', says: W.ottoBack(W.money(share(his))), today: W.today(2, W.money(share(his) + 96)), heading: W.orders(3, 5), own: W.own(W.money(m.paid)), n: 3 });
   assert.deepEqual(h.parts, ['oh-otto', 'oh-h', 'oh-own', 'oh-step', 'oh-rows']);
   assert.equal((await v.state()).cash, cash0 + m.paid, 'nothing is paid while Home is open');
   await homeShot(v, 'home-again-en-desktop.png');
 
+  // (this page saw one delivery, the player's own of the list: today's game says "One more delivery, and you can
+  // buy yourself some property" after a first one. Not in the trial: the player inherited a flat)
+  const lines = await v.page.evaluate(async () => ({ said: window.saidLines, flat: (await import('/src/i18n.ts')).T.oneMoreForFlat, delivered: game.delivered }));
+  console.log(`  lines under the task since "Drive" (deliveries on this page: ${lines.delivered}): ${lines.said.join(' | ')}`);
+  assert.ok(lines.said.some((t) => t.includes(W.delivered)), 'the lines were watched');
+  assert.ok(!lines.said.includes(lines.flat), `no word about buying a first flat: ${lines.said.join(' | ')}`);
   // a page loaded again with Home open: it is closed, nothing was paid, his report is kept
   counted.push(...(await v.counts()));
   await v.page.reload();
@@ -909,7 +966,7 @@ async function loop(v, lang, end, counted) {
   await v.steps(6);
   await v.nearHome(0);
   h = await open();
-  assert.deepEqual({ line: h.line, says: h.says, own: h.own, today: h.today }, { line: 'ready', says: W.ottoReady, own: null, today: W.today(1, W.money(share(his))) }, 'nothing more to report');
+  assert.deepEqual({ line: h.line, says: h.says, own: h.own, today: h.today }, { line: 'ready', says: W.ottoReady, own: null, today: W.today(2, W.money(share(his) + 96)) }, 'nothing more to report: his day counts his delivery of the opening and the one of the list');
   await v.homeButton('skip');
   await v.steps(2);
   assert.equal((await v.state()).cash, cash0 + m.paid + share(his), 'paid once, over a page loaded again');
@@ -1025,6 +1082,8 @@ async function loop(v, lang, end, counted) {
   for (let day = 2; day <= 8; day++) {
     await finish();
     await v.nearHome(0);
+    // (what Otto still has to report is said on the visit that turns the day too: it showed no figure of his)
+    const owed = (await v.board()).owed.sum;
     h = await open();
     b = await v.board();
     const was = Math.min(10, day + 3);
@@ -1032,7 +1091,8 @@ async function loop(v, lang, end, counted) {
     days.push(h.rows.length);
     console.log(`  day ${b.day}: ${h.rows.length} rows; ${h.name}: ${h.says} · ${h.heading}`);
     assert.deepEqual({ day: b.day, demand: b.demand, rows: h.rows.length, heading: h.heading, line: h.line, says: h.says },
-      { day, demand: now, rows: now, heading: W.orders(now, now), line: was === 10 ? 'limit' : 'newDay', says: was === 10 ? W.limit : W.newDay(was, now) });
+      { day, demand: now, rows: now, heading: W.orders(now, now), line: was === 10 ? 'full' : 'newDay', says: (owed ? W.brought(W.money(owed)) + ' ' : '') + (was === 10 ? W.full : W.newDay(was, now)) });
+    if (day === 2) assert.ok(owed > 0, 'the first day turned has a delivery of Otto’s to report');
     assert.ok(b.orders.every((o) => o.pay >= 120 && o.at === 'open'), 'each worth the rent given up');
     if (day === 2) await homeShot(v, 'home-day2-en-desktop.png');
     if (day === 7) await homeShot(v, 'home-ten-en-desktop.png');
@@ -1129,22 +1189,29 @@ async function cardsOnPhone(v, lang, viewport) {
       ['lawyer', 'lawyer', T.openingLawyer, T.openingLawyerSays, T.gotIt, ''], ['bank', 'bank', T.openingBank, T.openingBankSays, T.gotIt, ''],
       ['gate', 'gate', 'Otto', T.openingOttoGate, T.gotIt, ''], ['gate-delivery', 'gate', 'Otto', T.openingOttoDelivery, T.takeJob, ''],
       ['customer', 'customer', T.openingCustomer, T.openingCustomerSays, T.gotIt, ''], ['breakdown', 'breakdown', T.openingVan, T.openingBreakdown, T.gotIt, ''],
-      ['pump', 'pump', T.thePump, T.openingPumpSays, T.gotIt, ''], ['offer', 'offer', 'Otto', T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo],
-      ['offer-yes', 'offer', 'Otto', T.openingOttoAfterYes, T.garageOfferOk, ''], ['offer-no', 'offer', 'Otto', T.openingOttoAfterNo, T.gotIt, ''],
+      ['pump', 'free', T.thePump, T.openingPumpSays, T.gotIt, '', '', { label: T.openingPrice, struck: price, now: T.openingOnHouse }],
+      ['offer', 'offer', T.openingAtPump, T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo, '', null, 'Otto'],
+      ['offer-yes', 'offer', T.openingAtPump, T.openingOttoAfterYes, T.garageOfferOk, '', '', null, 'Otto'], ['offer-no', 'offer', T.openingAtPump, T.openingOttoAfterNo, T.gotIt, '', '', null, 'Otto'],
       ['again', 'otto', 'Otto', T.openingOttoAgain, T.openingOttoYes, T.openingOttoNo],
       ['paid-repair', 'pump', T.thePump, T.pumpRepairText(price), T.pumpRepairYes(price), T.notNow, T.pumpRepairTitle],
     ];
   });
   const gone = () => v.page.waitForFunction(() => document.querySelector('#mission').hidden);
   const sizes = [];
-  for (const [name, look, kicker, text, yes, no, title] of cards) {
-    await v.page.evaluate(([look, kicker, text, yes, no, title]) => {
+  // (the paid repair's painting is the uncle's van: the car at the pump is one here)
+  await v.page.evaluate(() => {
+    const [px, py] = game.pos();
+    if (game.car?.kind !== 'van') game.seat(game.cars.filter((c) => c.kind === 'van' && !c.gone && c.driver === 'none')[0] ?? game.place('van', px, py, 0));
+  });
+  for (const [name, look, kicker, text, yes, no, title, fact, head] of cards) {
+    await v.page.evaluate(([look, kicker, text, yes, no, title, fact, head]) => {
       // (the paid repair is the pump's own card: its host's card function marks it by itself)
       if (title) return void pump.host.card(title, text, yes, no, () => undefined, kicker);
-      opening.host.card(opening.company(), text, yes, no, () => undefined, kicker);
-      opening.host.look(look);
-    }, [look, kicker, text, yes, no, title ?? '']);
+      opening.host.card(head || opening.company(), text, yes, no, () => undefined, kicker);
+      opening.host.look(look, fact ?? undefined);
+    }, [look, kicker, text, yes, no, title ?? '', fact ?? null, head ?? '']);
     const m = await painted(v, `${lang}, ${viewport.width} × ${viewport.height}, ${name}`, look);
+    if (fact) assert.deepEqual({ ...m.fact, struck: plain(m.fact?.struck ?? '') }, { label: fact.label, struck: plain(fact.struck), now: fact.now, line: 'line-through', oneLine: true }, `${lang}, ${viewport.width} px, ${name}: the price struck out, on the house`);
     sizes.push(`${name} ${m.card[1]}`);
     await homeShot(v, `card-${name}-${lang}-${viewport.width}.png`);
     await v.page.locator('#btn-mission-yes').click();
@@ -1196,7 +1263,7 @@ async function withoutPaintings() {
   const s = await v.state();
   assert.ok(s.order ?? s.onBoard, 'without paintings: "Drive" put the order on board');
   await v.page.evaluate(() => {
-    opening.host.card(opening.company(), 'Two deliveries are waiting.', 'Take one, Otto', "I'll drive myself", (yes) => void (window.answered = yes), 'Otto');
+    opening.host.card('Otto', 'Two deliveries are waiting.', 'Take one, Otto', "I'll drive myself", (yes) => void (window.answered = yes), 'At the pump');
     opening.host.look('offer');
   });
   const m = await painted(v, 'without paintings: Otto’s offer', 'offer');
@@ -1666,12 +1733,12 @@ try {
   console.log('Otto’s offer: a no');
   c = await v.card(400);
   console.log(`  the card: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}] [${c.no}]`);
-  assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.offer, yes: WORDS.en.yes, no: WORDS.en.no, later: false });
+  assert.deepEqual(c, { kicker: WORDS.en.atPump, title: 'Otto', text: WORDS.en.offer, yes: WORDS.en.yes, no: WORDS.en.no, later: false });
   let kept = JSON.parse((await v.state()).kept);
   await v.no();
   c = await v.card();
   console.log(`  the card: ${c.kicker} / ${c.text} / [${c.yes}]`);
-  assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.afterNo, yes: 'Got it', no: null, later: false });
+  assert.deepEqual(c, { kicker: WORDS.en.atPump, title: 'Otto', text: WORDS.en.afterNo, yes: 'Got it', no: null, later: false });
   s = await v.state();
   assert.equal(s.cash, paid, 'a no costs nothing');
   assert.deepEqual({ ...JSON.parse(s.kept), s: 0 }, { ...kept, asks: 1, s: 0 }, 'a no changes nothing in the record but the number of noes');
@@ -1750,7 +1817,7 @@ try {
   const quiet = await v.page.evaluate(() => ({ savings: document.querySelector('#savings').hidden, movein: document.querySelector('#movein').hidden }));
   assert.deepEqual(quiet, { savings: true, movein: true }, 'no first-flat meter and no move-in clock after the opening');
   assert.deepEqual(counted.filter((w) => /^(chapter|story):/.test(w)), [], 'no chapter of today’s story');
-  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0, board: null }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0, brought: true, earned: end.earned, board: null });
+  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0, board: null }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0, brought: true, earned: end.earned, board: null, visited: true });
   assert.deepEqual(s.keys.filter((k) => k.includes('haulage') || k.includes('opening')), ['haulage-opening'], 'Home keeps what it keeps in the opening’s one key');
   const cashAtEnd = s.cash;
 

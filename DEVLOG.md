@@ -295,8 +295,8 @@ bank explains the minus in one phrase ("One phrase is ok though"), and Otto's sa
 as a line Otto says, no sums shown"), with rent by the day; Otto gives the delivery ("He does offer the delivery
 and starts the tutorial doesn t he?"); after it the van breaks down and "The first repair is free as part of
 the story"; then Otto offers to drive, and a no costs nothing ("the task stays same until the offer is accepted
-besides that nothing it is the tutorial"); "The damage physics should start only later."; "complexity is built
-up slowly".
+besides that nothing it is the tutorial"); "The damage physics should start only later."; "Follow rule complexity
+slowly built up. commit to this".
 
 Built on `claude/haulage-opening` behind `?try=haulage`, which works on a pull request's preview and on the dev
 server and never in the live game. With the switch off the game is as it was, and today's opening is not
@@ -596,12 +596,83 @@ edge uses a CSS mask, written with and without the `-webkit-` prefix). On the te
 are 38 px high (today's size there), so the glyph was 36 px, not the study's 37. The cards on a wide screen were
 looked at once (Otto's offer, Home) and not measured in three languages. A station's own job card was not
 brought up after the opening: the card function every such card goes through was called instead.
-`tools/pump-test.mjs` and the whole plays on phones (`PHONE_SHOT`) were not run. Seen and left alone: at 320 px
-the line "Otto hat geliefert: +96 $" under the task breaks before its "$" (a toast, not painted).
+`tools/pump-test.mjs` and the whole plays on phones (`PHONE_SHOT`) were not run. Seen and left alone then: at 320 px
+the line "Otto hat geliefert: +96 $" under the task broke before its "$" (fixed after the reviews, below).
 
 **Open for the owner:** the label "Your uncle's van" in three languages; whether the lawyer's card should carry
 the yard and the bank's and the customer's the uncle's van (no painting of those three people exists); the
 company's name at 18 px in the band, where a long name runs over the painting's faded edge.
+
+### After three reviews of Home (24 December)
+
+Three reviewers played the first visit to Home and the loop after it and compared the cards with the approved
+study. Their findings were checked against the code and the build, and fixed behind the same switch; still a
+trial, not pushed, not live. The owner's words are those above (24 December: "Yes do it accordingly, in the
+trial the menu, dialogue hand t had the new design yet. Check if there s already something available that
+fits."). **Every rule here is a rule of the trial, not a decision for the live game.**
+
+What a player gets now, and what it was:
+
+- **An order on board is left alone.** Home opened with the player's own order on board said "Now tap one for
+  yourself", marked a second row "You", and "Drive" or "Send Otto" then began the order on board again with a
+  new clock. Now no second order is offered, the yellow button is "Send Otto" alone, and the order on board
+  keeps its clock.
+- **A station's job or a run of three is not dropped.** With one on, the Home button still opens Home; Otto can
+  be sent and paid, and a line says "You have a job on board: finish it first". "Drive" used to begin a list
+  order over it without a word.
+- **Another town while the first visit is still open:** the list is made again at the new home. The old list
+  was kept, with doors 250 km away that could neither be delivered nor put down.
+- **A browser that finished the opening before Home existed** (the owner's own, unless he adds `,again`) now
+  gets the first visit, at the home where its visit starts: Otto's delivery as the example, $96 against $72
+  rent, nothing paid twice. Read on the road before any list exists, Home shows five orders, not "0 of 0".
+- **After the player's own delivery the way leads home**: the task box says "Home" and the distance, as "Show
+  the way home" does, until they are there or take something else. Nothing said so before, and the game's own
+  arrow led to a station.
+- **The visit that completes a day shows what Otto brought**: "Delivered: $78 for you. All 5 delivered. Word
+  gets around: 6 orders today." His figure was missing from that screen.
+- **Otto's day adds up.** His delivery of the opening is the first of his first day on every visit ("Today: 2
+  deliveries · $180 for you" after his next one; it read "1 delivery · $84"). The heading counts as open only
+  what nobody has yet. A row for Otto shows both parts of its pay: "Otto · $78 for you, $52 for him".
+- **A row says what it is**: "Delivery · 610 m". In German and Portuguese the list is now named with the same
+  noun as its rows ("Lieferungen heute", "Entregas de hoje"), so that "Tippe eine für Otto an" agrees with it.
+- **A completed day of ten** says "All 10 delivered. 10 again today." and no longer "Ten a day is all I can
+  drive", which Otto said whoever had driven them.
+- **No word about buying a first flat** after the opening ("One more delivery, and you can buy yourself some
+  property"), and no first-flat card after the second delivery: the player inherited a flat, and the house
+  button is Home.
+- **At the pump**: the free repair's card shows the van whole (it is repaired when the card comes) and one fact
+  under the line, "Price $40" struck out and "On the house"; Otto's offer there is headed "At the pump" and
+  "Otto", as in the study; the paid repair's title keeps clear of the painting, and a car that is not the van
+  gets the plain band, not the uncle's van.
+- **Small things:** rows that are given out keep their full strength (only rows nobody can take are dimmed);
+  "Otto hat geliefert: +96 $" no longer breaks before its "$".
+
+**Left as it is, for the owner:** a row shows the pay by distance ($130) and the game pays more for time left
+over ("Delivered +$300" in the reviewers' plays, where the car was stood at the door by hand); the player's
+result on Home is the game's sum. This is the plan's open question 8. Also left: an order row has no painting
+of its own (none of the nine approved paintings is a parcel or a door); the free repair's card has no bar for
+the van's condition and no cash row, and the repair still happens as the van stops, not at a button (open
+questions 6 and 7); Otto's example names $96 without the pay of the order it came from.
+
+**Checked** (24 December, on the dev server and the stand-in map, a desktop Chromium, the car stood from place
+to place by hand): `npx tsc --noEmit`; `npx vitest run` (102 files, 1,312 tests; `tests/opening.test.ts` has 94,
+six of them new, and those six fail on the code before, as do fourteen older ones that were changed for the new
+words and rules); `npm run build`; `tools/opening-test.mjs` whole, once, after the last change to the game's
+code (23 minutes, passed to its last line); `tools/pump-test.mjs` (passed). In the whole script: the three
+languages, 320 × 568 and 390 × 844; every card whole in view with its title clear of the painting (a new
+measurement; it found the company's name 14 px inside the yard in Portuguese, which is why every title is
+narrower now); the free repair's price struck out on one line; Home with an order on board; the way home after
+the player's delivery; Otto's figure on the visit that turns the day; no line about a first flat on a page that
+saw one delivery.
+
+**Not checked:** a real drive, a real phone, a real map, Safari. Played in a browser: the order on board left
+alone, the way home, the day turned, the cards. Held by unit tests only, not played in a browser after the fix:
+a station's job or a run of three on board, another town with the first visit open, the record older than Home,
+and the first-flat card after a second delivery (read in the code: the same gate as the word, which was
+watched). One earlier run of the whole script stopped where the player, stood on the road for Otto's 45 s, was
+knocked out by traffic and paid for it ($210); the next two runs passed that point. The German label "AN DER
+TANKSTELLE" on Otto's offer reaches the painting's faded edge at 320 px; a row marked for Otto is two lines
+there (62 px, was 52).
 
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 

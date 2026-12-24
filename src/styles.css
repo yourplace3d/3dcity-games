@@ -1359,10 +1359,14 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 /* the step is the game's word, not Otto's: led by the arrow, as the study leads an instruction from the game */
 #opening-home .oh-step { font-weight: 700; }
 #opening-home .oh-step::before { content: '➜'; margin-right: 6px; color: #70e1e6; }
+#opening-home .oh-step[data-for='busy'] { font-weight: 500; color: #becbd5; }
+#opening-home .oh-step[data-for='busy']::before { content: none; }
 #opening-home .oh-rows { display: grid; gap: 5px; }
 #opening-home .oh-rows[hidden], #opening-home [hidden] { display: none; }
 #opening-home .oh-row { box-sizing: border-box; width: 100%; min-height: 52px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; align-content: center; gap: 2px 10px; padding: 5px 8px; border: 2px solid transparent; border-radius: 12px; background: #252f3b; color: inherit; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
-#opening-home .oh-row:disabled { cursor: default; opacity: 0.75; }
+#opening-home .oh-row:disabled { cursor: default; }
+/* (a row nobody can take now is dimmed; one that is given out keeps its full strength and its van, as the study's "Two vans") */
+#opening-home .oh-row[data-mark='']:disabled { opacity: 0.75; }
 #opening-home .oh-row[data-mark='otto'], #opening-home .oh-row[data-mark='you'] { border-color: #6f96a6; background: #1b3444; }
 #opening-home .oh-what { grid-column: 1; grid-row: 1; white-space: nowrap; }
 #opening-home .oh-pay { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
@@ -1387,9 +1391,9 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
    the painting right-aligned as the card's ::before, the band's colour over its left as ::after. */
 body.haulage #mission[data-opening] { --band: 68px; --art: none; --art-w: 183px; --art-at: 50% 64%; --face: none; --face-w: 56px; --face-h: 56px; background: #07142583; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 body.haulage #mission[data-opening='lawyer'], body.haulage #mission[data-opening='gate'] { --art: url('./home-art/yard.webp'); }
-body.haulage #mission[data-opening='pump'], body.haulage #mission[data-opening='offer'] { --band: 92px; --art-w: 197px; --art-at: 50% 66%; }
+body.haulage #mission[data-opening='pump'], body.haulage #mission[data-opening='free'], body.haulage #mission[data-opening='offer'] { --band: 92px; --art-w: 197px; --art-at: 50% 66%; }
 body.haulage #mission[data-opening='pump'] { --art: url('./home-art/pump-damaged.webp'); }
-body.haulage #mission[data-opening='offer'] { --art: url('./home-art/pump-repaired.webp'); }
+body.haulage #mission[data-opening='offer'], body.haulage #mission[data-opening='free'] { --art: url('./home-art/pump-repaired.webp'); }
 body.haulage #mission[data-opening='gate'] { --face: url('./home-art/otto.webp'); }
 body.haulage #mission[data-opening='offer'], body.haulage #mission[data-opening='otto'] { --face: url('./home-art/otto.webp'); --face-w: 76px; --face-h: 76px; }
 body.haulage #mission[data-opening='bank'], body.haulage #mission[data-opening='customer'] { --face: url('./home-art/van-uncle.webp'); --face-w: 53px; --face-h: 42px; }
@@ -1401,16 +1405,24 @@ body.haulage #mission[data-opening='breakdown'] { --face: url('./home-art/van-da
 body.haulage #mission[data-opening] .card { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(var(--band) * 0.42) calc(var(--band) * 0.58); padding: 0; background: linear-gradient(#101d2d 0 var(--band), #151e29 var(--band)); color: #f4f1ea; border: 1px solid #ffffff32; border-radius: 18px; box-shadow: 0 8px 26px #050e1bab; font-size: 16px; }
 body.haulage #mission[data-opening] .card::before { content: ''; position: absolute; top: 0; right: 0; width: min(var(--art-w), 62%); height: var(--band); background: var(--art) var(--art-at) / cover no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%); }
 body.haulage #mission[data-opening] .card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: var(--band); background: linear-gradient(90deg, #101d2d 2%, #101d2dcb 30%, transparent 63%); pointer-events: none; }
-body.haulage #mission[data-opening='pump'] .card::after, body.haulage #mission[data-opening='offer'] .card::after { background: linear-gradient(90deg, #101d2d 2%, #101d2ddd 26%, transparent 58%); }
+body.haulage #mission[data-opening='pump'] .card::after, body.haulage #mission[data-opening='free'] .card::after, body.haulage #mission[data-opening='offer'] .card::after { background: linear-gradient(90deg, #101d2d 2%, #101d2ddd 26%, transparent 58%); }
 body.haulage #mission[data-opening] .card .kicker { grid-row: 1; align-self: end; position: relative; z-index: 1; display: block; margin: 0; padding: 0 13px; font-size: 11px; line-height: 1.4; font-weight: 850; letter-spacing: 1.4px; text-transform: uppercase; color: #70e1e6; }
-body.haulage #mission[data-opening='pump'] .card .kicker, body.haulage #mission[data-opening='offer'] .card .kicker { color: #ffcb98; }
+body.haulage #mission[data-opening='pump'] .card .kicker, body.haulage #mission[data-opening='free'] .card .kicker, body.haulage #mission[data-opening='repair'] .card .kicker, body.haulage #mission[data-opening='offer'] .card .kicker { color: #ffcb98; }
 /* the breakdown is an instruction from the game: the arrow leads its label, and its line stands in the game's box */
 body.haulage #mission[data-opening='breakdown'] .card .kicker::before { content: '➜'; margin-right: 6px; font-size: 15px; line-height: 1; }
-body.haulage #mission[data-opening] .card h2 { grid-row: 2; align-self: start; position: relative; z-index: 1; box-sizing: border-box; max-width: min(64%, 230px); margin: 0; padding: 0 0 0 13px; font-size: 18px; line-height: 1.1; font-weight: 800; letter-spacing: -0.4px; text-shadow: 0 1px 3px #142334; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+body.haulage #mission[data-opening] .card h2 { grid-row: 2; align-self: start; position: relative; z-index: 1; box-sizing: border-box; max-width: min(52%, 190px); margin: 0; padding: 0 0 0 13px; font-size: 18px; line-height: 1.1; font-weight: 800; letter-spacing: -0.4px; text-shadow: 0 1px 3px #142334; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 body.haulage #mission[data-opening] #mission-text { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; margin: 0; padding: 16px 16px 0; font-size: 16px; line-height: 1.35; font-weight: 500; color: #f4f1ea; }
 body.haulage #mission[data-opening] #mission-text::before { content: ''; width: var(--face-w); height: var(--face-h); border-radius: 10px; background: #294052 var(--face) center / cover no-repeat; }
-body.haulage #mission[data-opening='lawyer'] #mission-text, body.haulage #mission[data-opening='pump'] #mission-text { display: block; }
-body.haulage #mission[data-opening='lawyer'] #mission-text::before, body.haulage #mission[data-opening='pump'] #mission-text::before { content: none; }
+body.haulage #mission[data-opening='lawyer'] #mission-text, body.haulage #mission[data-opening='pump'] #mission-text, body.haulage #mission[data-opening='free'] #mission-text, body.haulage #mission[data-opening='repair'] #mission-text { display: block; }
+body.haulage #mission[data-opening='lawyer'] #mission-text::before, body.haulage #mission[data-opening='pump'] #mission-text::before, body.haulage #mission[data-opening='free'] #mission-text::before, body.haulage #mission[data-opening='repair'] #mission-text::before { content: none; }
+/* at the pump the painting takes the band's right: the title keeps to the dark left (it ran onto the pump and the van);
+   Otto's offer there has his name as its title, as large as Home's */
+body.haulage #mission[data-opening='pump'] .card h2, body.haulage #mission[data-opening='free'] .card h2 { max-width: min(47%, 150px); overflow-wrap: break-word; }
+body.haulage #mission[data-opening='offer'] .card h2 { font-size: 23px; letter-spacing: -0.6px; }
+/* one fact under the line (the free repair): a label, the price struck out, and what holds in its place */
+body.haulage #mission[data-opening] #opening-fact { display: flex; align-items: baseline; gap: 6px; margin: 12px 16px 0; padding: 10px 0 0; border-top: 1px solid #ffffff15; font-size: 14px; line-height: 1.2; color: #becbd5; }
+body.haulage #mission[data-opening] #opening-fact s { margin-left: auto; white-space: nowrap; }
+body.haulage #mission[data-opening] #opening-fact b { font-weight: 800; color: #79e3ab; white-space: nowrap; }
 body.haulage #mission[data-opening='breakdown'] #mission-text { margin: 10px 9px 0; padding: 8px; border: 2px solid #6f96a6; border-radius: 12px; background: #1b3444; }
 body.haulage #mission[data-opening] .card .row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0; padding: 14px 16px 16px; }
 body.haulage #mission[data-opening] .card .row button { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 6px 10px; border: 1px solid #ffffff20; border-radius: 12px; background: #313d4b; color: #f4f1ea; font-size: 14px; font-weight: 700; }

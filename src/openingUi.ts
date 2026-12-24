@@ -10,7 +10,7 @@
  * accounted"): at the bank the cash shows a minus, the bank explains it in one phrase, and Otto at the gate says
  * his saved-up rent settles it ("Yes as a line Otto says, no sums shown"); rent is by the day. Otto gives the
  * one delivery ("He does offer the delivery and starts the tutorial doesn t he?"). "The damage physics should
- * start only later." "complexity is built up slowly".
+ * start only later." "Follow rule complexity slowly built up. commit to this".
  *
  * After the delivery the van breaks down, and at the pump "The first repair is free as part of the story";
  * afterwards every pump repairs at its price. Then Otto offers to drive, and a no costs nothing: "the task stays
@@ -88,7 +88,7 @@ import {
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
-import { makeWhole, PUMP_M } from './game/repair';
+import { makeWhole, PUMP_M, PUMP_PRICE } from './game/repair';
 import { RING } from './game/services';
 import { startSpot } from './game/startSpot';
 import { metres, money, T } from './i18n';
@@ -126,15 +126,25 @@ export interface OpeningHost {
    * The card just shown is one of the opening's, and this is its painting (`OpeningLook`). The look only
    * (`styles.css`, `body.haulage #mission[data-opening]`): nothing of the game hangs on it.
    */
-  look?: (which: OpeningLook) => void;
+  look?: (which: OpeningLook, fact?: OpeningFact) => void;
+}
+
+/** One fact under a card's line, as the study draws it at the pump: a label, a sum struck out, and what holds in its place. */
+export interface OpeningFact {
+  label: string;
+  struck: string;
+  now: string;
 }
 
 /**
  * Which painted look a card of the opening's gets (the plan's B3, `docs/opening-home.md`): the approved study
  * `Home.html` (the owner, 23 December 2026: "Yes that s good let s go with this. Menu looks good too"). `offer`
- * is Otto at the pump, `otto` the same question asked again away from it.
+ * is Otto at the pump, `otto` the same question asked again away from it. `pump` is the pump with the van in
+ * need of repair (the paid repair's card, asked before the repair), `free` the pump with the van whole (the
+ * pump man's line, said after the free repair), `repair` the plain band (a paid repair for a car that is not
+ * the van: until the reviews of 24 December every car got the uncle's van).
  */
-export type OpeningLook = 'lawyer' | 'bank' | 'gate' | 'customer' | 'breakdown' | 'pump' | 'offer' | 'otto';
+export type OpeningLook = 'lawyer' | 'bank' | 'gate' | 'customer' | 'breakdown' | 'pump' | 'free' | 'repair' | 'offer' | 'otto';
 /** Otto's offer is painted at the pump this near its spot, in metres; farther off it gets the plain band */
 export const OFFER_AT_PUMP_M = 60;
 
@@ -154,7 +164,7 @@ export interface HomeShown {
   /** the player's own result, '' for none */
   own: string;
   /** whom the next tap is for and the words for it; '' where nothing can be tapped */
-  step: { who: 'otto' | 'you' | ''; text: string };
+  step: { who: 'otto' | 'you' | 'busy' | ''; text: string };
   /** said in place of the rows where the day has no orders, else '' */
   none: string;
   rows: Array<{ id: string; what: string; pay: string; who: string; mark: 'otto' | 'you' | 'out' | ''; can: boolean }>;
@@ -240,7 +250,7 @@ export class OpeningUi {
   private noted = false;
   private keep = KEEP_S;
   /** lines waiting to be said, one card after another: the customer's, the breakdown, the pump man's */
-  private readonly lines: Array<{ kicker: string; text: string; look: OpeningLook }> = [];
+  private readonly lines: Array<{ kicker: string; text: string; look: OpeningLook; fact?: OpeningFact }> = [];
   /** what the opening last set as the way (`Game.teamTarget` or `Game.guide`) */
   private led: { x: number; y: number } | null = null;
   /** after a no: the player drives a delivery, and Otto asks again at its end. Not kept: a page loaded again asks at once */
@@ -260,7 +270,9 @@ export class OpeningUi {
   /** this visit's place is a plain one (no city to guess, friend's run, party, invitation, demo or baked place): Home is for it */
   private plain = false;
   /** Home is up: whether it was opened at the home, the rows marked, and how many orders the day completed as it opened had */
-  private homeOpen: { atHome: boolean; picks: Picks; turned: number | null } | null = null;
+  private homeOpen: { atHome: boolean; picks: Picks; turned: number | null; busy: boolean } | null = null;
+  /** the player's order of the list was just delivered: the way leads home once nothing is on board. Not kept */
+  private homeward = false;
   /** the player has been `HOME_AWAY_M` from the home since Home was last closed: stopping there opens it. Not kept */
   private armed = false;
   /** metres driven since the first visit to Home was closed, while the police's card is kept back; null otherwise. Not kept */
@@ -285,8 +297,11 @@ export class OpeningUi {
       if (e.order === ORDER || e.order === ORDER_MORE) this.delivered(e.order, e.cash ?? 0);
       // an order of Home's list, driven by the player: done, and what the game paid is their own result
       else if (e.order.startsWith(ORDER_LIST) && this.record.stage === 'done' && this.record.board) {
-        this.record.board = mineDelivered(this.record.board, e.order, e.cash ?? 0);
+        const was = this.record.board;
+        this.record.board = mineDelivered(was, e.order, e.cash ?? 0);
         storeRecord(this.record);
+        // "come home, see what both earned": the way leads home from here (`after`). A rule of the trial
+        if (this.record.board !== was) this.homeward = true;
       }
     });
   }
@@ -298,6 +313,7 @@ export class OpeningUi {
     this.laid = false;
     this.failed = false;
     this.armed = false;
+    this.homeward = false;
     this.plain = this.host.trial.on && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
     this.owns = this.plain && this.record.stage !== 'done';
     return this.owns;
@@ -347,6 +363,11 @@ export class OpeningUi {
         return false;
       }
       this.record.places = places;
+      // a list written at the first visit to Home belongs to the home it was made at: with a new home (another
+      // town chosen while that screen was still to be closed) it is made again there. Nothing of it was given
+      // out or paid yet: that happens as the screen closes, which also ends this stage. Until the reviews of
+      // 24 December the old list was kept, with doors 250 km away that could not be delivered or put down
+      delete this.record.board;
     }
     this.laid = true;
     this.world = null;
@@ -435,7 +456,8 @@ export class OpeningUi {
     if (!this.atPump) countOpening('pump');
     this.atPump = true;
     countOpening('repaired');
-    this.lines.push({ kicker: T.thePump, text: T.openingPumpSays, look: 'pump' });
+    // (said after the repair: the pump with the van whole, and what the repair costs from now on, struck out)
+    this.lines.push({ kicker: T.thePump, text: T.openingPumpSays, look: 'free', fact: { label: T.openingPrice, struck: whole(money(PUMP_PRICE)), now: T.openingOnHouse } });
     this.go('offer');
     return true;
   }
@@ -584,7 +606,7 @@ export class OpeningUi {
       return;
     }
     const line = this.lines.shift();
-    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined, line.look);
+    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined, line.look, line.fact);
     if (stage === 'gate') return this.gate();
     if (stage === 'delivery') {
       // too late or put down, and after a page loaded again: it begins again from where the player is
@@ -679,6 +701,12 @@ export class OpeningUi {
     return this.host.trial.on && this.plain && !this.failed && this.record.stage === 'done';
   }
 
+  /** Nothing is on: no job, no order, no party, no car looked for, no run of three. */
+  private idle(): boolean {
+    const { game } = this.host;
+    return !game.job && !game.order && !game.party && !game.find && (game.run?.over ?? true);
+  }
+
   /** The Home button was tapped: Home opens, wherever the player is. */
   tapHome(): void {
     if (!this.homeButton()?.show || this.homeOpen || this.asking || this.host.blocked()) return;
@@ -719,12 +747,19 @@ export class OpeningUi {
     if (!home) return this.endNext();
     const [px, py] = game.pos();
     const d = Math.hypot(home.x - px, home.y - py);
-    if (d > HOME_AWAY_M) this.armed = true;
+    // (a browser that finished the opening before Home existed has its first visit still to come: it opens
+    // where such a visit starts, at the home. Until the reviews of 24 December it never came)
+    if (d > HOME_AWAY_M || !r.visited) this.armed = true;
+    // the player's order of the list is delivered: the way leads home, as "Show the way home" leads. Until the
+    // reviews of 24 December nothing said so, and the game's own arrow led to a station
+    if (this.homeward && !game.job && !game.order) {
+      this.homeward = false;
+      if (d > HOME_NEAR_M) this.next = { at: home };
+    }
     this.leadNext(home, d);
     if (!game.landed) return;
     // coming home shows the result: stopped at the home with nothing on, once for each time away
-    const idle = !game.job && !game.order && !game.party && !game.find && (game.run?.over ?? true);
-    if (this.armed && idle && arrived(d, game.speed(), this.asking || host.blocked())) this.openHome();
+    if (this.armed && this.idle() && arrived(d, game.speed(), this.asking || host.blocked())) this.openHome();
   }
 
   /**
@@ -742,12 +777,14 @@ export class OpeningUi {
     const [px, py] = game.pos();
     const atHome = Math.hypot(home.x - px, home.y - py) <= HOME_NEAR_M;
     let turned: number | null = null;
-    if (atHome) {
-      const make = (day: number, n: number): BoardOrder[] => makeOrders(game.world, home, day, n);
-      if (!r.board) {
-        r.board = firstBoard(make(1, DEMAND_START));
-        storeRecord(r);
-      } else if (dayOver(r.board)) {
+    const make = (day: number, n: number): BoardOrder[] => makeOrders(game.world, home, day, n);
+    // the first list is made around the home wherever Home is first read (a record older than Home, the button
+    // tapped on the road: until the reviews of 24 December it read "0 of 0 open")
+    if (!r.board) {
+      r.board = firstBoard(make(1, DEMAND_START));
+      storeRecord(r);
+    } else if (atHome) {
+      if (dayOver(r.board)) {
         // the day is one list: all of it delivered, the next begins, one order longer ("demand rises")
         turned = r.board.orders.length;
         r.board = nextDay(r.board, make(r.board.day + 1, demandAfter(r.board.demand)));
@@ -761,7 +798,11 @@ export class OpeningUi {
         }
       }
     }
-    this.homeOpen = { atHome, picks: { otto: null, me: null }, turned };
+    // something that is not an order of the list is on (a station's job, a run of three; Home does not open by
+    // itself then, the button does): Otto can be sent and paid, the player takes none. Until the reviews of
+    // 24 December "Drive" began an order over it and dropped it without a word
+    const mine = r.board.orders.some((o) => o.at === 'mine');
+    this.homeOpen = { atHome, picks: { otto: null, me: null }, turned, busy: !mine && !this.idle() };
     this.asking = true;
     host.coach(null);
     host.hold(true);
@@ -772,21 +813,24 @@ export class OpeningUi {
   private showHome(): void {
     const h = this.homeOpen;
     if (!h) return;
-    const v = homeView(this.record, h.atHome, h.picks, h.turned);
+    const v = homeView(this.record, h.atHome, h.picks, h.turned, h.busy);
     const sum = (n: number): string => whole(money(n));
     const o = v.otto;
     const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? T.openingOttoOut
-      : o.line === 'away' ? T.openingOttoAway : o.line === 'newDay' ? T.openingOttoNewDay(o.done, o.next) : o.line === 'limit' ? T.openingOttoLimit(o.done) : T.openingOttoReady;
+      : o.line === 'away' ? T.openingOttoAway : o.line === 'ready' ? T.openingOttoReady
+      // the visit that turns the day: what he still has to report first, then the day
+      : (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + (o.line === 'newDay' ? T.openingOttoNewDay(o.done, o.next) : T.openingOttoFull(o.done));
     this.host.home({
       first: v.first, atHome: v.atHome, title: T.openingHome, sub: T.openingHomeSub,
       otto: { name: 'Otto', line: o.line, says, today: v.today ? T.openingOttoToday(v.today.n, sum(v.today.sum)) : '' },
       heading: T.openingOrders(v.open, v.of),
       own: !v.own ? '' : v.own.kind === 'earned' ? T.openingYouEarned(sum(v.own.sum)) : T.openingOwn(sum(v.own.sum)),
-      step: { who: v.step ?? '', text: v.step === 'otto' ? T.openingPickOtto : v.step === 'you' ? T.openingPickYou : '' },
+      step: { who: v.step ?? '', text: v.step === 'otto' ? T.openingPickOtto : v.step === 'you' ? T.openingPickYou : v.step === 'busy' ? T.openingPickBusy : '' },
       none: v.of ? '' : T.openingOrdersNoneToday,
       rows: v.rows.map((row) => ({
-        id: row.id, what: whole(metres(row.km * 1000)), pay: sum(row.pay), mark: row.mark ?? '', can: row.can,
-        who: row.mark === 'otto' ? T.openingForOtto(sum(row.share)) : row.mark === 'you' ? T.openingForYou : row.mark === 'out' ? 'Otto' : '',
+        id: row.id, what: T.openingOrderRow(whole(metres(row.km * 1000))), pay: sum(row.pay), mark: row.mark ?? '', can: row.can,
+        // (both parts of the order's pay, so that the two sums of the row add up)
+        who: row.mark === 'otto' ? T.openingForOtto(sum(row.share), sum(row.keeps)) : row.mark === 'you' ? T.openingForYou : row.mark === 'out' ? 'Otto' : '',
       })),
       go: v.go && { kind: v.go.kind, on: v.go.on, label: v.go.kind === 'way' ? T.openingWayHome : v.go.kind === 'send' ? T.openingSendOtto : T.openingDrive },
       skip: { kind: v.skip, label: v.skip === 'just' ? T.openingJustDrive : T.openingBackToDriving },
@@ -799,11 +843,11 @@ export class OpeningUi {
     if (!h) return;
     if (a.kind === 'tap') {
       if (!h.atHome || !this.record.board) return;
-      h.picks = tap(this.record.board, h.picks, a.id);
+      h.picks = tap(this.record.board, h.picks, a.id, h.busy);
       return this.showHome();
     }
     if (a.kind === 'skip') return this.shutHome('skip');
-    const go = homeView(this.record, h.atHome, h.picks, h.turned).go;
+    const go = homeView(this.record, h.atHome, h.picks, h.turned, h.busy).go;
     if (go?.on) this.shutHome(go.kind === 'way' ? 'way' : 'go');
   }
 
@@ -837,10 +881,13 @@ export class OpeningUi {
     const paid = settle(r);
     Object.assign(r, paid.record);
     if (paid.pay) game.cash += paid.pay;
+    // the order given to the player NOW, and no other: one already on board is left as it is. Until the reviews
+    // of 24 December any order that was theirs was begun again here, with a new clock, at every visit
     let mine: BoardOrder | null = null;
     if (how === 'go' && r.board) {
-      r.board = assign(r.board, h.picks.otto, h.picks.me);
-      mine = r.board.orders.find((o) => o.at === 'mine') ?? null;
+      const me = h.busy || r.board.orders.some((o) => o.at === 'mine') ? null : h.picks.me;
+      r.board = assign(r.board, h.picks.otto, me);
+      mine = me === null ? null : r.board.orders.find((o) => o.id === me && o.at === 'mine') ?? null;
     }
     if (first) {
       countOpening('done');
@@ -853,7 +900,8 @@ export class OpeningUi {
     if (paid.pay) {
       game.onSave();
       // his delivery, said as a delivery: "Otto delivered: +$96"
-      game.onToast(T.openingOttoPaid(money(paid.pay)), 'good');
+      // (the sum and its unit on one line: in German at 320 px "+96" and "$" stood on two)
+      game.onToast(T.openingOttoPaid(whole(money(paid.pay))), 'good');
       game.onSound('deliver');
       host.paid();
     }
@@ -1008,7 +1056,8 @@ export class OpeningUi {
     host.coach(null);
     // the look only: at the pump its painting, away from it (he asks again where a delivery ended) the plain band
     const look: OpeningLook = this.byPump() ? 'offer' : 'otto';
-    host.card(this.company(), r.asks > 0 ? T.openingOttoAgain : T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo, (yes) => {
+    const [title, kicker] = this.heads('Otto', look);
+    host.card(title, r.asks > 0 ? T.openingOttoAgain : T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo, (yes) => {
       this.asking = false;
       countOtto(yes ? 'yes' : 'no');
       Object.assign(r, ottoAfter(r, yes));
@@ -1024,7 +1073,7 @@ export class OpeningUi {
       // (his line ends in a question: the button answers it)
       storeRecord(r);
       this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, this.further()), look);
-    }, 'Otto');
+    }, kicker);
     host.look?.(look);
   }
 
@@ -1040,14 +1089,24 @@ export class OpeningUi {
     return p[[...PLACES].sort((a, b) => far(b) - far(a))[0]];
   }
 
-  private say(kicker: string, text: string, yes: string, then: () => void, look: OpeningLook): void {
+  private say(speaker: string, text: string, yes: string, then: () => void, look: OpeningLook, fact?: OpeningFact): void {
     this.asking = true;
     this.host.coach(null);
-    this.host.card(this.company(), text, yes, '', () => {
+    const [title, kicker] = this.heads(speaker, look);
+    this.host.card(title, text, yes, '', () => {
       this.asking = false;
       then();
     }, kicker);
-    this.host.look?.(look);
+    this.host.look?.(look, fact);
+  }
+
+  /**
+   * A card's title and the small label over it: the company and who speaks; at the pump, as the approved study
+   * has Otto's offer, who speaks and "At the pump" (until the reviews of 24 December "OTTO" stood in the pump's
+   * orange over the company's name).
+   */
+  private heads(speaker: string, look: OpeningLook): [string, string] {
+    return look === 'offer' ? [speaker, T.openingAtPump] : [this.company(), speaker];
   }
 
   /** The player stands by the opening's pump (`OFFER_AT_PUMP_M`): for the look of Otto's offer alone. */

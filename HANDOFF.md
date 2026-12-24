@@ -4,6 +4,52 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening: Home after three reviews (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. Three reviewers' findings on Part A and Part B (the two entries below), checked and fixed. What a
+player gets is in the [devlog](DEVLOG.md) ("After three reviews of Home"); finding by finding it is in
+[`docs/opening-home.md`](docs/opening-home.md#after-three-reviews-24-december). The owner, 24 December: "Yes do
+it accordingly, in the trial the menu, dialogue hand t had the new design yet. Check if there s already
+something available that fits." **Every rule is a rule of the trial, not a decision.**
+
+- **`src/game/opening.ts`**: `OpeningRecord.visited` (set by `settle`, read back only as written); `meFree`;
+  `stepOf`, `tap` and `homeView` take `busy`; `HomeView.step` can be `'busy'`, `otto.line` `'full'` (was
+  `'limit'`), rows carry `keeps`; `open` counts orders nobody has; `today` counts the opening's delivery on
+  day 1; `settle` pays `OTTO_BRINGS` only where `otto` is true.
+- **`src/openingUi.ts`**: `homeOpen.busy` (set in `openHome` from `idle()`); `shutHome` starts only the order
+  given out now; `lay()` deletes `board` with new places; `openHome` makes the first list wherever it is first
+  read; `after()` arms Home while `visited` is unset and sets `next` after the player's delivery (`homeward`);
+  `heads()` gives a card's title and label ("At the pump" / "Otto" for the look `offer`); looks `free` and
+  `repair`; `OpeningFact` and `look(which, fact)`.
+- **`src/main.ts`**: `openingLook(which, fact)` makes `p#opening-fact` after `#mission-text` the first time a
+  card has a fact (never with the switch off) and `missionCard` hides it; the pump's card is `pump` for a van
+  and `repair` for any other car; `HomesUi` gets `inherited: () => !!opening?.begun()`.
+- **`src/homesUi.ts`**: one new optional host member, `inherited`, asked before the word and the card about a
+  first flat. Undefined or false everywhere but in the trial: with the switch off nothing changes.
+- **`src/styles.css`**: the band's title 52% wide (47% at the pump); `free`, `repair`, `#opening-fact`; only
+  unmarked rows are dimmed; the step line `busy`.
+- **Words**: `openingOttoFull` (replaces `openingOttoLimit`), `openingOttoBrought`, `openingPickBusy`,
+  `openingOrderRow`, `openingAtPump`, `openingPrice`, `openingOnHouse`; `openingForOtto` takes two sums; German
+  and Portuguese name the list "Lieferungen" / "Entregas". All in [the lines page](docs/opening-lines.md), drafts.
+- **A record kept by the build before this one** (after its first visit: `brought`, a `board`, no `visited`)
+  gets the first visit's screen once more; nothing is paid twice. That build was never pushed.
+- **`tools/opening-test.mjs`**: `look()` also measures `titleOver` (how far the title's words reach into the
+  painting at full strength) and `fact`; `painted()` asserts both for every card; the loop checks Home with the
+  order on board, the way home after the delivery, the lines under the task (no first-flat word) and Otto's
+  report on the day turned. Otto's share in German is expected with a space that does not break.
+- **Tested:** `npx tsc --noEmit`; `npx vitest run` (102 files, 1,312 tests; 94 in `tests/opening.test.ts`, six
+  new that fail on the code before); `npm run build`; `tools/opening-test.mjs` whole (23 minutes, passed, once
+  after the last change to the game's code); `tools/pump-test.mjs` (passed). Pictures in the session's
+  scratchpad only.
+- **Not done:** a real drive, a phone, Safari. Unit tests only, not played after the fix: a job or a run on
+  board, another town with the first visit open, the record older than Home, the first-flat card.
+- **A flake to know:** the script stands the player on the road for Otto's 45 s; in one run traffic knocked
+  them out there and the cash check failed ($210 gone). Two later runs passed.
+- **Open, for the owner:** the pay shown against the pay given (the plan's question 8: a row read $130, the
+  game paid +$300 and +$330 with the car stood at the door); the free repair without a button, a bar or a cash
+  row; no painting on an unmarked row; the new and changed lines.
+
 ## The haulage opening: the painted look, Part B (24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
@@ -63,7 +109,7 @@ Part A was changed. The look is the trial's, not a decision for the live game.**
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
 not pushed. The plan is [`docs/opening-home.md`](docs/opening-home.md); this is its Part A (the rules and the
-screen, plain). Part B (the approved look) is not begun. What a player gets is in the [devlog](DEVLOG.md)
+screen, plain). Part B (the approved look) was built after it (the entry above). What a player gets is in the [devlog](DEVLOG.md)
 ("The first visit to Home, and the loop after it"); what differs from the plan is in
 [`docs/opening-build.md`](docs/opening-build.md#as-built-the-first-visit-to-home). The owner's words for it,
 24 December: "Now we need to either do the next run (already possible) or look into the Homebase see Otto s
@@ -117,9 +163,9 @@ there s already something available that fits." **Every rule below is a rule of 
   of a station's job card with and without the switch (no rule of `#mission` was touched here); the sizes of
   the dialogue cards. The whole plays on phones (`PHONE_SHOT`) were not run after this change.
 - **Open, for the owner:** the ten questions at the end of the plan; the drafted lines; and two things the
-  plan did not foresee: Otto's line on the visit that completes a day says "All 5 delivered …" and not what he
-  brought (his share is still paid and said on the street as the screen closes), and Home never opens by
-  itself over a run of three, a job or an order.
+  plan did not foresee: Otto's line on the visit that completes a day said "All 5 delivered …" and not what he
+  brought (since the reviews, the entry at the top, it says both), and Home never opens by itself over a run of
+  three, a job or an order.
 
 ## The haulage opening: the ending after two reviews (24 December 2026, not live, not merged)
 

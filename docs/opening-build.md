@@ -31,7 +31,7 @@ All of 23 December 2026. Quote these; invent no more.
 - Then Otto offers to drive. A no costs nothing: "the task stays same until the offer is accepted besides that
   nothing it is the tutorial". He asks again.
 - "The damage physics should start only later."
-- "complexity is built up slowly": one new thing a drive, few words. No bins, no garbage truck, no gas
+- "Follow rule complexity slowly built up. commit to this": one new thing a drive, few words. No bins, no garbage truck, no gas
   station to buy, no Home screen (it waits on him).
 
 ## Rules of the trial that are not decisions
@@ -712,7 +712,8 @@ go Home, see what Otto and I earned and what orders are available. Police jobs c
 ### As built: the first visit to Home
 
 Built 24 December 2026 from [`opening-home.md`](opening-home.md), its Part A: the rules and the screen, plain.
-Part B, the approved look, is not built. Where this differs from "After the owner's drive: the end at home"
+Part B, the approved look, was built after it the same day ([`opening-home.md`](opening-home.md#part-b-as-built)),
+and three reviews of both were worked in ([`opening-home.md`](opening-home.md#after-three-reviews-24-december)). Where this differs from "After the owner's drive: the end at home"
 above (the closing card, its list of stations, its button to the nearest), this is right: that card is gone.
 The owner, 24 December: "This is after the split run. Really good gameplay until there. Now we need to either
 do the next run (already possible) or look into the Homebase see Otto s card and address tasks ... starting

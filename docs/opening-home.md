@@ -22,7 +22,7 @@ can be played, and are listed as trial rules in their own section.
   not enough. I d start with five and max ten he can do".
 - 23 December 2026, on the painted study of Home: "Yes that s good let s go with this. Menu looks good too".
   On its arrangement: "Architecture wise it s good".
-- His rule: "complexity is built up slowly".
+- His rule, 23 December, as the devlog has it: "Follow rule complexity slowly built up. commit to this".
 
 What he said yes to on 24 December:
 
@@ -508,6 +508,75 @@ compared by eye, side by side). A station's own job card after the opening was n
 function it goes through was called and left no mark.
 
 ---
+
+## After three reviews (24 December)
+
+Three reviewers played Part A and Part B and compared the cards with the study. What was real was fixed the
+same day, behind the same switch; the devlog's "After three reviews of Home" says what a player gets. **Every
+rule here is a rule of the trial, not a decision.** Where this section and the parts above disagree, this one
+is right.
+
+| What was found | What is built now |
+| --- | --- |
+| Home opened with the player's order on board offered "Now tap one for yourself"; "Drive" or "Send Otto" began the order on board again, with a new clock | `stepOf`, `tap` and `homeView` know an order that is `mine` (`meFree`); `shutHome` starts only the order given out at that closing. With both out no row answers and there is no yellow button |
+| The Home button opened Home over a station's job or a run of three, and "Drive" dropped it without a word | Home notes `busy` as it opens (anything on that is not an order of the list). Otto can be sent and is paid; the player gets none, and the step line says "You have a job on board: finish it first" |
+| Another town chosen with the first visit still open kept the old list | `lay()` drops `board` when it lays new places. Nothing of it was given out or paid: that happens as the screen closes, which ends the stage |
+| A record that finished the opening before Home existed never got the first visit; read on the road it said "0 of 0 open" | The record has `visited`, set as Home is closed at the home. Without it the visit is the first: Home is armed from the start of the visit and opens at the home; `settle` pays nothing twice (`brought`), and nothing where Otto was never said yes to. The first list is made wherever Home is first read |
+| After the player's own delivery nothing led home | The way leads home (`homeward`, then `next`, as "Show the way home"), until the player is there, has a job or asks for another way |
+| The visit that completes a day showed no figure of Otto's | His line there is "Delivered: $78 for you." before "All 5 delivered …" where he has one to report |
+| Otto's tally stood at "1 delivery" while the sum fell | His delivery of the opening is the first of his first day on every visit (`homeView`, `eg`) |
+| "5 of 5 open" with one of them Otto's on the road | `open` counts orders nobody has |
+| A row for Otto showed two sums that did not add up | "Otto · $78 for you, $52 for him": both parts of the row's pay |
+| A bare row, "610 m $160" | "Delivery · 610 m"; German and Portuguese name the list with the same noun (see the lines page) |
+| "Ten a day is all I can drive", whoever drove them | The line `full`: "All 10 delivered. 10 again today." |
+| "One more delivery, and you can buy yourself some property" in the loop | `HomesUi` asks its host `inherited()` before its word and its card about a first flat; true only with the trial's switch on and the opening begun |
+| The free repair's card: the smoking van, no price | The look `free`: the pump with the van whole, and one fact under the line, "Price", "$40" struck out, "On the house" (`OpeningFact`, `#opening-fact`, made the first time a card has one) |
+| Otto's offer at the pump: "OTTO" in the pump's orange over the company's name | "At the pump" over "Otto", the title at 23 px, as the study. Away from the pump as before |
+| The paid repair's title ran onto the painting; it showed the uncle's van for any car | Every band's title is at most 52% of the card wide (47% at the pump); a car that is not the van gets the look `repair`, the plain band |
+| Rows given out were dimmed with their vans | Only a row nobody can take is dimmed |
+| "+96" and "$" on two lines | The toast's sum goes through `whole()` |
+
+New rules of the trial, added to the list above ("Trial rules invented for this plan"):
+
+19. With something on board that is not an order of the list, Home sends and pays Otto and gives the player
+    no order.
+20. After the player's own delivery from the list the way leads home by itself.
+21. A browser whose opening ended before Home existed still gets the first visit, once.
+22. The first list is made around the home wherever Home is first read.
+23. The paid repair's painting is for the van alone.
+
+Checked and left to the owner (the open questions above, with what the reviews added):
+
+- **8, the pay shown and the pay given.** Still open, and it is the largest gap a player will see: a row reads
+  $130, the game pays what any delivery pays with time left over (in the reviewers' plays "+$300" and "+$330",
+  with the car stood at the door by hand; what a real drive leaves is not measured), and "You delivered" on
+  Home repeats the game's sum while Otto's share is reckoned from the row's.
+- **6 and 7, the free repair.** The card now shows the price struck out. It still has no bar for the van's
+  condition and no cash row, and the van is still repaired as it stops, not at a button.
+- **Otto's example** names $96 and no order's pay beside it; the rows now show both parts.
+- **An order row has no painting**: none of the nine approved paintings is a parcel or a door.
+- **The German and Portuguese nouns** ("Lieferungen heute", "Entregas de hoje") are a choice between two
+  drafts; English keeps "Orders today".
+
+**Checked** (24 December, on the dev server and the stand-in map, a desktop Chromium, the car stood from place
+to place by hand): `npx tsc --noEmit`; `npx vitest run` (102 files, 1,312 tests; `tests/opening.test.ts` has 94,
+six of them new, and those six fail on the code before, as do fourteen older ones that were changed for the new
+words and rules); `npm run build`; `tools/opening-test.mjs` whole, once, after the last change to the game's
+code (23 minutes, passed to its last line); `tools/pump-test.mjs` (passed). In the whole script: the three
+languages, 320 × 568 and 390 × 844; every card whole in view with its title clear of the painting (a new
+measurement; it found the company's name 14 px inside the yard in Portuguese, which is why every title is
+narrower now); the free repair's price struck out on one line; Home with an order on board; the way home after
+the player's delivery; Otto's figure on the visit that turns the day; no line about a first flat on a page that
+saw one delivery.
+
+**Not checked:** a real drive, a real phone, a real map, Safari. Played in a browser: the order on board left
+alone, the way home, the day turned, the cards. Held by unit tests only, not played in a browser after the fix:
+a station's job or a run of three on board, another town with the first visit open, the record older than Home,
+and the first-flat card after a second delivery (read in the code: the same gate as the word, which was
+watched). One earlier run of the whole script stopped where the player, stood on the road for Otto's 45 s, was
+knocked out by traffic and paid for it ($210); the next two runs passed that point. The German label "AN DER
+TANKSTELLE" on Otto's offer reaches the painting's faded edge at 320 px; a row marked for Otto is two lines
+there (62 px, was 52).
 
 ## What `tools/opening-test.mjs` must newly prove
 

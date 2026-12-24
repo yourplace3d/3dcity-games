@@ -84,22 +84,37 @@ distance keep their number and unit on one line.
 | Home · Otto is out | I'm on the road with one. Back soon. | Ich bin mit einer unterwegs. Bin bald zurück. | Estou na rua com uma. Volto logo. |
 | Home · Otto is free | Ready. Which one is mine? | Bereit. Welche ist meine? | Pronto. Qual é a minha? |
 | Home · Otto is back, the player is not | I'm back. Come home and I'll report. | Ich bin zurück. Komm nach Hause, dann berichte ich. | Já voltei. Venha para casa que eu conto. |
-| Home · a day completed | All 5 delivered. Word gets around: 6 orders today. | Alle 5 ausgeliefert. Das spricht sich herum: heute 6 Aufträge. | Todas as 5 entregues. A notícia corre: hoje são 6 pedidos. |
-| Home · ten a day | All 10 delivered. Ten a day is all I can drive. | Alle 10 ausgeliefert. Zehn am Tag schaffe ich, mehr nicht. | Todas as 10 entregues. Dez por dia é o meu limite. |
+| Home · a day completed | All 5 delivered. Word gets around: 6 orders today. | Alle 5 ausgeliefert. Das spricht sich herum: heute sind es 6. | Todas as 5 entregues. A notícia corre: hoje são 6. |
+| Home · a day of ten completed | All 10 delivered. 10 again today. | Alle 10 ausgeliefert. Heute wieder 10. | Todas as 10 entregues. Hoje são 10 de novo. |
+| Home · a day completed, Otto still has one to report | Delivered: $78 for you. | Ausgeliefert: 78 $ für dich. | Entregue: US$ 78 para você. |
 | Home · Otto's day, one delivery | Today: 1 delivery · $96 for you | Heute: 1 Lieferung · 96 $ für dich | Hoje: 1 entrega · US$ 96 para você |
 | Home · Otto's day, more | Today: 2 deliveries · $192 for you | Heute: 2 Lieferungen · 192 $ für dich | Hoje: 2 entregas · US$ 192 para você |
-| Home · the orders | Orders today · 3 of 5 open | Aufträge heute · 3 von 5 offen | Pedidos de hoje · 3 de 5 em aberto |
-| Home · no orders | No orders in these streets today. | Heute keine Aufträge in diesen Straßen. | Hoje não há pedidos nestas ruas. |
+| Home · the orders | Orders today · 3 of 5 open | Lieferungen heute · 3 von 5 offen | Entregas de hoje · 3 de 5 em aberto |
+| Home · no orders | No orders in these streets today. | Heute keine Lieferungen in diesen Straßen. | Hoje não há entregas nestas ruas. |
+| Home · a row | Delivery · 610 m | Lieferung · 610 m | Entrega · 610 m |
 | Home · the player's result | You delivered: +$214 | Du hast geliefert: +214 $ | Você entregou: +US$ 214 |
 | Home · the first tap | Tap one for Otto | Tippe eine für Otto an | Toque em uma para o Otto |
 | Home · the second tap | Now tap one for yourself | Jetzt eine für dich | Agora uma para você |
-| Home · a row for Otto | Otto · $96 for you | Otto · 96 $ für dich | Otto · US$ 96 para você |
+| Home · a job of another kind is on board | You have a job on board: finish it first | Du hast einen Auftrag an Bord: fahr erst den zu Ende | Você tem um serviço a bordo: termine-o primeiro |
+| Home · a row for Otto | Otto · $96 for you, $64 for him | Otto · 96 $ für dich, 64 $ für ihn | Otto · US$ 96 para você, US$ 64 para ele |
 | Home · a row for the player | You | Du | Você |
 | Home · the yellow button | Drive | Losfahren | Dirigir |
 | Home · the yellow button, Otto alone | Send Otto | Otto losschicken | Mandar o Otto |
 | Home · the second button | Just drive | Einfach fahren | Só dirigir |
 | Home · away from home, the yellow button | Show the way home | Weg nach Hause zeigen | Mostrar o caminho de casa |
 | Home · away from home, the second button | Back to driving | Zurück zum Fahren | Voltar a dirigir |
+| Otto's offer at the pump, the label | At the pump | An der Tankstelle | No posto |
+| The free repair, the price | Price | Preis | Preço |
+| The free repair, in place of the price | On the house | Aufs Haus | Por conta da casa |
+
+**After the reviews of 24 December** (drafts as the rest; not read by the owner, German and Portuguese not by a
+native speaker): the row "Home · ten a day" became "Home · a day of ten completed", which no longer says what
+Otto can drive; a row for Otto names both parts of the order's pay; a row says "Delivery" and its distance;
+and five rows are new (Otto's report on the visit that completes a day, the job of another kind on board, the
+label of Otto's offer at the pump, and the two words of the free repair's price). In German and Portuguese the
+list was headed with a masculine noun ("Aufträge heute", "Pedidos de hoje") while every line that picks from
+it is feminine ("Tippe eine für Otto an", "Toque em uma para o Otto"): the heading, the line of a completed
+day and "no orders" now say "Lieferungen" and "Entregas", as the rows do. English is unchanged there.
 
 ## The painted look (Part B)
 

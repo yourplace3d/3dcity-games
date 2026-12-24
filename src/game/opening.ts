@@ -110,6 +110,11 @@ export interface OpeningRecord {
   s: number;
   /** the orders at Home (the first visit to Home and the loop after it); absent until that first visit */
   board?: Board;
+  /**
+   * Home was closed at the home once: the first visit is over. Absent before. A record that finished the opening
+   * before Home existed (`done`, `brought`, no `board`) has it not, and so still gets its first visit
+   */
+  visited?: boolean;
 }
 
 export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, asks: 0, otto: false, s: 0 });
@@ -138,7 +143,7 @@ export function readRecord(raw: string | null): OpeningRecord {
       // a board that cannot be read is dropped alone: the list is made again at the next visit to Home
       ...(() => {
         const board = readBoard(r.board);
-        return board ? { board } : {};
+        return { ...(board ? { board } : {}), ...(r.visited === true ? { visited: true } : {}) };
       })(),
     };
   } catch {
@@ -532,6 +537,7 @@ export const ottoFree = (b: Board): boolean => !b.out && b.ottoDay < OTTO_DAY_MA
  * both, a second order for Otto while he is out, an eleventh for him on a day, a second for the player.
  */
 export function assign(b: Board, ottoId: string | null, myId: string | null): Board {
+  // (what is refused is refused whole: `stepOf` and `tap` never mark what cannot be, so a refusal here is a fault kept harmless)
   const open = (id: string | null): boolean => id === null || b.orders.some((o) => o.id === id && o.at === 'open');
   if ((ottoId === null && myId === null) || !open(ottoId) || !open(myId) || (ottoId !== null && ottoId === myId)) return b;
   if (ottoId !== null && !ottoFree(b)) return b;
@@ -573,15 +579,16 @@ export function mineLost(b: Board, id: string): Board {
 }
 
 /**
- * Home is closed at home: what Otto has to report is paid, once. The record after it (`brought` set, `owed` and
- * `own` emptied) and the sum to pay: his first delivery's share (`OTTO_BRINGS`) where it was not paid yet, and
- * what his finished orders of the list brought.
+ * Home is closed at home: what Otto has to report is paid, once. The record after it (`brought` and `visited`
+ * set, `owed` and `own` emptied) and the sum to pay: his first delivery's share (`OTTO_BRINGS`) where it was not
+ * paid yet and he was said yes to (a record of an older build can be `done` with neither), and what his
+ * finished orders of the list brought.
  */
 export function settle(r: OpeningRecord): { record: OpeningRecord; pay: number } {
-  const pay = (r.brought ? 0 : OTTO_BRINGS) + (r.board?.owed.sum ?? 0);
+  const pay = (r.brought || !r.otto ? 0 : OTTO_BRINGS) + (r.board?.owed.sum ?? 0);
   return {
     pay,
-    record: { ...r, brought: true, ...(r.board ? { board: { ...r.board, owed: { n: 0, sum: 0 }, own: { n: 0, sum: 0 } } } : {}) },
+    record: { ...r, brought: true, visited: true, ...(r.board ? { board: { ...r.board, owed: { n: 0, sum: 0 }, own: { n: 0, sum: 0 } } } : {}) },
   };
 }
 
@@ -601,18 +608,26 @@ export interface Picks {
   me: string | null;
 }
 
-/** Whom the next tap is for: Otto first (skipped while he is out or at his day's limit), then the player; null with both marked. */
-export function stepOf(b: Board, p: Picks): 'otto' | 'you' | null {
+/** The player can take an order of the list: none of it is on board, and nothing else is (`busy`: a station's job, another order, a run). */
+export const meFree = (b: Board, busy = false): boolean => !busy && !b.orders.some((o) => o.at === 'mine');
+
+/**
+ * Whom the next tap is for: Otto first (skipped while he is out or at his day's limit), then the player (skipped
+ * while they have an order of the list on board, or anything else: `busy`); null with all marked that can be.
+ * Until the reviews of 24 December an order on board was not looked at: Home said "Now tap one for yourself",
+ * marked a second row "You", and "Drive" then did nothing.
+ */
+export function stepOf(b: Board, p: Picks, busy = false): 'otto' | 'you' | null {
   if (p.otto === null && ottoFree(b)) return 'otto';
-  return p.me === null ? 'you' : null;
+  return p.me === null && meFree(b, busy) ? 'you' : null;
 }
 
 /** The marks after a tap on a row: a marked row loses its mark; an open one gets the mark of the step; any other tap changes nothing. */
-export function tap(b: Board, p: Picks, id: string): Picks {
+export function tap(b: Board, p: Picks, id: string, busy = false): Picks {
   if (p.otto === id) return { ...p, otto: null };
   if (p.me === id) return { ...p, me: null };
   if (!b.orders.some((o) => o.id === id && o.at === 'open')) return p;
-  const step = stepOf(b, p);
+  const step = stepOf(b, p, busy);
   return step === 'otto' ? { ...p, otto: id } : step === 'you' ? { ...p, me: id } : p;
 }
 
@@ -624,20 +639,29 @@ export interface HomeView {
   atHome: boolean;
   /**
    * Otto's line: `first` (his example, with `sum` and `rent`), `back` (he reports `sum`), `out`, `ready`,
-   * `away` (he is back, the player is not), `newDay` (all `done` delivered, `next` today), `limit` (ten is all he drives)
+   * `away` (he is back, the player is not), `newDay` (all `done` delivered, `next` today), `full` (all `done`
+   * delivered and the list stays as long: it is at its longest). `sum`: what he has to report, also on the visit
+   * that turns the day (until the reviews of 24 December that visit showed no figure of his at all)
    */
-  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'limit'; sum: number; rent: number; done: number; next: number };
-  /** his tally of the day: deliveries finished and what they brought the player; null on a day with none yet */
+  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full'; sum: number; rent: number; done: number; next: number };
+  /**
+   * his tally of the day: deliveries finished and what they brought the player; null on a day with none yet.
+   * On the first day his delivery of the opening is one of them, on every visit: until the reviews of 24
+   * December it was counted on the first visit only, so that the count stood still and the sum fell at the next
+   */
   today: { n: number; sum: number } | null;
-  /** orders not yet delivered, and all of the day's list */
+  /** orders nobody has yet (not delivered, not Otto's on the road, not the player's on board), and all of the day's list */
   open: number;
   of: number;
   /** the player's own result: on the first visit what the opening's deliveries paid (`earned`), later what the list's paid since Home was closed */
   own: { kind: 'earned' | 'own'; sum: number } | null;
-  /** whom the next tap is for; null where nothing can be tapped */
-  step: 'otto' | 'you' | null;
-  /** the rows: every order not yet delivered */
-  rows: Array<{ id: string; km: number; pay: number; share: number; mark: 'otto' | 'you' | 'out' | null; can: boolean }>;
+  /**
+   * whom the next tap is for; `busy`: Otto's is marked or he is out, and the player cannot take one because
+   * something else is on board (a station's job, a run); null where nothing can be tapped
+   */
+  step: 'otto' | 'you' | 'busy' | null;
+  /** the rows: every order not yet delivered. `keeps`: what Otto keeps of it, `share` the player's */
+  rows: Array<{ id: string; km: number; pay: number; share: number; keeps: number; mark: 'otto' | 'you' | 'out' | null; can: boolean }>;
   /** the yellow button: `drive`, `send` (Otto alone), `way` (the way home), or none; `on`: it can be pressed */
   go: { kind: 'drive' | 'send' | 'way'; on: boolean } | null;
   /** the second button: `just` drive, or `back` to driving */
@@ -646,33 +670,43 @@ export interface HomeView {
 
 /**
  * Home as it is shown for this record. `atHome`: opened within `HOME_NEAR_M` of the home. `picks`: the rows
- * marked. `turned`: the demand of the day that was completed as this visit opened, or null.
+ * marked. `turned`: the demand of the day that was completed as this visit opened, or null. `busy`: the player
+ * has something on board that is not an order of the list (a station's job, another order, a run of three).
  */
-export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { otto: null, me: null }, turned: number | null = null): HomeView {
+export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { otto: null, me: null }, turned: number | null = null, busy = false): HomeView {
   const b = r.board ?? firstBoard([]);
-  const first = !r.brought;
+  const first = !r.visited;
   const left = b.orders.filter((o) => o.at !== 'done');
   const his = b.orders.filter((o) => o.at === 'done' && o.by === 'otto').length;
-  const line: HomeView['otto']['line'] = first ? 'first'
-    : atHome && turned !== null ? (turned >= DEMAND_MAX ? 'limit' : 'newDay')
+  // his delivery of the opening is the first of his first day
+  const eg = b.day === 1 && r.otto ? { n: 1, sum: OTTO_BRINGS } : { n: 0, sum: 0 };
+  const line: HomeView['otto']['line'] = first && r.otto ? 'first'
+    : atHome && turned !== null ? (turned >= DEMAND_MAX ? 'full' : 'newDay')
     : b.owed.n > 0 ? (atHome ? 'back' : 'away')
     : b.out ? 'out' : 'ready';
-  const tappable = atHome && left.some((o) => o.at === 'open');
+  const someOpen = left.some((o) => o.at === 'open');
+  const forMe = meFree(b, busy);
+  // a row answers where somebody can take it (a marked one always: its mark comes off)
+  const tappable = atHome && someOpen && (ottoFree(b) || forMe);
   const rows = left.map((o) => ({
-    id: o.id, km: o.km, pay: o.pay, share: share(o.pay),
+    id: o.id, km: o.km, pay: o.pay, share: share(o.pay), keeps: o.pay - share(o.pay),
     // (an order the player has on board is theirs already: it says so and does not answer)
     mark: o.at === 'otto' ? 'out' as const : o.at === 'mine' || picks.me === o.id ? 'you' as const : picks.otto === o.id ? 'otto' as const : null,
-    can: atHome && o.at === 'open',
+    can: tappable && o.at === 'open',
   }));
+  const step = tappable ? stepOf(b, picks, busy) : null;
   return {
     first, atHome,
-    otto: { line, sum: first ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand },
-    today: first ? { n: 1, sum: OTTO_BRINGS } : his > 0 ? { n: his, sum: b.ottoSum } : null,
-    open: left.length, of: b.orders.length,
+    otto: { line, sum: line === 'first' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand },
+    today: his + eg.n > 0 ? { n: his + eg.n, sum: b.ottoSum + eg.sum } : null,
+    open: left.filter((o) => o.at === 'open').length, of: b.orders.length,
     own: first ? ((r.earned ?? 0) > 0 ? { kind: 'earned', sum: r.earned! } : null) : b.own.n > 0 ? { kind: 'own', sum: b.own.sum } : null,
-    step: tappable ? stepOf(b, picks) : null,
+    // (with a job of another kind on board the player is told why no row is theirs)
+    step: step ?? (tappable && busy && picks.me === null && !b.orders.some((o) => o.at === 'mine') ? 'busy' : null),
     rows,
-    go: !atHome ? { kind: 'way', on: true } : !tappable ? null : picks.me !== null ? { kind: 'drive', on: true } : picks.otto !== null ? { kind: 'send', on: true } : { kind: 'drive', on: false },
+    go: !atHome ? { kind: 'way', on: true } : !tappable ? null
+      : picks.me !== null ? { kind: 'drive', on: true } : picks.otto !== null ? { kind: 'send', on: true }
+      : forMe ? { kind: 'drive', on: false } : { kind: 'send', on: false },
     skip: atHome ? 'just' : 'back',
   };
 }

@@ -39,7 +39,6 @@ export const en = {
   filmSound: "Sound",
   filmUnavailable: "Film unavailable",
   filmGroups: ["Vehicles", "Businesses"],
-  parkedVanFilm: ["Delivery van", "Your van has a place in the garage.", "Use it for deliveries"],
   films: {
     keys: ["The Keys", "Your uncle left you a van.", "Take the van home"],
     truck: ["Garbage truck", "Watch the rear swing on turns.", "Stop at each bin"],

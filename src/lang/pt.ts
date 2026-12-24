@@ -78,7 +78,6 @@ export const pt: Texts = {
   filmSound: "Som",
   filmUnavailable: "Filme indisponível",
   filmGroups: ["Veículos", "Negócios"],
-  parkedVanFilm: ["Van de entregas", "Sua van está na garagem.", "Use a van para entregas"],
   films: {
     keys: ["As chaves", "Seu tio deixou uma van para você.", "Leve a van para casa"],
     truck: ["Caminhão de lixo", "A traseira se desloca nas curvas.", "Pare em cada lixeira"],

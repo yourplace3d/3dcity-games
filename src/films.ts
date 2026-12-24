@@ -24,14 +24,14 @@ export function filmPlayer(sound: () => boolean, hold: (active: boolean) => void
   let automatic = read('auto') === 'yes' || (!reduced && read('auto') !== 'no');
   let active: HTMLDialogElement | undefined;
 
-  function play(id: Film, replay: boolean, parked = false) {
+  function play(id: Film, replay: boolean) {
     if (active || typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
     const dialog = document.createElement('dialog');
     const video = document.createElement('video');
     const caption = document.createElement('div');
     const title = document.createElement('strong');
     const line = document.createElement('span');
-    const [name, tip, task] = parked ? T.parkedVanFilm : T.films[id];
+    const [name, tip, task] = T.films[id];
     let watchdog = 0;
     function finish() {
       if (active !== dialog) return;
@@ -138,11 +138,11 @@ export function filmPlayer(sound: () => boolean, hold: (active: boolean) => void
   return {
     library,
     get active() { return !!active; },
-    offer(id: Film, parked = false) {
+    offer(id: Film) {
       if (active || !automatic || seen.has(id) || read(id)) return;
       seen.add(id);
       write(id, '1');
-      play(id, false, parked);
+      play(id, false);
     },
   };
 }

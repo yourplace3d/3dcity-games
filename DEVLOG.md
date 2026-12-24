@@ -545,6 +545,12 @@ list of what was counted once), but all three are `3da-` keys and so go into the
 saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
 is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
+## 23 December 2026 · Use only confirmed film placements
+
+The owner wrote “Ok find where to put them if you are unsure leave it out for now”.
+Keep The Keys in [manual replay](docs/short-films.md) until the handover exists. An ordinary van can be parked
+without an inheritance and a passenger can be carried in any car. Wait for taxi entry to introduce the taxi.
+
 ## 23 December 2026 · Marmor vehicle and business introductions
 
 The owner wrote “Looks great put the vehicle and business intros live at the right positions and keep the missions as is”.

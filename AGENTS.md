@@ -38,8 +38,11 @@ on the same day. This page holds the rules both follow. What is true today is in
   lead somewhere, no conflict marker is left, no entry was lost.
 - A fix comes with a test that fails on the code before it.
 - For anything a player sees, run the browser check for that part (`tools/*.mjs`; for the first minutes,
-  `tools/first-minute-test.mjs`). Leave the working tree alone while one runs: the dev server reloads the page
-  on any change on disk.
+  `tools/first-minute-test.mjs`). The dev server reloads the page on any change on disk, so run a check in a copy
+  of its own: commit, then `node tools/apart.mjs <check> [<check> ...]`. Work in the folder, another agent's too,
+  goes on meanwhile. Run on the folder itself, a check needs the working tree left alone until it ends.
+- At most two browser checks at once on a cloud machine (4 cores): two copies of `pump-test` side by side took
+  157 s, one alone 148 s; more than two is not measured. `christmas-test` has failed beside another: run it alone.
 - A script that plays the live game answers `**/*.supabase.co/**` itself (503), so nothing is counted or saved.
 - Words a player reads change in all three languages: `src/lang/en.ts`, `de.ts` and `pt.ts`.
 - Roads, collisions, doors, saves and shared scores stay as they are unless the change is about them.

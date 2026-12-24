@@ -323,6 +323,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Browser checks in a copy of their own · Tool, not in the game
+
+The owner, on a session that waited for another agent's folder before it could run its checks: “Can we do something about the not shared folder?” [`tools/apart.mjs`](tools/apart.mjs) runs checks in a throwaway copy of the committed state. On the pull request #151 build, `pump-test` passed there (148 s) while a file in the original folder changed 24 times, and twice side by side (157 s); `takeaways-test`, run directly in a folder being edited, never got past loading. Found on the way: `takeaways-test` also fails on an untouched `main`, where it expects “Own flat in …” and the page shows the clock alone. The rule is in [AGENTS.md](AGENTS.md#before-you-push).
+
 ## 24 December 2026 · Hamburg night visibility · Approved for release
 
 The owner chose “Brighter and lights” after driving Hamburg. Lift the ambient light at night, brighten street lighting and light more windows. Keep the local solar clock and both automatic graphics reductions. The [lighting tests](tests/solar.test.ts) and Hamburg browser check passed. The owner wrote “Looks great let s put the brighter nights and lights live with the automatic graphics adjustment”. Verify Hamburg after deployment.

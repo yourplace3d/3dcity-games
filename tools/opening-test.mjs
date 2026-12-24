@@ -1812,13 +1812,15 @@ try {
   console.log(`  kept in the browser after it: ${s.keys.join(', ')}`);
   assert.ok(s.keys.includes('haulage-opening'));
   // (with the switch on today's story does not begin after it either: no first-flat meter, no chapter. And the
-  // counts keep nothing in the browser where nothing is sent: the opening's one key is all it remembers)
+  // counts keep nothing in the browser where nothing is sent: the opening's own key, and who is here, are all it remembers)
   for (const k of ['3da-coached', '3da-homes', '3da-garage', '3da-story', '3da-movein', '3da-counted', '3da-opening-day', '3da-otto-asks']) assert.ok(!s.keys.includes(k), `${k} is not written`);
   const quiet = await v.page.evaluate(() => ({ savings: document.querySelector('#savings').hidden, movein: document.querySelector('#movein').hidden }));
   assert.deepEqual(quiet, { savings: true, movein: true }, 'no first-flat meter and no move-in clock after the opening');
   assert.deepEqual(counted.filter((w) => /^(chapter|story):/.test(w)), [], 'no chapter of today’s story');
   assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0, board: null }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0, brought: true, earned: end.earned, board: null, visited: true });
-  assert.deepEqual(s.keys.filter((k) => k.includes('haulage') || k.includes('opening')), ['haulage-opening'], 'Home keeps what it keeps in the opening’s one key');
+  // (the second key says who is here, sorted once as the page first opened: `game/returning.ts`)
+  assert.deepEqual(s.keys.filter((k) => k.includes('haulage') || k.includes('opening')).sort(), ['haulage-opening', 'haulage-returning'], 'Home keeps what it keeps in the opening’s one key');
+  assert.deepEqual(await v.page.evaluate(() => JSON.parse(localStorage.getItem('haulage-returning'))), { v: 1, kind: 'new' }, 'a newcomer: no card, and nothing else is kept about them');
   const cashAtEnd = s.cash;
 
   console.log('The next visit of that browser, the switch still on: no tour, no opening');

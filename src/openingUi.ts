@@ -81,7 +81,7 @@
  */
 import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
-import type { Game } from './game/game';
+import { MAX_CASH, type Game } from './game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoTick, OTTO_RENT,
@@ -118,6 +118,10 @@ export interface OpeningHost {
   paid: () => void;
   /** the film "The Keys" is offered (`films.ts`); it plays or not, and the game goes on after it either way */
   film: () => void;
+  /** the player had a game before the opening (`game/returning.ts`) and brought it: what is theirs is back once it is done */
+  before?: () => boolean;
+  /** the homes hand the stations the package they wait for, if any, again */
+  packages?: () => void;
   /** the game waits behind a screen of the opening's own (Home), as behind a card, or goes on */
   hold: (on: boolean) => void;
   /** Home is shown as given and reports what is tapped (`openingHome.ts`); null takes it away */
@@ -306,15 +310,18 @@ export class OpeningUi {
     });
   }
 
-  /** Whether the place about to be loaded is the opening's: asked once for each place, before it is loaded. */
-  wanted(v: { guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean {
+  /**
+   * Whether the place about to be loaded is the opening's: asked once for each place, before it is loaded.
+   * `other`: the player is from before the opening and has not chosen the story (`game/returning.ts`).
+   */
+  wanted(v: { other?: boolean; guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean {
     this.leave();
     this.endNext();
     this.laid = false;
     this.failed = false;
     this.armed = false;
     this.homeward = false;
-    this.plain = this.host.trial.on && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
+    this.plain = this.host.trial.on && !v.other && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
     this.owns = this.plain && this.record.stage !== 'done';
     return this.owns;
   }
@@ -524,8 +531,9 @@ export class OpeningUi {
     const { host } = this;
     const { game } = host;
     // a home's package from a save carried into the trial is not offered while the switch is on and the opening
-    // was begun (a trial rule, see the header): the stations' rings stay their own colour and their jobs ordinary
-    if (game.special && !this.failed && begun(this.record)) game.special = null;
+    // was begun (a trial rule, see the header): the stations' rings stay their own colour and their jobs ordinary.
+    // A player who brought their game has it back once the opening is done (`shutHome`)
+    if (game.special && !this.failed && begun(this.record) && (this.running() || !host.before?.())) game.special = null;
     if (!this.running() || !this.laid) {
       this.leave();
       return this.after(dt);
@@ -880,7 +888,7 @@ export class OpeningUi {
     const first = r.stage !== 'done';
     const paid = settle(r);
     Object.assign(r, paid.record);
-    if (paid.pay) game.cash += paid.pay;
+    const got = paid.pay ? this.take(paid.pay) : 0;
     // the order given to the player NOW, and no other: one already on board is left as it is. Until the reviews
     // of 24 December any order that was theirs was begun again here, with a new clock, at every visit
     let mine: BoardOrder | null = null;
@@ -896,12 +904,13 @@ export class OpeningUi {
       // the opening's orders were no station's job: the pump one was taken at hands its package out as any other
       game.forgetLast();
       this.policeM = 0;
+      if (host.before?.()) host.packages?.();
     } else storeRecord(r);
     if (paid.pay) {
       game.onSave();
       // his delivery, said as a delivery: "Otto delivered: +$96"
       // (the sum and its unit on one line: in German at 320 px "+96" and "$" stood on two)
-      game.onToast(T.openingOttoPaid(whole(money(paid.pay))), 'good');
+      if (got) game.onToast(T.openingOttoPaid(whole(money(got))), 'good');
       game.onSound('deliver');
       host.paid();
     }
@@ -982,18 +991,20 @@ export class OpeningUi {
     game.place('sedan', spot.x, spot.y, spot.th);
   }
 
-  /** Otto at the gate: his line (the minus goes, today's rent is handed over, once), then the one delivery. */
+  /** Otto at the gate: his line (the minus goes as he speaks; today's rent is handed over as it is closed, once), then the one delivery. */
   private gate(): void {
     const r = this.record;
-    if (!r.rent || r.debt) {
+    if (!r.rent) {
+      // "that settles the bank": the own amount is back as he starts to speak, not when his card is closed (the
+      // drawing accepted on 24 December). Under the card the steps stand still, so the line under the cash goes here
+      r.debt = this.noted = false;
+      this.host.caption(null);
+      this.host.invalidate();
+      storeRecord(r);
       this.say('Otto', T.openingOttoGate, T.gotIt, () => {
-        const { game } = this.host;
-        r.debt = false;
-        if (!r.rent) {
-          r.rent = true;
-          game.cash += OTTO_RENT;
-          game.onSave();
-        }
+        r.rent = true;
+        this.take(OTTO_RENT);
+        this.host.game.onSave();
         storeRecord(r);
       }, 'gate');
       return;
@@ -1005,6 +1016,19 @@ export class OpeningUi {
   /** Otto's delivery was taken: the stage `delivery` begins, and the order with its next step. */
   private afterGate(): void {
     this.go('delivery');
+  }
+
+  /**
+   * Otto hands over `n`: what fits under the most cash there is (`MAX_CASH`), as the game's own pay is. Returns what
+   * did, and says so where nothing or not all of it could be taken: the game says it only as the limit is reached.
+   */
+  private take(n: number): number {
+    const { game } = this.host;
+    const had = game.cash;
+    game.cash += n;
+    const got = game.cash - had;
+    if (got < n && had >= MAX_CASH) game.onToast(T.maxCash(money(MAX_CASH)), 'good');
+    return got;
   }
 
   /** An order of the game's own, from where the player is to `drop`: the goods are on board at once. */

@@ -11,6 +11,7 @@
  * settings, and what add-ons keep.
  */
 
+import { stale } from './gameSlots';
 import { isPreview } from './preview';
 
 const API = 'https://lecaoamodyjubwuvhpcq.supabase.co/rest/v1/rpc/';
@@ -44,7 +45,7 @@ const set = (k: string, v: string | null): void => {
 };
 
 /** What a preview may not do: change a saved game on the server. */
-const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync']);
+const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync', 'feedback_put']);
 
 /** A call the server refused or could not answer; `status` 0: it was not reached. */
 export class CallError extends Error {
@@ -56,6 +57,8 @@ export class CallError extends Error {
 /** One of the server's functions (also for `claims.ts`). */
 export async function call<T>(fn: string, args: Record<string, unknown>, leaving = false, wait = 12000): Promise<T> {
   if (WRITES.has(fn) && isPreview()) throw new Error('A preview does not save online');
+  // another tab changed games: what this page still has in hand is not the game the store's codes belong to
+  if (WRITES.has(fn) && stale()) throw new Error('Another game is played here now');
   const res = await fetch(API + fn, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },

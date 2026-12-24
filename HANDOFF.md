@@ -104,6 +104,33 @@ Part A was changed. The look is the trial's, not a decision for the live game.**
   screen in three languages. The toasts, the task box, the pause menu and the map are not painted, as planned.
 - **Open, for the owner:** the label "Your uncle's van"; the stand-in paintings on the lawyer's, the bank's and
   the customer's cards; and everything Part A's entry below lists.
+## The haulage opening: players from before (24 December 2026, not live, not merged)
+
+By session_01SDAhzFBkrgi2JKocvzjGZP, for pull request 151. What a player gets is in the [devlog](DEVLOG.md) ("Players
+from before"). For the next session:
+
+- **Order at page load** (`main.ts`, the first imports): `devEarly`, `slotsStart` (a change of games asked for before
+  is made here), `returningStart` (sorts the visitor). Keep them first: the game writes keys as soon as a visit counts.
+- **`game/returning.ts`** holds the rules (`sorted`, `cardDue`, `inStory`, `reminds`, `askDue`), `returningUi.ts` the
+  cards, `returningStart.ts` the one record of the page (`haulage-returning`, outside the online save).
+- **`chaptersGone()`** in `main.ts` is what replaces `storyQuiet()` for someone from before: the chapters are away, the
+  doorbell, the company and the jobs' introductions stay.
+- **`gameSlots.ts`**: a tap writes a request (`haulage-switch`) and reloads. The next start copies the current game
+  whole to `haulage-game-old|new`, reads it back, writes a journal, then changes the keys. A start that finds a journal
+  finishes it or goes back. A copy that holds another game is never written over. `stale()` stops an older tab from
+  writing, and `cloud.ts` refuses its writes to the server.
+- **`feedback.ts`**: `FEEDBACK_LIVE` is false and nothing is sent. Before it is switched on: apply the table, and
+  Codex's findings on it (the limit of 200 a day under simultaneous sends, blank text, cleanup only on writes).
+- **`OpeningUi.shutHome`** pays through `take()`, which knows `MAX_CASH`, and hands a brought game's package back.
+- **Christmas:** with the switch on, `xmasByLink` in `main.ts` keeps the day alone from making a Christmas run; a link
+  does (`asksChristmas`, a wish, a friend's run). Someone not asked yet keeps today's game whole (`chaptersGone`).
+- **To try the cards:** the developer console's States tab has five old games. `?try=haulage,again` asks again;
+  `fbsent`, `fbfull` and `fbfailed` show the feedback card's other answers, marked as not sent.
+- **Checks:** `TRIAL=1 node tools/returning-test.mjs` (`ONLY=` runs parts), the same without `TRIAL`, and
+  `tools/returning-preview-test.mjs` on a preview's build.
+- **Known limits:** without `?try=haulage` in the address the way back to a game put aside is not in the menu; clearing
+  the site's data clears both games; `?first5` keeps nothing over a reload, so "Start fresh" cannot work there; both
+  games together need twice the room.
 
 ## The haulage opening: the first visit to Home, Part A (24 December 2026, not live, not merged)
 

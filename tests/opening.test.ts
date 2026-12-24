@@ -248,7 +248,7 @@ type FakeOrder = { id: string; pick: { lon: number; lat: number }; drop: { lon: 
 type FakeCar = { kind: string; x: number; y: number; th: number; hp: number; dent: number; gone: boolean; driver: string };
 
 /** The opening's screen over a game that is only what it asks of one, in the town above. */
-function screen(over: { trial?: OpeningHost['trial']; cash?: number; name?: string; world?: ReturnType<typeof town> } = {}) {
+function screen(over: { trial?: OpeningHost['trial']; before?: boolean; cash?: number; name?: string; world?: ReturnType<typeof town> } = {}) {
   const world = over.world ?? town();
   const car = (kind: string, x: number, y: number, th = 0): FakeCar => ({ kind, x, y, th, hp: 100, dent: 1, gone: false, driver: 'none' });
   const game = {
@@ -297,6 +297,7 @@ function screen(over: { trial?: OpeningHost['trial']; cash?: number; name?: stri
     caption: (text) => void (said.caption = text),
     paid: () => void said.paid++,
     film: () => void said.films++,
+    ...(over.before ? { before: () => true, packages: () => void (game.special = { at: { lat: 1, lon: 1 } }) } : {}),
     hold: (on) => void (game.held = on),
     home: (shown, act) => {
       if (shown && !said.home) said.homes++;
@@ -549,7 +550,10 @@ describe('the opening, stage by stage', () => {
     expect(record().stage).toBe('gate');
     ui.tick(0.1);
     expect(cards[2]).toMatchObject({ kicker: 'Otto', text: 'I\'m Otto, I live here. I kept the rent aside since your uncle died; that settles the bank. And here is today\'s.', yes: 'Got it', no: '' });
-    expect(ui.cashText(game.cash)).toBe('−$750');
+    // the own amount is back as he speaks; until 24 December only once his card was closed
+    expect(ui.cashText(game.cash)).toBeNull();
+    expect(said.caption).toBeNull();
+    expect(record()).toMatchObject({ debt: false, rent: false });
     expect(game.cash).toBe(50);
     cards[2].answer(true);
     expect(ui.cashText(game.cash)).toBeNull();
@@ -1536,6 +1540,42 @@ describe('Otto’s offer', () => {
     for (const t of off.game.ticks) t(1);
     off.ui.tick(1);
     expect(off.game.special).toBe(windows);
+  });
+
+  it('a player who brought their game has the homes’ package back once the opening is done, not before', () => {
+    const windows = { at: { lat: 0, lon: 0 } };
+    const s = atHome({ before: true });
+    s.game.special = windows;
+    s.ui.tick(0.1);
+    expect(s.game.special).toBeNull();
+    s.said.act!({ kind: 'skip' });
+    // handed over again by the homes, and left alone from here on
+    expect(s.game.special).not.toBeNull();
+    s.game.special = windows;
+    s.ui.tick(0.1);
+    expect(s.game.special).toBe(windows);
+  });
+
+  it('near the most cash there is, Otto pays what fits and says that, not his whole sum', () => {
+    const most = 1_000_000;
+    const full = (game: { cash: number }, cash: number): void => {
+      Object.defineProperty(game, 'cash', { get: () => cash, set: (v: number) => void (cash = Math.min(most, Math.max(0, v))), configurable: true });
+    };
+    for (const [had, said] of [[most - 10, 'Otto delivered: +$10'], [most, '$1,000,000: the most cash you can hold for now. Spend some on homes.']] as const) {
+      store = storage();
+      vi.stubGlobal('localStorage', store);
+      const s = atHome({ before: true });
+      full(s.game, had);
+      s.game.toasts.length = 0;
+      s.said.act!({ kind: 'skip' });
+      expect(s.game.cash).toBe(most);
+      expect(s.game.toasts).toEqual([said]);
+      expect(s.record()).toMatchObject({ stage: 'done', brought: true });
+    }
+    // no delivery could be paid: nothing is said to have been earned
+    store = storage();
+    vi.stubGlobal('localStorage', store);
+    expect(atHome({ before: true }, -150).said.home!.own).toBe('');
   });
 
   it('where the streets yield no further spot, the delivery goes to the farthest of the opening’s places', () => {

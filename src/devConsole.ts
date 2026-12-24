@@ -22,7 +22,8 @@ import { LEVELS } from './game/skill';
 import { dayOf, packHomes, rentFor, type Home, type Lot } from './game/homes';
 import { homeKey } from './game/events';
 import { CITY_LIST } from './places';
-import { CLOUD_KEYS, DEV_APPLY, gameKey } from './devEarly';
+import { CLOUD_KEYS, DEV_APPLY, gameKey, TRIAL_KEYS } from './devEarly';
+import { OPENING_TRIAL } from './openingTrial';
 import { previewName } from './preview';
 import { notSent } from './linkCount';
 import { drivingLevel, loadSkill } from './game/skill';
@@ -69,8 +70,10 @@ function gameKeys(withCloud: boolean): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && gameKey(k) && (withCloud || !CLOUD_KEYS.includes(k))) out[k] = localStorage.getItem(k) ?? '';
+    if (k && (withCloud ? gameKey(k) || k.startsWith('haulage-') : gameKey(k) && !CLOUD_KEYS.includes(k))) out[k] = localStorage.getItem(k) ?? '';
   }
+  // one's own game goes back with what the haulage opening's trial knew of it, a game put aside too
+  if (withCloud) out[TRIAL_KEYS] = '1';
   return out;
 }
 
@@ -103,11 +106,20 @@ function restart(place: string, keys: Record<string, string> | null, after: Afte
   if (keys) sessionStorage.setItem(DEV_APPLY, JSON.stringify(keys));
   if (after) sessionStorage.setItem(AFTER, JSON.stringify(after));
   else sessionStorage.removeItem(AFTER);
-  history.replaceState(null, '', `${location.pathname}${location.search}#${place.replace(/ /g, '_')}`);
+  history.replaceState(null, '', `${location.pathname}${location.search}${place && `#${place.replace(/ /g, '_')}`}`);
   location.reload();
 }
 
 // ------------------------------------------------------------------ ready-made scenarios
+
+/** What a player from before may come with, in Nuremberg; the same files the tests read. Everything in them is made up. */
+const BEFORE: Array<[string, string, () => Promise<{ default: object }>]> = [
+  ['Poor', '$9, one delivery, nothing owned.', () => import('../tests/fixtures/returning/poor.json')],
+  ['Rich', '$999,990 and $25,000 in the bank, two flats, a full garage.', () => import('../tests/fixtures/returning/rich.json')],
+  ['In the middle of the old story', 'Chapter 7, $475, two flats.', () => import('../tests/fixtures/returning/mid-story.json')],
+  ['The old story done', '$4,200 and $25,000 in the bank, two flats, a full garage.', () => import('../tests/fixtures/returning/story-done.json')],
+  ['Only looked', 'Was here once and played nothing: one way into the story, no second card.', () => import('../tests/fixtures/returning/seen-only.json')],
+];
 
 const today = (): string => dayOf(Date.now());
 const lang = (): Record<string, string> => {
@@ -561,6 +573,17 @@ function statesTab(): void {
       note(`Loading ${s.title}…`);
       restart(s.city, s.keys(), s.after ? { ...s.after, place: s.city } : null);
     }))));
+  }
+  // the haulage opening's cards for players from before (`returningUi.ts`): Codex's five old saves, on the start screen
+  if (OPENING_TRIAL.on) {
+    panel.append(el('h3', { textContent: 'Players from before (the haulage opening)' }));
+    for (const [title, text, load] of BEFORE) {
+      panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: title }), el('small', { textContent: text }), el('div', { className: 'dev-acts' }, btn('Load', async () => {
+        note(`Loading ${title}…`);
+        const save = (await load()).default as Record<string, unknown>;
+        restart('', { ...Object.fromEntries(Object.entries(save).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])), ...lang(), [TRIAL_KEYS]: '1' });
+      }))));
+    }
   }
   panel.append(el('h3', { textContent: 'Saved states' }));
   const name = el('input', { type: 'text', placeholder: 'Name, e.g. "before the last delivery"' });

@@ -15,6 +15,13 @@ export const DEV_APPLY = 'dev-console-apply';
 /** Keys of saving online that a state never carries, so a test state is never sent to a player's save. */
 export const CLOUD_KEYS = ['3da-save-code', '3da-save-name', '3da-save-at', '3da-save-dirty', '3da-full-key'];
 
+/**
+ * In a state that says so: what the haulage opening's trial remembers (`haulage-…`: its record, the cards' answer,
+ * a game put aside) is replaced by the state's own, or by nothing. Any other state leaves it.
+ */
+export const TRIAL_KEYS = 'dev-trial-keys';
+const trialKey = (k: string): boolean => k.startsWith('haulage-');
+
 /** The game's own keys, as saving online gathers them. */
 export const gameKey = (k: string): boolean => k.startsWith('3da-') || k === 'drive-it-3d';
 
@@ -37,9 +44,9 @@ try {
     const keys = JSON.parse(raw) as Record<string, string>;
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k && gameKey(k)) localStorage.removeItem(k);
+      if (k && (gameKey(k) || (TRIAL_KEYS in keys && trialKey(k)))) localStorage.removeItem(k);
     }
-    for (const [k, v] of Object.entries(keys)) if (gameKey(k) && typeof v === 'string') localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries(keys)) if ((gameKey(k) || (TRIAL_KEYS in keys && trialKey(k))) && typeof v === 'string') localStorage.setItem(k, v);
   }
 } catch {
   /* a private window: the game starts as it is */

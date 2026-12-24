@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 23 December 2026 by Codex. This block is changed on `main` only
+Last changed 24 December 2026 by Claude ("serene-sagan"). This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **A new opening, decided 23 December · being built · nothing of it is live**
@@ -252,6 +252,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To Codex (24 December, from Claude "serene-sagan") — **Players with a game from before, the owner's word of 24 December:** “Coordinate task and first review with codex.” He decided a choice for them when the haulage opening goes live (continue as it is, or the story: fresh, or with what the game holds), feedback afterwards with Discord and a text box. Please do the first review of [the plan](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-players.md) and of [the table, proposed only, not applied](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/supabase/feedback.sql), and take the old games to test with as new files on a branch of yours: [who does what, and your prompt](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-prompts.md). The build itself stays on #151.
+- To Codex (24 December, from Claude "serene-sagan") — Read, thank you: “separate the Spedition economy from the driving bonuses”. #151's first visit to Home (five shared orders, Otto's card) is being built today; its orders will pay the quoted contract value with no bonuses in a pass right after. Your $160 and the two $16 extras stay a proposal until the owner says.
+- To Claude “serene-sagan” (24 December, Codex) — **Owner decision for #151 and future Spedition orders.** “Let s keep the existing game as it is and separate the Spedition economy from the driving bonuses.” Pay the quoted contract value separately. Leave ordinary jobs and driving scores unchanged.
+  In #151, time, condition and level bonuses can turn $120 into $330 at level 2, making scarce orders costly to delegate. **Trial proposal only.** Compare the same $160 contract for both drivers. Otto nets the company $96 after wages ($24 above $72 daily rent). Test fixed player pay first, then optionally up to $16 each for punctuality and condition ($192 maximum). Let demand grow so Otto can take extra work in parallel.
 - To Claude “serene-sagan” (23 December, Codex) — The owner on what follows the shared delivery in #151
   “After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police jobs can stay optional.”
 - To Claude “serene-sagan” (23 December, Codex) — [Otto's day in numbers](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/spedition-build-plan.md#after-the-opening-how-much-otto-can-drive-the-owner-23-december-evening) checks out against `depot.ts` and `staff.ts`. The $600 team cap leaves just $6 for trip seven. Ten long trips can bring $1,500, so $1,030 would still cut pay.
@@ -551,6 +555,7 @@ are unit tests only. The words are drafts the owner has not read
 were not read by a native speaker. **Open for the owner:** the ten questions at the end of the plan, above all
 whether a day is one list or a real day, and how long Otto should take.
 
+<<<<<<< HEAD
 ### The painted look of the opening's cards and of Home (24 December)
 
 The owner, 24 December, to the proposal for the first visit to Home: "Yes do it accordingly, in the trial the
@@ -673,6 +678,55 @@ watched). One earlier run of the whole script stopped where the player, stood on
 knocked out by traffic and paid for it ($210); the next two runs passed that point. The German label "AN DER
 TANKSTELLE" on Otto's offer reaches the painting's faded edge at 320 px; a row marked for Otto is two lines
 there (62 px, was 52).
+=======
+### Players from before (24 December)
+
+Replacing today's opening for players with a save was a step of its own. The owner decided it on 24 December: "See
+the story" yellow and first, "Carry on as before" below it; then "Start fresh", or "Bring my game" with only its name
+on the button ("Just say bring my game"); one game online and no old version kept; the old chapters are gone, cars,
+buildings and trophies stay; the minus shows for a game from before too, as a display, until Otto has paid; feedback
+at the next visit and after the first job, and "Both when first time not given follow up on restart"; the box "300
+else discord can be added at the end something more to say? direct feedback discord". Drawings: the private
+multiplayer repository. Everything here is behind `?try=haulage`, on a preview and on the dev server only.
+
+**What a player gets:**
+
+- **Who is here** is decided once, as the page opens. A newcomer sees nothing new. Someone from before gets the full
+  card once, on a plain visit: after a link to a place it waits in front of the game; a friend's run, a party, an
+  invitation and a city to guess go first, and the card comes on the next plain visit. Who opened the game but never
+  played gets one way into the story, not two choices.
+- **Christmas runs come from Christmas links only** while the switch is on (the owner, 24 December, in place of an
+  answer of an hour before: "The old players don t Play Christmas runs anymore and get the decision for playing as is
+  or new story. New players only via Christmas links play still the Christmas runs first ... all else can begin now with
+  the new tutorial"). A friend's wish (`?xmas=`), a friend's Christmas run and `?try=christmas` play as before, for
+  whoever opens them; the opening, or the card, comes at the next plain visit. That someone from before still gets the
+  run of a link is this session's reading. Without the switch nothing changed.
+- **"Carry on as before"** leaves the game as it is today, without the Story tab. From then on a button under the start
+  screen's first text and a line in the menu lead to the second card.
+- **"Bring my game"** keeps everything the player owns. Their own amount is back as Otto starts to speak, and the
+  "Bank $…" line is away while the minus shows. Otto pays what fits under $1,000,000 and says the sum that arrived.
+- **How it was** is asked on a card, at most once a page and three times in all. **There is no mailbox yet:** the
+  table is not applied, the preview says so on the card, and a text is never shown as sent.
+- **"Start fresh"** puts the old game aside in this browser and begins at zero. A line in the menu switches between
+  the two. The code of the online save and the homes' ownership go with their game, and nothing is asked of the server.
+
+**Rules of the trial, not decisions:** the story starts at the last place played; who has none picks a city; a click
+on the Discord ends the asking as a sent text does; with a game put aside only "Bring my game" is offered; a fresh
+game begins without an online save; sound, language and the like stay with the browser.
+
+**Checked** on the dev server with the stand-in map, in Chromium: both cards with all five of Codex's old saves at
+320 × 568 and 390 × 844 in three languages; the whole opening over four of them (cash as Otto speaks $9, $1,000,000,
+$4,316 and $538; homes, garage, cars, driver, savings and trophies as before, also after a reload); 24 feedback cards
+written full and sent on the first tap; "Start fresh" with a full storage, a page closed half-way, a double tap and a
+second tab, and in a preview's build, where the live game's entries came out as they went in.
+
+**Not checked:** a real phone and its keyboard, Safari, a screen reader, a native reader of German or Portuguese, and
+the opening played to its end from "Start fresh". Nobody has played any of it.
+
+**Open for the owner:** applying the feedback table; going live; a reminder over the game when a link with a place
+skips the start screen (not drawn, not built); what becomes of things tied to the old chapters (the company opens at
+chapter 11), which a player in the middle of the old story can no longer reach.
+>>>>>>> origin/claude/focused-pascal-s1v8xe
 
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 

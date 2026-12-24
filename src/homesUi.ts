@@ -431,6 +431,11 @@ export class HomesUi {
     this.syncSpecial();
   }
 
+  /** The haulage opening's trial is done, which held the stations' packages for the homes back (`openingUi.ts`). */
+  packagesAgain(): void {
+    this.syncSpecial();
+  }
+
   /** A package from any station goes to the building, while it waits for one. */
   private syncSpecial(): void {
     const r = this.reno;

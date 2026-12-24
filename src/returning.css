@@ -1,0 +1,65 @@
+/* Players from before the haulage opening (`returningUi.ts`): the cards and the reminder, after the drawings the
+   owner accepted on 24 December 2026. Everything is under .rt or .rt-remind: nothing here reaches the game's own. */
+.rt { position: fixed; inset: 0; z-index: 40; display: grid; grid-template: 100% / 100%; place-items: center; padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); background: #07142583; backdrop-filter: blur(2px); color: #f4f1ea; font: 14px/1.26 ui-rounded, system-ui, sans-serif; touch-action: auto; }
+.rt[hidden], .rt [hidden] { display: none !important; }
+.rt * { box-sizing: border-box; }
+.rt article { width: 100%; max-width: 420px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; background: #151e29; border: 1px solid #ffffff32; border-radius: 18px; box-shadow: 0 8px 26px #050e1bab; }
+.rt header { position: relative; flex: none; height: 68px; display: flex; align-items: center; padding: 0 13px; background: #101d2d; }
+.rt header.tall { height: 104px; }
+.rt header::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #101d2d 2%, #101d2dd9 34%, transparent 68%); }
+.rt header > div { position: relative; z-index: 1; max-width: 182px; }
+.rt header .rt-art { position: absolute; right: 0; top: 0; width: 197px; height: 100%; border-radius: 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%); }
+.rt header:not(.tall) .people { width: 150px; background-position: 50% 27%; }
+.rt h1 { margin: 0; color: #f4f1ea; font: 700 21px/1.08 ui-rounded, system-ui, sans-serif; letter-spacing: -0.5px; text-shadow: 0 1px 4px #101d2d; }
+.rt .label { display: block; margin-bottom: 4px; color: #ffcb98; font-size: 11px; font-weight: 850; letter-spacing: 1.1px; text-transform: uppercase; }
+.rt section { padding: 12px; overflow: auto; scrollbar-width: thin; }
+.rt section > p { margin: 0; color: #f4f1ea; font-size: 16px; font-weight: 500; line-height: 1.35; }
+.rt footer { flex: none; display: grid; gap: 7px; padding: 0 12px 12px; }
+.rt button, .rt a.second, .rt a.gold { display: block; width: 100%; min-width: 44px; min-height: 44px; margin: 0; padding: 8px 10px; background: #313d4b; border: 1px solid #ffffff20; border-radius: 12px; color: inherit; font: 700 14px/1.26 ui-rounded, system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.rt a.second, .rt a.gold { display: grid; place-items: center; }
+.rt button.gold, .rt a.gold { background: #ffd400; color: #1b2028; font-weight: 850; box-shadow: inset 0 -3px #e9aa00; }
+.rt button[disabled] { opacity: 0.42; cursor: default; }
+.rt article:focus { outline: none; }
+.rt :is(button, a, textarea):focus-visible, .rt-remind:focus-visible { outline: 3px solid #2bd4e0; outline-offset: -3px; }
+.rt-art { position: relative; display: block; flex: none; width: 42px; height: 42px; border-radius: 10px; background: center / cover no-repeat; }
+.rt-art.vehicle { width: 53px; }
+.rt-art.yard { background-image: url('./home-yard.webp'); background-position: 50% 64%; }
+.rt-art.people { background-image: url('./home-people.webp'); background-position: 50% 30%; }
+.rt-art.van { background-image: url('./home-van-uncle.webp'); background-position: 50% 56%; }
+.rt-art.flat { background-image: url('./home-yard.webp'); background-position: 8% 13%; background-size: 195%; }
+/* the second card's ways in, neither of them yellow */
+.rt button.opt { display: flex; align-items: center; gap: 9px; padding: 9px 8px; text-align: left; background: #213747; border: 2px solid #6f96a6; border-radius: 14px; }
+.rt button.opt + .opt { margin-top: 8px; }
+.rt .opt .rt-art { width: 50px; height: 50px; }
+.rt .opt b { display: block; font-size: 17px; font-weight: 850; }
+.rt .opt small { display: block; margin-top: 3px; color: #d5dee5; font-size: 13px; font-weight: 500; line-height: 1.25; }
+.rt button.opt:has(small) { align-items: flex-start; }
+.rt button.opt:active { background: #2a475b; }
+/* the reminder: a quiet row, the same one on the start screen and in the menu */
+.rt-remind, .card button.rt-remind { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; margin: 10px 0 12px; padding: 5px 10px 5px 6px; text-align: left; background: #213747; border: 1px solid #36505e; border-radius: 12px; color: #f4f1ea; font: 700 14px/1.26 ui-rounded, system-ui, sans-serif; cursor: pointer; }
+.rt-remind[hidden] { display: none !important; }
+#pane-game .rt-remind { margin: 10px 0; }
+.rt-remind span { flex: 1; }
+.rt-remind::after { content: '›'; color: #becbd5; font-size: 22px; line-height: 1; }
+/* how the new beginning was: the letters are 16 px, as an iPhone zooms the page into a field with smaller ones */
+.rt textarea { display: block; width: 100%; margin: 9px 0 0; padding: 9px 10px; background: #0c1118; border: 1px solid #6f96a6; border-radius: 12px; color: #fff; font: 500 16px/20px ui-rounded, system-ui, sans-serif; resize: none; overflow: hidden; -webkit-user-select: text; user-select: text; }
+.rt textarea[readonly] { color: #cbd5dd; border-color: #36505e; }
+.rt section > p i { font-style: normal; }
+.rt .count { margin-top: 4px; color: #becbd5; font-size: 12px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.rt .count.near { color: #ffdc76; }
+.rt .note { display: block; margin-top: 3px; color: #becbd5; font-size: 12px; line-height: 1.3; }
+.rt section > p.status { margin-top: 8px; color: #ff978c; font-size: 14px; }
+.rt a.ask { margin-top: 8px; }
+.rt .pair { display: grid; grid-template-columns: 1.45fr 1fr; gap: 7px; }
+/* a phone's keyboard is up: the question, the box, the count and Send, at the top */
+.rt.typing { place-items: start center; }
+.rt.typing article { position: relative; max-height: calc(var(--rt-vis, 55vh) - 12px); }
+.rt.typing :is(header, .note, .status, .pair, i) { display: none; }
+.rt.typing section { display: flex; flex-direction: column; padding: 9px 10px 6px; overflow: hidden; }
+.rt.typing section > p { font-size: 14px; line-height: 1.2; }
+.rt.typing textarea { min-height: 0; margin-top: 6px; overflow: auto; scrollbar-width: thin; }
+.rt.typing .count { position: absolute; left: 12px; bottom: 23px; margin: 0; }
+.rt.typing footer { padding: 0 10px 9px; }
+.rt.typing .gold { width: calc(100% - 70px); justify-self: end; }
+#btn-games { width: 100%; margin: 10px 0; }
+#btn-games[hidden] { display: none; }

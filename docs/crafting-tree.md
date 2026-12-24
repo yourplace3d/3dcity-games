@@ -173,3 +173,12 @@ career. Does not have to be built instantly". So each level of enterprise costs 
 before, with no condition and no penalty; not to be built now. The ecosystem session's calculation and its
 proposal to apply the third to each next enterprise bought, whatever its level, are in the same file at
 `e1bd403`; that proposal is not his decision.
+
+**The owner, 24 December 2026, to the ecosystem session,** asked whether the third should go by level or by
+what is owned: "It doesn t have to be a third look on how you can implement best on of the named above build
+strategies, don t forget we have driving skills and housepoints as well as second qualification possibility
+avaliable we could easily set driving skills to exp points if necessary. (Trophy system can be later adapted
+accordingly)". So the third is not fixed; driving skill and home points are available as a second way to
+qualify; skill may become experience points; trophies are adapted later. The ecosystem session's proposal of
+three gates (price by level, home points that rise with what is owned, a low driving level per tree level) is
+in the same file at `c2a71ae`; not his decision.

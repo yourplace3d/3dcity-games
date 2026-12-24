@@ -278,6 +278,19 @@ describe("a station's job on a card", () => {
     expect(g.job?.kind).toBe('rush');
   });
 
+  it('waits while something asks it to (the pump’s repair, a trial), and asks once that is done', async () => {
+    const { g, offer, jobs } = await atStation();
+    expect(g.offerWait).toBeNull();
+    let wait = true;
+    g.offerWait = () => wait;
+    jobs();
+    jobs();
+    expect(offer).not.toHaveBeenCalled();
+    wait = false;
+    jobs();
+    expect(offer).toHaveBeenCalledOnce();
+  });
+
   it('"Not now" holds while the player stays, and asks again once they drive off and come back', async () => {
     const { g, offer, answers, jobs } = await atStation();
     jobs();

@@ -11,6 +11,8 @@
  * - **Quick start**: straight into a city, skipping the start screen and the search.
  * - **Send to Claude**: the game as it is (keys, place, what is on screen, errors) and a picture of the view, as
  *   two files for the share sheet (or downloads); a report file opened again becomes a state to load.
+ * - **Counts (not sent)**: in a preview or on the dev server, the words the live game would have counted on this
+ *   page, each with the active minute and second it happened at (`notSent` in `linkCount.ts`). Nothing is sent.
  * - **Record**: all the buttons hidden, and the camera moved smoothly from a start to an end (height, lean
  *   and which way is up), for clean clips. Keys: 1 sets the start, 2 the end, 3 plays, H hides the buttons.
  */
@@ -22,6 +24,7 @@ import { homeKey } from './game/events';
 import { CITY_LIST } from './places';
 import { CLOUD_KEYS, DEV_APPLY, gameKey } from './devEarly';
 import { previewName } from './preview';
+import { notSent } from './linkCount';
 import { drivingLevel, loadSkill } from './game/skill';
 
 const STATES = 'dev-console-states';
@@ -526,7 +529,19 @@ function refresh(): void {
   else if (tab === 'send') sendTab();
   else if (tab === 'start') startTab();
   else recordTab();
+  if (tab !== 'send') countsSection();
   panel.append(el('div', { className: 'dev-say', textContent: said }));
+}
+
+/** What this page would have counted, were it the live game: a preview and the dev server send nothing. */
+function countsSection(): void {
+  const list = notSent();
+  const box = el('details', { className: 'dev-counts' }, el('summary', { textContent: `Counts (not sent): ${list.length}` }));
+  box.open = sessionStorage.getItem('dev-console-counts') === '1';
+  box.ontoggle = () => sessionStorage.setItem('dev-console-counts', box.open ? '1' : '0');
+  if (!list.length) box.append(el('div', { className: 'dev-hint', textContent: 'Nothing yet. Only a preview and the dev server keep this list; the live game counts instead.' }));
+  else box.append(el('pre', { className: 'dev-hint', textContent: list.map((c) => `${c.minute}:${String(c.second).padStart(2, '0')}  ${c.kind}${c.detail ? ` ${c.detail}` : ''}`).join('\n') }));
+  panel.append(box);
 }
 
 function statesTab(): void {

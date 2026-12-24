@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // the newest change to count_play: whichever file changes it next is read here in its place
-import sql from '../docs/supabase/play_counts_outcomes.sql?raw';
-import live from '../docs/supabase/play_counts_firstminute.sql?raw';
+import sql from '../docs/supabase/play_counts_opening.sql?raw';
+import live from '../docs/supabase/play_counts_outcomes.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME, DURATION, JOURNEY } from '../src/linkCount';
+import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OTTO, homeTimeBand } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -25,7 +25,7 @@ function kindsSent(): Set<string> {
   return kinds;
 }
 
-describe('the database knows every word the game sends (docs/supabase/play_counts_outcomes.sql)', () => {
+describe('the database knows every word the game sends (docs/supabase/play_counts_opening.sql)', () => {
   it('accepts only known journey steps', () => {
     expect(listed("if count_play.kind = 'journey'")).toEqual([...JOURNEY]);
   });
@@ -89,14 +89,27 @@ describe('the database knows every word the game sends (docs/supabase/play_count
   });
   it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
     const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
+    // the three new kinds and their lines (each with the two lines of comment above it) taken out again
     const previous = fn(sql)
-      .replace(", 'duration', 'journey')", ")")
-      .replace(/^  if count_play.kind = 'journey'.*\n/m, '')
-      .replace(/^  if count_play.kind = 'duration'.*\n/m, '')
-      .replace(", 'caught', 'offence', 'dropped', 'dented', 'wrecked')", ")")
-      .replace(", 'finished', 'interrupted', 'closed')", ")");
+      .replace(", 'pump', 'opening', 'otto')", ')')
+      .replace(/^(?:  --.*\n){2}  if count_play.kind = '(?:pump|opening|otto)'.*\n/gm, '');
+    expect(previous).not.toEqual(fn(sql));
     expect(previous).toEqual(fn(live));
-    expect(sql).toContain("is distinct from 'e0665b889ee51b719249749ff4851b0c' then");
+    // the md5 of the function as it was live on 23 December 2026, which is the outcomes file's
+    expect(sql).toContain("is distinct from '6493d73f167672b36a719810984df64a' then");
+    expect(sql.startsWith("-- Proposed only. Apply separately after the owner's word.")).toBe(true);
+  });
+  it('lists every word of the pump, the haulage opening and Otto, and no other', () => {
+    expect(listed("if count_play.kind = 'pump'")).toEqual([...PUMP]);
+    expect(listed("if count_play.kind = 'opening'")).toEqual([...OPENING]);
+    expect(listed("if count_play.kind = 'otto'")).toEqual([...OTTO]);
+    expect([...PUMP]).toEqual(['shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job']);
+    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK]);
+    expect(new Set(OPENING).size).toBe(OPENING.length);
+    for (const k of ['pump', 'opening', 'otto']) expect(listed('if count_play.kind not in')).toContain(k);
+  });
+  it('puts a time to the home in one of four bands of minutes', () => {
+    expect([0, 179, 180, 299, 300, 479, 480, 5000].map(homeTimeBand)).toEqual(['home-u3', 'home-u3', 'home-3to5', 'home-3to5', 'home-5to8', 'home-5to8', 'home-over8', 'home-over8']);
   });
 });
 
@@ -171,5 +184,242 @@ describe('counting the way to a first home', () => {
     count('offered');
     count('later');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('counting the haulage opening, Otto and the pump', () => {
+  let sent: string[];
+  let fetched: ReturnType<typeof vi.fn>;
+  let store: Map<string, string>;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 10, 12));
+    sent = [];
+    store = new Map();
+    vi.stubGlobal('navigator', { webdriver: false });
+    vi.stubGlobal('location', { hostname: 'mindmacher.com' });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    fetched = vi.fn((_url: string, init: { body: string }) => {
+      const { kind, detail } = JSON.parse(init.body) as { kind: string; detail: string };
+      sent.push(`${kind}:${detail}`);
+      return Promise.resolve(new Response(''));
+    });
+    vi.stubGlobal('fetch', fetched);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  /** the game in a page of its own, as after a reload: what the browser keeps stays */
+  const page = async () => {
+    vi.resetModules();
+    return import('../src/linkCount');
+  };
+
+  it('counts the pump every time', async () => {
+    const c = await page();
+    for (const w of ['shown', 'short', 'shown', 'paid', 'closed'] as const) c.countPump(w);
+    expect(sent).toEqual(['pump:shown', 'pump:short', 'pump:shown', 'pump:paid', 'pump:closed']);
+    expect(store.size).toBe(0);
+  });
+
+  it('counts each stage of the opening and the time to the home once a browser', async () => {
+    let c = await page();
+    for (const s of ['begin', 'begin', 'lawyer', 'bank', 'home'] as const) c.countOpening(s);
+    c.countOpeningHomeTime(200);
+    c.countOpeningHomeTime(700);
+    c = await page();
+    for (const s of ['begin', 'home', 'delivered'] as const) c.countOpening(s);
+    c.countOpeningHomeTime(10);
+    expect(sent).toEqual(['opening:begin', 'opening:lawyer', 'opening:bank', 'opening:home', 'opening:home-3to5', 'opening:delivered']);
+    // the time itself is nowhere: not sent, not kept
+    expect(JSON.stringify([...store]) + sent.join()).not.toMatch(/200|700/);
+  });
+
+  it('takes the time to the home from the active clock, which sends what it sent before', async () => {
+    const c = await page();
+    const words: string[] = [];
+    const tick = c.countTime(Promise.resolve(), (kind, detail) => words.push(`${kind}:${detail}`));
+    await Promise.resolve();
+    for (let i = 0; i < 400; i++) tick(1);
+    expect(c.activeSeconds()).toBe(400);
+    c.countOpeningHomeTime();
+    expect(sent).toEqual(['opening:home-5to8']);
+    expect(words).toEqual(['duration:touched', 'duration:1m', 'duration:5m']);
+  });
+
+  it('counts the van slow and wrecked once a page load', async () => {
+    let c = await page();
+    for (const w of ['limp', 'limp', 'wrecked', 'wrecked'] as const) c.countOpeningHarm(w);
+    c = await page();
+    c.countOpeningHarm('limp');
+    expect(sent).toEqual(['opening:limp', 'opening:wrecked', 'opening:limp']);
+  });
+
+  it('counts a return after the opening on the next day and within a week, once a browser, from a day kept in it', async () => {
+    let c = await page();
+    c.countOpeningBack(); // not finished: nothing
+    c.countOpening('done');
+    expect(store.get('3da-opening-day')).toBe('2027-01-10');
+    c.countOpeningBack(); // the same day: nothing
+    expect(sent).toEqual(['opening:done']);
+    vi.setSystemTime(new Date(2027, 0, 11, 9));
+    c = await page();
+    c.countOpeningBack();
+    c.countOpeningBack();
+    vi.setSystemTime(new Date(2027, 0, 14, 9));
+    c = await page();
+    c.countOpeningBack();
+    expect(sent).toEqual(['opening:done', 'opening:back-next', 'opening:back-week']);
+    // the day is never sent
+    expect(sent.join()).not.toContain('2027');
+  });
+
+  it('counts a return on the fourth day as within a week only, and none after a week', async () => {
+    store.set('3da-opening-day', '2027-01-06');
+    let c = await page();
+    c.countOpeningBack();
+    expect(sent).toEqual(['opening:back-week']);
+    sent.length = 0;
+    store.clear();
+    store.set('3da-opening-day', '2027-01-02');
+    c = await page();
+    c.countOpeningBack();
+    store.set('3da-opening-day', 'yesterday');
+    c.countOpeningBack();
+    expect(sent).toEqual([]);
+  });
+
+  it("counts Otto's card as offered once and again after that, and each no", async () => {
+    let c = await page();
+    c.countOtto('shown');
+    c.countOtto('no');
+    c.countOtto('shown');
+    c.countOtto('no');
+    c = await page();
+    c.countOtto('shown');
+    expect(sent).toEqual(['otto:offered', 'otto:no', 'otto:again', 'otto:no', 'otto:again']);
+    expect(store.get('3da-otto-asks')).toBe('3');
+  });
+
+  it("sends Otto's yes with the ask it came on: the first, the second, a later one, and only once", async () => {
+    for (const [asks, word] of [[1, 'yes1'], [2, 'yes2'], [3, 'yes3plus'], [6, 'yes3plus']] as const) {
+      store.clear();
+      sent.length = 0;
+      let c = await page();
+      for (let i = 0; i < asks; i++) {
+        if (i) c.countOtto('no');
+        c = await page();
+        c.countOtto('shown');
+      }
+      c.countOtto('yes');
+      c.countOtto('yes');
+      expect(sent.at(-1)).toBe(`otto:${word}`);
+      expect(sent.filter((w) => w.startsWith('otto:yes'))).toHaveLength(1);
+      // the number stays in the browser: only the word goes out
+      expect(sent.every((w) => (OTTO as readonly string[]).includes(w.slice(5)))).toBe(true);
+    }
+  });
+
+  it('counts Otto on one page where the browser keeps nothing', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    const c = await page();
+    c.countOtto('shown');
+    c.countOtto('shown');
+    c.countOtto('yes');
+    expect(sent).toEqual(['otto:offered', 'otto:again', 'otto:yes2']);
+  });
+
+  const all = (c: typeof import('../src/linkCount')): void => {
+    c.countPump('shown');
+    c.countOpening('begin');
+    c.countOpening('done');
+    c.countOpeningHomeTime(100);
+    c.countOpeningHarm('limp');
+    c.countOtto('shown');
+    c.countOtto('no');
+    c.countOtto('yes');
+    c.countFirstHome('offered');
+    c.countPlay('run');
+  };
+
+  it('sends nothing from a test browser', async () => {
+    vi.stubGlobal('navigator', { webdriver: true });
+    all(await page());
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it.each(['localhost', '127.0.0.1'])('sends nothing from a build served on %s', async (hostname) => {
+    vi.stubEnv('DEV', false);
+    vi.stubGlobal('location', { hostname });
+    const c = await page();
+    all(c);
+    expect(fetched).not.toHaveBeenCalled();
+    // and a build that is neither a preview nor the dev server keeps no list
+    expect(c.notSent()).toEqual([]);
+  });
+
+  it('sends nothing from a preview, and keeps there what would have been counted, with the active minute and second', async () => {
+    vi.stubEnv('VITE_PREVIEW', 'pr-999');
+    const c = await page();
+    expect(c.notSent()).toEqual([]);
+    const tick = c.countTime(Promise.resolve(), () => undefined);
+    c.countOpening('begin');
+    for (let i = 0; i < 125; i++) tick(1);
+    c.countPump('shown');
+    c.countPump('shown');
+    tick(0.9);
+    c.countOtto('shown');
+    all(c);
+    expect(fetched).not.toHaveBeenCalled();
+    expect(c.notSent().slice(0, 4)).toEqual([
+      { kind: 'opening', detail: 'begin', minute: 0, second: 0 },
+      { kind: 'pump', detail: 'shown', minute: 2, second: 5 },
+      { kind: 'pump', detail: 'shown', minute: 2, second: 5 },
+      { kind: 'otto', detail: 'offered', minute: 2, second: 5 },
+    ]);
+    // once a browser holds in a preview too: "begin" is on the list once
+    expect(c.notSent().filter((w) => w.detail === 'begin')).toHaveLength(1);
+    expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('run:');
+    // the list is in the page's memory alone: the browser's store got what the live game keeps there and
+    // nothing of the list, which under a `3da-` key would travel into an online save
+    expect([...store.keys()].sort()).toEqual(['3da-counted', '3da-opening-day', '3da-otto-asks']);
+    for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump/);
+  });
+
+  it('keeps no list on the live game', async () => {
+    vi.stubEnv('DEV', false);
+    const c = await page();
+    all(c);
+    expect(fetched).toHaveBeenCalled();
+    expect(c.notSent()).toEqual([]);
+  });
+
+  it('keeps no list in a program-driven browser on the live game either, where nothing is sent', async () => {
+    vi.stubEnv('DEV', false);
+    vi.stubGlobal('navigator', { webdriver: true });
+    const c = await page();
+    all(c);
+    expect(fetched).not.toHaveBeenCalled();
+    expect(c.notSent()).toEqual([]);
+  });
+
+  it('keeps the list short', async () => {
+    vi.stubEnv('VITE_PREVIEW', 'pr-999');
+    const c = await page();
+    for (let i = 0; i < 620; i++) c.countPump(i < 600 ? 'shown' : 'paid');
+    expect(c.notSent()).toHaveLength(500);
+    expect(c.notSent().at(-1)?.detail).toBe('paid');
   });
 });

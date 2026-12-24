@@ -848,6 +848,10 @@ bridge pass the cars on it.
   real map tiles, each as it should be: the firs' own snow, a wish's link whose run cannot begin and its greeting,
   the parks white after Where am I?, Rio in the snow as everywhere (`anywhere`), a wish counted without an address,
   the trees at homes as the next square comes in. On the code before the review each check fails.
+- `tools/pump-test.mjs`: the repair at a pump (a trial behind `?try=pump`, [notes](docs/pump-repair.md)) in a
+  browser on the stand-in map: the card and its price, the condition bar and the cash before and after, "Not
+  now" until the pump is left, too little cash, a job on board with and without `pumpjob`, and nothing at all
+  without the switch. `PHONE_SHOT=<file.png>` keeps a picture of the card on a phone.
 - `tools/garage-test.mjs`: the garage in a browser on real map tiles (Nuremberg, then Munich): its symbol on
   the maps, a car parked and kept, three spots, a kept car taken out, left somewhere and taken out again, one
   sold, the page loaded again, and another city with spots of its own. `SHOTS=<folder>` keeps screenshots.

@@ -99,7 +99,10 @@ In a Claude Code cloud session, set `PROJECT_REPOS` to the session's repositorie
 (`Adam2kg/…`, not `adam2kg/…`) and check `repos` first. [Two findings are open](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156): a repository asked for
 in lower case is left out without a warning (N1), and there `--repo` alone narrows what later searches cover (N2).
 
-**Live** at https://mindmacher.com/3da/ — `b8d4f00`, [deploy 158](https://github.com/yourplace3d/3dcity-games/actions/runs/51643945957), verified 24 December by Codex.
+**Live** at https://mindmacher.com/3da/ — `f47fc43`, [deploy 159](https://github.com/yourplace3d/3dcity-games/actions/runs/51646905288), verified 24 December by Codex.
+[Brighter nights and lights #158](https://github.com/yourplace3d/3dcity-games/pull/158) uses the selected Hamburg lighting. Both live entry scripts matched the production build. Hamburg opened at local night. Simulated slow and fast frames confirmed both automatic reductions and recovery. No physical iPad timings.
+
+**Previous release** at `b8d4f00`, [deploy 158](https://github.com/yourplace3d/3dcity-games/actions/runs/51643945957), verified 24 December by Codex.
 [Local daylight and night #157](https://github.com/yourplace3d/3dcity-games/pull/157) defaults to solar time with automatic graphics adjustment. Both entry scripts matched the local build byte for byte. Lisbon opened in local night lighting. Simulated slow and fast frames reduced scenery twice and restored it. Physical tablet performance is unmeasured.
 
 **Previous release** at `e53749f`, [deploy 157](https://github.com/yourplace3d/3dcity-games/actions/runs/51592771488), 24 December.

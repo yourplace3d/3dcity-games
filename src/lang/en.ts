@@ -427,6 +427,20 @@ export const en = {
     deliverLine: 'Follow the <b class="y">yellow line</b> to my door.',
     nextLoad: (name: string) => `Pick up at the <b class="c">turquoise ring</b>. After this delivery, ${name} can show you a flat.`,
   },
+  // players from before the haulage opening (`returningUi.ts`), a trial
+  returning: {
+    back: 'Welcome back',
+    title: 'The game has a new beginning',
+    text: 'A short story now opens the game: you inherit your uncle’s haulage company.',
+    still: 'Your game is still here.',
+    see: 'See the story',
+    asBefore: 'Carry on as before',
+    how: 'How do you want to start it?',
+    fresh: 'Start fresh',
+    freshText: 'A new game from zero. Your old game is kept, and the menu takes you back to it.',
+    bring: 'Bring my game',
+    remind: 'The new story: play it',
+  },
   arrival: {
     ask: "New in town? My delivery's waiting. I can introduce you to someone with work.",
     thanks: (name: string) => `Thanks! ${name} has another job for you.`,

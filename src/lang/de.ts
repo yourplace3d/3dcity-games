@@ -454,6 +454,20 @@ export const de: Texts = {
     deliverLine: 'Folge der <b class="y">gelben Linie</b> zu meiner Tür.',
     nextLoad: (name: string) => `Hol die Ladung im <b class="c">türkisen Ring</b> ab. Danach zeigt dir ${name} eine Wohnung.`,
   },
+  // players from before the haulage opening (`returningUi.ts`), a trial
+  returning: {
+    back: 'Willkommen zurück',
+    title: 'Das Spiel hat einen neuen Anfang',
+    text: 'Eine kurze Geschichte eröffnet jetzt das Spiel: Du erbst die Spedition deines Onkels.',
+    still: 'Dein Spiel ist noch da.',
+    see: 'Die Geschichte ansehen',
+    asBefore: 'Weiter wie bisher',
+    how: 'Wie willst du sie beginnen?',
+    fresh: 'Neu anfangen',
+    freshText: 'Ein neues Spiel von null. Dein altes Spiel bleibt erhalten, im Menü kommst du zurück.',
+    bring: 'Mein Spiel mitnehmen',
+    remind: 'Die neue Geschichte: jetzt spielen',
+  },
   arrival: {
     ask: "Neu hier? Ich warte auf meine Lieferung. Ich kenne jemanden, der Arbeit für dich hat.",
     thanks: (name: string) => `Danke! ${name} hat noch einen Auftrag für dich.`,

@@ -6,7 +6,7 @@
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
 // then: whether this player was here before the haulage opening (its trial only), before anything writes to the store
-import { gameReplaced, returning } from './returningStart';
+import { gameReplaced, note as noteReturning, returning } from './returningStart';
 import { FilmCues } from './filmCues';
 import { filmPlayer } from './films';
 import { Guidance, message, portrait } from './arrival';
@@ -37,7 +37,8 @@ import { GarageUi } from './garageUi';
 import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
-import { inStory } from './game/returning';
+import { cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
+import { firstCard, remindRow, secondCard } from './returningUi';
 import { OpeningUi, openingPage } from './openingUi';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
@@ -132,6 +133,63 @@ let xmas: ChristmasUi | null = null;
 let opening: OpeningUi | null = null;
 /** The first visit's tour is on, or the haulage opening's trial runs in its place: the same things keep quiet. */
 const tutoring = (): boolean => step >= 0 || !!opening?.running();
+
+// Players from before the haulage opening (`game/returning.ts`, `returningUi.ts`), with that trial's switch only:
+// for them the story of twelve chapters is over ("the old chapters are just gone", the owner, 24 December 2026)
+const chaptersGone = (): boolean => {
+  const who = returning();
+  return !!who && fromBefore(who);
+};
+/** The light reminder, for who carried on as before: under the start screen's first text, and on the menu's first tab. */
+const storyRows = OPENING_TRIAL.on && !BAKED ? { start: remindRow(offerStory), menu: remindRow(offerStory) } : null;
+if (storyRows) {
+  $('start').querySelector('[data-t="startIntro"]')!.after(storyRows.start);
+  $('pane-game').querySelector('.row')!.after(storyRows.menu);
+}
+function paintReminder(): void {
+  if (!storyRows) return;
+  const who = returning();
+  const on = !!who && reminds(who);
+  storyRows.start.hidden = !on;
+  // not from a city to guess, nor from a run, a party or an invitation of a friend's
+  storyRows.menu.hidden = !on || !!secret || !!rival || !!linkParty || !!linkInvite || !!game?.party;
+}
+/** The reminder was tapped: how to start the story. Who has nothing to bring goes straight in. */
+function offerStory(): void {
+  if (returning()?.kind === 'seen') toStory('story');
+  else secondCard(false, (how) => how === 'bring' && toStory(how));
+}
+/** Into the story, where the player is, or played last; who never played anywhere picks a city, as a newcomer does. */
+function toStory(how: 'story' | 'bring'): void {
+  noteReturning({ choice: how });
+  paintReminder();
+  if (menuOpen) setPause(false);
+  if (playing) {
+    save();
+    setScreen('start');
+  }
+  const at = load().at;
+  if (at) void go(at);
+}
+/**
+ * The first card, once, over the start screen and before a place in the address starts by itself. Resolves once it
+ * is answered: `plain`, the visit goes on as it would have; `story`, the opening takes its first place.
+ */
+function askReturning(played: boolean): Promise<'plain' | 'story'> {
+  return new Promise((done) =>
+    firstCard(played, (see) => {
+      noteReturning({ choice: !see ? 'asis' : played ? 'later' : 'story' });
+      paintReminder();
+      if (!see || !played) return done(see ? 'story' : 'plain');
+      secondCard(false, (how) => {
+        if (how !== 'bring') return done('plain');
+        noteReturning({ choice: how });
+        paintReminder();
+        done('story');
+      });
+    }),
+  );
+}
 
 /**
  * A run of three: the one a friend sent; else, at Christmas, the tree, the presents and Santa's sled to a home
@@ -580,6 +638,7 @@ function setScreen(screen: 'start' | 'play'): void {
   $('btn-resume').hidden = !game?.world;
   homesButtons();
   if (!playing) firstLook();
+  paintReminder();
 }
 
 /** Load a place and start playing in it. `here`: the place is where the visitor is ("Where I am"), which is never counted. */
@@ -856,7 +915,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         blocked: () => offersBlocked() || tutoring(),
         introducing: () => teamTrial() || !$('street-call').hidden ||
           (!!company && !company.book.milestones.taxiShift && !!garage?.drivers().hires.some(h => h.route.fare)),
-        quiet: storyQuiet,
+        quiet: () => storyQuiet() || chaptersGone(),
         goHome,
         closeMenu: () => setPause(false),
         stored: () => changed(),
@@ -938,7 +997,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           const el = $('movein');
           const savings = $('savings');
           const mine = homes?.mine();
-          const hideSavings = !mine || mine.homes.length > 0 || storyQuiet() || !!BAKED;
+          const hideSavings = !mine || mine.homes.length > 0 || storyQuiet() || !!opening?.begun() || !!BAKED;
           if (hideSavings !== savings.hidden) savings.hidden = hideSavings;
           if (!savings.hidden) {
             const price = mine?.reno?.price ?? FIXER_MIN;
@@ -950,7 +1009,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             put('flat-label', T.arrival.flat);
             put('flat-total', fmtMoney(balance) + ' / ' + fmtMoney(price));
           }
-          if (!homes || m.end || storyQuiet()) {
+          if (!homes || m.end || storyQuiet() || opening?.begun()) {
             el.hidden = true;
             return;
           }
@@ -1224,6 +1283,7 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
     : T.firstHomeCanSave;
   $('btn-firsthome-save').hidden = saving || !savingOpen;
   $('firsthome-save').hidden = !savingOpen;
+  if (chaptersGone()) $('btn-firsthome-go').textContent = T.continueJobs;
   $('firsthome').hidden = false;
 }
 /** A card over the game that waits for a yes or a no (the homes' mission). */
@@ -1901,7 +1961,7 @@ function showBoard(run: Score | null): void {
   }
   $('btn-newrun').hidden = !game?.world;
   // after a run, the story goes on where it is open: the way out of the result says so (not on a friend's run)
-  const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= BUILT;
+  const storyOn = !!run && !rival && !storyQuiet() && !chaptersGone() && !!story && story.open >= 1 && story.open <= BUILT;
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
   $('next-fare').hidden=!run || !!rival || !company || !!secret || !!BAKED;
@@ -2701,7 +2761,7 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (!on) return;
   $('tab-game').hidden = !playing;
   $('tab-estate').hidden = $('tab-trophies').hidden = !!secret;
-  $('tab-story').hidden = !story || storyQuiet();
+  $('tab-story').hidden = !story || storyQuiet() || chaptersGone();
   if (tab === 'story' && $('tab-story').hidden) tab = playing ? 'game' : 'estate';
   const tabs: Array<[MenuTab, string]> = [['game', 'game'], ['story', 'story'], ['estate', 'estate'], ['trophies', 'trophies']];
   for (const [t, id] of tabs) {
@@ -2715,6 +2775,7 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (tab === 'story') story?.draw($('pane-story'), playing);
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
+  paintReminder();
   $('business').hidden=!!secret || !!rival || !company || tutoring() || !!BAKED;
   if (!$('business').hidden) company?.menu($('business'), companyDemo || vanDemo);
   const jobs = !!game?.run.over;
@@ -2934,8 +2995,9 @@ function storyQuiet(): boolean {
   // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
   // (nor while the haulage opening's trial runs: it sends none of the story's or the journey's words; nor,
   // with that switch on, in a browser that began or finished it: the player inherited a flat, and today's
-  // story would ask them to save for a first one. A trial rule: what follows the opening is the owner's)
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party) || !!opening?.running() || !!opening?.begun();
+  // story would ask them to save for a first one. A trial rule: what follows the opening is the owner's. Who had a
+  // game before it keeps what is not a chapter: the doorbell, the company, the jobs' introductions; `chaptersGone`)
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party) || !!opening?.running() || (!!opening?.begun() && !chaptersGone());
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
@@ -3181,6 +3243,14 @@ const savingTrial = ((): boolean => {
     return true;
   }
 })();
+// a player from before the haulage opening is asked first, before a place starts (its trial only); with a link that
+// brings a game from another device, once that game is here
+const askNow = (): Promise<'plain' | 'story'> | null => {
+  const who = returning();
+  return !BAKED && who && cardDue(who) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
+};
+const asked = new URLSearchParams(location.search).has('save') ? null : askNow();
+paintReminder();
 if (!BAKED && savingTrial) {
   // a game saved on another device comes first: it replaces what this browser has, then the page starts again
   if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') {
@@ -3233,10 +3303,22 @@ else if (sentParty) {
   linkParty = sentParty;
   void go(sentParty.home, sentParty.place || undefined);
 } else if (sentGuess) void drop(sentGuess);
-else if (fromLink) void go(fromLink);
-else if (linked) {
-  $<HTMLInputElement>('q').value = linked;
-  void search(linked);
+else {
+  const startLinked = (): boolean => {
+    if (fromLink) void go(fromLink);
+    else if (linked) {
+      $<HTMLInputElement>('q').value = linked;
+      void search(linked);
+    }
+    return !!fromLink || !!linked;
+  };
+  const answer = asked ?? askNow();
+  if (!answer) startLinked();
+  // the story starts where the address leads, else where the player last was
+  else void answer.then((how) => {
+    const at = load().at;
+    if (!startLinked() && how === 'story' && at) void go(at);
+  });
 }
 
 // The live build drops the stream tuner entirely, including the directory endpoints.

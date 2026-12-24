@@ -466,6 +466,20 @@ export const pt: Texts = {
     deliverLine: 'Siga a <b class="y">linha amarela</b> até a minha porta.',
     nextLoad: (name: string) => `Pegue a carga no <b class="c">anel turquesa</b>. Depois dessa entrega, a ${name} pode te mostrar um apê.`,
   },
+  // players from before the haulage opening (`returningUi.ts`), a trial
+  returning: {
+    back: 'Que bom te ver de novo',
+    title: 'O jogo tem um novo começo',
+    text: 'Agora o jogo começa com uma história curta: você herda a transportadora do seu tio.',
+    still: 'Seu jogo continua aqui.',
+    see: 'Ver a história',
+    asBefore: 'Continuar como antes',
+    how: 'Como você quer começar?',
+    fresh: 'Começar do zero',
+    freshText: 'Um jogo novo. Seu jogo antigo fica guardado, e o menu leva você de volta.',
+    bring: 'Trazer meu jogo',
+    remind: 'A nova história: jogar',
+  },
   arrival: {
     ask: "Chegou agora? Estou esperando minha entrega. Conheço alguém que tem trabalho pra você.",
     thanks: (name: string) => `Valeu! O ${name} tem outro serviço pra você.`,

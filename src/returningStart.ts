@@ -17,6 +17,12 @@ export function note(change: Partial<Omit<Returning, 'v'>>): void {
   if (!now) return;
   now = { ...now, ...change };
   storeReturning(now);
+  // "again" in the address has been obeyed: a reload goes on from here, as it does without the word
+  const q = new URLSearchParams(location.search);
+  const tries = (q.get('try') ?? '').split(',');
+  if (!tries.includes('again')) return;
+  q.set('try', tries.filter((w) => w !== 'again').join(','));
+  history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
 }
 
 let code: string | null = null;

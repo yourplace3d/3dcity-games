@@ -4,6 +4,39 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening ends at home: after the owner's drive (night to 24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151). The owner drove the
+preview on the evening of 23 December; his words, what two readers traced and what a player gets now are in
+the [devlog](DEVLOG.md) under the opening's entry, the mechanics in
+[`docs/opening-build.md`](docs/opening-build.md#after-the-owners-drive-the-end-at-home). A builder was cut off
+partway; a second session read its work, kept it, and fixed the one fault the browser check showed. For the
+next session:
+
+- **Stages** `shared` (the player's delivery after a yes) and `back` (the way home) lie between `offer` and
+  `done`. `ottoAfter(r, true)` gives `shared`, not `done`. `countOpening('done')`, `lawOff = false` and the
+  end of `running()` are in the closing card's answer (`OpeningUi.close`).
+- **`beat`** holds the opening's next card for `FEEDBACK_S` after a delivery. It sits after the `busy` check in
+  `tick`, so it only runs down while no card is up. `leave()` clears it.
+- **`game.ts`**: the `delivered` event carries `cash`; `offerWait` is handed the job's kind. Both are covered
+  in `tests/game.test.ts`. Nothing else in the game changed; with the switch off no `OpeningUi` exists.
+- **`next`** (the way after the closing card) is not in the record. It holds the station as a place on the
+  earth: the first build kept local metres and the square it was found in, and dropped the way when the
+  square changed. That happens every time, a moment after `done`, because `Game.maybeLoadNext` holds the
+  square only while `teamTarget` is set ("Loading the next streets..." is in the picture of Otto's report).
+  The browser check failed on it in one pass of its first whole run (the home lay near the edge there); `tests/opening.test.ts` has the case.
+- **`game.special = null`** each step while the switch is on and the opening was begun: `HomesUi.syncSpecial`
+  sets it only on changes, so it stays null. It is not restored when the trial is left; a visit without the
+  switch never runs this.
+- **The film** is a host function, so the class is tested with a counter; `films.ts` writes `3da-film-keys`
+  itself, which is what keeps `FilmCues`' `keys` (a van kept in the garage) from showing it again.
+- **Tested:** `tests/opening.test.ts` (69, 17 of them fail on the code before), `tests/game.test.ts` (40);
+  `tools/opening-test.mjs` and `tools/pump-test.mjs` on the dev server and the stand-in map. Nobody drove it.
+- **Open:** see the devlog's "Not checked" and the plan's open points: the pay shown ($120) against the pay
+  given (up to $300), the unannounced heavy load, `HomesUi`'s other cards for a carried-over save, the level
+  banner and trophies right after the closing card, and the owner's reading of the six drafted lines. The
+  Home screen is not built; the closing card stands in for it and says so in its comment.
+
 ## The haulage opening: all five drives and Otto's offer, behind `?try=haulage` (23 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening`, on top of `claude/pump-repair`. The plan is

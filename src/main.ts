@@ -818,6 +818,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           name: lastName,
           touch: () => document.body.classList.contains('touch'),
           invalidate: invalidateBoxes,
+          // "The Keys" at the van's handover (`films.ts`): its player shows it once a browser, or not at all
+          // where films are switched off; the game stands still behind it and goes on when it ends or is skipped
+          film: () => films.offer('keys'),
           ...openingPage(),
         });
         (window as unknown as { opening: OpeningUi }).opening = opening;
@@ -2576,7 +2579,8 @@ function frame(now: number): void {
   const localJobs = !BAKED && !!company && !storyQuiet();
   company?.team?.paint(!localJobs || screenBusy() || tutoring(),teamPointer);
   document.body.classList.toggle('team-lift', company?.team?.drive.active?.trip.task === 'lift');
-  street.paint(game, dt, screenBusy() || tutoring() || !!secret, !!homes?.homeInvite,
+  // (with the haulage opening's trial begun, no invitation to a first flat: the player inherited one; `storyQuiet`)
+  street.paint(game, dt, screenBusy() || tutoring() || !!secret, !!homes?.homeInvite && !opening?.begun(),
     localJobs && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,

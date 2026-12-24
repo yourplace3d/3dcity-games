@@ -30,7 +30,8 @@ export const DEBT = 750;
  */
 export const OTTO_RENT = 72;
 /**
- * what the delivery Otto takes after a yes brings the player ($), once: the player's share (60%, `staff.ts`
+ * what the delivery Otto takes after a yes brings the player ($), once, paid as he reports at home (the closing
+ * card, `openingUi.ts`), not at the yes: the player's share (60%, `staff.ts`
  * `WAGE`) of a 0.6 km order's base pay ($160), as the tutorial session calculated it. It is more than the rent
  * given up. The owner, 23 December 2026: "Otto can make an amount of deliveries per day. One alone is worth the
  * rent". How many a day he drives after the opening (five at first, ten at most) is not built.
@@ -46,6 +47,12 @@ export const LIMP_HP = 33;
  * paid the most a job can ($300) instead of its own pay and a little on top.
  */
 export const DELIVERY_HOLD = 20;
+/**
+ * After a delivery of the opening's is at its door, the opening's next card waits this long (s): the game's own
+ * "Delivered +$X" (the line at the top, the sum at the ring, the sound, the cash) is seen first. Until 23
+ * December the customer's card came up in the same frame and hid all of it.
+ */
+export const FEEDBACK_S = 1.5;
 /** the names of the opening's orders (`Game.startOrder`): Otto's one delivery, and the one driven after his offer */
 export const ORDER = 'opening';
 export const ORDER_MORE = 'opening-more';
@@ -57,8 +64,11 @@ export const ARRIVE_SPEED = 1.2;
 /** places are laid out this far inside the square (m): the square is held while the way leads to one */
 export const EDGE_M = 200;
 
-/** What the player is on the way to. `gate`: Otto's cards at home. */
-export const STAGES = ['lawyer', 'bank', 'home', 'gate', 'delivery', 'pump', 'offer', 'done'] as const;
+/**
+ * What the player is on the way to. `gate`: Otto's cards at home. `shared`: after a yes, the delivery the player
+ * drives of Otto's two. `back`: the way home after it, where Otto's closing card ends the opening (`done`).
+ */
+export const STAGES = ['lawyer', 'bank', 'home', 'gate', 'delivery', 'pump', 'offer', 'shared', 'back', 'done'] as const;
 export type Stage = (typeof STAGES)[number];
 
 export type Place = LngLat & { made?: true };
@@ -88,8 +98,10 @@ export interface OpeningRecord {
   asks: number;
   /** Otto was said yes to */
   otto: boolean;
-  /** his first delivery's share was paid (`OTTO_BRINGS`); absent in a record kept before it existed */
+  /** his first delivery's share was paid (`OTTO_BRINGS`), at home, once; absent in a record kept before it existed */
   brought?: boolean;
+  /** what the opening's own deliveries paid the player so far ($), summed as each is paid; absent before it existed */
+  earned?: number;
   /** active seconds in the opening so far, over reloads: for the time to the home */
   s: number;
 }
@@ -109,10 +121,14 @@ export function readRecord(raw: string | null): OpeningRecord {
     if (p != null && !(typeof p === 'object' && PLACES.every((k) => isPlace(p[k])))) return fresh();
     const s = Number(r.s);
     const asks = Number(r.asks);
+    const earned = Number(r.earned);
     return {
       v: 1, stage: r.stage as Stage, places: (p as unknown as Places | null) ?? null,
       debt: r.debt === true, rent: r.rent === true, free: r.free === true, asks: Number.isFinite(asks) && asks > 0 ? Math.floor(asks) : 0, otto: r.otto === true,
       s: Number.isFinite(s) && s > 0 ? s : 0,
+      // (until 23 December `brought` was written and never read back: a page loaded again would have paid Otto's share twice)
+      ...(r.brought === true ? { brought: true } : {}),
+      ...(Number.isFinite(earned) && earned > 0 ? { earned } : {}),
     };
   } catch {
     return fresh();
@@ -144,7 +160,7 @@ export function clearRecord(): void {
 }
 
 /** From this stage on the player drives the van: the kind of car a reload starts beside. */
-export const inVan = (s: Stage): boolean => s === 'home' || s === 'gate' || s === 'delivery' || s === 'pump' || s === 'offer';
+export const inVan = (s: Stage): boolean => s !== 'lawyer' && s !== 'bank' && s !== 'done';
 
 /** A record beyond a fresh one: the opening was begun in this browser, or finished. */
 export const begun = (r: OpeningRecord): boolean => r.places !== null || r.stage !== 'lawyer';
@@ -161,12 +177,13 @@ export function debtText(r: OpeningRecord, _cash: number, money: (n: number) => 
 }
 
 /**
- * Otto's offer answered. A yes ends the opening: he drives from now on. A no changes nothing but the number of
- * times he was turned down (the owner, 23 December 2026: "the task stays same until the offer is accepted
- * besides that nothing it is the tutorial"); he asks again.
+ * Otto's offer answered. After a yes he drives one of the two and the player the other (`shared`); the opening
+ * ends at home after it. A no changes nothing but the number of times he was turned down (the owner, 23
+ * December 2026: "the task stays same until the offer is accepted besides that nothing it is the tutorial"); he
+ * asks again.
  */
 export function ottoAfter(r: OpeningRecord, yes: boolean): OpeningRecord {
-  return yes ? { ...r, otto: true, stage: 'done' } : { ...r, asks: r.asks + 1 };
+  return yes ? { ...r, otto: true, stage: 'shared' } : { ...r, asks: r.asks + 1 };
 }
 
 /** Whether a place `metres` away is reached: stopped near it, with nothing else on the screen. */

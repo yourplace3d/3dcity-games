@@ -296,6 +296,8 @@ export type GameEvent =
       kind: 'delivered';
       job: JobKind;
       left: number;
+      /** what it paid into the cash ($), where it was a job's delivery */
+      cash?: number;
       special: boolean;
       /** the car the load came on board in took harm on the way */
       dented?: boolean;
@@ -575,9 +577,10 @@ export class Game {
   readonly ticks: Array<(dt: number) => void> = [];
   /**
    * Asked before a station's job is offered on a card: true keeps the card back for now. Null, as in the live
-   * game, changes nothing. The pump's repair (`pumpUi.ts`, a trial) asks first at the same stop with it.
+   * game, changes nothing. The pump's repair (`pumpUi.ts`, a trial) asks first at the same stop with it. `kind`:
+   * the job the card would offer (the haulage opening's trial keeps the police's back right after it).
    */
-  offerWait: (() => boolean) | null = null;
+  offerWait: ((kind?: JobKind) => boolean) | null = null;
   /**
    * No heat and no fine while set: the haulage opening's trial (`openingUi.ts`), a rule built so that the trial
    * can be played, not a decision of the owner's. False in the live game.
@@ -2758,7 +2761,7 @@ export class Game {
         this.arrived(x, y, stock === 'in' ? T.stockIn : `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
-        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? { fare: fare.destination, tenant: fare.tenant } : {}), ...(stock ? {stock} : {}) });
+        this.emit({ kind: 'delivered', job: j.kind, left: j.left, cash, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? { fare: fare.destination, tenant: fare.tenant } : {}), ...(stock ? {stock} : {}) });
         if (j.gift) this.emit({ kind: 'gift', gift: j.gift, at: j.to.at });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")
@@ -2852,7 +2855,7 @@ export class Game {
       const d = Math.hypot(x - px, y - py);
       // a station's job (the open jobs): a card first, once the player has stopped at the ring
       if (this.asks(m)) {
-        if (!this.moved || this.offersPaused || this.offerWait?.()) continue;
+        if (!this.moved || this.offersPaused || this.offerWait?.(m.kind)) continue;
         const atIt = d < OFFER_M || (d < 160 && this.atStationOf(m));
         if (this.declined.has(m)) {
           // asked once: again only after driving off, away from the ring and from the station

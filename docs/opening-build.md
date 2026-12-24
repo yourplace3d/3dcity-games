@@ -50,9 +50,10 @@ given to this plan; the rest are this plan's own.
 8. Otto's delivery ask at the gate has one button. It cannot be refused.
 9. The delivery cannot be lost: too late or put down, it begins again from where the player is.
 10. The opening ends with the yes to Otto (`done`). The delivery the player then drives is ordinary play.
+    (No longer so: it ends at home, see [after the owner's drive](#after-the-owners-drive-the-end-at-home).)
 11. After a no the player drives one delivery, and Otto asks again at its end.
 12. Otto is not hired anywhere: his yes is a flag in the opening's record and a line. His van and his delivery
-    are not shown and pay nothing.
+    are not shown and pay nothing. (No longer so: his delivery brings $96, paid as he reports at home.)
 13. With the switch on, the trial runs for any browser whose record is not `done`, also one that has played
     before. Money earned in it is real cash of that browser's game, as in any play.
 14. When the opening is done, today's story begins as for a player who skipped the tour: its chapter 1 opens.
@@ -644,6 +645,54 @@ the delivery driven after a no, so a van knocked under 35 there stays slow until
 for a delivery's pay each time, with no fines meanwhile; the line under the cash is a second explanation of
 the minus beside the bank's one phrase.
 
+### After the owner's drive: the end at home
+
+Added in the night to 24 December 2026, after the owner drove the preview on the evening of the 23rd. Where
+this differs from the text above (rules 10 and 12, the state machine's rows `offer` and `done`, the record,
+"The yes" under build B), this is right. All of it is trial rules; none is a decision of the owner's.
+
+The owner: "Nothing came after. You delivered yours and the game just went on with no word from Otto and no
+next step. I continued with a job for my apartment the windows. But that one lead me to the pump where
+immediately a heavy job started. So the feeling a job is done either is not strong enough emphasized or it
+just didn't t happen. I m not sure if the j9bs were actually done. Same btw with Otto s but maybe he wasn t done
+yet and a message arrives or should arrive later". Relayed by Codex in **Now**: "After the shared delivery I d
+go Home, see what Otto and I earned and what orders are available. Police jobs can stay optional."
+
+| Stage | Begins | On the screen | Ends when | Counted as it ends |
+| --- | --- | --- | --- | --- |
+| `offer` | at the pump | the pump's line, then Otto's offer | yes: his card "Good. I drive for you now, so the rent stops. Fair?" (no sum, nothing paid) | `countOtto('yes')` |
+| `shared` | that card closed | the order `opening-more`; too late or put down, it begins again | delivered: "Delivered +$X" with no card over it | |
+| `back` | the delivery | the task "Drive home: Otto is waiting", the way and a ring at the home; said once as a line | stopped at the home, in any car or on foot: Otto's closing card; closed | `countOpening('done')`, `brought`, +$96 |
+| `done` | the card closed | "Otto delivered: +$96"; the way to the nearest station the card named | never | |
+
+- **The beat** (`FEEDBACK_S`, 1.5 s of the game's time): after a `delivered` event of `opening` or
+  `opening-more` the opening's next card waits, so the game's own toast, pop, sound and cash blink are seen.
+  It covers the customer's card, Otto's second ask after a no, and the way home's line. The game stands still
+  behind a card, so the beat is not used up by one.
+- **The record** has `earned` (what the opening's deliveries paid, summed from the event's new `cash`) and
+  reads `brought` back (it was written and dropped on reading until now). `inVan` is true for `shared` and
+  `back`.
+- **The closing card** (`OpeningUi.close`) is built from `openingOttoReport`, `openingYouEarned` and
+  `openingOrdersOpen` or `openingOrdersNone`; the button is `openingNext` where a station is listed, "Got it"
+  where none is. The stations are the square's nearest pump (`jobSupply`) and fire station (`jobRush`) with a
+  road beside them; the police's is left out on purpose. A card of the trial, not the Home screen.
+- **Paid on closing, in one go:** `brought` and the stage `done` are written together, then the cash, the
+  save, the line `staffTrip('Otto', …)`, the sound and the blink. A page loaded again with the card up shows
+  the card again and pays once; one loaded after it never pays again.
+- **After it** (`next`, in the page's memory only): `game.guide` to that station until the player stops
+  within 14 m of it, has a job or an order, or the station lies outside the square; the task line shows the
+  job's name. The game loads the streets afresh around the player once `teamTarget` is let go, so the station
+  is kept as a place on the earth and worked out again in the new square. Meanwhile `Game.offerWait` (which
+  now gets the job's kind) keeps a police card back. A reload drops the way: the game is then today's.
+- **A carried-over save:** each step, with the switch on and the opening begun, `game.special` is set to
+  null, so a home's package is not handed out by the stations; `street.paint` gets no first-home invitation.
+  `HomesUi` itself is not made quiet: its other cards are as today once the opening is done.
+- **The film:** `OpeningHost.film` is `() => films.offer('keys')`, called as the bank's card closes, after
+  the player is seated and the stage is `home`. A visit that starts on the drive home does not call it again.
+
+`tools/opening-test.mjs` covers the list in its header; `PHONE_SHOT` also keeps `opening-delivered.png`,
+`opening-home.png` and `opening-otto-report.png`.
+
 ## Contradictions, and the reading chosen
 
 Each reading is a rule of the trial, not a decision.
@@ -687,6 +736,11 @@ Each reading is a rule of the trial, not a decision.
 - The three amounts and the 33 (rule 15); whether the minus should be a number at all.
 - What the story does after the opening (rule 14).
 - Whether Otto's delivery should be seen or paid (rule 12), and what a no should cost in time (rule 11).
+- After the drive of 23 December: the words of the end at home (six rows of the lines page); whether
+  "Delivered +$X" for a second and a half is enough of a "done"; the task chip's $120 beside a toast of up to
+  $300; the heavy-load handling of both deliveries, which nothing announces; what the button after Otto's card
+  should start once the Home screen exists; whether a save with homes should keep today's home story off after
+  the opening.
 - The drafted words, "The delivery" among them.
 - From the review: whether the line under the cash ("Your uncle's debt at the bank", a row of the lines page)
   stays, given "One phrase is ok though"; whether a pump may repair during the delivery after a no (the pump

@@ -23,6 +23,12 @@ nothing and he asks again; the first repair at the pump is free.
 | Yes | Take one, Otto | Fahr eine, Otto | Faça uma, Otto |
 | No | I'll drive myself | Ich fahre selbst | Eu mesmo dirijo |
 | After a yes | Good. I drive for you now, so the rent stops. Fair? | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung? | Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado? |
+| After the shared delivery, the task | Drive home: Otto is waiting | Fahr nach Hause: Otto wartet | Dirija para casa: o Otto está esperando |
+| Home · Otto reports | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha está entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
+| Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen Lieferungen brachten 330 $. | As suas entregas renderam US$ 330. |
+| Home · the open jobs | Open now: Supply run (420 m), Rush job (650 m). | Jetzt offen: Versorgungsfahrt (420 m), Eilauftrag (650 m). | Em aberto agora: Carga pesada (420 m), Serviço urgente (650 m). |
+| Home · no station near | New deliveries are coming in: look for the rings on the street. | Neue Lieferungen kommen herein: Achte auf die Ringe an der Straße. | Novas entregas estão chegando: procure os anéis na rua. |
+| Home · the button | Show me the way | Zeig mir den Weg | Mostrar o caminho |
 | After a no | All right. The offer stands. | In Ordnung. Das Angebot steht. | Tudo bem. A oferta continua de pé. |
 | Otto asks again | Two again. Shall I take one this time? | Wieder zwei. Soll ich diesmal eine fahren? | Duas de novo. Faço uma desta vez? |
 | The company's name, none saved | Your haulage company | Deine Spedition | Sua transportadora |
@@ -31,3 +37,15 @@ Decided by the owner on this draft, 23 December: "No debt hint at the bank, rent
 that the minus would stand unexplained: "Explain it at the bank with a sentence i did understand a full
 explanation for where it comes from and whatever. One phrase is ok though". So the bank says in one phrase
 where the minus comes from, with no fuller story, and Otto hands over today's rent.
+
+**Drafted after the owner's drive of the preview, 23 December, evening; not read by the owner yet.** The six
+rows from "After the shared delivery, the task" to "Home · the button" are new. The owner: "Nothing came after.
+You delivered yours and the game just went on with no word from Otto and no next step." And, relayed by Codex:
+"After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police jobs
+can stay optional." The three Home lines and the open jobs are said on one card at home, by Otto. The sums are
+examples: $96 and $72 are the trial's amounts, $330 stands for whatever the player's own deliveries paid, and
+the jobs listed are the game's own names for the pump's and the fire station's open jobs, with the straight
+distance to each. "After a yes" stands as it was written; until that evening the build put a sentence with the
+sum in front of it ("Then my delivery brings you $96 today; the rent was $72."), which is gone: nothing is paid
+at the yes. As Otto's share is paid, the game's own line for a driver's finished trip is shown: "Otto delivered:
++$96" (`staffTrip`, as it stands in all three languages).

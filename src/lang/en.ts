@@ -1277,7 +1277,13 @@ export const en = {
   openingOttoYes: 'Take one, Otto',
   openingOttoNo: "I'll drive myself",
   openingOttoAfterYes: 'Good. I drive for you now, so the rent stops. Fair?',
-  openingOttoBrings: (sum: string, rent: string) => `Then my delivery brings you ${sum} today; the rent was ${rent}.`,
+  // the end at home, drafted after the owner's drive of 23 December (`docs/opening-lines.md`)
+  openingBackHome: 'Drive home: Otto is waiting',
+  openingOttoReport: (sum: string, rent: string) => `Mine is delivered: ${sum} for you today. The rent was ${rent}.`,
+  openingYouEarned: (sum: string) => `Your own deliveries brought ${sum}.`,
+  openingOrdersOpen: (list: string) => `Open now: ${list}.`,
+  openingOrdersNone: 'New deliveries are coming in: look for the rings on the street.',
+  openingNext: 'Show me the way',
   openingOttoAfterNo: 'All right. The offer stands.',
   openingOttoAgain: 'Two again. Shall I take one this time?',
   /** a kept car, as its line in the garage names it */

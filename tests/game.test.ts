@@ -170,6 +170,9 @@ describe('an order whose goods lie where the player stands (the haulage openingâ
     g.onToast = (text) => void toasts.push(text);
     const seen: Array<string | undefined> = [];
     g.events.push((e) => void (e.kind === 'delivered' && seen.push(e.order)));
+    // and what it paid, for who sums it (the opening's closing card)
+    const paid: Array<number | undefined> = [];
+    g.events.push((e) => void (e.kind === 'delivered' && paid.push(e.cash)));
     const ended: string[] = [];
     g.onJobEnd = (o) => void ended.push(o);
     const jobs = (g as unknown as { jobs: (dt: number) => void }).jobs;
@@ -188,6 +191,7 @@ describe('an order whose goods lie where the player stands (the haulage openingâ
     expect(ended).toEqual(['delivered']);
     expect(g.cash).toBeGreaterThanOrEqual(before + 120);
     expect(g.delivered).toBe(1);
+    expect(paid).toEqual([g.cash - before]);
   });
 });
 
@@ -353,6 +357,21 @@ describe("a station's job on a card", () => {
     jobs();
     expect(offer).not.toHaveBeenCalled();
     wait = false;
+    jobs();
+    expect(offer).toHaveBeenCalledOnce();
+  });
+
+  it('tells who asks it to wait which job the card would offer (the haulage opening keeps the policeâ€™s back right after it)', async () => {
+    const { g, offer, jobs } = await atStation();
+    const asked: Array<string | undefined> = [];
+    g.offerWait = (kind) => {
+      asked.push(kind);
+      return kind === 'rush';
+    };
+    jobs();
+    expect(asked).toEqual(['rush']);
+    expect(offer).not.toHaveBeenCalled();
+    g.offerWait = (kind) => kind === 'clean';
     jobs();
     expect(offer).toHaveBeenCalledOnce();
   });

@@ -307,7 +307,9 @@ minus goes, today's rent is handed over) and his ask for the one delivery; the d
 says the customer's line; the van breaks down there and limps to the pump, where it is made whole for nothing and the
 pump man says his line; then Otto's offer, "Take one, Otto" or "I'll drive myself". After a no he says the
 offer stands, the player drives a delivery, and he asks again at its end. After a yes he says that the rent
-stops, the opening is done, and the player drives the other delivery as ordinary play. The lines are those of
+stops, the player drives the other delivery, and the way then leads home, where one card from Otto closes the
+opening ([the end at home](#the-end-at-home-after-the-owners-drive-23-december-evening), below; until that
+evening the opening was done at the yes). The lines are those of
 [the lines page](docs/opening-lines.md) in English, German and Portuguese; [the plan, and how it was
 built](docs/opening-build.md#as-built).
 
@@ -316,15 +318,15 @@ becomes harm to the car driven until the free repair is had, and the breakdown s
 the van is repaired at once at the pump; at the bank the player is put into the van when the card closes; the
 home is the spot the visit starts at, and no home, tenant or garage is recorded; Otto's ask at the gate has
 one button, and that delivery cannot be lost (its clock holds at 20 s; caught or put down, it begins again
-where the player is); Otto takes one of two deliveries and the player drives the other, his is not shown and
-pays nothing, and he is hired nowhere; after a yes his rent stops, as his line says; after a no the player
+where the player is); Otto takes one of two deliveries and the player drives the other, his is not shown on
+the road, and he is hired nowhere; after a yes his rent stops, as his line says; after a no the player
 drives one delivery before he asks again; the drive home, the breakdown and the free repair are the van's
 (in another car or on foot the home is not reached), and a page loaded again on the drive home starts in the
 van at the bank; while it runs the menu offers no run of three and no level banner or driving-skill row is
 shown; with the switch on, today's story (the first-flat meter, chapter 1) stays quiet after it too.
 The amounts are sessions' numbers, not the owner's: the minus $750 and today's rent $72 as the Home page he
 accepted draws them, a delivery $120 before the time left over. After a yes Otto's own delivery brings the player
-$96 once, more than the rent given up, and his card says so (the owner: "Otto can make an amount of deliveries
+$96 once, more than the rent given up, paid and said as he reports at home (the owner: "Otto can make an amount of deliveries
 per day. One alone is worth the rent"; five a day at first and ten at most are his words too and are not built). The
 minus is on the screen only: the cash itself is not touched, and it reads −$1,200 whatever is carried. The lawyer
 and the customer are spots on the street, and where no bank or pump lies at the right distance a spot on the
@@ -368,6 +370,74 @@ job pays, because nearly its whole clock was left over; a drive leaves less. **N
 it, on a real map or a real phone, so how long the five drives take is not known, nor what the delivery pays
 after a real drive, nor how the limping van feels on the way to the pump. A made-up pump was tried in the
 unit tests only: the stand-in map has a pump of its own.
+
+### The end at home, after the owner's drive (23 December, evening)
+
+The owner drove the preview: "I drove the intro it s good until the job i accepted he drove one and so did i".
+Asked what went wrong: "Nothing came after. You delivered yours and the game just went on with no word from
+Otto and no next step. I continued with a job for my apartment the windows. But that one lead me to the pump
+where immediately a heavy job started. So the feeling a job is done either is not strong enough emphasized or
+it just didn't t happen. I m not sure if the j9bs were actually done. Same btw with Otto s but maybe he wasn t
+done yet and a message arrives or should arrive later". And, relayed by Codex in **Now** the same evening:
+"After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police jobs
+can stay optional."
+
+**What two readers found in the build he drove** (dev server, stand-in map, the car put at the door): the
+deliveries were done and paid each time. After the first one the customer's card came up in the same frame,
+and a card hides the whole top of the screen, so "Delivered +$X", the sum at the ring and the cash's blink ran
+out behind it; after a no Otto's second ask did the same a quarter second later. After a yes the opening was
+already `done`: nothing of it followed the player's own delivery, and Otto's $96 had been credited behind the
+yes card with no word. The windows job was today's game: a preview starts from a copy of the live game's
+progress, so a flat he owns there put its package (`Game.special`) on every station's ring; that is where the
+pump's heavy load came from (reproduced with a seeded home; his own browser was not read).
+
+**Changed, all of it trial rules behind the switch, none decided:**
+
+- **The delivered moment is seen.** After either of the opening's deliveries the next card waits a second and
+  a half of the game's time (`FEEDBACK_S`): the game's own line "Delivered +$X", the sum at the ring, the
+  sound and the cash's blink show with no card over them. Nothing new is added to them.
+- **Nothing is paid at the yes.** Otto's card there is the line as [the lines page](docs/opening-lines.md) has
+  it, without the sum. The opening goes on: the player's own delivery (`shared`; it cannot be lost either),
+  then the task "Drive home: Otto is waiting" and the way home (`back`), in any car or on foot.
+- **One card at home, in Otto's voice, closes the opening:** "Mine is delivered: $96 for you today. The rent
+  was $72. Your own deliveries brought $X. Open now: Supply run (420 m), Rush job (650 m)." with one button,
+  "Show me the way". $X is what the opening's own deliveries paid, summed in its record as each is paid. The
+  jobs are the open jobs of the nearest pump and fire station by the game's own names, with the straight
+  distance; where the square has neither: "New deliveries are coming in: look for the rings on the street."
+  The depot's board is not listed: it needs a home made a depot, and the trial records no home. **This is a
+  card of the trial, not the Home screen, which waits on the owner.** As it is closed Otto's $96 is paid,
+  once (a flag in the record, read back now: before, a page loaded again would have paid twice), and said
+  with the game's own line for a driver's finished trip ("Otto delivered: +$96"). `opening: done` is counted
+  there, and the trial's no-fines rule ends there.
+- **Nothing unasked after it.** The button leads to the nearest of those stations, whose own card asks there,
+  as it always does; no job begins by itself. The police's job card is kept back while that way leads
+  ("Police jobs can stay optional"); nothing of the police is offered or needed in the opening. With the
+  switch on and the opening begun, a home's package from a carried-over save is not put on the stations'
+  rings, and the "First flat" button is not shown.
+- **The film "The Keys"** is offered once as the van is handed over at the bank (`films.offer('keys')`, as
+  Codex asked). Its player decides: it can be skipped, gives up by itself where the file does not arrive, and
+  shows nothing where films are switched off; the opening goes on either way. Its own once-a-browser key
+  keeps the ordinary cue from offering it again.
+- New words in English, German and Portuguese, **drafted and not read by the owner**: the six rows marked so
+  on the lines page.
+
+**Measured** (`tools/opening-test.mjs`, dev server, stand-in map, the car put from place to place, never
+driven; the film's file answered by a stand-in that never arrives): in every pass the delivered line on the
+screen with no card over it and the next card at least 1.4 game seconds later; after a yes the cash unchanged
+at the yes, the task and the way home, the card's three parts in the three languages, $96 once (also with the
+page loaded again while the card is up), `opening: done` counted at home and not before; the film once at the
+bank, skipped with its button in one pass and left to give up in the others; 60 game seconds standing at home
+afterwards (8 in the shorter passes) with no card, no job and no order; a phone 390 px wide in the three
+languages, the English pictures looked at. Seen on the way: once the opening lets go, the game loads the
+streets afresh around the player, and the first build of the way to the station lost it there; it is now kept
+over that (a unit test fails without it). **Not checked:** nobody has driven it. The deliveries paid $300 and
+$330 in the check, the most a job pays, because a car put at the door has its whole clock left; the task chip
+still says $120, and both deliveries still handle as a supply run's heavy load without saying so: both are
+left for the owner. A carried-over save was tried in the unit tests only on this build (the package is not
+offered); a home's other cards for such a save (tenants, rent, home points) and the level banner and trophies
+that may follow the closing card are today's game and were not gated. Whether "Delivered +$X" for a second and
+a half is strong enough is the owner's to say after a drive; `?first5&try=haulage` gives a first visit kept in
+memory only, with no carried-over save.
 
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 

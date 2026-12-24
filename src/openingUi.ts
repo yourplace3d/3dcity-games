@@ -27,32 +27,52 @@
  * - the home is the spot the visit starts at: no home, tenant or garage record is made, saves stay as they are;
  * - Otto's ask at the gate has one button; the delivery cannot be lost: too late or put down, it begins again
  *   from where the player is;
- * - Otto takes one of two deliveries and the player drives the other; his is not shown and pays nothing, and
- *   he is hired nowhere: his yes is a flag in the opening's record and a line. After a yes his rent stops
- *   (his line says so);
+ * - Otto takes one of two deliveries and the player drives the other; his is not shown on the road, and he is
+ *   hired nowhere: his yes is a flag in the opening's record and a line. After a yes his rent stops (his line
+ *   says so); what his delivery brings (`OTTO_BRINGS`) is paid as he reports at home, once (`brought`);
  * - after a no the player drives one delivery, and Otto asks again at its end, whatever its outcome;
- * - the opening is done with the yes; the delivery driven then is ordinary play. With the switch on, today's
- *   story (the first flat, its chapters) stays quiet after it too (`main.ts`, `storyQuiet`);
+ * - the delivery the player drives after a yes cannot be lost either: too late or put down, it begins again;
+ * - after a delivery of the opening's the next card waits a beat (`FEEDBACK_S`), so that the game's own
+ *   "Delivered +$X" is seen: the line at the top, the sum at the ring, the sound and the cash's blink. Nothing
+ *   is added to them (the game's one word across the middle is the red "Busted");
+ * - THE END IS AT HOME. The owner drove the preview on 23 December: "Nothing came after. You delivered yours
+ *   and the game just went on with no word from Otto and no next step." And, relayed by Codex the same evening:
+ *   "After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police
+ *   jobs can stay optional." So after the player's own delivery the way leads home (in any car, or on foot),
+ *   and there ONE card in Otto's voice closes the opening: what his delivery brought beside the rent given up,
+ *   what the player's own deliveries paid (`earned`), and the open jobs of the game's own stations nearby
+ *   (the pump's and the fire station's; none of the police's), with one button that leads to the nearest. This
+ *   is a card of the trial, NOT the Home screen, which waits on the owner. The opening is counted done there,
+ *   and the trial's own rules (no fines, the menu, the banner) end there;
+ * - right after it the way leads to that station until the player is there or has a job, and a police
+ *   station's job card is kept back meanwhile; the station's own card asks there as it always does;
+ * - while the switch is on and the opening was begun, a home's package from a save carried into the trial
+ *   (`Game.special`: the windows for a flat the player owns in today's game) is not offered: the owner was led
+ *   by one to a pump and a heavy load right after the opening. With the switch on, today's story (the first
+ *   flat, its chapters) stays quiet after it too (`main.ts`, `storyQuiet`);
+ * - at the bank, as the van is handed over, the film "The Keys" is offered once (`films.ts`, which decides
+ *   whether it plays; the opening goes on whatever becomes of it);
  * - while it runs the menu offers no run of three, and no level banner and no driving-skill row is shown;
  * - where the map has no pump in reach, the repair is done at a made-up spot by the opening itself;
- * - the amounts (`DEBT`, `OTTO_RENT`, `DELIVERY_PAY`, `LIMP_HP`).
+ * - the amounts (`DEBT`, `OTTO_RENT`, `OTTO_BRINGS`, `DELIVERY_PAY`, `LIMP_HP`).
  *
  * The stages: `lawyer`, `bank`, `home` and `gate` (Otto's two cards), then `delivery` (an order of the game's
  * own, `Game.startOrder`), `pump` (`repairDue()` and `repaired()` are the pump's hooks, `pumpUi.ts`: `free`,
- * `freeUsed`), `offer` and `done`.
+ * `freeUsed`), `offer`, after a yes `shared` (the player's own delivery of the two) and `back` (the way home),
+ * and `done`.
  */
 import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
 import type { Game } from './game/game';
 import {
-  arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_BRINGS, OTTO_RENT,
+  arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, FEEDBACK_S, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_BRINGS, OTTO_RENT,
   pickPlaces, PLACES, PUMP_NEAR_M, storeRecord, type OpeningRecord, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
 import { makeWhole, PUMP_M } from './game/repair';
 import { RING } from './game/services';
 import { startSpot } from './game/startSpot';
-import { money, T } from './i18n';
+import { metres, money, T } from './i18n';
 import { countOpening, countOpeningHarm, countOpeningHomeTime, countOtto, countPump } from './linkCount';
 import type { OpeningTrial } from './openingTrial';
 
@@ -75,10 +95,14 @@ export interface OpeningHost {
   coach: (html: string | null) => void;
   /** the line under the cash while the minus shows, or null for none */
   caption: (text: string | null) => void;
+  /** the cash was paid into: it blinks, as after any delivery */
+  paid: () => void;
+  /** the film "The Keys" is offered (`films.ts`); it plays or not, and the game goes on after it either way */
+  film: () => void;
 }
 
-/** The two things the opening puts on the page itself: the first seconds' line in the tour's box, and the line under the cash. */
-export function openingPage(): Pick<OpeningHost, 'coach' | 'caption'> {
+/** What the opening puts on the page itself: the first seconds' line in the tour's box, the line under the cash, and the cash's blink. */
+export function openingPage(): Pick<OpeningHost, 'coach' | 'caption' | 'paid'> {
   const el = (id: string): HTMLElement => document.getElementById(id)!;
   let coaching = false;
   let said = '';
@@ -112,6 +136,11 @@ export function openingPage(): Pick<OpeningHost, 'coach' | 'caption'> {
       }
       el('cash').classList.toggle('debt', !!text);
     },
+    paid() {
+      const cash = el('cash');
+      cash.classList.remove('paid');
+      requestAnimationFrame(() => cash.classList.add('paid'));
+    },
   };
 }
 
@@ -119,6 +148,16 @@ export function openingPage(): Pick<OpeningHost, 'coach' | 'caption'> {
 const DRIVEN_M = 30;
 /** the record is written this often while the opening runs (s): its active time */
 const KEEP_S = 5;
+/** after the closing card the way to the nearest station ends this near it (m), slower than this (m/s): its own card asks there */
+const NEXT_M = 14;
+const NEXT_SPEED = 1.5;
+
+/** A station's open job as the closing card lists it: its name, how far off (m, straight), and the road spot beside it. */
+interface OpenJob {
+  name: string;
+  d: number;
+  at: { x: number; y: number };
+}
 
 export class OpeningUi {
   private record: OpeningRecord = fresh();
@@ -150,6 +189,15 @@ export class OpeningUi {
   private atPump = false;
   /** this visit's place yielded no places for the opening: the visit is today's, tour and all */
   private failed = false;
+  /** seconds the next card still waits after a delivery, so that the game's own "Delivered" is seen (`FEEDBACK_S`) */
+  private beat = 0;
+  /** the way home was said on this page */
+  private homeSaid = false;
+  /**
+   * after the closing card: the station its button leads to, on the earth and in the loaded square (the square
+   * is loaded afresh around the player once the opening lets go of it, and the way is kept over that). Not kept
+   */
+  private next: { place: LngLat; at: { x: number; y: number }; name: string; world: unknown } | null = null;
 
   constructor(private readonly host: OpeningHost) {
     if (!host.trial.on) return;
@@ -159,16 +207,18 @@ export class OpeningUi {
     game.ticks.push((dt) => this.tick(dt));
     // a station's job card waits while the opening runs (the later stages lead by `guide`, where packages lie again)
     const before = game.offerWait;
-    game.offerWait = () => this.running() || !!before?.();
-    // Otto's one delivery is at the door: the game's own order, seen as any delivery is
+    // (and right after it, while the closing card's way leads to a station, the police's: "Police jobs can stay optional")
+    game.offerWait = (kind) => this.running() || (!!this.next && kind === 'clean') || !!before?.(kind);
+    // a delivery of the opening's is at the door: the game's own order, seen as any delivery is
     game.events.push((e) => {
-      if (e.kind === 'delivered' && e.order === ORDER) this.delivered();
+      if (e.kind === 'delivered' && (e.order === ORDER || e.order === ORDER_MORE)) this.delivered(e.order, e.cash ?? 0);
     });
   }
 
   /** Whether the place about to be loaded is the opening's: asked once for each place, before it is loaded. */
   wanted(v: { guess: boolean; sent: boolean; party: boolean; invite: boolean; demo: boolean; baked: boolean }): boolean {
     this.leave();
+    this.endNext();
     this.laid = false;
     this.failed = false;
     this.owns = this.host.trial.on && this.record.stage !== 'done' && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
@@ -254,7 +304,7 @@ export class OpeningUi {
   /** The line under the place's name as the visit starts. */
   arriveLine(): string {
     const s = this.record.stage;
-    return s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : this.company();
+    return s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : s === 'back' ? T.openingBackHome : this.company();
   }
 
   /** The company's name: the player's, or a plain one where no name is kept. */
@@ -280,9 +330,11 @@ export class OpeningUi {
 
   /** The task in sight on the way to a place; `far`: how far it is, as the game writes it. */
   taskLine(far: string): string | null {
+    // after the closing card: the station's job its button leads to, by the game's own name for it
+    if (this.next) return this.next.name + far;
     if (!this.running() || !this.laid) return null;
     const s = this.record.stage;
-    const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : null;
+    const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : s === 'back' ? T.openingBackHome : null;
     return line && line + far;
   }
 
@@ -369,7 +421,13 @@ export class OpeningUi {
   tick(dt: number): void {
     const { host } = this;
     const { game } = host;
-    if (!this.running() || !this.laid) return this.leave();
+    // a home's package from a save carried into the trial is not offered while the switch is on and the opening
+    // was begun (a trial rule, see the header): the stations' rings stay their own colour and their jobs ordinary
+    if (game.special && !this.failed && begun(this.record)) game.special = null;
+    if (!this.running() || !this.laid) {
+      this.leave();
+      return this.leadNext();
+    }
     const r = this.record;
     r.s += dt;
     this.keep -= dt;
@@ -400,7 +458,7 @@ export class OpeningUi {
     // (the van alone: another car the player took is neither broken down nor repaired for the uncle's van)
     if (stage === 'pump' && !r.free && van && van.hp > LIMP_HP) van.hp = LIMP_HP;
     const [px, py] = game.pos();
-    const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : stage === 'home' || stage === 'gate' ? spots.home : stage === 'pump' ? spots.pump : null;
+    const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : stage === 'home' || stage === 'gate' || stage === 'back' ? spots.home : stage === 'pump' ? spots.pump : null;
     // the way there, as a shared job leads (`teamDrive.ts`): no package is laid out or offered meanwhile, and
     // the square is held. Put back each step: a new place and a new square drop it. At a pump of the map the
     // last metres are led by `guide` instead: a shared job's way keeps the pump's own screen quiet
@@ -433,6 +491,11 @@ export class OpeningUi {
     const job = game.job;
     if (job && job.order === ORDER && job.left < DELIVERY_HOLD) job.left = DELIVERY_HOLD;
     if (busy) return;
+    // a delivery was just made: the game's own "Delivered +$X" is seen before the next card covers it
+    if (this.beat > 0) {
+      this.beat -= dt;
+      return;
+    }
     const line = this.lines.shift();
     if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined);
     if (stage === 'gate') return this.gate();
@@ -442,6 +505,16 @@ export class OpeningUi {
       return;
     }
     if (stage === 'offer') return this.offer();
+    if (stage === 'shared') {
+      // as the first one: too late or put down, and after a page loaded again, it begins again from where the player is
+      if (!game.order && !game.job) this.deliver(ORDER_MORE, this.further());
+      return;
+    }
+    if (stage === 'back' && !this.homeSaid) {
+      // the next step, said once as the delivery's own line goes: the task line and the arrow say it from here on
+      this.homeSaid = true;
+      game.onToast(T.openingBackHome, 'info');
+    }
     if (!to) return;
     const d = Math.hypot(to.x - px, to.y - py);
     if (stage === 'pump') {
@@ -468,6 +541,8 @@ export class OpeningUi {
       this.say(T.openingBank, T.openingBankSays, T.gotIt, () => {
         this.intoVan();
         this.go('home');
+        // the van is handed over: "The Keys", once (the player decides whether a film plays, `films.ts`)
+        host.film();
       });
     } else if (stage === 'home') {
       // the van home: in the player's own car, or on foot, the drive is not made
@@ -476,7 +551,90 @@ export class OpeningUi {
       countOpeningHomeTime(r.s);
       this.ownCarHome(spots.home);
       this.go('gate');
+    } else if (stage === 'back') {
+      // home again, in the van or not: Otto's closing card
+      this.close();
     }
+  }
+
+  /** The stations of this square whose open jobs the game hands out, nearest first: the pump's and the fire station's, not the police's. */
+  private openJobs(): OpenJob[] {
+    const { game } = this.host;
+    const w = game.world;
+    const [px, py] = game.pos();
+    const out: OpenJob[] = [];
+    for (const [kind, name] of [['fuel', T.jobSupply], ['fire', T.jobRush]] as const) {
+      let best: OpenJob | null = null;
+      for (const s of w.services) {
+        if (s.kind !== kind || Math.max(Math.abs(s.x), Math.abs(s.y)) > w.half) continue;
+        // the road spot beside it, where the game lays its package (`Game.stationHere`)
+        const n = w.roads.nearest(s.x, s.y, 150, 'traffic');
+        if (!n) continue;
+        const [x, y] = w.roads.point(n.line, n.s);
+        const d = Math.hypot(x - px, y - py);
+        if (!best || d < best.d) best = { name, d, at: { x, y } };
+      }
+      if (best) out.push(best);
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  /**
+   * Home after the shared delivery: ONE card in Otto's voice closes the opening. What his delivery brought
+   * beside the rent given up, what the player's own deliveries paid, and the open jobs nearby; its one button
+   * leads to the nearest. His share is paid as the card is closed, once (`brought`, written with `done` in
+   * one go: a page loaded again while the card is up shows it again and pays once). A card of the trial, not
+   * the Home screen, which waits on the owner.
+   */
+  private close(): void {
+    const { host } = this;
+    const { game } = host;
+    const r = this.record;
+    const jobs = this.openJobs();
+    const open = jobs.length ? T.openingOrdersOpen(jobs.map((j) => `${j.name} (${metres(j.d)})`).join(', ')) : T.openingOrdersNone;
+    const text = `${T.openingOttoReport(money(OTTO_BRINGS), money(OTTO_RENT))} ${T.openingYouEarned(money(r.earned ?? 0))} ${open}`;
+    this.say('Otto', text, jobs.length ? T.openingNext : T.gotIt, () => {
+      const pay = !r.brought;
+      r.brought = true;
+      if (pay) game.cash += OTTO_BRINGS;
+      countOpening('done');
+      // the opening is done: the law and the harm are as in any play
+      this.go('done');
+      if (pay) {
+        game.onSave();
+        // his delivery, said as a driver's finished trip is: "Otto delivered: +$96"
+        game.onToast(T.staffTrip('Otto', money(OTTO_BRINGS)), 'good');
+        game.onSound('deliver');
+        host.paid();
+      }
+      if (jobs.length) this.next = { place: game.world.proj.toLngLat(jobs[0].at.x, jobs[0].at.y), at: jobs[0].at, name: jobs[0].name, world: game.world };
+    });
+  }
+
+  /** After the closing card: the way to the station its button named, until the player is there or has a job. */
+  private leadNext(): void {
+    const n = this.next;
+    if (!n) return;
+    const { game } = this.host;
+    const [px, py] = game.pos();
+    if (game.world !== n.world) {
+      // another square: the same station where it lies in this one, or none where it lies outside
+      const w = game.world;
+      const [x, y] = w.proj.toLocal(n.place.lon, n.place.lat);
+      if (Math.max(Math.abs(x), Math.abs(y)) > w.half) return this.endNext();
+      if (game.guide === n.at) game.guide = null;
+      n.at = { x, y };
+      n.world = w;
+    }
+    if (game.job || game.order || (Math.hypot(n.at.x - px, n.at.y - py) <= NEXT_M && game.speed() < NEXT_SPEED)) return this.endNext();
+    if (!game.guide) game.guide = n.at;
+  }
+
+  private endNext(): void {
+    const n = this.next;
+    if (!n) return;
+    this.next = null;
+    if (this.host.game.guide === n.at) this.host.game.guide = null;
   }
 
   /** The way: as a shared job's (`team`), or as a way asked for (`guide`); what the opening set before is taken back. */
@@ -559,17 +717,33 @@ export class OpeningUi {
     game.startOrder({ id, pick: game.world.proj.toLngLat(px, py), drop, pay: DELIVERY_PAY, say: '' });
   }
 
-  /** The one delivery is at the door: the customer's line, and the van breaks down on the spot. */
-  private delivered(): void {
-    if (!this.running() || !this.laid || this.record.stage !== 'delivery') return;
-    countOpening('delivered');
-    this.lines.push({ kicker: T.openingCustomer, text: T.openingCustomerSays }, { kicker: '', text: T.openingBreakdown });
-    this.go('pump');
+  /**
+   * A delivery of the opening's is at the door and was paid `cash`: it is summed for the closing card, and the
+   * next card waits a beat, so that the game's own "Delivered +$X" is seen. Otto's one delivery: the customer's
+   * line, and the van breaks down on the spot. The one driven after a yes: the way leads home. After a no:
+   * Otto asks again.
+   */
+  private delivered(id: string, cash: number): void {
+    if (!this.running() || !this.laid) return;
+    const r = this.record;
+    const stage = r.stage;
+    if (!(id === ORDER ? stage === 'delivery' : stage === 'shared' || (stage === 'offer' && this.driving))) return;
+    r.earned = (r.earned ?? 0) + cash;
+    this.beat = FEEDBACK_S;
+    if (id === ORDER) {
+      countOpening('delivered');
+      this.lines.push({ kicker: T.openingCustomer, text: T.openingCustomerSays }, { kicker: '', text: T.openingBreakdown });
+      this.go('pump');
+    } else if (stage === 'shared') {
+      this.homeSaid = false;
+      this.go('back');
+    } else storeRecord(r);
   }
 
   /**
-   * Otto's offer: two deliveries wait, he would take one. A yes ends the opening. A no costs nothing: the
-   * player drives one themselves, and he asks again at its end.
+   * Otto's offer: two deliveries wait, he would take one. After a yes the player drives the other, and the
+   * opening ends at home after it. A no costs nothing: the player drives one themselves, and he asks again at
+   * its end.
    */
   private offer(): void {
     const { host } = this;
@@ -594,19 +768,10 @@ export class OpeningUi {
         });
         return;
       }
-      // the opening is done: the law and the harm are as in any play, and the delivery driven now is ordinary
-      countOpening('done');
-      const drop = this.further();
-      this.go('done');
+      // he takes one and the rent stops; nothing is paid here: his delivery is reported and paid at home (`close`)
       // (his line ends in a question: the button answers it)
-      // his delivery brings its share, once, and the card says how much: more than the rent given up
-      if (!r.brought) {
-        r.brought = true;
-        game.cash += OTTO_BRINGS;
-        game.onSave();
-        storeRecord(r);
-      }
-      this.say('Otto', `${T.openingOttoBrings(money(OTTO_BRINGS), money(OTTO_RENT))} ${T.openingOttoAfterYes}`, T.garageOfferOk, () => this.deliver(ORDER_MORE, drop));
+      storeRecord(r);
+      this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, this.further()));
     }, 'Otto');
   }
 
@@ -645,6 +810,7 @@ export class OpeningUi {
     this.lead(null, null);
     this.lines.length = 0;
     this.driving = false;
+    this.beat = 0;
     this.ring?.remove();
     this.ring = null;
     this.spots = null;

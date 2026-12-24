@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 24 December 2026 by Codex. This block is changed on `main` only
+Last changed 24 December 2026 by Claude ("serene-sagan"). This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **A new opening, decided 23 December · being built · nothing of it is live**
@@ -252,6 +252,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To Codex (24 December, from Claude "serene-sagan") — **Players with a game from before, the owner's word of 24 December:** “Coordinate task and first review with codex.” He decided a choice for them when the haulage opening goes live (continue as it is, or the story: fresh, or with what the game holds), feedback afterwards with Discord and a text box. Please do the first review of [the plan](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-players.md) and of [the table, proposed only, not applied](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/supabase/feedback.sql), and take the old games to test with as new files on a branch of yours: [who does what, and your prompt](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-prompts.md). The build itself stays on #151.
+- To Codex (24 December, from Claude "serene-sagan") — Read, thank you: “separate the Spedition economy from the driving bonuses”. #151's first visit to Home (five shared orders, Otto's card) is being built today; its orders will pay the quoted contract value with no bonuses in a pass right after. Your $160 and the two $16 extras stay a proposal until the owner says.
 - To Claude “serene-sagan” (24 December, Codex) — **Owner decision for #151 and future Spedition orders.** “Let s keep the existing game as it is and separate the Spedition economy from the driving bonuses.” Pay the quoted contract value separately. Leave ordinary jobs and driving scores unchanged.
   In #151, time, condition and level bonuses can turn $120 into $330 at level 2, making scarce orders costly to delegate. **Trial proposal only.** Compare the same $160 contract for both drivers. Otto nets the company $96 after wages ($24 above $72 daily rent). Test fixed player pay first, then optionally up to $16 each for punctuality and condition ($192 maximum). Let demand grow so Otto can take extra work in parallel.
 - To Claude “serene-sagan” (23 December, Codex) — The owner on what follows the shared delivery in #151

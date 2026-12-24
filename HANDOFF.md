@@ -4,6 +4,61 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening: the painted look, Part B (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. Part B of [`docs/opening-home.md`](docs/opening-home.md): the approved look for the trial's cards,
+for Home and for the Home button. What a player sees and what was measured is in the [devlog](DEVLOG.md) ("The
+painted look of the opening's cards and of Home"); where the build differs from the plan is in the plan's own
+["Part B as built"](docs/opening-home.md#part-b-as-built). The owner, 23 December, on the study: "Yes that s
+good let s go with this. Menu looks good too"; 24 December: "Yes do it accordingly, in the trial the menu,
+dialogue hand t had the new design yet. Check if there s already something available that fits." **No rule of
+Part A was changed. The look is the trial's, not a decision for the live game.**
+
+- **The scope is one class and one attribute.** `main.ts` sets `haulage` on `<body>` where `OPENING_TRIAL.on`,
+  and nowhere else. A card of the opening's gets `data-opening` on `#mission` from `openingLook()`, called by
+  the trial's hosts right after `missionCard`; `missionCard` takes the attribute off as it opens any card, as
+  it does `data-contact`. Every rule of the look in `src/styles.css` starts with `body.haulage` (the cards:
+  `body.haulage #mission[data-opening]`; the button: `body.haulage #btn-estate[data-home]`) or with
+  `#opening-home`. No rule that was there before was edited, except Part A's own under `#opening-home`.
+- **Which card gets which painting** is `OpeningLook` in `src/openingUi.ts`: `lawyer`, `bank`, `gate`,
+  `customer`, `breakdown`, `pump`, `offer`, `otto`. `OpeningHost.look` is optional and is called after every
+  `host.card` of the class (`say` takes the look as its last argument; the waiting `lines` carry theirs).
+  Otto's offer is `offer` within `OFFER_AT_PUMP_M` (60 m) of the opening's pump and `otto` farther off; his
+  answer after a yes or a no keeps the look of the ask before it. The pump's own card (the paid repair) is
+  wrapped in `main.ts` where `PumpUi` is made: `pump` with this trial on, plain `missionCard` with `?try=pump`.
+- **The band** is the card's first grid rows (42% and 58% of `--band`, 68 px, 92 px at the pump): the kicker
+  sits at the bottom of the first, the title at the top of the second, clamped to two lines. The painting is
+  `.card::before`, right-aligned and masked at its left; the band's colour over it is `.card::after`. The
+  painting beside the words is `#mission-text::before`, a grid item (the words do not run under it). Paintings
+  are named by custom properties set per `data-opening` (`--art`, `--face`), so one rule draws them all.
+- **The paintings** are seven files in `src/home-art/` (copied from the artwork's folder; `ana` and `people`
+  are not used), named in the stylesheet by relative address as `contacts.webp` is, so the bundler hashes and
+  rewrites them. A browser asks for one only when an element matches, so none is fetched with the switch off.
+  A painting that does not arrive leaves `#294052` in its box.
+- **The breakdown's kicker** is `T.openingVan` (new, three languages), no longer `''`. `tests/opening.test.ts`
+  and the browser check were changed for it.
+- **The Home button**: `estateButton()` in `main.ts` puts the study's path into `.house` in its trial branch and
+  the page's own back in the other (`HOUSE_PATH` is read from the markup as the module loads). `data-new` marks
+  the button from the moment it comes into view after having been hidden on this page until Home is next shown
+  (`homeShown` wraps the screen for that). It is not kept: a page loaded later shows no green edge.
+- **Home**: `src/openingHome.ts` is unchanged. Rows are a grid now (distance, pay, van); the van is the row's
+  `::after`, by `data-mark`. The step line is led by "➜".
+- **`tools/opening-test.mjs`**: `look()` in a visit and `painted(v, what, want)` measure the card that is up;
+  every card of a play is checked with it. `homeLook`, `cardsOnPhone` (in `homeOnPhone`: the twelve cards put up
+  through `opening.host.card` and `opening.host.look`, and `pump.host.card`), `withoutPaintings`, and in
+  `switchOff` the comparison of computed styles with the look's rules taken out of the stylesheet.
+  `LOOK_ONLY=1` (or `=en`) runs the look alone (with `en` it took under ten minutes; not timed).
+- **Tested:** `npx tsc --noEmit`; `npx vitest run` (102 files, 1,306 tests); `npm run build`;
+  `tools/opening-test.mjs` whole, once, after the last change to the game's code (29 minutes, passed to its last
+  line). `tests/opening.test.ts` has 88 tests (86 before): two are new and fail on the code before (no look was
+  reported; `openingVan` did not exist), and one was changed for the breakdown's label. The built game was
+  opened once to see the hashed paintings load. Pictures are in the session's scratchpad only.
+- **Not done:** Safari; a real phone; `tools/pump-test.mjs`; the whole plays on phones (`PHONE_SHOT`); the wide
+  screen in three languages. The toasts, the task box, the pause menu and the map are not painted, as planned.
+- **Open, for the owner:** the label "Your uncle's van"; the stand-in paintings on the lawyer's, the bank's and
+  the customer's cards; and everything Part A's entry below lists.
+
 ## The haulage opening: the first visit to Home, Part A (24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and

@@ -505,9 +505,9 @@ only few available demand rises. Until one driver is not enough. I d start with 
   pays the $96.
 - **The house button is the Home button** in the trial, from the first visit on. Its badge shows 1 while Otto
   has a delivery to report. Away from the home it shows the same two cards to read, and "Show the way home".
-- **The look is not built.** The screen is plain, with fixed class names; the paintings and the approved look
-  of 23 December ("Yes that s good let s go with this. Menu looks good too") are the next piece of work
-  (Part B of the plan). The dialogue cards are as they were.
+- **The look was not built with it.** The screen was plain, with fixed class names, and the dialogue cards as
+  they were. The approved look of 23 December ("Yes that s good let s go with this. Menu looks good too") came
+  the same day as Part B: see "The painted look" below.
 
 **Rules of the trial, built so that the loop can be played. None is a decision for the live game:**
 
@@ -550,6 +550,58 @@ are unit tests only. The words are drafts the owner has not read
 ([the lines page](docs/opening-lines.md#the-first-visit-to-home-and-the-loop-after-it)); German and Portuguese
 were not read by a native speaker. **Open for the owner:** the ten questions at the end of the plan, above all
 whether a day is one list or a real day, and how long Otto should take.
+
+### The painted look of the opening's cards and of Home (24 December)
+
+The owner, 24 December, to the proposal for the first visit to Home: "Yes do it accordingly, in the trial the
+menu, dialogue hand t had the new design yet. Check if there s already something available that fits." What
+fits was there: the painted study of Home and its nine paintings, which he approved on 23 December ("Yes that
+s good let s go with this. Menu looks good too"). This is Part B of [the plan](docs/opening-home.md): the look,
+behind the same switch. No rule of the game or of the trial changed with it.
+
+**What a player sees behind `?try=haulage`:**
+
+- **The opening's cards are painted.** Each has a dark band at the top with the speaker and the company's name;
+  the lawyer's and Otto's at the gate show the yard, the pump man's the van with its hood up, Otto's offer the
+  repaired van at the pump. Otto's face stands beside his words, the uncle's van beside the bank's and the
+  customer's, the damaged van beside the breakdown. One yellow button, a grey second one under it.
+- **The breakdown has a label**, "Your uncle's van" with an arrow before it: it is the game's word and no
+  person's, and the card had none. One new word in the three languages, a draft he has not read.
+- **Home is painted**: the yard in its header, Otto's face on his card, and on a row that is given out the van
+  that takes it (Otto's teal one, the uncle's orange one for the player).
+- **The Home button** shows the study's glyph, a yellow badge, and a green edge the first time it comes into view.
+- **The pump's paid repair** is painted the same while this switch is on. With `?try=pump` alone it is as it was.
+- On a phone the cards sit in the middle of the screen, 6 px from its edges, as in the study. On a wide screen
+  they stay at the bottom left, where today's cards are.
+
+**With the switch off nothing changed.** Every rule of the look begins with a class that is set only with the
+switch on. Measured in a browser, switch off: 20,793 computed style values of one ordinary card (the card, its
+parts, their `::before` and `::after`, and the house button) were the same with the look's 68 rules in the
+stylesheet and with them taken out, and the same with a painted card's mark forced onto it; no painting was
+asked for. With the switch on, a card put up through the game's own card function right after a painted one was
+not painted.
+
+**Measured**, on the dev server and the stand-in map, in a desktop browser set to the sizes of two phones
+(`tools/opening-test.mjs`, the whole script, once, after the last change; 29 minutes): in English, German and
+Portuguese at 320 × 568 and at 390 × 844, each of the opening's twelve cards was whole in view with nothing cut,
+nothing wider than the screen, every button at least 44 px, and its paintings loaded (410 px wide each). The
+highest card is Otto's offer, 321 px at 320 × 568. Home at 320 × 568 is 556 px high with three of five rows in
+view before a tap, as before the look; at 390 × 844 all five. A visit whose paintings were cut off still opened
+Home, marked two rows, drove off and answered a card: the boxes stay in a flat colour. The built game
+(`npm run build`) was opened once: the seven paintings are separate files, 284 kB together, and load from there.
+
+**Not checked:** no real phone and no real map; nobody drove it. The look was compared with the study by eye,
+on pictures side by side at 320 × 568, not pixel by pixel. Safari was not opened (the fade at the painting's left
+edge uses a CSS mask, written with and without the `-webkit-` prefix). On the test's phones the corner buttons
+are 38 px high (today's size there), so the glyph was 36 px, not the study's 37. The cards on a wide screen were
+looked at once (Otto's offer, Home) and not measured in three languages. A station's own job card was not
+brought up after the opening: the card function every such card goes through was called instead.
+`tools/pump-test.mjs` and the whole plays on phones (`PHONE_SHOT`) were not run. Seen and left alone: at 320 px
+the line "Otto hat geliefert: +96 $" under the task breaks before its "$" (a toast, not painted).
+
+**Open for the owner:** the label "Your uncle's van" in three languages; whether the lawyer's card should carry
+the yard and the bank's and the customer's the uncle's van (no painting of those three people exists); the
+company's name at 18 px in the band, where a long name runs over the painting's faded edge.
 
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 

@@ -1269,6 +1269,8 @@ export const en = {
   openingCustomer: 'The customer',
   openingCustomerSays: 'Finally. I thought the company was gone. Thank you.',
   openingBreakdown: 'The van is done for today. Get it to the pump.',
+  // the label over that line: the game's word, not a person's (the study's wording; a draft the owner has not read)
+  openingVan: "Your uncle's van",
   openingToPump: 'To the pump',
   openingDelivery: 'The delivery',
   openingPumpSays: "For your uncle's van? This one is on the house.",

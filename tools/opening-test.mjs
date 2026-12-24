@@ -18,7 +18,7 @@
 // and no further (the deliveries set by hand in the kept record); "Just drive" on the first visit ends the
 // opening with nothing given out and nothing starting by itself for 60 s; Home's size on two phones; and with
 // the switch off none of it exists. HOME_ONLY=1 plays one visit from a record set at the way home (about three
-// minutes) and the switch-off check, for work on Home alone; HOME_SHOT=<directory> keeps pictures of Home.
+// minutes) and the switch-off check, for work on Home alone; LOOK_ONLY=1 (or =en) checks the painted look alone; HOME_SHOT=<directory> keeps pictures of Home.
 // After the owner's drive of 23 December it also checks: the film "The Keys" is offered once at the bank
 // (its file is answered by a stand-in that never arrives) and the opening goes on when it is skipped; after each
 // of the opening's deliveries the game's own line "Delivered +$X" is on the screen with no card over it, and the
@@ -41,6 +41,15 @@
 // one key, and none of the counts'); after it no first-flat meter and no chapter of today's story; with the switch off the tour as
 // today and no key; with a friend's run in the link, the run. It prints the ways by road it found, in metres,
 // and for each whole play the active seconds and the list of the developer console's "Counts (not sent)".
+// The painted look (Part B of docs/opening-home.md, 24 December): each card of a play names its painting
+// (`data-opening` on #mission) and the painting is loaded (decoded from the address the stylesheet computed); the
+// card's corners, its one yellow button, buttons of 44 px, nothing wider than the screen, nothing cut; Home's
+// yard, Otto's face and the vans of marked rows; the Home button's glyph, its yellow badge and its green edge
+// while new; in the three languages on two phones every card of the opening put up through the opening's own
+// card function; a card of today's game put up after a painted one is not painted; a visit whose paintings never
+// arrive still plays Home and a card; and with the switch off no class, no request, and one ordinary card whose
+// computed style (every property of the card, its parts and their ::before and ::after, and of the house
+// button) is the same with the look's rules in the stylesheet and with them taken out of it.
 // Needs Playwright (see tools/ui-test.mjs). PHONE_SHOT=<directory> keeps four pictures from a phone 390 px wide:
 // opening-lawyer.png, opening-minus.png (the cash with the minus), opening-pump.png (the free repair) and
 // opening-otto.png (Otto's offer), opening-delivered.png (the delivered moment of the player's own delivery),
@@ -68,7 +77,7 @@ const WORDS = {
     debt: "Your uncle's debt at the bank",
     otto: "I'm Otto, I live here. I kept the rent aside since your uncle died; that settles the bank. And here is today's.",
     delivery: 'Your uncle promised one last delivery. Can you take it?',
-    customer: 'The customer', customerSays: 'Finally. I thought the company was gone. Thank you.', breakdown: 'The van is done for today. Get it to the pump.',
+    customer: 'The customer', customerSays: 'Finally. I thought the company was gone. Thank you.', van: "Your uncle's van", breakdown: 'The van is done for today. Get it to the pump.',
     toPump: 'To the pump', pump: 'The pump', aDelivery: 'The delivery', pumpSays: "For your uncle's van? This one is on the house.",
     offer: 'Two deliveries are waiting. I could take one with my van. What do you say?', yes: 'Take one, Otto', no: "I'll drive myself",
     afterYes: 'Good. I drive for you now, so the rent stops. Fair?', afterNo: 'All right. The offer stands.', again: 'Two again. Shall I take one this time?',
@@ -89,7 +98,7 @@ const WORDS = {
     debt: 'Die Schulden deines Onkels bei der Bank',
     otto: 'Ich bin Otto, ich wohne hier. Seit dein Onkel gestorben ist, habe ich die Miete zurückgelegt; damit ist die Bank erledigt. Und hier ist die von heute.',
     delivery: 'Dein Onkel hat noch eine Lieferung zugesagt. Übernimmst du sie?',
-    customer: 'Die Kundin', customerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.', breakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
+    customer: 'Die Kundin', customerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.', van: 'Onkels Transporter', breakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
     toPump: 'Zur Tankstelle', pump: 'Die Tankstelle', aDelivery: 'Die Lieferung', pumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
     afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
@@ -107,7 +116,7 @@ const WORDS = {
     debt: 'A dívida do seu tio no banco',
     otto: 'Sou o Otto, moro aqui. Desde que seu tio morreu, guardei o aluguel; isso quita o banco. E aqui está o de hoje.',
     delivery: 'Seu tio prometeu uma última entrega. Você faz?',
-    customer: 'O cliente', customerSays: 'Finalmente. Achei que a empresa tinha acabado. Obrigado.', breakdown: 'A van não aguenta mais hoje. Leve-a ao posto.',
+    customer: 'O cliente', customerSays: 'Finalmente. Achei que a empresa tinha acabado. Obrigado.', van: 'A van do seu tio', breakdown: 'A van não aguenta mais hoje. Leve-a ao posto.',
     toPump: 'Ao posto', pump: 'O posto', aDelivery: 'A entrega', pumpSays: 'Para a van do seu tio? Essa é por conta da casa.',
     offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
     afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
@@ -122,7 +131,7 @@ const WORDS = {
 const LOCALE = { en: 'en-GB', de: 'de-DE', pt: 'pt-BR' };
 
 /** A visit by a fresh browser with these words after `try=`: the game on the stand-in map, landed. */
-async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'en', query = '' } = {}) {
+async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'en', query = '', noArt = false } = {}) {
   const ctx = await browser.newContext({ viewport, locale: LOCALE[lang], ...(viewport.width < 500 ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}) });
   const page = await ctx.newPage();
   page.setDefaultTimeout(90000);
@@ -133,6 +142,8 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
   // every request for a painting of Home's (the approved look, not built yet: none with the switch off, ever)
   const art = [];
   page.on('request', (r) => void (r.url().includes('home-art') && art.push(r.url())));
+  // a visit whose paintings never arrive (`noArt`): the cards and Home must still work
+  if (noArt) await page.route('**/home-art/**', (r) => r.abort());
   // nothing is counted or saved
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'offline' } }));
   await fakeMap(page);
@@ -335,6 +346,43 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
         later: !document.querySelector('#btn-mission-later').hidden,
       });
   };
+  /**
+   * The look of the card that is up (the painted look of the trial, `body.haulage #mission[data-opening]`): which
+   * painting it names, whether the paintings the stylesheet computed for it are loaded (their natural width, 0
+   * for one that did not arrive, null where there is none), and what must fit.
+   */
+  const look = () => page.evaluate(async () => {
+    const m = document.querySelector('#mission');
+    const c = m.querySelector('.card');
+    const text = m.querySelector('#mission-text');
+    const box = (e) => e.getBoundingClientRect();
+    const art = async (e, pseudo) => {
+      const st = getComputedStyle(e, pseudo);
+      const u = /url\("?([^")]+)"?\)/.exec(st.backgroundImage)?.[1];
+      if (st.content === 'none' || !u) return null;
+      const i = new Image();
+      i.src = u;
+      await i.decode().catch(() => undefined);
+      return { file: u.split('/').pop().replace(/\.webp.*$/, ''), wide: i.naturalWidth, w: Math.round(parseFloat(st.width)), h: Math.round(parseFloat(st.height)) };
+    };
+    const buttons = [...m.querySelectorAll('.row button')].filter((b) => !b.hidden);
+    const b = box(c);
+    const title = m.querySelector('#mission-title');
+    return {
+      opening: m.dataset.opening ?? null, body: document.body.classList.contains('haulage'),
+      radius: getComputedStyle(c).borderTopLeftRadius, padding: getComputedStyle(c).paddingTop,
+      head: await art(c, '::before'), face: await art(text, '::before'),
+      card: [Math.round(b.width), Math.round(b.height)],
+      inView: b.left >= -0.5 && b.top >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5,
+      scrolls: c.scrollHeight > c.clientHeight + 1,
+      wide: Math.max(document.documentElement.scrollWidth, ...[...c.querySelectorAll('*')].filter((e) => !e.hidden).map((e) => Math.ceil(box(e).right))) - innerWidth,
+      pageScrolls: document.documentElement.scrollHeight > innerHeight + 1,
+      small: buttons.map(box).filter((r) => r.width < 43.5 || r.height < 43.5).length,
+      buttonsIn: buttons.map(box).every((r) => r.bottom <= innerHeight + 0.5 && r.top >= b.top),
+      yellow: buttons.filter((e) => getComputedStyle(e).backgroundColor === 'rgb(255, 212, 0)').length,
+      titleCut: title.scrollHeight > title.clientHeight + 1, textCut: text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1,
+    };
+  });
   /** the card's one button; done once that card is gone (the next one may be up already) */
   const yes = async () => {
     const was = await page.evaluate(() => document.querySelector('#mission-text').textContent);
@@ -377,7 +425,38 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       const real = (k) => (JSON.parse(localStorage.getItem('haulage-opening')).places[k].made ? 'made up' : 'on the map');
       return { 'home → lawyer': way('home', 'lawyer'), 'lawyer → bank': way('lawyer', 'bank'), 'bank → home': way('bank', 'home'), 'home → customer': way('home', 'customer'), 'customer → pump': way('customer', 'pump'), bank: real('bank'), pump: real('pump') };
     });
-  return { ctx, page, landed, steps, getIn, stand, state, card, yes, no, carry, tally, seconds, counts, ways, films, skipFilm, deliveredMoment, sinceDelivered, quietFor, home, tapRow, homeButton, nearHome, board, toasts, art };
+  return { ctx, page, landed, steps, getIn, stand, state, card, yes, no, carry, tally, seconds, counts, ways, films, skipFilm, deliveredMoment, sinceDelivered, quietFor, home, tapRow, homeButton, nearHome, board, toasts, art, look, noArt };
+}
+
+/** which paintings a card of the opening's carries: in its band, and beside its words (the plan's B3) */
+const PAINTED = {
+  lawyer: ['yard', null], bank: [null, 'van-uncle'], gate: ['yard', 'otto'], customer: [null, 'van-uncle'], breakdown: [null, 'van-damaged'],
+  pump: ['pump-damaged', null], offer: ['pump-repaired', 'otto'], otto: [null, 'otto'],
+};
+/** how large the painting beside the words is, and how high the band */
+const FACE = { gate: [56, 56], offer: [76, 76], otto: [76, 76], bank: [53, 42], customer: [53, 42], breakdown: [53, 42] };
+/**
+ * The card that is up is painted as `want` (a key of PAINTED), or, with `want` null, is a card of today's game:
+ * no mark on it and the card's own corners and padding. Measured on whatever screen the visit has.
+ */
+async function painted(v, what, want) {
+  const m = await v.look();
+  if (!want) {
+    // (today's card has no band: its own padding all round, and no painting; its yes is yellow as it always was)
+    assert.deepEqual({ opening: m.opening, head: m.head, face: m.face, padded: m.padding !== '0px' }, { opening: null, head: null, face: null, padded: true }, `${what}: a card of today's game is not painted`);
+    return m;
+  }
+  const [head, face] = PAINTED[want];
+  const loaded = v.noArt ? 0 : 410;
+  assert.equal(m.body, true, `${what}: the class of the trial is on the body`);
+  assert.equal(m.opening, want, `${what}: the card names its painting`);
+  assert.deepEqual(m.head && { file: m.head.file, wide: m.head.wide, h: m.head.h }, head && { file: head, wide: loaded, h: want === 'pump' || want === 'offer' ? 92 : 68 }, `${what}: the band's painting, loaded`);
+  assert.deepEqual(m.face && { file: m.face.file, wide: m.face.wide, w: m.face.w, h: m.face.h }, face && { file: face, wide: loaded, w: FACE[want][0], h: FACE[want][1] }, `${what}: the painting beside the words, loaded`);
+  assert.deepEqual({ radius: m.radius, padding: m.padding, yellow: m.yellow }, { radius: '18px', padding: '0px', yellow: 1 }, `${what}: the painted card, with one yellow button`);
+  assert.ok(m.wide <= 0, `${what}: nothing is wider than the screen: ${m.wide}`);
+  assert.deepEqual({ inView: m.inView, scrolls: m.scrolls, page: m.pageScrolls, small: m.small, buttonsIn: m.buttonsIn, titleCut: m.titleCut, textCut: m.textCut },
+    { inView: true, scrolls: false, page: false, small: 0, buttonsIn: true, titleCut: false, textCut: false }, `${what}: the whole card is in view, nothing is cut, every button is at least 44 px`);
+  return m;
 }
 
 /**
@@ -394,6 +473,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   await v.stand('lawyer');
   let c = await v.card();
   assert.deepEqual(c, { kicker: W.lawyer, title: W.company, text: W.lawyerSays, yes: lang === 'en' ? W.gotIt : c.yes, no: null, later: false }, `${lang}: the lawyer's card`);
+  await painted(v, `${lang}: the lawyer's card`, 'lawyer');
   if (shots) {
     await v.page.screenshot({ path: path.join(shots, 'opening-lawyer.png') });
     console.log(`  ${path.join(shots, 'opening-lawyer.png')}`);
@@ -404,6 +484,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   await v.stand('bank');
   c = await v.card();
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.bank, text: W.bankSays, no: null }, `${lang}: the bank's card`);
+  await painted(v, `${lang}: the bank's card`, 'bank');
   assert.equal(await v.films(), '', `${lang}: no film before the van is handed over`);
   await v.yes();
   // "The Keys" comes up as the van is handed over; left alone, its player gives up by itself (its file never arrives)
@@ -449,9 +530,11 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   await v.stand('home');
   c = await v.card();
   assert.deepEqual({ kicker: c.kicker, title: c.title, text: c.text, no: c.no }, { kicker: 'Otto', title: W.company, text: W.otto, no: null }, `${lang}: Otto's line`);
+  await painted(v, `${lang}: Otto at the gate`, 'gate');
   await v.yes();
   c = await v.card();
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: 'Otto', text: W.delivery, no: null }, `${lang}: Otto's delivery`);
+  await painted(v, `${lang}: Otto's delivery`, 'gate');
   s = await v.state();
   assert.equal(s.shown, W.rent, `${lang}: the minus is gone and today's rent is there`);
   assert.equal(s.caption, null);
@@ -465,10 +548,12 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   assert.ok(first.toast && !first.card && first.hud === 'visible', `${lang}: the first delivery's own "delivered" is seen, with no card over it: ${JSON.stringify(first)}`);
   c = await v.card(400);
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.customer, text: W.customerSays, no: null }, `${lang}: the customer's line`);
+  await painted(v, `${lang}: the customer's line`, 'customer');
   assert.ok((await v.sinceDelivered()) >= 2.9, `${lang}: the customer's card waits a beat: ${await v.sinceDelivered()}`);
   await v.yes();
   c = await v.card();
-  assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: '', text: W.breakdown, no: null }, `${lang}: the breakdown`);
+  assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.van, text: W.breakdown, no: null }, `${lang}: the breakdown`);
+  await painted(v, `${lang}: the breakdown`, 'breakdown');
   await v.yes();
   await v.steps(3);
   s = await v.state();
@@ -479,6 +564,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   await v.stand('pump');
   c = await v.card(400);
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.pump, text: W.pumpSays, no: null }, `${lang}: the pump man's line`);
+  await painted(v, `${lang}: the pump man's line`, 'pump');
   s = await v.state();
   assert.equal(s.hp, 100, `${lang}: the van is whole`);
   assert.equal(s.cash, cash, `${lang}: and it cost nothing`);
@@ -492,6 +578,9 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
   for (const answer of answers) {
     c = await v.card(400);
     assert.deepEqual({ kicker: c.kicker, title: c.title, text: c.text, yes: c.yes, no: c.no }, { kicker: 'Otto', title: W.company, text: asked ? W.again : W.offer, yes: W.yes, no: W.no }, `${lang}: Otto's offer, ask ${asked + 1}`);
+    // at the pump the pump's painting; asked again where the player's own delivery ended, the plain band
+    const where = asked ? 'otto' : 'offer';
+    await painted(v, `${lang}: Otto's offer, ask ${asked + 1}`, where);
     if (shots && !asked) {
       await v.page.screenshot({ path: path.join(shots, 'opening-otto.png') });
       console.log(`  ${path.join(shots, 'opening-otto.png')}`);
@@ -503,6 +592,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
       await v.no();
       c = await v.card();
       assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: 'Otto', text: W.afterNo, no: null }, `${lang}: after a no`);
+      await painted(v, `${lang}: after a no`, where);
       assert.equal((await v.state()).cash, before, `${lang}: a no costs nothing`);
       await v.yes();
       await v.carry('opening-more');
@@ -513,6 +603,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'dr
       await v.yes();
       c = await v.card();
       assert.deepEqual({ kicker: c.kicker, text: c.text, yes: c.yes, no: c.no }, { kicker: 'Otto', text: W.afterYes, yes: 'OK', no: null }, `${lang}: after a yes, a button that answers his question, and no sum`);
+      await painted(v, `${lang}: after a yes`, where);
       await v.yes();
       await ending(v, lang, { cashAtYes, shots, how, secs, viewport });
     }
@@ -996,6 +1087,129 @@ async function homeAlone() {
 }
 
 /**
+ * The look of Home as it is on the screen: the paintings the stylesheet computed, loaded (their natural width;
+ * 0 for one that did not arrive), their boxes, and the one yellow button.
+ */
+async function homeLook(v) {
+  return v.page.evaluate(async () => {
+    const r = document.querySelector('#opening-home');
+    const art = async (e, pseudo) => {
+      if (!e) return null;
+      const st = getComputedStyle(e, pseudo);
+      const u = /url\("?([^")]+)"?\)/.exec(st.backgroundImage)?.[1];
+      if ((pseudo && st.content === 'none') || !u) return null;
+      const i = new Image();
+      i.src = u;
+      await i.decode().catch(() => undefined);
+      return { file: u.split('/').pop().replace(/\.webp.*$/, ''), wide: i.naturalWidth, w: Math.round(parseFloat(st.width)), h: Math.round(parseFloat(st.height)) };
+    };
+    const card = r.querySelector('.oh');
+    return {
+      body: document.body.classList.contains('haulage'), radius: getComputedStyle(card).borderTopLeftRadius,
+      yard: await art(r.querySelector('.oh-head'), '::before'), face: await art(r.querySelector('.oh-face'), null),
+      otto: await art(r.querySelector('.oh-row[data-mark="otto"], .oh-row[data-mark="out"]'), '::after'), you: await art(r.querySelector('.oh-row[data-mark="you"]'), '::after'),
+      plain: await art(r.querySelector('.oh-row[data-mark=""]'), '::after'),
+      yellow: [...r.querySelectorAll('button')].filter((b) => !b.hidden && getComputedStyle(b).backgroundColor === 'rgb(255, 212, 0)').length,
+    };
+  });
+}
+
+/**
+ * Every card of the opening on this screen, in the page's language: put up through the opening's own card
+ * function and its own mark (`opening.host.card`, `opening.host.look`: what `OpeningUi` calls), with the words
+ * of the game's own table, measured (`painted`) and answered by its button. Then the pump's paid repair through
+ * the pump's card function, and last a card through the game's card function alone, as every card of today's
+ * game comes: it must not be painted. With HOME_SHOT a picture of each.
+ */
+async function cardsOnPhone(v, lang, viewport) {
+  const cards = await v.page.evaluate(async () => {
+    const { T, money } = await import('/src/i18n.ts');
+    const price = money(40);
+    return [
+      ['lawyer', 'lawyer', T.openingLawyer, T.openingLawyerSays, T.gotIt, ''], ['bank', 'bank', T.openingBank, T.openingBankSays, T.gotIt, ''],
+      ['gate', 'gate', 'Otto', T.openingOttoGate, T.gotIt, ''], ['gate-delivery', 'gate', 'Otto', T.openingOttoDelivery, T.takeJob, ''],
+      ['customer', 'customer', T.openingCustomer, T.openingCustomerSays, T.gotIt, ''], ['breakdown', 'breakdown', T.openingVan, T.openingBreakdown, T.gotIt, ''],
+      ['pump', 'pump', T.thePump, T.openingPumpSays, T.gotIt, ''], ['offer', 'offer', 'Otto', T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo],
+      ['offer-yes', 'offer', 'Otto', T.openingOttoAfterYes, T.garageOfferOk, ''], ['offer-no', 'offer', 'Otto', T.openingOttoAfterNo, T.gotIt, ''],
+      ['again', 'otto', 'Otto', T.openingOttoAgain, T.openingOttoYes, T.openingOttoNo],
+      ['paid-repair', 'pump', T.thePump, T.pumpRepairText(price), T.pumpRepairYes(price), T.notNow, T.pumpRepairTitle],
+    ];
+  });
+  const gone = () => v.page.waitForFunction(() => document.querySelector('#mission').hidden);
+  const sizes = [];
+  for (const [name, look, kicker, text, yes, no, title] of cards) {
+    await v.page.evaluate(([look, kicker, text, yes, no, title]) => {
+      // (the paid repair is the pump's own card: its host's card function marks it by itself)
+      if (title) return void pump.host.card(title, text, yes, no, () => undefined, kicker);
+      opening.host.card(opening.company(), text, yes, no, () => undefined, kicker);
+      opening.host.look(look);
+    }, [look, kicker, text, yes, no, title ?? '']);
+    const m = await painted(v, `${lang}, ${viewport.width} × ${viewport.height}, ${name}`, look);
+    sizes.push(`${name} ${m.card[1]}`);
+    await homeShot(v, `card-${name}-${lang}-${viewport.width}.png`);
+    await v.page.locator('#btn-mission-yes').click();
+    await gone();
+  }
+  console.log(`  ${lang}, ${viewport.width} × ${viewport.height}: the opening's cards, each whole in view, px high: ${sizes.join(', ')}`);
+  // a card of today's game after a painted one: the game's card function takes the mark off
+  await v.page.evaluate(() => {
+    opening.host.card(opening.company(), 'x', 'y', '', () => undefined, 'Otto');
+    opening.host.look('gate');
+  });
+  await painted(v, `${lang}: a painted card`, 'gate');
+  await v.page.locator('#btn-mission-yes').click();
+  await gone();
+  await v.page.evaluate(() => opening.host.card('A job', 'An ordinary card of the game.', 'Yes', 'No', () => undefined));
+  const m = await painted(v, `${lang}, ${viewport.width} px: a card of today's game after a painted one`, null);
+  console.log(`  ${lang}, ${viewport.width} px: a card through the game's own card function right after a painted one: mark ${m.opening}, corners ${m.radius}, padding ${m.padding}`);
+  await v.page.locator('#btn-mission-no').click();
+  await gone();
+}
+
+/**
+ * A visit whose paintings never arrive (every request for `home-art` is cut off): Home still opens with its
+ * words, rows and buttons, a row can be marked and "Drive" ends the first visit; a card still shows its words
+ * and answers. The boxes of the paintings stay in the colour under them.
+ */
+async function withoutPaintings() {
+  const viewport = { width: 320, height: 568 };
+  const v = await visit(['haulage', 'nochristmas'], { viewport, noArt: true });
+  await v.steps(3);
+  await v.page.evaluate(() => {
+    Object.assign(opening.record, { stage: 'back', debt: false, rent: true, free: true, otto: true, earned: 330 });
+    localStorage.setItem('haulage-opening', JSON.stringify(opening.record));
+  });
+  await v.page.reload();
+  await v.landed();
+  const h = await v.home(400);
+  assert.ok(h, 'without paintings: Home opens');
+  const l = await homeLook(v);
+  assert.deepEqual({ yard: l.yard?.wide, face: l.face?.wide }, { yard: 0, face: 0 }, 'the paintings did not arrive (the check cut them off)');
+  assert.equal(plain(h.says), WORDS.en.ottoFirst);
+  assert.equal(h.rows.length, 5);
+  await v.tapRow(0);
+  await v.tapRow(1);
+  await homeShot(v, 'home-without-paintings-320.png');
+  await v.homeButton('go');
+  await v.page.waitForFunction(() => opening.stage() === 'done');
+  await v.steps(3);
+  const s = await v.state();
+  assert.ok(s.order ?? s.onBoard, 'without paintings: "Drive" put the order on board');
+  await v.page.evaluate(() => {
+    opening.host.card(opening.company(), 'Two deliveries are waiting.', 'Take one, Otto', "I'll drive myself", (yes) => void (window.answered = yes), 'Otto');
+    opening.host.look('offer');
+  });
+  const m = await painted(v, 'without paintings: Otto’s offer', 'offer');
+  await homeShot(v, 'card-without-paintings-320.png');
+  await v.page.locator('#btn-mission-no').click();
+  await v.page.waitForFunction(() => document.querySelector('#mission').hidden);
+  assert.equal(await v.page.evaluate(() => window.answered), false, 'without paintings: the card answers');
+  console.log(`  without paintings (every request for home-art cut off; ${v.art.length} were asked for): Home opened, two rows marked, "Drive" ended the first visit; a card ${m.card.join(' × ')} px answered`);
+  assert.ok(v.art.length > 0, 'the paintings were asked for');
+  await v.ctx.close();
+}
+
+/**
  * Home on a phone, from a record set at the way home: with the first visit's five orders and with a day of
  * ten (the days set by hand). Measured: nothing wider than the screen, the page does not scroll, every button
  * and row at least 44 px, the header and both footer buttons in view, only the body scrolls.
@@ -1036,10 +1250,17 @@ async function homeOnPhone(lang, viewport) {
   assert.ok(h, `${lang}: Home on the phone`);
   assert.equal(plain(h.says), W.ottoFirst);
   await check('the first visit, five orders', await measure());
+  // the look: the yard in the header, Otto's face, one yellow button, and no van on a row nobody has
+  let l = await homeLook(v);
+  assert.deepEqual(l, { body: true, radius: '18px', yard: { file: 'yard', wide: 410, w: l.yard?.w, h: 68 }, face: { file: 'otto', wide: 410, w: 56, h: 56 }, otto: null, you: null, plain: null, yellow: 1 }, `${lang}, ${viewport.width} px: Home's paintings, loaded`);
+  assert.ok(l.yard.w <= 183 && l.yard.w >= 150, `the yard's box: ${l.yard.w}`);
   await homeShot(v, `home-first-${lang}-${viewport.width}.png`);
   await v.tapRow(0);
   await v.tapRow(1);
   await check('two rows marked', await measure());
+  l = await homeLook(v);
+  assert.deepEqual({ otto: l.otto, you: l.you, yellow: l.yellow }, { otto: { file: 'van-otto', wide: 410, w: 53, h: 42 }, you: { file: 'van-uncle', wide: 410, w: 53, h: 42 }, yellow: 1 }, `${lang}, ${viewport.width} px: the vans of the two marked rows, loaded`);
+  console.log(`  ${lang}, ${viewport.width} px: the paintings loaded: the yard ${l.yard.w} × ${l.yard.h}, Otto ${l.face.w} × ${l.face.h}, Otto's van and the uncle's ${l.otto.w} × ${l.otto.h}`);
   await homeShot(v, `home-marked-${lang}-${viewport.width}.png`);
   await v.tapRow(1);
   await v.tapRow(0);
@@ -1054,6 +1275,16 @@ async function homeOnPhone(lang, viewport) {
   });
   console.log(`  ${lang}, ${viewport.width} px: the Home button ${button.w} × ${button.h} px, in view: ${button.inView}, over the cash: ${button.overCash}`);
   assert.deepEqual({ inView: button.inView, overCash: button.overCash }, { inView: true, overCash: false });
+  // its look: the study's glyph at 37 px, and a green edge while it is new on this page
+  const glyph = await v.page.evaluate(() => {
+    const b = document.querySelector('#btn-estate');
+    const g = b.querySelector('svg').getBoundingClientRect();
+    return { d: b.querySelector('.house').getAttribute('d'), w: Math.round(g.width), h: Math.round(g.height), fresh: b.dataset.new ?? null, edge: getComputedStyle(b).borderTopColor };
+  });
+  // (37 px where the button is high enough; the button keeps today's size, and in one 38 px high the glyph is 36)
+  const size = Math.min(37, button.h - 2);
+  assert.deepEqual(glyph, { d: 'M10 22l10-10 10 10h-3v1h6v8H22v-7h-5v7h-4v-9z', w: size, h: size, fresh: 'true', edge: 'rgb(95, 211, 138)' }, `${lang}, ${viewport.width} px: the Home glyph, new`);
+  console.log(`  ${lang}, ${viewport.width} px: the Home glyph ${glyph.w} × ${glyph.h} px, with the green edge of a new button`);
   await homeShot(v, `home-button-${lang}-${viewport.width}.png`);
   // a day of ten: the days completed by hand
   await v.page.evaluate(() => {
@@ -1069,6 +1300,20 @@ async function homeOnPhone(lang, viewport) {
   await check('a day of ten', await measure());
   await homeShot(v, `home-ten-${lang}-${viewport.width}.png`);
   await v.homeButton('skip');
+  // Home was seen: the button is no longer new
+  assert.equal(await v.page.evaluate(() => document.querySelector('#btn-estate').dataset.new ?? null), null, `${lang}: the Home button is not new once Home was opened`);
+  // the badge, with something of Otto's to report (set by hand): yellow
+  await v.page.evaluate(() => void (opening.record.board.owed = { n: 1, sum: 96 }));
+  await v.steps(3);
+  const badge = await v.page.evaluate(() => {
+    const e = document.querySelector('#estate-free');
+    const st = getComputedStyle(e);
+    opening.record.board.owed = { n: 0, sum: 0 };
+    return { shown: !e.hidden, text: e.textContent, back: st.backgroundColor, ink: st.color };
+  });
+  assert.deepEqual(badge, { shown: true, text: '1', back: 'rgb(255, 212, 0)', ink: 'rgb(28, 31, 36)' }, `${lang}: the Home button's badge`);
+  await v.steps(3);
+  await cardsOnPhone(v, lang, viewport);
   await v.ctx.close();
 }
 
@@ -1087,6 +1332,62 @@ async function switchOff(v) {
   assert.deepEqual(menu, { estate: true, home: false }, 'the house button opens the Real estate tab, as today');
   assert.deepEqual(v.art, [], 'no file of home-art is asked for');
   await v.page.locator('#btn-menu-close').click();
+  // One ordinary card, with the switch off: every computed property of the card, its parts and their ::before
+  // and ::after, and of the house button, (a) as the page is, (b) with the mark of a painted card forced onto it
+  // (nothing may match without the body's class), (c) with every rule of the look taken out of the stylesheet.
+  // All three must be the same: the look's rules, present, change nothing here.
+  const same = await v.page.evaluate(async () => {
+    const $ = (id) => document.getElementById(id);
+    const was = { hidden: $('mission').hidden, kicker: $('mission-kicker').textContent, title: $('mission-title').textContent, text: $('mission-text').textContent, yes: $('btn-mission-yes').textContent, no: $('btn-mission-no').textContent, noHidden: $('btn-mission-no').hidden };
+    $('mission-kicker').textContent = 'Private mission open now';
+    $('mission-title').textContent = 'Supply run';
+    $('mission-text').textContent = 'An ordinary card of the game, two lines of it, to be compared.';
+    $('btn-mission-yes').textContent = 'Take the job';
+    $('btn-mission-no').textContent = 'Not now';
+    $('btn-mission-no').hidden = false;
+    $('mission').hidden = false;
+    const parts = ['#mission', '#mission .card', '#mission-kicker', '#mission-title', '#mission-text', '#mission .row', '#btn-mission-yes', '#btn-mission-no', '#btn-estate', '#btn-estate svg', '#btn-estate .house', '#btn-estate .track', '#estate-free', 'body'];
+    const snap = () => {
+      const out = {};
+      for (const sel of parts) for (const pseudo of [null, '::before', '::after']) {
+        const st = getComputedStyle(document.querySelector(sel), pseudo);
+        for (const k of st) out[`${sel}${pseudo ?? ''} ${k}`] = st.getPropertyValue(k);
+      }
+      return out;
+    };
+    const diff = (a, b) => Object.keys(a).filter((k) => a[k] !== b[k]).map((k) => `${k}: ${a[k]} / ${b[k]}`);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const present = snap();
+    $('mission').dataset.opening = 'gate';
+    const marked = snap();
+    delete $('mission').dataset.opening;
+    // the look's rules, counted and taken out (also those inside a media rule)
+    let rules = 0;
+    const strip = (list) => {
+      for (let i = list.cssRules.length - 1; i >= 0; i--) {
+        const r = list.cssRules[i];
+        if (r.cssRules && !r.selectorText) strip(r);
+        else if (/body\.haulage|#opening-home/.test(r.selectorText ?? '')) {
+          list.deleteRule(i);
+          rules++;
+        }
+      }
+    };
+    for (const sheet of document.styleSheets) strip(sheet);
+    const left = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /body\.haulage|#opening-home/.test(r.cssText)).length;
+    const without = snap();
+    const card = getComputedStyle(document.querySelector('#mission .card'));
+    const seen = { radius: card.borderTopLeftRadius, padding: card.paddingTop, background: card.backgroundColor, properties: Object.keys(present).length };
+    Object.assign($('mission'), { hidden: was.hidden });
+    $('mission-kicker').textContent = was.kicker; $('mission-title').textContent = was.title; $('mission-text').textContent = was.text;
+    $('btn-mission-yes').textContent = was.yes; $('btn-mission-no').textContent = was.no; $('btn-mission-no').hidden = was.noHidden;
+    return { rules, left, marked: diff(present, marked), without: diff(present, without), seen };
+  });
+  console.log(`  with the switch off, one ordinary card: ${same.seen.properties} computed values (the card, its parts, their ::before and ::after, the house button); with the mark of a painted card forced on: ${same.marked.length} differ; with the look's ${same.rules} rules taken out of the stylesheet: ${same.without.length} differ. The card: corners ${same.seen.radius}, padding ${same.seen.padding}, ${same.seen.background}`);
+  assert.ok(same.rules >= 60 && same.left === 0, `the look's rules were in the stylesheet and were taken out: ${same.rules}, left ${same.left}`);
+  assert.deepEqual(same.marked, [], 'with the switch off a card is not painted even with the mark on it');
+  assert.deepEqual(same.without, [], 'with the switch off the card and the house button are styled the same with and without the look’s rules');
+  assert.deepEqual(v.art, [], 'and still no file of home-art was asked for');
 }
 
 try {
@@ -1098,8 +1399,22 @@ try {
     await off.steps(6);
     await switchOff(off);
     await off.ctx.close();
+    await withoutPaintings();
     assert.deepEqual(errors, [], 'no error on the page');
     console.log('OK (Home alone)');
+    process.exit(0);
+  }
+  // LOOK_ONLY=1 (or =en): the painted look alone: Home and every card of the opening on the two phones, the
+  // switch-off comparison, and a visit without paintings
+  if (process.env.LOOK_ONLY) {
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const lang of process.env.LOOK_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await homeOnPhone(lang, viewport);
+    const off = await visit(['nochristmas']);
+    await off.steps(6);
+    await switchOff(off);
+    await off.ctx.close();
+    await withoutPaintings();
+    assert.deepEqual(errors, [], 'no error on the page');
+    console.log('OK (the look alone)');
     process.exit(0);
   }
   // PHONE_ONLY=1 with PHONE_SHOT: the phone's pass alone, for a quick look at the pictures
@@ -1303,7 +1618,7 @@ try {
   await v.yes();
   c = await v.card();
   console.log(`  the card: ${c.kicker || '(nobody)'} / ${c.title} / ${c.text} / [${c.yes}]`);
-  assert.deepEqual(c, { kicker: '', title: WORDS.en.company, text: WORDS.en.breakdown, yes: 'Got it', no: null, later: false });
+  assert.deepEqual(c, { kicker: WORDS.en.van, title: WORDS.en.company, text: WORDS.en.breakdown, yes: 'Got it', no: null, later: false });
   await v.yes();
   await v.steps(4);
   s = await v.state();
@@ -1404,6 +1719,9 @@ try {
   c = await v.card(400);
   console.log(`  the card: ${c?.kicker} / ${c?.title} / ${c?.text} / [${c?.yes}] [${c?.no}]`);
   assert.ok(c && c.yes.includes('$40'), 'the repair is offered at $40');
+  // the pump's own card, with the opening's trial on: painted as the opening's pump is, yellow to repair
+  const paidLook = await painted(v, 'the paid repair', 'pump');
+  console.log(`  painted: ${paidLook.opening}, the band ${paidLook.head.file} (${paidLook.head.wide} px loaded), the card ${paidLook.card.join(' × ')} px`);
   await v.no();
   s = await v.state();
   assert.equal(s.hp, 60, 'left: nothing repaired');
@@ -1516,6 +1834,8 @@ try {
   }
   console.log('Home on two phones, from a record set at the way home: 320 × 568 and 390 × 844, in three languages, with five orders and with ten');
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const lang of ['en', 'de', 'pt']) await homeOnPhone(lang, viewport);
+  console.log('A visit whose paintings never arrive');
+  await withoutPaintings();
   assert.deepEqual(errors, [], 'no error on the page');
   console.log('OK');
 } finally {

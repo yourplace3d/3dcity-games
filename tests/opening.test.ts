@@ -10,7 +10,7 @@ import { orderPay } from '../src/game/depot';
 import { WAGE } from '../src/game/staff';
 import { RoadNet } from '../src/game/roads';
 import { openingTrial } from '../src/openingTrial';
-import { OpeningUi, type HomeAct, type HomeShown, type OpeningHost } from '../src/openingUi';
+import { OFFER_AT_PUMP_M, OpeningUi, type HomeAct, type HomeShown, type OpeningHost } from '../src/openingUi';
 import { OPENING } from '../src/linkCount';
 import { money as moneyOf } from '../src/i18n';
 import { en } from '../src/lang/en';
@@ -274,6 +274,8 @@ function screen(over: { trial?: OpeningHost['trial']; cash?: number; name?: stri
     coach: null as string | null, caption: null as string | null, first: false, blocked: false, touch: false, paid: 0, films: 0,
     /** Home as it is shown, or null; what it reports; how often it was put up */
     home: null as HomeShown | null, act: null as ((a: HomeAct) => void) | null, homes: 0,
+    /** the painting each card of the opening's was given, in the order of the cards */
+    looks: [] as string[],
   };
   const ui = new OpeningUi({
     game: game as unknown as Game,
@@ -294,6 +296,7 @@ function screen(over: { trial?: OpeningHost['trial']; cash?: number; name?: stri
       said.home = shown;
       said.act = shown ? act ?? null : null;
     },
+    look: (which) => void said.looks.push(which),
   });
   const visit = { guess: false, sent: false, party: false, invite: false, demo: false, baked: false };
   /** in the car the visit starts beside */
@@ -894,7 +897,8 @@ describe('the one delivery', () => {
     expect(cards).toHaveLength(1);
     cards[0].answer(true);
     ui.tick(0.1);
-    expect(cards[1]).toMatchObject({ kicker: '', text: 'The van is done for today. Get it to the pump.', yes: 'Got it', no: '' });
+    // (the breakdown is the game's word, not a person's: its label is the van's, since the painted look)
+    expect(cards[1]).toMatchObject({ kicker: 'Your uncle\'s van', text: 'The van is done for today. Get it to the pump.', yes: 'Got it', no: '' });
     cards[1].answer(true);
     ui.tick(0.1);
     expect(cards).toHaveLength(2);
@@ -1838,6 +1842,41 @@ describe('the words', () => {
 
   it('every stage counted is a word the database is to list', () => {
     for (const w of ['begin', 'lawyer', 'bank', 'home', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'delivered', 'pump', 'repaired', 'done', 'limp', 'wrecked']) expect(OPENING).toContain(w);
+  });
+});
+
+/**
+ * The painted look (Part B of docs/opening-home.md; the study the owner approved on 23 December 2026: "Yes that
+ * s good let s go with this. Menu looks good too"). The class only says which painting a card gets; the
+ * stylesheet and the browser check (`tools/opening-test.mjs`) do the rest.
+ */
+describe('the painted look of the opening’s cards', () => {
+  it('each card says which painting it gets, one for each card and in their order; Otto’s offer by the pump is the pump’s, away from it the plain one', () => {
+    const { ui, cards, said, stand, take, end } = atOffer();
+    // the lawyer, the bank, Otto at the gate twice, the customer, the breakdown, the pump man, Otto's offer
+    expect(said.looks).toEqual(['lawyer', 'bank', 'gate', 'gate', 'customer', 'breakdown', 'pump', 'offer']);
+    // a no there: his answer is said at the pump too
+    cards[0].answer(false);
+    expect(said.looks.slice(8)).toEqual(['offer']);
+    cards[1].answer(true);
+    // the player drives one; it ends away from the pump, and there he asks again on the plain band
+    ui.tick(1);
+    take();
+    stand('pump', OFFER_AT_PUMP_M + 1);
+    end('late');
+    ui.tick(0.1);
+    expect(cards[2].text).toBe('Two again. Shall I take one this time?');
+    expect(said.looks.slice(9)).toEqual(['otto']);
+    // and his line after a yes there is on the same band
+    cards[2].answer(true);
+    expect(said.looks.slice(10)).toEqual(['otto']);
+    expect(said.looks).toHaveLength(cards.length + 7);
+  });
+
+  it('the breakdown’s label is the van’s, in all three languages, as the lines page has it', () => {
+    const row = (linesPage as string).split('\n').find((l) => l.startsWith('| 4 · The van breaks down, the label |'))!.split('|').slice(2, 5).map((c) => c.trim());
+    expect([en.openingVan, de.openingVan, pt.openingVan]).toEqual(row);
+    expect(row).toEqual(["Your uncle's van", 'Onkels Transporter', 'A van do seu tio']);
   });
 });
 

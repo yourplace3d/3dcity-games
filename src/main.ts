@@ -98,6 +98,9 @@ const status = $('status');
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+// the haulage opening's trial (`?try=haulage`): the painted look of its cards, of Home and of the Home button
+// hangs on this one class (`styles.css`, every such rule starts with `body.haulage`). Never set with the switch off
+if (OPENING_TRIAL.on) document.body.classList.add('haulage');
 addEventListener(
   'pointerdown',
   (e) => {
@@ -794,7 +797,14 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           free: () => !!opening?.repairDue(),
           freeUsed: () => opening?.repaired(),
           toast,
-          card: missionCard,
+          // with the haulage opening's trial on, the pump's own card (the paid repair) is painted as the opening's
+          // pump is; with `?try=pump` alone it is the card it was
+          card: OPENING_TRIAL.on
+            ? (...a) => {
+                missionCard(...a);
+                openingLook('pump');
+              }
+            : missionCard,
           quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
           blocked: () => screenBusy() || !!$('team-hud').querySelector('.team-sheet'),
           budget: () => homes?.budget() ?? game!.cash,
@@ -824,7 +834,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           film: () => films.offer('keys'),
           // Home, the trial's own screen (`openingHome.ts`): the game waits behind it as behind a card
           hold: cover,
-          home: homeScreen(),
+          home: homeShown,
+          look: openingLook,
           ...openingPage(),
         });
         (window as unknown as { opening: OpeningUi }).opening = opening;
@@ -1245,6 +1256,9 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   $('mission-title').textContent = title;
   $('work-terms').hidden = true;
   $('mission').removeAttribute('data-contact');
+  // (the haulage opening's trial paints its own cards by this attribute, `openingLook`: a card of today's game
+  // shown later in the same visit is never painted. With the switch off the attribute is never there)
+  $('mission').removeAttribute('data-opening');
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
   $('btn-mission-no').textContent = no;
@@ -1264,6 +1278,14 @@ function closeMission(yes: boolean | null): void {
   const answer = missionAnswer;
   missionAnswer = null;
   if (yes !== null) answer?.(yes);
+}
+/**
+ * The card just shown gets a painting of the haulage opening's trial (`openingUi.ts`, `OpeningLook`; the pump's
+ * card: `pump`). Called by the trial's own hosts only, right after `missionCard`, which takes the mark off again
+ * as the next card opens. The look only (`styles.css`, `body.haulage #mission[data-opening]`).
+ */
+function openingLook(which: string): void {
+  if (OPENING_TRIAL.on) $('mission').dataset.opening = which;
 }
 $('btn-mission-yes').addEventListener('click', () => closeMission(true));
 $('btn-mission-no').addEventListener('click', () => closeMission(false));
@@ -2832,6 +2854,17 @@ function ring(points: number): string {
 }
 
 let buttonShows = '';
+/** the house of the button as the page has it, and the Home glyph of the haulage opening's trial (`home.svg` of the approved artwork) */
+const HOUSE_PATH = $('btn-estate').querySelector('.house')!.getAttribute('d')!;
+const HOME_PATH = 'M10 22l10-10 10 10h-3v1h6v8H22v-7h-5v7h-4v-9z';
+/** the trial's Home button was hidden on this page and has not been in view since: its first showing is marked (`data-new`) */
+let homeWasHidden = false;
+const homePainted = homeScreen();
+/** Home of the haulage opening's trial is shown or taken away; the Home button is no longer new once Home was seen. */
+const homeShown: ReturnType<typeof homeScreen> = (shown, act) => {
+  if (shown) delete $('btn-estate').dataset.new;
+  homePainted(shown, act);
+};
 /** The house button: the ring fills with home points toward a house; the number is the flats they buy now. */
 function estateButton(): void {
   const b = $('btn-estate');
@@ -2845,13 +2878,24 @@ function estateButton(): void {
     b.hidden = !home.show;
     b.classList.remove('full');
     b.dataset.home = 'true';
+    // the look (the study's Home glyph; a green edge the first time the button comes into view on this page)
+    b.querySelector('.house')!.setAttribute('d', HOME_PATH);
+    if (!home.show) homeWasHidden = true;
+    else if (homeWasHidden) {
+      homeWasHidden = false;
+      b.dataset.new = 'true';
+    }
     b.querySelector<SVGElement>('.fill')!.style.visibility = 'hidden';
     $('estate-free').hidden = !home.badge;
     $('estate-free').textContent = String(home.badge);
     b.setAttribute('aria-label', T.openingHome);
     return;
   }
-  if (b.dataset.home) delete b.dataset.home;
+  if (b.dataset.home) {
+    delete b.dataset.home;
+    delete b.dataset.new;
+    b.querySelector('.house')!.setAttribute('d', HOUSE_PATH);
+  }
   const hide = !game?.world || !!secret;
   const points = homes ? homes.pointsNow() : loadPoints();
   const n = owned().homes.length;

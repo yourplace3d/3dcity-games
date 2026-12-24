@@ -1250,6 +1250,8 @@ export const de: Texts = {
   openingCustomer: 'Die Kundin',
   openingCustomerSays: 'Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke.',
   openingBreakdown: 'Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle.',
+  // the label over that line: the game's word, not a person's (the study's wording; a draft the owner has not read)
+  openingVan: 'Onkels Transporter',
   openingToPump: 'Zur Tankstelle',
   openingDelivery: 'Die Lieferung',
   openingPumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',

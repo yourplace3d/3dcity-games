@@ -1331,6 +1331,8 @@ export const pt: Texts = {
   openingCustomer: 'O cliente',
   openingCustomerSays: 'Finalmente. Achei que a empresa tinha acabado. Obrigado.',
   openingBreakdown: 'A van não aguenta mais hoje. Leve-a ao posto.',
+  // the label over that line: the game's word, not a person's (the study's wording; a draft the owner has not read)
+  openingVan: 'A van do seu tio',
   openingToPump: 'Ao posto',
   openingDelivery: 'A entrega',
   openingPumpSays: 'Para a van do seu tio? Essa é por conta da casa.',

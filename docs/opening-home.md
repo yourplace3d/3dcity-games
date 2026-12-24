@@ -1,7 +1,8 @@
 # The haulage opening: the first visit to Home (build plan)
 
-Written 24 December 2026 on `claude/haulage-opening` (pull request 151, a trial on a preview). **A plan, no game
-code yet.** For two builders who work one after the other: Part A (rules and the Home screen), then Part B (the
+Written 24 December 2026 on `claude/haulage-opening` (pull request 151, a trial on a preview). **A plan; both
+parts were built the same day.** Part A as built is in [`opening-build.md`](opening-build.md#as-built-the-first-visit-to-home),
+Part B in ["Part B as built"](#part-b-as-built) below. For two builders who work one after the other: Part A (rules and the Home screen), then Part B (the
 look). It continues [`opening-build.md`](opening-build.md); the lines go into
 [`opening-lines.md`](opening-lines.md).
 
@@ -470,6 +471,42 @@ At 320 × 568 and at 390 px wide, touch, in English, German and Portuguese:
 Pictures go to the scratchpad's `home-shots/`; look at each. Phone pictures for the pull request through
 `PHONE_SHOT` as today.
 
+### Part B as built
+
+Built 24 December 2026, after Part A, behind the same switch. **The look is the trial's; nothing here is a
+decision for the live game, and no rule of Part A was changed.** What a player sees and what was measured is in
+the [devlog](../DEVLOG.md); the mechanics for the next session are at the top of [`HANDOFF.md`](../HANDOFF.md).
+
+Where the build differs from B1 to B4, or settles what they left open:
+
+| The plan | As built | Why |
+| --- | --- | --- |
+| A wrapper around `missionCard` sets `data-opening` | `OpeningHost.look(which)`, optional, called right after `host.card`; `openingLook()` in `main.ts` sets the attribute. The pump's own card is wrapped where `PumpUi` is made | The class already calls `host.card` in three places with the same six arguments; a second call keeps `card`'s signature, and the tests' host, as they were |
+| The breakdown: "label 'Your uncle's van' with '➜'" | The card's kicker is `openingVan` (it was empty); the arrow is the stylesheet's | The label is a word a player reads, so it is in the three language files |
+| The Home glyph "37 px in the 44 px target" | 37 px where the button is high enough; the button keeps today's size, so in a corner button 38 px high (the test's phones) the glyph is 36 px | "The Home button keeps its place among the corner buttons"; making it higher than its neighbours was not asked for |
+| "a green border the first time it appears" | From the moment the button comes into view after having been hidden on this page, until Home is next shown. Not kept: a page loaded later shows none | The record is Part A's and was not to change; a mark in the page is enough for the moment after the first visit |
+| The house path "goes into the button's markup" | `estateButton()` sets the path's `d` in its trial branch and puts the page's own back otherwise | `index.html` is the same with the switch off |
+| Backdrop and 6 px padding "at 320 px" | Up to 540 px wide the card is centred, full width, 6 px from the edges. Wider, it stays at the bottom left at 360 px, as today's cards, with the study's backdrop | The study shows a phone only |
+| Title "at 18 px, two lines at most" | So, and at most 64% of the card wide (230 px at most). A long name runs over the faded edge of the painting, with the study's text shadow | "Mindmacher Haulage" on two lines at 320 px; "A repair at the pump" on one |
+| Otto's offer "more than 60 m from" the pump | `OFFER_AT_PUMP_M` = 60, from the opening's own pump spot; his answer after a yes or a no keeps the look of the ask before it | |
+| Home's rows | A grid: distance, pay, and the van at the right of a row that is given out (also the one Otto is out on). The step line is led by "➜" in the label's cyan | The study leads an instruction from the game with that arrow; a box around the line would have cost a row at 320 px |
+| A painting that fails | Its box keeps `#294052`; the header band keeps `#101d2d`. Nothing else depends on a painting | Checked with every request for `home-art` cut off |
+
+Measured in a browser (the dev server, the stand-in map, a desktop Chromium set to the two sizes; English,
+German, Portuguese): every one of the opening's twelve cards whole in view at 320 × 568 and 390 × 844, between
+203 and 321 px high, nothing wider than the screen, every button at least 44 px, one yellow button each. Home at
+320 × 568: 556 px, header 68, Otto's card 103 (120 in Portuguese), footer 109, three of five rows in view (four
+of ten on a day of ten), the rest scroll. At 390 × 844: all five; nine of ten. The estimate in B4 ("some 30 px
+more than 556") was low: five rows need 94 px more (110 in German and Portuguese).
+
+With the switch off, measured: no class on `<body>`, no request for a painting, and 20,793 computed style
+values of one ordinary card and of the house button the same with the look's 68 rules in the stylesheet and
+without them.
+
+Not done: Safari, a real phone, a wide screen in three languages, a pixel comparison with the study (it was
+compared by eye, side by side). A station's own job card after the opening was not brought up; the card
+function it goes through was called and left no mark.
+
 ---
 
 ## What `tools/opening-test.mjs` must newly prove
@@ -543,6 +580,8 @@ The whole script takes about 25 minutes; while it runs, leave the files on disk 
 16. Nothing new is counted.
 17. The lawyer's card carries the yard's painting, the bank's and the customer's the uncle's van: no painting
     of those three people exists.
+18. (Part B) The breakdown's card is labelled "Your uncle's van"; the Home button's green edge lasts until Home
+    is next opened and is not kept over a page loaded again.
 
 ## Open questions for the owner (none blocks; the default is built)
 

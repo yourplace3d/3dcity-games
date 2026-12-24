@@ -18,6 +18,7 @@ nothing and he asks again; the first repair at the pump is free.
 | 3 · Otto gives the delivery | Your uncle promised one last delivery. Can you take it? | Dein Onkel hat noch eine Lieferung zugesagt. Übernimmst du sie? | Seu tio prometeu uma última entrega. Você faz? |
 | 4 · The customer | Finally. I thought the company was gone. Thank you. | Endlich. Ich dachte, die Firma gibt es nicht mehr. Danke. | Finalmente. Achei que a empresa tinha acabado. Obrigado. |
 | 4 · The van breaks down | The van is done for today. Get it to the pump. | Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle. | A van não aguenta mais hoje. Leve-a ao posto. |
+| 4 · The van breaks down, the label | Your uncle's van | Onkels Transporter | A van do seu tio |
 | 5 · The pump, the free repair | For your uncle's van? This one is on the house. | Für den Transporter deines Onkels? Das geht aufs Haus. | Para a van do seu tio? Essa é por conta da casa. |
 | 5 · Otto's offer | Two deliveries are waiting. I could take one with my van. What do you say? | Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du? | Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha? |
 | Yes | Take one, Otto | Fahr eine, Otto | Faça uma, Otto |
@@ -99,3 +100,12 @@ distance keep their number and unit on one line.
 | Home · the second button | Just drive | Einfach fahren | Só dirigir |
 | Home · away from home, the yellow button | Show the way home | Weg nach Hause zeigen | Mostrar o caminho de casa |
 | Home · away from home, the second button | Back to driving | Zurück zum Fahren | Voltar a dirigir |
+
+## The painted look (Part B)
+
+**One word, added 24 December 2026 with the painted look of the opening's cards. A draft: not read by the
+owner; German and Portuguese not read by a native speaker.** It is the row "4 · The van breaks down, the label"
+in the first table: the label over the breakdown's line, which is the game's word and no person's, so the card
+had no label until now. The wording is that of the study of Home the owner approved on 23 December 2026 ("Yes
+that s good let s go with this. Menu looks good too"), where it names the van's row; he did not read it as
+this card's label. Nothing else a player reads changed with the look.

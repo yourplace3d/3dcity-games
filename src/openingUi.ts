@@ -122,7 +122,21 @@ export interface OpeningHost {
   hold: (on: boolean) => void;
   /** Home is shown as given and reports what is tapped (`openingHome.ts`); null takes it away */
   home: (shown: HomeShown | null, act?: (a: HomeAct) => void) => void;
+  /**
+   * The card just shown is one of the opening's, and this is its painting (`OpeningLook`). The look only
+   * (`styles.css`, `body.haulage #mission[data-opening]`): nothing of the game hangs on it.
+   */
+  look?: (which: OpeningLook) => void;
 }
+
+/**
+ * Which painted look a card of the opening's gets (the plan's B3, `docs/opening-home.md`): the approved study
+ * `Home.html` (the owner, 23 December 2026: "Yes that s good let s go with this. Menu looks good too"). `offer`
+ * is Otto at the pump, `otto` the same question asked again away from it.
+ */
+export type OpeningLook = 'lawyer' | 'bank' | 'gate' | 'customer' | 'breakdown' | 'pump' | 'offer' | 'otto';
+/** Otto's offer is painted at the pump this near its spot, in metres; farther off it gets the plain band */
+export const OFFER_AT_PUMP_M = 60;
 
 /**
  * Home as the screen gets it: every word written out, and the facts beside them as plain values for the
@@ -226,7 +240,7 @@ export class OpeningUi {
   private noted = false;
   private keep = KEEP_S;
   /** lines waiting to be said, one card after another: the customer's, the breakdown, the pump man's */
-  private readonly lines: Array<{ kicker: string; text: string }> = [];
+  private readonly lines: Array<{ kicker: string; text: string; look: OpeningLook }> = [];
   /** what the opening last set as the way (`Game.teamTarget` or `Game.guide`) */
   private led: { x: number; y: number } | null = null;
   /** after a no: the player drives a delivery, and Otto asks again at its end. Not kept: a page loaded again asks at once */
@@ -421,7 +435,7 @@ export class OpeningUi {
     if (!this.atPump) countOpening('pump');
     this.atPump = true;
     countOpening('repaired');
-    this.lines.push({ kicker: T.thePump, text: T.openingPumpSays });
+    this.lines.push({ kicker: T.thePump, text: T.openingPumpSays, look: 'pump' });
     this.go('offer');
     return true;
   }
@@ -570,7 +584,7 @@ export class OpeningUi {
       return;
     }
     const line = this.lines.shift();
-    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined);
+    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined, line.look);
     if (stage === 'gate') return this.gate();
     if (stage === 'delivery') {
       // too late or put down, and after a page loaded again: it begins again from where the player is
@@ -601,7 +615,7 @@ export class OpeningUi {
     if (!arrived(d, game.speed(), false)) return;
     if (stage === 'lawyer') {
       countOpening('lawyer');
-      this.say(T.openingLawyer, T.openingLawyerSays, T.gotIt, () => this.go('bank'));
+      this.say(T.openingLawyer, T.openingLawyerSays, T.gotIt, () => this.go('bank'), 'lawyer');
     } else if (stage === 'bank') {
       countOpening('bank');
       // the minus shows while the bank's one phrase is read; it is kept once the card is closed
@@ -611,7 +625,7 @@ export class OpeningUi {
         this.go('home');
         // the van is handed over: "The Keys", once (the player decides whether a film plays, `films.ts`)
         host.film();
-      });
+      }, 'bank');
     } else if (stage === 'home') {
       // the van home: in the player's own car, or on foot, the drive is not made
       if (!van) return;
@@ -933,11 +947,11 @@ export class OpeningUi {
           game.onSave();
         }
         storeRecord(r);
-      });
+      }, 'gate');
       return;
     }
     // one button: it cannot be refused (a trial rule)
-    this.say('Otto', T.openingOttoDelivery, T.takeJob, () => this.afterGate());
+    this.say('Otto', T.openingOttoDelivery, T.takeJob, () => this.afterGate(), 'gate');
   }
 
   /** Otto's delivery was taken: the stage `delivery` begins, and the order with its next step. */
@@ -968,7 +982,8 @@ export class OpeningUi {
     this.justPaid = cash;
     if (id === ORDER) {
       countOpening('delivered');
-      this.lines.push({ kicker: T.openingCustomer, text: T.openingCustomerSays }, { kicker: '', text: T.openingBreakdown });
+      // (the breakdown is the game's word, not a person's: its label is the van's, `openingVan`)
+      this.lines.push({ kicker: T.openingCustomer, text: T.openingCustomerSays, look: 'customer' }, { kicker: T.openingVan, text: T.openingBreakdown, look: 'breakdown' });
       this.go('pump');
     } else if (stage === 'shared') {
       this.go('back');
@@ -991,6 +1006,8 @@ export class OpeningUi {
     countOtto('shown');
     this.asking = true;
     host.coach(null);
+    // the look only: at the pump its painting, away from it (he asks again where a delivery ended) the plain band
+    const look: OpeningLook = this.byPump() ? 'offer' : 'otto';
     host.card(this.company(), r.asks > 0 ? T.openingOttoAgain : T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo, (yes) => {
       this.asking = false;
       countOtto(yes ? 'yes' : 'no');
@@ -1000,14 +1017,15 @@ export class OpeningUi {
         this.say('Otto', T.openingOttoAfterNo, T.gotIt, () => {
           this.driving = true;
           this.deliver(ORDER_MORE, this.further());
-        });
+        }, look);
         return;
       }
       // he takes one and the rent stops; nothing is paid here: his delivery is reported and paid at home (`close`)
       // (his line ends in a question: the button answers it)
       storeRecord(r);
-      this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, this.further()));
+      this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, this.further()), look);
     }, 'Otto');
+    host.look?.(look);
   }
 
   /** Where the delivery the player drives of Otto's two goes: a road spot some way off, else the farthest of the opening's places. */
@@ -1022,13 +1040,22 @@ export class OpeningUi {
     return p[[...PLACES].sort((a, b) => far(b) - far(a))[0]];
   }
 
-  private say(kicker: string, text: string, yes: string, then: () => void): void {
+  private say(kicker: string, text: string, yes: string, then: () => void, look: OpeningLook): void {
     this.asking = true;
     this.host.coach(null);
     this.host.card(this.company(), text, yes, '', () => {
       this.asking = false;
       then();
     }, kicker);
+    this.host.look?.(look);
+  }
+
+  /** The player stands by the opening's pump (`OFFER_AT_PUMP_M`): for the look of Otto's offer alone. */
+  private byPump(): boolean {
+    if (!this.laid || !this.record.places) return false;
+    const pump = this.local().pump;
+    const [x, y] = this.host.game.pos();
+    return Math.hypot(pump.x - x, pump.y - y) <= OFFER_AT_PUMP_M;
   }
 
   private go(stage: Stage): void {

@@ -34,6 +34,7 @@ export interface RecordBook {
   branch?: At & { name: string };
   freight?: { from: At; to: At; goods: string };
   localLight: boolean;
+  lightChoice?: boolean;
   last?: { base: number; wage: number; net: number };
 }
 
@@ -63,7 +64,9 @@ export function readBook(raw: string | null, day: string): RecordBook {
       .slice(0, 50)
       .map((c) => ({ name: c.name.slice(0, 70), best: valid(c.best) })),
     team: Math.min(valid(obj.team), 3),
-    localLight: obj.localLight === true,
+    // Older books always saved false by default. Only pin daylight after a deliberate choice.
+    localLight: obj.lightChoice !== true || obj.localLight !== false,
+    lightChoice: obj.lightChoice === true,
   };
   for (const key of stages) {
     const t = valid(obj.milestones?.[key]);
@@ -150,5 +153,5 @@ export function managedShare(base: number, team: number) {
 }
 export function localHour(lon: number, now: Date) {
   // Local solar time also works away from named cities without a timezone database.
-  return (24 + now.getUTCHours() + now.getUTCMinutes() / 60 + lon / 15) % 24;
+  return (24 + now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600 + lon / 15) % 24;
 }

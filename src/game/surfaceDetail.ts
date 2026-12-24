@@ -1,3 +1,5 @@
+import { streetGlow } from './solar';
+import { declarations, paletteUniforms, paletteTint } from './enviroPalette';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from 'three';
 
 /**
@@ -112,6 +114,7 @@ export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishe
   mat.customProgramCacheKey = () => key + '-surface-' + kind;
   mat.onBeforeCompile = (shader, renderer) => {
     prior.call(mat, shader, renderer);
+    Object.assign(shader.uniforms, paletteUniforms);
     shader.uniforms.uSurfaceAmount = strength;
     shader.uniforms.uGrain = { value: grainTexture() };
     const varyings = 'varying vec3 vSurface;\n' + (kind === 'roof' || kind === 'ground' ? 'varying vec3 vSurfaceNormal;\n' : '');
@@ -120,13 +123,14 @@ export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishe
       vSurface = ${kind === 'paving' ? 'vec3(uv.x,0.,uv.y)' : 'position'};
       ${kind === 'roof' || kind === 'ground' ? 'vSurfaceNormal = normal;' : ''}
     `);
-    shader.fragmentShader = varyings + `
+    shader.fragmentShader = declarations + varyings + `
       uniform sampler2D uGrain;
       uniform float uSurfaceAmount;
       float grain(vec2 coord) { return texture2D(uGrain, coord / 128.).r - .5; }
       float cellTone(vec2 coord) { return texture2DLodEXT(uGrain, (floor(coord)+.5)/128., 0.).g - .5; }
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
+      if (uEnviro > .5) { ${paletteTint[kind]} }
       if (uSurfaceAmount > 0.) {
         vec2 p = vSurface.xz;
         vec3 tint = vec3(1.);
@@ -134,5 +138,17 @@ export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishe
         diffuseColor.rgb *= mix(vec3(1.), tint, uSurfaceAmount);
       }
     `);
+    if (kind === 'asphalt' || kind === 'paving') {
+      shader.uniforms.uStreetDusk = streetGlow;
+      shader.vertexShader = 'varying vec2 streetXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nstreetXZ = position.xz;');
+      shader.fragmentShader = 'varying vec2 streetXZ; uniform float uStreetDusk;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+        #include <emissivemap_fragment>
+        if (uStreetDusk > 0.) {
+          vec2 block = fract(streetXZ / 19.) - .5;
+          float pool = max(0.,1. - 4. * dot(block,block));
+          totalEmissiveRadiance += vec3(.14,.074,.026) * uStreetDusk * (.09 + pool*pool);
+        }
+      `);
+    }
   };
 }

@@ -13,8 +13,8 @@ does not count a key the copy lacks. "Only when the device has none" was weighed
 and finished on the other has to arrive finished, as its cash does. Known: on a second device that already had the code,
 the card can stand for up to 2.5 seconds until the newer copy is read and the page starts again.
 Also played once by hand-written script, not kept: a build as the live game is (no preview, no dev server). `classic`,
-`again` and `fbsent` do nothing there; the card, "Carry on as before", "Start fresh" (old game kept) and a newcomer's
-start work. All parts of `returning-test` pass with `TRIAL=1 WORD=`; run at most two at a time on four cores, five at
+`again` and `fbsent` do nothing there; the card, "Carry on as before", "Start fresh" (old game kept) work, and a
+newcomer gets no card and the opening's places laid out; its drives were not played in that build. All parts of `returning-test` pass with `TRIAL=1 WORD=`; run at most two at a time on four cores, five at
 once ran into the time limits.
 
 ## The haulage opening is the game's opening: the switch (24 December 2026, not live, not merged)

@@ -27,17 +27,27 @@ private multiplayer repository and are written down there; the ones said to the 
 - **Not decided, built into the trial so that it can be played:** Otto takes one of two deliveries; the van is
   repaired at once at the pump; the van cannot be wrecked before the first delivery; no fines until the
   opening is done. The Home button and Home screen wait on the owner's yes to the menus session's page.
-- **State, 24 December, evening.** [#151](https://github.com/yourplace3d/3dcity-games/pull/151) (preview only, keep open) now
-  holds the five drives, Otto's offer, the first visit to Home in the painted look the owner approved, orders as
-  contracts without driving bonuses, and the cards for players with a game from before (built by a second Claude
-  session on `claude/focused-pascal-s1v8xe`, merged into #151 by "serene-sagan"). All of it is behind
-  `?try=haulage`. Still in work on #151: the owner's answers of the afternoon (below), then the change that makes
-  the opening the game's opening without the switch. **Please keep leaving `src/main.ts`, `src/game/game.ts`,
-  `src/openingUi.ts`, `src/game/opening.ts`, the homes, garage and staff code and the language files to #151.**
+- **State, 25 December, 00:45 UTC.** [#151](https://github.com/yourplace3d/3dcity-games/pull/151) (not merged, not
+  live; keep open) is the build meant to go live: the haulage opening is the game's opening in every build with
+  no word in the address (`?try=again` and `?try=classic` on previews only), players from before get their
+  cards, the story's records travel with a game saved online, and all counts are in. It contains #148 and
+  `claude/focused-pascal-s1v8xe`. Checked at `2ed45b35` (game code) and `9fcf040b`: the three checks, 1,401
+  tests, and in a browser the opening with and without a word, the returning player's paths, the first minute,
+  the old company, the garage panel and the pump check. Not checked: a real phone, a game saved online against
+  the real server, the counts' SQL. The pump check's occasional miss was the check (the car stood into traffic).
+  The owner was asked for merge, counts and deploy and answered “Let me play it once in a private preview?”.
+  He played it on 25 December: “At this point the game told me Otto is back from the first delivery but to me it
+  seems nothing s going on. We need to keep the free to play anything mode in.” and, to a proposal, “Yes build
+  the task box, menu button and badge”: while Otto has something to report the task box says to drive home, the
+  menu gets a "Home" button first, and the Home button shows its badge. In work on #151 by "serene-sagan".
+  Free play stays as it is. A way out of the opening's five drives was asked of him and is not decided.
+  **Please keep leaving `src/main.ts`, `src/game/game.ts`, `src/openingUi.ts`, `src/game/opening.ts`, the homes,
+  garage and staff code and the language files to #151.**
 - **A database change was applied on 24 December:** the migration "feedback" (tables `feedback` and
   `feedback_days`, function `feedback_put`), by the cards session on the owner's word to it ("1-3 yes", to: go
   live, apply the feedback table, a reminder also on a link visit). Only the live build sends to it. The counts'
-  change (`play_counts_opening.sql`, #148) is **not** applied.
+  change (`play_counts_opening.sql`, on #151) is **not** applied. The owner on the extra counts, 24 December:
+  “If u say we need them”; on the story's records in a game saved online: “Yes let it travel with the save”.
 - **The owner, 24 December** (to "serene-sagan" unless marked; the full list with questions is in
   [players from before](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-players.md) and `docs/opening-home.md` on #151):
   after driving the split run, “Really good gameplay until there”; Home next, “Yes do it accordingly”; players

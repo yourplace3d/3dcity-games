@@ -23,10 +23,10 @@
 .rt :is(button, a, textarea):focus-visible, .rt-remind:focus-visible { outline: 3px solid #2bd4e0; outline-offset: -3px; }
 .rt-art { position: relative; display: block; flex: none; width: 42px; height: 42px; border-radius: 10px; background: center / cover no-repeat; }
 .rt-art.vehicle { width: 53px; }
-.rt-art.yard { background-image: url('./home-yard.webp'); background-position: 50% 64%; }
-.rt-art.people { background-image: url('./home-people.webp'); background-position: 50% 30%; }
-.rt-art.van { background-image: url('./home-van-uncle.webp'); background-position: 50% 56%; }
-.rt-art.flat { background-image: url('./home-yard.webp'); background-position: 8% 13%; background-size: 195%; }
+.rt-art.yard { background-image: url('./home-art/yard.webp'); background-position: 50% 64%; }
+.rt-art.people { background-image: url('./home-art/people.webp'); background-position: 50% 30%; }
+.rt-art.van { background-image: url('./home-art/van-uncle.webp'); background-position: 50% 56%; }
+.rt-art.flat { background-image: url('./home-art/yard.webp'); background-position: 8% 13%; background-size: 195%; }
 /* the second card's ways in, neither of them yellow */
 .rt button.opt { display: flex; align-items: center; gap: 9px; padding: 9px 8px; text-align: left; background: #213747; border: 2px solid #6f96a6; border-radius: 14px; }
 .rt button.opt + .opt { margin-top: 8px; }

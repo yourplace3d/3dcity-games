@@ -4,6 +4,19 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The story in the online save (24 December 2026, not live, not merged)
+
+By session_01SDAhzFBkrgi2JKocvzjGZP, on `56a3bd31`. `STORY` (`gameSlots.ts`) names the two keys; `ours()` in `cloud.ts`
+lets them into `gather` and `apply`. `apply` replaces them with the copy's; a copy with neither (an older build) leaves
+them for the same save code and drops them for another, so `gameReplaced` in `returningStart.ts` is gone. `sameAsHere`
+does not count a key the copy lacks. "Only when the device has none" was weighed and left: a story begun on one device
+and finished on the other has to arrive finished, as its cash does. Known: on a second device that already had the code,
+the card can stand for up to 2.5 seconds until the newer copy is read and the page starts again.
+Also played once by hand-written script, not kept: a build as the live game is (no preview, no dev server). `classic`,
+`again` and `fbsent` do nothing there; the card, "Carry on as before", "Start fresh" (old game kept) and a newcomer's
+start work. All parts of `returning-test` pass with `TRIAL=1 WORD=`; run at most two at a time on four cores, five at
+once ran into the time limits.
+
 ## The haulage opening is the game's opening: the switch (24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, in the worktree `/home/user/3dcity-live` (branch `local/live-switch`, cut

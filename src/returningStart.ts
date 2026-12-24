@@ -28,25 +28,12 @@ export function note(change: Partial<Omit<Returning, 'v'>>): void {
   history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
 }
 
-let code: string | null = null;
-
-/**
- * The game kept here was just replaced by one saved online (`cloud.ts`, `arrive`), and the page starts again. A
- * newer copy of the same game keeps what was answered; for another game its player is sorted anew.
- */
-export function gameReplaced(): void {
-  if (!now || localStorage.getItem('3da-save-code') === code) return;
-  clearRecord();
-  clearReturning();
-}
-
 if (OPENING_TRIAL.on && typeof localStorage !== 'undefined') {
   if (OPENING_TRIAL.again) {
     clearRecord();
     clearReturning();
   }
   try {
-    code = localStorage.getItem('3da-save-code');
     now = sorted((k) => localStorage.getItem(k));
     storeReturning(now);
   } catch {

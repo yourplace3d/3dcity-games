@@ -8,7 +8,7 @@ import { devOn } from './devEarly';
 // then: a change of games asked for just before ("Start fresh" and the menu's way back, with the haulage opening)
 import { changed as gamesChanged } from './slotsStart';
 // then: whether this player was here before the haulage opening (where it is on), before anything writes to the store
-import { gameReplaced, note as noteReturning, returning } from './returningStart';
+import { note as noteReturning, returning } from './returningStart';
 import { FilmCues } from './filmCues';
 import { filmPlayer } from './films';
 import { Guidance, message, portrait } from './arrival';
@@ -3471,10 +3471,7 @@ const asked = new URLSearchParams(location.search).has('save') ? null : unchange
 paintReminder();
 if (!BAKED && savingTrial) {
   // a game saved on another device comes first: it replaces what this browser has, then the page starts again
-  if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') {
-    gameReplaced();
-    location.reload();
-  }
+  if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') location.reload();
   if (savingOn() || loadHomes().homes.length) openSaving();
 }
 markPreview();

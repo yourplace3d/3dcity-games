@@ -38,9 +38,11 @@ const DEVICE = new Set([
   '3da-rooms', '3da-name', '3da-no-saving', '3da-try-saving', '3da-full-key', '3da-counted', '3da-discord', '3da-visit-day', '3da-opening-day',
   '3da-otto-asks', '3da-guess-seen', '3da-dev-report',
 ]);
+/** How far a game's story is, and what its player answered on the first card: named outside `3da-`, and part of the game. */
+export const STORY = ['haulage-opening', 'haulage-returning'];
 /** What goes with a game: all the game keeps but the above, and how far its story and its cards are. */
 export const ofGame = (k: string): boolean =>
-  k === 'drive-it-3d' || k === 'haulage-opening' || k === 'haulage-returning' || (k.startsWith('3da-') && !k.startsWith('3da-film-') && !DEVICE.has(k));
+  k === 'drive-it-3d' || STORY.includes(k) || (k.startsWith('3da-') && !k.startsWith('3da-film-') && !DEVICE.has(k));
 
 /** A new game from zero, as the store knows it: its player was here before and chose this. */
 export const FROM_ZERO: Keys = { 'haulage-returning': JSON.stringify({ v: 1, kind: 'played', choice: 'fresh' }) };

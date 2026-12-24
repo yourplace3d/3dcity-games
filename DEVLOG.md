@@ -322,6 +322,19 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · The story travels with a game saved online · Built, waits for the owner's word, not live
+
+**Problem.** How far the opening is and what was answered on the first card stayed in the browser. On a second device,
+opened from the save link, a player from before was asked again, and one who had finished the opening got it from its
+start again, with the saved cash.
+
+**Built** (proposed by the two sessions; a change to saves, so the owner decides before the merge): both go into the
+saved game as two more entries. A copy without them is from before the release: for the game played here the story here
+stays, for another game its player is asked once. No change to the database; a build from before ignores the entries.
+
+**Checked:** seven tests in `tests/cloud.test.ts`; `ONLY=devices` in `tools/returning-test.mjs`, two browsers and a
+stand-in server, which fails on the code before. Not checked: two real devices and the real server.
+
 ## 24 December 2026 · The haulage opening becomes the game's opening · Built, not merged, not live
 
 **Decided.** The owner, 24 December, to the session that built the cards for players from before, asked

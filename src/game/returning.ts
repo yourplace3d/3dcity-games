@@ -11,8 +11,8 @@
  *
  * There is no trustworthy date in a save, so none is compared: a browser is sorted the first time it opens a build
  * with the opening, from what the game had kept before that moment, and the answer is written down. The key's name
- * is outside `3da-` for the reason the opening's own is (`opening.ts`): saves online stay as they are. Before the
- * opening goes live this record has to travel in the save (`docs/opening-returning-review.md`, Codex).
+ * is outside `3da-` for the reason the opening's own is (`opening.ts`): it is no setting of the device's.
+ * It is part of the game saved online, with the opening's own record (`cloud.ts`, `gameSlots.ts`: `STORY`).
  */
 import { readSaved } from './bank';
 import { readGarage } from './garage';

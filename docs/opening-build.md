@@ -833,12 +833,9 @@ answer, and the company takes nobody on any more; cars, homes, cash and trophies
 
 **Known gaps, not built here** (saves stay as they are unless the owner asks):
 
-- What the opening and the cards remember (`haulage-opening`, `haulage-returning`) is kept outside the online
-  save, on purpose. On a second device a game loaded from its save link therefore knows neither: a player from
-  before is asked by the card again there, and a player who played the opening on the first device gets it from
-  its start again on the second, with the cash of the saved game. Home's list (its day, what Otto is owed) is
-  each device's own. `src/game/returning.ts` has said since it was written that this record should travel in
-  the save before the opening goes live; that is a change to saves and waits for the owner.
+- (Closed the same day, built and waiting for the owner's word as a change to saves: what the opening and the cards
+  remember, `haulage-opening` and `haulage-returning`, is part of the game saved online; `src/cloud.ts`, `STORY` in
+  `src/gameSlots.ts`. A game saved before the release has neither: its player is asked by the card on a new device.)
 - A game from "Start fresh" starts with saving online off, and the old game's save stays on the server as it
   was. A change of games has only ever been played where nothing is written online.
 - The developer console's ready-made states and scenarios are games from before: with the opening on, loading

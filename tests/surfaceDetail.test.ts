@@ -53,3 +53,25 @@ test('roof tint preserves window and snow hooks and shares the grain map with ro
   updateSurfaces(90,false);
   expect(other.uniforms.uSurfaceAmount.value).toBe(1);
 });
+
+test('terrain and roof finishes share the adaptive switch and use no extra texture', () => {
+  const compile = (kind: 'ground' | 'roof') => {
+    const mat = new MeshStandardMaterial();
+    if (kind === 'roof') patchBuildingMaterial(mat);
+    addSurface(mat, kind);
+    const shader = { ...ShaderLib.standard, uniforms: {} as Record<string, {value: unknown}> };
+    mat.onBeforeCompile(shader as never, null as never);
+    expect(shader.vertexShader).toContain('vSurfaceNormal = normal');
+    expect(shader.fragmentShader).toContain(kind === 'ground' ? 'float hill' : 'vec2 sheet');
+    return shader.uniforms;
+  };
+  const ground = compile('ground'), roof = compile('roof');
+  expect(ground.uGrain.value).toBe(roof.uGrain.value);
+  expect(ground.uSurfaceAmount).toBe(roof.uSurfaceAmount);
+  updateSurfaces(100, true);
+  expect(ground.uSurfaceAmount.value).toBe(0);
+  updateSurfaces(270, false);
+  expect(roof.uSurfaceAmount.value).toBe(0);
+  updateSurfaces(100, false);
+  expect(ground.uSurfaceAmount.value).toBe(1);
+});

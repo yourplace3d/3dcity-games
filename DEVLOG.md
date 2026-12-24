@@ -678,7 +678,6 @@ watched). One earlier run of the whole script stopped where the player, stood on
 knocked out by traffic and paid for it ($210); the next two runs passed that point. The German label "AN DER
 TANKSTELLE" on Otto's offer reaches the painting's faded edge at 320 px; a row marked for Otto is two lines
 there (62 px, was 52).
-=======
 ### Players from before (24 December)
 
 Replacing today's opening for players with a save was a step of its own. The owner decided it on 24 December: "See
@@ -726,7 +725,6 @@ the opening played to its end from "Start fresh". Nobody has played any of it.
 **Open for the owner:** applying the feedback table; going live; a reminder over the game when a link with a place
 skips the start screen (not drawn, not built); what becomes of things tied to the old chapters (the company opens at
 chapter 11), which a player in the middle of the old story can no longer reach.
->>>>>>> origin/claude/focused-pascal-s1v8xe
 
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
@@ -793,6 +791,13 @@ list of what was counted once), but all three are `3da-` keys and so go into the
 saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
 is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
+=======
+## 24 December 2026 · Adaptive terrain and roof finishes
+
+The owner wrote “Looks better let s put the terrain and roof changes live with the automatic graphics adjustment if it doesn t slow down the game too much”.
+[Controlled renders](docs/graphics.md#terrain-and-roof-finishes--24-december-2026) in Lisbon, Tokyo and Berlin took 3.7% longer overall on software WebGL. The first automatic reduction removes the added shading. The tablet cost is unmeasured.
+
+>>>>>>> origin/main
 ## 23 December 2026 · Use only confirmed film placements
 
 The owner wrote “Ok find where to put them if you are unsure leave it out for now”.

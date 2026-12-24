@@ -1,5 +1,11 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from 'three';
 
+/**
+ * Seen from straight above a hill looks flat. The light is made to treat every slope as this many
+ * times steeper than it is, so the side of a hill away from the sun is clearly darker.
+ */
+export const RELIEF = 3.2;
+
 // Shared like the snow amount. The camera sets this before drawing each world.
 const strength = { value: 1 };
 
@@ -35,6 +41,19 @@ const finishes = {
   ground: `
     float patchTone = grain(p * .21) + .5 * grain(p * .84);
     tint = vec3(.84,.90,.84) + vec3(.23,.19,.14) * patchTone + .073 * grain(p * 8.);
+
+    // Reuse the two ground samples above for vegetation.
+    // Undo showRelief's visual exaggeration before classifying the slope.
+    vec3 n = normalize(vSurfaceNormal * vec3(1.,${RELIEF},1.));
+    float grade = length(n.xz);
+    float hill = smoothstep(.052,.31,grade);
+    float facing = dot(n.xz,vec2(.65,.76)) / max(.06,grade);
+    vec3 base = diffuseColor.rgb;
+    float green = smoothstep(.012,.065,base.g-base.r) * smoothstep(.03,.13,base.g-base.b);
+    vec3 meadow = mix(vec3(.51,.77,.68),vec3(.89,.99,.69),smoothstep(-.4,.4,patchTone));
+    tint *= mix(vec3(1.),meadow,green);
+    vec3 side = mix(vec3(.50,.73,.85),vec3(1.23,1.08,.82),.5+.5*facing);
+    tint *= mix(vec3(1.),side,hill);
   `,
   asphalt: `
     tint = vec3(1.13,1.10,1.05) * (.98 + .145 * grain(p * 8.) + .12 * grain(p * .25));
@@ -58,16 +77,30 @@ const finishes = {
     if (vSurfaceNormal.y > .52) {
       // Modelled roofs supply their own slope. Painted ridges supply the
       // direction on distant flat copies. Plain flat roofs keep a matte finish.
-      vec2 axis = length(vSurfaceNormal.xz) > .02 ? normalize(vSurfaceNormal.xz) : vRidge.xy;
+      bool pitched = length(vSurfaceNormal.xz) > .02;
+      vec2 axis = pitched ? normalize(vSurfaceNormal.xz) : vRidge.xy;
       if (length(axis) > .5) {
         vec2 tile = vec2(dot(p, vec2(-axis.y,axis.x)) / .31, dot(p,axis) / .39);
         float fade = 1. - smoothstep(.25,.68,max(fwidth(tile.x),fwidth(tile.y)));
         tile.x += .5 * mod(floor(tile.y),2.);
         float rows = sin(tile.y * 6.283) * .12 + cos(tile.x * 6.283) * .075;
         tint = vec3(.98 + fade * (rows + .13 * cellTone(tile)) + .09 * grain(p * .44));
+        float d = dot(p-vRidge.zw,axis);
+        vec2 face = pitched ? axis : axis*sign(d);
+        float sun = dot(face,vec2(.65,.76));
+        float clay = smoothstep(.02,.18,diffuseColor.r-diffuseColor.b);
+        tint *= mix(vec3(.73,.85,.96),vec3(1.05,.72,.56),clay);
+        tint *= 1. + .24*sun;
+        if (!pitched) tint *= 1. + .26*(1.-smoothstep(.06,.32,abs(d)));
       } else {
         tint = vec3(.93 + .18 * grain(p * .4) + .09 * grain(p * 8.));
+        vec2 sheet = p / vec2(3.2,5.6);
+        float joint = max(abs(fract(sheet.x)-.5),abs(fract(sheet.y)-.5));
+        float fade = 1.-smoothstep(.06,.20,max(fwidth(sheet.x),fwidth(sheet.y)));
+        tint *= vec3(.82,.91,.98)*(1. + fade*(.13*cellTone(sheet)-.24*smoothstep(.454,.5,joint)));
       }
+    } else {
+      tint = vec3(1.09,1.01,.92);
     }
   `,
 };
@@ -81,11 +114,11 @@ export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishe
     prior.call(mat, shader, renderer);
     shader.uniforms.uSurfaceAmount = strength;
     shader.uniforms.uGrain = { value: grainTexture() };
-    const varyings = 'varying vec3 vSurface;\n' + (kind === 'roof' ? 'varying vec3 vSurfaceNormal;\n' : '');
+    const varyings = 'varying vec3 vSurface;\n' + (kind === 'roof' || kind === 'ground' ? 'varying vec3 vSurfaceNormal;\n' : '');
     shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vSurface = ${kind === 'paving' ? 'vec3(uv.x,0.,uv.y)' : 'position'};
-      ${kind === 'roof' ? 'vSurfaceNormal = normal;' : ''}
+      ${kind === 'roof' || kind === 'ground' ? 'vSurfaceNormal = normal;' : ''}
     `);
     shader.fragmentShader = varyings + `
       uniform sampler2D uGrain;

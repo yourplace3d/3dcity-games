@@ -117,6 +117,19 @@ it('reserves space for truncation and the warning unless --all is passed', () =>
     ...full.slice(0, 38).map(r => r.text), '… 22 more (--all)', warning]);
 });
 
+it('bounds large file warnings and restores every expression with --all', () => {
+  const file = 'src/counter.ts';
+  const unseen = Array.from({ length: 10 }, (_, line) => ({
+    file, line: line + 1, expression: 'items[' + 'i'.repeat(150) + ']', key: null,
+  }));
+  const sample = { ...graph, unseen };
+  const last = (all: boolean) => query(sample, 'tests', file, { all }).rows.at(-1)!;
+  const sites = unseen.map(u => file + ':' + u.line + ' ' + u.expression);
+  expect(last(false).unseen).toEqual([
+    ...sites.slice(0, 3).map(s => s.slice(0, 120) + '… (--all)'), '… 7 more (--all)', blind]);
+  expect(last(true).unseen).toEqual([...sites, blind]);
+});
+
 it('reuses the cache until an input is touched', () => {
   expect(load(root)).toEqual({ ...graph, hit: true });
   utimesSync(resolve(root, 'src/base.ts'), 100, 100);

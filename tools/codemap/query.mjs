@@ -183,6 +183,16 @@ export function query(graph, command, target = '', options = {}) {
           n.id.split(':').at(-1).startsWith(u.receiver + '.'))))
         warnings.push(location(u) + ' ' + u.expression);
     }
+    // A file can contain hundreds of bracket accesses. A single unbounded
+    // warning otherwise defeats the 40-line budget even on a short answer.
+    if (!options.all) {
+      const total = warnings.length;
+      warnings.splice(3);
+      for (let i = 0; i < warnings.length; i++) {
+        if (warnings[i].length > 120) warnings[i] = warnings[i].slice(0, 120) + '… (--all)';
+      }
+      if (total > warnings.length) warnings.push('… ' + (total - warnings.length) + ' more (--all)');
+    }
     warnings.push('browser checks (window.game) and dynamic keys outside the type checker');
   }
   const limit = 40 - Number(!!footer) - Number(!!warnings.length);

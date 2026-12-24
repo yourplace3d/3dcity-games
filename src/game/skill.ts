@@ -64,9 +64,9 @@ export interface Me extends Body {
 
 export type SkillEvent =
   | { kind: 'move'; move: Move; points: number; combo: number; pending: number }
-  | { kind: 'banked'; points: number; combo: number; total: number; levelUp: number | null }
+  | { kind: 'banked'; points: number; combo: number; total: number; levelUp: number | null; /** the level before, where `levelUp` is set */ levelFrom?: number }
   | { kind: 'lost'; points: number }
-  | { kind: 'bonus'; what: Bonus; points: number; total: number; levelUp: number | null }
+  | { kind: 'bonus'; what: Bonus; points: number; total: number; levelUp: number | null; /** the level before, where `levelUp` is set */ levelFrom?: number }
   /** a crash took `points` from the total (0 at the floor of the level) */
   | { kind: 'crash'; points: number; total: number };
 
@@ -398,7 +398,7 @@ export class SkillTracker {
     s[what]++;
     const after = levelOf(s.total).level;
     this.keep(s);
-    emit({ kind: 'bonus', what, points, total: s.total, levelUp: after > before ? after : null });
+    emit({ kind: 'bonus', what, points, total: s.total, levelUp: after > before ? after : null, levelFrom: before });
   }
 
   private endPass(key: object, p: Pass, emit: (e: SkillEvent) => void): void {
@@ -426,7 +426,7 @@ export class SkillTracker {
     s.bestChain = Math.max(s.bestChain, this.pending);
     s.bestCombo = Math.max(s.bestCombo, this.combo);
     const after = levelOf(s.total).level;
-    emit({ kind: 'banked', points: this.pending, combo: this.combo, total: s.total, levelUp: after > before ? after : null });
+    emit({ kind: 'banked', points: this.pending, combo: this.combo, total: s.total, levelUp: after > before ? after : null, levelFrom: before });
     this.combo = 0;
     this.pending = 0;
     this.quiet = 0;

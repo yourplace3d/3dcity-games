@@ -2561,7 +2561,7 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
     void s.offsetWidth;
     s.classList.add('bump');
     if (e.combo > 1) pop(T.skillBanked(e.points), [near[0], near[1] + 0.12], 'big');
-    if (e.levelUp !== null) levelUp(e.levelUp);
+    if (e.levelUp !== null) levelUp(e.levelUp, e.levelFrom);
     changed();
   } else if (e.kind === 'bonus') {
     // below the car when a level comes with it, clear of the banner across the middle
@@ -2572,7 +2572,7 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
     s.classList.remove('bump');
     void s.offsetWidth;
     s.classList.add('bump');
-    if (e.levelUp !== null) levelUp(e.levelUp);
+    if (e.levelUp !== null) levelUp(e.levelUp, e.levelFrom);
     changed();
   } else if (e.kind === 'lost') {
     pop(T.skillChainLost, near, 'bad');
@@ -2585,9 +2585,9 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
 
 /** A new level: a banner across the middle for a few seconds, over the game but not in its way. */
 let levelT = 0;
-function levelUp(level: number): void {
+function levelUp(level: number, from?: number): void {
   // counted as it is reached, with the number the banner shows (`countLevel`), also where the banner stays away
-  if (!BAKED) countLevel(level);
+  if (!BAKED) countLevel(level, from);
   // (not while the haulage opening's trial runs: one new thing per drive, and this banner came up with Otto's ask)
   if (opening?.running()) return;
   $('levelup-title').textContent = T.levelUpTitle;

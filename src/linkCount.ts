@@ -590,7 +590,16 @@ export function levelWord(level: number): (typeof SKILL)[number] | null {
  * A level reached, once a browser for each word. Where nothing is sent (a preview, the dev server, a test
  * browser) it is counted for the page alone, like the opening's: nothing is read from or written to the browser.
  */
-export function countLevel(level: number): void {
-  const word = levelWord(level);
-  if (word && firstTime(`skill:${word}`, pageOnly())) send('skill', word);
+export function countLevel(level: number, from = level - 1): void {
+  // a jump over a level counts each level passed, not only the one landed on
+  for (const l of levelsPassed(from, level)) {
+    const word = levelWord(l);
+    if (word && firstTime(`skill:${word}`, pageOnly())) send('skill', word);
+  }
+}
+/** The levels reached on the way from `from` (held already, not counted) up to `to`. */
+export function levelsPassed(from: number, to: number): number[] {
+  if (!Number.isInteger(to) || to < 1) return [];
+  const start = Number.isInteger(from) && from >= 0 && from < to ? from : to - 1;
+  return Array.from({ length: to - start }, (_, i) => start + 1 + i);
 }

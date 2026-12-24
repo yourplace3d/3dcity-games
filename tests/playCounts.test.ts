@@ -122,7 +122,7 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     // the first level is held from the start, and what is no level has no word
     expect([0, -1, 1.5, NaN, Infinity].map(levelWord)).toEqual([null, null, null, null, null]);
     // sent as the level is reached, before anything keeps the banner away
-    expect(sources['../src/main.ts']).toMatch(/function levelUp\(level: number\): void \{\n(?:\s*\/\/.*\n)*\s*if \(!BAKED\) countLevel\(level\);/);
+    expect(sources['../src/main.ts']).toMatch(/function levelUp\(level: number, from\?: number\): void \{\n(?:\s*\/\/.*\n)*\s*if \(!BAKED\) countLevel\(level, from\);/);
   });
   it('puts a time to the home in one of four bands of minutes', () => {
     expect([0, 179, 180, 299, 300, 479, 480, 5000].map(homeTimeBand)).toEqual(['home-u3', 'home-u3', 'home-3to5', 'home-3to5', 'home-5to8', 'home-5to8', 'home-over8', 'home-over8']);
@@ -500,5 +500,18 @@ describe('counting the haulage opening, Otto and the pump', () => {
     for (let i = 0; i < 620; i++) c.countPump(i < 600 ? 'shown' : 'paid');
     expect(c.notSent()).toHaveLength(500);
     expect(c.notSent().at(-1)?.detail).toBe('paid');
+  });
+});
+
+describe('a jump over a driving level', () => {
+  it('counts every level passed, and none held before', async () => {
+    const { levelsPassed } = await import('../src/linkCount');
+    expect(levelsPassed(0, 1)).toEqual([1]);
+    expect(levelsPassed(0, 2)).toEqual([1, 2]);
+    expect(levelsPassed(2, 5)).toEqual([3, 4, 5]);
+    // no level before given, or a wrong one: the level landed on alone
+    expect(levelsPassed(NaN, 3)).toEqual([3]);
+    expect(levelsPassed(4, 3)).toEqual([3]);
+    expect(levelsPassed(0, 0)).toEqual([]);
   });
 });

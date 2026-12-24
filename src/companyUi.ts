@@ -272,6 +272,7 @@ export class CompanyUi {
       button(
         this.book.localLight ? '☀  ' + T.dayLight : '☾  ' + T.localTime,
         () => {
+          this.book.lightChoice = true;
           this.book.localLight = !this.book.localLight;
           this.lighting();
           this.store();

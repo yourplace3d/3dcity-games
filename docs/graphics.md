@@ -339,3 +339,46 @@ a tablet frame rate.
 Across 80 frames per version, mean frame time increased 3.7%. Tokyo accounts for 60% of the samples.
 Draw and triangle counts stayed equal within each comparison. At scenery level 1, all four before/after
 JPEG pairs were byte-identical. The existing camera fade and scenery controller apply to both finishes.
+
+## Local daylight and night · 24 December 2026
+
+The company clock reads the current UTC time and the longitude of the map square every three seconds.
+The scene estimates solar altitude from latitude and day of year, including at the poles. This uses
+mean solar time. It does not need a device location, city lookup, weather feed or time zone service.
+
+The EnviroStyle Studio [public palette roles](https://github.com/monheritier/envirostyle-studio/tree/8a503a8)
+supply colours for low sun (Litorale), higher sun (Delta) and twilight (Nebbia Urbana). Only the
+colour values ship. The original lighting and colours are available via Daylight. Older company books
+saved false for local light even when the player made no selection. Start those books on local time
+and remember explicit choices from this release onward.
+
+The existing directional light moves with the sun. Its minimum height limits shadow length. A uniform
+controls warm panes and another controls pools of light on streets. These are illustrative and do not
+depend on mapped lamp positions. No extra light objects, meshes or textures load. The shadow pass
+can see different buildings as the light turns.
+
+1. The first scenery reduction removes street glow and adds ambient light for visibility.
+2. The second keeps the local sun colour and ambient light, fixes the shadow direction and disables
+   pane glow and material tints. The existing shadow map drops to 1024 pixels per side.
+3. Sustained recovery restores scenery a level at a time. Daylight stays fixed at all levels if selected.
+
+### Render comparison
+
+Chromium with SwiftShader, 780 × 520, same loaded world and camera per location, snow off.
+A temporary harness alternated the previous material hooks and fixed daylight with the new hooks
+at solar noon and 23:00. After a warm frame for each switch, four frames per block included a
+synchronous pixel read. Each full setting had four blocks per city. The reduced comparison used
+two blocks per setting with scenery level 2 and the same shadow resolution for both paths to isolate
+material cost. The numbers are mean milliseconds per rendered frame in software. They do not predict
+an iPad frame rate or measure map loading.
+
+| Scene | Previous full | Noon | Night | Previous reduced | Night reduced |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lisbon | 334.8 | 351.2 | 340.1 | 285.9 | 291.4 |
+| Berlin | 386.4 | 408.0 | 386.8 | 309.8 | 339.7 |
+| Tokyo | 428.2 | 480.0 | 456.9 | 404.1 | 407.4 |
+
+Across the three scenes, mean time rose 7.8% at noon and 3.0% at night, or 5.4% with equal time in
+both. The largest increase was Tokyo noon at 12.1%. At reduced quality the pooled increase over the
+previous reduced path was 3.9%. Small samples vary, particularly for the two reduced blocks.
+The initial Tokyo run overlapped a build and test suite, so the table uses the isolated repeat.

@@ -313,6 +313,11 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Adaptive local day and night
+
+The owner wrote “Looks great let s put the day and night cycle live with the automatic graphics adjustment if it doesn t slow down the game too much”.
+[Three-city render checks](docs/graphics.md#local-daylight-and-night--24-december-2026) averaged 5.4% more time across noon and night on software WebGL. The two scenery reductions retain the local light cycle. Daylight remains selectable. Check performance on a physical tablet after release.
+
 ## 24 December 2026 · Adaptive terrain and roof finishes
 
 The owner wrote “Looks better let s put the terrain and roof changes live with the automatic graphics adjustment if it doesn t slow down the game too much”.

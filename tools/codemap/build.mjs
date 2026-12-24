@@ -9,6 +9,8 @@ const local = (root, path) => relative(root, path).split(sep).join('/');
 
 function fingerprint(root, dependencies) {
   const hash = createHash('sha256').update(String(version));
+  // Do not reuse a graph from a checkout without the assertion warnings.
+  hash.update(readFileSync(new URL(import.meta.url)));
   const inputs = ['tsconfig.json', 'package.json', 'package-lock.json', ...dependencies];
   for (const dir of ['src', 'tests']) {
     for (const file of readdirSync(join(root, dir), { recursive: true })) {
@@ -96,6 +98,7 @@ function usage(ts, name) {
 function index(ts, checker, root, files) {
   const nodes = [], pending = [], unseen = [];
   const importedBindings = new Map();
+  const assertions = [];
   const byDeclaration = new Map(), groups = new Map();
   const unalias = s => s && s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s;
   for (const source of files) {
@@ -121,6 +124,19 @@ function index(ts, checker, root, files) {
         byDeclaration.set(n, owner);
         if (!groups.has(id)) groups.set(id, []);
         groups.get(id).push(owner);
+      }
+      // An explicit double assertion can make a private method appear as
+      // an unrelated field on a test interface. Keep the two symbols distinct.
+      if (file.startsWith('tests/') && ts.isAsExpression(n) && ts.isAsExpression(n.expression) &&
+          n.expression.type.kind === ts.SyntaxKind.UnknownKeyword) {
+        const original = checker.getTypeAtLocation(n.expression.expression);
+        const asserted = checker.getTypeAtLocation(n);
+        for (const property of asserted.getProperties()) {
+          const member = original.getProperty(property.name);
+          if (member && member !== property) assertions.push({
+            file, original: member.valueDeclaration, asserted: property.valueDeclaration,
+          });
+        }
       }
       if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) {
         if (n.moduleSpecifier) {
@@ -193,6 +209,24 @@ function index(ts, checker, root, files) {
       ?? declarations.find(d => d?.body && byDeclaration.has(d)) ?? declarations[0];
     const to = byDeclaration.get(declaration);
     if (to) edges.push({ from: owner.id, to: to.id, ...edge });
+  }
+  // The interface may also be used for other objects. Warn only about
+  // same-file calls, never infer a direct call edge from the assertion.
+  const possible = new Map();
+  for (const { file, original, asserted } of assertions) {
+    const member = byDeclaration.get(original), alias = byDeclaration.get(asserted);
+    if (!member || !alias || member === alias) continue;
+    const key = file + ':' + alias.id;
+    if (!possible.has(key)) possible.set(key, new Set());
+    possible.get(key).add(member.id);
+  }
+  const filesById = new Map(nodes.map(n => [n.id, n.file]));
+  for (const edge of edges) {
+    if (edge.kind !== 'call') continue;
+    const file = filesById.get(edge.from);
+    for (const target of possible.get(file + ':' + edge.to) ?? []) {
+      unseen.push({ file, line: edge.line, target, key: null, expression: 'possible call via cast to ' + edge.to });
+    }
   }
   return { nodes, edges, unseen };
 }

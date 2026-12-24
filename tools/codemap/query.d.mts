@@ -20,7 +20,7 @@ export interface Edge {
 export interface Graph {
   nodes: Declaration[];
   edges: Edge[];
-  unseen: { file: string; line: number; expression: string; key: string | null; receiver?: string }[];
+  unseen: { file: string; line: number; expression: string; key: string | null; receiver?: string; target?: string }[];
   buildMs: number;
   hit: boolean;
 }

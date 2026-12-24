@@ -179,6 +179,7 @@ export function query(graph, command, target = '', options = {}) {
   if (!status && subjects.length && command !== 'find') {
     for (const u of graph.unseen) {
       if (subjects.some(n => n.kind === 'file' ? n.file === u.file :
+        u.target ? n.id === u.target :
         (u.key && n.id.endsWith('.' + u.key)) || (!u.key && u.receiver &&
           n.id.split(':').at(-1).startsWith(u.receiver + '.'))))
         warnings.push(location(u) + ' ' + u.expression);

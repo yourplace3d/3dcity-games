@@ -99,7 +99,13 @@ In a Claude Code cloud session, set `PROJECT_REPOS` to the session's repositorie
 (`Adam2kg/…`, not `adam2kg/…`) and check `repos` first. [Two findings are open](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156): a repository asked for
 in lower case is left out without a warning (N1), and there `--repo` alone narrows what later searches cover (N2).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `71dae06`, [deploy 154](https://github.com/yourplace3d/3dcity-games/actions/runs/51423863208), verified 23 December.
+**Live** at https://mindmacher.com/3da/ — `b8d4f00`, [deploy 158](https://github.com/yourplace3d/3dcity-games/actions/runs/51643945957), verified 24 December by Codex.
+[Local daylight and night #157](https://github.com/yourplace3d/3dcity-games/pull/157) defaults to solar time with automatic graphics adjustment. Both entry scripts matched the local build byte for byte. Lisbon opened in local night lighting. Simulated slow and fast frames reduced scenery twice and restored it. Physical tablet performance is unmeasured.
+
+**Previous release** at `e53749f`, [deploy 157](https://github.com/yourplace3d/3dcity-games/actions/runs/51592771488), 24 December.
+[Adaptive terrain and roof finishes #156](https://github.com/yourplace3d/3dcity-games/pull/156).
+
+**Earlier release** at `71dae06`, [deploy 154](https://github.com/yourplace3d/3dcity-games/actions/runs/51423863208), verified 23 December.
 [Adaptive surface detail #149](https://github.com/yourplace3d/3dcity-games/pull/149) is enabled by default.
 Both entry scripts matched the local production build byte for byte.
 

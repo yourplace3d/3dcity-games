@@ -313,3 +313,29 @@ and round tree crowns use the same texture at different scales. No map request o
 The finishes fade from 120 to 260 metres of camera height. The first scenery reduction turns
 them off and the existing recovery logic restores them. Classic mode and `plainsurfaces` omit
 the shader changes and pavement coordinates. The trial leaves collision and road geometry intact.
+
+## Terrain and roof finishes · 24 December 2026
+
+The approved preview used QGIS slope analysis to choose different settings for comparison. The game uses
+the ground normals it already has, compensating for the lighting exaggeration in `showRelief`. The two
+ground texture samples used for patch colour also vary the meadow tint. This changes the distribution of
+green patches slightly from the preview and saves two samples. The shader uses existing roof directions
+for shading and existing colours for clay tones. Flat roofs gain panel seams. These are illustrations.
+No new geometry, map layers, QGIS dependency or preview controls are needed.
+
+Fixed 900 × 600 touch Chromium views in SwiftShader, snow off, at 100.5 m. In each scene the previous
+and release shaders were warmed up on the same loaded geometry. Four-frame blocks alternated in
+ABBA and BAAB order. A one-pixel synchronous readback after each render forces completion. Numbers
+are mean milliseconds per render on this software renderer, including readback. They cannot establish
+a tablet frame rate.
+
+| Location | Frames per version | Previous | Release | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Lisbon castle 38.71408,-9.13386 | 16 | 448.1 | 450.9 | +0.6% |
+| Tokyo 35.644762,139.652874 | 16 | 438.6 | 482.0 | +9.9% |
+| Tokyo repeat, release first | 32 | 476.7 | 496.7 | +4.2% |
+| Berlin 52.435624,13.259009 | 16 | 473.8 | 473.2 | −0.1% |
+
+Across 80 frames per version, mean frame time increased 3.7%. Tokyo accounts for 60% of the samples.
+Draw and triangle counts stayed equal within each comparison. At scenery level 1, all four before/after
+JPEG pairs were byte-identical. The existing camera fade and scenery controller apply to both finishes.

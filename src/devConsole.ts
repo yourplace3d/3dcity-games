@@ -581,6 +581,11 @@ function statesTab(): void {
       panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: title }), el('small', { textContent: text }), el('div', { className: 'dev-acts' }, btn('Load', async () => {
         note(`Loading ${title}…`);
         const save = (await load()).default as Record<string, unknown>;
+        // the Christmas run's days hold the card back (`cardDue`): here it is asked for
+        const q = new URLSearchParams(location.search);
+        const tries = (q.get('try') ?? '').split(',').filter((w) => w !== 'christmas');
+        if (!tries.includes('nochristmas')) q.set('try', [...tries, 'nochristmas'].join(','));
+        history.replaceState(null, '', `${location.pathname}?${q.toString().replaceAll('%2C', ',')}${location.hash}`);
         restart('', { ...Object.fromEntries(Object.entries(save).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])), ...lang(), [TRIAL_KEYS]: '1' });
       }))));
     }

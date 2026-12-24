@@ -115,8 +115,12 @@ export function ownStart(search: string): boolean {
   return ['c', 'p', 'g', 'bday', 'xmas', 'party', 'wish', 'invite', 'einladen', 'films'].some((k) => q.has(k));
 }
 
-/** The first card is due: someone from before who has not answered it. */
-export const cardDue = (r: Returning): boolean => r.kind !== 'new' && !r.choice;
+/**
+ * The first card is due: someone from before who has not answered it. Not in the days of the Christmas run
+ * (`xmas`, `christmasOn`), which begins every plain visit until then ("Until 26 Th we leave Christmas runs first",
+ * the owner, 24 December 2026): those visits are as today, and the card comes at the first one after.
+ */
+export const cardDue = (r: Returning, xmas = false): boolean => !xmas && r.kind !== 'new' && !r.choice;
 /** The opening may take the place about to be loaded: a newcomer's, or one of someone who chose the story. */
 export const inStory = (r: Returning): boolean => r.kind === 'new' || r.choice === 'story' || r.choice === 'bring' || r.choice === 'fresh';
 /** Someone from before, whatever they answered: today's story of twelve chapters is over for them. */

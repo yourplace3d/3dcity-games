@@ -41,6 +41,7 @@ import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
 import { askDue, cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
 import { el, feedbackCard, firstCard, noticeCard, remindRow, secondCard } from './returningUi';
+import { christmasOn } from './game/christmas';
 import { canStartFresh, changeGame, other } from './gameSlots';
 import { sendFeedback } from './feedback';
 import { FEEDBACK_S, loadRecord } from './game/opening';
@@ -143,8 +144,9 @@ const tutoring = (): boolean => step >= 0 || !!opening?.running();
 // Players from before the haulage opening (`game/returning.ts`, `returningUi.ts`), with that trial's switch only:
 // for them the story of twelve chapters is over ("the old chapters are just gone", the owner, 24 December 2026)
 const chaptersGone = (): boolean => {
+  // (until they were asked, the game is as today: links and the Christmas run hold the card back)
   const who = returning();
-  return !!who && fromBefore(who);
+  return !!who && fromBefore(who) && !!who.choice;
 };
 /** The light reminder, for who carried on as before: under the start screen's first text, and on the menu's first tab. */
 const storyRows = OPENING_TRIAL.on && !BAKED ? { start: remindRow(offerStory), menu: remindRow(offerStory), games: el('button', '') } : null;
@@ -3343,7 +3345,8 @@ const savingTrial = ((): boolean => {
 // brings a game from another device, once that game is here
 const askNow = (): Promise<'plain' | 'story'> | null => {
   const who = returning();
-  return !BAKED && who && cardDue(who) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
+  const xmasDays = christmasOn(new Date(), (new URLSearchParams(location.search).get('try') ?? '').split(','));
+  return !BAKED && who && cardDue(who, xmasDays) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
 };
 // first, a change of games that could not be made: said once, and the game goes on as it is
 const unchanged = gamesChanged() === 'failed' ? noticeCard(T.returning.notKept) : gamesChanged() === 'stuck' ? noticeCard(T.returning.halfway) : null;

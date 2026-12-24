@@ -571,6 +571,9 @@ multiplayer repository. Everything here is behind `?try=haulage`, on a preview a
   card once, on a plain visit: after a link to a place it waits in front of the game; a friend's run, a party, an
   invitation and a city to guess go first, and the card comes on the next plain visit. Who opened the game but never
   played gets one way into the story, not two choices.
+- **Until 26 December the Christmas run comes first** (the owner, 24 December: "Until 26 Th we leave Christmas runs
+  first"). Those visits are as today, old story and all, and the card comes at the first plain visit after. To see it
+  earlier: `?try=haulage,nochristmas`.
 - **"Carry on as before"** leaves the game as it is today, without the Story tab. From then on a button under the start
   screen's first text and a line in the menu lead to the second card.
 - **"Bring my game"** keeps everything the player owns. Their own amount is back as Otto starts to speak, and the

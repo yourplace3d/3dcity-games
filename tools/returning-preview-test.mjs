@@ -52,7 +52,7 @@ try {
     await page.evaluate(() => document.querySelector('#btn-menu').click());
     await page.locator('#btn-games').tap();
   };
-  await page.goto(`${origin}/preview/pr-0/?try=haulage`);
+  await page.goto(`${origin}/preview/pr-0/?try=haulage,nochristmas`);
   await tap('See the story');
   await tap('Start fresh');
   await started(1);

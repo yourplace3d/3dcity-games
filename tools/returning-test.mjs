@@ -14,6 +14,8 @@ import { fakeMap } from './stand-in-map.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { CHROME, SHOTS, TRIAL, ONLY } = process.env;
 const part = (name) => !ONLY || ONLY.split(',').includes(name);
+// whatever the day: until 26 December the Christmas run comes first and holds the card back (`christmasOn`)
+const PLAIN = 'haulage,nochristmas';
 const SAVES = ['poor', 'rich', 'mid-story', 'story-done', 'seen-only'];
 const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 844 }];
 const LOCALE = { en: 'en-US', de: 'de-DE', pt: 'pt-BR' };
@@ -39,7 +41,7 @@ try {
   const base = server.resolvedUrls.local[0];
   const saves = Object.fromEntries(await Promise.all(SAVES.map(async (n) => [n, JSON.parse(await readFile(new URL(`../tests/fixtures/returning/${n}.json`, import.meta.url)))])));
   /** A phone with this save in it, at this address. `null` for a fresh browser. */
-  async function open(save, { query = TRIAL === '1' ? '?try=haulage' : '', lang = 'en', viewport = SIZES[1], extra = {} } = {}) {
+  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : '', lang = 'en', viewport = SIZES[1], extra = {} } = {}) {
     const data = { ...(save ? saves[save] : {}), ...extra };
     const localStorage = Object.entries(data).map(([name, v]) => ({ name, value: typeof v === 'string' ? v : JSON.stringify(v) }));
     const context = await browser.newContext({
@@ -200,23 +202,23 @@ try {
     }
     // an address with a start of its own holds the card back; the next plain visit has it
     await each(['&wish=christmas', '&wish=birthday', '&invite=party', '&films', '&g=x', '&c=x', '&p=x', '&xmas=Ann'], async (q) => {
-      const { page, done } = await open('poor', { query: `?try=haulage${q}` });
+      const { page, done } = await open('poor', { query: `?try=${PLAIN}${q}` });
       await page.waitForTimeout(600);
       await noCard(page, q);
       assert.deepEqual(await kept(page), { v: 1, kind: 'played' }, q);
       assert.equal(await page.locator('#start .rt-remind').isVisible(), false, q);
-      await page.goto(`${base}?try=haulage`);
+      await page.goto(`${base}?try=${PLAIN}`);
       assert.equal((await card(page)).title, WORDS.en.title, q);
       await done();
     });
     // the page closed without an answer asks again; "again" in the address forgets, once
     {
-      const { page, done } = await open('rich', { query: '?try=haulage,again', extra: { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' } } });
+      const { page, done } = await open('rich', { query: `?try=${PLAIN},again`, extra: { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' } } });
       await card(page);
       await page.reload();
       await card(page);
       await tap(page, WORDS.en.asBefore);
-      assert.equal(new URL(page.url()).searchParams.get('try'), 'haulage');
+      assert.equal(new URL(page.url()).searchParams.get('try'), PLAIN);
       await page.reload();
       await page.locator('#start .rt-remind').waitFor();
       await noCard(page, 'answered');
@@ -233,12 +235,37 @@ try {
     };
     const HERE = '#49.45379,11.07449';
     await each([
-      // a place in the address waits for the answer; at Christmas "as before" has its run as today, the story comes first
+      // until 26 December the Christmas run comes first ("Until 26 Th we leave Christmas runs first", the owner): every
+      // such visit is as today, old chapters and all, and the card comes at the first one after
+      ...['poor', 'mid-story', 'seen-only'].map((save) => async () => {
+        const { page, done } = await open(save, { query: `?try=haulage,christmas${HERE}` });
+        await playing(page);
+        await noCard(page, `${save}: no card over the Christmas run`);
+        assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() })), { xmas: true, opening: false }, save);
+        assert.deepEqual(await kept(page), { v: 1, kind: save === 'seen-only' ? 'seen' : 'played' }, `${save}: known, and not asked yet`);
+        await page.evaluate(() => document.querySelector('#btn-menu').click());
+        assert.equal(await page.locator('#pane-game .rt-remind').isVisible(), false, `${save}: no reminder of a card not seen`);
+        if (save === 'mid-story') assert.equal(await page.locator('#tab-story').isVisible(), true, 'the old story as today');
+        await page.goto(`${base}?try=haulage,christmas`);
+        await page.locator('#places [data-first]').waitFor({ state: 'attached' });
+        await noCard(page, `${save}: nor over the start screen`);
+        await page.goto(`${base}?try=${PLAIN}`);
+        await card(page);
+        await done();
+      }),
+      // a place in the address waits for the answer
       async () => {
-        const { page, done } = await open('mid-story', { query: `?try=haulage,christmas${HERE}` });
+        const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${HERE}` });
         await card(page);
         assert.equal(await page.evaluate(() => window.game === undefined || !window.game?.world), true, 'nothing starts behind the card');
         await tap(page, WORDS.en.asBefore);
+        await playing(page);
+        assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() })), { xmas: false, opening: false });
+        await done();
+      },
+      // who answered before Christmas has its run as today, and the reminder leads to the story all the same
+      async () => {
+        const { page, done } = await open('mid-story', { query: `?try=haulage,christmas${HERE}`, extra: { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' } } });
         await playing(page);
         const s = await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() }));
         assert.deepEqual(s, { xmas: true, opening: false }, 'the Christmas run, as today');
@@ -261,7 +288,7 @@ try {
         await done();
       },
       async () => {
-        const { page, done } = await open('story-done', { query: `?try=haulage,christmas${HERE}` });
+        const { page, done } = await open('story-done', { query: `?try=${PLAIN}${HERE}` });
         await tap(page, WORDS.en.see);
         await tap(page, WORDS.en.bring);
         await playing(page);
@@ -477,7 +504,7 @@ try {
         await page.evaluate(() => { const b = document.querySelector('#returning .opt'); b.click(); b.click(); });
         await page.waitForFunction(() => window.opening?.running());
         await playing(page);
-        assert.match(page.url(), /try=haulage#49\.45379,11\.07449$/, 'where the old game was played last');
+        assert.match(page.url(), /try=haulage(,|%2C)nochristmas#49\.45379,11\.07449$/, 'where the old game was played last');
         let now = await store(page);
         let e = essence(now);
         assert.deepEqual([e.homes, e.cars, e.bank, e.code, e.owner], [[], [], 0, null, null], 'from zero, saving off, nobody\'s homes');
@@ -519,7 +546,7 @@ try {
       },
       // a store with no room for a second copy: said, and nothing is changed; and the game goes on
       async () => {
-        const { page, done } = await open('rich', { extra: CLOUD, query: `?try=haulage${HERE}` });
+        const { page, done } = await open('rich', { extra: CLOUD, query: `?try=${PLAIN}${HERE}` });
         await card(page);
         await page.evaluate(() => {
           let n = 1 << 22;
@@ -568,7 +595,7 @@ try {
       },
       // the old game open in a second tab while the first starts from zero
       async () => {
-        const { page, done } = await open('story-done', { extra: CLOUD, query: `?try=haulage${HERE}` });
+        const { page, done } = await open('story-done', { extra: CLOUD, query: `?try=${PLAIN}${HERE}` });
         await tap(page, WORDS.en.asBefore);
         await playing(page);
         const second = await page.context().newPage();
@@ -578,7 +605,7 @@ try {
         watch(second, calls);
         watch(page, calls);
         await second.route('**/*.supabase.co/**', (q) => q.fulfill({ status: 503, body: '' }));
-        await second.goto(`${base}?try=haulage`);
+        await second.goto(`${base}?try=${PLAIN}`);
         await second.locator('#start .rt-remind').tap();
         // the first tab still has $4,000 in hand, and writes as it goes: into nothing
         await page.evaluate(() => {
@@ -621,7 +648,7 @@ try {
     const long = 'The van and Otto at the gate were a good start. '.repeat(8);
     /** back in a game whose story is over, the card up */
     const asked = async (word, over) => {
-      const o = await open('story-done', { ...over, query: `?try=haulage${word}#49.45379,11.07449`, extra: {
+      const o = await open('story-done', { ...over, query: `?try=${PLAIN}${word}#49.45379,11.07449`, extra: {
         'haulage-returning': { v: 1, kind: 'played', choice: 'bring', ...over.kept }, 'haulage-opening': { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 0, otto: true, s: 60 },
       } });
       o.sent = [];

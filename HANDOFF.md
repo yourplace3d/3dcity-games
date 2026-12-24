@@ -22,7 +22,9 @@ from before"). For the next session:
 - **`feedback.ts`**: `FEEDBACK_LIVE` is false and nothing is sent. Before it is switched on: apply the table, and
   Codex's findings on it (the limit of 200 a day under simultaneous sends, blank text, cleanup only on writes).
 - **`OpeningUi.shutHome`** pays through `take()`, which knows `MAX_CASH`, and hands a brought game's package back.
-- **To try the cards:** the developer console's States tab has five old games. `?try=haulage,again` asks again;
+- **The Christmas run's days** (`christmasOn`) hold the first card back (`cardDue`), whoever it is for; the checks use
+  `?try=haulage,nochristmas` for that reason. Someone who is not asked yet keeps today's game whole (`chaptersGone`).
+- **To try the cards:** the developer console's States tab has five old games (it adds `nochristmas` by itself). `?try=haulage,again` asks again;
   `fbsent`, `fbfull` and `fbfailed` show the feedback card's other answers, marked as not sent.
 - **Checks:** `TRIAL=1 node tools/returning-test.mjs` (`ONLY=` runs parts), the same without `TRIAL`, and
   `tools/returning-preview-test.mjs` on a preview's build.

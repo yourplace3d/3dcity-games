@@ -44,6 +44,22 @@ players" (20 December, in **Now**): a reason to keep this to two short cards.
 | A message to him | "Discord goes in the other question is what feels more like not leaving the game?" | The Discord link is decided. Box or mail link is open, judged on that question in [section 4](#the-second-way-beside-discord-what-feels-more-like-not-leaving-the-game). |
 | Asked once, or reachable later? | "Always on restart/load" | For a player who continued as is, the offer comes again at every start or load. How lightly is this plan's proposal ([section 3](#the-reminder-at-every-start-or-load)). |
 
+## The owner's decisions on this plan · 24 December 2026
+
+Said to the building session on the plan's questions; each is his answer in his words.
+
+| Question | The owner | What it means for the build |
+| --- | --- | --- |
+| One game, no old version kept online | "Yes" | "Continue as is" is the same new build with the story left off. |
+| A light reminder at every load, not the full card each time | "Yes" | The card once; afterwards a button on the start screen and a line in the menu. |
+| A rich player still sees the minus gag, nothing taken, and gets the flat, the van and Otto on top | "Yes" | As proposed. |
+| The money a game from before shows | "I would say as we did the -750 anyway only as a gag. The money fo an old save shows for this exact moment as wel 750 when the rent is payed by Otto the normal count comes back as anyways it only starts then for new players as well to differ" | From the bank to Otto's line at the gate the cash reads minus $750 for these players too; when Otto has paid, their own count shows again. Display only, nothing taken. |
+| Their old story afterwards | "As the story will be continuing new chapters i understand the old chapters are just gone. So it s only about keeping what stays in game cars buildings trophies (so old story goes with old version of game)" | **This replaces default 6.** The old story does not come back after the opening. What is kept is what stays in the game: cars, buildings, trophies. Of the two fixes in section 2, the one that brings the old story back is not wanted; the home's repair package still is. |
+| When feedback is asked | "Both when first time not given follow up on restart" | Asked at both moments (the next visit, and after the first job following the opening); where none was given, asked again at a restart. How often it may come back is not said: the trial stops after the first follow-up unless he says more. |
+| The text box | "I d like the text box but the question is how many characters can be added without becoming too much?" | The box is wanted. Proposed: 500 characters, about five sentences, which fits the card on a phone without scrolling and stays small for him to read; a counter under the box. His word for the length and for applying the database change is still needed. |
+| The table | "Write the new sql table" | Written as [`docs/supabase/feedback.sql`](supabase/feedback.sql): proposed only, not applied, not run. |
+| Who works on it | "Coordinate task and first review with codex. Prompt instructions for the sessions you d need use indexer" | See [the prompts](opening-returning-prompts.md). |
+
 ## 1. Telling a returning player from a newcomer
 
 ### What a browser keeps

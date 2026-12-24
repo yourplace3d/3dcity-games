@@ -1,3 +1,4 @@
+import { windowGlow } from './solar';
 /**
  * Windows and doors on the buildings, drawn by the picture's own program: no extra shapes, no
  * pictures to load. Every wall is divided into bays and floors; each bay has a dark window, and on
@@ -342,6 +343,8 @@ export function addWindows(mat: MeshStandardMaterial): void {
   mat.customProgramCacheKey = () => (rooms ? 'bldg-ao-windows-rooms-3' : 'bldg-ao-windows-5');
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
+    shader.uniforms.uDusk = windowGlow;
+    shader.fragmentShader = "uniform float uDusk;\n"+shader.fragmentShader;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aWinA;\nattribute vec4 aWinB;\nattribute vec2 aFoot;\nvarying vec4 vWinA;\nvarying vec4 vWinB;\nvarying vec2 vWinRel;\nvarying vec3 vWinNrm;\nvarying vec3 vWinWorld;')
       .replace(
@@ -382,6 +385,7 @@ if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5 &&
   // the glass: a little lighter or bluer from one building to the next
   vec3 glass = mix(vec3(0.11, 0.14, 0.19), vec3(0.2, 0.27, 0.34), vWinB.w);
   float pane = win * (1.0 - doorBay) * far;
+  if (uDusk > 0.) winGlow += vec3(1.,.56,.22)*pane*uDusk*step(.30,fract(floor(u)*.381+floor(v)*.72+vWinB.w));
   diffuseColor.rgb = mix(diffuseColor.rgb, glass, pane * 0.82);
 ${rooms ? ROOMS : ''}
   // glazing bars: a pale cross through the middle of the glass

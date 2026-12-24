@@ -1,3 +1,4 @@
+import { applySolarLight } from './solar';
 /**
  * The game: you, the cars, the people on the pavements, the police and the delivery jobs, on
  * one square of the city at a time. Everything lives in the square's local metres (E, N).
@@ -426,14 +427,12 @@ export class Game {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(FOV, 1, 2, 4000);
   private readonly fill = new HemisphereLight('#dceaff', '#c8b29a', 1.4);
-  /** Optional local solar lighting, with the original daytime setting always available. */
+  private lightDirection?: Vector3;
+  private solarHour: number | null = null;
   lightAt(hour: number | null): void {
-    const day = hour === null ? 1 : Math.max(0,Math.min(1, .5+2*Math.cos((hour-12)*Math.PI/12)));
-    this.sun.color.set('#abbfff').lerp(new Color('#ffe3bd'),day);
-    this.sun.intensity=.55+day*2.15;
-    this.fill.intensity=.86+day*.54;
-    this.fill.color.set('#889bdf').lerp(new Color('#dceaff'),day);
-    this.fill.groundColor.set('#817698').lerp(new Color('#c8b29a'),day);
+    this.solarHour = hour;
+    this.lightDirection = applySolarLight(this.sun, this.fill, this.scene.background as Color,
+      this.world.centre.lat, hour, this.scenery.level);
   }
   private readonly sun = new DirectionalLight('#ffe3bd', 2.7);
   world!: World;
@@ -1046,6 +1045,7 @@ export class Game {
       const was = this.scenery.level;
       if (this.loading || p.hold > 0 || document.hidden) this.scenery.resetWindow();
       else this.scenery.sample(dt);
+      if (this.world && was !== this.scenery.level) this.lightAt(this.solarHour);
       if ((was === 2) !== (this.scenery.level === 2) && this.renderer.shadowMap.enabled) {
         const shadow = this.sun.shadow;
         const size = this.scenery.level === 2 ? 1024 : 2048;
@@ -4433,7 +4433,7 @@ export class Game {
     this.viewR = Math.hypot(halfH, halfH * this.camera.aspect) * (1 + 2 * Math.sin(s.tilt));
 
     const reach = Math.max(120, this.viewR * 1.15);
-    anchorSun(this.sun, s.x, gy, -s.y, reach);
+    anchorSun(this.sun, s.x, gy, -s.y, reach, this.lightDirection);
     const sc = this.sun.shadow.camera;
     if (sc.right !== reach) {
       sc.left = -reach;

@@ -222,3 +222,28 @@ For the review: one delivery is worth the rent from 0.38 km on; today's board ha
 ten needs the count to replace the money limit or the limit to rise to about $1,030 (the tutorial session's
 proposal, not decided); whether Otto's deliveries take real minutes of a visit or are settled by the day; what
 makes demand rise from five; whether five and ten include the player's own deliveries.
+
+## Players with a save from before · the owner, 24 December 2026
+
+**The owner:** "We will need an implementation of old save games. Choice tree like this, not a first time seen
+player or with save game existing before date of release. Either continue play as is or learn about the story
+(enter story mode restart fresh or take your riches in your save game and continue ) when missions played
+feedback request on those come back players, link to discord offered if possible short message in game to me
+or email address"
+
+This session's reading of it, to be confirmed by him where marked:
+
+- **Who gets the choice:** a browser that is not seen for the first time, or whose save is from before the day
+  the haulage opening goes live. A newcomer gets the opening with no choice.
+- **The choice, first level:** continue to play as it is, or learn about the story.
+- **The choice, second level, after "learn about the story":** start the story fresh, or take what the save
+  holds ("your riches") and enter the story with it.
+- **After the story's missions are played:** these come-back players are asked for feedback, with the link to
+  the game's Discord (`src/discord.ts` holds the invite), and, if possible, a short message to the owner from
+  inside the game, or an email address.
+
+Not decided, and not built: what "take your riches" carries into the story (cash, homes, cars, staff) and what
+the story does with a player who already owns more than the uncle left; whether "start fresh" keeps the old
+save to return to; whether the choice is offered once or stays reachable in the menu; whether a message from
+inside the game is wanted (it needs a new table in the database, so his word for that change) and which email
+address may be shown to players. Full plan: [players from before](opening-returning-players.md) once written.

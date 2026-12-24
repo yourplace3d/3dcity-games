@@ -1,9 +1,11 @@
+import { sketch } from './sketch.mjs';
 import { readFileSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const read = path => readFileSync('seo/' + path, 'utf8');
 const locations = JSON.parse(read('locations.json'));
 const guides = JSON.parse(read('guides.json'));
+const sketches = JSON.parse(read('sketches.json'));
 const css = read('style.css');
 const release = process.argv.includes('--release');
 const home = 'https://mindmacher.com/3da/';
@@ -63,7 +65,7 @@ ${alternatives}
 <p>${description}</p><a class="play" href="../../#${locations[city].join(',')}">${play}</a></div>
 <figure><img src="../../${img}" width="1080" height="608" fetchpriority="high" alt="3DA · ${scene} · ${name}">
 <figcaption>${scene} · ${name} &nbsp; / &nbsp; ${locations[city].join(', ')}</figcaption></figure></section>
-<section class="route"><div><div class="kicker">${task}</div><h2>${headline}</h2></div>
+<section class="route"><div><div class="kicker">${task}</div><h2>${headline}</h2>${sketch(sketches[id],lang)}</div>
 <aside><p>${challenge}</p><p><strong>${hint}.</strong> ${tip}</p></aside></section>
 <details><summary>${how}</summary><p>${controls}</p></details>
 <section class="more"><h2>${more}</h2><div class="row">${others}</div></section></main>

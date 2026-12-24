@@ -322,6 +322,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Route checks and reporting · Isolated pilot
+
+The [seven guide routes](seo/README.md#route-acceptance) reached all 52 checkpoints in local browser drives. The São Paulo route now stays on the lower road. Dresden needs straight steering on Albertbrücke. The [optional reporting test](seo/reporting/README.md) counted a successful launch once and a failed load zero times. Google calls used a mock. No live reporting or deployment. Review route sketches and confirm Search Console ownership before rollout.
+
 ## 24 December 2026 · International city guides · Pilot only
 
 Seven cities have a [guide in three languages](seo/README.md) so players can see a route and open the real map directly. Chromium reached play in all seven. The tests checked 21 guides at three widths and the nested FTP file list. Review the routes and translations before release. Coordinates leave the opening, saves and language choice alone. No deployment.

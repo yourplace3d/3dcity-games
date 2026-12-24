@@ -7,6 +7,10 @@ const locations = JSON.parse(read('seo/locations.json'));
 const guides = JSON.parse(read('seo/guides.json'));
 const sitemap = [...read('dist/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
 const urls = new Set(sitemap);
+const routes=JSON.parse(read('seo/routes.json'));
+const sketches=JSON.parse(read('seo/sketches.json'));
+assert.deepEqual(Object.keys(routes).sort(),Object.keys(sketches).sort());
+assert.equal(Object.keys(routes).length,Object.keys(locations).length);
 const tags = {en:'en',de:'de','pt-br':'pt-BR'};
 assert.equal(urls.size,1+3*Object.keys(locations).length);
 assert.equal(urls.size,sitemap.length);
@@ -18,6 +22,8 @@ assert(index.includes('3da:guide-start') && !index.includes('__PAGES__'));
 for (const [,path] of index.matchAll(/<a lang="[^"]+" href="([^"]+)"/g)) assert(urls.has(new URL(path,base).href));
 for (const [city,coords] of Object.entries(locations)) {
   const slug = city.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll(' ','-');
+  assert(routes[slug]?.length>=2 && sketches[slug]?.metres>0);
+  assert(sketches[slug].path.every(p=>p.length===2 && p.every(Number.isFinite)));
   const img = readFileSync('dist/city-images/'+slug+'.webp');
   assert(img.length>5000 && img.length<200000 && img.toString('ascii',8,12)==='WEBP',city);
   for (const [lang,tag] of Object.entries(tags)) {
@@ -28,6 +34,8 @@ for (const [city,coords] of Object.entries(locations)) {
     assert(html.includes(`rel="canonical" href="${url}"`));
     assert(html.includes(`href="../../#${coords.join(',')}"`));
     assert(html.includes('openstreetmap.org/copyright'));
+    assert(html.includes('<polyline points=') && !html.includes('reporting/client.js'));
+    assert(!index.includes('reporting/client.js'));
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
     assert.equal(schema.url,url);
     assert.equal(schema.inLanguage,tag);

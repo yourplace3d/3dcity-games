@@ -30,8 +30,24 @@ For repeatable checks use Python 3, Playwright, Pillow and Chromium (set CHROME 
 
 The game already counts a city load and stages of first play. Dresden falls under a regional square. A same-origin guide referrer counts as direct in the original visit logic. The separate 3da:guide-start DOM event fires locally once after a matching referrer, coordinate link, nearby world and play state within two minutes. It carries language and city slug only. Missing referrers and slow loads undercount. The event proves a start, not a delivery or movement. It does not send anything.
 
-After owner approval, listen for this event and guide views and clicks using a separate same-origin aggregate counter. Classify referring search engines on the guide, pass only a short-lived source category through the same tab, and keep direct traffic separate. Use a PHP endpoint with same-origin checks, a small POST limit, fixed event and city-language allowlists, rate limits and atomic MySQL increments keyed by day, source, city, language and event. Keep credentials outside the web root. No raw referrer, search string, player identifier, save or precise coordinates. Exclude preview traffic. Test repeat navigation, missing referrers, blocked requests, failure and retry. Review privacy disclosure and server log retention before enabling.
+The [optional reporting integration](reporting/README.md) runs only in a separate staging copy. It uses a private SQLite database supported by the host. It leaves the existing MySQL database and Supabase analytics untouched.
 
 Use a 28-day Search Console export scoped to /3da/. Label relevant driving queries by city and language, splitting ambiguous ones out for manual review. Supply UTF-8 CSV with headers city,language,query,clicks,impressions,position to python seo/demand.py path/to/reviewed.csv. Keep real exports outside Git. The script prioritizes observed positions 4–20 by impressions. It estimates no market volume. Run separately for the preceding period. Avoid double counting overlapping exports. Query text is for editorial review only.
 
-A weekly PHP cron outside the web root could retrieve Search Analytics data with read-only OAuth or process an uploaded export, compare clicks, impressions, CTR, average position, starts per click on the play button and starts per guide view. Keep Search Console clicks separate from guide launches. Compare by city and locale, flag weak starts for map QA, and review high-impression, low-CTR queries for better titles. Compare candidate languages across multiple cities. Do not infer language solely from country or attribute any individual start to a query. Use monthly batches and require sustained demand, a playable map and a useful route before publishing. No browser rendering or paid model calls on shared hosting.
+The optional weekly job retrieves Search Analytics data with read-only OAuth. Compare clicks, impressions, CTR, average position, starts per click on the play button and starts per guide view. Keep Search Console clicks separate from guide launches. Compare by city and locale, flag weak starts for map QA, and review high-impression, low-CTR queries for better titles. Compare candidate languages across multiple cities. Do not infer language solely from country or attribute any individual start to a query. Use monthly batches and require sustained demand, a playable map and a useful route before publishing. No browser rendering or paid model calls on shared hosting.
+
+## Route acceptance
+
+With the local preview at /3da/ on port 3000, run python seo/routes.py or pass individual slugs. The harness launches via the guide, waits for the start event, pauses the normal frame loop, and steps the game's own driving simulation at 30 Hz without rendering. Traffic, road routing, collisions, water and map changes remain active. Only the test browser receives custom destinations. Each point in routes.json is metres east and north of the launch coordinates. A third value of 1 steers directly towards that point with the game's pilot, used to keep the car on Albertbrücke where automatic routing can turn back. These checkpoints are not scored or added to the playable game.
+
+The test requires the car to reach every point within 19 m. It fails on loss of the car, sinking, a large position jump, a stall or a timeout. Traffic and the starting car vary. Recheck a failed trace before attributing it to broken map coverage. The preview tests exercised simulated controls, not manual touch driving. Inspect .cache/*.trace before running python seo/sketch.py to refresh the simplified north-up diagrams from successful example runs. Distances include turns and maneuvers and vary by drive.
+
+| Guide | Checkpoints | Example distance | What to check |
+|---|---:|---:|---|
+| Berlin | 7 | 2.0 km | Four crossings via the short return |
+| Hamburg | 7 | 2.4 km | Clockwise loop around the smaller lake |
+| Dresden | 11 | 2.5 km | Augustusbrücke out, Albertbrücke back. One repeat lost the car before a successful rerun |
+| Munich | 7 | 1.6 km | North first, then east to the ring |
+| London | 3 | 0.9 km | Whitehall to the west approach of Westminster Bridge |
+| São Paulo | 10 | 1.6 km | Lower valley hairpin instead of an inaccessible turn onto the upper deck |
+| Rio de Janeiro | 7 | 2.1 km | Inland return west of airport access |

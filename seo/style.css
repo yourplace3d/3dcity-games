@@ -31,3 +31,6 @@ details p{margin-top:12px}
 .row a{padding:9px 0;font-weight:600}
 footer{color:#9eafae;font-size:12px;justify-content:flex-start}
 @media(min-width:850px){.hero,.route{grid-template-columns:4fr 6fr;gap:5%;padding:50px 0}h1{font-size:clamp(52px,6.1vw,86px)}.hero p{font-size:18px}}
+.sketch{margin-top:20px;max-width:350px}
+.sketch svg{display:block;width:100%}
+.sketch figcaption{font-size:11px;letter-spacing:.04em}

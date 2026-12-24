@@ -63,6 +63,26 @@ story". **Merge, the counts' SQL and the deploy each still need his word.**
   the dev server; not in a `BAKED` build (`!BAKED`, as `run` and the time). Only the level reached is counted
   where one bank passes two, since counting those between would count levels held before. The SQL has a fourth
   kind and its line; the test takes it out with the others. Unit tests only: no browser check was run for it.
+- **Where an opening stands after its first list** (added after, one commit; the owner, 24 December, to the
+  ecosystem session: "Yes approved, pass it to the builder"): kind `opening`, `belowcash`, `cashonly`,
+  `cashandskill` (`OPENING_BENCH`, `BENCH_CASH` 1,500, `BENCH_LEVEL` 2: benchmarks for research only, no price
+  and no rule). The rule is `benchWord(cash, level, state)` in `linkCount.ts`; `countOpeningBench` sends its word
+  and returns the state. The state is in the opening's record, not in `3da-counted`: `bench` (`below`, `done`)
+  and `benchDue`, read in `readRecord` (absent in an older record: nothing sent), so "Start fresh" counts anew
+  and it travels with the online save (`cloud.ts` carries the record's text whole; no change there).
+  **The moment:** `listCounted` marks the list as one to judge (`benchDue(r, day, n)` in `game/opening.ts`: day
+  1 with five orders, or any later list after `belowcash`), and `OpeningUi.benchCounted()` sends once it is paid
+  for whole (`benchPaid`: nothing owed to the player by Otto): at the player's own last delivery where nothing
+  is owed, else in `shutHome` at the home right after `settle` and `take`. Why `benchDue` is kept and not worked
+  out: Home turns the day as it OPENS and pays as it CLOSES, so at the paying the board is already the next
+  day's, and a page loaded again between the two would lose which list was finished. The level is
+  `game.payLevel()` (the level shown, from 1). Not judged, and `done` at once: a first list of fewer than five,
+  and an older record whose first completion is on a later day. A record that completed day 1 before this
+  build and was not yet turned is not judged either (it goes `done` at its second list); no live record can be
+  in that state, the opening is not live. Tests: the rule and the SQL in `tests/playCounts.test.ts`; the moments
+  (player last, player last with Otto owed, Otto last on the road and while closed, never twice, the later list,
+  old records, the record read back) in `tests/opening.test.ts`; the save in `tests/cloud.test.ts`. No browser
+  check was run.
 - **Tests:** `tests/openingSwitch.test.ts` (new) loads the switches as a live build, a preview, the dev server
   and a `BAKED` build would, and carries out "Start fresh" in a live build; the switch groups in
   `tests/opening.test.ts` and `tests/pump.test.ts` were rewritten; a group for the finished list (rule and

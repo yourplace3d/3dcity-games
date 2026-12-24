@@ -4,8 +4,14 @@
 -- '40m' to the kind duration (the owner, 24 December 2026, asked whether to add these two: "If u say we need
 -- them"), and a fourth kind, skill, for a driving level reached ('level2' to 'level6' and 'level7plus'; the owner,
 -- 24 December 2026, asked whether three more counts go in with the opening's database change: "Yes add the three
--- counts with the opening"; the list and '40m' are the other two). Nothing else of the function changes. No
--- backfill, no new table or column, no identifier.
+-- counts with the opening"; the list and '40m' are the other two), and three more words to the kind opening:
+-- 'belowcash', 'cashonly' and 'cashandskill', where a new opening stands when its first day's list of orders is
+-- finished and paid for (cash under $1,500; $1,500 or more at driving level 1; $1,500 or more at level 2 or
+-- higher), one word for each new opening, and for one that sent 'belowcash' one more at the first later list that
+-- ends at $1,500 or more (the owner, 24 December 2026, asked "Do you approve the three new words, with the second
+-- sending at the first later list that ends at $1,500 or more?": "Yes approved, pass it to the builder").
+-- $1,500 and level 2 are benchmarks for research only: they fix no price and no rule of the business tree.
+-- Nothing else of the function changes. No backfill, no new table or column, no identifier, no balance, no history.
 -- Written from the function live on the server on 23 December 2026 (read with a select; its md5 is the one
 -- the guard asks for). Until this is applied the server drops the four kinds and '40m', so the game counts none
 -- of them.
@@ -63,9 +69,9 @@ begin
   -- the repair at a pump (src/linkCount.ts, PUMP): the card shown, the opening's free repair, a paid one, one
   -- refused for lack of money (short), the card left (closed), and paid or short during a job. Anything else is dropped.
   if count_play.kind = 'pump' and d not in ('shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job') then return; end if;
-  -- the haulage opening (OPENING): a stage reached, the time to the home as a band of active minutes, the van slow or wrecked, a browser that finished it
-  -- back on the next day or within a week, and a day's list of orders finished with its length ('list5' to 'list10'). Anything else is dropped.
-  if count_play.kind = 'opening' and d not in ('begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10') then return; end if;
+  -- the haulage opening (OPENING): a stage reached, the time to the home as a band of active minutes, the van slow or wrecked, a browser that finished it back on the next day or within a week, a day's list of orders finished with its length ('list5' to 'list10'),
+  -- and where an opening stands with its first list finished and paid for ('belowcash', 'cashonly', 'cashandskill': $1,500 and driving level 2, benchmarks for research only, no price and no rule). Anything else is dropped.
+  if count_play.kind = 'opening' and d not in ('begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10', 'belowcash', 'cashonly', 'cashandskill') then return; end if;
   -- Otto's offer (OTTO): his card shown for the first time or again, a no, and the yes with the showing it came
   -- on (the first, the second, a later one). Anything else is dropped.
   if count_play.kind = 'otto' and d not in ('offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus') then return; end if;

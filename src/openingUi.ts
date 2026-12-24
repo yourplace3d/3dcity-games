@@ -92,7 +92,7 @@ import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
-  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
+  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
@@ -101,7 +101,7 @@ import { makeWhole, PUMP_M, PUMP_PRICE } from './game/repair';
 import { RING } from './game/services';
 import { startSpot } from './game/startSpot';
 import { metres, money, T } from './i18n';
-import { countOpening, countOpeningHarm, countOpeningHomeTime, countOpeningList, countOtto, countPump } from './linkCount';
+import { countOpening, countOpeningBench, countOpeningHarm, countOpeningHomeTime, countOpeningList, countOtto, countPump } from './linkCount';
 import type { OpeningTrial } from './openingTrial';
 
 export interface OpeningHost {
@@ -889,8 +889,34 @@ export class OpeningUi {
    * once: the record holds the finished list from here on.
    */
   private listCounted(was: Board): void {
-    const n = this.record.board ? listDone(was, this.record.board) : null;
-    if (n !== null) countOpeningList(n);
+    const r = this.record;
+    const n = r.board ? listDone(was, r.board) : null;
+    if (n === null) return;
+    countOpeningList(n);
+    // the benchmark's word waits until the list is paid for whole (`benchCounted`)
+    const due = benchDue(r, r.board!.day, n);
+    if (due !== r) {
+      Object.assign(r, due);
+      storeRecord(r);
+    }
+    this.benchCounted();
+  }
+
+  /**
+   * A list that is judged for the benchmark (`benchDue`) is finished and paid for whole (`benchPaid`): its word is
+   * counted with the cash and the driving level of this moment, and the record keeps what was sent. Asked at the
+   * two moments that pay: the player's own delivery of the last order (the game has paid it; this counts where
+   * Otto is owed nothing), and Home closed at the home after Otto was paid (`shutHome`). $1,500 and level 2 are
+   * benchmarks for research only: nothing of the game hangs on this.
+   */
+  private benchCounted(): void {
+    const r = this.record;
+    if (!benchPaid(r)) return;
+    const { game } = this.host;
+    const state = countOpeningBench(game.cash, game.payLevel(), r.bench ?? '');
+    delete r.benchDue;
+    if (state) r.bench = state;
+    storeRecord(r);
   }
 
   /**
@@ -987,6 +1013,8 @@ export class OpeningUi {
     const paid = settle(r);
     Object.assign(r, paid.record);
     const got = paid.pay ? this.take(paid.pay) : 0;
+    // Otto's share is in the cash: a finished list that waited for it is paid for whole
+    this.benchCounted();
     // the order given to the player NOW, and no other: one already on board is left as it is. Until the reviews
     // of 24 December any order that was theirs was begun again here, with a new clock, at every visit
     let mine: BoardOrder | null = null;

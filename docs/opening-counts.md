@@ -6,7 +6,10 @@ whether two more should be added (a finished list of orders with its length, and
 "If u say we need them". The building session said yes to these two; they are in the same file and the same
 database change. The same day, asked whether three more counts go in with the opening's database change: "Yes
 add the three counts with the opening". Those two are two of the three; the third is a driving level reached
-(kind `skill`), in the same file and the same database change.
+(kind `skill`), in the same file and the same database change. And the same day, to the ecosystem session,
+asked "Do you approve the three new words, with the second sending at the first later list that ends at $1,500
+or more?": "Yes approved, pass it to the builder". Those are `belowcash`, `cashonly` and `cashandskill` of the
+kind `opening`, in the same file and the same database change.
 
 Four new kinds of `count_play` are in the game's code ([`src/linkCount.ts`](../src/linkCount.ts)), and one new
 word of the kind `duration`. The database does not know them yet, so it drops them: nothing is counted until
@@ -38,6 +41,7 @@ price, no place.
 | | `limp`, `wrecked` | the van under 35, the van wrecked. In the trial: only after the free repair, on the drives after a no to Otto. The breakdown after the first delivery is the story's and is not counted | once a page load |
 | | `back-next`, `back-week` | a browser that finished the opening is here again on the next day, or on one of the seven days after | once a browser |
 | | `list5`, `list6`, `list7`, `list8`, `list9`, `list10` | a day's list of orders at Home is finished (its last order delivered, by the player or by Otto, also while the page was closed), with how many orders it had | every time |
+| | `belowcash`, `cashonly`, `cashandskill` | the first day's list of five is finished **and paid for**: cash under $1,500; $1,500 or more at driving level 1; $1,500 or more at level 2 or higher. An opening that sent `belowcash` sends `cashonly` or `cashandskill` once more, at the first later list finished and paid for with $1,500 or more. **$1,500 and level 2 are benchmarks for research only: they fix no price and no rule of the business tree** | one word for each new opening, two at most |
 | `otto` | `offered` | his card shown for the first time in a browser | once a browser |
 | | `again` | each later showing | every time |
 | | `no` | he is turned down | every time |
@@ -46,8 +50,8 @@ price, no place.
 | `skill` | `level2`, `level3`, `level4`, `level5`, `level6`, `level7plus` | a driving level reached while playing, with the number the player reads on the banner ("Level 2"); `level7plus` is level 7 and every level after it | once a browser, each word |
 
 Functions: `countPump(word)`, `countOpening(stage)`, `countOpeningHomeTime()`, `countOpeningHarm(what)`,
-`countOpeningBack()`, `countOpeningList(orders)`, `countOtto('shown' | 'no' | 'yes')`, `countLevel(level)`;
-`40m` is one more threshold of `countTime`.
+`countOpeningBack()`, `countOpeningList(orders)`, `countOpeningBench(cash, level, state)` (its rule alone:
+`benchWord`), `countOtto('shown' | 'no' | 'yes')`, `countLevel(level)`; `40m` is one more threshold of `countTime`.
 
 ## What is kept in the browser
 
@@ -77,6 +81,15 @@ and with an online save they travel as described. The way to a first home, which
 itself in `3da-counted` everywhere as before. A finished list and `40m` keep nothing anywhere. A level reached
 is kept as the opening's stages are: in `3da-counted` in the live game, for the page alone where nothing is sent.
 
+**The benchmark's words keep their state in the opening's own record**, not in `3da-counted`: the key
+`haulage-opening` ([`src/game/opening.ts`](../src/game/opening.ts)), fields `bench` (absent: nothing sent;
+`below`: `belowcash` was sent; `done`: nothing more) and `benchDue` (a list to judge is finished and not yet paid
+for whole). So "once" is once for each opening, not once a browser: "Start fresh" clears the record and the
+opening counts anew, and the state travels with a game saved online as the record does (`cloud.ts` sends and
+takes the record's text whole, so a field it does not know is carried, and a record saved before the field
+existed reads as nothing sent). No cash, no level and no day is kept for it. On a preview and the dev server the
+record is kept as there, the word goes on the list, and nothing is sent.
+
 ## Reading them
 
 - The band of the time to the home is read from the page's active clock (the one behind `duration`). A page
@@ -101,6 +114,34 @@ is kept as the opening's stages are: in `3da-counted` in the live game, for the 
   is counted when its last order is delivered, not when Home is next opened; where the streets yielded fewer
   than five orders the list is not counted (there is no word for it). A browser that keeps nothing plays day 1
   again and sends `list5` again.
+- **Where an opening stands after its first list** (`belowcash`, `cashonly`, `cashandskill`). **$1,500 and
+  driving level 2 are benchmarks for research only. They fix no price and no rule of the business tree**; they
+  say how many openings reach a sum and a level by the end of the first list, and nothing in the game reads
+  them. The level is the one the game shows (the game counts from 0 and shows one more).
+  - **The moment is "finished and paid for"**, not "finished" as with `list5`: every order of the list is
+    delivered and nothing of Otto's is owed any more, so his share for the list's last order is in the cash.
+    The player's own deliveries are paid by the game at the door; Otto's are paid as Home is closed at the home.
+    So where the player drives the last order and Otto is owed nothing, the word is sent at that delivery. In
+    every other case (Otto drove the last order on the road or while the page was closed, or the player did
+    while one of Otto's was still unpaid) it is sent as Home is next closed at the home, right after his share is
+    paid. Home read away from the home pays nothing and sends nothing. The cash and the level are those of that
+    moment, so what was earned or spent between the last delivery and the visit home is in it.
+  - **One word for each new opening.** The three add up to the openings whose first list of five was finished
+    and paid for; that is a little under the first `list5` of each opening (a player who never comes home after
+    Otto's last delivery is in `list5` and not here). `list5` itself is also sent by every later play of day 1 in
+    a browser that keeps nothing.
+  - **The second sending.** An opening that sent `belowcash` sends once more: at the first later list (the
+    second day's or any after it, whatever its length) that is finished and paid for with $1,500 or more,
+    `cashonly` or `cashandskill` by the level of that moment. So `cashonly + cashandskill` holds both openings
+    that were there at the first list and openings that got there later, and cannot be split by the words alone;
+    `belowcash` is the number that were not there at the first list. An opening sends two of these at most.
+  - **Players from before** who take the story on top of what they have get the same rule: their cash and their
+    level are theirs from before, so a rich one sends `cashonly` or `cashandskill` at the first list. The words
+    do not tell them from newcomers.
+  - **Not judged:** an opening whose first list had fewer than five orders (thin streets: `list5` is not sent
+    for it either), and a record from before this was counted that is already past its first day. Both send
+    none of the three, ever. A record from before that is still on its first day is judged as any other.
+  - No identifier, no balance, no history: the count is the word and a number for the day.
 - **`40m`** is counted like `20m`: once a page, on the active clock (driving or walking, not paused, not on a
   card). A page loaded again starts at zero, so both lean short. `40m` over `20m` is the share of long sittings
   that went on. The older kind `time` (the band a visit was in when the page was first hidden) is unchanged,
@@ -133,6 +174,6 @@ One database change: paste [`supabase/play_counts_opening.sql`](supabase/play_co
 written from the function live on the server on 23 December 2026 and stops without changing anything if the
 function there is another one by then (md5 `6493d73f167672b36a719810984df64a`, the function of
 [`play_counts_outcomes.sql`](supabase/play_counts_outcomes.sql)). It adds the four kinds and their word lists,
-the six `list` words among them, and `40m` to the words of `duration`, and changes nothing else. The live game
+the six `list` words and the three benchmark words among them, and `40m` to the words of `duration`, and changes nothing else. The live game
 of today sends none of these, so the change can be applied before the deploy without any effect on it. [`tests/playCounts.test.ts`](../tests/playCounts.test.ts) holds the word lists of the
 code and of this file together.

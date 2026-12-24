@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from '../docs/supabase/play_counts_opening.sql?raw';
 import live from '../docs/supabase/play_counts_outcomes.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OTTO, SKILL, homeTimeBand, levelWord, listWord } from '../src/linkCount';
+import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OPENING_BENCH, BENCH_CASH, BENCH_LEVEL, OTTO, SKILL, benchWord, homeTimeBand, levelWord, listWord } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -107,10 +107,34 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     expect(listed("if count_play.kind = 'opening'")).toEqual([...OPENING]);
     expect(listed("if count_play.kind = 'otto'")).toEqual([...OTTO]);
     expect([...PUMP]).toEqual(['shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job']);
-    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK, ...OPENING_LIST]);
+    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK, ...OPENING_LIST, ...OPENING_BENCH]);
     expect([...OPENING_LIST]).toEqual(['list5', 'list6', 'list7', 'list8', 'list9', 'list10']);
+    expect([...OPENING_BENCH]).toEqual(['belowcash', 'cashonly', 'cashandskill']);
     expect(new Set(OPENING).size).toBe(OPENING.length);
     for (const k of ['pump', 'opening', 'otto']) expect(listed('if count_play.kind not in')).toContain(k);
+  });
+  it('says beside the benchmark\'s words, in the code and in the file, that $1,500 and level 2 fix no price and no rule, and quotes the owner', () => {
+    expect([BENCH_CASH, BENCH_LEVEL]).toEqual([1500, 2]);
+    for (const text of [sql, sources['../src/linkCount.ts'] ?? '']) {
+      expect(text.replace(/\s*\n\s*(?:--|\*)\s*/g, ' ')).toMatch(/benchmarks for research only: they fix no price and no rule of the business tree/i);
+      expect(text.replace(/\s*\n\s*(?:--|\*)\s*/g, ' ')).toContain('"Yes approved, pass it to the builder"');
+    }
+    expect(sql).toContain('no identifier, no balance, no history');
+  });
+  it('gives a list finished and paid for one of the three words, and an opening two words at most', () => {
+    // nothing sent yet: under $1,500, at it with level 1, at it with level 2 or higher (the level as shown)
+    expect(benchWord(1499, 5, '')).toEqual({ word: 'belowcash', state: 'below' });
+    expect(benchWord(0, 1, '')).toEqual({ word: 'belowcash', state: 'below' });
+    expect(benchWord(1500, 1, '')).toEqual({ word: 'cashonly', state: 'done' });
+    expect(benchWord(1500, 2, '')).toEqual({ word: 'cashandskill', state: 'done' });
+    expect(benchWord(90000, 30, '')).toEqual({ word: 'cashandskill', state: 'done' });
+    // "belowcash" was sent: nothing at a later list still under it, then one word more and no other
+    expect(benchWord(1499.99, 4, 'below')).toEqual({ word: null, state: 'below' });
+    expect(benchWord(1500, 1, 'below')).toEqual({ word: 'cashonly', state: 'done' });
+    expect(benchWord(2000, 3, 'below')).toEqual({ word: 'cashandskill', state: 'done' });
+    for (const cash of [0, 1500, 1e6]) expect(benchWord(cash, 9, 'done')).toEqual({ word: null, state: 'done' });
+    // what is no sum sends nothing and changes nothing
+    expect(benchWord(NaN, 2, '')).toEqual({ word: null, state: '' });
   });
   it('lists every word of a driving level reached, and no other: the number the player reads, 2 to 6 and 7 or more', () => {
     expect(listed("if count_play.kind = 'skill'")).toEqual([...SKILL]);
@@ -277,6 +301,19 @@ describe('counting the haulage opening, Otto and the pump', () => {
     expect(store.size).toBe(0);
   });
 
+  it('counts the benchmark\'s word and gives back what the opening has sent; it keeps nothing in the browser itself', async () => {
+    const c = await page();
+    expect(c.countOpeningBench(700, 1, '')).toBe('below');
+    expect(c.countOpeningBench(1200, 2, 'below')).toBe('below');
+    expect(c.countOpeningBench(1600, 2, 'below')).toBe('done');
+    expect(c.countOpeningBench(5000, 3, 'done')).toBe('done');
+    expect(c.countOpeningBench(1500, 1, '')).toBe('done');
+    expect(sent).toEqual(['opening:belowcash', 'opening:cashandskill', 'opening:cashonly']);
+    // the word alone goes out: no sum, no level
+    expect(fetched.mock.calls.map((x) => (x[1] as { body: string }).body).join()).not.toMatch(/\d{3}|level/);
+    expect(store.size).toBe(0);
+  });
+
   it('counts a driving level reached once a browser for each word, and no level held before', async () => {
     let c = await page();
     // level 2 and 3 on the banner, level 3 again, the first level and no level
@@ -402,6 +439,7 @@ describe('counting the haulage opening, Otto and the pump', () => {
     c.countOtto('no');
     c.countOtto('yes');
     c.countLevel(1);
+    c.countOpeningBench(100, 1, '');
     c.countFirstHome('offered');
     c.countPlay('run');
   };
@@ -450,6 +488,8 @@ describe('counting the haulage opening, Otto and the pump', () => {
     expect([...store.keys()]).toEqual(['3da-counted']);
     expect(JSON.parse(store.get('3da-counted')!)).toEqual(['firsthome:offered']);
     expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('skill:level2');
+    // the benchmark's word is tallied there like the others, and nothing of it is sent or kept
+    expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('opening:belowcash');
     for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump|opening|otto|skill/);
   });
 

@@ -375,6 +375,14 @@ it sat behind `?try=haulage`, which only a preview and the dev server read.
   (`skill`: `level2` to `level6`, `level7plus`, the number the banner shows), each once a browser, for every
   player of the live game and not only in the opening. No backfill: a level held already is never counted. In
   the same proposed database change.
+- **Three more words** (the owner, 24 December, to the ecosystem session, asked "Do you approve the three new
+  words, with the second sending at the first later list that ends at $1,500 or more?": "Yes approved, pass it
+  to the builder"): `opening`: `belowcash`, `cashonly`, `cashandskill`. One for each new opening, when its first
+  day's list of five is finished and paid for (Otto's share for its last order in the cash): cash under $1,500;
+  $1,500 or more at driving level 1; $1,500 or more at level 2 or higher. An opening that sent `belowcash` sends
+  once more, at the first later list paid for with $1,500 or more. $1,500 and level 2 are benchmarks for research
+  only: they fix no price and no rule of the business tree. In the proposed database change with the others;
+  not applied. Unit tests only.
 
 **Not done. Each waits for the owner's word, asked for on its own:**
 

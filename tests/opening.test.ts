@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game/game';
 import {
-  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, choose, dayOver, DEBT, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_MAX, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
+  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, choose, clearRecord, dayOver, DEBT, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_MAX, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, KEY, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_KM, ORDER_LIST, ORDER_MORE, ottoFree,
   ottoAfter, ottoTick, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, pickPlaces, PLACES, readBoard, readRecord, settle, share, STAGES, stepOf, storeRecord, tap,
   type Board, type BoardOrder, type Cand, type OpeningRecord, type PlacesWorld,
@@ -31,8 +31,16 @@ const counted: string[] = [];
 const TRIP_MAX = ottoTripS(1.2);
 /** the wall clock of these tests (ms): it stands, and moves only where a test moves it (`vi.setSystemTime`) */
 const NOW = Date.UTC(2026, 11, 24, 12);
-vi.mock('../src/linkCount', async (original) => ({
-  ...(await original<typeof import('../src/linkCount')>()),
+vi.mock('../src/linkCount', async (original) => {
+  const real = await original<typeof import('../src/linkCount')>();
+  return {
+  ...real,
+  // the word by the real rule, and the state it leaves, as the game's own function gives them
+  countOpeningBench: (cash: number, level: number, state: '' | 'below' | 'done') => {
+    const next = real.benchWord(cash, level, state);
+    if (next.word) counted.push(`opening:${next.word}`);
+    return next.state;
+  },
   countOpening: (stage: string) => void counted.push(`opening:${stage}`),
   countOpeningHomeTime: (s: number) => void counted.push(`opening:home-time:${Math.round(s)}`),
   countOpeningHarm: (w: string) => void counted.push(`opening:${w}`),
@@ -40,7 +48,8 @@ vi.mock('../src/linkCount', async (original) => ({
   countOtto: (w: string) => void counted.push(`otto:${w}`),
   countPump: (w: string) => void counted.push(`pump:${w}`),
   countPlay: (kind: string, word: string) => void counted.push(`${kind}:${word}`),
-}));
+  };
+});
 
 /** a browser's storage, with every key asked for or written noted */
 function storage() {
@@ -276,6 +285,9 @@ function screen(over: { trial?: OpeningHost['trial']; before?: boolean; cash?: n
   const car = (kind: string, x: number, y: number, th = 0): FakeCar => ({ kind, x, y, th, hp: 100, dent: 1, gone: false, driver: 'none' });
   const game = {
     world, cars: [car('sedan', 0, 4)] as FakeCar[], car: null as FakeCar | null, me: { x: 3, y: 5 }, v: 0, cash: over.cash ?? 0,
+    /** the driving level as shown, from 1 */
+    level: 1,
+    payLevel() { return this.level; },
     ticks: [] as Array<(dt: number) => void>, landed: true, held: false, recovering: false, lawOff: false,
     teamTarget: null as { x: number; y: number } | null, guide: null as { x: number; y: number } | null, offerWait: null as ((kind?: string) => boolean) | null,
     events: [] as Array<(e: { kind: string; order?: string; cash?: number }) => void>,
@@ -2809,6 +2821,184 @@ describe('Home: the loop after the opening', () => {
       expect(lists(), last).toEqual(['opening:list5']);
       expect(dayOver(s.record().board!)).toBe(true);
     }
+  });
+
+  it('the benchmark: which list is judged, and when it is paid for whole', () => {
+    const o = (at: BoardOrder['at'], by?: 'me' | 'otto'): BoardOrder => ({ id: `${ORDER_LIST}1-${Math.random()}`, drop: { lon: 11, lat: 49 }, km: 0.6, pay: 100, at, ...(by ? { by } : {}) });
+    const r = (over: Partial<OpeningRecord> = {}): OpeningRecord => ({ ...fresh(), stage: 'done', board: firstBoard([o('done', 'me')]), ...over });
+    // the first day's list of five: to be judged; one of fewer (thin streets), or a first completion on a later
+    // day (a record from before this was counted): none of the three words, ever
+    expect(benchDue(r(), 1, 5)).toMatchObject({ benchDue: true });
+    expect(benchDue(r(), 1, 5).bench).toBeUndefined();
+    expect(benchDue(r(), 1, 4)).toMatchObject({ bench: 'done' });
+    expect(benchDue(r(), 1, 4).benchDue).toBeUndefined();
+    expect(benchDue(r(), 2, 6)).toMatchObject({ bench: 'done' });
+    // "belowcash" was sent: every later list is judged, whatever its length, until the second word
+    expect(benchDue(r({ bench: 'below' }), 2, 6)).toMatchObject({ bench: 'below', benchDue: true });
+    expect(benchDue(r({ bench: 'below' }), 7, 3)).toMatchObject({ bench: 'below', benchDue: true });
+    // all sent, or one already waiting: as it was
+    const done = r({ bench: 'done' });
+    expect(benchDue(done, 3, 7)).toBe(done);
+    const waiting = r({ benchDue: true });
+    expect(benchDue(waiting, 1, 5)).toBe(waiting);
+    // paid for whole: nothing of Otto's is owed
+    expect(benchPaid(r({ benchDue: true }))).toBe(true);
+    expect(benchPaid(r())).toBe(false);
+    expect(benchPaid(r({ benchDue: true, board: { ...firstBoard([o('done', 'otto')]), owed: { n: 1, sum: 60 } } }))).toBe(false);
+    expect(benchPaid({ ...fresh(), benchDue: true })).toBe(false);
+  });
+
+  it('the benchmark in the record: kept and read back, absent in an older record, gone with an opening begun anew', () => {
+    const old = { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 0, otto: true, s: 300, brought: true, visited: true };
+    // a record kept before it existed: nothing sent yet, and the rest of it stands
+    expect(readRecord(JSON.stringify(old))).toEqual(old);
+    expect(readRecord(JSON.stringify({ ...old, bench: 'below', benchDue: true }))).toEqual({ ...old, bench: 'below', benchDue: true });
+    expect(readRecord(JSON.stringify({ ...old, bench: 'done' }))).toEqual({ ...old, bench: 'done' });
+    // what cannot be read there is dropped alone, as is a field this build does not know (a later build's)
+    expect(readRecord(JSON.stringify({ ...old, bench: 'cashonly', benchDue: 1, later: { x: 1 } }))).toEqual(old);
+    // written and loaded
+    storeRecord({ ...fresh(), stage: 'done', bench: 'below' });
+    expect(loadRecord()).toMatchObject({ stage: 'done', bench: 'below' });
+    // "Start fresh" clears the record: the opening counts anew
+    clearRecord();
+    expect(loadRecord()).toEqual(fresh());
+    expect(fresh().bench).toBeUndefined();
+    expect(fresh().benchDue).toBeUndefined();
+  });
+
+  it('the benchmark\'s word is counted once the first list is finished and paid for whole: at the player\'s own last delivery, or as Home pays Otto\'s share', () => {
+    // (the record as the first visit to Home left it: day 1, five orders)
+    const base = driving().record();
+    /** the kept record with the list as `at` says, Otto out for ten more seconds where an order is his */
+    const kept = (at: Array<BoardOrder['at']>, over: Partial<OpeningRecord> = {}, board: Partial<Board> = {}) => {
+      const orders = base.board!.orders.map((x, i) => ({ ...x, at: at[i], ...(at[i] === 'done' ? { by: 'me' } : {}) }));
+      const his = orders.find((x) => x.at === 'otto');
+      store.kept.set(KEY, JSON.stringify({ ...base, ...over, board: { ...base.board!, orders, out: his ? { id: his.id, left: 10, at: NOW } : undefined, ...board } }));
+      counted.length = 0;
+      return orders;
+    };
+    const visit = (cash: number, level = 1) => {
+      const s = screen({ cash });
+      s.game.level = level;
+      expect(s.ui.wanted(s.visit)).toBe(false);
+      return s;
+    };
+    const words = () => counted.filter((w) => /cash/.test(w));
+    let orders: ReturnType<typeof kept>;
+    let s: ReturnType<typeof visit>;
+
+    // THE PLAYER DRIVES THE LAST ORDER, and Otto is owed nothing: paid at the door, counted there
+    // (taken at Home, as the game gives it out; Otto has had his ten of the day, so the tap is the player's)
+    const lastMine = (cash: number, level: number, pay: number, over: Partial<OpeningRecord> = {}, board: Partial<Board> = {}) => {
+      orders = kept(['done', 'done', 'done', 'done', 'open'], over, { ottoDay: OTTO_DAY_MAX, ...board });
+      const t = visit(cash, level);
+      t.ui.tapHome();
+      t.said.act!({ kind: 'tap', id: orders[4].id });
+      t.said.act!({ kind: 'go' });
+      expect(t.game.order?.id).toBe(orders[4].id);
+      t.take();
+      t.end('delivered', pay);
+      return t;
+    };
+    s = lastMine(1300, 3, 150);
+    expect(counted.filter((w) => w.startsWith('opening:'))).toEqual(['opening:list5', 'opening:belowcash']);
+    expect(s.record()).toMatchObject({ bench: 'below' });
+    expect(s.record().benchDue).toBeUndefined();
+    // the same list is not judged again: not by a page loaded again, not as Home turns the day and is closed
+    s = visit(5000, 3);
+    s.ui.tapHome();
+    expect(s.said.home!.heading).toContain('6');
+    s.said.act!({ kind: 'skip' });
+    expect(words()).toEqual(['opening:belowcash']);
+    // with $1,500 or more as it is paid: at level 1, and at level 2 or higher (the level as shown)
+    s = lastMine(1350, 1, 150);
+    expect(words()).toEqual(['opening:cashonly']);
+    expect(s.record()).toMatchObject({ bench: 'done' });
+    s = lastMine(1350, 2, 150);
+    expect(words()).toEqual(['opening:cashandskill']);
+    expect(s.record()).toMatchObject({ bench: 'done' });
+
+    // THE PLAYER DRIVES THE LAST ORDER WHILE OTTO IS STILL OWED: not at the door, but as Home pays his share
+    // (two left: one for Otto, who is back first, and one for the player)
+    orders = kept(['done', 'done', 'done', 'open', 'open']);
+    const his = share(orders[3].pay);
+    s = visit(1350 - his + 10, 1);
+    s.ui.tapHome();
+    s.said.act!({ kind: 'tap', id: orders[3].id });
+    s.said.act!({ kind: 'tap', id: orders[4].id });
+    s.said.act!({ kind: 'go' });
+    s.take();
+    s.ui.tick(TRIP_MAX + 1);
+    expect(s.record().board!.owed).toEqual({ n: 1, sum: his });
+    s.end('delivered', 150);
+    expect(counted.filter((w) => w.startsWith('opening:'))).toEqual(['opening:list5']);
+    expect(s.record()).toMatchObject({ benchDue: true });
+    // (under $1,500 at the door; his share makes it $1,510)
+    expect(s.game.cash).toBe(1510 - his);
+    // (Home read away from the home pays nothing and counts nothing)
+    s.game.me.x += 500;
+    s.ui.tapHome();
+    s.said.act!({ kind: 'skip' });
+    expect(words()).toEqual([]);
+    s.game.me.x -= 500;
+    s.ui.tapHome();
+    expect(words()).toEqual([]);
+    s.said.act!({ kind: 'skip' });
+    expect(s.game.cash).toBe(1510);
+    expect(words()).toEqual(['opening:cashonly']);
+    expect(s.record()).toMatchObject({ bench: 'done' });
+    expect(s.record().benchDue).toBeUndefined();
+
+    // OTTO DRIVES THE LAST ORDER, on the road: nothing as he finishes, the word as Home pays his share
+    for (const closed of [false, true]) {
+      orders = kept(['otto', 'done', 'done', 'done', 'done']);
+      const his = share(orders[0].pay);
+      if (closed) vi.setSystemTime(NOW + 3600000);
+      s = visit(1500 - his, 2);
+      if (!closed) s.ui.tick(11);
+      expect(counted.filter((w) => w.startsWith('opening:')), String(closed)).toEqual(['opening:list5']);
+      expect(s.record()).toMatchObject({ benchDue: true });
+      // a page loaded again still waits for Home
+      s = visit(1500 - his, 2);
+      s.ui.tick(60);
+      expect(words()).toEqual([]);
+      s.ui.tapHome();
+      expect(words()).toEqual([]);
+      s.said.act!({ kind: 'skip' });
+      // with his share the cash is $1,500: counted with it, not without
+      expect(s.game.cash).toBe(1500);
+      expect(words(), String(closed)).toEqual(['opening:cashandskill']);
+      expect(s.record()).toMatchObject({ bench: 'done' });
+      s.ui.tapHome();
+      s.said.act!({ kind: 'skip' });
+      expect(words()).toEqual(['opening:cashandskill']);
+      vi.setSystemTime(NOW);
+    }
+  });
+
+  it('an opening that sent "belowcash" sends once more, at the first later list paid for with $1,500 or more; one that is past its first list sends none', () => {
+    const r = driving().record();
+    const later = (day: number, bench: OpeningRecord['bench'], cash: number, level = 1) => {
+      const orders = r.board!.orders.map((x, i) => ({ ...x, id: `${ORDER_LIST}${day}-${i + 1}`, at: i ? 'done' : 'otto', ...(i ? { by: 'me' } : {}) }));
+      store.kept.set(KEY, JSON.stringify({ ...r, ...(bench ? { bench } : {}), board: { ...r.board!, day, orders, out: { id: orders[0].id, left: 10, at: NOW } } }));
+      counted.length = 0;
+      const s = screen({ cash });
+      s.game.level = level;
+      s.ui.wanted(s.visit);
+      s.ui.tick(11);
+      s.ui.tapHome();
+      s.said.act!({ kind: 'skip' });
+      return { words: counted.filter((w) => /cash/.test(w)), bench: s.record().bench, due: s.record().benchDue };
+    };
+    // the second day's list still under $1,500: nothing, and it goes on waiting
+    expect(later(2, 'below', 800)).toEqual({ words: [], bench: 'below', due: undefined });
+    // the third at $1,500 or more: the second word, by the level of that moment
+    expect(later(3, 'below', 1500)).toEqual({ words: ['opening:cashonly'], bench: 'done', due: undefined });
+    expect(later(3, 'below', 1500, 4)).toEqual({ words: ['opening:cashandskill'], bench: 'done', due: undefined });
+    // and no third word, however rich
+    expect(later(4, 'done', 99999, 9)).toEqual({ words: [], bench: 'done', due: undefined });
+    // a record kept before this was counted, already past its first day: none of the three
+    expect(later(2, undefined, 99999, 9)).toEqual({ words: [], bench: 'done', due: undefined });
   });
 
   it('the visit that completes a day still shows what Otto has to report; his day counts his delivery of the opening on every visit of the first day', () => {

@@ -27,6 +27,8 @@
  * `docs/supabase/play_counts_opening.sql` is applied on the owner's word. Their words are listed and explained
  * where they are sent, at the end of this file. With them, and dropped by the database until the same change: a
  * driving level reached (kind "skill"; the owner, 24 December 2026: "Yes add the three counts with the opening").
+ * And three more words of the kind "opening" (`OPENING_BENCH`; the owner, 24 December 2026: "Yes approved, pass it
+ * to the builder"): where a new opening stands when its first list is finished and paid for.
  *
  * A preview and the dev server send nothing. There, each word that would have been counted is kept in a list
  * in the page's memory with the active minute and second it happened at (`notSent`), and the developer console
@@ -421,11 +423,27 @@ export const OPENING_BACK = ['back-next', 'back-week'] as const;
  * "If u say we need them".
  */
 export const OPENING_LIST = ['list5', 'list6', 'list7', 'list8', 'list9', 'list10'] as const;
-/** Every word of the kind "opening": the five lists above, written out so that a build without a caller drops it. */
+/**
+ * Where a new opening stands as its first day's list of five is finished and paid for: "belowcash" with cash under
+ * `BENCH_CASH`; "cashonly" with that much or more at driving level 1; "cashandskill" with that much or more at
+ * driving level `BENCH_LEVEL` or higher (the level the player reads: `skill.ts` counts from 0 and the game shows
+ * one more). One word for each new opening; an opening that sent "belowcash" sends once more, "cashonly" or
+ * "cashandskill", at the first later list it finishes and is paid for with `BENCH_CASH` or more. So two at most.
+ * The owner, 24 December 2026, asked "Do you approve the three new words, with the second sending at the first
+ * later list that ends at $1,500 or more?": "Yes approved, pass it to the builder".
+ *
+ * $1,500 AND LEVEL 2 ARE BENCHMARKS FOR RESEARCH ONLY: they fix no price and no rule of the business tree.
+ */
+export const OPENING_BENCH = ['belowcash', 'cashonly', 'cashandskill'] as const;
+/** the benchmark's cash ($) and driving level (as shown, from 1): for research only, no price and no rule */
+export const BENCH_CASH = 1500;
+export const BENCH_LEVEL = 2;
+/** Every word of the kind "opening": the six lists above, written out so that a build without a caller drops it. */
 export const OPENING = [
   'begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done',
   'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week',
   'list5', 'list6', 'list7', 'list8', 'list9', 'list10',
+  'belowcash', 'cashonly', 'cashandskill',
 ] as const;
 export type OpeningStage = (typeof OPENING_STAGES)[number];
 
@@ -490,6 +508,37 @@ export function listWord(orders: number): (typeof OPENING_LIST)[number] | null {
 export function countOpeningList(orders: number): void {
   const word = listWord(orders);
   if (word) send('opening', word);
+}
+
+/**
+ * What an opening has sent of the benchmark's words so far: '' nothing, 'below' "belowcash" (one more may follow),
+ * 'done' nothing more. Kept in the opening's own record (`game/opening.ts`, `bench`), never sent.
+ */
+export type BenchState = '' | 'below' | 'done';
+
+/**
+ * The benchmark's word for a list finished and paid for, and what the opening has sent after it. `cash`: the
+ * player's cash at that moment; `level`: the driving level as shown (from 1); `state`: what was sent before.
+ * Null where nothing is sent: all was sent ('done'), or "belowcash" was and the cash is still under `BENCH_CASH`.
+ * Whether the list is one that is judged at all (the first day's, or a later one) is the caller's
+ * (`benchDue` in `game/opening.ts`). For research only: no price and no rule hangs on it.
+ */
+export function benchWord(cash: number, level: number, state: BenchState): { word: (typeof OPENING_BENCH)[number] | null; state: BenchState } {
+  if (state === 'done' || !Number.isFinite(cash)) return { word: null, state };
+  if (cash < BENCH_CASH) return state === 'below' ? { word: null, state } : { word: 'belowcash', state: 'below' };
+  return { word: level >= BENCH_LEVEL ? 'cashandskill' : 'cashonly', state: 'done' };
+}
+
+/**
+ * A list that is judged was finished and is paid for: its word is sent, if it has one, and what the opening has
+ * sent after it comes back, for the caller to keep in the opening's record. The count is the word alone: not the
+ * cash, not the level, nothing that says who. In a preview and on the dev server the word goes on the list of
+ * what was not sent, as every count does there.
+ */
+export function countOpeningBench(cash: number, level: number, state: BenchState): BenchState {
+  const next = benchWord(cash, level, state);
+  if (next.word) send('opening', next.word);
+  return next.state;
 }
 
 /** Whole days from one YYYY-MM-DD to another, on this device's calendar; NaN where either is not a day. */

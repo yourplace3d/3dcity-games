@@ -278,6 +278,31 @@ describe('the story in a saved game', () => {
     expect(sent).not.toHaveProperty('haulage-game-old');
   });
 
+  it('carries the opening\'s record as it is written, a field this code does not know included, and takes an older one without it', async () => {
+    // (the benchmark's count is kept in the record: `bench`, `benchDue`; cloud.ts sends and takes the text whole)
+    const { readRecord } = await import('../src/game/opening');
+    const withBench = '{"v":1,"stage":"done","places":null,"s":0,"bench":"below","benchDue":true,"later":{"x":1}}';
+    const fetch = vi.fn().mockResolvedValue(response(NEWER));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    data.set('haulage-opening', withBench);
+    expect(await cloud.push()).toBe(true);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).data['haulage-opening']).toBe(withBench);
+    vi.resetModules();
+    data.clear();
+    expect(await visit(`?save=${OTHER}`, { 'drive-it-3d': '{"cash":50}', 'haulage-opening': withBench })).toBe('reload');
+    expect(data.get('haulage-opening')).toBe(withBench);
+    expect(readRecord(data.get('haulage-opening')!)).toMatchObject({ stage: 'done', bench: 'below', benchDue: true });
+    // a save from before the benchmark was counted: read as nothing sent yet
+    vi.resetModules();
+    data.clear();
+    expect(await visit(`?save=${OTHER}`, { 'drive-it-3d': '{"cash":50}', ...STORY })).toBe('reload');
+    const old = readRecord(data.get('haulage-opening')!);
+    expect(old.stage).toBe('done');
+    expect(old.bench).toBeUndefined();
+    expect(old.benchDue).toBeUndefined();
+  });
+
   it('comes to a new device with the game, over what that device had just written of a newcomer', async () => {
     data.clear();
     data.set('haulage-returning', '{"v":1,"kind":"new"}');

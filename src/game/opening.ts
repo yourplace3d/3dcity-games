@@ -117,6 +117,15 @@ export interface OpeningRecord {
    * before Home existed (`done`, `brought`, no `board`) has it not, and so still gets its first visit
    */
   visited?: boolean;
+  /**
+   * The benchmark's count (`linkCount.ts`, `OPENING_BENCH`): what this opening has sent of it. Absent: nothing
+   * yet; `below`: "belowcash", and one more word may follow; `done`: nothing more. Here, in the opening's own
+   * record, so that an opening begun anew ("Start fresh", `clearRecord`) counts anew, and so that it travels with
+   * a game saved online as the record does. Never sent. Absent in a record kept before it existed
+   */
+  bench?: 'below' | 'done';
+  /** a list that is judged for the benchmark is finished and not yet paid for whole (`benchDue`, `benchPaid`) */
+  benchDue?: true;
 }
 
 export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, asks: 0, otto: false, s: 0 });
@@ -147,6 +156,9 @@ export function readRecord(raw: string | null): OpeningRecord {
         const board = readBoard(r.board);
         return { ...(board ? { board } : {}), ...(r.visited === true ? { visited: true } : {}) };
       })(),
+      // (anything else there, as in a record kept before the benchmark was counted: nothing sent yet)
+      ...(r.bench === 'below' || r.bench === 'done' ? { bench: r.bench } : {}),
+      ...(r.benchDue === true ? { benchDue: true } : {}),
     };
   } catch {
     return fresh();
@@ -656,6 +668,30 @@ export const dayOver = (b: Board): boolean => b.orders.length > 0 && b.orders.ev
  * Otto), or null where it completed none: what is counted as a list finished (`linkCount.ts`, `countOpeningList`).
  */
 export const listDone = (was: Board, now: Board): number | null => (!dayOver(was) && dayOver(now) ? now.orders.length : null);
+
+/**
+ * THE BENCHMARK'S MOMENT (`linkCount.ts`, `OPENING_BENCH`; the owner, 24 December 2026: "Yes approved, pass it to
+ * the builder"). $1,500 and driving level 2 are benchmarks for research only: no price and no rule hangs on them.
+ *
+ * A list of `orders` orders of day `day` was just completed (`listDone`): the record with the list marked as one
+ * to judge once it is paid for (`benchDue`), or as it was. Judged are the first day's list, where it had its five
+ * orders, and, for an opening that sent "belowcash", every later list until one sends the second word. An opening
+ * whose first list completed is not that one (streets that yielded fewer than five, or a record kept before this
+ * was counted and already past its first day) sends none of the three: `done`.
+ */
+export function benchDue(r: OpeningRecord, day: number, orders: number): OpeningRecord {
+  if (r.bench === 'done' || r.benchDue) return r;
+  if (r.bench === 'below') return { ...r, benchDue: true };
+  return day === 1 && orders >= DEMAND_START ? { ...r, benchDue: true } : { ...r, bench: 'done' };
+}
+
+/**
+ * The list to judge is paid for whole: nothing of Otto's is owed any more. The player's own deliveries are paid
+ * by the game at the door; Otto's are paid as Home is closed at the home (`settle`). So where the player drove the
+ * last order and Otto is owed nothing, that is the moment of the delivery; in every other case it is the closing
+ * of Home at the home that pays his share, which is always the case where Otto drove the last order.
+ */
+export const benchPaid = (r: OpeningRecord): boolean => r.benchDue === true && !!r.board && r.board.owed.n === 0 && r.board.owed.sum === 0;
 
 /** The next day: one more order asked for, up to `DEMAND_MAX`; Otto's tally of the day begins again; what is owed and the player's own are carried. */
 export const demandAfter = (demand: number): number => Math.min(DEMAND_MAX, demand + 1);

@@ -555,6 +555,48 @@ are unit tests only. The words are drafts the owner has not read
 were not read by a native speaker. **Open for the owner:** the ten questions at the end of the plan, above all
 whether a day is one list or a real day, and how long Otto should take.
 
+### Players from before (24 December)
+
+Replacing today's opening for players with a save was a step of its own. The owner decided it on 24 December: "See
+the story" yellow and first, "Carry on as before" below it; then "Start fresh", or "Bring my game" with only its name
+on the button ("Just say bring my game"); one game online and no old version kept; the old chapters are gone, cars,
+buildings and trophies stay; the minus shows for a game from before too, as a display, until Otto has paid; feedback
+at the next visit and after the first job, and "Both when first time not given follow up on restart"; the box "300
+else discord can be added at the end something more to say? direct feedback discord". Drawings: the private
+multiplayer repository. Everything here is behind `?try=haulage`, on a preview and on the dev server only.
+
+**What a player gets:**
+
+- **Who is here** is decided once, as the page opens. A newcomer sees nothing new. Someone from before gets the full
+  card once, on a plain visit: after a link to a place it waits in front of the game; a friend's run, a party, an
+  invitation and a city to guess go first, and the card comes on the next plain visit. Who opened the game but never
+  played gets one way into the story, not two choices.
+- **"Carry on as before"** leaves the game as it is today, without the Story tab. From then on a button under the start
+  screen's first text and a line in the menu lead to the second card.
+- **"Bring my game"** keeps everything the player owns. Their own amount is back as Otto starts to speak, and the
+  "Bank $…" line is away while the minus shows. Otto pays what fits under $1,000,000 and says the sum that arrived.
+- **How it was** is asked on a card, at most once a page and three times in all. **There is no mailbox yet:** the
+  table is not applied, the preview says so on the card, and a text is never shown as sent.
+- **"Start fresh"** puts the old game aside in this browser and begins at zero. A line in the menu switches between
+  the two. The code of the online save and the homes' ownership go with their game, and nothing is asked of the server.
+
+**Rules of the trial, not decisions:** the story starts at the last place played; who has none picks a city; a click
+on the Discord ends the asking as a sent text does; with a game put aside only "Bring my game" is offered; a fresh
+game begins without an online save; sound, language and the like stay with the browser.
+
+**Checked** on the dev server with the stand-in map, in Chromium: both cards with all five of Codex's old saves at
+320 × 568 and 390 × 844 in three languages; the whole opening over four of them (cash as Otto speaks $9, $1,000,000,
+$4,316 and $538; homes, garage, cars, driver, savings and trophies as before, also after a reload); 24 feedback cards
+written full and sent on the first tap; "Start fresh" with a full storage, a page closed half-way, a double tap and a
+second tab, and in a preview's build, where the live game's entries came out as they went in.
+
+**Not checked:** a real phone and its keyboard, Safari, a screen reader, a native reader of German or Portuguese, and
+the opening played to its end from "Start fresh". Nobody has played any of it.
+
+**Open for the owner:** applying the feedback table; going live; a reminder over the game when a link with a place
+skips the start screen (not drawn, not built); what becomes of things tied to the old chapters (the company opens at
+chapter 11), which a player in the middle of the old story can no longer reach.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

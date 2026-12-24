@@ -387,11 +387,15 @@ body.touch #hud #radio-bar { top: calc(132px + env(safe-area-inset-top)); }
 /* the garage's fee for the day is not paid: its cars stay in (garageUi.ts) */
 #forsale p.small.due { opacity: 1; color: var(--yellow); }
 /* a car kept at a garage (`garageUi.ts`): its paint, its kind, and what can be done with it */
-#forsale .kept { display: grid; grid-template-columns: 14px 1fr auto auto; align-items: center; gap: 6px; }
-#forsale .kept i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); }
-#forsale .kept button { padding: 6px 10px; }
-/* a car for sale has one button, not two */
-#forsale .kept.sale { grid-template-columns: 14px 1fr auto; }
+/* the name in a line of its own and the buttons under it, side by side where both fit: next to the name they reached
+   past the panel's edge, on every screen in German (`tools/garage-panel-test.mjs`) */
+#forsale { grid-template-columns: minmax(0, 1fr); }
+#forsale .kept { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#forsale .kept span { flex: 1 1 calc(100% - 20px); min-width: 0; }
+#forsale .kept i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); }
+/* (shared out by the longest word, not the whole text: Sell stays under the finger as it turns into its question) */
+#forsale .kept button { flex: 1 1 0; min-width: min-content; max-width: 100%; padding: 6px 10px; text-align: center; }
+/* a car for sale: a dark button, as Sell is */
 #forsale .kept.sale button { background: #30353e; color: var(--ink); border-color: var(--line); }
 #forsale button.staff.route { background: #30353e; color: var(--ink); border-color: var(--line); }
 /* the depot's orders board, in its home's panel (`depotUi.ts`): an order is orange, as a supply run's ring */

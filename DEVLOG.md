@@ -811,6 +811,15 @@ with a faked clock; the browser check covers the page loaded again), a native re
 **Open for the owner:** the three numbers of Otto's drive; whether his clock should also run while a card or Home is
 up; whether the free repair's card should carry the drawing's cash row; the new words.
 
+## 24 December 2026 · The garage's panel no longer cut off · On #151's branch, not live
+
+The owner, 24 December: "yes fix the garage panel on narrow phones too". The buttons beside a car's name pushed the panel
+past its own edge, so the prices on "Sell" lost their last digit and the lines above it were cut. It was not only narrow phones:
+in German it was cut at every size measured (124 px at 320, 54 at 390, 18 on a wide screen), in Portuguese up to 390 px
+and on a phone held sideways, in English at 320 px. The name now has a line of its own and the buttons stand under it,
+side by side where both fit, and Sell stays in its place as it turns into "Really sell?". This holds for every player, not only with the new opening. `tools/garage-panel-test.mjs`
+measures it in three languages at eight sizes, in a test browser; no real phone and no Safari.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

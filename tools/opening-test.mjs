@@ -1680,7 +1680,7 @@ try {
   assert.equal(s.stage, 'pump');
   assert.equal(s.delivered, 1, 'one delivery, counted by the game as any other');
   // (the car was put at the door at once, so nearly the whole clock is left over and paid for: a drive leaves less)
-  assert.ok(s.cash >= 72 + 120 && s.cash <= 72 + 300, `paid its own pay and the time left over, as any job: ${s.cash}`);
+  assert.equal(s.cash, 72 + 120, `a contract: paid its quoted sum and nothing on top: ${s.cash}`);
   const paid = s.cash;
   await v.yes();
   c = await v.card();

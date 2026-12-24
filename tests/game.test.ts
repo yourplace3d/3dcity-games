@@ -195,6 +195,32 @@ describe('an order whose goods lie where the player stands (the haulage openingâ
   });
 });
 
+describe('a contract pays its quoted sum', () => {
+  // the owner, 24 December 2026: "separate the Spedition economy from the driving bonuses"
+  async function deliver(fixed: boolean, level = 1): Promise<number> {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.payLevel = () => level;
+    const jobs = (g as unknown as { jobs: (dt: number) => void }).jobs;
+    const [px, py] = g.pos();
+    const before = g.cash;
+    g.startOrder({ id: 'opening', pick: { lon: px, lat: py }, drop: { lon: 200, lat: 0 }, pay: 120, say: '', ...(fixed ? { fixed } : {}) });
+    jobs.call(g, 0.016);
+    g.me.x = 200;
+    g.me.y = 0;
+    jobs.call(g, 0.016);
+    return g.cash - before;
+  }
+  it('with the clock nearly full, a whole car and a high level: 120, no more', async () => {
+    expect(await deliver(true)).toBe(120);
+    expect(await deliver(true, 5)).toBe(120);
+  });
+  it('an order that is no contract pays on top as before', async () => {
+    expect(await deliver(false)).toBeGreaterThan(120);
+  });
+});
+
 describe('fare recovery', () => {
   const ride = { id: 'ride', pick: {lon: 0, lat: 0}, drop: {lon: 2, lat: 1}, pay: 180, say: '',
     fare: { passenger: 'Ria', destination: 'Market' } };

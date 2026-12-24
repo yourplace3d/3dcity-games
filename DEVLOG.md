@@ -608,6 +608,17 @@ the line "Otto hat geliefert: +96 $" under the task broke before its "$" (fixed 
 the yard and the bank's and the customer's the uncle's van (no painting of those three people exists); the
 company's name at 18 px in the band, where a long name runs over the painting's faded edge.
 
+#### Contract pay, and the cards for players from before joined in (24 December)
+
+- **The owner, 24 December 2026, relayed by Codex in Now:** “Let s keep the existing game as it is and separate
+  the Spedition economy from the driving bonuses.” Built: an order can be a contract (`OrderRun.fixed`); it pays
+  its quoted sum and nothing for the clock, the car's state or the driving level. Only the trial's orders are
+  contracts (the opening's two deliveries at $120, the list's by distance); every other job and order pays as
+  before, and driving scores are untouched. The sums themselves are still the trial's: Codex's $160 with up to
+  $16 twice on top is a proposal the owner has not answered.
+- The cards for players from before (`claude/focused-pascal-s1v8xe`, built by another Claude session on the
+  owner's prompt; its own section is below) and `main` at `e53749f0` are merged in.
+
 ### After three reviews of Home (24 December)
 
 Three reviewers played the first visit to Home and the loop after it and compared the cards with the approved

@@ -848,7 +848,7 @@ describe('the one delivery', () => {
     ui.tick(0.1);
     expect(game.orders).toHaveLength(1);
     const [px, py] = game.pos();
-    expect(game.order).toEqual({ id: ORDER, pick: game.world.proj.toLngLat(px, py), drop: record().places!.customer, pay: DELIVERY_PAY, say: '' });
+    expect(game.order).toEqual({ id: ORDER, pick: game.world.proj.toLngLat(px, py), drop: record().places!.customer, pay: DELIVERY_PAY, fixed: true, say: '' });
     // no way of the opening's own: the order leads, and packages are held off by it
     expect(game.teamTarget).toBeNull();
     expect(game.guide).toBeNull();
@@ -1364,7 +1364,7 @@ describe('Otto’s offer', () => {
     expect(kept.ottoDay).toBe(1);
     expect(game.orders).toHaveLength(orders + 1);
     const [px, py] = game.pos();
-    expect(game.order).toEqual({ id: board.orders[2].id, pick: game.world.proj.toLngLat(px, py), drop: board.orders[2].drop, pay: board.orders[2].pay, say: '' });
+    expect(game.order).toEqual({ id: board.orders[2].id, pick: game.world.proj.toLngLat(px, py), drop: board.orders[2].drop, pay: board.orders[2].pay, fixed: true, say: '' });
     expect(ui.orderName(board.orders[2].id)).toBe('The delivery');
     expect(ui.held(board.orders[2].id)).toBe(false);
     // the trial's own rules end here

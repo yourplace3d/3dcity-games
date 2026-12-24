@@ -916,7 +916,7 @@ export class OpeningUi {
     }
     if (mine) {
       const [px, py] = game.pos();
-      game.startOrder({ id: mine.id, pick: game.world.proj.toLngLat(px, py), drop: mine.drop, pay: mine.pay, say: '' });
+      game.startOrder({ id: mine.id, pick: game.world.proj.toLngLat(px, py), drop: mine.drop, pay: mine.pay, fixed: true, say: '' });
     }
   }
 
@@ -1035,7 +1035,7 @@ export class OpeningUi {
   private deliver(id: string, drop: LngLat): void {
     const { game } = this.host;
     const [px, py] = game.pos();
-    game.startOrder({ id, pick: game.world.proj.toLngLat(px, py), drop, pay: DELIVERY_PAY, say: '' });
+    game.startOrder({ id, pick: game.world.proj.toLngLat(px, py), drop, pay: DELIVERY_PAY, fixed: true, say: '' });
   }
 
   /**

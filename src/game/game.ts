@@ -231,6 +231,13 @@ export interface OrderRun {
   pick: LngLat;
   drop: LngLat;
   pay: number;
+  /**
+   * A contract: it pays `pay` and nothing on top, whatever the clock, the car's state and the driving level
+   * (the owner, 24 December 2026, relayed by Codex in Now: "Let s keep the existing game as it is and separate
+   * the Spedition economy from the driving bonuses"). Only the haulage trial's orders set it; every other
+   * order and job pays as before.
+   */
+  fixed?: boolean;
   /** said as the goods come on board */
   say: string;
 }
@@ -2746,9 +2753,11 @@ export class Game {
         // what comes on top: time left over, three times as much on a rush job; on a supply run a
         // fifth more for a car that took no harm. The cash is never more than a job's most; a run of
         // three counts the whole worth as its score, so that runs compare with those made before
-        const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1 && !j.mended);
+        // a contract (`OrderRun.fixed`) pays its quoted sum and no more
+        const contract = !!this.order?.fixed;
+        const worth = contract ? j.pay : jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1 && !j.mended);
         const before = this.cash;
-        if (stock !== 'in') this.cash += jobCash(worth, this.payLevel());
+        if (stock !== 'in') this.cash += contract ? worth : jobCash(worth, this.payLevel());
         const cash = this.cash - before;
         this.delivered++;
         // a new dent on the car the load came on board in; a load moved to another car counts as dented

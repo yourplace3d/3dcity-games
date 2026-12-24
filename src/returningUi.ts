@@ -6,7 +6,12 @@
  * First card, once: "See the story" (yellow, first) or "Carry on as before". It wants an answer, and both are
  * harmless: no Escape, and a page closed without one asks again. Second card: how to start the story. "Not now"
  * and Escape leave everything as it is, and the reminder stays.
+ *
+ * Feedback, once the story is played: a box of 300 characters, and the Discord. While a phone's keyboard is up the
+ * card shrinks to the question, the box, the count and Send, at the top of what is left of the screen.
  */
+import { inviteLink, inviting } from './discord';
+import { FEEDBACK_MAX, FEEDBACK_MIN, mailbox, staged, type Sent } from './feedback';
 import { T } from './i18n';
 import './returning.css';
 
@@ -43,6 +48,7 @@ export function closeCard(): void {
   if (!up) return;
   const { root, back } = up;
   up = null;
+  document.documentElement.style.removeProperty('--rt-vis');
   root.remove();
   if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
 }
@@ -117,3 +123,118 @@ export function remindRow(tap: () => void): HTMLButtonElement {
   b.hidden = true;
   return b;
 }
+
+/** What was written and not sent, while the page is open: "Not now" and a later card do not lose it. */
+let draft = '';
+
+export interface FeedbackHost {
+  /** what the server says to the text */
+  send: (text: string) => Promise<Sent>;
+  /** the Discord was opened from the card; the card stays */
+  discord: () => void;
+  /** the card is gone, however it went */
+  closed: () => void;
+}
+
+/** How the new beginning was. "Not now" and Escape close it; a text that did not arrive stays in the box. */
+export function feedbackCard(host: FeedbackHost): void {
+  const t = T.returning;
+  const close = (): void => {
+    closeCard();
+    host.closed();
+  };
+  const discord = (cls: string, text: string): HTMLElement[] => {
+    if (!inviting()) return [];
+    const a = inviteLink('back', text);
+    a.className = cls;
+    a.addEventListener('click', () => host.discord());
+    return [a];
+  };
+  const shown = staged(location.search);
+  const small = (text: string): HTMLElement => el('small', 'note', text);
+
+  const box = el('textarea');
+  box.id = 'rt-box';
+  box.maxLength = FEEDBACK_MAX;
+  box.rows = 3;
+  box.value = draft;
+  box.setAttribute('aria-labelledby', 'rt-ask');
+  box.setAttribute('aria-describedby', 'rt-count rt-kept');
+  const count = el('div', 'count');
+  count.id = 'rt-count';
+  // where nothing is sent the line that says how it is stored would be untrue
+  const kept = small(shown || mailbox() ? t.kept : t.closed);
+  kept.id = 'rt-kept';
+  const preview = small(t.staged);
+  const status = el('p', 'status');
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  const question = el('p', '', t.ask, el('i', '', ` ${t.askHint}`));
+  question.id = 'rt-ask';
+
+  let sending = false;
+  const send = button('gold', () => void go(), t.send);
+  const foot = el('footer', '', send, el('div', 'pair', ...discord('second', t.discord), button('second', close, T.notNow)));
+  const root = showCard([header('people', t.knew), el('section', '', question, box, count, status, kept, ...(shown ? [preview] : [])), foot], close);
+
+  const grow = (): void => {
+    draft = box.value;
+    box.style.height = 'auto';
+    box.style.height = `${Math.max(80, box.scrollHeight + 2)}px`;
+    count.textContent = `${box.value.length} / ${FEEDBACK_MAX}`;
+    count.classList.toggle('near', FEEDBACK_MAX - box.value.length <= 20);
+    send.disabled = sending || box.value.trim().length < FEEDBACK_MIN;
+  };
+  const go = async (): Promise<void> => {
+    if (sending || send.disabled) return;
+    sending = true;
+    grow();
+    const said = await host.send(box.value.trim());
+    sending = false;
+    if (said === 'sent') draft = '';
+    // closed meanwhile: what was written is kept for the next card, unless it arrived
+    if (up?.root !== root) return;
+    if (said === 'sent') return thanks();
+    box.blur();
+    status.textContent = said === 'full' ? t.full : said === 'failed' ? t.failed : t.notSent;
+    status.hidden = false;
+    kept.hidden = preview.hidden = true;
+    if (said === 'full') {
+      box.readOnly = true;
+      count.hidden = true;
+      foot.replaceChildren(...discord('gold', t.discord), button('second', close, T.notNow));
+    }
+    grow();
+  };
+  const thanks = (): void => {
+    showCard([
+      header('people', t.thanks, '', true),
+      el('section', '', el('p', '', t.more), ...discord('second ask', t.direct), ...(shown ? [small(t.staged)] : [])),
+      el('footer', '', button('gold', close, t.game)),
+    ], close);
+  };
+  box.addEventListener('input', () => {
+    status.hidden = true;
+    kept.hidden = preview.hidden = false;
+    grow();
+  });
+  // a phone's keyboard takes half the screen: the card goes to the top and keeps to what is needed for writing
+  box.addEventListener('focus', () => {
+    if (box.readOnly || !document.body.classList.contains('touch')) return;
+    room();
+    root.classList.add('typing');
+  });
+  box.addEventListener('blur', () => root.classList.remove('typing'));
+  // Send leaves the box in focus while it is pressed: else the card grows back under the finger and the tap misses
+  for (const kind of ['pointerdown', 'mousedown'] as const) send.addEventListener(kind, (e) => e.preventDefault());
+  grow();
+}
+
+/** The room above a phone's keyboard: what the browser says, and 55% of the page where it does not say. */
+function room(): void {
+  const v = window.visualViewport;
+  document.documentElement.style.setProperty('--rt-vis', `${Math.min(v?.height ?? Infinity, innerHeight * 0.55)}px`);
+}
+window.visualViewport?.addEventListener('resize', () => {
+  if (up?.root.classList.contains('typing')) room();
+});

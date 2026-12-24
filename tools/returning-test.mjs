@@ -3,7 +3,7 @@
 //   node tools/returning-test.mjs             the start screen as it is without the trial, and the save's readers
 //   TRIAL=1 node tools/returning-test.mjs     that with ?try=haulage, and the cards: every save at 320 x 568 and
 //                                             390 x 844 in English, German and Portuguese, clicked through
-// SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,play runs some parts.
+// SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,play,bring,feedback,again runs some parts.
 // Nothing here is a physical phone: Chromium with touch, a drawn map, and Supabase answered with 503.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -400,15 +400,143 @@ try {
       assert.equal(end.special, work, `${save}: the home's package is back once it is done`);
       assert.deepEqual(await keys(), was, `${save}: homes, garage, cars, drivers, savings and trophies are as they were`);
       await shot(page, `after-${save}`);
+      // the first job after it: how it was is asked, and the game waits behind the card
+      await page.evaluate(() => game.events.forEach((f) => f({ kind: 'delivered', job: 'plain', left: 5, cash: 0, special: false, dented: false })));
+      while (!(await page.locator('#returning').count())) {
+        for (const id of ['#btn-mission-no', '#btn-mission-later', '#btn-mission-yes']) if (await page.locator(id).isVisible()) { await page.locator(id).click(); break; }
+        await page.waitForTimeout(200);
+        assert.ok(Date.now() < until + 40000, `${save}: asked after a job`);
+      }
+      assert.deepEqual((await kept(page)).asked, ['job']);
+      assert.equal(await page.evaluate(() => game.held), true);
+      await tap(page, WORDS.en.notNow);
+      await noCard(page, save);
+      assert.equal(await page.evaluate(() => game.held), false);
       // a page loaded again: the game is still theirs, and the story neither comes back nor starts over
       await page.reload();
       await page.waitForFunction(() => window.game?.world || !document.querySelector('#thin').hidden);
-      await noCard(page, save);
       assert.equal(await page.evaluate(() => !!window.opening?.running()), false);
       assert.deepEqual(await keys(), was, `${save}: after a reload`);
       console.log(`bring ${save}: $${start}, "${minus.cash}", "${own.cash}" as Otto speaks, $${end.cash} at the end; ${cards} cards`);
       await done();
     });
+  }
+  // the feedback card: at each later visit until something was said, on a phone and with its keyboard up
+  if (TRIAL === '1' && (part('feedback') || part('again'))) {
+    const FB = {
+      en: { knew: 'You knew the game before', send: 'Send', closed: 'Preview: there is no mailbox yet.', notSent: 'Not sent:', kept: 'Stored without your name', thanks: 'Thank you.', direct: 'Direct feedback on Discord', discord: 'Tell us on Discord', game: 'Back to the game', full: 'The box is full for today.', failed: 'That did not go through.', staged: 'Preview: this only shows the card.' },
+      de: { knew: 'Du kanntest das Spiel schon', send: 'Senden', closed: 'Vorschau: Es gibt noch kein Postfach.', notSent: 'Nicht gesendet:', kept: 'Wird ohne deinen Namen', thanks: 'Danke.', direct: 'Direktes Feedback auf Discord', discord: 'Auf Discord schreiben', game: 'Zurück zum Spiel', full: 'Für heute ist das Postfach voll.', failed: 'Das kam nicht an.', staged: 'Vorschau: Das zeigt nur die Karte.' },
+      pt: { knew: 'Você já conhecia o jogo', send: 'Enviar', closed: 'Prévia: ainda não há caixa de mensagens.', notSent: 'Não enviado:', kept: 'Fica guardado sem seu nome', thanks: 'Obrigado.', direct: 'Feedback direto no Discord', discord: 'Contar no Discord', game: 'Voltar pro jogo', full: 'A caixa está cheia por hoje.', failed: 'Não chegou.', staged: 'Prévia: isto só mostra o cartão.' },
+    };
+    const long = 'The van and Otto at the gate were a good start. '.repeat(8);
+    /** back in a game whose story is over, the card up */
+    const asked = async (word, over) => {
+      const o = await open('story-done', { ...over, query: `?try=haulage${word}#49.45379,11.07449`, extra: {
+        'haulage-returning': { v: 1, kind: 'played', choice: 'bring', ...over.kept }, 'haulage-opening': { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 0, otto: true, s: 60 },
+      } });
+      o.sent = [];
+      o.page.on('request', (r) => r.url().includes('feedback') && r.url().includes('supabase') && o.sent.push(r.url()));
+      o.page.setDefaultTimeout(90000);
+      await o.page.route('https://discord.gg/**', (r) => r.fulfill({ status: 200, body: '' }));
+      await o.page.context().route('https://discord.gg/**', (r) => r.fulfill({ status: 200, body: '' }));
+      return o;
+    };
+    const up = async (page) => {
+      await page.waitForFunction(() => window.game?.world || !document.querySelector('#thin').hidden);
+      if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
+      return card(page);
+    };
+    const box = (page) => page.locator('#rt-box');
+    /** Send by a finger at the place it is seen at, once, with the box in focus */
+    const sendOnce = async (page) => {
+      const b = await page.locator('#returning .gold').boundingBox();
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    const runs = SIZES.flatMap((viewport) => Object.keys(LOCALE).flatMap((lang) => ['', ',fbsent', ',fbfull', ',fbfailed'].map((word) => ({ viewport, lang, word }))));
+    if (part('feedback')) await each(runs, async ({ viewport, lang, word }) => {
+      const W = FB[lang];
+      const tag = `fb-${viewport.width}-${lang}${word.replace(',', '-')}`;
+      const { page, done, sent } = await asked(word, { viewport, lang });
+      let c = await up(page);
+      assert.equal(c.title, W.knew);
+      assert.ok(c.text.includes(word ? W.kept : W.closed), c.text);
+      assert.equal(c.text.includes(W.staged), !!word);
+      assert.equal(await page.locator('#returning .gold').isDisabled(), true, 'nothing to send yet');
+      await shot(page, tag);
+      await box(page).tap();
+      await box(page).fill('ab');
+      assert.equal(await page.locator('#returning .gold').isDisabled(), true, 'two characters are too few');
+      await box(page).fill('');
+      await box(page).pressSequentially(long.slice(0, 40));
+      assert.equal(await box(page).inputValue(), long.slice(0, 40), 'the keys go to the box, not to the game');
+      await page.evaluate((t) => document.execCommand('insertText', false, t), long);
+      assert.equal((await box(page).inputValue()).length, 300);
+      const typing = await page.evaluate(() => {
+        const r = (q) => document.querySelector(q).getBoundingClientRect();
+        const a = r('#returning article'), s = r('#returning .gold'), n = r('#rt-count'), b = r('#rt-box');
+        return { bottom: a.bottom, inside: s.bottom <= a.bottom && n.bottom <= a.bottom && b.bottom <= s.top + 1, apart: n.right <= s.left || n.bottom <= s.top, letters: getComputedStyle(document.querySelector('#rt-box')).fontSize, count: document.querySelector('#rt-count').textContent, seen: b.height, sendH: s.height };
+      });
+      assert.ok(typing.bottom <= viewport.height * 0.55 + 1, `above the keyboard: ${typing.bottom}`);
+      assert.ok(typing.inside && typing.apart && typing.sendH >= 44, JSON.stringify(typing));
+      assert.equal(typing.letters, '16px');
+      assert.equal(typing.count, '300 / 300');
+      await shot(page, `${tag}-typing`);
+      const text = await box(page).inputValue();
+      await sendOnce(page);
+      if (word === ',fbsent') {
+        await page.waitForFunction((t) => document.querySelector('#rt-title').textContent === t, W.thanks);
+        c = await card(page);
+        assert.ok(c.text.includes(W.staged), 'the thank-you says that nothing was sent');
+        assert.deepEqual(c.buttons.map((b) => [b.text, b.gold]), [[W.direct, false], [W.game, true]]);
+        assert.equal((await kept(page)).sent, true);
+      } else {
+        await page.locator('#returning .status').waitFor();
+        c = await card(page);
+        assert.ok(c.text.includes({ '': W.notSent, ',fbfull': W.full, ',fbfailed': W.failed }[word]), c.text);
+        assert.equal(await box(page).inputValue(), text, 'the text is still in the box');
+        assert.equal((await kept(page)).sent, undefined);
+        assert.deepEqual(c.buttons.filter((b) => b.gold).map((b) => b.text), [word === ',fbfull' ? W.discord : W.send]);
+        assert.equal(await box(page).getAttribute('readonly') !== null, word === ',fbfull');
+      }
+      await shot(page, `${tag}-answer`);
+      await page.keyboard.press('Escape');
+      await noCard(page, 'Escape goes back to the game');
+      assert.equal(await page.evaluate(() => game.held), false);
+      assert.deepEqual((await kept(page)).asked, ['visit']);
+      assert.deepEqual(sent, [], 'nothing was sent anywhere');
+      await done();
+    }, 6);
+    if (part('feedback')) console.log(`feedback: ${runs.length} cards written full, sent on the first tap, and answered`);
+
+    // once more at a restart, then no more; and the Discord ends it at once
+    if (part('again')) await each([{ kept: { asked: ['job', 'visit'] }, now: ['job', 'visit', 'again'] }, { kept: { asked: ['job', 'visit', 'again'] } }, { kept: { discord: true } }, { kept: { choice: 'later' } }, { discord: true, now: ['visit'] }], async ({ now, discord, ...over }) => {
+      const { page, done } = await asked('', over);
+      if (now) {
+        await up(page);
+        if (discord) {
+          const [tab] = await Promise.all([page.context().waitForEvent('page'), page.locator('#returning').getByRole('link').tap()]);
+          await tab.close();
+          assert.equal((await kept(page)).discord, true);
+          assert.equal((await kept(page)).sent, undefined);
+          assert.equal(await page.locator('#returning').count(), 1, 'the card stays');
+        }
+        await tap(page, WORDS.en.notNow);
+        assert.deepEqual((await kept(page)).asked, now);
+      } else {
+        await page.waitForFunction(() => window.game?.world || !document.querySelector('#thin').hidden);
+        if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
+        // five seconds of play at rest, any other card of the game's put away
+        await page.evaluate(() => {
+          window.rested = 0;
+          game.ticks.push((dt) => (window.rested += dt));
+          setInterval(() => ['#btn-mission-no', '#btn-mission-later', '#btn-mission-yes'].some((q) => { const b = document.querySelector(q); return !document.querySelector('#mission').hidden && !b.hidden && (b.click(), true); }), 300);
+        });
+        await page.waitForFunction(() => window.rested > 5 || document.querySelector('#returning'));
+        await noCard(page, JSON.stringify(over));
+      }
+      await done();
+    });
+    if (part('again')) console.log('feedback: once more at a restart, then no more; nor after the Discord, nor for who did not play the story');
   }
 } finally {
   await browser?.close();

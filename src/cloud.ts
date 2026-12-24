@@ -44,7 +44,7 @@ const set = (k: string, v: string | null): void => {
 };
 
 /** What a preview may not do: change a saved game on the server. */
-const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync']);
+const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync', 'feedback_put']);
 
 /** A call the server refused or could not answer; `status` 0: it was not reached. */
 export class CallError extends Error {

@@ -37,8 +37,10 @@ import { GarageUi } from './garageUi';
 import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
-import { cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
-import { firstCard, remindRow, secondCard } from './returningUi';
+import { askDue, cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
+import { feedbackCard, firstCard, remindRow, secondCard } from './returningUi';
+import { sendFeedback } from './feedback';
+import { FEEDBACK_S, loadRecord } from './game/opening';
 import { OpeningUi, openingPage } from './openingUi';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
@@ -189,6 +191,40 @@ function askReturning(played: boolean): Promise<'plain' | 'story'> {
       });
     }),
   );
+}
+
+/** the opening was over before this page: a later visit of someone who played it */
+const storyWasDone = OPENING_TRIAL.on && loadRecord().stage === 'done';
+/** a job was done since the opening ended, on this page */
+let jobSince = false;
+/** seconds of play until how it was may be asked: the "Delivered", or the landing, is seen first */
+let askWait = FEEDBACK_S;
+let askedHow = false;
+/**
+ * How the new beginning was, for a player from before who played it: after the first job that follows it, at the next
+ * visit, and once more later while nothing was said ("Both when first time not given follow up on restart", the
+ * owner, 24 December 2026). Once a page at most, standing still, and never over a job, a run or another card.
+ */
+function askHow(dt: number): void {
+  const who = returning();
+  if (askedHow || !who || !game || opening?.stage() !== 'done') return;
+  const moment = askDue(who, { doneBefore: storyWasDone, job: jobSince });
+  if (!moment || !game.landed || (askWait -= dt) > 0) return;
+  // most visits begin with a run of three (at Christmas all do): before its first package is fetched is time enough
+  const midRun = !game.run.over && game.run.done > 0;
+  if (offersBlocked() || storyQuiet() || midRun || game.speed() > 1.2) return;
+  askedHow = true;
+  noteReturning({ asked: [...(who.asked ?? []), moment] });
+  cover(true);
+  feedbackCard({
+    send: async (text) => {
+      const said = await sendFeedback(text, returning()?.choice);
+      if (said === 'sent') noteReturning({ sent: true });
+      return said;
+    },
+    discord: () => noteReturning({ discord: true }),
+    closed: () => cover(false),
+  });
 }
 
 /**
@@ -888,6 +924,12 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           ...openingPage(),
         });
         (window as unknown as { opening: OpeningUi }).opening = opening;
+        game.events.push((e) => {
+          if (e.kind !== 'delivered' || opening?.stage() !== 'done' || jobSince) return;
+          jobSince = true;
+          askWait = FEEDBACK_S;
+        });
+        game.ticks.push(askHow);
       }
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
       {

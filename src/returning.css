@@ -41,3 +41,23 @@
 #pane-game .rt-remind { margin: 10px 0; }
 .rt-remind span { flex: 1; }
 .rt-remind::after { content: '›'; color: #becbd5; font-size: 22px; line-height: 1; }
+/* how the new beginning was: the letters are 16 px, as an iPhone zooms the page into a field with smaller ones */
+.rt textarea { display: block; width: 100%; margin: 9px 0 0; padding: 9px 10px; background: #0c1118; border: 1px solid #6f96a6; border-radius: 12px; color: #fff; font: 500 16px/20px ui-rounded, system-ui, sans-serif; resize: none; overflow: hidden; -webkit-user-select: text; user-select: text; }
+.rt textarea[readonly] { color: #cbd5dd; border-color: #36505e; }
+.rt section > p i { font-style: normal; }
+.rt .count { margin-top: 4px; color: #becbd5; font-size: 12px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.rt .count.near { color: #ffdc76; }
+.rt .note { display: block; margin-top: 3px; color: #becbd5; font-size: 12px; line-height: 1.3; }
+.rt section > p.status { margin-top: 8px; color: #ff978c; font-size: 14px; }
+.rt a.ask { margin-top: 8px; }
+.rt .pair { display: grid; grid-template-columns: 1.45fr 1fr; gap: 7px; }
+/* a phone's keyboard is up: the question, the box, the count and Send, at the top */
+.rt.typing { place-items: start center; }
+.rt.typing article { position: relative; max-height: calc(var(--rt-vis, 55vh) - 12px); }
+.rt.typing :is(header, .note, .status, .pair, i) { display: none; }
+.rt.typing section { display: flex; flex-direction: column; padding: 9px 10px 6px; overflow: hidden; }
+.rt.typing section > p { font-size: 14px; line-height: 1.2; }
+.rt.typing textarea { min-height: 0; margin-top: 6px; overflow: auto; scrollbar-width: thin; }
+.rt.typing .count { position: absolute; left: 12px; bottom: 23px; margin: 0; }
+.rt.typing footer { padding: 0 10px 9px; }
+.rt.typing .gold { width: calc(100% - 70px); justify-self: end; }

@@ -124,6 +124,19 @@ export const fromBefore = (r: Returning): boolean => r.kind !== 'new';
 /** The light reminder: they answered, and not with the story. */
 export const reminds = (r: Returning): boolean => fromBefore(r) && !!r.choice && !inStory(r);
 
+/**
+ * Whether to ask how the new beginning was, and as which of the three moments. Only someone from before who played
+ * the story, and only until they wrote or went to the Discord. `doneBefore`: the opening was over as the page
+ * opened, so this is a later visit; `job`: a job was done since it ended. A page asks once at most (its caller's
+ * part), so the first job of the next visit is not a second question in the same sitting.
+ */
+export function askDue(r: Returning, at: { doneBefore: boolean; job: boolean }): Moment | null {
+  if (!fromBefore(r) || !inStory(r) || r.sent || r.discord) return null;
+  const had = (m: Moment): boolean => !!r.asked?.includes(m);
+  if (at.doneBefore) return !had('visit') ? 'visit' : !had('again') ? 'again' : null;
+  return at.job && !had('job') ? 'job' : null;
+}
+
 export function loadReturning(): Returning | null {
   try {
     return readReturning(localStorage.getItem(KEY));

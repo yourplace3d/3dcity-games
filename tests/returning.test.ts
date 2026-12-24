@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { cardDue, evidence, inStory, KEY, ownStart, readReturning, reminds, sorted, type Choice, type Returning } from '../src/game/returning';
+import { describe, expect, it, vi } from 'vitest';
+import { FEEDBACK_LIVE, sendFeedback, staged } from '../src/feedback';
+import { askDue, cardDue, evidence, inStory, KEY, ownStart, readReturning, reminds, sorted, type Choice, type Returning } from '../src/game/returning';
 import { fresh, KEY as OPENING_KEY } from '../src/game/opening';
 import poor from './fixtures/returning/poor.json';
 import rich from './fixtures/returning/rich.json';
@@ -66,5 +67,45 @@ describe('players from before the haulage opening', () => {
   it('waits for a plain visit', () => {
     for (const q of ['?c=x', '?p=x', '?g=x', '?bday=Ann', '?xmas=Ann&home', '?party=x', '?wish=christmas', '?invite=party', '?einladen', '?films']) expect(ownStart(q), q).toBe(true);
     for (const q of ['', '?try=haulage', '?try=haulage,again', '?utm_source=x']) expect(ownStart(q), q).toBe(false);
+  });
+});
+
+describe('when a player from before is asked how the new beginning was', () => {
+  const r = (over: Partial<Returning> = {}): Returning => ({ v: 1, kind: 'played', choice: 'bring', ...over });
+  const later = { doneBefore: true, job: false };
+
+  it('after the first job that follows the opening, at the next visit, and once more at a restart', () => {
+    expect(askDue(r(), { doneBefore: false, job: false })).toBeNull();
+    expect(askDue(r(), { doneBefore: false, job: true })).toBe('job');
+    expect(askDue(r({ asked: ['job'] }), { doneBefore: false, job: true })).toBeNull();
+    expect(askDue(r({ asked: ['job'] }), later)).toBe('visit');
+    expect(askDue(r({ asked: ['job', 'visit'] }), later)).toBe('again');
+    expect(askDue(r({ asked: ['job', 'visit', 'again'] }), later)).toBeNull();
+    // who left before any job is asked at the next visit all the same
+    expect(askDue(r(), later)).toBe('visit');
+  });
+
+  it('never again once they wrote or went to the Discord', () => {
+    expect(askDue(r({ sent: true }), later)).toBeNull();
+    expect(askDue(r({ asked: ['job'], discord: true }), later)).toBeNull();
+  });
+
+  it('not a newcomer, nor someone who carried on as before', () => {
+    expect(askDue({ v: 1, kind: 'new' }, later)).toBeNull();
+    for (const choice of ['asis', 'later', undefined] as const) expect(askDue(r({ choice }), later)).toBeNull();
+    for (const choice of ['story', 'bring', 'fresh'] as const) expect(askDue(r({ choice }), later)).toBe('visit');
+  });
+
+  it('a text goes nowhere while there is no mailbox, and is never said to be sent', async () => {
+    const asked = vi.fn();
+    vi.stubGlobal('fetch', asked);
+    vi.stubGlobal('location', { search: '?try=haulage' });
+    expect(FEEDBACK_LIVE).toBe(false);
+    expect(await sendFeedback('It was good', 'bring')).toBe('closed');
+    expect(asked).not.toHaveBeenCalled();
+    // the words that show a server's answers count with the trial's switch only
+    expect(staged('?try=haulage,fbsent', false)).toBeNull();
+    expect([staged('?try=haulage,fbsent', true), staged('?try=haulage,fbfull', true), staged('?try=haulage,fbfailed', true), staged('?try=haulage', true)]).toEqual(['sent', 'full', 'failed', null]);
+    vi.unstubAllGlobals();
   });
 });

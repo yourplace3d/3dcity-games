@@ -99,7 +99,16 @@ In a Claude Code cloud session, set `PROJECT_REPOS` to the session's repositorie
 (`Adam2kg/…`, not `adam2kg/…`) and check `repos` first. [Two findings are open](https://github.com/yourplace3d/3dcity-games/pull/140#issuecomment-7968778156): a repository asked for
 in lower case is left out without a warning (N1), and there `--repo` alone narrows what later searches cover (N2).
 
-**Live** at https://mindmacher.com/3da/ — `main` at `71dae06`, [deploy 154](https://github.com/yourplace3d/3dcity-games/actions/runs/51423863208), verified 23 December.
+**Live** at https://mindmacher.com/3da/ — `f47fc43`, [deploy 159](https://github.com/yourplace3d/3dcity-games/actions/runs/51646905288), verified 24 December by Codex.
+[Brighter nights and lights #158](https://github.com/yourplace3d/3dcity-games/pull/158) uses the selected Hamburg lighting. Both live entry scripts matched the production build. Hamburg opened at local night. Simulated slow and fast frames confirmed both automatic reductions and recovery. No physical iPad timings.
+
+**Previous release** at `b8d4f00`, [deploy 158](https://github.com/yourplace3d/3dcity-games/actions/runs/51643945957), verified 24 December by Codex.
+[Local daylight and night #157](https://github.com/yourplace3d/3dcity-games/pull/157) defaults to solar time with automatic graphics adjustment. Both entry scripts matched the local build byte for byte. Lisbon opened in local night lighting. Simulated slow and fast frames reduced scenery twice and restored it. Physical tablet performance is unmeasured.
+
+**Previous release** at `e53749f`, [deploy 157](https://github.com/yourplace3d/3dcity-games/actions/runs/51592771488), 24 December.
+[Adaptive terrain and roof finishes #156](https://github.com/yourplace3d/3dcity-games/pull/156).
+
+**Earlier release** at `71dae06`, [deploy 154](https://github.com/yourplace3d/3dcity-games/actions/runs/51423863208), verified 23 December.
 [Adaptive surface detail #149](https://github.com/yourplace3d/3dcity-games/pull/149) is enabled by default.
 Both entry scripts matched the local production build byte for byte.
 
@@ -950,6 +959,14 @@ list of what was counted once), but all three are `3da-` keys and so go into the
 saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
 is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
+## 24 December 2026 · Hamburg night visibility · Approved for release
+
+The owner chose “Brighter and lights” after driving Hamburg. Lift the ambient light at night, brighten street lighting and light more windows. Keep the local solar clock and both automatic graphics reductions. The [lighting tests](tests/solar.test.ts) and Hamburg browser check passed. The owner wrote “Looks great let s put the brighter nights and lights live with the automatic graphics adjustment”. Verify Hamburg after deployment.
+
+## 24 December 2026 · Adaptive local day and night
+
+The owner wrote “Looks great let s put the day and night cycle live with the automatic graphics adjustment if it doesn t slow down the game too much”.
+[Three-city render checks](docs/graphics.md#local-daylight-and-night--24-december-2026) averaged 5.4% more time across noon and night on software WebGL. The two scenery reductions retain the local light cycle. Daylight remains selectable. Check performance on a physical tablet after release.
 
 ## 24 December 2026 · Adaptive terrain and roof finishes
 

@@ -1,7 +1,8 @@
 /**
  * Who is here, decided as the page opens (`game/returning.ts`): imported right after `devEarly.ts` and before
  * anything of the game, as the game writes its own keys as soon as a visit is counted or a place starts, and a
- * newcomer would then look like someone from before. With the trial's switch off nothing is read or written.
+ * newcomer would then look like someone from before. With the trial's switch off nothing is read or written. After
+ * `slotsStart.ts`: a change of games is made first, and this record is the one of the game that is played now.
  */
 import { clearRecord } from './game/opening';
 import { clearReturning, sorted, storeReturning, type Returning } from './game/returning';

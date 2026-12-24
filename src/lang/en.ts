@@ -440,6 +440,11 @@ export const en = {
     freshText: 'A new game from zero. Your old game is kept, and the menu takes you back to it.',
     bring: 'Bring my game',
     remind: 'The new story: play it',
+    toOld: 'Switch to my old game',
+    toNew: 'Switch to my new game',
+    changeAsk: 'Switch games? The other one is kept.',
+    notKept: 'Your old game could not be kept here, so nothing was changed.',
+    halfway: 'Switching games was cut off. Both are kept: please load the page again.',
     // how the new beginning was (`feedback.ts`); the last three are a preview's, where nothing is sent
     knew: 'You knew the game before',
     ask: 'How was the new beginning?',

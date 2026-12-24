@@ -5,6 +5,8 @@
 
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
+// then: a change of games asked for just before ("Start fresh" and the menu's way back, the haulage opening's trial only)
+import { changed as gamesChanged } from './slotsStart';
 // then: whether this player was here before the haulage opening (its trial only), before anything writes to the store
 import { gameReplaced, note as noteReturning, returning } from './returningStart';
 import { FilmCues } from './filmCues';
@@ -38,7 +40,8 @@ import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
 import { askDue, cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
-import { feedbackCard, firstCard, remindRow, secondCard } from './returningUi';
+import { el, feedbackCard, firstCard, noticeCard, remindRow, secondCard } from './returningUi';
+import { canStartFresh, changeGame, other } from './gameSlots';
 import { sendFeedback } from './feedback';
 import { FEEDBACK_S, loadRecord } from './game/opening';
 import { OpeningUi, openingPage } from './openingUi';
@@ -143,10 +146,16 @@ const chaptersGone = (): boolean => {
   return !!who && fromBefore(who);
 };
 /** The light reminder, for who carried on as before: under the start screen's first text, and on the menu's first tab. */
-const storyRows = OPENING_TRIAL.on && !BAKED ? { start: remindRow(offerStory), menu: remindRow(offerStory) } : null;
+const storyRows = OPENING_TRIAL.on && !BAKED ? { start: remindRow(offerStory), menu: remindRow(offerStory), games: el('button', '') } : null;
 if (storyRows) {
   $('start').querySelector('[data-t="startIntro"]')!.after(storyRows.start);
-  $('pane-game').querySelector('.row')!.after(storyRows.menu);
+  $('pane-game').querySelector('.row')!.after(storyRows.menu, storyRows.games);
+  storyRows.games.type = 'button';
+  storyRows.games.id = 'btn-games';
+  storyRows.games.addEventListener('click', () => {
+    const to = other();
+    if (to && confirm(T.returning.changeAsk) && !changeGame(to)) void noticeCard(T.returning.notKept);
+  });
 }
 function paintReminder(): void {
   if (!storyRows) return;
@@ -154,12 +163,27 @@ function paintReminder(): void {
   const on = !!who && reminds(who);
   storyRows.start.hidden = !on;
   // not from a city to guess, nor from a run, a party or an invitation of a friend's
-  storyRows.menu.hidden = !on || !!secret || !!rival || !!linkParty || !!linkInvite || !!game?.party;
+  const guest = !!secret || !!rival || !!linkParty || !!linkInvite || !!game?.party;
+  storyRows.menu.hidden = !on || guest;
+  // the game put aside, where there is one: the way to it
+  const to = other();
+  storyRows.games.hidden = !to || guest;
+  if (to) storyRows.games.textContent = to === 'old' ? T.returning.toOld : T.returning.toNew;
 }
 /** The reminder was tapped: how to start the story. Who has nothing to bring goes straight in. */
 function offerStory(): void {
   if (returning()?.kind === 'seen') toStory('story');
-  else secondCard(false, (how) => how === 'bring' && toStory(how));
+  else secondCard(canStartFresh(), (how) => (how === 'fresh' ? void startFresh() : how && toStory(how)));
+}
+/**
+ * "Start fresh": the old game is put aside and one from zero begins as the page loads again, where the old one was
+ * played last (`gameSlots.ts`). Comes back only where that could not even be asked for, and says so.
+ */
+async function startFresh(): Promise<void> {
+  // what is kept with the old game is the answer it had: its reminder is there again on the way back
+  noteReturning({});
+  if (changeGame('new')) return new Promise(() => undefined);
+  await noticeCard(T.returning.notKept);
 }
 /** Into the story, where the player is, or played last; who never played anywhere picks a city, as a newcomer does. */
 function toStory(how: 'story' | 'bring'): void {
@@ -183,7 +207,8 @@ function askReturning(played: boolean): Promise<'plain' | 'story'> {
       noteReturning({ choice: !see ? 'asis' : played ? 'later' : 'story' });
       paintReminder();
       if (!see || !played) return done(see ? 'story' : 'plain');
-      secondCard(false, (how) => {
+      secondCard(canStartFresh(), (how) => {
+        if (how === 'fresh') return void startFresh().then(() => done('plain'));
         if (how !== 'bring') return done('plain');
         noteReturning({ choice: how });
         paintReminder();
@@ -3293,7 +3318,9 @@ const askNow = (): Promise<'plain' | 'story'> | null => {
   const who = returning();
   return !BAKED && who && cardDue(who) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
 };
-const asked = new URLSearchParams(location.search).has('save') ? null : askNow();
+// first, a change of games that could not be made: said once, and the game goes on as it is
+const unchanged = gamesChanged() === 'failed' ? noticeCard(T.returning.notKept) : gamesChanged() === 'stuck' ? noticeCard(T.returning.halfway) : null;
+const asked = new URLSearchParams(location.search).has('save') ? null : unchanged ? unchanged.then(() => askNow() ?? 'plain') : askNow();
 paintReminder();
 if (!BAKED && savingTrial) {
   // a game saved on another device comes first: it replaces what this browser has, then the page starts again

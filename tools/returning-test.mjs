@@ -3,7 +3,7 @@
 //   node tools/returning-test.mjs             the start screen as it is without the trial, and the save's readers
 //   TRIAL=1 node tools/returning-test.mjs     that with ?try=haulage, and the cards: every save at 320 x 568 and
 //                                             390 x 844 in English, German and Portuguese, clicked through
-// SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,play,bring,feedback,again runs some parts.
+// SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,play,bring,feedback,again,fresh runs some parts.
 // Nothing here is a physical phone: Chromium with touch, a drawn map, and Supabase answered with 503.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -19,9 +19,9 @@ const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 844 }];
 const LOCALE = { en: 'en-US', de: 'de-DE', pt: 'pt-BR' };
 /** as drawn and accepted by the owner, 24 December 2026 */
 const WORDS = {
-  en: { title: 'The game has a new beginning', still: 'Your game is still here.', see: 'See the story', asBefore: 'Carry on as before', how: 'How do you want to start it?', bring: 'Bring my game', notNow: 'Not now', remind: 'The new story: play it' },
-  de: { title: 'Das Spiel hat einen neuen Anfang', still: 'Dein Spiel ist noch da.', see: 'Die Geschichte ansehen', asBefore: 'Weiter wie bisher', how: 'Wie willst du sie beginnen?', bring: 'Mein Spiel mitnehmen', notNow: 'Jetzt nicht', remind: 'Die neue Geschichte: jetzt spielen' },
-  pt: { title: 'O jogo tem um novo começo', still: 'Seu jogo continua aqui.', see: 'Ver a história', asBefore: 'Continuar como antes', how: 'Como você quer começar?', bring: 'Trazer meu jogo', notNow: 'Agora não', remind: 'A nova história: jogar' },
+  en: { title: 'The game has a new beginning', still: 'Your game is still here.', see: 'See the story', asBefore: 'Carry on as before', how: 'How do you want to start it?', fresh: 'Start fresh', bring: 'Bring my game', notNow: 'Not now', remind: 'The new story: play it' },
+  de: { title: 'Das Spiel hat einen neuen Anfang', still: 'Dein Spiel ist noch da.', see: 'Die Geschichte ansehen', asBefore: 'Weiter wie bisher', how: 'Wie willst du sie beginnen?', fresh: 'Neu anfangen', bring: 'Mein Spiel mitnehmen', notNow: 'Jetzt nicht', remind: 'Die neue Geschichte: jetzt spielen' },
+  pt: { title: 'O jogo tem um novo começo', still: 'Seu jogo continua aqui.', see: 'Ver a história', asBefore: 'Continuar como antes', how: 'Como você quer começar?', fresh: 'Começar do zero', bring: 'Trazer meu jogo', notNow: 'Agora não', remind: 'A nova história: jogar' },
 };
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error' });
 let browser;
@@ -155,6 +155,7 @@ try {
         assert.equal(two.title, W.how, tag);
         // the owner: "Just say bring my game"
         assert.ok(two.buttons.some((b) => b.text === W.bring && !b.gold), `${tag}: only its name on the button`);
+        assert.ok(two.buttons[0].text.startsWith(W.fresh) && !two.buttons[0].gold && two.buttons.length === 3, `${tag}: "Start fresh", with its sentence, comes first`);
         await tap(page, W.notNow);
         assert.equal((await kept(page)).choice, 'later', tag);
         await noCard(page, tag);
@@ -421,6 +422,184 @@ try {
       await done();
     });
   }
+  // "Start fresh" and the way back: a real save is moved, so each game is looked at whole
+  if (TRIAL === '1' && part('fresh')) {
+    const HERE = '#49.45379,11.07449';
+    const CLOUD = { '3da-save-code': 'c'.repeat(40), '3da-save-name': 'Ada', '3da-save-at': '2026-12-20T10:00:00.000Z', '3da-owner': 'o'.repeat(40), '3da-owner-show': '1' };
+    const GAME = ['drive-it-3d', '3da-homes', '3da-garage', '3da-bank', '3da-trophies', '3da-story', '3da-skill', ...Object.keys(CLOUD)];
+    /** what a game is made of, without what a day's visit changes */
+    const essence = (keys) => {
+      const j = (k) => JSON.parse(keys[k] ?? 'null');
+      return {
+        cash: j('drive-it-3d')?.cash ?? 0, homes: j('3da-homes')?.h.map((h) => h[0]) ?? [], cars: j('3da-garage')?.cars.map((c) => c.id) ?? [], bank: j('3da-bank')?.saved ?? 0,
+        chapter: j('3da-story')?.open ?? 0, code: keys['3da-save-code'] ?? null, owner: keys['3da-owner'] ?? null, trophies: Object.keys(j('3da-trophies')?.got ?? {}).filter((t) => (saves['story-done']['3da-trophies'].got)[t]),
+      };
+    };
+    const store = (page) => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
+    const playing = async (page) => {
+      await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.querySelector('#thin').hidden, null, { timeout: 120000 });
+      if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
+      await page.waitForFunction(() => document.body.dataset.screen === 'play' && game.descent <= 0 && !game.rising, null, { timeout: 90000 });
+    };
+    /** every write to the server: never a deletion, and homes only under the owner they belong to */
+    const watch = (page, calls) => page.on('request', (q) => { const fn = /rpc\/(\w+)$/.exec(q.url())?.[1]; if (fn && q.method() === 'POST') calls.push([fn, q.postData() ?? '']); });
+    const clean = (calls) => {
+      assert.equal(calls.filter(([f]) => f === 'save_delete').length, 0, 'nothing is deleted on the server');
+      for (const [f, body] of calls) if (f === 'homes_sync') assert.ok(!body.includes(CLOUD['3da-owner']) || /101/.test(body), `the old owner's homes are not given up: ${body}`);
+      for (const [f, body] of calls) if (f === 'save_put') assert.ok(!body.includes(CLOUD['3da-save-code']) || /101/.test(body), 'the online save gets the game it belongs to');
+    };
+    const menuRow = async (page) => {
+      await page.evaluate(() => { if (document.querySelector('#pause').hidden) document.querySelector('#btn-menu').click(); });
+      await page.locator('#btn-games').waitFor();
+      return page.locator('#btn-games');
+    };
+    await each([
+      // there, back, and there again, with saving on; the first tap is a double one
+      async () => {
+        const { page, done } = await open('story-done', { extra: { ...CLOUD, '3da-sound': '0' } });
+        page.setDefaultTimeout(90000);
+        const calls = [];
+        watch(page, calls);
+        page.on('dialog', (d) => void d.accept());
+        const was = essence(await store(page));
+        await tap(page, WORDS.en.see);
+        await page.evaluate(() => { const b = document.querySelector('#returning .opt'); b.click(); b.click(); });
+        await page.waitForFunction(() => window.opening?.running());
+        await playing(page);
+        assert.match(page.url(), /try=haulage#49\.45379,11\.07449$/, 'where the old game was played last');
+        let now = await store(page);
+        let e = essence(now);
+        assert.deepEqual([e.homes, e.cars, e.bank, e.code, e.owner], [[], [], 0, null, null], 'from zero, saving off, nobody\'s homes');
+        assert.equal(await page.evaluate(() => game.cash), 0);
+        assert.equal(now['3da-sound'], '0', 'the device is as it was');
+        assert.equal(JSON.parse(now['haulage-slot']).gen, 1, 'a double tap is one change');
+        assert.deepEqual(essence(JSON.parse(now['haulage-game-old']).keys), was, 'the old game is put aside, whole');
+        assert.equal(now['haulage-journal'] ?? now['haulage-switch'], undefined);
+        await shot(page, 'fresh');
+        // something of its own, so that it is known again
+        await page.evaluate(() => { game.cash = 77; game.onSave(); });
+        const row = await menuRow(page);
+        assert.equal((await row.innerText()).trim(), 'Switch to my old game');
+        assert.ok(await row.evaluate((b) => b.offsetHeight >= 40 && b.scrollWidth <= b.clientWidth + 1));
+        await shot(page, 'fresh-menu');
+        await row.tap();
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('haulage-slot')).gen === 2 && window.game?.world);
+        await playing(page);
+        now = await store(page);
+        e = essence(now);
+        assert.deepEqual({ ...e, cash: 0 }, { ...was, cash: 0 }, 'the old game is back');
+        assert.ok(e.cash >= 4000, `with its money: ${e.cash}`);
+        assert.equal(await page.evaluate(() => !!window.opening?.running()), false);
+        assert.equal(JSON.parse(JSON.parse(now['haulage-game-new']).keys['drive-it-3d']).cash, 77);
+        // the reminder is back; with a game put aside only "Bring my game" is offered
+        await menuRow(page);
+        await page.locator('#pane-game .rt-remind').tap();
+        const two = await card(page);
+        assert.deepEqual(two.buttons.map((b) => b.text), [WORDS.en.bring, WORDS.en.notNow]);
+        await page.keyboard.press('Escape');
+        assert.equal((await page.locator('#btn-games').innerText()).trim(), 'Switch to my new game');
+        await page.locator('#btn-games').tap();
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('haulage-slot')).gen === 3 && window.game?.world);
+        await playing(page);
+        assert.deepEqual(await page.evaluate(() => [game.cash, opening.running(), localStorage.getItem('3da-save-code')]), [77, true, null]);
+        clean(calls);
+        await done();
+        console.log('fresh: a double tap is one change; the old game and back, twice');
+      },
+      // a store with no room for a second copy: said, and nothing is changed; and the game goes on
+      async () => {
+        const { page, done } = await open('rich', { extra: CLOUD, query: `?try=haulage${HERE}` });
+        await card(page);
+        await page.evaluate(() => {
+          let n = 1 << 22;
+          let text = '';
+          while (n > 64) { try { localStorage.setItem('filler', text + 'x'.repeat(n)); text += 'x'.repeat(n); } catch { n >>= 1; } }
+          // room for the tap's own note, not for a game
+          localStorage.setItem('filler', text.slice(0, -400));
+        });
+        const was = await store(page);
+        await tap(page, WORDS.en.see);
+        await tap(page, WORDS.en.fresh);
+        await page.waitForFunction(() => /could not be kept here/.test(document.querySelector('#returning section')?.innerText ?? ''));
+        await card(page);
+        await shot(page, 'fresh-full');
+        const now = await store(page);
+        for (const k of GAME) assert.equal(now[k], was[k], `untouched: ${k}`);
+        assert.deepEqual(Object.keys(now).filter((k) => k.startsWith('haulage')), ['haulage-returning'], 'nothing is left lying about');
+        await page.locator('#returning .gold').tap();
+        await noCard(page, 'and on with the game as it is');
+        await playing(page);
+        assert.ok(await page.evaluate(() => game.cash) > 999000);
+        await done();
+        console.log('fresh: a full store changes nothing, and the player is told');
+      },
+      // a page that was closed half-way: the old game is copied, half of its keys are gone, and the next start ends it
+      async () => {
+        const { page, done, data } = await open('story-done', { extra: CLOUD });
+        const text = Object.fromEntries(Object.entries({ ...data, ...CLOUD }).filter(([k]) => GAME.includes(k)).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+        await page.evaluate((keys) => {
+          localStorage.setItem('haulage-game-old', JSON.stringify({ v: 1, keys }));
+          localStorage.setItem('haulage-journal', JSON.stringify({ v: 1, from: 'old', to: 'new', gen: 1, zero: true }));
+          for (const k of ['3da-homes', '3da-bank', 'drive-it-3d']) Storage.prototype.removeItem.call(localStorage, k);
+        }, text);
+        // (this page is held off by now: the half-removed game is not written to)
+        await page.evaluate(() => localStorage.setItem('drive-it-3d', '{"cash":1}'));
+        // the next start may even be one without the trial's word in the address
+        await page.goto(base);
+        await page.locator('#places [data-first]').waitFor({ state: 'attached' });
+        const now = await store(page);
+        assert.equal(now['haulage-journal'], undefined);
+        assert.deepEqual(JSON.parse(now['haulage-game-old']).keys, text);
+        for (const k of GAME.filter((k) => k !== '3da-story')) assert.equal(now[k], undefined, `not half of the old game: ${k}`);
+        assert.deepEqual(JSON.parse(now['haulage-slot']), { gen: 1, slot: 'new' });
+        await done();
+        console.log('fresh: a change cut off half-way is ended by the next start');
+      },
+      // the old game open in a second tab while the first starts from zero
+      async () => {
+        const { page, done } = await open('story-done', { extra: CLOUD, query: `?try=haulage${HERE}` });
+        await tap(page, WORDS.en.asBefore);
+        await playing(page);
+        const second = await page.context().newPage();
+        second.setDefaultTimeout(90000);
+        await fakeMap(second);
+        const calls = [];
+        watch(second, calls);
+        watch(page, calls);
+        await second.route('**/*.supabase.co/**', (q) => q.fulfill({ status: 503, body: '' }));
+        await second.goto(`${base}?try=haulage`);
+        await second.locator('#start .rt-remind').tap();
+        // the first tab still has $4,000 in hand, and writes as it goes: into nothing
+        await page.evaluate(() => {
+          const had = game;
+          const write = () => {
+            if (!localStorage.getItem('haulage-slot')) return;
+            had.cash = 5555;
+            had.onSave();
+            localStorage.setItem('3da-homes', 'mine');
+            sessionStorage.setItem('tried', `${localStorage.getItem('drive-it-3d')} ${localStorage.getItem('3da-homes')}`);
+          };
+          setInterval(write, 1);
+          addEventListener('pagehide', write);
+        });
+        await tap(second, WORDS.en.fresh);
+        // and it starts again by itself, with the game that is played now
+        await page.waitForFunction(() => window.opening?.running());
+        const tried = await page.evaluate(() => sessionStorage.getItem('tried'));
+        assert.ok(tried && !tried.includes('5555') && !tried.includes('mine'), `an old page does not write into the new game: ${tried}`);
+        await second.waitForFunction(() => window.opening?.running());
+        const now = await store(second);
+        assert.equal(JSON.parse(now['haulage-slot']).gen, 1);
+        assert.ok((JSON.parse(now['drive-it-3d'] ?? '{"cash":0}').cash) < 100);
+        assert.deepEqual(essence(JSON.parse(now['haulage-game-old']).keys).homes, ['101', '102']);
+        assert.deepEqual(essence(now).homes, []);
+        clean(calls);
+        await done();
+        console.log('fresh: a second tab writes nothing into the new game, and follows');
+      },
+    ], (job) => job(), 4);
+  }
+
   // the feedback card: at each later visit until something was said, on a phone and with its keyboard up
   if (TRIAL === '1' && (part('feedback') || part('again'))) {
     const FB = {

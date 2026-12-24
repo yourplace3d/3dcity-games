@@ -479,6 +479,11 @@ export const pt: Texts = {
     freshText: 'Um jogo novo. Seu jogo antigo fica guardado, e o menu leva você de volta.',
     bring: 'Trazer meu jogo',
     remind: 'A nova história: jogar',
+    toOld: 'Trocar pro meu jogo antigo',
+    toNew: 'Trocar pro meu jogo novo',
+    changeAsk: 'Trocar de jogo? O outro fica guardado.',
+    notKept: 'Não deu pra guardar seu jogo antigo aqui, então nada mudou.',
+    halfway: 'A troca de jogo foi interrompida. Os dois estão guardados: recarregue a página, por favor.',
     // how the new beginning was (`feedback.ts`); the last three are a preview's, where nothing is sent
     knew: 'Você já conhecia o jogo',
     ask: 'Como foi o novo começo?',

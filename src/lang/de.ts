@@ -467,6 +467,11 @@ export const de: Texts = {
     freshText: 'Ein neues Spiel von null. Dein altes Spiel bleibt erhalten, im Menü kommst du zurück.',
     bring: 'Mein Spiel mitnehmen',
     remind: 'Die neue Geschichte: jetzt spielen',
+    toOld: 'Zu meinem alten Spiel wechseln',
+    toNew: 'Zu meinem neuen Spiel wechseln',
+    changeAsk: 'Spiel wechseln? Das andere bleibt erhalten.',
+    notKept: 'Dein altes Spiel konnte hier nicht aufbewahrt werden, deshalb wurde nichts geändert.',
+    halfway: 'Der Wechsel wurde unterbrochen. Beide Spiele sind noch da: Lade bitte die Seite neu.',
     // how the new beginning was (`feedback.ts`); the last three are a preview's, where nothing is sent
     knew: 'Du kanntest das Spiel schon',
     ask: 'Wie war der neue Anfang?',

@@ -117,6 +117,17 @@ export function secondCard(fresh: boolean, answer: (how: 'bring' | 'fresh' | nul
   ], say(null));
 }
 
+/** One sentence that has to be read, and the way on. */
+export function noticeCard(text: string): Promise<void> {
+  return new Promise((done) => {
+    const ok = (): void => {
+      closeCard();
+      done();
+    };
+    showCard([header('yard', T.returning.back), el('section', '', el('p', '', text)), el('footer', '', button('gold', ok, T.gotIt))], ok);
+  });
+}
+
 /** The reminder's row; made once for each of its two places. */
 export function remindRow(tap: () => void): HTMLButtonElement {
   const b = button('rt-remind', tap, art('van', 'vehicle'), el('span', '', T.returning.remind));

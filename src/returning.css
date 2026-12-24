@@ -61,3 +61,5 @@
 .rt.typing .count { position: absolute; left: 12px; bottom: 23px; margin: 0; }
 .rt.typing footer { padding: 0 10px 9px; }
 .rt.typing .gold { width: calc(100% - 70px); justify-self: end; }
+#btn-games { width: 100%; margin: 10px 0; }
+#btn-games[hidden] { display: none; }

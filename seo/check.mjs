@@ -18,7 +18,8 @@ assert(urls.has(base));
 const unique = [new Set(),new Set(),new Set()];
 const index = read('dist/index.html');
 const preview = index.includes('noindex');
-assert(index.includes('3da:guide-start') && !index.includes('__PAGES__'));
+assert.equal(index.includes('3da:guide-start'),preview);
+assert(!index.includes('__PAGES__'));
 for (const [,path] of index.matchAll(/<a lang="[^"]+" href="([^"]+)"/g)) assert(urls.has(new URL(path,base).href));
 for (const [city,coords] of Object.entries(locations)) {
   const slug = city.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll(' ','-');

@@ -322,6 +322,12 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Seven city guides · Live on Hostinger
+
+The owner wrote “Go ahead and deploy the seven-city SEO pilot live. Coordinate with the other development sessions, back up production first and verify everything afterwards. Keep reporting disabled for now.” After backup, Codex uploaded only 21 localized guides and seven WebPs, updated the [sitemap](https://mindmacher.com/3da/sitemap.xml) and inserted three links into the existing game homepage. All 30 live responses matched the release. All seven city launches, a test save and a shared run passed in fresh Chromium sessions with Supabase intercepted. No collector, start observer or gameplay bundle was deployed.
+
+For the next game release, keep the guide build and nested-index changes from this branch. The current main workflow alone would replace the guide links and sitemap. [Coordination on #55](https://github.com/yourplace3d/3dcity-games/pull/55#issuecomment-8047692680).
+
 ## 24 December 2026 · Route checks and reporting · Isolated pilot
 
 The [seven guide routes](seo/README.md#route-acceptance) reached all 52 checkpoints in local browser drives. The São Paulo route now stays on the lower road. Dresden needs straight steering on Albertbrücke. The [optional reporting test](seo/reporting/README.md) counted a successful launch once and a failed load zero times. Google calls used a mock. No live reporting or deployment. Review route sketches and confirm Search Console ownership before rollout.

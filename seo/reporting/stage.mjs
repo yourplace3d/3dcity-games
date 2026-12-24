@@ -12,7 +12,17 @@ mkdirSync(root+'reporting');
 for (const f of ['client.js','count.php']) cpSync('seo/reporting/'+f,root+'reporting/'+f);
 for(const page of ['',...pages]){
   const path=root+(page?page+'/':'')+'index.html';
-  const html=readFileSync(path,'utf8');
+  let html=readFileSync(path,'utf8');
+  if(!page && !html.includes('3da:guide-start')){
+    const locations=JSON.parse(readFileSync('seo/locations.json','utf8'));
+    const hashes=new Map(Object.entries(locations).map(([name,point])=>[
+      name.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll(' ','-'),'#'+point.join(',')
+    ]));
+    const links=Object.fromEntries(pages.map(key=>[key+'/',hashes.get(key.split('/')[1])]));
+    assert(Object.values(links).every(Boolean));
+    const observer=readFileSync('seo/start.js','utf8').replace('__PAGES__',JSON.stringify(links));
+    html=html.replace('</body>',()=>'<script>'+observer+'</script></body>');
+  }
   assert(html.includes('</body>') && !html.includes('reporting/client.js'));
   const src=(page?'../../':'./')+'reporting/client.js';
   const insert='<script src="'+src+'" data-page="'+page+'"></script>';

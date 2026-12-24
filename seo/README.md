@@ -28,7 +28,7 @@ For repeatable checks use Python 3, Playwright, Pillow and Chromium (set CHROME 
 
 ## Measure and decide
 
-The game already counts a city load and stages of first play. Dresden falls under a regional square. A same-origin guide referrer counts as direct in the original visit logic. The separate 3da:guide-start DOM event fires locally once after a matching referrer, coordinate link, nearby world and play state within two minutes. It carries language and city slug only. Missing referrers and slow loads undercount. The event proves a start, not a delivery or movement. It does not send anything.
+The game already counts a city load and stages of first play. Dresden falls under a regional square. A same-origin guide referrer counts as direct in the original visit logic. In previews and instrumented staging only, the separate 3da:guide-start DOM event fires locally once after a matching referrer, coordinate link, nearby world and play state within two minutes. It carries language and city slug only. Missing referrers and slow loads undercount. The event proves a start, not a delivery or movement. It does not send anything.
 
 The [optional reporting integration](reporting/README.md) runs only in a separate staging copy. It uses a private SQLite database supported by the host. It leaves the existing MySQL database and Supabase analytics untouched.
 

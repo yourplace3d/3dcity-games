@@ -73,7 +73,7 @@ ${alternatives}
   }
 }
 const observer = read("start.js").replace("__PAGES__", JSON.stringify(pages));
-index = index.replace("</body>", () => "<script>" + observer + "</script></body>");
+if (!release) index = index.replace("</body>", () => "<script>" + observer + "</script></body>");
 const directory = Object.keys(languages).map(l=>`<a lang="${languages[l]}" href="./${l}/berlin/">${labels[l][9]}</a>`).join(' · ');
 put('index.html',index.replace('<p class="small" data-t="credits"',`<p class="small" data-guides>${directory}</p><p class="small" data-t="credits"`));
 put('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>

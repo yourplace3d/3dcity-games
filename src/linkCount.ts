@@ -22,9 +22,10 @@
  * the place or the link (the owner, 30 November 2026: "how many parties get thrown and wishes are sent").
  *
  * The haulage opening and the pump (`count_play`, kinds "opening", "otto" and "pump"; the owner, 23 December 2026:
- * "Yes build the counts in"). Built, and counted by nobody yet: the database drops these three kinds until
- * `docs/supabase/play_counts_opening.sql` is applied on the owner's word, and most of them have no caller before
- * the opening is built. Their words are listed and explained where they are sent, at the end of this file.
+ * "Yes build the counts in"). The game sends them wherever it sends any count, which is the live game; the
+ * database drops these three kinds, and the word "40m" of the kind "duration", until
+ * `docs/supabase/play_counts_opening.sql` is applied on the owner's word. Their words are listed and explained
+ * where they are sent, at the end of this file.
  *
  * A preview and the dev server send nothing. There, each word that would have been counted is kept in a list
  * in the page's memory with the active minute and second it happened at (`notSent`), and the developer console
@@ -279,15 +280,17 @@ export function timeSpan(seconds: number): string {
 }
 
 /** Each threshold once per touched page, across app switches and bfcache restores.
- * Only active game frames advance this clock. No session identifier is needed. */
-export const DURATION = ['touched', '1m', '5m', '20m'] as const;
+ * Only active game frames advance this clock. No session identifier is needed.
+ * "40m" since 24 December 2026 (the owner, asked whether to add it: "If u say we need them"): a longer band beside
+ * "20m", counted the same way. The database drops it until `docs/supabase/play_counts_opening.sql` is applied. */
+export const DURATION = ['touched', '1m', '5m', '20m', '40m'] as const;
 export function countTime(
   touch = person,
   record: (kind: 'time' | 'duration', detail: string) => void = (kind, detail) => send(kind, detail),
 ): (dt: number) => void {
   let seconds = 0;
   let next = 0;
-  const thresholds = [0, 60, 300, 1200];
+  const thresholds = [0, 60, 300, 1200, 2400];
   const advance = () => {
     while (next < thresholds.length && seconds >= thresholds[next]) record('duration', DURATION[next++]);
   };
@@ -384,7 +387,8 @@ export const journey = newJourney(word => send('journey', word));
 /**
  * Built on the owner's word of 23 December 2026 ("Yes build the counts in") and not switched on: the database
  * drops the kinds "pump", "opening" and "otto" until `docs/supabase/play_counts_opening.sql` is applied, which
- * waits for his word. What they are for: `docs/opening-counts.md`. Counts only, as everywhere: a word and a
+ * waits for his word. A "once a browser" word sent before that is noted in the browser all the same and is not
+ * sent again: the database change belongs before the deploy. What they are for: `docs/opening-counts.md`. Counts only, as everywhere: a word and a
  * number for the day. The word lists below are the ones the database lists (`tests/playCounts.test.ts`).
  */
 
@@ -410,10 +414,17 @@ export const OPENING_HOME_TIME = ['home-u3', 'home-3to5', 'home-5to8', 'home-ove
 export const OPENING_HARM = ['limp', 'wrecked'] as const;
 /** Here again after the opening was finished: on the next day, and within a week. Once a browser. */
 export const OPENING_BACK = ['back-next', 'back-week'] as const;
-/** Every word of the kind "opening": the four lists above, written out so that a build without a caller drops it. */
+/**
+ * A day's list of orders finished (Home, after the opening), with how many orders it had: 5 on the first day, one
+ * more each day up to 10. Every time a list is completed. The owner, 24 December 2026, asked whether to add it:
+ * "If u say we need them".
+ */
+export const OPENING_LIST = ['list5', 'list6', 'list7', 'list8', 'list9', 'list10'] as const;
+/** Every word of the kind "opening": the five lists above, written out so that a build without a caller drops it. */
 export const OPENING = [
   'begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done',
   'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week',
+  'list5', 'list6', 'list7', 'list8', 'list9', 'list10',
 ] as const;
 export type OpeningStage = (typeof OPENING_STAGES)[number];
 
@@ -425,10 +436,9 @@ const OPENING_DAY = '3da-opening-day';
 
 /**
  * Where nothing is sent (a preview, the dev server, a test browser) the opening and Otto are counted for the
- * page alone: nothing of them is read from or written to the browser. The haulage opening is a trial that runs
- * only there, and what it remembers is its one key (`game/opening.ts`); `3da-` keys would travel into a game
- * saved online. So `3da-counted`, `3da-opening-day` and `3da-otto-asks` get their first entry of this kind
- * only in a game that sends its counts.
+ * page alone: nothing of them is read from or written to the browser, so a play there leaves no `3da-` key of
+ * the counts behind. In the live game, which sends its counts, `3da-counted`, `3da-opening-day` and
+ * `3da-otto-asks` are kept, and as `3da-` keys they are part of a game saved online (`cloud.ts`).
  */
 const pageOnly = (): boolean => quiet();
 
@@ -464,6 +474,21 @@ export function countOpeningHarm(what: (typeof OPENING_HARM)[number]): void {
   if (harmed.has(what)) return;
   harmed.add(what);
   send('opening', what);
+}
+
+/** The word for a finished list of `orders` orders, or null for a length the game never asks for (streets that yielded fewer than five). */
+export function listWord(orders: number): (typeof OPENING_LIST)[number] | null {
+  const word = `list${orders}`;
+  return (OPENING_LIST as readonly string[]).includes(word) ? (word as (typeof OPENING_LIST)[number]) : null;
+}
+
+/**
+ * A day's list of orders is finished, whoever drove its last order: counted every time, with its length. A list
+ * shorter than five (thin streets) is not counted: there is no word for it.
+ */
+export function countOpeningList(orders: number): void {
+  const word = listWord(orders);
+  if (word) send('opening', word);
 }
 
 /** Whole days from one YYYY-MM-DD to another, on this device's calendar; NaN where either is not a day. */

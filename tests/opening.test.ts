@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, choose, dayOver, DEBT, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_MAX, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
-  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, KEY, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_KM, ORDER_LIST, ORDER_MORE, ottoFree,
+  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, KEY, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_KM, ORDER_LIST, ORDER_MORE, ottoFree,
   ottoAfter, ottoTick, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, pickPlaces, PLACES, readBoard, readRecord, settle, share, STAGES, stepOf, storeRecord, tap,
   type Board, type BoardOrder, type Cand, type OpeningRecord, type PlacesWorld,
 } from '../src/game/opening';
@@ -36,6 +36,7 @@ vi.mock('../src/linkCount', async (original) => ({
   countOpening: (stage: string) => void counted.push(`opening:${stage}`),
   countOpeningHomeTime: (s: number) => void counted.push(`opening:home-time:${Math.round(s)}`),
   countOpeningHarm: (w: string) => void counted.push(`opening:${w}`),
+  countOpeningList: (n: number) => void counted.push(`opening:list${n}`),
   countOtto: (w: string) => void counted.push(`otto:${w}`),
   countPump: (w: string) => void counted.push(`pump:${w}`),
   countPlay: (kind: string, word: string) => void counted.push(`${kind}:${word}`),
@@ -2735,6 +2736,79 @@ describe('Home: the loop after the opening', () => {
     ui.tick(0.1);
     expect(game.guide).toBeNull();
     expect(said.home).toMatchObject({ first: false, atHome: true });
+  });
+
+  it('a day’s list finished is counted with its length, once: by the player’s delivery, by Otto’s on the road, or by his while the page was closed', () => {
+    // the rule: only the change that delivers the last order completes a list
+    const o = (at: BoardOrder['at']): BoardOrder => ({ id: `${ORDER_LIST}1-${at}`, drop: { lon: 11, lat: 49 }, km: 0.6, pay: 100, at });
+    const b = (...at: Array<BoardOrder['at']>) => ({ ...firstBoard(at.map(o)) });
+    expect(listDone(b('done', 'open'), b('done', 'done'))).toBe(2);
+    expect(listDone(b('open', 'open'), b('done', 'open'))).toBeNull();
+    expect(listDone(b('done', 'done'), b('done', 'done'))).toBeNull();
+    expect(listDone(b(), b())).toBeNull();
+
+    const { record } = driving();
+    /** the kept record with the list as `at` says, Otto out for ten more seconds where an order is his */
+    const kept = (at: Array<BoardOrder['at']>) => {
+      const r = record();
+      const orders = r.board!.orders.map((x, i) => ({ ...x, at: at[i], ...(at[i] === 'done' ? { by: 'me' } : {}) }));
+      const his = orders.find((x) => x.at === 'otto');
+      store.kept.set(KEY, JSON.stringify({ ...r, board: { ...r.board!, orders, out: his ? { id: his.id, left: 10, at: NOW } : undefined } }));
+    };
+    const visit = () => {
+      const s = screen();
+      expect(s.ui.wanted(s.visit)).toBe(false);
+      return s;
+    };
+    const lists = () => counted.filter((w) => w.startsWith('opening:list'));
+
+    // Otto's delivery is the last one, and he makes it while the player drives
+    kept(['otto', 'done', 'done', 'done', 'done']);
+    counted.length = 0;
+    let s = visit();
+    s.ui.tick(9);
+    expect(lists()).toEqual([]);
+    s.ui.tick(2);
+    expect(lists()).toEqual(['opening:list5']);
+    s.ui.tick(60);
+    // a page loaded again finds the list finished: not counted a second time
+    s = visit();
+    s.ui.tick(60);
+    expect(lists()).toEqual(['opening:list5']);
+
+    // he makes it while the page is closed
+    kept(['otto', 'done', 'done', 'done', 'done']);
+    counted.length = 0;
+    vi.setSystemTime(NOW + 3600000);
+    s = visit();
+    expect(lists()).toEqual(['opening:list5']);
+    s = visit();
+    expect(lists()).toEqual(['opening:list5']);
+    vi.setSystemTime(NOW);
+
+    // two orders left: one for Otto, one for the player. Whichever is delivered last completes the list
+    for (const last of ['mine', 'his'] as const) {
+      kept(['done', 'open', 'open', 'done', 'done']);
+      counted.length = 0;
+      s = visit();
+      s.ui.tapHome();
+      const open = s.said.home!.rows.filter((x) => x.can);
+      s.said.act!({ kind: 'tap', id: open[0].id });
+      s.said.act!({ kind: 'tap', id: open[1].id });
+      s.said.act!({ kind: 'go' });
+      // (the kept record reads the player's order as open: a page loaded again has it not on board)
+      const game = s.game;
+      expect(game.order?.id).toBe(open[1].id);
+      const deliver = () => {
+        for (const f of game.events) f({ kind: 'delivered', order: open[1].id, cash: 200 });
+      };
+      const otto = () => s.ui.tick(TRIP_MAX + 1);
+      (last === 'mine' ? otto : deliver)();
+      expect(lists(), last).toEqual([]);
+      (last === 'mine' ? deliver : otto)();
+      expect(lists(), last).toEqual(['opening:list5']);
+      expect(dayOver(s.record().board!)).toBe(true);
+    }
   });
 
   it('the visit that completes a day still shows what Otto has to report; his day counts his delivery of the opening on every visit of the first day', () => {

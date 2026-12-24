@@ -93,15 +93,15 @@ import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
-  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT,
-  pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
+  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT,
+  pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
 import { makeWhole, PUMP_M, PUMP_PRICE } from './game/repair';
 import { RING } from './game/services';
 import { startSpot } from './game/startSpot';
 import { metres, money, T } from './i18n';
-import { countOpening, countOpeningHarm, countOpeningHomeTime, countOtto, countPump } from './linkCount';
+import { countOpening, countOpeningHarm, countOpeningHomeTime, countOpeningList, countOtto, countPump } from './linkCount';
 import type { OpeningTrial } from './openingTrial';
 
 export interface OpeningHost {
@@ -326,6 +326,7 @@ export class OpeningUi {
         const was = this.record.board;
         this.record.board = mineDelivered(was, e.order, e.cash ?? 0);
         storeRecord(this.record);
+        this.listCounted(was);
         // "come home, see what both earned": the way leads home from here (`after`). A rule of the trial
         if (this.record.board !== was) this.homeward = true;
       }
@@ -791,12 +792,14 @@ export class OpeningUi {
     // is, and stands while a card or Home holds the game in an open page. While the page is closed or out of
     // sight it goes on (`away`, `ottoAway`). Nothing is shown or paid on the road: he reports at home
     if (r.board?.out) {
-      r.board = ottoTick(r.board, dt);
+      const was = r.board;
+      r.board = ottoTick(was, dt);
       this.keep -= dt;
       if (!r.board.out || this.keep <= 0) {
         this.keep = KEEP_S;
         storeRecord(r);
       }
+      this.listCounted(was);
     }
     // the player's order of the list was lost (too late, put down, wrecked): it is open again, and is not begun again by itself
     const mine = r.board?.orders.find((o) => o.at === 'mine');
@@ -874,8 +877,20 @@ export class OpeningUi {
   private caughtUp(): void {
     const r = this.record;
     if (r.stage !== 'done' || !r.board?.out) return;
-    r.board = ottoAway(r.board, Date.now());
+    const was = r.board;
+    r.board = ottoAway(was, Date.now());
     storeRecord(r);
+    this.listCounted(was);
+  }
+
+  /**
+   * The board was just changed from `was` and written: where that completed the day's list (its last order
+   * delivered, by the player or by Otto, also while the page was closed), the list is counted with its length,
+   * once: the record holds the finished list from here on.
+   */
+  private listCounted(was: Board): void {
+    const n = this.record.board ? listDone(was, this.record.board) : null;
+    if (n !== null) countOpeningList(n);
   }
 
   /**

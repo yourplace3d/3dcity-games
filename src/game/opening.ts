@@ -651,6 +651,12 @@ export function settle(r: OpeningRecord): { record: OpeningRecord; pay: number }
 /** Every order of the day's list is delivered, whoever drove it (a list of none is no day made). */
 export const dayOver = (b: Board): boolean => b.orders.length > 0 && b.orders.every((o) => o.at === 'done');
 
+/**
+ * The length of the list that this change of the board completed (its last order delivered, by the player or by
+ * Otto), or null where it completed none: what is counted as a list finished (`linkCount.ts`, `countOpeningList`).
+ */
+export const listDone = (was: Board, now: Board): number | null => (!dayOver(was) && dayOver(now) ? now.orders.length : null);
+
 /** The next day: one more order asked for, up to `DEMAND_MAX`; Otto's tally of the day begins again; what is owed and the player's own are carried. */
 export const demandAfter = (demand: number): number => Math.min(DEMAND_MAX, demand + 1);
 export function nextDay(b: Board, orders: BoardOrder[]): Board {

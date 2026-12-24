@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from '../docs/supabase/play_counts_opening.sql?raw';
 import live from '../docs/supabase/play_counts_outcomes.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OTTO, homeTimeBand } from '../src/linkCount';
+import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OTTO, homeTimeBand, listWord } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -86,12 +86,15 @@ describe('the database knows every word the game sends (docs/supabase/play_count
   });
   it('accepts the active time milestones', () => {
     expect(listed("if count_play.kind = 'duration'")).toEqual(DURATION);
+    // a longer band beside 20m, since 24 December 2026
+    expect([...DURATION]).toEqual(['touched', '1m', '5m', '20m', '40m']);
   });
   it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
     const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
-    // the three new kinds and their lines (each with the two lines of comment above it) taken out again
+    // the three new kinds and their lines (each with the two lines of comment above it) and the word '40m' taken out again
     const previous = fn(sql)
       .replace(", 'pump', 'opening', 'otto')", ')')
+      .replace("('touched', '1m', '5m', '20m', '40m')", "('touched', '1m', '5m', '20m')")
       .replace(/^(?:  --.*\n){2}  if count_play.kind = '(?:pump|opening|otto)'.*\n/gm, '');
     expect(previous).not.toEqual(fn(sql));
     expect(previous).toEqual(fn(live));
@@ -104,7 +107,8 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     expect(listed("if count_play.kind = 'opening'")).toEqual([...OPENING]);
     expect(listed("if count_play.kind = 'otto'")).toEqual([...OTTO]);
     expect([...PUMP]).toEqual(['shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job']);
-    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK]);
+    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK, ...OPENING_LIST]);
+    expect([...OPENING_LIST]).toEqual(['list5', 'list6', 'list7', 'list8', 'list9', 'list10']);
     expect(new Set(OPENING).size).toBe(OPENING.length);
     for (const k of ['pump', 'opening', 'otto']) expect(listed('if count_play.kind not in')).toContain(k);
   });
@@ -250,6 +254,27 @@ describe('counting the haulage opening, Otto and the pump', () => {
     c.countOpeningHomeTime();
     expect(sent).toEqual(['opening:home-5to8']);
     expect(words).toEqual(['duration:touched', 'duration:1m', 'duration:5m']);
+  });
+
+  it('counts a finished list of orders every time, with its length, and no list the game never asks for', async () => {
+    const c = await page();
+    expect([4, 5, 6, 7, 8, 9, 10, 11, 0, 5.5, NaN].map(listWord)).toEqual([null, 'list5', 'list6', 'list7', 'list8', 'list9', 'list10', null, null, null, null]);
+    for (const n of [5, 6, 10, 10, 3, 11]) c.countOpeningList(n);
+    expect(sent).toEqual(['opening:list5', 'opening:list6', 'opening:list10', 'opening:list10']);
+    // nothing is kept for it
+    expect(store.size).toBe(0);
+  });
+
+  it('counts forty minutes of active play as it counts twenty: once a page, after the others', async () => {
+    const c = await page();
+    const words: string[] = [];
+    const tick = c.countTime(Promise.resolve(), (kind, detail) => words.push(`${kind}:${detail}`));
+    await Promise.resolve();
+    for (let i = 0; i < 2399; i++) tick(1);
+    expect(words).toEqual(['duration:touched', 'duration:1m', 'duration:5m', 'duration:20m']);
+    tick(1);
+    for (let i = 0; i < 3000; i++) tick(1);
+    expect(words).toEqual(['duration:touched', 'duration:1m', 'duration:5m', 'duration:20m', 'duration:40m']);
   });
 
   it('counts the van slow and wrecked once a page load', async () => {

@@ -1,8 +1,11 @@
 -- Proposed only. Apply separately after the owner's word.
 -- Adds three kinds to count_play: pump, opening and otto (the owner, 23 December 2026: "Yes build the counts
--- in"). Nothing else of the function changes. No backfill, no new table or column, no identifier.
+-- in"), six words to the kind opening for a day's list of orders finished ('list5' to 'list10'), and the word
+-- '40m' to the kind duration (the owner, 24 December 2026, asked whether to add these two: "If u say we need
+-- them"). Nothing else of the function changes. No backfill, no new table or column, no identifier.
 -- Written from the function live on the server on 23 December 2026 (read with a select; its md5 is the one
--- the guard asks for). Until this is applied the server drops the three kinds, so the game counts none of them.
+-- the guard asks for). Until this is applied the server drops the three kinds and '40m', so the game counts none
+-- of them.
 begin;
 
 -- the function on the server must be the one this file was written from, else nothing is changed
@@ -27,7 +30,7 @@ begin
   if count_play.kind not in ('new', 'back', 'start', 'run', 'home', 'rent', 'guess', 'time', 'city', 'chapter', 'discord', 'tour', 'invite', 'firsthome', 'story', 'result', 'duration', 'journey', 'pump', 'opening', 'otto') then return; end if;
   if count_play.kind in ('new', 'back') and d not in ('direct', 'youtube', 'search', 'challenge', 'link', 'wish') then d := 'other'; end if;
   if count_play.kind = 'home' and d not in ('flat', 'house', 'building') then d := ''; end if;
-  if count_play.kind = 'duration' and d not in ('touched', '1m', '5m', '20m') then return; end if;
+  if count_play.kind = 'duration' and d not in ('touched', '1m', '5m', '20m', '40m') then return; end if;
   if count_play.kind = 'journey' and d not in ('begin','moving','steer','map','timeout','retry','first','second','keys','repair','story','jobs') then return; end if;
   if count_play.kind = 'time' and d not in ('under1', '1to5', '5to20', 'over20') then return; end if;
   -- the chapter just finished in the story, '1' to '12'; anything else is dropped (as with 'time')
@@ -57,9 +60,9 @@ begin
   -- the repair at a pump (src/linkCount.ts, PUMP): the card shown, the opening's free repair, a paid one, one
   -- refused for lack of money (short), the card left (closed), and paid or short during a job. Anything else is dropped.
   if count_play.kind = 'pump' and d not in ('shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job') then return; end if;
-  -- the haulage opening (OPENING): a stage reached, the time to the home as a band of active minutes, the van
-  -- slow or wrecked, and a browser that finished it back on the next day or within a week. Anything else is dropped.
-  if count_play.kind = 'opening' and d not in ('begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week') then return; end if;
+  -- the haulage opening (OPENING): a stage reached, the time to the home as a band of active minutes, the van slow or wrecked, a browser that finished it
+  -- back on the next day or within a week, and a day's list of orders finished with its length ('list5' to 'list10'). Anything else is dropped.
+  if count_play.kind = 'opening' and d not in ('begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10') then return; end if;
   -- Otto's offer (OTTO): his card shown for the first time or again, a no, and the yes with the showing it came
   -- on (the first, the second, a later one). Anything else is dropped.
   if count_play.kind = 'otto' and d not in ('offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus') then return; end if;

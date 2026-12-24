@@ -5,7 +5,8 @@
 -- What is kept: the day (UTC), which request it answers, the player's choice (fresh or riches), the language
 -- of the game, and the text. No name, no save code, no address, no time of day, nothing that ties two
 -- messages together. The table is closed; a browser can only add a row through feedback_put().
--- Limits: 3 to 500 characters (about five sentences; proposed, the owner asked how many); 200 messages a day
+-- Limits: 3 to 500 characters here; the game's box takes 300 (the owner, 24 December 2026: "300 else discord
+-- can be added at the end"), so a longer box later needs no change on the server; 200 messages a day
 -- in all (two calls at the same instant may pass it by one); messages older than a year are deleted as new
 -- ones come. The owner reads the table in the Supabase dashboard; the game has no way to read it.
 -- To take it back: drop function public.feedback_put(text, text, text, text); drop table public.feedback;

@@ -33,8 +33,10 @@
  * - after a no the player drives one delivery, and Otto asks again at its end, whatever its outcome;
  * - the delivery the player drives after a yes cannot be lost either: too late or put down, it begins again;
  * - after a delivery of the opening's the next card waits a beat (`FEEDBACK_S`), so that the game's own
- *   "Delivered +$X" is seen: the line at the top, the sum at the ring, the sound and the cash's blink. Nothing
- *   is added to them (the game's one word across the middle is the red "Busted");
+ *   "Delivered +$X" is seen: the line at the top, the sum at the ring, the sound and the cash's blink. For that
+ *   beat the opening's task box says the same ("Delivered +$X") and not yet the next thing: the owner was "not
+ *   sure if the j9bs were actually done". Nothing else is added (the game's one word across the middle is the
+ *   red "Busted"); whether a delivery should get a stronger sign is the owner's to say;
  * - THE END IS AT HOME. The owner drove the preview on 23 December: "Nothing came after. You delivered yours
  *   and the game just went on with no word from Otto and no next step." And, relayed by Codex the same evening:
  *   "After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police
@@ -44,8 +46,14 @@
  *   (the pump's and the fire station's; none of the police's), with one button that leads to the nearest. This
  *   is a card of the trial, NOT the Home screen, which waits on the owner. The opening is counted done there,
  *   and the trial's own rules (no fines, the menu, the banner) end there;
- * - right after it the way leads to that station until the player is there or has a job, and a police
- *   station's job card is kept back meanwhile; the station's own card asks there as it always does;
+ * - right after it the way leads to that station until the player is there, has a job, or asks the map for
+ *   another way; the station's own card asks there as it always does. The opening's own orders are not a
+ *   station's job: the place the last one was taken at (often that very pump) is forgotten as the card closes
+ *   (`Game.forgetLast`), or the game would lay no package at the pump the button leads to. A police station's
+ *   job card is kept back only over the first metres from the home (`POLICE_AFTER_M`), so that none comes up
+ *   unasked where the card was closed: "Police jobs can stay optional", and after those metres they can be taken;
+ * - a van that is gone stands beside the player again, and it is ONE van: the one left behind goes as the new
+ *   one comes. Not on the way home, which is made in any car or on foot;
  * - while the switch is on and the opening was begun, a home's package from a save carried into the trial
  *   (`Game.special`: the windows for a flat the player owns in today's game) is not offered: the owner was led
  *   by one to a pump and a heavy load right after the opening. With the switch on, today's story (the first
@@ -152,12 +160,23 @@ const KEEP_S = 5;
 const NEXT_M = 14;
 const NEXT_SPEED = 1.5;
 
-/** A station's open job as the closing card lists it: its name, how far off (m, straight), and the road spot beside it. */
+/** after the closing card a police station's job card waits until this far is driven (m): none unasked at the home */
+const POLICE_AFTER_M = 60;
+
+/**
+ * A station's open job as the closing card lists it: its name, how far off (m, straight), and the road spot
+ * beside it, in the square loaded as the card came up (`world`) and on the earth (`place`).
+ */
 interface OpenJob {
   name: string;
   d: number;
   at: { x: number; y: number };
+  place: LngLat;
+  world: unknown;
 }
+
+/** A sum or a distance whose number and unit stay on one line ("930 $", "730 m"): the card broke between them at 320 px. */
+const whole = (s: string): string => s.replace(/ /g, '\u00a0');
 
 export class OpeningUi {
   private record: OpeningRecord = fresh();
@@ -191,13 +210,15 @@ export class OpeningUi {
   private failed = false;
   /** seconds the next card still waits after a delivery, so that the game's own "Delivered" is seen (`FEEDBACK_S`) */
   private beat = 0;
-  /** the way home was said on this page */
-  private homeSaid = false;
+  /** what the delivery just made paid: the task box says so for the beat */
+  private justPaid = 0;
+  /** the van the player last drove, or the one last stood beside them: the one that goes when another comes */
+  private mine: Car | null = null;
   /**
    * after the closing card: the station its button leads to, on the earth and in the loaded square (the square
    * is loaded afresh around the player once the opening lets go of it, and the way is kept over that). Not kept
    */
-  private next: { place: LngLat; at: { x: number; y: number }; name: string; world: unknown } | null = null;
+  private next: { place: LngLat; at: { x: number; y: number }; name: string; world: unknown; driven: number } | null = null;
 
   constructor(private readonly host: OpeningHost) {
     if (!host.trial.on) return;
@@ -207,8 +228,9 @@ export class OpeningUi {
     game.ticks.push((dt) => this.tick(dt));
     // a station's job card waits while the opening runs (the later stages lead by `guide`, where packages lie again)
     const before = game.offerWait;
-    // (and right after it, while the closing card's way leads to a station, the police's: "Police jobs can stay optional")
-    game.offerWait = (kind) => this.running() || (!!this.next && kind === 'clean') || !!before?.(kind);
+    // (and right after it the police's, over the first metres from the home: none comes up unasked where the
+    // closing card was closed. "Police jobs can stay optional": after those metres they can be taken)
+    game.offerWait = (kind) => this.running() || (!!this.next && kind === 'clean' && this.next.driven < POLICE_AFTER_M) || !!before?.(kind);
     // a delivery of the opening's is at the door: the game's own order, seen as any delivery is
     game.events.push((e) => {
       if (e.kind === 'delivered' && (e.order === ORDER || e.order === ORDER_MORE)) this.delivered(e.order, e.cash ?? 0);
@@ -333,6 +355,8 @@ export class OpeningUi {
     // after the closing card: the station's job its button leads to, by the game's own name for it
     if (this.next) return this.next.name + far;
     if (!this.running() || !this.laid) return null;
+    // a delivery was just made: the box says so for the beat, and the next thing after it
+    if (this.beat > 0 && this.justPaid > 0) return `${T.delivered}  +${money(this.justPaid)}`;
     const s = this.record.stage;
     const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : s === 'back' ? T.openingBackHome : null;
     return line && line + far;
@@ -426,7 +450,7 @@ export class OpeningUi {
     if (game.special && !this.failed && begun(this.record)) game.special = null;
     if (!this.running() || !this.laid) {
       this.leave();
-      return this.leadNext();
+      return this.leadNext(dt);
     }
     const r = this.record;
     r.s += dt;
@@ -480,11 +504,18 @@ export class OpeningUi {
     if (!game.landed) return host.coach(null);
     const busy = this.asking || host.blocked();
     this.firstSeconds(dt, busy);
-    // a van that is gone (sunk, left far behind, lost with a square) stands beside the player again
-    if (inVan(stage) && !game.car && !game.recovering && !busy) {
+    // a van that is gone (sunk, left far behind, lost with a square) stands beside the player again. One van:
+    // the one left behind goes as the new one comes (on foot a new one was placed every 80 m walked). Not on
+    // the way home, which is made in any car or on foot
+    if (van) this.mine = van;
+    if (inVan(stage) && stage !== 'back' && !game.car && !game.recovering && !busy) {
       if (!game.cars.some((c) => c.kind === 'van' && !c.gone && c.hp > 0 && c.driver === 'none' && Math.hypot(c.x - px, c.y - py) < 80)) {
         const spot = this.kerb(px, py);
-        if (spot) game.place('van', spot.x, spot.y, spot.th);
+        if (spot) {
+          const left = this.mine;
+          if (left && !left.gone && left.driver === 'none') game.remove(left);
+          this.mine = game.place('van', spot.x, spot.y, spot.th);
+        }
       }
     }
     // the one delivery's clock is the game's own and does not run out: it is the first, and it cannot be lost
@@ -509,11 +540,6 @@ export class OpeningUi {
       // as the first one: too late or put down, and after a page loaded again, it begins again from where the player is
       if (!game.order && !game.job) this.deliver(ORDER_MORE, this.further());
       return;
-    }
-    if (stage === 'back' && !this.homeSaid) {
-      // the next step, said once as the delivery's own line goes: the task line and the arrow say it from here on
-      this.homeSaid = true;
-      game.onToast(T.openingBackHome, 'info');
     }
     if (!to) return;
     const d = Math.hypot(to.x - px, to.y - py);
@@ -572,7 +598,7 @@ export class OpeningUi {
         if (!n) continue;
         const [x, y] = w.roads.point(n.line, n.s);
         const d = Math.hypot(x - px, y - py);
-        if (!best || d < best.d) best = { name, d, at: { x, y } };
+        if (!best || d < best.d) best = { name, d, at: { x, y }, place: w.proj.toLngLat(x, y), world: w };
       }
       if (best) out.push(best);
     }
@@ -591,8 +617,8 @@ export class OpeningUi {
     const { game } = host;
     const r = this.record;
     const jobs = this.openJobs();
-    const open = jobs.length ? T.openingOrdersOpen(jobs.map((j) => `${j.name} (${metres(j.d)})`).join(', ')) : T.openingOrdersNone;
-    const text = `${T.openingOttoReport(money(OTTO_BRINGS), money(OTTO_RENT))} ${T.openingYouEarned(money(r.earned ?? 0))} ${open}`;
+    const open = jobs.length ? T.openingOrdersOpen(jobs.map((j) => `${j.name} (${whole(metres(j.d))})`).join(', ')) : T.openingOrdersNone;
+    const text = `${T.openingOttoReport(whole(money(OTTO_BRINGS)), whole(money(OTTO_RENT)))} ${T.openingYouEarned(whole(money(r.earned ?? 0)))} ${open}`;
     this.say('Otto', text, jobs.length ? T.openingNext : T.gotIt, () => {
       const pay = !r.brought;
       r.brought = true;
@@ -602,21 +628,25 @@ export class OpeningUi {
       this.go('done');
       if (pay) {
         game.onSave();
-        // his delivery, said as a driver's finished trip is: "Otto delivered: +$96"
-        game.onToast(T.staffTrip('Otto', money(OTTO_BRINGS)), 'good');
+        // his delivery, said as a delivery: "Otto delivered: +$96"
+        game.onToast(T.openingOttoPaid(money(OTTO_BRINGS)), 'good');
         game.onSound('deliver');
         host.paid();
       }
-      if (jobs.length) this.next = { place: game.world.proj.toLngLat(jobs[0].at.x, jobs[0].at.y), at: jobs[0].at, name: jobs[0].name, world: game.world };
+      // the opening's orders were no station's job: the pump one was taken at hands its package out as any other
+      game.forgetLast();
+      // (the station as it lay when the card came up: a square swapped in while the card was read is `leadNext`'s to follow)
+      if (jobs.length) this.next = { place: jobs[0].place, at: jobs[0].at, name: jobs[0].name, world: jobs[0].world, driven: 0 };
     });
   }
 
-  /** After the closing card: the way to the station its button named, until the player is there or has a job. */
-  private leadNext(): void {
+  /** After the closing card: the way to the station its button named, until the player is there, has a job, or asks for another way. */
+  private leadNext(dt: number): void {
     const n = this.next;
     if (!n) return;
     const { game } = this.host;
     const [px, py] = game.pos();
+    n.driven += game.speed() * dt;
     if (game.world !== n.world) {
       // another square: the same station where it lies in this one, or none where it lies outside
       const w = game.world;
@@ -627,7 +657,9 @@ export class OpeningUi {
       n.world = w;
     }
     if (game.job || game.order || (Math.hypot(n.at.x - px, n.at.y - py) <= NEXT_M && game.speed() < NEXT_SPEED)) return this.endNext();
-    if (!game.guide) game.guide = n.at;
+    // another way was asked for (the big map's "way to" a bank or the police): that is the way now, and its name is not this job's
+    if (game.guide && game.guide !== n.at) return this.endNext();
+    game.guide = n.at;
   }
 
   private endNext(): void {
@@ -730,12 +762,12 @@ export class OpeningUi {
     if (!(id === ORDER ? stage === 'delivery' : stage === 'shared' || (stage === 'offer' && this.driving))) return;
     r.earned = (r.earned ?? 0) + cash;
     this.beat = FEEDBACK_S;
+    this.justPaid = cash;
     if (id === ORDER) {
       countOpening('delivered');
       this.lines.push({ kicker: T.openingCustomer, text: T.openingCustomerSays }, { kicker: '', text: T.openingBreakdown });
       this.go('pump');
     } else if (stage === 'shared') {
-      this.homeSaid = false;
       this.go('back');
     } else storeRecord(r);
   }
@@ -811,6 +843,8 @@ export class OpeningUi {
     this.lines.length = 0;
     this.driving = false;
     this.beat = 0;
+    this.justPaid = 0;
+    this.mine = null;
     this.ring?.remove();
     this.ring = null;
     this.spots = null;

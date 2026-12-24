@@ -50,9 +50,11 @@ export const DELIVERY_HOLD = 20;
 /**
  * After a delivery of the opening's is at its door, the opening's next card waits this long (s): the game's own
  * "Delivered +$X" (the line at the top, the sum at the ring, the sound, the cash) is seen first. Until 23
- * December the customer's card came up in the same frame and hid all of it.
+ * December the customer's card came up in the same frame and hid all of it. 1.5 s until the owner drove it that
+ * evening ("the feeling a job is done either is not strong enough emphasized or it just didn't t happen"): a
+ * card hides the line at the top, so 1.5 s was all of it; 3 s is nearly the whole of that line's own time.
  */
-export const FEEDBACK_S = 1.5;
+export const FEEDBACK_S = 3;
 /** the names of the opening's orders (`Game.startOrder`): Otto's one delivery, and the one driven after his offer */
 export const ORDER = 'opening';
 export const ORDER_MORE = 'opening-more';

@@ -662,13 +662,14 @@ go Home, see what Otto and I earned and what orders are available. Police jobs c
 | --- | --- | --- | --- | --- |
 | `offer` | at the pump | the pump's line, then Otto's offer | yes: his card "Good. I drive for you now, so the rent stops. Fair?" (no sum, nothing paid) | `countOtto('yes')` |
 | `shared` | that card closed | the order `opening-more`; too late or put down, it begins again | delivered: "Delivered +$X" with no card over it | |
-| `back` | the delivery | the task "Drive home: Otto is waiting", the way and a ring at the home; said once as a line | stopped at the home, in any car or on foot: Otto's closing card; closed | `countOpening('done')`, `brought`, +$96 |
+| `back` | the delivery | for the beat the task box says "Delivered +$X", then "Drive home: Otto is waiting", the way and a ring at the home (not said a second time as a line, since 24 December) | stopped at the home, in any car or on foot: Otto's closing card; closed | `countOpening('done')`, `brought`, +$96 |
 | `done` | the card closed | "Otto delivered: +$96"; the way to the nearest station the card named | never | |
 
-- **The beat** (`FEEDBACK_S`, 1.5 s of the game's time): after a `delivered` event of `opening` or
-  `opening-more` the opening's next card waits, so the game's own toast, pop, sound and cash blink are seen.
-  It covers the customer's card, Otto's second ask after a no, and the way home's line. The game stands still
-  behind a card, so the beat is not used up by one.
+- **The beat** (`FEEDBACK_S`, 3 s of the game's time; 1.5 s until 24 December): after a `delivered` event of
+  `opening` or `opening-more` the opening's next card waits, so the game's own toast, pop, sound and cash
+  blink are seen, and for that time the opening's task box reads "Delivered +$X" (`justPaid`) instead of the
+  next task. It covers the customer's card, Otto's second ask after a no, and the task "Drive home". The game
+  stands still behind a card, so the beat is not used up by one.
 - **The record** has `earned` (what the opening's deliveries paid, summed from the event's new `cash`) and
   reads `brought` back (it was written and dropped on reading until now). `inVan` is true for `shared` and
   `back`.
@@ -677,13 +678,28 @@ go Home, see what Otto and I earned and what orders are available. Police jobs c
   where none is. The stations are the square's nearest pump (`jobSupply`) and fire station (`jobRush`) with a
   road beside them; the police's is left out on purpose. A card of the trial, not the Home screen.
 - **Paid on closing, in one go:** `brought` and the stage `done` are written together, then the cash, the
-  save, the line `staffTrip('Otto', …)`, the sound and the blink. A page loaded again with the card up shows
+  save, the line `openingOttoPaid` ("Otto delivered: +$96"; `staffTrip` until 24 December, which names no
+  delivery in Portuguese), the sound and the blink. `Game.forgetLast()` is called there too: see the next point. A page loaded again with the card up shows
   the card again and pays once; one loaded after it never pays again.
 - **After it** (`next`, in the page's memory only): `game.guide` to that station until the player stops
-  within 14 m of it, has a job or an order, or the station lies outside the square; the task line shows the
-  job's name. The game loads the streets afresh around the player once `teamTarget` is let go, so the station
-  is kept as a place on the earth and worked out again in the new square. Meanwhile `Game.offerWait` (which
-  now gets the job's kind) keeps a police card back. A reload drops the way: the game is then today's.
+  within 14 m of it, has a job or an order, the station lies outside the square, or another way is asked for
+  on the big map (`game.guide` set to something else: that way is then shown under its own name). The task
+  line shows the job's name. The game loads the streets afresh around the player once `teamTarget` is let go,
+  so the station is kept as a place on the earth, taken in the square loaded **as the card came up**, and
+  worked out again in whatever square is loaded later (also one swapped in while the card is read). A reload
+  drops the way: the game is then today's.
+- **The pump the button leads to hands out its job** (24 December). The game lays no station's package at the
+  place the last job was taken (`Game.lastFrom`, 30 m). The opening's order `opening-more` is taken where the
+  player stands, which after a yes is the opening's pump, usually the nearest one: the card named it, the way
+  led there, and no card asked. `Game.forgetLast()` (new, called by the opening alone) clears that place as
+  the closing card is closed.
+- **The police's card** is kept back by `Game.offerWait` only until `POLICE_AFTER_M` (60 m) are driven after
+  the closing card, so that none comes up unasked at a home beside a police station. Until 24 December it was
+  kept back for as long as `next` stood, and a player who drove to the police instead could not take its job.
+- **One van follows the player** (`mine`): where no free van stands within 80 m of a player on foot, the van
+  they last drove (or the one last placed) is taken away as the new one is placed. Before, a new van was placed
+  for every 80 m walked. On the way home (`back`) none is placed: that way is made in any car or on foot.
+- **Sums and distances on the closing card** keep number and unit on one line (`whole`, no-break spaces).
 - **A carried-over save:** each step, with the switch on and the opening begun, `game.special` is set to
   null, so a home's package is not handed out by the stations; `street.paint` gets no first-home invitation.
   `HomesUi` itself is not made quiet: its other cards are as today once the opening is done.

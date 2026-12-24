@@ -254,6 +254,7 @@ function screen(over: { trial?: OpeningHost['trial']; cash?: number; name?: stri
     /** standing at a pump of the map */
     pump: false,
     startOrder(o: FakeOrder) { this.job = null; this.order = o; this.orders.push(o); },
+    forgetLast: vi.fn(),
     pumpHere() { return !!this.car && this.pump; },
     rings: [] as Array<{ x: number; y: number; on: boolean }>,
     pos(): [number, number] { const p = this.car ?? this.me; return [p.x, p.y]; },
@@ -1175,12 +1176,17 @@ describe('Otto’s offer', () => {
     expect(counted).toEqual([]);
     ui.tick(0.1);
     expect(game.teamTarget).toEqual(ui.places()!.home);
-    // the beat: the delivery's own line is read first
+    // the beat: the task box says what was just done, not yet the next thing (the owner: "I m not sure if the
+    // j9bs were actually done"), for nearly as long as the game's own line stays up
+    expect(FEEDBACK_S).toBeGreaterThanOrEqual(3);
+    expect(ui.taskLine(' · 400 m')).toBe('Delivered  +$180');
+    ui.tick(FEEDBACK_S - 0.2);
+    expect(ui.taskLine(' · 400 m')).toBe('Delivered  +$180');
+    ui.tick(0.2);
+    ui.tick(0.1);
+    ui.tick(0.1);
+    // then the next step, in the task box alone: no line under it repeats its words
     expect(game.toasts).toEqual([]);
-    ui.tick(FEEDBACK_S);
-    ui.tick(0.1);
-    ui.tick(0.1);
-    expect(game.toasts).toEqual(['Drive home: Otto is waiting']);
     expect(ui.taskLine(' · 400 m')).toBe('Drive home: Otto is waiting · 400 m');
     expect(ui.arriveLine()).toBe('Drive home: Otto is waiting');
     expect(game.rings.filter((r) => r.on)).toEqual([{ ...ui.places()!.home, on: true }]);
@@ -1195,13 +1201,59 @@ describe('Otto’s offer', () => {
     ui.tick(0.1);
     expect(cards).toHaveLength(0);
     expect(game.orders).toHaveLength(orders);
-    expect(game.toasts).toHaveLength(1);
+    expect(game.toasts).toHaveLength(0);
     // home is reached in the van or not: on foot too
     game.remove(game.car!);
     stand('home');
     ui.tick(0.1);
     expect(cards).toHaveLength(1);
     expect(cards[0].kicker).toBe('Otto');
+  });
+
+  it('the first delivery too: the task box says “Delivered” for the beat, then the way to the pump', () => {
+    const { ui, take, end } = atDelivery();
+    ui.tick(0.1);
+    take();
+    ui.tick(0.1);
+    end('delivered', 150);
+    ui.tick(0.1);
+    expect(ui.taskLine(' · 300 m')).toBe('Delivered  +$150');
+  });
+
+  it('on foot no row of vans is left behind: one van follows the player on their own delivery, and none is placed on the way home', () => {
+    const { ui, game, take, end } = atShared();
+    ui.tick(0.1);
+    const vans = () => game.cars.filter((c) => c.kind === 'van' && !c.gone);
+    expect(vans()).toHaveLength(1);
+    // out of the van, and 500 m on foot along the street
+    const van = game.car!;
+    const walk = (to: number) => {
+      for (let x = game.me.x; x <= to; x += 20) {
+        game.me = { x, y: game.me.y };
+        ui.tick(0.5);
+      }
+    };
+    game.me = { x: van.x, y: van.y };
+    van.driver = 'none';
+    game.car = null;
+    walk(game.me.x + 500);
+    expect(vans()).toHaveLength(1);
+    expect(Math.hypot(vans()[0].x - game.me.x, vans()[0].y - game.me.y)).toBeLessThan(81);
+    // the way home is made in any car or on foot: no van comes after the player there
+    game.seat(vans()[0]);
+    ui.tick(0.1);
+    take();
+    ui.tick(0.1);
+    end('delivered', 180);
+    ui.tick(FEEDBACK_S);
+    const left = game.car!;
+    game.me = { x: left.x, y: left.y };
+    left.driver = 'none';
+    game.car = null;
+    const n = game.cars.length;
+    walk(game.me.x + 500);
+    expect(game.cars).toHaveLength(n);
+    expect(vans()).toEqual([left]);
   });
 
   it('home: one card in Otto’s voice closes the opening: his delivery beside the rent, the player’s own, the open jobs; his share is paid there, once, and “done” is counted there', () => {
@@ -1212,7 +1264,9 @@ describe('Otto’s offer', () => {
     const far = metres(Math.hypot(pump.x - home.x, pump.y - home.y));
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ kicker: 'Otto', title: 'Ada Haulage', yes: 'Show me the way', no: '' });
-    expect(cards[0].text).toBe(`Mine is delivered: $96 for you today. The rent was $72. Your own deliveries brought $330. Open now: Supply run (${far}).`);
+    // (the number and its unit stay on one line)
+    expect(far).toMatch(/^\d+ m$/);
+    expect(cards[0].text).toBe(`Mine is delivered: $96 for you today. The rent was $72. Your own deliveries brought $330. Open now: Supply run (${far.replace(' ', '\u00a0')}).`);
     // nothing is paid or counted while it is read
     ui.tick(1);
     expect(cards).toHaveLength(1);
@@ -1224,8 +1278,11 @@ describe('Otto’s offer', () => {
     expect(counted).toEqual(['opening:done']);
     expect(game.cash).toBe(cash + OTTO_BRINGS);
     expect(record()).toMatchObject({ stage: 'done', otto: true, brought: true, earned: 330 });
-    // his delivery is said as a driver's finished trip is, with the delivery's sound and the cash's blink
+    // his delivery is said as a delivery, with the delivery's sound and the cash's blink
     expect(game.toasts.at(-1)).toBe('Otto delivered: +$96');
+    // the opening's own order was no station's job: the pump it was taken at hands its package out, so the
+    // button does not lead to a pump where no card asks (seen in the browser: 8 s at the pump, no card)
+    expect(game.forgetLast).toHaveBeenCalledTimes(1);
     expect(game.sounds).toEqual(['deliver']);
     expect(said.paid).toBe(1);
     expect(game.onSave).toHaveBeenCalled();
@@ -1254,10 +1311,17 @@ describe('Otto’s offer', () => {
     expect(game.guide).toEqual(pump);
     expect(game.teamTarget).toBeNull();
     expect(ui.taskLine(' · 400 m')).toBe('Supply run · 400 m');
-    // the stations' own cards ask again, but the police's waits: "Police jobs can stay optional"
+    // the stations' own cards ask again; the police's waits only where the card was closed, so that none comes
+    // up unasked at the home: "Police jobs can stay optional", and sixty metres on they can be taken
     expect(game.offerWait!('supply')).toBe(false);
     expect(game.offerWait!('rush')).toBe(false);
     expect(game.offerWait!('clean')).toBe(true);
+    game.v = 10;
+    for (let i = 0; i < 5; i++) ui.tick(1);
+    expect(game.offerWait!('clean')).toBe(true);
+    ui.tick(1.1);
+    expect(game.offerWait!('clean')).toBe(false);
+    expect(game.guide).toEqual(pump);
     // there, stopped: the way ends, and the station's card is the game's own
     game.car!.x = pump.x + 5;
     game.car!.y = pump.y;
@@ -1282,6 +1346,35 @@ describe('Otto’s offer', () => {
     a.ui.tick(1);
     expect(a.game.guide).toBeNull();
     expect(a.game.offerWait!('clean')).toBe(false);
+
+    // another way asked for on the big map (to a bank, to the police) is the way from then on: the task line
+    // does not name the station's job for it
+    store = storage();
+    vi.stubGlobal('localStorage', store);
+    const g = atHome();
+    g.cards[0].answer(true);
+    g.ui.tick(1);
+    const bank = { x: 320, y: 156 };
+    g.game.guide = bank;
+    g.ui.tick(1);
+    expect(g.game.guide).toBe(bank);
+    expect(g.ui.taskLine(' · 300 m')).toBeNull();
+    g.game.guide = null;
+    g.ui.tick(1);
+    expect(g.game.guide).toBeNull();
+
+    // the next square is swapped in while the card is read: the button leads to the station where it lies in
+    // the new square, not to the old square's spot read in the new one (seen in the browser: "Supply run ·
+    // 310 m" after a card that said 730 m)
+    store = storage();
+    vi.stubGlobal('localStorage', store);
+    const r = atHome();
+    const was = pumpSpot(r.world);
+    (r.game as { world: unknown }).world = { ...r.world, proj: { toLocal: (lon: number, lat: number): [number, number] => [lon * 1000 - 50, lat * 1000], toLngLat: (x: number, y: number) => ({ lon: (x + 50) / 1000, lat: y / 1000 }) } };
+    r.cards[0].answer(true);
+    r.ui.tick(1);
+    expect(r.game.guide!.x).toBeCloseTo(was.x - 50, 6);
+    expect(r.game.guide!.y).toBeCloseTo(was.y, 6);
 
     // the square is loaded afresh around the player once the opening lets go of it: the way is kept over that,
     // to the same station where it lies in the new square (seen in the browser check: the way was gone)
@@ -1609,6 +1702,8 @@ describe("Otto's delivery after a yes is worth more than the rent given up", () 
       expect(t.openingOrdersOpen(`${t.jobSupply} (${metres(420, l)}), ${t.jobRush} (${metres(650, l)})`)).toBe(table.get('Home · the open jobs')![i]);
       expect(t.openingOrdersNone).toBe(table.get('Home · no station near')![i]);
       expect(t.openingNext).toBe(table.get('Home · the button')![i]);
+      // his share is said as a delivery in all three (the game's line for a driver's trip is "Otto · +US$ 96" in Portuguese)
+      expect(t.openingOttoPaid(money(OTTO_BRINGS, l))).toBe(table.get("Home · as Otto's share is paid")![i]);
       // the yes names no sum any more: his delivery is reported and paid at home
       expect(t.openingOttoAfterYes).not.toMatch(/\d/);
       expect('openingOttoBrings' in t).toBe(false);

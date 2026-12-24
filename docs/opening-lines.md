@@ -24,11 +24,12 @@ nothing and he asks again; the first repair at the pump is free.
 | No | I'll drive myself | Ich fahre selbst | Eu mesmo dirijo |
 | After a yes | Good. I drive for you now, so the rent stops. Fair? | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung? | Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado? |
 | After the shared delivery, the task | Drive home: Otto is waiting | Fahr nach Hause: Otto wartet | Dirija para casa: o Otto está esperando |
-| Home · Otto reports | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha está entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
-| Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen Lieferungen brachten 330 $. | As suas entregas renderam US$ 330. |
+| Home · Otto reports | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha já foi entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
+| Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen Lieferungen haben 330 $ gebracht. | As suas entregas renderam US$ 330. |
 | Home · the open jobs | Open now: Supply run (420 m), Rush job (650 m). | Jetzt offen: Versorgungsfahrt (420 m), Eilauftrag (650 m). | Em aberto agora: Carga pesada (420 m), Serviço urgente (650 m). |
-| Home · no station near | New deliveries are coming in: look for the rings on the street. | Neue Lieferungen kommen herein: Achte auf die Ringe an der Straße. | Novas entregas estão chegando: procure os anéis na rua. |
-| Home · the button | Show me the way | Zeig mir den Weg | Mostrar o caminho |
+| Home · no station near | New deliveries are coming in: look for the rings on the street. | Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße. | Novas entregas estão chegando: procure os anéis na rua. |
+| Home · the button | Show me the way | Zeig mir den Weg | Me mostre o caminho |
+| Home · as Otto's share is paid | Otto delivered: +$96 | Otto hat geliefert: +96 $ | Otto entregou: +US$ 96 |
 | After a no | All right. The offer stands. | In Ordnung. Das Angebot steht. | Tudo bem. A oferta continua de pé. |
 | Otto asks again | Two again. Shall I take one this time? | Wieder zwei. Soll ich diesmal eine fahren? | Duas de novo. Faço uma desta vez? |
 | The company's name, none saved | Your haulage company | Deine Spedition | Sua transportadora |
@@ -47,5 +48,12 @@ examples: $96 and $72 are the trial's amounts, $330 stands for whatever the play
 the jobs listed are the game's own names for the pump's and the fire station's open jobs, with the straight
 distance to each. "After a yes" stands as it was written; until that evening the build put a sentence with the
 sum in front of it ("Then my delivery brings you $96 today; the rent was $72."), which is gone: nothing is paid
-at the yes. As Otto's share is paid, the game's own line for a driver's finished trip is shown: "Otto delivered:
-+$96" (`staffTrip`, as it stands in all three languages).
+at the yes.
+
+**Changed on 24 December after two reviews of that ending; not read by the owner either.** As Otto's share is
+paid the line is the opening's own now ("Home · as Otto's share is paid"): the game's line for a driver's
+finished trip, used until then, reads "Otto · +US$ 96" in Portuguese and names no delivery. German: "haben
+330 $ gebracht" for "brachten 330 $" and "kommen rein" for "kommen herein", as one says it. Portuguese: "A minha
+já foi entregue" for "A minha está entregue", and the button "Me mostre o caminho", the player speaking as in
+the other two. "Die Miete waren" stands as it was. On the card a sum and a distance keep their number and unit
+on one line. The way home is no longer said as a line under the task box, which says the same words.

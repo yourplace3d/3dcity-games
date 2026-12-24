@@ -439,6 +439,47 @@ that may follow the closing card are today's game and were not gated. Whether "D
 a half is strong enough is the owner's to say after a drive; `?first5&try=haulage` gives a first visit kept in
 memory only, with no carried-over save.
 
+### After two reviews of that ending (24 December)
+
+Two reviewers read and played the ending above (dev server, stand-in map, phones 390 and 320 px wide, the three
+languages, the car put from place to place). Nothing of this is decided by the owner; all of it is behind the
+switch. His words for it stay the ones above: "no next step", "the feeling a job is done either is not strong
+enough emphasized or it just didn't t happen. I m not sure if the j9bs were actually done."
+
+- **The button led to a pump that offered nothing.** After a yes the player's own delivery is taken where they
+  stand, at the opening's pump, and the game lays no station's package where the last job was taken. A
+  reviewer stood there eight game seconds: no card. The place is now forgotten as the closing card closes
+  (`Game.forgetLast`, new, called by the opening alone). The browser check stands the car where the way leads
+  and waits for the station's own job card.
+- **A square swapped in while the card was read** sent the way to a street spot with no station ("Supply run ·
+  310 m" after a card that said 730 m; 2 of a reviewer's 8 plays). The station is now kept as it lay when the
+  card came up.
+- **The way to the station ends** when another way is asked for on the big map, and the police's job card is
+  kept back for the first 60 m after the card only, not for as long as that way stood: "Police jobs can stay
+  optional", and before this they could not be taken at all until the pump had been visited.
+- **On foot no row of vans.** "A van that is gone stands beside the player again" placed a new van for every
+  80 m walked. It is one van now, and none on the way home.
+- **The delivered moment, a little stronger:** for three seconds of the game's time (it was one and a half)
+  the opening's task box reads "Delivered +$300" and only then the next thing; before, "Drive home: Otto is
+  waiting" stood there in the frame of the delivery. The line under it that repeated the task is gone.
+  **Whether a delivery should get a sign of its own, larger than the game's, is left to the owner.**
+- **Words** (drafts, not read by the owner; [the lines page](docs/opening-lines.md) has them): Otto's share is
+  said as a delivery in Portuguese too ("Otto entregou: +US$ 96"); two German and two Portuguese lines are
+  worded as one says them; on the card a sum or a distance no longer breaks from its unit.
+- **Left as it is:** the level row, the landmark chips, the "Loading the next streets" panel and a trophy line
+  that come up beside Otto's pay as the trial's rules end are the game's own.
+
+**Measured:** `tools/opening-test.mjs` whole, on the dev server and the stand-in map, the car put
+from place to place and never driven, at the test browser's own window size (no phone pass was run): in the passes
+with a yes the task box read "Delivered +$300" (or +$330) 0.2 game seconds after the delivery and "Drive home:
+Otto is waiting" 3.2 game seconds after it, with no line under it; the cards as written in the three
+languages; and, stood where the button's way led, the station's own card came up in English (yes at the first
+ask, and no then yes), German and Portuguese: "Open job / Supply run / A heavy load …". `tools/pump-test.mjs`
+passes. **Not checked:** nobody drove it; 320 px was not looked at again after the change (the no-break spaces
+and the missing second line are covered by unit tests and by the check's reading of the card's text, not by a
+picture); the square swapped in while the card is read, the other way asked for on the map, the police's card
+after 60 m and the walk on foot are unit tests only (`tests/opening.test.ts`), not played in a browser.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

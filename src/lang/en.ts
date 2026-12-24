@@ -1284,6 +1284,7 @@ export const en = {
   openingOrdersOpen: (list: string) => `Open now: ${list}.`,
   openingOrdersNone: 'New deliveries are coming in: look for the rings on the street.',
   openingNext: 'Show me the way',
+  openingOttoPaid: (sum: string) => `Otto delivered: +${sum}`,
   openingOttoAfterNo: 'All right. The offer stands.',
   openingOttoAgain: 'Two again. Shall I take one this time?',
   /** a kept car, as its line in the garage names it */

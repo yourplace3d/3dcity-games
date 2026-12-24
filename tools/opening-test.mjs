@@ -7,10 +7,14 @@
 // After the owner's drive of 23 December it also checks: the film "The Keys" is offered once at the bank
 // (its file is answered by a stand-in that never arrives) and the opening goes on when it is skipped; after each
 // of the opening's deliveries the game's own line "Delivered +$X" is on the screen with no card over it, and the
-// next card comes about a second and a half of the game's time later; after a yes nothing is paid at the yes,
+// next card comes about three seconds of the game's time later, and the task box says "Delivered +$X" meanwhile;
+// after a yes nothing is paid at the yes,
 // the task and the way lead home, the card there says what Otto's delivery brought, what the player's own
 // brought and which jobs are open; "opening done" is counted there; and for 60 seconds of the game's time
-// afterwards no job and no order starts and no card comes up (the car stands still at home).
+// afterwards no job and no order starts and no card comes up (the car stands still at home). After the reviews
+// of 24 December: the card's sums and distances do not break from their units; and the car is then stood where
+// the button's way leads, where the station's own job card must ask (it did not: the opening's order had been
+// taken at that pump, and the game lays no package where the last job was taken).
 //
 // A fresh browser, no seed. The car is stood by hand at `opening.places()`: the test browser runs too slowly
 // to drive, so the active seconds it prints are those of a car put from place to place, not of a drive.
@@ -70,8 +74,8 @@ const WORDS = {
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
     afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
     minus: '−750 $', rent: '72 $',
-    delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', report: 'Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $.', earned: (n) => `Deine eigenen Lieferungen brachten ${n} $.`,
-    open: /^Jetzt offen: (Versorgungsfahrt|Eilauftrag) \(\d+ m\)(, (Versorgungsfahrt|Eilauftrag) \(\d+ m\))?\.$/, none: 'Neue Lieferungen kommen herein: Achte auf die Ringe an der Straße.', next: 'Zeig mir den Weg',
+    delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', report: 'Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $.', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
+    open: /^Jetzt offen: (Versorgungsfahrt|Eilauftrag) \(\d+ m\)(, (Versorgungsfahrt|Eilauftrag) \(\d+ m\))?\.$/, none: 'Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße.', next: 'Zeig mir den Weg',
     ottoTrip: 'Otto hat geliefert: +96 $', jobs: ['Versorgungsfahrt', 'Eilauftrag'],
   },
   pt: {
@@ -86,9 +90,9 @@ const WORDS = {
     offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
     afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
     minus: '−US$\u00a0750', rent: 'US$\u00a072',
-    delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', report: 'A minha está entregue: US$\u00a096 para você hoje. O aluguel era US$\u00a072.', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
-    open: /^Em aberto agora: (Carga pesada|Serviço urgente) \(\d+ m\)(, (Carga pesada|Serviço urgente) \(\d+ m\))?\.$/, none: 'Novas entregas estão chegando: procure os anéis na rua.', next: 'Mostrar o caminho',
-    ottoTrip: 'Otto · +US$\u00a096', jobs: ['Carga pesada', 'Serviço urgente'],
+    delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', report: 'A minha já foi entregue: US$\u00a096 para você hoje. O aluguel era US$\u00a072.', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
+    open: /^Em aberto agora: (Carga pesada|Serviço urgente) \(\d+ m\)(, (Carga pesada|Serviço urgente) \(\d+ m\))?\.$/, none: 'Novas entregas estão chegando: procure os anéis na rua.', next: 'Me mostre o caminho',
+    ottoTrip: 'Otto entregou: +US$\u00a096', jobs: ['Carga pesada', 'Serviço urgente'],
   },
 };
 const LOCALE = { en: 'en-GB', de: 'de-DE', pt: 'pt-BR' };
@@ -385,7 +389,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
   assert.ok(first.toast && !first.card && first.hud === 'visible', `${lang}: the first delivery's own "delivered" is seen, with no card over it: ${JSON.stringify(first)}`);
   c = await v.card(400);
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: W.customer, text: W.customerSays, no: null }, `${lang}: the customer's line`);
-  assert.ok((await v.sinceDelivered()) >= 1.4, `${lang}: the customer's card waits a beat: ${await v.sinceDelivered()}`);
+  assert.ok((await v.sinceDelivered()) >= 2.9, `${lang}: the customer's card waits a beat: ${await v.sinceDelivered()}`);
   await v.yes();
   c = await v.card();
   assert.deepEqual({ kicker: c.kicker, text: c.text, no: c.no }, { kicker: '', text: W.breakdown, no: null }, `${lang}: the breakdown`);
@@ -416,7 +420,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
       await v.page.screenshot({ path: path.join(shots, 'opening-otto.png') });
       console.log(`  ${path.join(shots, 'opening-otto.png')}`);
     }
-    if (asked) assert.ok((await v.sinceDelivered()) >= 1.4, `${lang}: Otto's second ask waits a beat after the delivery: ${await v.sinceDelivered()}`);
+    if (asked) assert.ok((await v.sinceDelivered()) >= 2.9, `${lang}: Otto's second ask waits a beat after the delivery: ${await v.sinceDelivered()}`);
     asked++;
     if (answer === 'no') {
       const before = (await v.state()).cash;
@@ -466,7 +470,9 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
  * time after it in which nothing starts by itself. `cashAtYes`: the cash before the yes. `reload`: the page is
  * loaded again while the closing card is up. `secs`: how long the quiet after it is watched (game seconds).
  */
-async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, counted = null } = {}) {
+async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, counted = null, arrive = true } = {}) {
+  /** a card's words with plain spaces (on the closing card a sum and its unit are held together) */
+  const plain = (t) => t.replace(/\u00a0/g, ' ');
   const W = WORDS[lang];
   await v.steps(4);
   let s = await v.state();
@@ -484,12 +490,18 @@ async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, cou
   assert.equal(m.card, false, `${lang}: no card over the delivered moment`);
   assert.equal(m.hud, 'visible');
   await v.page.waitForFunction(() => opening.stage() === 'back');
-  // the task and the way lead home, and the way home is said once
+  // for the beat the task box says what was done, not the next thing
+  const box = await v.page.evaluate(() => ({ job: document.querySelector('#job').hidden ? null : document.querySelector('#job').textContent, since: window.gameS - window.deliveredAt.s }));
+  console.log(`  ${lang}: the task box ${box.since.toFixed(1)} game seconds after the delivery: "${box.job}"`);
+  if (box.since < 2.5) assert.ok(box.job?.includes(W.delivered), `${lang}: the task box says "delivered" for the beat: ${box.job}`);
+  // then the task and the way lead home; no line under the box repeats it
   await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.backHome, { timeout: 180000 });
   const said = await v.page.evaluate((w) => [...document.querySelectorAll('#toasts .toast')].some((t) => t.textContent === w), W.backHome);
   s = await v.state();
   const home = await v.page.evaluate(() => opening.places().home);
   console.log(`  ${lang}: the task "${s.job}", ${(await v.sinceDelivered()).toFixed(1)} game seconds after the delivery; said as a line: ${said}`);
+  assert.equal(said, false, `${lang}: the way home is not said a second time under the task`);
+  assert.ok((await v.sinceDelivered()) >= 2.9, `${lang}: the task changes after the beat: ${await v.sinceDelivered()}`);
   assert.deepEqual(s.target, { x: home.x, y: home.y }, `${lang}: the way leads home`);
   assert.equal(s.order ?? s.onBoard, null, `${lang}: no order on the way home`);
   assert.equal(s.cash, cashAtYes + m.paid, `${lang}: the delivery's pay and nothing else`);
@@ -498,11 +510,15 @@ async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, cou
   await v.stand('home');
   let c = await v.card(400);
   const earned = JSON.parse((await v.state()).kept).earned;
-  const [report, mine, ...open] = [c.text.slice(0, W.report.length), c.text.slice(W.report.length + 1, W.report.length + 1 + W.earned(earned).length), c.text.slice(W.report.length + W.earned(earned).length + 2)];
+  // no number parts from its unit at the end of a line: "930 / $." at 320 px in German
+  assert.ok(!/\d [$m]|\$ \d/.test(c.text), `${lang}: sums and distances hold together: ${c.text}`);
+  c.text = plain(c.text);
+  const Wp = { report: plain(W.report), earned: (n) => plain(W.earned(n)) };
+  const [report, mine, ...open] = [c.text.slice(0, Wp.report.length), c.text.slice(Wp.report.length + 1, Wp.report.length + 1 + Wp.earned(earned).length), c.text.slice(Wp.report.length + Wp.earned(earned).length + 2)];
   console.log(`  ${lang}: the card at home: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}]`);
   assert.deepEqual({ kicker: c.kicker, title: c.title, no: c.no }, { kicker: 'Otto', title: W.company, no: null }, `${lang}: Otto's closing card`);
-  assert.equal(report, W.report, `${lang}: what Otto's delivery brought, beside the rent`);
-  assert.equal(mine, W.earned(earned), `${lang}: what the player's own deliveries brought`);
+  assert.equal(report, Wp.report, `${lang}: what Otto's delivery brought, beside the rent`);
+  assert.equal(mine, Wp.earned(earned), `${lang}: what the player's own deliveries brought`);
   assert.ok(earned >= m.paid && earned < 1000, `${lang}: summed as paid: ${earned}`);
   const listed = W.open.test(open[0]);
   assert.ok(listed || open[0] === W.none, `${lang}: the open jobs, or where deliveries are found: "${open[0]}"`);
@@ -525,7 +541,7 @@ async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, cou
     console.log(`  a page loaded again with that card up: stage ${s.stage}, cash ${s.cash}; the card again: ${again?.kicker} / ${again?.text}`);
     assert.equal(s.stage, 'back');
     assert.equal(s.cash, cashAtYes + m.paid, 'nothing was paid before the reload, and nothing by it');
-    assert.equal(again?.text.slice(0, head.length), head, 'the same card, with what the deliveries brought before the reload');
+    assert.equal(plain(again?.text ?? '').slice(0, head.length), plain(head), 'the same card, with what the deliveries brought before the reload');
   }
   await v.yes();
   await v.page.waitForFunction(() => opening.stage() === 'done');
@@ -542,7 +558,7 @@ async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, cou
   assert.equal(s.lawOff, false, `${lang}: the law is back`);
   assert.equal(s.target, null);
   assert.equal(s.cash, cashAtYes + m.paid + 96, `${lang}: Otto's share is paid there, once`);
-  assert.equal(trip, true, `${lang}: and said as a driver's finished trip`);
+  assert.equal(trip, true, `${lang}: and said as a delivery`);
   assert.equal(JSON.parse(s.kept).brought, true);
   assert.equal(await v.page.evaluate(() => game.cars.every((c) => c.dent === 1)), true, 'knocks are harm');
   if (listed) {
@@ -557,6 +573,21 @@ async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, cou
   s = await v.state();
   console.log(`  ${lang}: the way after that time: ${s.guide ? `"${s.job}"` : 'none (the station lies outside the square loaded since)'}`);
   if (s.guide) assert.ok(W.jobs.some((j) => s.job?.startsWith(j)), `${lang}: still by the job's name: ${s.job}`);
+  // the button's way kept: the car stood where it leads, stopped. The station's own card asks there
+  if (arrive && s.guide) {
+    const at = await v.page.evaluate(() => {
+      const g = game.guide;
+      Object.assign(game.car ?? game.me, { x: g.x, y: g.y, vx: 0, vy: 0 });
+      // (the car was put from place to place and never rolled: the game asks only a player who has driven)
+      game.moved = true;
+      return { x: Math.round(g.x), y: Math.round(g.y) };
+    });
+    const j = await v.card(900);
+    console.log(`  ${lang}: stood where the way led (${at.x}, ${at.y}): ${j ? `${j.kicker} / ${j.title} / ${j.text} / [${j.yes}] [${j.no}]` : 'no card'}`);
+    assert.ok(j && W.jobs.includes(j.title), `${lang}: the station the button led to asks with its own job card: ${JSON.stringify(j)}`);
+    assert.equal(await v.page.evaluate(() => game.guide), null, `${lang}: and the way ends there`);
+    await v.no();
+  }
   return { paid: m.paid, earned };
 }
 
@@ -838,7 +869,7 @@ try {
   assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.afterYes, yes: 'OK', no: null, later: false });
   await v.yes();
   console.log('After the yes: the player’s own delivery, the way home, Otto’s closing card (a page loaded again with it up)');
-  const end = await ending(v, 'en', { cashAtYes: paidBeforeYes, reload: true, secs: 60, counted });
+  const end = await ending(v, 'en', { cashAtYes: paidBeforeYes, reload: true, secs: 60, counted, arrive: false });
   counted.push(...(await v.counts()));
   const after = await v.tally();
 

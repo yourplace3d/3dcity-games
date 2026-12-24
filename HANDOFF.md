@@ -4,6 +4,37 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening: the ending after two reviews (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151). Ten findings of two
+reviewers on the ending below; what a player gets is in the [devlog](DEVLOG.md) ("After two reviews of that
+ending"), the mechanics in [`docs/opening-build.md`](docs/opening-build.md). For the next session:
+
+- **`Game.forgetLast()`** is new and public: it sets `lastFrom` to null. Only `OpeningUi.close` calls it. The
+  open-jobs rule skips the station within 30 m of `lastFrom`; `opening-more` is picked up where the player
+  stands (the opening's pump after a first yes), so the nearest pump, which the closing card names, handed
+  out nothing. After a no and a later yes the pick is the earlier drop, and the fault did not show.
+- **`next`** takes `place` and `world` from the square loaded as the card came up (`OpenJob`), not as the
+  button is tapped; `leadNext` works the spot out again whenever `game.world` differs. It also ends when
+  `game.guide` is something else (`naviTick` in `main.ts` sets it every frame while a way is asked for), and
+  it counts the metres driven (`driven`) for the police's hold (`POLICE_AFTER_M`).
+- **`mine`**: the van last driven or last placed beside the player. The respawn rule removes it when it places
+  another, and does not run in `back`. `inVan` is unchanged (a reload in `shared` or `back` starts by a van).
+- **`justPaid` and `beat`**: `taskLine` returns "Delivered  +$X" (the game's own two spaces) while the beat
+  runs. `FEEDBACK_S` is 3. The toast `openingBackHome` is no longer shown; the string is the task line.
+- **`whole()`** puts no-break spaces into the closing card's sums and distances. `money()` itself is not
+  changed (German "96 $" has an ordinary space everywhere else, as before).
+- **`openingOttoPaid`** is new in the three languages; `staffTrip` is no longer used by the opening.
+- **Tested:** `tests/opening.test.ts` (71; 7 of them fail on the code before), the whole suite (1,288),
+  `tools/opening-test.mjs` and `tools/pump-test.mjs` on the dev server and the stand-in map. The browser check
+  now stands the car where the closing card's way leads and waits for the station's job card (it sets
+  `game.moved` by hand, because a car put from place to place never rolled); it does so in the plays without a
+  reload, not in the one that loads the page again with the card up. Nobody drove it; 320 px was not looked
+  at again.
+- **Open, for the owner:** a stronger sign for a delivery made; the level row, landmark chips and trophy line
+  that share the moment of Otto's pay; "Die Miete waren 72 $" (left as written); and everything the entry
+  below lists as open.
+
 ## The haulage opening ends at home: after the owner's drive (night to 24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151). The owner drove the

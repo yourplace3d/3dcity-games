@@ -911,6 +911,15 @@ export class Game {
     this.party = p;
   }
 
+  /**
+   * The place the last job was taken at is forgotten: the station there hands its package out again. For the
+   * haulage opening's trial alone (`openingUi.ts`), whose own orders begin wherever the player stands, often at
+   * a pump, and are no station's job.
+   */
+  forgetLast(): void {
+    this.lastFrom = null;
+  }
+
   /** An order from the depot's board, from here: no run and no other jobs, only its goods from its place to the next. */
   startOrder(o: OrderRun): void {
     this.openPlay();

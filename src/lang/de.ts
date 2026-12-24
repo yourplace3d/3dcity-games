@@ -1261,10 +1261,11 @@ export const de: Texts = {
   // the end at home, drafted after the owner's drive of 23 December (`docs/opening-lines.md`)
   openingBackHome: 'Fahr nach Hause: Otto wartet',
   openingOttoReport: (sum, rent) => `Meine ist ausgeliefert: ${sum} für dich heute. Die Miete waren ${rent}.`,
-  openingYouEarned: (sum) => `Deine eigenen Lieferungen brachten ${sum}.`,
+  openingYouEarned: (sum) => `Deine eigenen Lieferungen haben ${sum} gebracht.`,
   openingOrdersOpen: (list) => `Jetzt offen: ${list}.`,
-  openingOrdersNone: 'Neue Lieferungen kommen herein: Achte auf die Ringe an der Straße.',
+  openingOrdersNone: 'Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße.',
   openingNext: 'Zeig mir den Weg',
+  openingOttoPaid: (sum) => `Otto hat geliefert: +${sum}`,
   openingOttoAfterNo: 'In Ordnung. Das Angebot steht.',
   openingOttoAgain: 'Wieder zwei. Soll ich diesmal eine fahren?',
   garageCar: (kind) => CAR[kind].name,

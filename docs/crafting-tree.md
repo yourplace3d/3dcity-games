@@ -165,3 +165,11 @@ enough money, and level 2 then comes later; "buildings" in the tree may be enter
 the branch shows (visible in Home from the end of the opening as one closed line, opening after the first
 list of five delivered with Otto) is in the private multiplayer repository, `claude/eco-population`,
 `docs/ecosystem/population/next-business.md`. Nothing of this is built or decided beyond his words above.
+
+**The owner, 24 December 2026, to the ecosystem session,** on how buying both level-1 branches should slow
+level 2: "Not a penalty but lvl 2 enterprises cost a third more than lvl 1 and so forth... look for similar
+building games. So because you should have to be decisive early. This way it als defines your entrepreneur
+career. Does not have to be built instantly". So each level of enterprise costs a third more than the one
+before, with no condition and no penalty; not to be built now. The ecosystem session's calculation and its
+proposal to apply the third to each next enterprise bought, whatever its level, are in the same file at
+`e1bd403`; that proposal is not his decision.

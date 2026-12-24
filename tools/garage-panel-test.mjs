@@ -35,7 +35,8 @@ try {
     await page.clock.setSystemTime(new Date(2027, 0, 20, 15));
     await fakeMap(page);
     await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, body: '' }));
-    await page.goto(`${base}#49.45379,11.07449`);
+    // the game as it was: with the opening on, a game from before is first asked its question
+    await page.goto(`${base}?try=classic#49.45379,11.07449`);
     await page.waitForFunction(() => document.body.dataset.screen === 'play' || !document.querySelector('#thin').hidden);
     if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
     await page.waitForFunction(() => window.game?.world && window.garage && homes.staffPeople().length > 0 && game.descent <= 0 && !game.rising);

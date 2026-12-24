@@ -385,7 +385,7 @@ if (abs(vWinNrm.y) < 0.5 && vWinA.x > 0.5 &&
   // the glass: a little lighter or bluer from one building to the next
   vec3 glass = mix(vec3(0.11, 0.14, 0.19), vec3(0.2, 0.27, 0.34), vWinB.w);
   float pane = win * (1.0 - doorBay) * far;
-  if (uDusk > 0.) winGlow += vec3(1.,.51,.17)*pane*uDusk*step(.47,fract(floor(u)*.381+floor(v)*.72+vWinB.w));
+  if (uDusk > 0.) winGlow += vec3(1.,.56,.22)*pane*uDusk*step(.30,fract(floor(u)*.381+floor(v)*.72+vWinB.w));
   diffuseColor.rgb = mix(diffuseColor.rgb, glass, pane * 0.82);
 ${rooms ? ROOMS : ''}
   // glazing bars: a pale cross through the middle of the glass

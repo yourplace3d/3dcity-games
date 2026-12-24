@@ -319,6 +319,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Hamburg night visibility · Selected for preview
+
+The owner chose “Brighter and lights” after driving Hamburg. Lift the ambient light at night, brighten street lighting and light more windows. Keep the local solar clock and both automatic graphics reductions. Check the [lighting tests](tests/solar.test.ts) before release.
+
 ## 24 December 2026 · Adaptive local day and night
 
 The owner wrote “Looks great let s put the day and night cycle live with the automatic graphics adjustment if it doesn t slow down the game too much”.

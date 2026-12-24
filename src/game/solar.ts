@@ -44,14 +44,14 @@ export function applySolarLight(sun: DirectionalLight, fill: HemisphereLight, sk
   const { north, east, elevation, day, high } = solar(lat, hour, date);
   const dusk = 1 - ease(-5, 3, elevation);
   setPalette(high, day, level < 2);
-  windowGlow.value = level < 2 ? dusk : 0;
-  streetGlow.value = level === 0 ? dusk : 0;
+  windowGlow.value = level < 2 ? 1.8 * dusk : 0;
+  streetGlow.value = level === 0 ? 1.48 * dusk : 0;
   sun.color.set('#ffad65').lerp(scratch.set('#fff0d6'), high).lerp(scratch.set('#9ebaff'), 1 - day);
   sun.intensity = .36 + day * (1.9 + .44 * high);
   // Keep the road readable after the street lighting drops out.
-  fill.intensity = .66 + .74 * day + (level > 0 ? .55 * dusk : 0);
-  fill.color.set('#7289d6').lerp(scratch.set('#dceaff'), day);
-  fill.groundColor.set('#636098').lerp(scratch.set('#c8b29a'), day);
+  fill.intensity = .66 + .74 * day + (level > 0 ? .87 : .59) * dusk;
+  fill.color.set('#99b1e0').lerp(scratch.set('#dceaff'), day);
+  fill.groundColor.set('#99899f').lerp(scratch.set('#c8b29a'), day);
   sky.set('#192845').lerp(scratch.set('#ffc390'), day).lerp(scratch.set('#badcef'), high);
   if (level >= 2) return undefined;
   // Bound shadow lengths at the horizon and avoid a vertical light at the zenith.

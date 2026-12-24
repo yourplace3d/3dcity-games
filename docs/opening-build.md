@@ -9,6 +9,11 @@ number of this plan, to tune from play. Line numbers are those of that commit.
 The trial runs behind **`?try=haulage`**, on a pull request's preview and on the dev server only, never in the
 live game. With the switch off the game is today's game. It does not replace today's opening.
 
+**Since 24 December 2026 this is no longer so:** the owner decided that the opening replaces the one there was,
+and it is on with no word in the address. What the switch is now, and what differs between a preview and the
+live game, is in [the last part of "As built"](#as-built-the-opening-becomes-the-games-opening). The plan below
+is left as it was written.
+
 Read with it: [the build plan](spedition-build-plan.md), [the lines](opening-lines.md),
 [the numbers](opening-numbers.md), [the counts](opening-counts.md), [the pump](pump-repair.md),
 [the picture](spedition-opening.svg) (older in four spots, see [contradictions](#contradictions-and-the-reading-chosen)).
@@ -765,6 +770,86 @@ opening before Home existed gets its first list at the home, with Otto "Ready" a
 
 **Not checked:** see the devlog's entry. In short: nobody drove it; no real map or phone; thin streets, a
 square swapped in while Home is open and a friend's run are unit tests only.
+
+### As built: the opening becomes the game's opening
+
+Added 24 December 2026. **Built on `claude/haulage-opening`; not merged, not live.**
+
+**The owner's word.** 24 December 2026, to the session that built the cards for players from before, asked
+"1. Should this go live? …": "1-3 yes". Earlier that day, to the same session: "Wait the Full implementation
+can be done of the new story". What he has not yet said: his word to merge, his word for the counts' database
+change, his word to deploy. Each is asked for on its own.
+
+**The switch** (`src/openingTrial.ts`, `src/pumpTrial.ts`):
+
+| Address | Live game | Preview, dev server |
+| --- | --- | --- |
+| no word | the opening, pumps repair | the same |
+| `?try=classic` | not read: the opening | the game as it was before: no opening, no repair at pumps, no cards for players from before, nothing of them read or written |
+| `?try=classic,pump` | not read | the repair alone in the game as it was (what `?try=pump` was) |
+| `?try=again` | not read: no address clears a player's record | the opening's record and the answer of a player from before are forgotten as the page opens |
+| `?try=pumpjob` | not read: no repair during a job or an order | a repair also during a job or an order (still a question of the owner's: "Would not rule this out just yet.") |
+| `?try=fbsent`, `fbfull`, `fbfailed` | not read: the server's own answer | the feedback card shows that answer, and nothing is sent |
+| `?try=haulage` | not read | taken, changes nothing: old links to a preview go on working |
+
+A build with its map shipped beside the page (`BAKED`) has neither the opening nor the repair, as before.
+
+**What differs in the live game from a preview**, all of it on purpose:
+
+- Counts are sent (`count_play`), and the three keys of the counts are kept in the browser and travel with an
+  online save ([the counts](opening-counts.md#what-is-kept-in-the-browser)). A preview keeps a list on the screen.
+- The feedback card sends to the server (`feedback_put`). A preview says that nothing is sent.
+- The game is saved online where the player saves under a name. A preview never writes there.
+- The test words above are not read.
+- The store is the browser's own (a preview has a store of its own, `tools/preview-storage.js`), so the guard
+  that keeps an older tab from writing after a change of games (`guard` in `src/gameSlots.ts`) sits on the
+  browser's `Storage` itself there. The dev server has run that branch in every check; a preview never has.
+
+**Changed for the live game:** `src/slotsStart.ts` carried out a change of games ("Start fresh", the menu's way
+back) on previews and the dev server only; in the live game the request would have been written and never done.
+It runs in every build now. Nothing else needed more than the switch: every path of the opening already started
+from `OPENING_TRIAL.on`, `opening` or `returning()`.
+
+**What a first visit no longer meets** where the opening runs (as it has been with `?try=haulage`; no code was
+removed, and all of it is as it was with `?try=classic` and in a `BAKED` build):
+
+- the tour's four cards, "Skip the tour", and its counts (`tour`, `journey`);
+- the run of three as the start of the visit, and the Christmas run by the day alone (a Christmas link still
+  begins one);
+- the savings meter and the word about a first flat, the card "Private mission: your first home", the way to the
+  worn-down flats and its counts (`firsthome`);
+- the story's twelve chapters, the first three among them, and the line "Continue the story": kept quiet for a
+  browser that began or finished the opening (a rule of the trial as built; the plan's rule 14 had chapter 1
+  open after it; what follows the opening is still the owner's to say). With them goes what the chapters open:
+  the company at chapter 11 and its drivers.
+
+Still there for a newcomer: the start screen with one yellow button on a first visit; the tour itself wherever
+the opening keeps out (a friend's run, a party, an invitation or a wish, a city to guess, the company's sample,
+and streets too thin to lay its five places).
+
+**Players from before** keep the game's rules as built on this branch (`src/game/returning.ts`): one card at
+their first visit after the release, then a light reminder. For them the twelve chapters are gone whatever they
+answer, and the company takes nobody on any more; cars, homes, cash and trophies stay.
+
+**Known gaps, not built here** (saves stay as they are unless the owner asks):
+
+- What the opening and the cards remember (`haulage-opening`, `haulage-returning`) is kept outside the online
+  save, on purpose. On a second device a game loaded from its save link therefore knows neither: a player from
+  before is asked by the card again there, and a player who played the opening on the first device gets it from
+  its start again on the second, with the cash of the saved game. Home's list (its day, what Otto is owed) is
+  each device's own. `src/game/returning.ts` has said since it was written that this record should travel in
+  the save before the opening goes live; that is a change to saves and waits for the owner.
+- A game from "Start fresh" starts with saving online off, and the old game's save stays on the server as it
+  was. A change of games has only ever been played where nothing is written online.
+- The developer console's ready-made states and scenarios are games from before: with the opening on, loading
+  one brings the card for players from before first.
+
+**Checks:** `tools/opening-test.mjs` plays with the old word by default and with no word at all with
+`NO_WORD=1`; `tools/returning-test.mjs` with `TRIAL=1` and, for no word, `TRIAL=1 WORD=`. Every other browser
+check in `tools/` plays the game as it was and has `classic` in its address. A tool that plays a built `dist`
+(not the dev server) needs that build made as a preview (`VITE_PREVIEW=pr-0 npm run build`) for the word to be
+read: `receipts-test`, `spawn-test`, `thin-check`, `film`, `intro`, `intro-still`, `selfdrive-test`;
+`bring-test` plays a plain build and has no word.
 
 ## Contradictions, and the reading chosen
 

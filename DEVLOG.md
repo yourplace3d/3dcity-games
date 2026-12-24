@@ -313,6 +313,68 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · The haulage opening becomes the game's opening · Built, not merged, not live
+
+**Decided.** The owner, 24 December, to the session that built the cards for players from before, asked
+"1. Should this go live? …": "1-3 yes". Earlier that day, to the same session: "Wait the Full implementation can be
+done of the new story". The opening itself he decided on 23 December (the entry below).
+
+**Built** on `claude/haulage-opening` ([#151](https://github.com/yourplace3d/3dcity-games/pull/151)), committed
+locally, not pushed. The haulage opening, the repair at every pump and the cards for players from before are on
+with no word in the address, in every build except one with its map shipped beside the page. Until now all of
+it sat behind `?try=haulage`, which only a preview and the dev server read.
+
+- **A newcomer** gets the five drives, Otto and the first visit to Home in place of the tour, the run of three at
+  the start, the way to a first flat and the story's chapters. None of that code was removed.
+- **A player with a game from before** is asked once, by the card: see the story, or carry on as before. Whatever
+  they answer, the twelve chapters are gone for them and the company of chapter 11 takes nobody on; cars, homes,
+  cash and trophies stay ("the old chapters are just gone"; "it had no sense yet so i d say it s gone for good",
+  the owner, 24 December).
+- **Everyone:** no run is a Christmas run by the day alone any more, only from a Christmas link ("The old players
+  don t Play Christmas runs anymore ... New players only via Christmas links", the owner, 24 December). A deploy
+  before 27 December ends the Christmas runs that every visit begins with today.
+- **The way to turn it off** is `?try=classic`, read on a preview and on the dev server only, for checks and for
+  comparison: the game as it was. `?try=again` (begin the opening again) and the other test words are read there
+  only as well; the live game reads none of them, so no address clears a player's record.
+- **A repair during a job** stays off in the live game (the owner, 23 December: "Would not rule this out just
+  yet."); `pumpjob` is a test word.
+- **One thing was wrong for the live game and is fixed:** "Start fresh" writes down what is wanted and loads the
+  page again, and the part that then puts the old game aside ran on previews and the dev server only. It runs in
+  every build now.
+- **Two more counts** (the owner, 24 December, asked whether to add them: "If u say we need them"; the building
+  session said yes to these two): a day's list of orders finished, with its length (`opening`: `list5` to
+  `list10`), and forty minutes of active play (`duration`: `40m`). Both are in the proposed database change
+  with the opening's other words. [The counts](docs/opening-counts.md).
+
+**Not done. Each waits for the owner's word, asked for on its own:**
+
+1. the merge of #151;
+2. the counts' database change ([`play_counts_opening.sql`](docs/supabase/play_counts_opening.sql)), not applied.
+   It belongs before the deploy: a word counted once a browser is noted in the browser whether the database
+   kept it or dropped it;
+3. the deploy.
+
+**Measured** (24 December, in `/home/user/3dcity-live`, the dev server and the stand-in map, a desktop Chromium
+with software graphics, the car stood from place to place and not driven): `npx tsc --noEmit`; `npx vitest run`
+(105 files, 1,379 tests; the switch's eleven new ones were run on the code before and fail there, and the counts' call functions that did not exist); `npm run build`;
+`tools/opening-test.mjs` whole with no word in the address (`NO_WORD=1`, 17 minutes) and whole with the old
+word; `tools/returning-test.mjs` with `TRIAL=1`, with `TRIAL=1 WORD=` (no word) and without `TRIAL` (the game
+as it was); `tools/pump-test.mjs`; `tools/first-minute-test.mjs` (real tiles); `tools/company-test.mjs`; and
+the workflow's `tools/preview-check.mjs` on a build made as a preview, on real tiles of Hamburg: all passed, and
+its first picture shows "The lawyer is expecting you." `tools/christmas-test.mjs` stops where it stops on
+`main`, waiting for the first-flat card after a first visit's Christmas run; it was not fixed.
+
+**Not checked:** a real phone, Safari, a drive by a person. The live build itself in a browser: its switch and
+its change of games are unit-tested, and every browser check ran on the dev server or on a preview build. A
+game saved online with the opening (previews never write there). The other 49 browser checks that now carry
+`classic` were changed by one rule and checked for syntax, not run. The built-`dist` tools read the word only
+from a build made as a preview.
+
+**Open, for the owner** ([how it is built](docs/opening-build.md#as-built-the-opening-becomes-the-games-opening)):
+what the opening and the cards remember does not travel in an online save, so a second device asks a player
+from before again, and plays the opening again for someone who played it on the first; Christmas runs end with
+the deploy; what follows the opening for a newcomer (today's story stays quiet for them).
+
 ## 23 December 2026 · The haulage opening · Trial on a preview, not live
 
 The owner, 23 December: the player inherits an uncle's small haulage company, a flat, an old delivery van and
@@ -578,7 +640,6 @@ are unit tests only. The words are drafts the owner has not read
 were not read by a native speaker. **Open for the owner:** the ten questions at the end of the plan, above all
 whether a day is one list or a real day, and how long Otto should take.
 
-<<<<<<< HEAD
 ### The painted look of the opening's cards and of Home (24 December)
 
 The owner, 24 December, to the proposal for the first visit to Home: "Yes do it accordingly, in the trial the
@@ -876,13 +937,12 @@ list of what was counted once), but all three are `3da-` keys and so go into the
 saves under a name; the notes said “never sent” and now say this. The share of stops refused for lack of money
 is `short` over `shown + short + free`, since a player short of cash gets no card.
 No change to the live game or the database.
-=======
+
 ## 24 December 2026 · Adaptive terrain and roof finishes
 
 The owner wrote “Looks better let s put the terrain and roof changes live with the automatic graphics adjustment if it doesn t slow down the game too much”.
 [Controlled renders](docs/graphics.md#terrain-and-roof-finishes--24-december-2026) in Lisbon, Tokyo and Berlin took 3.7% longer overall on software WebGL. The first automatic reduction removes the added shading. The tablet cost is unmeasured.
 
->>>>>>> origin/main
 ## 23 December 2026 · Use only confirmed film placements
 
 The owner wrote “Ok find where to put them if you are unsure leave it out for now”.

@@ -7,6 +7,11 @@ the rule touches, and what he has not said.
 
 ## What is built (the trial)
 
+**Since 24 December 2026 the repair is on with the haulage opening, with no word in the address**
+(`src/pumpTrial.ts`, [how](opening-build.md#as-built-the-opening-becomes-the-games-opening)); built, not merged,
+not live. `?try=classic,pump` on a preview or the dev server is the repair alone in the game as it was, which is
+what the rest of this section describes as `?try=pump`. A repair during a job (`pumpjob`) stays a test word.
+
 Play it on a pull request's preview or on the dev server with **`?try=pump`** in the address. Until
 26 December every visit begins with a Christmas run, and the pump keeps quiet during a job: add `nochristmas`
 (`?try=pump,nochristmas`) to try it at once. In the live game the switch does nothing, whatever the address says.

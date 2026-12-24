@@ -14,6 +14,7 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
 | --- | --- |
 | Where did Claude or Codex leave the work? | [Master project index](docs/project-index.md) for repositories, branches, sessions and handoffs |
 | What does the player do? | [Game rules](#how-it-plays), [first delivery](src/game/firstDelivery.ts), [first three chapters](docs/arrival.md) |
+| What are the first minutes? | The haulage opening: [how it is built and switched](docs/opening-build.md#as-built-the-opening-becomes-the-games-opening), [the first visit to Home](docs/opening-home.md), [its lines](docs/opening-lines.md), [its counts](docs/opening-counts.md), [the repair at every pump](docs/pump-repair.md). Built 24 December 2026, live once the owner deploys it; until then the live game opens with the tour described under [How it plays](#how-it-plays). |
 | What should it look and sound like? | [Brand](#brand), [HUD colours and type](src/styles.css), [browser audio](src/sound.ts), [radio](docs/3da-radio.md) |
 | How do people speak? | Short, practical lines such as “Meet me in the yellow ring.” Keep the next action clear in [English](src/lang/en.ts), [German](src/lang/de.ts) and [Portuguese](src/lang/pt.ts). |
 | What stays true across cities? | [Story rules](src/game/story.ts), [regional names](src/game/names.ts) and [continuity tests](tests/arrival.test.ts). The [original brainstorm](docs/brainstorm-story.md) records ideas. |
@@ -166,7 +167,16 @@ Start with the [one-page brief](docs/game-brief.md) and [devlog](DEVLOG.md). Whe
   sent on: the link (`?g=…`) puts a friend down at the same spot with the same four names and your
   points to beat, and does not say which city it is. All of it travels in the link, as with a run.
   The radio is hidden until the pick so its music cannot give the region away.
-- The first time you play, a short tour walks you through it: get in, pick up, deliver, and what the
+- **The first minutes are the haulage opening** (decided by the owner on 23 and 24 December 2026; built, and
+  live once he deploys it): you inherit your uncle's small haulage company, a flat, an old delivery van and a
+  tenant, Otto. Five drives: to the lawyer, to the bank, the van home, one delivery, to the pump, where the
+  first repair is free; then Otto offers to drive, and the first visit to Home hands out the day's orders. After
+  it every pump repairs a damaged car for $40. A player with a game from before is asked once whether to see the
+  story or carry on as before. On with no word in the address; `?try=classic` on a preview or the dev server
+  gives the game as it was (`src/openingTrial.ts`, `src/openingUi.ts`, `src/game/opening.ts`,
+  [how it is built](docs/opening-build.md#as-built-the-opening-becomes-the-games-opening)).
+- Before that opening, and still wherever it keeps out (a friend's run, a party, an invitation, a city to guess,
+  streets too thin for its places), the first time you play a short tour walks you through it: get in, pick up, deliver, and what the
   police are about. It moves on as you do each thing, and can be skipped. Its first card comes once the
   camera has come down to you, and says one thing: tap **Get in** (or press E). Until you do, the car
   you start beside has a yellow ring round it and the button pulses; walk off out of its reach and the
@@ -871,6 +881,10 @@ bridge pass the cars on it.
 - `tools/pay-test.mjs`: what a job pays, in a browser on real map tiles: after 500 deliveries an open job of
   each kind pays $300 and no more, and a run of three counts what a delivery is worth while its cash stops
   at $300.
+- `tools/opening-test.mjs`: the haulage opening from a fresh browser to its end and the loop after it, on the
+  stand-in map (`NO_WORD=1` for no word in the address, as the live game is opened). `tools/returning-test.mjs`:
+  the cards for players from before (`TRIAL=1`, and `WORD=` for no word). Every other check here plays the game
+  as it was before that opening, with `classic` in its address.
 - `tools/first-minute-test.mjs`: a first visit in a fresh browser on real map tiles, from "Play in Berlin" to
   the first delivery: phones upright and on their side by touch, a desktop with keys, English and German. The
   tour's card only after landing and over no button, the Get in button and the ring round the car, what

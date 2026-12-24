@@ -4,6 +4,76 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening is the game's opening: the switch (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, in the worktree `/home/user/3dcity-live` (branch `local/live-switch`, cut
+from `claude/haulage-opening` at `f8fe9f55`), four commits, not pushed. What a player gets and what waits for the
+owner is in the [devlog](DEVLOG.md) ("The haulage opening becomes the game's opening"); the table of words and
+the differences between a preview and the live game are in
+[`docs/opening-build.md`](docs/opening-build.md#as-built-the-opening-becomes-the-games-opening). The owner, 24
+December: "1-3 yes" (to "1. Should this go live? …"); "Wait the Full implementation can be done of the new
+story". **Merge, the counts' SQL and the deploy each still need his word.**
+
+- **`src/openingTrial.ts`**: `openingTrial(search, words, baked)`: on unless `baked` or, where `words`, the
+  address has `classic`; `again` only where `words`. `testWords()` is "a preview or the dev server"; `tries()`
+  reads the words; `CLASSIC`. `OPENING_TRIAL` is still read once as the module loads, and is off where there is
+  no `location` (the unit tests, which is why the rest of the suite did not move). **"The trial" and "the
+  switch" in comments all over `src/` now mean the opening and whether it is on**; only the headers were reworded.
+- **`src/pumpTrial.ts`**: on wherever the opening is, or with `pump` where words are read (so `classic,pump` is
+  the repair alone); `jobs` only from `pumpjob` where words are read. `main.ts` is unchanged there
+  (`PUMP_TRIAL.on || OPENING_TRIAL.on`).
+- **`src/slotsStart.ts`**: no longer behind `isPreview() || DEV`. This was the one thing that would have been
+  broken live: `changeGame` writes `haulage-switch` and reloads, and nothing would have settled it. `guard()` is
+  therefore installed in every live page with the opening on: it wraps `setItem` and `removeItem` of
+  `Storage.prototype` (the dev server's branch; a preview has its own store object) and reads two keys before each
+  write of a game key.
+- **`src/feedback.ts`**: `staged()` reads `fbsent`, `fbfull`, `fbfailed` only where `testWords()`. `mailbox()`
+  was already "live only".
+- **Looked at and left:** `src/linkCount.ts` (`quiet()` and `pageOnly()` were already right: the live game sends
+  and keeps `3da-counted`, `3da-opening-day`, `3da-otto-asks`; a preview keeps a list); `src/returningStart.ts`
+  (only its `again` could clear a record, and that is never true live); `src/devConsole.ts` (the "Players from
+  before" states now show wherever the console is on, the live game with `?dev` too; they strip the cloud keys
+  as every state does); `main.ts` (`xmasByLink`, `storyRows`, `storyWasDone`, the body class, `countOpeningBack`
+  all hang on `OPENING_TRIAL.on`, which is false in a `BAKED` build now, so `!BAKED` beside it is belt and braces).
+- **Counts:** `listDone(was, now)` in `game/opening.ts`; `OpeningUi.listCounted(was)` after each of the three
+  places that can deliver a list's last order (the player's delivery event, `ottoTick` in `tick`, `ottoAway` in
+  `caughtUp`), each of which writes the record first, so a reload does not count again. `OPENING_LIST`,
+  `listWord`, `countOpeningList` and the fifth threshold (2,400 s, `40m`) in `linkCount.ts`. The SQL has the new
+  words and is otherwise untouched; `tests/playCounts.test.ts` takes `40m` out again before comparing with the
+  live function.
+- **Tests:** `tests/openingSwitch.test.ts` (new) loads the switches as a live build, a preview, the dev server
+  and a `BAKED` build would, and carries out "Start fresh" in a live build; the switch groups in
+  `tests/opening.test.ts` and `tests/pump.test.ts` were rewritten; a group for the finished list (rule and
+  screen: the player last, Otto last, Otto while closed, never twice) and two in `tests/playCounts.test.ts`.
+- **Tools:** `opening-test` (`NO_WORD=1`), `returning-test` (`WORD=`; without `TRIAL` it is `?try=classic`),
+  `pump-test` (`classic` first), `preview-check` (its Story tab scene), `preview-steps` (loads the place again
+  with `try=classic`), `preview-scenes/garage`, and 52 more that got `classic` by one rule (an address without
+  `try=` gets `?try=classic`; one with it gets the word first).
+
+**Tested:** everything the devlog entry lists, all in this worktree. `opening-test` passed whole both ways (17
+minutes each); `returning-test` with no word failed once on the check's own expectation (the game tidies `?try=`
+to `?try`) and passed after the expectation was corrected; `pump-test` passed here (it failed once the same
+evening in `/home/user/3dcity-opening`, on the code before, at "the pump's card again, at a new stop": not
+looked into). `preview-check` was run as the workflow runs it (`VITE_PREVIEW=pr-151`, a build in the
+scratchpad): both sizes reached play in 12 s, the arrow steps, the Story tab scene and the garage scene all
+reported.
+
+**Open:**
+
+- **The two `haulage-` records do not travel in an online save** (`game/returning.ts` has said from the start
+  that they should before the opening is live). On a second device: the card for players from before comes
+  again; a player who played the opening on the first device gets it again from the lawyer, because
+  `3da-opening-day` (which does travel, live) sorts them as `new` and there is no record; Home's day and list
+  are per device. Nothing is lost or paid twice within one device. A fix is a change to saves: the owner's.
+  Using `3da-opening-day` as "done" was considered and left: that key stays with the device when games are
+  changed ("Start fresh"), so it would switch the story off for the wrong game.
+- "Start fresh" with a game saved online has never run against the server.
+- The live build was never opened in a browser by a check: there is no way to stand a live build on a local
+  address without `quiet()` and the real hosts. The unit tests stand in for it.
+- 49 tools carry `classic` unrun (`company-test`, `first-minute-test` and `christmas-test` were run); the seven that play a built `dist` need it built as a preview.
+- The developer console's scenarios are games from before: on a build with the opening they meet the card.
+  Use `?try=classic&dev` on a preview for them.
+
 ## The haulage opening: the owner's five answers (24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and

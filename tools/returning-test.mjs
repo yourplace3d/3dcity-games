@@ -291,6 +291,125 @@ try {
     ], (job) => job(), 2);
     console.log('play: as before with its Christmas run, and into the story from the menu, the address, the last place and a city');
   }
+  // the whole opening over a save with something in it: nothing of the player's is taken, moved or left behind
+  if (TRIAL === '1' && part('bring')) {
+    const OWN = ['3da-homes', '3da-garage', '3da-staff', '3da-trophies', '3da-bank', '3da-owner', '3da-story', '3da-coached'];
+    assert.equal(saves['story-done']['3da-garage'].cars.length, 3, 'the garage is full');
+    // the fixtures' driver is no tenant the game makes for that home, and today's game lets them go within seconds:
+    // here they have the name of the one who lives there, so that a driver lost to the opening would be seen
+    const staff = (save) => {
+      const kept = structuredClone(saves[save]['3da-staff']);
+      for (const h of kept.hires) h.name = 'Markus';
+      return { '3da-staff': kept };
+    };
+    const plays = [
+      { save: 'story-done', cash: 4200, extra: staff('story-done') },
+      { save: 'rich', cash: 999990, extra: staff('rich') },
+      { save: 'poor', cash: 9 },
+      // a home that waits for a package from the stations, and a story in the middle
+      { save: 'mid-story', cash: 475, extra: { '3da-reno': { stage: 'flat', units: 6 } }, work: true },
+    ];
+    await each(plays, async ({ save, cash, extra = {}, work = false }) => {
+      const { page, done, data } = await open(save, { extra, viewport: SIZES[0] });
+      page.setDefaultTimeout(120000);
+      await page.route('**/films/*.mp4', () => undefined);
+      await tap(page, WORDS.en.see);
+      await tap(page, WORDS.en.bring);
+      await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.querySelector('#thin').hidden);
+      if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
+      await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play' && game.descent <= 0 && !game.rising);
+      /** what the player owns; without what any day's visit changes (the garages' fee, trophies earned meanwhile, what drivers brought) */
+      const keys = async () => {
+        const k = await page.evaluate((own) => Object.fromEntries(own.map((k) => [k, localStorage.getItem(k)])), OWN);
+        const garage = JSON.parse(k['3da-garage'] ?? 'null');
+        const staff = JSON.parse(k['3da-staff'] ?? 'null');
+        const got = JSON.parse(k['3da-trophies'] ?? 'null')?.got ?? {};
+        const before = data['3da-trophies']?.got ?? {};
+        return {
+          ...k,
+          '3da-garage': garage && { cars: garage.cars, owned: garage.owned.map(({ paid: _, ...g }) => g) },
+          '3da-staff': staff && { hires: staff.hires.map((h) => [h.car, h.home, h.name]), routes: staff.routes.slice(0, 1) },
+          '3da-trophies': Object.fromEntries(Object.keys(before).map((t) => [t, got[t]])),
+        };
+      };
+      const was = await keys();
+      if (extra['3da-staff']) assert.equal(was['3da-staff'].hires.length, 1, `${save}: a driver is at work`);
+      const start = await page.evaluate(() => game.cash);
+      assert.ok(start >= cash - 300, `${save}: ${start}`);
+      /** what the money box reads, as the player sees it */
+      const box = () => page.evaluate(() => {
+        const shown = (q) => {
+          const e = document.querySelector(q);
+          return e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.textContent : null;
+        };
+        return { cash: document.querySelector('#cash').textContent, bank: shown('#saved'), owed: shown('#opening-debt'), forsale: shown('#forsale') };
+      });
+      let minus = null;
+      let own = null;
+      let cards = 0;
+      let packages = 0;
+      const until = Date.now() + 150000;
+      for (;;) {
+        const stage = await page.evaluate(() => opening.stage());
+        if (stage === 'done') break;
+        assert.ok(Date.now() < until, `${save}: the opening came to its end (at ${stage})`);
+        if (await page.locator('#mission').isVisible()) {
+          cards++;
+          if (stage === 'gate' && !own) own = await box();
+          await page.locator('#btn-mission-yes').click();
+        } else {
+          const film = page.locator('dialog.film-player button').last();
+          if (await film.isVisible()) await film.click().catch(() => {});
+          if (stage === 'home' && !minus) {
+            await page.locator('#opening-debt').waitFor();
+            minus = await box();
+            await shot(page, `minus-${save}`);
+          }
+          // the car is stood where the stage leads: the test browser is too slow to drive
+          packages += await page.evaluate(() => {
+            const stage = opening.stage();
+            const p = opening.places();
+            const early = stage === 'lawyer' || stage === 'bank';
+            const ride = game.cars.find((c) => c.driver === 'none' && !c.gone && (c.kind === 'van') !== early);
+            if (!game.car && ride) game.seat(ride);
+            if (!game.car) return 0;
+            const door = game.job?.order ? game.world.proj.toLocal(game.job.to.at.lon, game.job.to.at.lat) : null;
+            const at = door ? { x: door[0], y: door[1] } : { lawyer: p.lawyer, bank: p.bank, home: p.home, pump: p.pump, back: p.home }[stage];
+            if (at) {
+              const n = game.world.roads.nearest(at.x, at.y, 40, 'traffic');
+              const [x, y] = game.world.roads.point(n.line, n.s);
+              if (Math.hypot(x - game.car.x, y - game.car.y) > 3) Object.assign(game.car, { x, y, vx: 0, vy: 0 });
+            }
+            return game.special ? 1 : 0;
+          });
+        }
+        await page.waitForTimeout(120);
+      }
+      const end = await page.evaluate(() => ({ cash: game.cash, special: !!game.special }));
+      assert.equal(minus.cash, '−$750', save);
+      assert.equal(minus.bank, null, `${save}: no savings under the minus`);
+      assert.equal(minus.forsale, null, `${save}: no panel of today's game over the drive home`);
+      assert.notEqual(own.cash, '−$750', `${save}: the own amount is back as Otto speaks`);
+      assert.equal(own.owed, null, save);
+      if (was['3da-bank']) assert.match(own.bank ?? '', /25,000/, `${save}: and the savings with it`);
+      // the garages take their day's fee ($100 a car) once the story lets them, as on any day
+      const fee = 100 * (was['3da-garage']?.cars.length ?? 0);
+      assert.ok(end.cash > start - fee, `${save}: ${start}, then ${end.cash}`);
+      assert.ok(end.cash <= 1000000);
+      assert.equal(packages, 0, `${save}: no package for a home while the story runs`);
+      assert.equal(end.special, work, `${save}: the home's package is back once it is done`);
+      assert.deepEqual(await keys(), was, `${save}: homes, garage, cars, drivers, savings and trophies are as they were`);
+      await shot(page, `after-${save}`);
+      // a page loaded again: the game is still theirs, and the story neither comes back nor starts over
+      await page.reload();
+      await page.waitForFunction(() => window.game?.world || !document.querySelector('#thin').hidden);
+      await noCard(page, save);
+      assert.equal(await page.evaluate(() => !!window.opening?.running()), false);
+      assert.deepEqual(await keys(), was, `${save}: after a reload`);
+      console.log(`bring ${save}: $${start}, "${minus.cash}", "${own.cash}" as Otto speaks, $${end.cash} at the end; ${cards} cards`);
+      await done();
+    });
+  }
 } finally {
   await browser?.close();
   await server.close();

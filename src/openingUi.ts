@@ -71,7 +71,7 @@
  */
 import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
-import type { Game } from './game/game';
+import { MAX_CASH, type Game } from './game/game';
 import {
   arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, FEEDBACK_S, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_BRINGS, OTTO_RENT,
   pickPlaces, PLACES, PUMP_NEAR_M, storeRecord, type OpeningRecord, type Places, type Stage,
@@ -107,6 +107,10 @@ export interface OpeningHost {
   paid: () => void;
   /** the film "The Keys" is offered (`films.ts`); it plays or not, and the game goes on after it either way */
   film: () => void;
+  /** the player had a game before the opening (`game/returning.ts`) and brought it: what is theirs is back once it is done */
+  before?: () => boolean;
+  /** the homes hand the stations the package they wait for, if any, again */
+  packages?: () => void;
 }
 
 /** What the opening puts on the page itself: the first seconds' line in the tour's box, the line under the cash, and the cash's blink. */
@@ -449,8 +453,9 @@ export class OpeningUi {
     const { host } = this;
     const { game } = host;
     // a home's package from a save carried into the trial is not offered while the switch is on and the opening
-    // was begun (a trial rule, see the header): the stations' rings stay their own colour and their jobs ordinary
-    if (game.special && !this.failed && begun(this.record)) game.special = null;
+    // was begun (a trial rule, see the header): the stations' rings stay their own colour and their jobs ordinary.
+    // A player who brought their game has it back once the opening is done (`close`)
+    if (game.special && !this.failed && begun(this.record) && (this.running() || !host.before?.())) game.special = null;
     if (!this.running() || !this.laid) {
       this.leave();
       return this.leadNext(dt);
@@ -621,23 +626,24 @@ export class OpeningUi {
     const r = this.record;
     const jobs = this.openJobs();
     const open = jobs.length ? T.openingOrdersOpen(jobs.map((j) => `${j.name} (${whole(metres(j.d))})`).join(', ')) : T.openingOrdersNone;
-    const text = `${T.openingOttoReport(whole(money(OTTO_BRINGS)), whole(money(OTTO_RENT)))} ${T.openingYouEarned(whole(money(r.earned ?? 0)))} ${open}`;
+    const text = `${T.openingOttoReport(whole(money(OTTO_BRINGS)), whole(money(OTTO_RENT)))} ${r.earned ? `${T.openingYouEarned(whole(money(r.earned)))} ` : ''}${open}`;
     this.say('Otto', text, jobs.length ? T.openingNext : T.gotIt, () => {
       const pay = !r.brought;
       r.brought = true;
-      if (pay) game.cash += OTTO_BRINGS;
+      const got = pay ? this.take(OTTO_BRINGS) : 0;
       countOpening('done');
       // the opening is done: the law and the harm are as in any play
       this.go('done');
       if (pay) {
         game.onSave();
         // his delivery, said as a delivery: "Otto delivered: +$96"
-        game.onToast(T.openingOttoPaid(money(OTTO_BRINGS)), 'good');
+        if (got) game.onToast(T.openingOttoPaid(money(got)), 'good');
         game.onSound('deliver');
         host.paid();
       }
       // the opening's orders were no station's job: the pump one was taken at hands its package out as any other
       game.forgetLast();
+      if (host.before?.()) host.packages?.();
       // (the station as it lay when the card came up: a square swapped in while the card was read is `leadNext`'s to follow)
       if (jobs.length) this.next = { place: jobs[0].place, at: jobs[0].at, name: jobs[0].name, world: jobs[0].world, driven: 0 };
     });
@@ -720,18 +726,20 @@ export class OpeningUi {
     game.place('sedan', spot.x, spot.y, spot.th);
   }
 
-  /** Otto at the gate: his line (the minus goes, today's rent is handed over, once), then the one delivery. */
+  /** Otto at the gate: his line (the minus goes as he speaks; today's rent is handed over as it is closed, once), then the one delivery. */
   private gate(): void {
     const r = this.record;
-    if (!r.rent || r.debt) {
+    if (!r.rent) {
+      // "that settles the bank": the own amount is back as he starts to speak, not when his card is closed (the
+      // drawing accepted on 24 December). Under the card the steps stand still, so the line under the cash goes here
+      r.debt = this.noted = false;
+      this.host.caption(null);
+      this.host.invalidate();
+      storeRecord(r);
       this.say('Otto', T.openingOttoGate, T.gotIt, () => {
-        const { game } = this.host;
-        r.debt = false;
-        if (!r.rent) {
-          r.rent = true;
-          game.cash += OTTO_RENT;
-          game.onSave();
-        }
+        r.rent = true;
+        this.take(OTTO_RENT);
+        this.host.game.onSave();
         storeRecord(r);
       });
       return;
@@ -743,6 +751,19 @@ export class OpeningUi {
   /** Otto's delivery was taken: the stage `delivery` begins, and the order with its next step. */
   private afterGate(): void {
     this.go('delivery');
+  }
+
+  /**
+   * Otto hands over `n`: what fits under the most cash there is (`MAX_CASH`), as the game's own pay is. Returns what
+   * did, and says so where nothing or not all of it could be taken: the game says it only as the limit is reached.
+   */
+  private take(n: number): number {
+    const { game } = this.host;
+    const had = game.cash;
+    game.cash += n;
+    const got = game.cash - had;
+    if (got < n && had >= MAX_CASH) game.onToast(T.maxCash(money(MAX_CASH)), 'good');
+    return got;
   }
 
   /** An order of the game's own, from where the player is to `drop`: the goods are on board at once. */

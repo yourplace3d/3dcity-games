@@ -1322,6 +1322,8 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 #hud #cash.debt { color: #ff7a6b; }
 /* the driving skill's row makes room for it, as it does for the savings on a phone: the box keeps clear of the task */
 #hud .stats:has(#opening-debt:not([hidden])) #skill { display: none; }
+/* nor "Bank $25,000" under "−$750", for a player from before who has savings: it is back with their own amount */
+#hud .stats:has(#opening-debt:not([hidden])) #saved { display: none; }
 #opening-debt { display: block; max-width: 13em; color: #ff9d91; font-size: 11px; line-height: 1.25; font-weight: 600; }
 /* on a narrow phone the box ends before the radio's button (its left edge is 208 px from the right, `#btn-radio`
    under 440 px): at 320 px the line had widened the box under it, and the minus lost its last digit there */

@@ -883,6 +883,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           // "The Keys" at the van's handover (`films.ts`): its player shows it once a browser, or not at all
           // where films are switched off; the game stands still behind it and goes on when it ends or is skipped
           film: () => films.offer('keys'),
+          before: chaptersGone,
+          packages: () => homes?.packagesAgain(),
           ...openingPage(),
         });
         (window as unknown as { opening: OpeningUi }).opening = opening;

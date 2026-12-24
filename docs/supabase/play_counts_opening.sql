@@ -2,9 +2,12 @@
 -- Adds three kinds to count_play: pump, opening and otto (the owner, 23 December 2026: "Yes build the counts
 -- in"), six words to the kind opening for a day's list of orders finished ('list5' to 'list10'), and the word
 -- '40m' to the kind duration (the owner, 24 December 2026, asked whether to add these two: "If u say we need
--- them"). Nothing else of the function changes. No backfill, no new table or column, no identifier.
+-- them"), and a fourth kind, skill, for a driving level reached ('level2' to 'level6' and 'level7plus'; the owner,
+-- 24 December 2026, asked whether three more counts go in with the opening's database change: "Yes add the three
+-- counts with the opening"; the list and '40m' are the other two). Nothing else of the function changes. No
+-- backfill, no new table or column, no identifier.
 -- Written from the function live on the server on 23 December 2026 (read with a select; its md5 is the one
--- the guard asks for). Until this is applied the server drops the three kinds and '40m', so the game counts none
+-- the guard asks for). Until this is applied the server drops the four kinds and '40m', so the game counts none
 -- of them.
 begin;
 
@@ -27,7 +30,7 @@ declare
   today date := (now() at time zone 'utc')::date;
 begin
   -- only the words the game sends; anything else is dropped
-  if count_play.kind not in ('new', 'back', 'start', 'run', 'home', 'rent', 'guess', 'time', 'city', 'chapter', 'discord', 'tour', 'invite', 'firsthome', 'story', 'result', 'duration', 'journey', 'pump', 'opening', 'otto') then return; end if;
+  if count_play.kind not in ('new', 'back', 'start', 'run', 'home', 'rent', 'guess', 'time', 'city', 'chapter', 'discord', 'tour', 'invite', 'firsthome', 'story', 'result', 'duration', 'journey', 'pump', 'opening', 'otto', 'skill') then return; end if;
   if count_play.kind in ('new', 'back') and d not in ('direct', 'youtube', 'search', 'challenge', 'link', 'wish') then d := 'other'; end if;
   if count_play.kind = 'home' and d not in ('flat', 'house', 'building') then d := ''; end if;
   if count_play.kind = 'duration' and d not in ('touched', '1m', '5m', '20m', '40m') then return; end if;
@@ -66,6 +69,9 @@ begin
   -- Otto's offer (OTTO): his card shown for the first time or again, a no, and the yes with the showing it came
   -- on (the first, the second, a later one). Anything else is dropped.
   if count_play.kind = 'otto' and d not in ('offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus') then return; end if;
+  -- a driving level reached (SKILL), with the number the player reads: 'level2' to 'level6', and 'level7plus' for
+  -- level 7 and every level after it. Anything else is dropped.
+  if count_play.kind = 'skill' and d not in ('level2', 'level3', 'level4', 'level5', 'level6', 'level7plus') then return; end if;
   if count_play.kind in ('start', 'run', 'rent', 'guess') then d := ''; end if;
   -- a city being played: one of the well-known cities by name, else the one-degree square of the place
   -- ("53,9"), else 'other'. Never a name a visitor typed. Squares: at most 500 different ones a day.

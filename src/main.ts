@@ -17,7 +17,7 @@ import { dragAngle, dragSpot } from './firstDrive';
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
-import { journey, cameByVideo, countCity, countMade, countOpened, countOpeningBack, countPlay, countTime, countVisit, playingAt } from './linkCount';
+import { journey, cameByVideo, countCity, countMade, countOpened, countLevel, countOpeningBack, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, saveConfirmed, savePending, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
@@ -2586,6 +2586,8 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
 /** A new level: a banner across the middle for a few seconds, over the game but not in its way. */
 let levelT = 0;
 function levelUp(level: number): void {
+  // counted as it is reached, with the number the banner shows (`countLevel`), also where the banner stays away
+  if (!BAKED) countLevel(level);
   // (not while the haulage opening's trial runs: one new thing per drive, and this banner came up with Otto's ask)
   if (opening?.running()) return;
   $('levelup-title').textContent = T.levelUpTitle;

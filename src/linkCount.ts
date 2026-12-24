@@ -25,7 +25,8 @@
  * "Yes build the counts in"). The game sends them wherever it sends any count, which is the live game; the
  * database drops these three kinds, and the word "40m" of the kind "duration", until
  * `docs/supabase/play_counts_opening.sql` is applied on the owner's word. Their words are listed and explained
- * where they are sent, at the end of this file.
+ * where they are sent, at the end of this file. With them, and dropped by the database until the same change: a
+ * driving level reached (kind "skill"; the owner, 24 December 2026: "Yes add the three counts with the opening").
  *
  * A preview and the dev server send nothing. There, each word that would have been counted is kept in a list
  * in the page's memory with the active minute and second it happened at (`notSent`), and the developer console
@@ -560,4 +561,36 @@ export function countOtto(what: 'shown' | 'no' | 'yes'): void {
   if (!firstTime('otto:yes', pageOnly())) return;
   const asks = ottoAsks();
   send('otto', asks <= 1 ? 'yes1' : asks === 2 ? 'yes2' : 'yes3plus');
+}
+
+// ---------------------------------------------------------------- a driving level reached
+
+/**
+ * A driving level reached (`game/skill.ts`), kind "skill": "level2" to "level6", and "level7plus" for level 7
+ * and every level after it. The number in the word is the one the player reads on the banner ("Level 2"); the
+ * game's own count of levels begins at 0, so its level 1 is "level2". Each word once a browser, sent as the
+ * level is reached while playing. No backfill: a level a browser holds already is never counted, and where one
+ * bank of points passes two levels only the level reached is. Not part of the opening: counted for every player
+ * of the live game. The owner, 24 December 2026, asked whether three more counts go in with the opening's
+ * database change: "Yes add the three counts with the opening" (the other two: a finished list and "40m").
+ * The database drops the kind until `docs/supabase/play_counts_opening.sql` is applied.
+ */
+export const SKILL = ['level2', 'level3', 'level4', 'level5', 'level6', 'level7plus'] as const;
+
+/**
+ * The word for a level reached, from the game's count of it (`levelUp` of `game/skill.ts`: 0 for the level the
+ * player reads as 1). Null for the first level, which nobody reaches, and for what is no level.
+ */
+export function levelWord(level: number): (typeof SKILL)[number] | null {
+  if (!Number.isInteger(level) || level < 1) return null;
+  return level >= 6 ? 'level7plus' : (`level${level + 1}` as (typeof SKILL)[number]);
+}
+
+/**
+ * A level reached, once a browser for each word. Where nothing is sent (a preview, the dev server, a test
+ * browser) it is counted for the page alone, like the opening's: nothing is read from or written to the browser.
+ */
+export function countLevel(level: number): void {
+  const word = levelWord(level);
+  if (word && firstTime(`skill:${word}`, pageOnly())) send('skill', word);
 }

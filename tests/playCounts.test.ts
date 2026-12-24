@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from '../docs/supabase/play_counts_opening.sql?raw';
 import live from '../docs/supabase/play_counts_outcomes.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OTTO, homeTimeBand, listWord } from '../src/linkCount';
+import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OTTO, SKILL, homeTimeBand, levelWord, listWord } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -91,11 +91,11 @@ describe('the database knows every word the game sends (docs/supabase/play_count
   });
   it('is written from the function live on the server, and changes it only there: the paste stops if it is not', () => {
     const fn = (text: string) => /as \$\$([\s\S]*?)\$\$;/.exec(text)?.[1] ?? '';
-    // the three new kinds and their lines (each with the two lines of comment above it) and the word '40m' taken out again
+    // the four new kinds and their lines (each with the two lines of comment above it) and the word '40m' taken out again
     const previous = fn(sql)
-      .replace(", 'pump', 'opening', 'otto')", ')')
+      .replace(", 'pump', 'opening', 'otto', 'skill')", ')')
       .replace("('touched', '1m', '5m', '20m', '40m')", "('touched', '1m', '5m', '20m')")
-      .replace(/^(?:  --.*\n){2}  if count_play.kind = '(?:pump|opening|otto)'.*\n/gm, '');
+      .replace(/^(?:  --.*\n){2}  if count_play.kind = '(?:pump|opening|otto|skill)'.*\n/gm, '');
     expect(previous).not.toEqual(fn(sql));
     expect(previous).toEqual(fn(live));
     // the md5 of the function as it was live on 23 December 2026, which is the outcomes file's
@@ -111,6 +111,18 @@ describe('the database knows every word the game sends (docs/supabase/play_count
     expect([...OPENING_LIST]).toEqual(['list5', 'list6', 'list7', 'list8', 'list9', 'list10']);
     expect(new Set(OPENING).size).toBe(OPENING.length);
     for (const k of ['pump', 'opening', 'otto']) expect(listed('if count_play.kind not in')).toContain(k);
+  });
+  it('lists every word of a driving level reached, and no other: the number the player reads, 2 to 6 and 7 or more', () => {
+    expect(listed("if count_play.kind = 'skill'")).toEqual([...SKILL]);
+    expect([...SKILL]).toEqual(['level2', 'level3', 'level4', 'level5', 'level6', 'level7plus']);
+    expect(listed('if count_play.kind not in')).toContain('skill');
+    // the game counts its levels from 0 and shows one more (`T.levelUpName(level + 1, …)` in main.ts): the word has the number shown
+    expect(sources['../src/main.ts']).toContain('T.levelUpName(level + 1, ');
+    expect([1, 2, 3, 4, 5, 6, 7, 29].map(levelWord)).toEqual(['level2', 'level3', 'level4', 'level5', 'level6', 'level7plus', 'level7plus', 'level7plus']);
+    // the first level is held from the start, and what is no level has no word
+    expect([0, -1, 1.5, NaN, Infinity].map(levelWord)).toEqual([null, null, null, null, null]);
+    // sent as the level is reached, before anything keeps the banner away
+    expect(sources['../src/main.ts']).toMatch(/function levelUp\(level: number\): void \{\n(?:\s*\/\/.*\n)*\s*if \(!BAKED\) countLevel\(level\);/);
   });
   it('puts a time to the home in one of four bands of minutes', () => {
     expect([0, 179, 180, 299, 300, 479, 480, 5000].map(homeTimeBand)).toEqual(['home-u3', 'home-u3', 'home-3to5', 'home-3to5', 'home-5to8', 'home-5to8', 'home-over8', 'home-over8']);
@@ -265,6 +277,20 @@ describe('counting the haulage opening, Otto and the pump', () => {
     expect(store.size).toBe(0);
   });
 
+  it('counts a driving level reached once a browser for each word, and no level held before', async () => {
+    let c = await page();
+    // level 2 and 3 on the banner, level 3 again, the first level and no level
+    for (const n of [1, 2, 2, 0, NaN]) c.countLevel(n);
+    expect(sent).toEqual(['skill:level2', 'skill:level3']);
+    c = await page();
+    // a page loaded again: neither is sent again; levels 7, 8 and 30 share one word, sent once
+    for (const n of [1, 2, 6, 7, 29, 4]) c.countLevel(n);
+    expect(sent).toEqual(['skill:level2', 'skill:level3', 'skill:level7plus', 'skill:level5']);
+    // no backfill: nothing was sent for level 4 or 6, which this browser passed in one bank or held already
+    expect(JSON.parse(store.get('3da-counted')!)).toEqual(['skill:level2', 'skill:level3', 'skill:level7plus', 'skill:level5']);
+    expect([...store.keys()]).toEqual(['3da-counted']);
+  });
+
   it('counts forty minutes of active play as it counts twenty: once a page, after the others', async () => {
     const c = await page();
     const words: string[] = [];
@@ -375,6 +401,7 @@ describe('counting the haulage opening, Otto and the pump', () => {
     c.countOtto('shown');
     c.countOtto('no');
     c.countOtto('yes');
+    c.countLevel(1);
     c.countFirstHome('offered');
     c.countPlay('run');
   };
@@ -422,13 +449,14 @@ describe('counting the haulage opening, Otto and the pump', () => {
     // which is today's game, notes itself in the browser as it does live
     expect([...store.keys()]).toEqual(['3da-counted']);
     expect(JSON.parse(store.get('3da-counted')!)).toEqual(['firsthome:offered']);
-    for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump|opening|otto/);
+    expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('skill:level2');
+    for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump|opening|otto|skill/);
   });
 
   it('where nothing is sent, the opening and Otto are counted for the page alone: a second play in that browser lists them again', async () => {
     vi.stubEnv('VITE_PREVIEW', 'pr-999');
     // what an earlier build of the trial left in this browser is not read either
-    store.set('3da-counted', JSON.stringify(['opening:begin', 'otto:yes']));
+    store.set('3da-counted', JSON.stringify(['opening:begin', 'otto:yes', 'skill:level2']));
     store.set('3da-otto-asks', '4');
     store.set('3da-opening-day', '2027-01-09');
     const before = JSON.stringify([...store]);
@@ -441,7 +469,9 @@ describe('counting the haulage opening, Otto and the pump', () => {
       c.countOtto('shown');
       c.countOtto('yes');
       c.countOpening('done');
-      expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toEqual(['opening:begin', 'opening:home-u3', 'otto:offered', 'otto:yes1', 'opening:done']);
+      c.countLevel(1);
+      c.countLevel(1);
+      expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toEqual(['opening:begin', 'opening:home-u3', 'otto:offered', 'otto:yes1', 'opening:done', 'skill:level2']);
     }
     expect(JSON.stringify([...store])).toBe(before);
     expect(fetched).not.toHaveBeenCalled();

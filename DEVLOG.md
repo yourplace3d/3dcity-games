@@ -367,6 +367,11 @@ it sat behind `?try=haulage`, which only a preview and the dev server read.
   session said yes to these two): a day's list of orders finished, with its length (`opening`: `list5` to
   `list10`), and forty minutes of active play (`duration`: `40m`). Both are in the proposed database change
   with the opening's other words. [The counts](docs/opening-counts.md).
+- **A third count** (the owner, 24 December, asked whether three more counts go in with the opening's database
+  change: "Yes add the three counts with the opening"; the two above are the other two): a driving level reached
+  (`skill`: `level2` to `level6`, `level7plus`, the number the banner shows), each once a browser, for every
+  player of the live game and not only in the opening. No backfill: a level held already is never counted. In
+  the same proposed database change.
 
 **Not done. Each waits for the owner's word, asked for on its own:**
 

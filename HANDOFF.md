@@ -54,6 +54,15 @@ story". **Merge, the counts' SQL and the deploy each still need his word.**
   `listWord`, `countOpeningList` and the fifth threshold (2,400 s, `40m`) in `linkCount.ts`. The SQL has the new
   words and is otherwise untouched; `tests/playCounts.test.ts` takes `40m` out again before comparing with the
   live function.
+- **A level reached** (added after, one commit; the owner, 24 December: "Yes add the three counts with the
+  opening"): kind `skill`, `SKILL`, `levelWord(level)` and `countLevel(level)` at the end of `linkCount.ts`,
+  called first thing in `levelUp()` in `main.ts`, before the line that keeps the banner away while the opening
+  runs (the opening's drives earn points, so a level can be reached there unseen; it is counted). `levelUp` of
+  `game/skill.ts` is 0-based and the banner shows one more: the word has the banner's number. Once a browser
+  through `firstTime('skill:…', pageOnly())`, so `3da-counted` in the live game and nothing kept on a preview or
+  the dev server; not in a `BAKED` build (`!BAKED`, as `run` and the time). Only the level reached is counted
+  where one bank passes two, since counting those between would count levels held before. The SQL has a fourth
+  kind and its line; the test takes it out with the others. Unit tests only: no browser check was run for it.
 - **Tests:** `tests/openingSwitch.test.ts` (new) loads the switches as a live build, a preview, the dev server
   and a `BAKED` build would, and carries out "Start fresh" in a live build; the switch groups in
   `tests/opening.test.ts` and `tests/pump.test.ts` were rewritten; a group for the finished list (rule and

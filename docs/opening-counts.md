@@ -4,9 +4,11 @@
 switched on later by one database change on his word: "Yes build the counts in". On 24 December 2026, asked
 whether two more should be added (a finished list of orders with its length, and a longer band of time played):
 "If u say we need them". The building session said yes to these two; they are in the same file and the same
-database change.
+database change. The same day, asked whether three more counts go in with the opening's database change: "Yes
+add the three counts with the opening". Those two are two of the three; the third is a driving level reached
+(kind `skill`), in the same file and the same database change.
 
-Three new kinds of `count_play` are in the game's code ([`src/linkCount.ts`](../src/linkCount.ts)), and one new
+Four new kinds of `count_play` are in the game's code ([`src/linkCount.ts`](../src/linkCount.ts)), and one new
 word of the kind `duration`. The database does not know them yet, so it drops them: nothing is counted until
 [`supabase/play_counts_opening.sql`](supabase/play_counts_opening.sql) is applied, and that waits for the
 owner's word. Every function below has its caller on the branch `claude/haulage-opening`. Since 24 December
@@ -41,17 +43,18 @@ price, no place.
 | | `no` | he is turned down | every time |
 | | `yes1`, `yes2`, `yes3plus` | the yes, with the showing it came on | once a browser |
 | `duration` | `40m` | forty minutes of active play on a page, beside `touched`, `1m`, `5m` and `20m` and counted as they are | once a page |
+| `skill` | `level2`, `level3`, `level4`, `level5`, `level6`, `level7plus` | a driving level reached while playing, with the number the player reads on the banner ("Level 2"); `level7plus` is level 7 and every level after it | once a browser, each word |
 
 Functions: `countPump(word)`, `countOpening(stage)`, `countOpeningHomeTime()`, `countOpeningHarm(what)`,
-`countOpeningBack()`, `countOpeningList(orders)`, `countOtto('shown' | 'no' | 'yes')`; `40m` is one more
-threshold of `countTime`.
+`countOpeningBack()`, `countOpeningList(orders)`, `countOtto('shown' | 'no' | 'yes')`, `countLevel(level)`;
+`40m` is one more threshold of `countTime`.
 
 ## What is kept in the browser
 
 No count carries any of these three; the counts are words and numbers only.
 
-- `3da-counted`: the list of what was counted once (as `opening:begin`, `otto:yes`), the same list the way to a
-  first home uses.
+- `3da-counted`: the list of what was counted once (as `opening:begin`, `otto:yes`, `skill:level2`), the same
+  list the way to a first home uses.
 - `3da-opening-day`: the day the opening was finished, like `3da-visit-day`.
 - `3da-otto-asks`: how often Otto's card was shown.
 
@@ -71,7 +74,8 @@ once a page there, and `countOpeningBack` does nothing. So playing the opening o
 leaves its own keys (`haulage-opening`, `haulage-returning`) and no `3da-` key of the counts (seen in the browser
 check). **The live game is different, and is meant to be:** it sends its counts, so it keeps the three keys above,
 and with an online save they travel as described. The way to a first home, which is the game as it was, notes
-itself in `3da-counted` everywhere as before. A finished list and `40m` keep nothing anywhere.
+itself in `3da-counted` everywhere as before. A finished list and `40m` keep nothing anywhere. A level reached
+is kept as the opening's stages are: in `3da-counted` in the live game, for the page alone where nothing is sent.
 
 ## Reading them
 
@@ -102,6 +106,20 @@ itself in `3da-counted` everywhere as before. A finished list and `40m` keep not
   that went on. The older kind `time` (the band a visit was in when the page was first hidden) is unchanged,
   with `over20` as its last band.
 
+- **A level reached** (`skill`). The word has the number the player reads: the game counts its levels from 0
+  and shows one more (`levelUp()` in `src/main.ts`), so the game's level 1 is `level2`. There are 30 levels;
+  `level7plus` is sent once, at the first of levels 7 to 30 a browser reaches. It is not part of the opening:
+  it is counted for **every player of the live game**, also one who carries on as before and one who never sees
+  the opening. `classic` is a word of previews and the dev server, where nothing is sent either way; there the
+  level goes on the list like any other word. A build with its map shipped beside the page counts no level, as
+  it counts no run and no time. **No backfill:** a level a browser already holds on the day of the deploy is
+  never counted, so in the first weeks `level2` is mostly new players and the higher words are players from
+  before moving up; `level3` over `level2` means little until the players who began after the deploy have had
+  time. Where one bank of points passes two levels, only the level reached is counted. It is sent as the level
+  is reached, also during the opening, where the banner stays away (the opening shows no driving skill, but
+  its drives earn points). Once a browser undercounts and overcounts as the other such words do: a browser that
+  keeps nothing sends a word again after a level reached again from zero, and an older save loaded can do the same.
+
 ## In a preview: a list on the screen, no database
 
 A preview and the dev server send nothing, as before. Each word that would have been counted there is kept in
@@ -114,7 +132,7 @@ single plays, good for timing and for seeing that each word fires.
 One database change: paste [`supabase/play_counts_opening.sql`](supabase/play_counts_opening.sql). It was
 written from the function live on the server on 23 December 2026 and stops without changing anything if the
 function there is another one by then (md5 `6493d73f167672b36a719810984df64a`, the function of
-[`play_counts_outcomes.sql`](supabase/play_counts_outcomes.sql)). It adds the three kinds and their word lists,
+[`play_counts_outcomes.sql`](supabase/play_counts_outcomes.sql)). It adds the four kinds and their word lists,
 the six `list` words among them, and `40m` to the words of `duration`, and changes nothing else. The live game
 of today sends none of these, so the change can be applied before the deploy without any effect on it. [`tests/playCounts.test.ts`](../tests/playCounts.test.ts) holds the word lists of the
 code and of this file together.

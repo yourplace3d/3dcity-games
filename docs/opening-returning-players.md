@@ -2,7 +2,8 @@
 
 Written 24 December 2026 by the Claude session "serene-sagan" as a build plan. **Nothing of it is built, and
 only the first section is the owner's.** Everything else is this plan's proposal, marked as such, or an open
-question for him ([the list](#questions-only-the-owner-can-answer)).
+question for him ([the list](#questions-only-the-owner-can-answer)). His answers of the same day to the first
+round of questions are built in.
 
 Not to be confused with [players who come back](plan-returning-players.md) of 23 November, which is about rent,
 the bank mission and the menu.
@@ -27,10 +28,21 @@ What that decides:
 - Second level, after "learn about the story": restart fresh, or take the riches of the save and continue.
 - When the story's missions are played, these players are asked for feedback, with the link to the Discord.
 
-What it leaves open ("if possible", and everything not said): a short message from inside the game or an email
-address; what "riches" carries and what the story does with it; whether a fresh start keeps the old game;
-whether "as is" is asked again. Earlier, on another subject, he said that importing old saved games "will be an
-extra step in losing active players" (20 December, in **Now**): a reason to keep this to two short cards.
+Earlier, on another subject, he said that importing old saved games "will be an extra step in losing active
+players" (20 December, in **Now**): a reason to keep this to two short cards.
+
+### His answers to this plan's questions, 24 December 2026
+
+| Asked | The owner | What it settles |
+| --- | --- | --- |
+| Who gets the choice: a browser only seen before too? | "Exactly but seen before browser of course also connected to release date" | Both conditions hang on the release: a browser seen before it, or a save from before it. A browser that only looked once before the release gets the card too. |
+| First level: continue as is, or learn about the story? | "Right question is, keep game as is online or does it just mean transferring players without having the story and just leave them free to play. However it should get a reminder for not having changed?" | **Not settled: a question back to us.** Answered in [section 2](#continue-as-is-one-game-or-the-old-version-kept-online), with a recommendation. That a player who did not change gets a reminder is his. |
+| Second level: start fresh, or take your riches? | "Exactly" | The second level stands as read. |
+| Feedback asked after the story's missions? | "Exactly" | Stands as read. |
+| What "riches" carries into the story | "do what you deem easier to implement" | Left to the build. Worked out in [section 2](#take-your-riches-and-continue-which-way-is-easier). |
+| Start fresh: is the old save kept? | He pointed back to the first question: what it costs, and the space. | Not settled. The cost is in [section 2](#restart-fresh-the-smallest-rules-proposed). |
+| A message to him | "Discord goes in the other question is what feels more like not leaving the game?" | The Discord link is decided. Box or mail link is open, judged on that question in [section 4](#the-second-way-beside-discord-what-feels-more-like-not-leaving-the-game). |
+| Asked once, or reachable later? | "Always on restart/load" | For a player who continued as is, the offer comes again at every start or load. How lightly is this plan's proposal ([section 3](#the-reminder-at-every-start-or-load)). |
 
 ## 1. Telling a returning player from a newcomer
 
@@ -81,8 +93,11 @@ never got that far, and `3da-visit-day` and `3da-save-at` are overwritten on eve
 
 ### Proposed: recognise by what is missing, not by a date
 
-A save from before the release is **a game in the browser with no trace of the opening.** No date is needed, and
-it stays right whatever day the opening goes live.
+"Connected to release date" (the owner, above) can be kept without storing or comparing a date: the first time
+a browser opens the build that has the opening, it is sorted once and the answer is written down. From that
+moment on the release lies behind it. So a browser from before the release is **a browser that holds anything of
+the game and no trace of the opening**, a save from before it is the same with a game in it, and it stays right
+whatever day the opening goes live.
 
 One pure function, read **once as the page opens**: after `cloudArrive` has had its turn (`main.ts` 3181, so that
 a game loaded from a device link is judged too) and before any place is started (`main.ts` 3223 on). It must not
@@ -95,9 +110,10 @@ In this order:
 2. The opening was begun or finished here (`begun(loadRecord())`, `opening.ts` 168), or `3da-opening-day` is
    there (it travels in an online save, so a second device that loads a game whose opening is done is not asked
    again): **in the story**, no card.
-3. A game is there: `3da-coached` is `'1'`, or `drive-it-3d` has a delivery or cash, or there is a home
-   (`3da-homes`), savings (`3da-bank`), a garage or car (`3da-garage`) or a story (`3da-story`): **from before**,
-   the card is due.
+3. Something of the game is there: a visit day (`3da-visit-day`: the browser was seen), `3da-coached` is `'1'`,
+   `drive-it-3d`, a home (`3da-homes`), savings (`3da-bank`), a garage or car (`3da-garage`) or a story
+   (`3da-story`): **from before**, the card is due. Whether there is anything to carry (a delivery, cash, a home)
+   is noted beside it, for the second card's words.
 4. Anything else: **a newcomer**. Written down at once as such, so that a first visit that ends on a thin map
    with today's tour (`opening.begin()` false, `main.ts` 1162) is not taken for a returning player next time.
 
@@ -105,11 +121,13 @@ A new key, `haulage-returning`, holds the answer: `{ v: 1, choice: 'new' | 'asis
 feedback: '' | 'shown' | 'done' }`. Its name is outside `3da-` for the reason the opening's own key is
 (`opening.ts` 10–12): no online save carries it and none replaces it. No day is kept in it.
 
-Two things to know:
+Three things to know:
 
-- **"Not a first time seen player".** A browser that only looked once (a `3da-visit-day`, a language, nothing
-  played) is "seen before" but has nothing to continue and no riches. Proposed: it gets the opening like a
-  newcomer, with no card. This is a reading of his sentence, so it is [question 1](#questions-only-the-owner-can-answer).
+- **A browser seen before with nothing played** gets the card, on his word. It has nothing to continue and no
+  riches, so for it "start fresh" and "bring my game" come to the same; proposed: its second card has one way in
+  ("Play the story") and nothing is set aside.
+- **A language alone** (`3da-lang`) is not "seen": whether the game writes it without a touch was not checked,
+  so the visit day is the mark.
 - **The opening's record at go-live.** For the trial the record lives outside the save. If it stays there when
   the opening is live, a player's online save will not say that the opening was played, apart from
   `3da-opening-day`. That is a decision of the go-live step, not of this plan; rule 2 above works either way.
@@ -138,9 +156,25 @@ plan replaces that rule with the choice.
 | Fines | None while the opening runs, as for everyone. | Keep: a few minutes without fines harm nothing. |
 | Homes claimed on the server (`3da-owner`) | Untouched. | Keep. |
 
-### "Take your riches and continue": the smallest rules (proposed)
+### "Take your riches and continue": which way is easier
 
-1. The save is not changed by the choice. The opening plays on top of it, as built.
+The owner, 24 December: "do what you deem easier to implement". Two ways were weighed against the code.
+
+| | On top: the story plays over the save | Set aside: the story plays on a clean game, the save joins at the end |
+| --- | --- | --- |
+| What exists | The trial runs this way today for any browser with a game (rule 13; "A carried-over save" in the build's notes; a tester's save with cash is why `debtText` ignores the cash, `opening.ts` 171–179). | The keep-and-swap of "restart fresh" below, which is needed anyway. |
+| What must be built | The two fixes of the table above. | The same two fixes, since after the join the old story and the opening's record meet again; a join (the story's cash and deliveries added to the old game, up to `MAX_CASH`, `game.ts` 339); a page start for it, because the modules read their keys once as the page opens, either right after Otto's last card or put off to the next visit. |
+| What the player sees | Their cash, homes and cars all the way, the minus over the cash for one drive. | Cash 0 and no homes until the story ends: riches taken along that are not there. |
+| What is lost | Nothing. | Rent and drivers' pay for every day the story takes: both are paid by the day one comes back and "a day missed is not made up" (`homes.ts` 3–4). Saving online is off meanwhile. A player who leaves mid-story sits in the clean game until the menu's switch. |
+| Risk | Old games differ (a chapter open, a repair under way, a party, hired drivers) and each can meet the opening. Most are already kept quiet while it runs (`tutoring()`, `offersBlocked()`, `storyQuiet()`); three things were not checked ([below](#not-checked)). | One path, the newcomer's, which the build's browser check already plays. |
+
+**So the guess that setting the save aside is easier is not borne out by the code: on top is less to build and
+takes nothing from the player.** It is what this plan builds. Setting aside stays the way out if the browser
+check with a rich game finds more collisions than the two known; the slot it needs exists by then.
+
+The rules, on top (proposed):
+
+1. The save is not changed by the choice. The opening plays over it, as built.
 2. Nothing is taken and nothing is reset. What the story hands out is cash only: the rent, Otto's share, the
    deliveries' pay (about $300 to $500 in all, an estimate from the constants in `opening.ts` 26–41).
 3. While the opening runs, what is quiet for a newcomer is quiet for them.
@@ -152,31 +186,62 @@ plan replaces that rule with the choice.
 
 ### "Restart fresh": the smallest rules (proposed)
 
+Whether the old game is kept is not settled: the owner pointed back to what it costs. The cost first.
+
+- **Space, in the browser:** one more key with the old game as text. A game that is saved online is at most
+  120,000 characters (`cloud.ts` 28, `fitsOnline` 99); how big real games are was not measured. A browser gives
+  a site about 5 million characters (a general figure, not measured here). The copy costs the owner nothing: no
+  server, no database.
+- **Space, on the server:** none for the copy. If the player saved online, the old game's row stays as it is. If
+  they then save the fresh game under a name, that is a second row; the server holds up to 20,000 and deletes
+  one not changed for six months (`docs/supabase/saves_limits.sql`).
+- **Work:** the keep-and-swap is about half a day of the build (estimate) and is the same code the set-aside
+  way of riches would use.
+- **Not keeping it** costs a player who regrets the tap everything they had, with no way back, unless they had
+  saved online and still hold the device link.
+
+Proposed: keep it. The rules:
+
 1. **The old game is kept in this browser** under one more key outside the save, `haulage-before`: every game key
-   as text, with the four keys of saving online. Proposed: for good, until the player throws it away
-   ([question 3](#questions-only-the-owner-can-answer)). An online save is at most 120,000 characters
-   (`cloud.ts` 28), so the copy is small beside a browser's store; if it cannot be written, nothing is removed
-   and the card says so (as `cloud.ts` 224–255 puts back what it could not replace).
+   as text, with the four keys of saving online. For good, until the player throws it away. If it cannot be
+   written, nothing is removed and the card says so (as `cloud.ts` 224–255 puts back what it could not replace).
 2. Then the progress keys are removed, the settings stay (language, sound, view, name, this browser's
    scoreboard, films seen, what was counted), and the page starts again (`location.reload()`, as after a device
    link, `main.ts` 3181): several modules read their keys once as the page opens.
-3. **Saving online goes with the old game.** The fresh game starts with saving off; otherwise its first upload
-   would overwrite the old game on the server. The old copy on the server is left alone (the server deletes a
-   save not changed for six months, `docs/supabase/saves_limits.sql`; the copy in the browser does not depend on
-   it). Homes claimed on the server stay claimed under the old owner code.
+3. **An online save goes with the old game.** The fresh game starts with saving off; otherwise its first upload
+   would overwrite the old game on the server. The old copy on the server is left alone and is deleted there
+   after six months without a change; the copy in the browser does not depend on it, and a player who switches
+   back later is asked to save again (the game's own "missing" path, `cloud.ts` 106–108, 192–199). Homes claimed
+   on the server stay claimed under the old owner code.
 4. **The way back** is a line in the menu: "Switch to my old game". It swaps the two: the fresh game goes into
    the slot, the old one comes back, the page starts again. Nothing is ever deleted by a tap.
 5. The fresh game is a newcomer's from there on, counted as "fresh".
 
-### "Continue as is": the smallest rules (proposed)
+### "Continue as is": one game, or the old version kept online?
 
-1. Written down once; **the card never comes again.**
-2. The opening never starts by itself in this browser (`OpeningUi.wanted`, `openingUi.ts` 241–247, gets one more
-   condition). Today's game goes on: tour done, story at its chapter.
-3. **It stays reachable:** one line on the menu's first tab, where the Discord line sits (`index.html` 257,
-   `main.ts` 2745–2747): "The new story: play it". It opens the second card.
-4. A consequence for the go-live step, not for this build: as long as there are "as is" players, today's story
-   and its chapters 1 to 3 cannot be taken out of the game.
+The owner, 24 December: "Right question is, keep game as is online or does it just mean transferring players
+without having the story and just leave them free to play. However it should get a reminder for not having
+changed?"
+
+| | The old version kept online beside the new one | One game: the new build, the story left off for them |
+| --- | --- | --- |
+| What it is | Today's build frozen at a second address; "as is" sends the player there. | "As is" is one answer kept in the browser. The opening does not start by itself; everything else is the current game. |
+| Space | About 7 MB of files (the `dist` folder of this checkout, measured with `du`; not the build that is live). Not the cost that matters. | None. |
+| The save | The game is uploaded to one folder of one site (`.github/workflows/pages.yml`, "Deploy the game"). A second folder on the same site shares the browser's store with the first, since a browser keeps it per site, not per folder: **both builds would read and write the same game.** The old one rewrites keys by its own rules and can drop what a newer build added to them. On another site it starts empty, and each browser's game has to be carried over, as was done once (`tools/carry-in.js`). | One game, one set of keys, as today. |
+| The database | Both builds call the same functions for saves, homes claimed, scores and counts (`cloud.ts` 16, `linkCount.ts` 43–44). Every later change to one of them has to keep the frozen build working, for as long as it is online. Their counts land in the same words and cannot be told apart. | One caller. |
+| Upkeep | Two builds to keep working: a fault in the old one is fixed twice or stays. The deploy uploads one folder and would need a second target. Nothing new ever reaches the players there. | Today's story and tour stay in the code for as long as such players exist: chapters 1 to 3 cannot be taken out at go-live. That is code already written and tested. |
+| The reminder he asks for | Needs a change to the frozen build, or a line only on the new one, which they no longer open. | A line in the same game, at every start. |
+
+**Recommended: one game, no old version. The code does not speak against it; it speaks for it.** `wanted`
+(`openingUi.ts` 241–247) already decides for each visit whether the opening owns it, and with a "no" the game is
+today's: tour done, story at its chapter, free to play. Proposed, not decided.
+
+The rules for one game (proposed):
+
+1. The answer is written down once. The **card** comes once.
+2. The opening never starts by itself in this browser (`wanted` gets one more condition).
+3. **A reminder at every start or load**, on his word ("Always on restart/load"), until they enter the story:
+   [section 3](#the-reminder-at-every-start-or-load).
 
 ## 3. The cards
 
@@ -195,8 +260,25 @@ nothing, and the card comes on the next plain visit. **The Christmas run** (unti
 after "as is" it starts as today; after the other two the opening takes the visit's first place, as it does for
 everyone (1020–1023).
 
-**Asked how often.** "Carry on as before": never again. "Not now" on the second card: the visit plays as it is,
-and the first card comes again on the next visit, three times at most, then it counts as "as is" (proposed).
+### The reminder at every start or load
+
+**The owner, 24 December 2026:** "Always on restart/load", and of a player who did not change: "it should get a
+reminder".
+
+Decided: a player who continued as is meets the offer again at every start or load. **How is this plan's
+proposal:** it should remind without standing in the way, so the card comes the first time only, and afterwards:
+
+- **on the start screen,** one button under "Back to the game" (`index.html` 188–189), on every page load: "The
+  new story: play it". It opens the second card;
+- **where a visit starts straight in a place** (an address with a place in it, `main.ts` 3223 on, so the start
+  screen is never seen): one line over the game once the place's name has been read, once a page load, which
+  opens the second card when tapped (`later(text, kind, ms, tap)`, `main.ts` 530; on touch the house button
+  takes the tap, 455–462). Not during a friend's run, a party or a city to guess;
+- **in the menu's first tab,** the same line, always there (`index.html` 257).
+
+"Not now" on the second card closes it and changes nothing: the reminder is there again at the next load. The
+heavier reading, the full card at every load, is one line to change if he wants it; it would stand before every
+visit of a player who has said no.
 
 ### The words (drafts, for the owner to change)
 
@@ -212,7 +294,9 @@ and the first card comes again on the next visit, three times at most, then it c
 | Card 2, first button | Start fresh | Neu anfangen | Começar do zero |
 | Card 2, second button | Bring my game | Mein Spiel mitnehmen | Trazer meu jogo |
 | Card 2, third button | Not now | Jetzt nicht | Agora não |
-| Menu, after "as is" | The new story: play it | Die neue Geschichte: jetzt spielen | A nova história: jogar |
+| Reminder: start screen and menu | The new story: play it | Die neue Geschichte: jetzt spielen | A nova história: jogar |
+| Reminder: the line over the game | A new story opens the game now. Tap to play it. | Das Spiel beginnt jetzt mit einer neuen Geschichte. Tippe, um sie zu spielen. | O jogo agora começa com uma história nova. Toque pra jogar. |
+| Card 2 for a browser with nothing to bring: its one button | Play the story | Die Geschichte spielen | Jogar a história |
 | Menu, after "fresh" | Switch to my old game | Zu meinem alten Spiel wechseln | Trocar pro meu jogo antigo |
 | Menu, after a switch back | Switch to my new game | Zu meinem neuen Spiel wechseln | Trocar pro meu jogo novo |
 | Before a switch | Switch games? The other one is kept. | Spiel wechseln? Das andere bleibt erhalten. | Trocar de jogo? O outro fica guardado. |
@@ -221,6 +305,9 @@ and the first card comes again on the next visit, three times at most, then it c
 "Not now" exists in all three files (`notNow`). The rest are new keys in `src/lang/en.ts`, `de.ts` and `pt.ts`.
 
 ## 4. The feedback request
+
+Decided (the owner, 24 December 2026, "Exactly"): these players are asked after the story's missions. And:
+"Discord goes in". The moment and the words are proposals.
 
 **Who and when.** Players whose choice was "fresh" or "riches", once, after the opening's last card (Otto's
 report at home, `openingUi.ts` 615–641 `close`, where `done` is counted). Not in the same moment: that card's
@@ -247,16 +334,22 @@ already lands there (`discord.ts` 11–13). **There is no feedback form and no `
 | Box (c), button and answers | Send · Thank you. · That did not go through. Discord works too. | Senden · Danke. · Das kam nicht an. Discord geht auch. | Enviar · Obrigado. · Não chegou. No Discord também dá. |
 | Third button | Not now | Jetzt nicht | Agora não |
 
-### Three ways for "short message in game to me"
+### The second way beside Discord: what feels more like not leaving the game?
 
-| | (a) Discord link only | (b) An email link | (c) A text box, kept in the database |
+**The owner, 24 December 2026:** "Discord goes in the other question is what feels more like not leaving the
+game?" So (a) is in, and (b) and (c) are weighed on his question first, then on cost.
+
+| | (a) Discord link: decided | (b) An email link | (c) A text box, kept in the database |
 | --- | --- | --- | --- |
-| What it is | The card with the button above, built on `inviteLink`. | (a) and a second button, a `mailto:` link with a subject line. The address is a constant that hides the button while it is empty, as `INVITE` does. | (a) and a box for up to 500 characters; a new server function stores the text. |
+| What it is | The card with the button above, built on `inviteLink`. | A second button, a `mailto:` link with a subject line. The address is a constant that hides the button while it is empty, as `INVITE` does. | A box for up to 500 characters on the card; a new server function stores the text. |
+| Does the player leave the game? | Yes: a new tab (`discord.ts` 78–80), and an account there. | Yes: the mail program opens over the game, on a phone the game goes to the background. Where no mail program is set up the button does nothing, or the system asks to set one up. | **No.** Typed and sent on the card, a "Thank you", and the game goes on. |
 | Cost (estimate) | Half a day. | Half a day more. | One and a half to two days more, and applying the database change. |
-| Risk | Needs a Discord account, so few will write; what they write is public there. | The address is readable by anyone in the game's files, for good: spam, and it cannot be taken back. Many browsers have no mail program set up, and the button then does nothing. A reply shows his mail name; a sender shows theirs to him. The game itself stores nothing. | Free text can hold personal things whatever the line under it says, so the game no longer "keeps nothing about the player" without a footnote: the README's sentence on counts (line 507) and any privacy text of the site need a line (the site's own was not read). Anyone with the page's public key can call the function: the daily limit protects the database, not the inbox, and someone can use it up. Somebody has to read the table. |
+| Risk | Few will write; what they write is public there. | The address is readable by anyone in the game's files, for good: spam, and it cannot be taken back. A reply shows his mail name; a sender shows theirs to him. The game itself stores nothing. | Free text can hold personal things whatever the line under it says, so the game no longer "keeps nothing about the player" without a footnote: the README's sentence on counts (line 507) and any privacy text of the site need a line (the site's own was not read). Anyone with the page's public key can call the function: the daily limit protects the database, not the inbox, and someone can use it up. Somebody has to read the table. |
 | Needs from the owner | Nothing new. Perhaps a channel for it. | An address he is willing to show publicly, best one made for the game. **None is written in this plan or in the code until he names it.** | His word for a new table and function; his word to apply it; where he wants to read the messages; how long they are kept. |
 
-Recommended: build (a) in the trial; (c) only on his word, as a second step; (b) only if he names an address.
+**On his question the box wins clearly; the mail link leaves the game as much as Discord does and adds a public
+address.** Recommended: Discord in the trial now, the box as the second way on his word for the database change,
+no mail link.
 
 ### (c) as proposed SQL: not applied, not run, needs the owner's word
 
@@ -323,9 +416,11 @@ read without any database change.**
 Proposed: one new kind, `returning`, with its words listed beside the others in `linkCount.ts` and in
 `tests/playCounts.test.ts`:
 
-- `asked` (the first card shown, once a browser), `again` (shown once more), `asis`, `story` (the second card
-  opened), `fresh`, `riches`, `later`;
-- `menu` (the second card opened from the menu), `swap` (a switch between the old and the fresh game);
+- `asked` (the first card shown, once a browser), `asis`, `story` (the second card opened), `fresh`, `riches`,
+  `later`;
+- `remind-start`, `remind-line`, `remind-menu`: the second card opened from the start screen's button, the line
+  over the game or the menu (how often the reminder is shown is not counted: it is every load); `swap` (a
+  switch between the old and the fresh game);
 - `done-fresh`, `done-riches`: the opening finished by such a player. Without them `opening: done` mixes
   newcomers and players from before;
 - `fb-shown`, `fb-discord`, `fb-later`, and with (b) and (c) `fb-mail`, `fb-sent`.
@@ -338,9 +433,8 @@ the Discord from the feedback card can go through `inviteLink('back', …)` toda
 
 ### Tests (`npx vitest run`)
 
-- `tests/returning.test.ts`, for the rules module: an empty store is a newcomer; a language and a visit day
-  alone are a newcomer (default of question 1); the tour done, a delivery, a home, savings, a garage or a story
-  each make "from before"; an opening begun, or `3da-opening-day`, makes "in the story"; a kept answer wins; a
+- `tests/returning.test.ts`, for the rules module: an empty store is a newcomer, and so is a language alone; a visit day alone is "from before" with nothing to
+  bring; the tour done, a delivery, a home, savings, a garage or a story each make "from before"; an opening begun, or `3da-opening-day`, makes "in the story"; a kept answer wins; a
   damaged value never throws.
 - Keeping and swapping: after "fresh" the slot holds every game key exactly, the settings are still there, the
   four keys of saving online are in the slot and not in the store, `haulage-*` keys are untouched; a swap and a
@@ -357,8 +451,10 @@ working tree is left alone while it runs), with a seeded old game:
 
 - the first card, its words in the three languages, over the start screen, on a phone 390 px wide (pictures of
   both cards);
-- "Carry on as before": today's game, no opening, no card after a reload, the line in the menu, which opens the
-  second card;
+- "Carry on as before": today's game, no opening, no card after a reload; after every reload the button on the
+  start screen, with a place in the address the line over the game once, and the line in the menu, each opening
+  the second card; none of them holds the game;
+- a browser with a visit day and nothing played: the first card, and a second card with one button;
 - "Start fresh": the page starts again, cash 0, the opening at the lawyer, the old game in the slot, saving
   online off; "Switch to my old game" brings back every key;
 - "Bring my game": cash, homes, savings and cars unchanged up to `done` apart from what the opening pays; the
@@ -384,7 +480,7 @@ estimates, not measured; about five in all.
    that seeds a small old game in the memory-only store, as `seedCompany` does (`src/companyTrial.ts` 39–61).
    `?try=haulage,again` (`src/openingTrial.ts` 17–22) also forgets `haulage-returning`, but never the slot.
 3. **The two cards, the words, the wiring** (one day): after `main.ts` 3181; the condition in `wanted`; the
-   menu lines.
+   reminder in its three places.
 4. **Fresh and riches** (one day): the reload, saving online set aside, the two fixes with their tests.
 5. **The feedback card, way (a), and the counts' words** (half a day).
 6. **The browser check and the phone pictures** (one day). Then the devlog entry, and the lines "For Now" in
@@ -394,33 +490,43 @@ estimates, not measured; about five in all.
 
 ### Questions only the owner can answer
 
-Each with the default this plan builds into the trial if he says nothing. A trial rule is not a decision.
+**Answered on 24 December** ([his words](#his-answers-to-this-plans-questions-24-december-2026)): who gets the
+choice; the second level; feedback after the missions; Discord; riches left to the build; the offer at every
+start or load.
 
-1. **Who is "from before"?** A browser that was only seen once and played nothing: card or no card?
-   Default: no card; it gets the opening like a newcomer.
-2. **"Continue as is": asked once, or again?** Default: once, and a line in the menu keeps the story reachable.
-3. **"Restart fresh": is the old game kept, and for how long?** Default: kept in the browser for good, with a
-   menu line that switches between the two; saving online stays with the old game.
-4. **"Take your riches": does the minus still show for a rich player?** Default: yes, the gag as it is, one
-   drive long, nothing taken.
+**Still open.** Each with the default this plan builds into the trial if he says nothing. A trial rule is not a
+decision.
+
+1. **One game, or the old version kept online?** His own question. Recommended and the default: one game; "as
+   is" is the same new build with the story left off and the save free to play; no old version.
+2. **The reminder at every start or load: a light one, or the card each time?** Default: the card once, then a
+   button on the start screen, one line over the game where there is no start screen, and a line in the menu.
+3. **"Restart fresh": is the old game kept?** It costs no server space and about half a day of work. Default:
+   kept in the browser for good, with a menu line that switches between the two; an online save stays with the
+   old game.
+4. **Riches, on top:** the build's choice, as he left it. Does the minus still show for a rich player? Default:
+   yes, the gag as it is, one drive long, nothing taken.
 5. **What does the story give a player who has more than the uncle left?** Default: the same cash as everyone
    (rent, Otto's share, pay); and once the flat, the van and Otto become real, they are added on top, free.
 6. **What happens to their old story afterwards?** Default: it goes on at the chapter where it stood.
 7. **When is feedback asked?** Default: once, at the next visit or after the first job that follows the
    opening, never right on Otto's last card.
-8. **A message from inside the game?** It needs a new table: his word for the change and for applying it.
-   Default: not built; the Discord button only.
-9. **An email address?** Which one may be shown publicly. Default: none; no email button.
+8. **The second way to write to him:** the box in the game is the one that does not leave the game. It needs a
+   new table: his word for the change and for applying it. Default: not built until then; Discord only.
+9. **An email link?** Not recommended. Default: none; it would need an address he is willing to show publicly.
 10. **May the choices be counted?** One more line in the database's list of words. Default: built, listed on
     the preview, sent nowhere until he says so.
-11. **The words** of both cards and the feedback card, in three languages. Default: the drafts above.
+11. **The words** of both cards, the reminder and the feedback card, in three languages. Default: the drafts.
 12. **A game loaded on a second device after the story was played on the first:** asked again there? Default:
     no, as soon as the game it loads says the opening is done.
+13. **A browser seen before with nothing played:** one way into the story on its second card instead of two?
+    Default: yes, since it has nothing to bring.
 
 ## Not checked
 
 Nothing was run. Whether the card lies over the start screen; whether the map's bank opens its own screen during
 the opening for a player with cash; whether hired drivers earn while the opening runs; whether the opening's
 deliveries bring home points; how big a real old game is in characters; the site's privacy text; the function
-`count_play` as it is on the server today. The SQL above was written from the files in `docs/supabase/`, not
+`count_play` as it is on the server today; whether the game writes a language into the browser before a visitor
+touches anything; the size of the build that is live; how much a browser's store holds on the phones players use. The SQL above was written from the files in `docs/supabase/`, not
 tried against a database.

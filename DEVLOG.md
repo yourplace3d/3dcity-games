@@ -322,7 +322,10 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
-## 24 December 2026 · The story travels with a game saved online · Built, waits for the owner's word, not live
+## 24 December 2026 · The story travels with a game saved online · Built, agreed by the owner, not live
+
+**The owner, 24 December 2026,** asked whether the opening's progress should travel with the online save before going
+live or follow after: “Yes let it travel with the save, keep going”. Merged into #151 on that word.
 
 **Problem.** How far the opening is and what was answered on the first card stayed in the browser. On a second device,
 opened from the save link, a player from before was asked again, and one who had finished the opening got it from its

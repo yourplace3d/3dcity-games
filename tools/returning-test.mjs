@@ -7,7 +7,7 @@
 //   TRIAL=1 WORD= node tools/returning-test.mjs   the same with no word in the address (`?try=` and nothing
 //                                             after it), as the live game is opened. Without WORD the trial's old
 //                                             word `haulage` is in the address, which changes nothing any more.
-// SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,play,bring,feedback,again,fresh runs some parts.
+// SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,devices,play,over,company,bring,fresh,feedback,again runs some parts.
 // Nothing here is a physical phone: Chromium with touch, a drawn map, and Supabase answered with 503.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -49,7 +49,7 @@ try {
   const base = server.resolvedUrls.local[0];
   const saves = Object.fromEntries(await Promise.all(SAVES.map(async (n) => [n, JSON.parse(await readFile(new URL(`../tests/fixtures/returning/${n}.json`, import.meta.url)))])));
   /** A phone with this save in it, at this address. `null` for a fresh browser. */
-  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : CLASSIC, lang = 'en', viewport = SIZES[1], extra = {}, day = null } = {}) {
+  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : CLASSIC, lang = 'en', viewport = SIZES[1], extra = {}, day = null, online = null } = {}) {
     const data = { ...(save ? saves[save] : {}), ...extra };
     const localStorage = Object.entries(data).map(([name, v]) => ({ name, value: typeof v === 'string' ? v : JSON.stringify(v) }));
     const context = await browser.newContext({
@@ -62,7 +62,14 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await fakeMap(page);
-    await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, body: '' }));
+    // `online`: a stand-in for the server's saved games, by code. Without it the server is out of reach
+    await page.route('**/*.supabase.co/**', (r) => {
+      const fn = new URL(r.request().url()).pathname.split('/').pop();
+      if (!online || !['save_get', 'save_put'].includes(fn)) return r.fulfill({ status: 503, body: '' });
+      const { code, name, data } = r.request().postDataJSON();
+      if (fn === 'save_put') online.set(code, { name, data, updated_at: new Date().toISOString() });
+      return r.fulfill({ json: fn === 'save_put' ? online.get(code).updated_at : online.get(code) ?? null });
+    });
     await page.goto(base + query);
     await page.locator('#places [data-first]').waitFor({ state: 'attached' });
     const done = async () => {
@@ -236,6 +243,61 @@ try {
     console.log('links: held back, then shown');
   }
 
+  if (TRIAL === '1' && part('devices')) {
+    // a game saved online and taken to a second device: what was answered and how far the story is come with it
+    const online = new Map();
+    const CODE = (n) => String(n).repeat(40);
+    const saving = (n) => ({ '3da-save-code': CODE(n), '3da-save-name': 'Player' });
+    const leave = async (page) => {
+      const sent = page.waitForResponse((r) => r.url().endsWith('/save_put'));
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await sent;
+    };
+    const opening = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('haulage-opening')));
+    const take = `?try=${PLAIN}&save=`;
+    const here = (page) => page.waitForFunction(() => localStorage.getItem('3da-save-code') && !new URLSearchParams(location.search).has('save') && document.querySelector('#places [data-first]'));
+    await each([
+      // carried on as before: not asked again there, and the reminder is
+      async () => {
+        const one = await open('rich', { extra: saving(1), online });
+        await card(one.page);
+        await tap(one.page, WORDS.en.asBefore);
+        await leave(one.page);
+        await one.done();
+        const two = await open(null, { query: take + CODE(1), online });
+        await here(two.page);
+        await two.page.locator('#start .rt-remind').waitFor();
+        await noCard(two.page, 'answered on the other device');
+        assert.deepEqual(await kept(two.page), { v: 1, kind: 'played', choice: 'asis' });
+        await two.done();
+      },
+      // a newcomer who finished the opening: neither the opening again nor the card for players from before
+      async () => {
+        const story = { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 0, otto: true, s: 500 };
+        const one = await open(null, { extra: { ...saving(2), 'drive-it-3d': { cash: 900, delivered: 6 }, 'haulage-opening': story, 'haulage-returning': { v: 1, kind: 'new' } }, online });
+        await leave(one.page);
+        await one.done();
+        const two = await open(null, { query: take + CODE(2), online });
+        await here(two.page);
+        await noCard(two.page, 'a newcomer stays one');
+        assert.deepEqual(await kept(two.page), { v: 1, kind: 'new' });
+        assert.equal((await opening(two.page)).stage, 'done');
+        await two.done();
+      },
+      // a game saved before the release has neither: its player is asked, once
+      async () => {
+        online.set(CODE(3), { name: 'Player', data: Object.fromEntries(Object.entries(saves.rich).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])), updated_at: new Date().toISOString() });
+        const two = await open(null, { query: take + CODE(3), online });
+        await here(two.page);
+        assert.equal((await card(two.page)).title, WORDS.en.title);
+        await two.done();
+      },
+    ], (run) => run());
+    console.log('devices: answered on one, known on the other; the story goes on where it was');
+  }
   if (TRIAL === '1' && part('play')) {
     const playing = async (page) => {
       await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.querySelector('#thin').hidden, null, { timeout: 120000 });

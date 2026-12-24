@@ -7,7 +7,7 @@ const counts = items => {
 };
 
 function touched(nodes, diff) {
-  const result = new Set();
+  const result = new Set(), topLevel = new Map();
   let file;
   for (const line of diff.split('\n')) {
     if (line.startsWith('+++ b/')) file = line.slice(6);
@@ -16,6 +16,21 @@ function touched(nodes, diff) {
     const start = Number(match[1]), end = start + Number(match[2] ?? 1) - 1;
     const overlap = nodes.filter(n => n.file === file && n.kind !== 'file' &&
       n.line <= (end < start ? start : end) && n.endLine >= (end < start ? start + 1 : start));
+    // A module can do work outside a named declaration, including at startup.
+    // Keep the first uncovered line as a link and report the file once.
+    const module = nodes.find(n => n.kind === 'file' && n.file === file);
+    if (module && !topLevel.has(file)) {
+      let cursor = Math.max(1, start);
+      for (const n of overlap) {
+        if (n.line <= cursor) cursor = Math.max(cursor, n.endLine + 1);
+      }
+      if (end < start ? !overlap.length : cursor <= end) {
+        const site = Math.min(cursor, module.endLine);
+        const item = { ...module, line: site, endLine: site };
+        topLevel.set(file, item);
+        result.add(item);
+      }
+    }
     for (const n of overlap) {
       // A change confined to a method should not pull in the entire class.
       if (!overlap.some(child => child !== n && child.line >= n.line && child.endLine <= n.endLine &&
@@ -133,7 +148,10 @@ export function query(graph, command, target = '', options = {}) {
   } else {
     if (command === 'changed') {
       subjects = touched(nodes, options.diff ?? '');
-      subjects.forEach(describe);
+      for (const n of subjects) {
+        if (n.kind === 'file') add('top level  ' + location(n), { node: n });
+        else describe(n);
+      }
     } else {
       subjects = byId.has(target) ? [byId.get(target)] : nodes.filter(n => n.id.endsWith(target));
       if (subjects.length !== 1) {
@@ -142,7 +160,7 @@ export function query(graph, command, target = '', options = {}) {
       } else if (command === 'find') describe(subjects[0]);
     }
     if (!status && command !== 'find') {
-      const roots = subjects.flatMap(n => n.kind === 'file' && command !== 'refs'
+      const roots = subjects.flatMap(n => n.kind === 'file' && command !== 'refs' && command !== 'changed'
         ? nodes.filter(item => item.file === n.file).map(item => item.id) : [n.id]);
       const forward = command === 'callees';
       const links = adjacency(edges, forward);

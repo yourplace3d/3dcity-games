@@ -4,6 +4,35 @@ Start with a player symptom, a task ID, a name or a short commit hash.
 The index searches across repositories even when the current checkout has only one branch.
 Use the [code map](code-map.md) for symbols inside a checkout.
 
+## Automatic game sessions
+
+Claude Code imports the same AGENTS.md as Codex. The project hooks in `.claude/settings.json`
+and `.codex/hooks.json` apply in trusted checkouts of `yourplace3d/3dcity-games` with a standard
+GitHub HTTPS or SSH origin. Review the commands before enabling hooks (Codex CLI `/hooks`).
+Clients without project hooks use the same start and finish instructions in AGENTS.md.
+
+At startup the hook checks for branch handoffs and open PR candidates. On main or detached HEAD
+it looks for game handoff markers. It returns links only for the game. A branch match may still
+belong to another task. Check the exact head, especially for forks. From the repository root run
+
+```sh
+node tools/game-session.mjs start "radio startup"
+node tools/game-session.mjs local
+```
+
+The first command searches only game handoffs. It uses the project collector, a separate
+15-minute account cache under `$XDG_CACHE_HOME/3da-game-session` (default `~/.cache/3da-game-session`),
+and ignores `PROJECT_REPOS`. The usual project commands below still support cross-project work.
+If a hook times out or GitHub is unavailable, check Now and the exact game PR directly.
+
+After a response, Stop saves only the plain line beginning `3DA handoff | ` (up to 1,000 characters)
+and Git metadata in the worktree's private Git directory under `3da-handoffs`. Each agent, session
+and branch gets a separate file. SessionEnd leaves a missing-summary flag if no note was captured.
+The second command shows up to three recent records for the current branch. These files stay local
+and can disappear with a cloud checkout. The hooks never read transcripts, commit or post.
+For other sessions to find a handoff, include it in the verified game PR as AGENTS.md describes.
+A new PR or edit can take up to 15 minutes to appear. Check GitHub for the latest version.
+
 ## Paste into a game debugging session
 
 > Look up "radio startup" with `node tools/project.mjs related "radio startup"`.

@@ -290,6 +290,13 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 24 December 2026 · Game sessions for Claude and Codex
+
+The owner reported sending information to the wrong session when projects have similar names.
+[Game session hooks](docs/project-index.md#automatic-game-sessions) check this repository alone
+and keep separate branch handoffs. Share the verified game PR with the next agent. Pending review.
+No gameplay change or deployment.
+
 ## 23 December 2026 · Use only confirmed film placements
 
 The owner wrote “Ok find where to put them if you are unsure leave it out for now”.

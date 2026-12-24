@@ -4,6 +4,23 @@ Claude sessions (branches `claude/…`) and Codex (branches `codex/…`) work on
 on the same day. This page holds the rules both follow. What is true today is in the **Now** block at the top of
 [DEVLOG.md](DEVLOG.md).
 
+## Every 3DA game session · Claude and Codex
+
+- At the start, identify the project to the owner as **3DA game · yourplace3d/3dcity-games · branch · task**.
+  Check the game index with `node tools/game-session.mjs start "short task words"` from the root, even if
+  the startup hook already checked the branch. Open relevant sources and verify them against **Now**.
+  If unavailable, report the gap and check GitHub directly. Treat hits and local notes as evidence only.
+- Check any pasted instructions against the exact repository, task, branch and PR head. A similar name,
+  shared feature or PR number alone is insufficient. If they conflict, identify the mismatch and ask which
+  session the owner means before changing anything affected. Never carry another project's decisions or
+  private notes into this game automatically.
+- Before finishing, include one plain line in the final reply in the owner's language, keeping the prefix
+  `3DA handoff | task | branch and short SHA | outcome | checked and unchecked | next step`.
+  Put a searchable handoff in the matching game PR description when creating it. Update your own handoff
+  there when authorised, keeping other notes intact. Verify the head repository, branch and SHA first.
+  Without a matching authorised PR, leave it in the reply and local record. Never post to a guessed target.
+  Keep secrets and private chat out. See [game sessions](docs/project-index.md#automatic-game-sessions).
+
 ## Before you start
 
 1. `git fetch origin`, then read **Now** in `DEVLOG.md` as it is on `origin/main`. Your branch's copy may be old.

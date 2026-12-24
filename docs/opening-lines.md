@@ -24,11 +24,11 @@ nothing and he asks again; the first repair at the pump is free.
 | No | I'll drive myself | Ich fahre selbst | Eu mesmo dirijo |
 | After a yes | Good. I drive for you now, so the rent stops. Fair? | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung? | Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado? |
 | After the shared delivery, the task | Drive home: Otto is waiting | Fahr nach Hause: Otto wartet | Dirija para casa: o Otto está esperando |
-| Home · Otto reports | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha já foi entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
+| Home · Otto reports (not shown since the first visit to Home, 24 December) | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha já foi entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
 | Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen Lieferungen haben 330 $ gebracht. | As suas entregas renderam US$ 330. |
-| Home · the open jobs | Open now: Supply run (420 m), Rush job (650 m). | Jetzt offen: Versorgungsfahrt (420 m), Eilauftrag (650 m). | Em aberto agora: Carga pesada (420 m), Serviço urgente (650 m). |
-| Home · no station near | New deliveries are coming in: look for the rings on the street. | Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße. | Novas entregas estão chegando: procure os anéis na rua. |
-| Home · the button | Show me the way | Zeig mir den Weg | Me mostre o caminho |
+| Home · the open jobs (not shown since the first visit to Home, 24 December) | Open now: Supply run (420 m), Rush job (650 m). | Jetzt offen: Versorgungsfahrt (420 m), Eilauftrag (650 m). | Em aberto agora: Carga pesada (420 m), Serviço urgente (650 m). |
+| Home · no station near (not shown since the first visit to Home, 24 December) | New deliveries are coming in: look for the rings on the street. | Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße. | Novas entregas estão chegando: procure os anéis na rua. |
+| Home · the button (not shown since the first visit to Home, 24 December) | Show me the way | Zeig mir den Weg | Me mostre o caminho |
 | Home · as Otto's share is paid | Otto delivered: +$96 | Otto hat geliefert: +96 $ | Otto entregou: +US$ 96 |
 | After a no | All right. The offer stands. | In Ordnung. Das Angebot steht. | Tudo bem. A oferta continua de pé. |
 | Otto asks again | Two again. Shall I take one this time? | Wieder zwei. Soll ich diesmal eine fahren? | Duas de novo. Faço uma desta vez? |
@@ -57,3 +57,45 @@ finished trip, used until then, reads "Otto · +US$ 96" in Portuguese and names 
 já foi entregue" for "A minha está entregue", and the button "Me mostre o caminho", the player speaking as in
 the other two. "Die Miete waren" stands as it was. On the card a sum and a distance keep their number and unit
 on one line. The way home is no longer said as a line under the task box, which says the same words.
+
+## The first visit to Home and the loop after it
+
+**Drafted 24 December 2026 for the first visit to Home ([`opening-home.md`](opening-home.md)). Not read by the
+owner. German and Portuguese were not read by a native speaker.** The owner, after driving the preview that day:
+"This is after the split run. Really good gameplay until there. Now we need to either do the next run (already
+possible) or look into the Homebase see Otto s card and address tasks ... starting with maybe the one we already
+delegated we could use that as a set up example." And to the proposal: "Yes do it accordingly, in the trial the
+menu, dialogue hand t had the new design yet. Check if there s already something available that fits."
+
+The closing card in Otto's voice is gone: Home, a screen with Otto's card and the list of the day's orders,
+stands in its place. Four rows of the table above are marked "not shown since the first visit to Home" and are
+out of the game's three language files; "Home · the player's own deliveries" is still shown, on the first visit,
+and "Home · as Otto's share is paid" is the line under the task as his share arrives. The sums are examples:
+$96 and $72 are the trial's amounts, the others stand for whatever an order pays. On the screen a sum and a
+distance keep their number and unit on one line.
+
+| Beat | English | Deutsch | Português |
+| --- | --- | --- | --- |
+| Home · the title | Home | Zuhause | Casa |
+| Home · under the title | Yard & haulage office | Hof & Spedition | Pátio e transportadora |
+| Home · Otto, the first visit | Mine is delivered: $96 for you. The rent was $72. Which one do I take next? | Meine ist ausgeliefert: 96 $ für dich. Die Miete waren 72 $. Welche fahre ich als Nächste? | A minha já foi entregue: US$ 96 para você. O aluguel era US$ 72. Qual eu faço agora? |
+| Home · Otto reports a delivery | Delivered. $96 for you. Which one next? | Ausgeliefert. 96 $ für dich. Welche als Nächste? | Entregue. US$ 96 para você. Qual agora? |
+| Home · Otto is out | I'm on the road with one. Back soon. | Ich bin mit einer unterwegs. Bin bald zurück. | Estou na rua com uma. Volto logo. |
+| Home · Otto is free | Ready. Which one is mine? | Bereit. Welche ist meine? | Pronto. Qual é a minha? |
+| Home · Otto is back, the player is not | I'm back. Come home and I'll report. | Ich bin zurück. Komm nach Hause, dann berichte ich. | Já voltei. Venha para casa que eu conto. |
+| Home · a day completed | All 5 delivered. Word gets around: 6 orders today. | Alle 5 ausgeliefert. Das spricht sich herum: heute 6 Aufträge. | Todas as 5 entregues. A notícia corre: hoje são 6 pedidos. |
+| Home · ten a day | All 10 delivered. Ten a day is all I can drive. | Alle 10 ausgeliefert. Zehn am Tag schaffe ich, mehr nicht. | Todas as 10 entregues. Dez por dia é o meu limite. |
+| Home · Otto's day, one delivery | Today: 1 delivery · $96 for you | Heute: 1 Lieferung · 96 $ für dich | Hoje: 1 entrega · US$ 96 para você |
+| Home · Otto's day, more | Today: 2 deliveries · $192 for you | Heute: 2 Lieferungen · 192 $ für dich | Hoje: 2 entregas · US$ 192 para você |
+| Home · the orders | Orders today · 3 of 5 open | Aufträge heute · 3 von 5 offen | Pedidos de hoje · 3 de 5 em aberto |
+| Home · no orders | No orders in these streets today. | Heute keine Aufträge in diesen Straßen. | Hoje não há pedidos nestas ruas. |
+| Home · the player's result | You delivered: +$214 | Du hast geliefert: +214 $ | Você entregou: +US$ 214 |
+| Home · the first tap | Tap one for Otto | Tippe eine für Otto an | Toque em uma para o Otto |
+| Home · the second tap | Now tap one for yourself | Jetzt eine für dich | Agora uma para você |
+| Home · a row for Otto | Otto · $96 for you | Otto · 96 $ für dich | Otto · US$ 96 para você |
+| Home · a row for the player | You | Du | Você |
+| Home · the yellow button | Drive | Losfahren | Dirigir |
+| Home · the yellow button, Otto alone | Send Otto | Otto losschicken | Mandar o Otto |
+| Home · the second button | Just drive | Einfach fahren | Só dirigir |
+| Home · away from home, the yellow button | Show the way home | Weg nach Hause zeigen | Mostrar o caminho de casa |
+| Home · away from home, the second button | Back to driving | Zurück zum Fahren | Voltar a dirigir |

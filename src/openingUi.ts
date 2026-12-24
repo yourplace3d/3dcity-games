@@ -40,18 +40,28 @@
  * - THE END IS AT HOME. The owner drove the preview on 23 December: "Nothing came after. You delivered yours
  *   and the game just went on with no word from Otto and no next step." And, relayed by Codex the same evening:
  *   "After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police
- *   jobs can stay optional." So after the player's own delivery the way leads home (in any car, or on foot),
- *   and there ONE card in Otto's voice closes the opening: what his delivery brought beside the rent given up,
- *   what the player's own deliveries paid (`earned`), and the open jobs of the game's own stations nearby
- *   (the pump's and the fire station's; none of the police's), with one button that leads to the nearest. This
- *   is a card of the trial, NOT the Home screen, which waits on the owner. The opening is counted done there,
- *   and the trial's own rules (no fines, the menu, the banner) end there;
- * - right after it the way leads to that station until the player is there, has a job, or asks the map for
- *   another way; the station's own card asks there as it always does. The opening's own orders are not a
- *   station's job: the place the last one was taken at (often that very pump) is forgotten as the card closes
- *   (`Game.forgetLast`), or the game would lay no package at the pump the button leads to. A police station's
- *   job card is kept back only over the first metres from the home (`POLICE_AFTER_M`), so that none comes up
- *   unasked where the card was closed: "Police jobs can stay optional", and after those metres they can be taken;
+ *   jobs can stay optional." So after the player's own delivery the way leads home (in any car, or on foot).
+ *   Until 24 December ONE card in Otto's voice closed the opening there. The owner then, after driving it:
+ *   "This is after the split run. Really good gameplay until there. Now we need to either do the next run
+ *   (already possible) or look into the Homebase see Otto s card and address tasks ... starting with maybe the
+ *   one we already delegated we could use that as a set up example." And to the proposal: "Yes do it
+ *   accordingly, in the trial the menu, dialogue hand t had the new design yet. Check if there s already
+ *   something available that fits." So that card is now THE FIRST VISIT TO HOME (`openingHome.ts`, the plan
+ *   `docs/opening-home.md`): a screen with two things only, Otto's card (his delivery of the opening as the
+ *   example, done: $96 for the player against $72 rent) and the list of the day's orders. The player taps one
+ *   for Otto and one for themselves and drives; or "Just drive". The opening is counted done as that screen
+ *   is closed, by either button, and the trial's own rules (no fines, the menu, the banner) end there; Otto's
+ *   share is paid there, once (`brought`, written with `done` in one go);
+ * - THE LOOP AFTER IT (stage `done`, the record's `board`), all of it rules of the trial and none a decision:
+ *   one shared list; Otto drives one order at a time, `OTTO_TRIP_S` of the game's own time, unseen, and is paid
+ *   as Home is closed at home; the player's order is the game's own (`Game.startOrder`) and can be lost, then
+ *   it is open again; a day is one list, and a completed list makes the next one order longer, five to ten;
+ *   Home opens by itself when the player stops at the home after having been `HOME_AWAY_M` away, and from the
+ *   house button (`homeButton`), which is the Home button in the trial; away from home it can only be read;
+ * - the opening's own orders are not a station's job: the place the last one was taken at (often a pump) is
+ *   forgotten as the first visit closes (`Game.forgetLast`). A police station's job card is kept back only
+ *   over the first metres from the home after it (`POLICE_AFTER_M`), so that none comes up unasked where the
+ *   screen was closed: "Police jobs can stay optional", and after those metres they can be taken;
  * - a van that is gone stands beside the player again, and it is ONE van: the one left behind goes as the new
  *   one comes. Not on the way home, which is made in any car or on foot;
  * - while the switch is on and the opening was begun, a home's package from a save carried into the trial
@@ -73,8 +83,9 @@ import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
-  arrived, begun, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, dropFor, EDGE_M, FEEDBACK_S, fresh, inVan, LIMP_HP, loadRecord, ORDER, ORDER_MORE, ottoAfter, OTTO_BRINGS, OTTO_RENT,
-  pickPlaces, PLACES, PUMP_NEAR_M, storeRecord, type OpeningRecord, type Places, type Stage,
+  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
+  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoTick, OTTO_RENT,
+  pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
 import { makeWhole, PUMP_M } from './game/repair';
@@ -111,7 +122,37 @@ export interface OpeningHost {
   before?: () => boolean;
   /** the homes hand the stations the package they wait for, if any, again */
   packages?: () => void;
+  /** the game waits behind a screen of the opening's own (Home), as behind a card, or goes on */
+  hold: (on: boolean) => void;
+  /** Home is shown as given and reports what is tapped (`openingHome.ts`); null takes it away */
+  home: (shown: HomeShown | null, act?: (a: HomeAct) => void) => void;
 }
+
+/**
+ * Home as the screen gets it: every word written out, and the facts beside them as plain values for the
+ * screen's data attributes. The screen (`openingHome.ts`) renders this and decides nothing.
+ */
+export interface HomeShown {
+  first: boolean;
+  atHome: boolean;
+  title: string;
+  sub: string;
+  /** Otto's card: his name, which line it is, the line, and the day's tally ('' for none) */
+  otto: { name: string; line: HomeView['otto']['line']; says: string; today: string };
+  /** "Orders today · 3 of 5 open" */
+  heading: string;
+  /** the player's own result, '' for none */
+  own: string;
+  /** whom the next tap is for and the words for it; '' where nothing can be tapped */
+  step: { who: 'otto' | 'you' | ''; text: string };
+  /** said in place of the rows where the day has no orders, else '' */
+  none: string;
+  rows: Array<{ id: string; what: string; pay: string; who: string; mark: 'otto' | 'you' | 'out' | ''; can: boolean }>;
+  go: { kind: 'drive' | 'send' | 'way'; label: string; on: boolean } | null;
+  skip: { kind: 'just' | 'back'; label: string };
+}
+/** What Home reports: a row tapped, the yellow button, the second button (also ×, Escape and P). */
+export type HomeAct = { kind: 'tap'; id: string } | { kind: 'go' } | { kind: 'skip' };
 
 /** What the opening puts on the page itself: the first seconds' line in the tour's box, the line under the cash, and the cash's blink. */
 export function openingPage(): Pick<OpeningHost, 'coach' | 'caption' | 'paid'> {
@@ -160,24 +201,10 @@ export function openingPage(): Pick<OpeningHost, 'coach' | 'caption' | 'paid'> {
 const DRIVEN_M = 30;
 /** the record is written this often while the opening runs (s): its active time */
 const KEEP_S = 5;
-/** after the closing card the way to the nearest station ends this near it (m), slower than this (m/s): its own card asks there */
-const NEXT_M = 14;
-const NEXT_SPEED = 1.5;
-
-/** after the closing card a police station's job card waits until this far is driven (m): none unasked at the home */
+/** the home is in the loaded streets where one of them runs this near it (m) */
+const HOME_STREET_M = 40;
+/** after the first visit to Home a police station's job card waits until this far is driven (m): none unasked at the home */
 const POLICE_AFTER_M = 60;
-
-/**
- * A station's open job as the closing card lists it: its name, how far off (m, straight), and the road spot
- * beside it, in the square loaded as the card came up (`world`) and on the earth (`place`).
- */
-interface OpenJob {
-  name: string;
-  d: number;
-  at: { x: number; y: number };
-  place: LngLat;
-  world: unknown;
-}
 
 /** A sum or a distance whose number and unit stay on one line ("930 $", "730 m"): the card broke between them at 320 px. */
 const whole = (s: string): string => s.replace(/ /g, '\u00a0');
@@ -218,11 +245,18 @@ export class OpeningUi {
   private justPaid = 0;
   /** the van the player last drove, or the one last stood beside them: the one that goes when another comes */
   private mine: Car | null = null;
-  /**
-   * after the closing card: the station its button leads to, on the earth and in the loaded square (the square
-   * is loaded afresh around the player once the opening lets go of it, and the way is kept over that). Not kept
-   */
-  private next: { place: LngLat; at: { x: number; y: number }; name: string; world: unknown; driven: number } | null = null;
+  /** "Show the way home" was pressed: the way leads to the home, where it lies in the loaded square. Not kept */
+  private next: { at: { x: number; y: number } } | null = null;
+  /** this visit's place is a plain one (no city to guess, friend's run, party, invitation, demo or baked place): Home is for it */
+  private plain = false;
+  /** Home is up: whether it was opened at the home, the rows marked, and how many orders the day completed as it opened had */
+  private homeOpen: { atHome: boolean; picks: Picks; turned: number | null } | null = null;
+  /** the player has been `HOME_AWAY_M` from the home since Home was last closed: stopping there opens it. Not kept */
+  private armed = false;
+  /** metres driven since the first visit to Home was closed, while the police's card is kept back; null otherwise. Not kept */
+  private policeM: number | null = null;
+  /** the home in the loaded square, worked out once a square */
+  private homeSpot: { world: unknown; at: { x: number; y: number } | null } | null = null;
 
   constructor(private readonly host: OpeningHost) {
     if (!host.trial.on) return;
@@ -234,10 +268,16 @@ export class OpeningUi {
     const before = game.offerWait;
     // (and right after it the police's, over the first metres from the home: none comes up unasked where the
     // closing card was closed. "Police jobs can stay optional": after those metres they can be taken)
-    game.offerWait = (kind) => this.running() || (!!this.next && kind === 'clean' && this.next.driven < POLICE_AFTER_M) || !!before?.(kind);
+    game.offerWait = (kind) => this.running() || (kind === 'clean' && this.policeM !== null) || !!before?.(kind);
     // a delivery of the opening's is at the door: the game's own order, seen as any delivery is
     game.events.push((e) => {
-      if (e.kind === 'delivered' && (e.order === ORDER || e.order === ORDER_MORE)) this.delivered(e.order, e.cash ?? 0);
+      if (e.kind !== 'delivered' || !e.order) return;
+      if (e.order === ORDER || e.order === ORDER_MORE) this.delivered(e.order, e.cash ?? 0);
+      // an order of Home's list, driven by the player: done, and what the game paid is their own result
+      else if (e.order.startsWith(ORDER_LIST) && this.record.stage === 'done' && this.record.board) {
+        this.record.board = mineDelivered(this.record.board, e.order, e.cash ?? 0);
+        storeRecord(this.record);
+      }
     });
   }
 
@@ -250,7 +290,9 @@ export class OpeningUi {
     this.endNext();
     this.laid = false;
     this.failed = false;
-    this.owns = this.host.trial.on && this.record.stage !== 'done' && !v.other && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
+    this.armed = false;
+    this.plain = this.host.trial.on && !v.other && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
+    this.owns = this.plain && this.record.stage !== 'done';
     return this.owns;
   }
 
@@ -349,7 +391,7 @@ export class OpeningUi {
 
   /** What an order of the opening's is called in the task line (the game's own names are a supply run's), or null for another order. */
   orderName(id: string): string | null {
-    return this.host.trial.on && (id === ORDER || id === ORDER_MORE) ? T.openingDelivery : null;
+    return this.host.trial.on && (id === ORDER || id === ORDER_MORE || id.startsWith(ORDER_LIST)) ? T.openingDelivery : null;
   }
 
   /** The order on board is Otto's one delivery, whose clock is held: no countdown is shown for it. */
@@ -359,8 +401,8 @@ export class OpeningUi {
 
   /** The task in sight on the way to a place; `far`: how far it is, as the game writes it. */
   taskLine(far: string): string | null {
-    // after the closing card: the station's job its button leads to, by the game's own name for it
-    if (this.next) return this.next.name + far;
+    // "Show the way home" was pressed in Home
+    if (this.next) return T.openingHome + far;
     if (!this.running() || !this.laid) return null;
     // a delivery was just made: the box says so for the beat, and the next thing after it
     if (this.beat > 0 && this.justPaid > 0) return `${T.delivered}  +${money(this.justPaid)}`;
@@ -454,11 +496,11 @@ export class OpeningUi {
     const { game } = host;
     // a home's package from a save carried into the trial is not offered while the switch is on and the opening
     // was begun (a trial rule, see the header): the stations' rings stay their own colour and their jobs ordinary.
-    // A player who brought their game has it back once the opening is done (`close`)
+    // A player who brought their game has it back once the opening is done (`shutHome`)
     if (game.special && !this.failed && begun(this.record) && (this.running() || !host.before?.())) game.special = null;
     if (!this.running() || !this.laid) {
       this.leave();
-      return this.leadNext(dt);
+      return this.after(dt);
     }
     const r = this.record;
     r.s += dt;
@@ -586,87 +628,248 @@ export class OpeningUi {
       this.ownCarHome(spots.home);
       this.go('gate');
     } else if (stage === 'back') {
-      // home again, in the van or not: Otto's closing card
-      this.close();
+      // home again, in the van or not: the first visit to Home
+      this.openHome();
     }
-  }
-
-  /** The stations of this square whose open jobs the game hands out, nearest first: the pump's and the fire station's, not the police's. */
-  private openJobs(): OpenJob[] {
-    const { game } = this.host;
-    const w = game.world;
-    const [px, py] = game.pos();
-    const out: OpenJob[] = [];
-    for (const [kind, name] of [['fuel', T.jobSupply], ['fire', T.jobRush]] as const) {
-      let best: OpenJob | null = null;
-      for (const s of w.services) {
-        if (s.kind !== kind || Math.max(Math.abs(s.x), Math.abs(s.y)) > w.half) continue;
-        // the road spot beside it, where the game lays its package (`Game.stationHere`)
-        const n = w.roads.nearest(s.x, s.y, 150, 'traffic');
-        if (!n) continue;
-        const [x, y] = w.roads.point(n.line, n.s);
-        const d = Math.hypot(x - px, y - py);
-        if (!best || d < best.d) best = { name, d, at: { x, y }, place: w.proj.toLngLat(x, y), world: w };
-      }
-      if (best) out.push(best);
-    }
-    return out.sort((a, b) => a.d - b.d);
   }
 
   /**
-   * Home after the shared delivery: ONE card in Otto's voice closes the opening. What his delivery brought
-   * beside the rent given up, what the player's own deliveries paid, and the open jobs nearby; its one button
-   * leads to the nearest. His share is paid as the card is closed, once (`brought`, written with `done` in
-   * one go: a page loaded again while the card is up shows it again and pays once). A card of the trial, not
-   * the Home screen, which waits on the owner.
+   * The home in the loaded square (local metres), or null where its street is not among the loaded ones. Not
+   * "inside the square": the game loads the next square around the player while they drive their own delivery
+   * (no way is led then), and the home can lie beyond its edge, on streets that are loaded all the same. Seen
+   * in the browser check: the home at 894 m in a square of 750 m each way, and Home did not open there.
    */
-  private close(): void {
+  private homeAt(): { x: number; y: number } | null {
+    const w = this.host.game.world;
+    if (this.homeSpot?.world !== w) {
+      const p = this.record.places?.home;
+      let at: { x: number; y: number } | null = null;
+      if (p) {
+        const [x, y] = w.proj.toLocal(p.lon, p.lat);
+        if (w.roads.nearest(x, y, HOME_STREET_M, 'traffic') ?? w.roads.nearest(x, y, HOME_STREET_M, 'drive')) at = { x, y };
+      }
+      this.homeSpot = { world: w, at };
+    }
+    return this.homeSpot.at;
+  }
+
+  /**
+   * The house button is the Home button: null where it is today's (the switch off, the opening not begun in
+   * this browser, a visit that is not a plain one). Else whether it shows (hidden until the first visit to
+   * Home is closed, and where the home's street is not among the loaded ones) and its badge: Otto's deliveries to report.
+   */
+  homeButton(): { show: boolean; badge: number } | null {
+    if (!this.host.trial.on || this.failed || !this.plain || !begun(this.record)) return null;
+    const r = this.record;
+    return { show: r.stage === 'done' && !!this.homeAt(), badge: r.board?.owed.n ?? 0 };
+  }
+
+  /**
+   * This visit is Home's: the opening is done in this browser, the switch is on and the place is a plain one.
+   * Such a visit begins in open play (`main.ts`), with no run of three and no Christmas run, so that the loop
+   * goes on where it stood. Asked once the place is known (`wanted`). A rule of the trial, not a decision.
+   */
+  homeVisit(): boolean {
+    return this.host.trial.on && this.plain && !this.failed && this.record.stage === 'done';
+  }
+
+  /** The Home button was tapped: Home opens, wherever the player is. */
+  tapHome(): void {
+    if (!this.homeButton()?.show || this.homeOpen || this.asking || this.host.blocked()) return;
+    this.openHome();
+  }
+
+  /**
+   * After the opening (stage `done`): Otto's clock, the player's order of the list, the way home where it was
+   * asked for, and Home opening by itself as the player stops at the home. Rules of the trial, not decisions.
+   */
+  private after(dt: number): void {
     const { host } = this;
     const { game } = host;
     const r = this.record;
-    const jobs = this.openJobs();
-    const open = jobs.length ? T.openingOrdersOpen(jobs.map((j) => `${j.name} (${whole(metres(j.d))})`).join(', ')) : T.openingOrdersNone;
-    const text = `${T.openingOttoReport(whole(money(OTTO_BRINGS)), whole(money(OTTO_RENT)))} ${r.earned ? `${T.openingYouEarned(whole(money(r.earned)))} ` : ''}${open}`;
-    this.say('Otto', text, jobs.length ? T.openingNext : T.gotIt, () => {
-      const pay = !r.brought;
-      r.brought = true;
-      const got = pay ? this.take(OTTO_BRINGS) : 0;
+    if (!host.trial.on || !this.plain || this.failed || r.stage !== 'done') return;
+    if (this.homeOpen) return;
+    if (this.policeM !== null) {
+      this.policeM += game.speed() * dt;
+      if (this.policeM >= POLICE_AFTER_M) this.policeM = null;
+    }
+    // Otto drives while the player drives: his delivery runs with the game's own clock, wherever the player
+    // is, and stands while the game is held. Nothing is shown or paid on the road: he reports at home
+    if (r.board?.out) {
+      r.board = ottoTick(r.board, dt);
+      this.keep -= dt;
+      if (!r.board.out || this.keep <= 0) {
+        this.keep = KEEP_S;
+        storeRecord(r);
+      }
+    }
+    // the player's order of the list was lost (too late, put down, wrecked): it is open again, and is not begun again by itself
+    const mine = r.board?.orders.find((o) => o.at === 'mine');
+    if (mine && game.order?.id !== mine.id && game.job?.order !== mine.id) {
+      r.board = mineLost(r.board!, mine.id);
+      storeRecord(r);
+    }
+    const home = this.homeAt();
+    if (!home) return this.endNext();
+    const [px, py] = game.pos();
+    const d = Math.hypot(home.x - px, home.y - py);
+    if (d > HOME_AWAY_M) this.armed = true;
+    this.leadNext(home, d);
+    if (!game.landed) return;
+    // coming home shows the result: stopped at the home with nothing on, once for each time away
+    const idle = !game.job && !game.order && !game.party && !game.find && (game.run?.over ?? true);
+    if (this.armed && idle && arrived(d, game.speed(), this.asking || host.blocked())) this.openHome();
+  }
+
+  /**
+   * Home opens. At the home (within `HOME_NEAR_M`) it hands out orders and settles as it closes: the day's
+   * list is made there where there is none, and the next day's where every order of this one is delivered.
+   * Anywhere else it is the same two cards to read. The game waits behind it, as behind a card. Nothing is
+   * paid and no stage changes while it is open: a page loaded again shows the same list and pays once.
+   */
+  private openHome(): void {
+    const { host } = this;
+    const { game } = host;
+    const r = this.record;
+    const home = this.homeAt();
+    if (!home || this.homeOpen) return;
+    const [px, py] = game.pos();
+    const atHome = Math.hypot(home.x - px, home.y - py) <= HOME_NEAR_M;
+    let turned: number | null = null;
+    if (atHome) {
+      const make = (day: number, n: number): BoardOrder[] => makeOrders(game.world, home, day, n);
+      if (!r.board) {
+        r.board = firstBoard(make(1, DEMAND_START));
+        storeRecord(r);
+      } else if (dayOver(r.board)) {
+        // the day is one list: all of it delivered, the next begins, one order longer ("demand rises")
+        turned = r.board.orders.length;
+        r.board = nextDay(r.board, make(r.board.day + 1, demandAfter(r.board.demand)));
+        storeRecord(r);
+      } else if (!r.board.orders.length) {
+        // these streets yielded no order last time: tried again
+        const orders = make(r.board.day, r.board.demand);
+        if (orders.length) {
+          r.board = { ...r.board, orders };
+          storeRecord(r);
+        }
+      }
+    }
+    this.homeOpen = { atHome, picks: { otto: null, me: null }, turned };
+    this.asking = true;
+    host.coach(null);
+    host.hold(true);
+    this.showHome();
+  }
+
+  /** Home as it stands now, written out for the screen. */
+  private showHome(): void {
+    const h = this.homeOpen;
+    if (!h) return;
+    const v = homeView(this.record, h.atHome, h.picks, h.turned);
+    const sum = (n: number): string => whole(money(n));
+    const o = v.otto;
+    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? T.openingOttoOut
+      : o.line === 'away' ? T.openingOttoAway : o.line === 'newDay' ? T.openingOttoNewDay(o.done, o.next) : o.line === 'limit' ? T.openingOttoLimit(o.done) : T.openingOttoReady;
+    this.host.home({
+      first: v.first, atHome: v.atHome, title: T.openingHome, sub: T.openingHomeSub,
+      otto: { name: 'Otto', line: o.line, says, today: v.today ? T.openingOttoToday(v.today.n, sum(v.today.sum)) : '' },
+      heading: T.openingOrders(v.open, v.of),
+      own: !v.own ? '' : v.own.kind === 'earned' ? T.openingYouEarned(sum(v.own.sum)) : T.openingOwn(sum(v.own.sum)),
+      step: { who: v.step ?? '', text: v.step === 'otto' ? T.openingPickOtto : v.step === 'you' ? T.openingPickYou : '' },
+      none: v.of ? '' : T.openingOrdersNoneToday,
+      rows: v.rows.map((row) => ({
+        id: row.id, what: whole(metres(row.km * 1000)), pay: sum(row.pay), mark: row.mark ?? '', can: row.can,
+        who: row.mark === 'otto' ? T.openingForOtto(sum(row.share)) : row.mark === 'you' ? T.openingForYou : row.mark === 'out' ? 'Otto' : '',
+      })),
+      go: v.go && { kind: v.go.kind, on: v.go.on, label: v.go.kind === 'way' ? T.openingWayHome : v.go.kind === 'send' ? T.openingSendOtto : T.openingDrive },
+      skip: { kind: v.skip, label: v.skip === 'just' ? T.openingJustDrive : T.openingBackToDriving },
+    }, (a) => this.homeAct(a));
+  }
+
+  /** A tap in Home. A tap on a row marks it and writes nothing; the buttons close the screen. */
+  private homeAct(a: HomeAct): void {
+    const h = this.homeOpen;
+    if (!h) return;
+    if (a.kind === 'tap') {
+      if (!h.atHome || !this.record.board) return;
+      h.picks = tap(this.record.board, h.picks, a.id);
+      return this.showHome();
+    }
+    if (a.kind === 'skip') return this.shutHome('skip');
+    const go = homeView(this.record, h.atHome, h.picks, h.turned).go;
+    if (go?.on) this.shutHome(go.kind === 'way' ? 'way' : 'go');
+  }
+
+  /**
+   * Home closes. At the home, by either button: what Otto has to report is paid, once (`settle`; on the first
+   * visit his delivery of the opening, and the opening is done and counted there), and with the yellow button
+   * the marked orders are given out: Otto's runs from now, the player's is an order of the game's own from
+   * where they stand. The sum is said after the screen is gone, so that it is seen arriving on the street.
+   * Away from home nothing is paid or given out; the yellow button there leads home.
+   */
+  private shutHome(how: 'go' | 'skip' | 'way'): void {
+    const { host } = this;
+    const { game } = host;
+    const r = this.record;
+    const h = this.homeOpen;
+    if (!h) return;
+    this.homeOpen = null;
+    this.asking = false;
+    this.armed = false;
+    host.home(null);
+    host.hold(false);
+    if (!h.atHome) {
+      const home = this.homeAt();
+      if (how === 'way' && home) {
+        this.next = { at: home };
+        this.armed = true;
+      }
+      return;
+    }
+    const first = r.stage !== 'done';
+    const paid = settle(r);
+    Object.assign(r, paid.record);
+    const got = paid.pay ? this.take(paid.pay) : 0;
+    let mine: BoardOrder | null = null;
+    if (how === 'go' && r.board) {
+      r.board = assign(r.board, h.picks.otto, h.picks.me);
+      mine = r.board.orders.find((o) => o.at === 'mine') ?? null;
+    }
+    if (first) {
       countOpening('done');
       // the opening is done: the law and the harm are as in any play
       this.go('done');
-      if (pay) {
-        game.onSave();
-        // his delivery, said as a delivery: "Otto delivered: +$96"
-        if (got) game.onToast(T.openingOttoPaid(money(got)), 'good');
-        game.onSound('deliver');
-        host.paid();
-      }
       // the opening's orders were no station's job: the pump one was taken at hands its package out as any other
       game.forgetLast();
+      this.policeM = 0;
       if (host.before?.()) host.packages?.();
-      // (the station as it lay when the card came up: a square swapped in while the card was read is `leadNext`'s to follow)
-      if (jobs.length) this.next = { place: jobs[0].place, at: jobs[0].at, name: jobs[0].name, world: jobs[0].world, driven: 0 };
-    });
+    } else storeRecord(r);
+    if (paid.pay) {
+      game.onSave();
+      // his delivery, said as a delivery: "Otto delivered: +$96"
+      if (got) game.onToast(T.openingOttoPaid(money(got)), 'good');
+      game.onSound('deliver');
+      host.paid();
+    }
+    if (mine) {
+      const [px, py] = game.pos();
+      game.startOrder({ id: mine.id, pick: game.world.proj.toLngLat(px, py), drop: mine.drop, pay: mine.pay, say: '' });
+    }
   }
 
-  /** After the closing card: the way to the station its button named, until the player is there, has a job, or asks for another way. */
-  private leadNext(dt: number): void {
+  /** "Show the way home": the way leads to the home until the player is there, has a job, or asks for another way. */
+  private leadNext(home: { x: number; y: number }, d: number): void {
     const n = this.next;
     if (!n) return;
     const { game } = this.host;
-    const [px, py] = game.pos();
-    n.driven += game.speed() * dt;
-    if (game.world !== n.world) {
-      // another square: the same station where it lies in this one, or none where it lies outside
-      const w = game.world;
-      const [x, y] = w.proj.toLocal(n.place.lon, n.place.lat);
-      if (Math.max(Math.abs(x), Math.abs(y)) > w.half) return this.endNext();
+    if (n.at !== home) {
+      // another square: the home where it lies in this one
       if (game.guide === n.at) game.guide = null;
-      n.at = { x, y };
-      n.world = w;
+      n.at = home;
     }
-    if (game.job || game.order || (Math.hypot(n.at.x - px, n.at.y - py) <= NEXT_M && game.speed() < NEXT_SPEED)) return this.endNext();
-    // another way was asked for (the big map's "way to" a bank or the police): that is the way now, and its name is not this job's
+    if (game.job || game.order || (d <= ARRIVE_M && game.speed() < ARRIVE_SPEED)) return this.endNext();
+    // another way was asked for (the big map's "way to" a bank or the police): that is the way now
     if (game.guide && game.guide !== n.at) return this.endNext();
     game.guide = n.at;
   }

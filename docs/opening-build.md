@@ -709,6 +709,57 @@ go Home, see what Otto and I earned and what orders are available. Police jobs c
 `tools/opening-test.mjs` covers the list in its header; `PHONE_SHOT` also keeps `opening-delivered.png`,
 `opening-home.png` and `opening-otto-report.png`.
 
+### As built: the first visit to Home
+
+Built 24 December 2026 from [`opening-home.md`](opening-home.md), its Part A: the rules and the screen, plain.
+Part B, the approved look, is not built. Where this differs from "After the owner's drive: the end at home"
+above (the closing card, its list of stations, its button to the nearest), this is right: that card is gone.
+The owner, 24 December: "This is after the split run. Really good gameplay until there. Now we need to either
+do the next run (already possible) or look into the Homebase see Otto s card and address tasks ... starting
+with maybe the one we already delegated we could use that as a set up example." And: "Yes do it accordingly, in
+the trial the menu, dialogue hand t had the new design yet. Check if there s already something available that
+fits." **All of it is rules of the trial; none is a decision for the live game.**
+
+Built as the plan has it: the record's one new field `board`, no new stage; the first visit in `back` with
+nothing paid until a button closes it; two guided taps; "Drive", "Send Otto", "Just drive"; Otto's clock of
+45 s that stands while the game is held; payment as Home is closed at home, with the toast after the screen is
+gone; the lost order open again; a day as one list, five to ten; the house button as the Home button with its
+badge; Home by itself after 40 m away; away from home to read, with "Show the way home"; nothing new counted.
+
+**Where the build differs from the plan, and why:**
+
+| The plan | As built | Why |
+| --- | --- | --- |
+| A band that yields no spot is tried once wider, 0.25 to 1.2 km | once more from 0.4 out to 1.2 km | at 0.25 km an order pays $100 and Otto's share is $60, under the $72 rent ("One alone is worth the rent") |
+| The Home button and the way home where the home is inside the square | where a loaded street runs within 40 m of the home (`homeAt`) | the game loads the next square around the player on their own delivery; the browser check found the home at 894 m in a square of 750 m each way, on loaded streets, and Home did not open there |
+| A visit after `done`: "check where it starts" | it starts at the home (9 m from it on the stand-in map), and now in open play (`homeVisit`, `main.ts`) | it began with a run of three, as any visit without the tour does, and until 26 December with the Christmas run; Home is not to open over a run |
+| The button is hidden until `done` with a board | until `done`; a record at `done` with no board gets its first list when Home opens at the home | a browser that finished the opening before this build (the owner's, on the preview) would otherwise have no way into Home but `?try=haulage,again` |
+| Otto's line when he has one to report comes before the line for a day just completed | the completed day's line comes first ("All 5 delivered. Word gets around: 6 orders today.") | the plan's own check asks for that line on that visit; his share is still paid as the screen closes and said on the street |
+| An order the player has on board: not said | its row reads "You" and does not answer | it is in the list (not yet delivered) and must not be given out twice |
+| Home opens by itself with no job, order, party or search on | also not during a run of three | a run's task and arrow would lie under it |
+| The text of the screen: not said where | `OpeningUi.showHome` writes every word into a `HomeShown`; `openingHome.ts` only renders | so that the words are covered by unit tests without a page |
+| "Home" as the button's label | its `aria-label` | the button has no visible label today; Part B draws the house |
+
+**Checked in passing, as the plan asked:**
+
+- *Do the game's ticks stand while a card holds the game?* Yes. `Game.update` returns before its ticks while
+  `held` is set, and the browser check measured it: with Home open for 2.5 s Otto's clock stayed at 43.75 s
+  and the game's time did not move.
+- *Where does a visit start after `done`?* At the same start as before, which is the home: 9 m from it on the
+  stand-in map, the home inside the square. Home does not come up unasked there; the button opens it.
+- *Does Home with five rows fit 320 × 568?* Not whole, as estimated. Plain as built the card takes the full
+  556 px (header 56, Otto's card 87, a row 52, the footer 111) and the body scrolls by 69 px: three of five
+  rows are in view before a tap, the header and both buttons stay. At 390 × 844 all five are in view (the
+  card is 625 px high); with ten orders nine of ten. The painted header of Part B is 12 px higher.
+
+**Trial rules this build added to the plan's seventeen** (not decisions): 18. a visit after the opening, the
+switch on, begins in open play; 19. Home and Otto's clock are for plain visits only (not a city to guess, a
+friend's run, a party, an invitation, the company demo or a baked place); 20. a record that finished the
+opening before Home existed gets its first list at the home, with Otto "Ready" and nothing paid.
+
+**Not checked:** see the devlog's entry. In short: nobody drove it; no real map or phone; thin streets, a
+square swapped in while Home is open and a friend's run are unit tests only.
+
 ## Contradictions, and the reading chosen
 
 Each reading is a rule of the trial, not a decision.

@@ -4,6 +4,68 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening: the first visit to Home, Part A (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. The plan is [`docs/opening-home.md`](docs/opening-home.md); this is its Part A (the rules and the
+screen, plain). Part B (the approved look) is not begun. What a player gets is in the [devlog](DEVLOG.md)
+("The first visit to Home, and the loop after it"); what differs from the plan is in
+[`docs/opening-build.md`](docs/opening-build.md#as-built-the-first-visit-to-home). The owner's words for it,
+24 December: "Now we need to either do the next run (already possible) or look into the Homebase see Otto s
+card and address tasks ... starting with maybe the one we already delegated we could use that as a set up
+example." and "Yes do it accordingly, in the trial the menu, dialogue hand t had the new design yet. Check if
+there s already something available that fits." **Every rule below is a rule of the trial, not a decision.**
+
+- **`OpeningUi.close` is gone**, with `openJobs`, the station as `next`, and the strings `openingOttoReport`,
+  `openingOrdersOpen`, `openingOrdersNone`, `openingNext`. In the stage `back`, arriving at the home calls
+  `openHome()`. `shutHome()` holds what the card's button did (`settle`, `countOpening('done')`, `go('done')`,
+  `forgetLast`, the toast after the screen is gone).
+- **The record** has one new optional field, `board` (`Board` in `src/game/opening.ts`); `v` is still 1 and
+  there is no new stage. `readBoard` drops a board it cannot read in any part and leaves the rest of the
+  record; an order kept as `mine` is read as `open`. The rules are pure functions there: `share`,
+  `makeOrders`, `firstBoard`, `assign`, `ottoFree`, `ottoTick`, `mineDelivered`, `mineLost`, `settle`,
+  `dayOver`, `demandAfter`, `nextDay`, `stepOf`, `tap`, `homeView`. `opening.ts` now imports `orderPay`
+  (`depot.ts`) and `WAGE` (`staff.ts`): values only, neither store is touched.
+- **The screen** is `src/openingHome.ts` (`homeScreen()`): it makes `section#opening-home` the first time it
+  is shown and renders a `HomeShown`, which `OpeningUi.showHome` writes out in full (every word, and the facts
+  as data attributes). It decides nothing. Its file's header lists the markup; a part with nothing to say is
+  `hidden`, never left out. `src/styles.css` ends with its rules, all under `#opening-home`; the colours and
+  radii there are the study's, the paintings are not used. Escape and P answer as the second button, caught in
+  the capture phase so that the pause menu does not open behind it.
+- **`OpeningHost`** has two new members: `hold(on)` (in `main.ts` it is `cover`, which a party's end uses)
+  and `home(shown, act)`.
+- **After `done`** the tick goes to `OpeningUi.after`: Otto's clock (`ottoTick`, written every `KEEP_S` and as
+  it ends), the lost order, the way home (`next`, `leadNext`, `endNext`: now only "Show the way home"), and
+  Home opening by itself (`armed`: set once the player is `HOME_AWAY_M` from the home, cleared as Home
+  closes; not kept). All of it only in a plain visit (`plain`, set in `wanted`).
+- **`homeAt()`** asks whether a loaded street runs within 40 m of the home, not whether the home is inside
+  `world.half`. The game loads the next square around the player during their own delivery (no way is led in
+  `shared`), and the browser check found the home at 894 m in a square of 750 m each way, on loaded streets:
+  with the first test (`<= half`) Home did not open there, where the old card had. A unit test holds it.
+- **`homeVisit()`** and `main.ts`: a visit with the opening done, the switch on, begins in open play
+  (`opened || homeVisit`), and gets no Christmas run. Found with the browser check: such a visit began with a
+  run of three (`game.run.over` false), during which Home is not to open by itself.
+- **The house button**: `estateButton()` and the button's click in `main.ts` ask `opening?.homeButton()`
+  first. It returns null where the button is today's (switch off, opening not begun, a visit that is not a
+  plain one). `data-home` on `#btn-estate` marks the trial's state for Part B. The button is still 44 × 38 px
+  at 320 px (today's size); the label is its `aria-label`.
+- **The police's hold** after the first visit is its own counter now (`policeM`), no longer the way's.
+- **`tools/opening-test.mjs`**: `firstVisit`, `loop`, `homeOnPhone`, `switchOff`, `atWayHome` are new.
+  `HOME_ONLY=1` (or `=en`) plays Home alone from a record set at the way home, about 25 minutes with the three
+  languages on two phones, 20 with `en`; `HOME_SHOT=<directory>` keeps pictures. Its waits (`steps`, `card`)
+  now also end when Home is up: the game makes no step behind it.
+- **Tested:** `npx tsc --noEmit`; `npx vitest run` (102 files, 1,304 tests); `npm run build`; `tools/opening-test.mjs` whole,
+  on the dev server and the stand-in map (passed to its last line, once, after the last change to the game's code). `tests/opening.test.ts` has 86 tests (71 before): the
+  closing card's five were rewritten for Home, fifteen are new and fail on the code before (they import what
+  did not exist). Pictures of the plain screen are in the session's scratchpad only.
+- **Not done, for Part B and after:** the look; `body.haulage`; `data-opening` on `#mission`; the comparison
+  of a station's job card with and without the switch (no rule of `#mission` was touched here); the sizes of
+  the dialogue cards. The whole plays on phones (`PHONE_SHOT`) were not run after this change.
+- **Open, for the owner:** the ten questions at the end of the plan; the drafted lines; and two things the
+  plan did not foresee: Otto's line on the visit that completes a day says "All 5 delivered …" and not what he
+  brought (his share is still paid and said on the street as the screen closes), and Home never opens by
+  itself over a run of three, a job or an order.
+
 ## The haulage opening: the ending after two reviews (24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151). Ten findings of two

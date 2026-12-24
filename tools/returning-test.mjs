@@ -349,12 +349,18 @@ try {
       let own = null;
       let cards = 0;
       let packages = 0;
+      let atHome = null;
       const until = Date.now() + 150000;
       for (;;) {
         const stage = await page.evaluate(() => opening.stage());
         if (stage === 'done') break;
         assert.ok(Date.now() < until, `${save}: the opening came to its end (at ${stage})`);
-        if (await page.locator('#mission').isVisible()) {
+        if (await page.locator('#opening-home').isVisible()) {
+          // home after the split run: Home closes the opening, and Otto pays as it is left
+          atHome = await page.evaluate(() => ({ cash: game.cash, special: !!game.special, held: game.held }));
+          await shot(page, `home-${save}`);
+          await page.locator('#opening-home .oh-skip').tap();
+        } else if (await page.locator('#mission').isVisible()) {
           cards++;
           if (stage === 'gate' && !own) own = await box();
           await page.locator('#btn-mission-yes').click();
@@ -393,11 +399,16 @@ try {
       assert.notEqual(own.cash, '−$750', `${save}: the own amount is back as Otto speaks`);
       assert.equal(own.owed, null, save);
       if (was['3da-bank']) assert.match(own.bank ?? '', /25,000/, `${save}: and the savings with it`);
-      // the garages take their day's fee ($100 a car) once the story lets them, as on any day
-      const fee = 100 * (was['3da-garage']?.cars.length ?? 0);
-      assert.ok(end.cash > start - fee, `${save}: ${start}, then ${end.cash}`);
+      // the garages take their day's fee ($100 a car, none for one at work) once the story lets them, as on any day
+      const fee = 100 * ((was['3da-garage']?.cars.length ?? 0) - (was['3da-staff']?.hires.length ?? 0));
+      assert.ok(end.cash >= start - fee, `${save}: ${start}, then ${end.cash}`);
       assert.ok(end.cash <= 1000000);
       assert.equal(packages, 0, `${save}: no package for a home while the story runs`);
+      assert.ok(atHome, `${save}: Home came up at the end`);
+      assert.deepEqual([atHome.held, atHome.special], [true, false], `${save}: the game waits behind Home, with no package yet`);
+      // Otto's 96 as Home is left, or what of it fits under the most cash there is
+      const paid = Math.min(1000000, atHome.cash + 96);
+      assert.ok([paid, paid - fee].includes(end.cash), `${save}: Otto's delivery is paid once: ${atHome.cash}, then ${end.cash}`);
       assert.equal(end.special, work, `${save}: the home's package is back once it is done`);
       assert.deepEqual(await keys(), was, `${save}: homes, garage, cars, drivers, savings and trophies are as they were`);
       await shot(page, `after-${save}`);

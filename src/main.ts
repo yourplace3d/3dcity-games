@@ -39,7 +39,7 @@ import { GarageUi } from './garageUi';
 import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
-import { askDue, asksChristmas, cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
+import { askDue, asksChristmas, cardDue, companyGone, fromBefore, inStory, ownStart, reminds } from './game/returning';
 import { el, feedbackCard, firstCard, noticeCard, remindRow, secondCard } from './returningUi';
 import { canStartFresh, changeGame, other } from './gameSlots';
 import { sendFeedback } from './feedback';
@@ -150,6 +150,10 @@ const chaptersGone = (): boolean => {
   const who = returning();
   return !!who && fromBefore(who) && !!who.choice;
 };
+/** The company of chapter 11 takes nobody on any more (`companyGone`); a preview's own company trial is left as it is. */
+const companyClosed = (): boolean => !companyDemo && companyGone(returning());
+/** Chapter 11's gate: the garage's driver rows and the company's offers. */
+const companyOpen = (): boolean => companyDemo || (!!story?.reached(11) && !companyClosed());
 /** The light reminder, for who carried on as before: under the start screen's first text, and on the menu's first tab. */
 const storyRows = OPENING_TRIAL.on && !BAKED ? { start: remindRow(offerStory), menu: remindRow(offerStory), games: el('button', '') } : null;
 if (storyRows) {
@@ -177,8 +181,33 @@ function paintReminder(): void {
 }
 /** The reminder was tapped: how to start the story. Who has nothing to bring goes straight in. */
 function offerStory(): void {
-  if (returning()?.kind === 'seen') toStory('story');
-  else secondCard(canStartFresh(), (how) => (how === 'fresh' ? void startFresh() : how && toStory(how)));
+  if (returning()?.kind === 'seen') return toStory('story');
+  // from the line over the game the game waits behind the card, as it does behind the menu
+  const over = playing && !menuOpen;
+  if (over) cover(true);
+  secondCard(canStartFresh(), (how) => {
+    if (over) cover(false);
+    if (how === 'fresh') void startFresh();
+    else if (how) toStory(how);
+  });
+}
+/**
+ * This page went straight to the place in its address, so the start screen and its reminder were never seen: one
+ * line over the game instead, once a page ("1-3 yes", the owner, 24 December 2026). Set as such a page starts.
+ */
+let remindOver = false;
+/** long enough to be read and tapped, as a new trophy's line */
+const REMIND_MS = 8000;
+function lineOver(): void {
+  const who = returning();
+  if (!remindOver || !who) return;
+  remindOver = false;
+  // not over a friend's run, a party, an invitation or a city to guess (those have a start of their own)
+  if (!reminds(who) || secret || rival || linkParty || linkInvite || partyShown || inviteShown) return;
+  later(T.returning.remind, 'info', REMIND_MS, () => {
+    // by then a card may have come up, or the story begun another way
+    if (playing && !screenBusy() && reminds(returning()!)) offerStory();
+  });
 }
 /**
  * "Start fresh": the old game is put aside and one from zero begins as the page loads again, where the old one was
@@ -831,7 +860,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       const p = party;
       // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
       const dep = new DepotUi({ game, toast,
-        ready:()=>!!garage?.drivers().hired,
+        ready:()=>!!garage?.drivers().hired && (!companyClosed() || !!depot?.depot().depot),
         owned:()=>homes?.mine().homes ?? [],
         canMove:()=>!garage?.drivers().hires.some(h=>h.route.stock) && !company?.book.freight,
         spend:price=>!!homes?.spend(price),
@@ -902,7 +931,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         people: () => homes?.staffPeople() ?? [],
         // an order from the depot's board, driven: a line for a van (`depot.ts`)
         lineOf: (id) => dep.lineOf(id),
-        chapterReady:()=>companyDemo || !!story?.reached(11),
+        chapterReady:companyOpen,
         depotId:()=>dep.depot().depot?.home,
         depotLevel:()=>dep.depot().depot?.level??1,
         canShip:(r,amount,units)=>dep.crewShip(r,amount,units),
@@ -990,7 +1019,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           },
           record: text => story?.record(text),
           travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
-          ready:()=>companyDemo || !!story?.reached(11),
+          ready:companyOpen,
+          closed:companyClosed,
           available:()=>!storyQuiet() && step<0 && !!homes?.atHomeTown() && (companyDemo || !!story?.reached(11)),
           leave:()=>{setPause(false);openJobs(false);},toast});
         if(import.meta.env.VITE_PREVIEW) Object.assign(window,{company});
@@ -1290,6 +1320,7 @@ function withoutChallenge(): string {
 function begin(): void {
   $('thin').hidden = true;
   setScreen('play');
+  lineOver();
   if (placeKnown) arrive();
   // a friend's party from the link: its card, then the party. Not the tour of the deliveries, which says
   // nothing true of a party: a new player is told how to take a car once the party starts (`runOver`)
@@ -3476,7 +3507,7 @@ else {
     return !!fromLink || !!linked;
   };
   const answer = asked ?? askNow();
-  if (!answer) startLinked();
+  if (!answer) remindOver = startLinked();
   // the story starts where the address leads, else where the player last was
   else void answer.then((how) => {
     const at = load().at;

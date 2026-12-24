@@ -132,6 +132,14 @@ export const fromBefore = (r: Returning): boolean => r.kind !== 'new';
 export const reminds = (r: Returning): boolean => fromBefore(r) && !!r.choice && !inStory(r);
 
 /**
+ * The company of chapter 11 takes nobody on any more: no first driver, no new depot, no new property team. The owner,
+ * 24 December 2026: "it had no sense yet so i d say it s gone for good". Not for someone who has not answered the
+ * first card (a link with a start of its own holds it back: today's game whole until then), nor with the switch off.
+ * What a player has of it stays theirs: drivers at work go on and can be called back (`companyUi.ts`).
+ */
+export const companyGone = (r: Returning | null): boolean => !!r && !cardDue(r);
+
+/**
  * Whether to ask how the new beginning was, and as which of the three moments. Only someone from before who played
  * the story, and only until they wrote or went to the Discord. `doneBefore`: the opening was over as the page
  * opened, so this is a later visit; `job`: a job was done since it ended. A page asks once at most (its caller's

@@ -12,10 +12,10 @@ function setup() {
   const ride: Route = { from: home, to: { ...home, lat: 49.46 }, at: 1, kind: 'plain', fare: 'Market', pay: 180 };
   const staff = none();
   staff.routes.push(ride);
-  const state = { here: true, ready: true, parked: true, dispute: false, bankHint: false };
+  const state = { here: true, ready: true, parked: true, dispute: false, bankHint: false, closed: false };
   const game = { world: {}, run: { over: true }, offersPaused: false, guide: null as object | null };
   const host = {
-    game, ready: () => state.ready,
+    game, ready: () => state.ready, closed: () => state.closed,
     homes: {
       atHomeTown: () => state.here,
       bankReminderOnly: () => state.bankHint,
@@ -191,5 +191,29 @@ describe('Street introductions', () => {
     state.bankHint = false;
     expect(receipt?.valid()).toBe(false);
     expect(game.guide).toEqual({ x: 100, y: 200 });
+  });
+
+  it('a closed company offers no lift that leads to a first driver, and no depot with the pay', () => {
+    const { contacts, tenant, ride, staff, state, game, host } = setup();
+    // before chapter 11, in a passenger car and with no fare driven yet: the lift is offered as long as it leads on
+    state.ready = false;
+    staff.routes.length = 0;
+    const look = vi.spyOn(host.garage, 'routes');
+    Object.assign(game, { car: { kind: 'sedan' } });
+    host.homes.mine = () => ({ homes: [{ id: 'flats', lat: 49.45, lon: 11.07 }], reno: { fixed: 1 } }) as never;
+    state.closed = true;
+    contacts.next();
+    expect(look).not.toHaveBeenCalled();
+    // a driver at work still brings the pay
+    staff.hires.push({ ...tenant, route: ride, car: 1, since: '2026-12-19' });
+    staff.hired++;
+    contacts.paid(staff.hires[0], 108);
+    state.closed = false;
+    expect(contacts.next()!.yes).toBe(en.depotMake);
+    state.closed = true;
+    const pay = contacts.next()!;
+    expect([pay.yes, pay.body]).toEqual([en.gotIt, en.droppedOff]);
+    pay.accept();
+    expect(host.depot.introduce).not.toHaveBeenCalled();
   });
 });

@@ -458,8 +458,8 @@ export const en = {
     game: 'Back to the game',
     full: 'The box is full for today. Your text is still here, and Discord works too.',
     failed: 'That did not go through. Discord works too.',
-    closed: 'Preview: there is no mailbox yet. Nothing you write here is sent or kept.',
-    notSent: 'Not sent: this preview has no mailbox yet. Your text is still here.',
+    closed: 'Preview: nothing you write here is sent or kept.',
+    notSent: 'Not sent: a preview sends nothing. Your text is still here.',
     staged: 'Preview: this only shows the card. Nothing is sent or kept.',
   },
   arrival: {

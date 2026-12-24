@@ -36,6 +36,7 @@ import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
 import { OpeningUi, openingPage } from './openingUi';
+import { homeScreen } from './openingHome';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
@@ -821,6 +822,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           // "The Keys" at the van's handover (`films.ts`): its player shows it once a browser, or not at all
           // where films are switched off; the game stands still behind it and goes on when it ends or is skipped
           film: () => films.offer('keys'),
+          // Home, the trial's own screen (`openingHome.ts`): the game waits behind it as behind a card
+          hold: cover,
+          home: homeScreen(),
           ...openingPage(),
         });
         (window as unknown as { opening: OpeningUi }).opening = opening;
@@ -983,6 +987,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // its places are laid out now, before the visit's way of playing is chosen: where the streets yield none
     // (a thin map) the visit is today's, with its Christmas run or its run of three
     const opened = opens && opening!.lay();
+    // a browser that finished the opening, the switch still on: the visit is Home's (`openingUi.ts`, the loop
+    // after the opening) and begins in open play, as the opening's own does. A run of three, which a visit
+    // without the tour begins with, kept Home from opening at the home. A rule of the trial, not a decision
+    const homeVisit = !opened && !!opening?.homeVisit();
     chase.reset();
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -995,7 +1003,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !opened && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !opened && !homeVisit && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -1017,7 +1025,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
     else if (linkParty || linkInvite) game.openPlay();
     // the opening is the visit's first place: no run of three, and no Christmas run after it in the same visit
-    else if (opened) {
+    else if (opened || homeVisit) {
       game.openPlay();
       xmasStarted = true;
     }
@@ -2827,6 +2835,23 @@ let buttonShows = '';
 /** The house button: the ring fills with home points toward a house; the number is the flats they buy now. */
 function estateButton(): void {
   const b = $('btn-estate');
+  // the haulage opening's trial: the house button is the Home button once the opening was begun in this
+  // browser (`openingUi.ts`, `homeButton`): no home points, and the badge is Otto's deliveries to report
+  const home = game?.world ? opening?.homeButton() : null;
+  if (home) {
+    const shows = `home ${home.show} ${home.badge}`;
+    if (shows === buttonShows) return;
+    buttonShows = shows;
+    b.hidden = !home.show;
+    b.classList.remove('full');
+    b.dataset.home = 'true';
+    b.querySelector<SVGElement>('.fill')!.style.visibility = 'hidden';
+    $('estate-free').hidden = !home.badge;
+    $('estate-free').textContent = String(home.badge);
+    b.setAttribute('aria-label', T.openingHome);
+    return;
+  }
+  if (b.dataset.home) delete b.dataset.home;
   const hide = !game?.world || !!secret;
   const points = homes ? homes.pointsNow() : loadPoints();
   const n = owned().homes.length;
@@ -2922,6 +2947,8 @@ $('btn-estate').addEventListener('click', () => {
   asks.length = 0;
   nudgeButton();
   if (go) go();
+  // the haulage opening's trial: the button opens Home
+  else if (opening?.homeButton()) opening.tapHome();
   else setPause(true, 'estate');
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */

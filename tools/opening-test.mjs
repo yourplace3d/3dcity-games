@@ -2,8 +2,23 @@
 // (tools/stand-in-map.mjs), on the dev server, from a fresh browser to "done": the start, the lawyer, the bank
 // with the minus on the cash and the change into the van, the drive home, Otto at the gate with today's rent,
 // his one delivery and the customer's line, the breakdown, the pump's free repair, Otto's offer with a no (a
-// delivery, and he asks again) and a yes, the player's own delivery of the two, the way home, Otto's closing
-// card there (his share paid once, also over a page loaded again), and the pump's price afterwards.
+// delivery, and he asks again) and a yes, the player's own delivery of the two, the way home, the first visit
+// to Home there (his share paid once, also over a page loaded again), the loop after it, and the pump's price.
+//
+// Since 24 December the closing card is THE FIRST VISIT TO HOME (src/openingHome.ts, docs/opening-home.md), and
+// this plays it: stopping at the home opens Home and no card; it shows Otto's card with his delivery as the
+// example ($96 against $72 rent) and five orders, and names no station; nothing is paid while it is open, also
+// over a page loaded again (the same five orders); one row tapped for Otto and one for the player, a marked row
+// tapped again loses its mark; "Drive" pays Otto's $96 once, counts "opening done" once and puts the player's
+// order on board; Otto's delivery takes 45 s of the game's time, stands while Home holds the game, and shows
+// and pays nothing on the road (the Home button's badge shows 1); the player's is driven; stopping at home
+// again opens Home with both results and closing it pays his share once, also across a page loaded again;
+// standing there it does not open again, 40 m away and back it does; the button away from home shows the same
+// to read and leads home; a lost order is open again; all five delivered makes six the next day, and on to ten
+// and no further (the deliveries set by hand in the kept record); "Just drive" on the first visit ends the
+// opening with nothing given out and nothing starting by itself for 60 s; Home's size on two phones; and with
+// the switch off none of it exists. HOME_ONLY=1 plays one visit from a record set at the way home (about three
+// minutes) and the switch-off check, for work on Home alone; HOME_SHOT=<directory> keeps pictures of Home.
 // After the owner's drive of 23 December it also checks: the film "The Keys" is offered once at the bank
 // (its file is answered by a stand-in that never arrives) and the opening goes on when it is skipped; after each
 // of the opening's deliveries the game's own line "Delivered +$X" is on the screen with no card over it, and the
@@ -29,7 +44,7 @@
 // Needs Playwright (see tools/ui-test.mjs). PHONE_SHOT=<directory> keeps four pictures from a phone 390 px wide:
 // opening-lawyer.png, opening-minus.png (the cash with the minus), opening-pump.png (the free repair) and
 // opening-otto.png (Otto's offer), opening-delivered.png (the delivered moment of the player's own delivery),
-// opening-home.png (Otto's closing card) and opening-otto-report.png (his share paid); with PHONE_ONLY=1 that
+// opening-home.png (the first visit to Home) and opening-otto-report.png (his share paid); with PHONE_ONLY=1 that
 // pass alone.
 // NODE_PATH=$(npm root -g) node tools/opening-test.mjs
 import assert from 'node:assert/strict';
@@ -58,8 +73,13 @@ const WORDS = {
     offer: 'Two deliveries are waiting. I could take one with my van. What do you say?', yes: 'Take one, Otto', no: "I'll drive myself",
     afterYes: 'Good. I drive for you now, so the rent stops. Fair?', afterNo: 'All right. The offer stands.', again: 'Two again. Shall I take one this time?',
     minus: '−$750', rent: '$72',
-    delivered: 'Delivered', backHome: 'Drive home: Otto is waiting', report: 'Mine is delivered: $96 for you today. The rent was $72.', earned: (n) => `Your own deliveries brought $${n}.`,
-    open: /^Open now: (Supply run|Rush job) \(\d+ m\)(, (Supply run|Rush job) \(\d+ m\))?\.$/, none: 'New deliveries are coming in: look for the rings on the street.', next: 'Show me the way',
+    delivered: 'Delivered', backHome: 'Drive home: Otto is waiting', earned: (n) => `Your own deliveries brought $${n}.`,
+    money: (n) => `$${n}`, home: 'Home', homeSub: 'Yard & haulage office', ottoFirst: 'Mine is delivered: $96 for you. The rent was $72. Which one do I take next?',
+    today: (n, sum) => `Today: ${n} ${n === 1 ? 'delivery' : 'deliveries'} · ${sum} for you`, orders: (open, of) => `Orders today · ${open} of ${of} open`,
+    pickOtto: 'Tap one for Otto', pickYou: 'Now tap one for yourself', forOtto: (sum) => `Otto · ${sum} for you`, you: 'You', drive: 'Drive', sendOtto: 'Send Otto', just: 'Just drive',
+    ottoBack: (sum) => `Delivered. ${sum} for you. Which one next?`, ottoOut: "I'm on the road with one. Back soon.", ottoReady: 'Ready. Which one is mine?', ottoAway: "I'm back. Come home and I'll report.",
+    newDay: (done, next) => `All ${done} delivered. Word gets around: ${next} orders today.`, limit: 'All 10 delivered. Ten a day is all I can drive.', own: (sum) => `You delivered: +${sum}`,
+    wayHome: 'Show the way home', backToDriving: 'Back to driving', ottoPaid: (sum) => `Otto delivered: +${sum}`,
     ottoTrip: 'Otto delivered: +$96', jobs: ['Supply run', 'Rush job'],
   },
   de: {
@@ -74,8 +94,10 @@ const WORDS = {
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
     afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
     minus: '−750 $', rent: '72 $',
-    delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', report: 'Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $.', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
-    open: /^Jetzt offen: (Versorgungsfahrt|Eilauftrag) \(\d+ m\)(, (Versorgungsfahrt|Eilauftrag) \(\d+ m\))?\.$/, none: 'Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße.', next: 'Zeig mir den Weg',
+    delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
+    money: (n) => `${n} $`, home: 'Zuhause', homeSub: 'Hof & Spedition', ottoFirst: 'Meine ist ausgeliefert: 96 $ für dich. Die Miete waren 72 $. Welche fahre ich als Nächste?',
+    today: (n, sum) => `Heute: ${n} ${n === 1 ? 'Lieferung' : 'Lieferungen'} · ${sum} für dich`, orders: (open, of) => `Aufträge heute · ${open} von ${of} offen`,
+    pickOtto: 'Tippe eine für Otto an', pickYou: 'Jetzt eine für dich', forOtto: (sum) => `Otto · ${sum} für dich`, you: 'Du', drive: 'Losfahren', sendOtto: 'Otto losschicken', just: 'Einfach fahren',
     ottoTrip: 'Otto hat geliefert: +96 $', jobs: ['Versorgungsfahrt', 'Eilauftrag'],
   },
   pt: {
@@ -90,8 +112,10 @@ const WORDS = {
     offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
     afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
     minus: '−US$\u00a0750', rent: 'US$\u00a072',
-    delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', report: 'A minha já foi entregue: US$\u00a096 para você hoje. O aluguel era US$\u00a072.', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
-    open: /^Em aberto agora: (Carga pesada|Serviço urgente) \(\d+ m\)(, (Carga pesada|Serviço urgente) \(\d+ m\))?\.$/, none: 'Novas entregas estão chegando: procure os anéis na rua.', next: 'Me mostre o caminho',
+    delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
+    money: (n) => `US$ ${n}`, home: 'Casa', homeSub: 'Pátio e transportadora', ottoFirst: 'A minha já foi entregue: US$ 96 para você. O aluguel era US$ 72. Qual eu faço agora?',
+    today: (n, sum) => `Hoje: ${n} ${n === 1 ? 'entrega' : 'entregas'} · ${sum} para você`, orders: (open, of) => `Pedidos de hoje · ${open} de ${of} em aberto`,
+    pickOtto: 'Toque em uma para o Otto', pickYou: 'Agora uma para você', forOtto: (sum) => `Otto · ${sum} para você`, you: 'Você', drive: 'Dirigir', sendOtto: 'Mandar o Otto', just: 'Só dirigir',
     ottoTrip: 'Otto entregou: +US$\u00a096', jobs: ['Carga pesada', 'Serviço urgente'],
   },
 };
@@ -106,6 +130,9 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
     errors.push(e.message);
     console.log('ERR', e.message);
   });
+  // every request for a painting of Home's (the approved look, not built yet: none with the switch off, ever)
+  const art = [];
+  page.on('request', (r) => void (r.url().includes('home-art') && art.push(r.url())));
   // nothing is counted or saved
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'offline' } }));
   await fakeMap(page);
@@ -183,6 +210,7 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
         s: window.gameS, card: document.querySelector('#mission').hidden ? null : document.querySelector('#mission-text').textContent,
         job: game.job ? game.job.kind : null, order: game.order?.id ?? null, film: !!document.querySelector('dialog.film-player'),
       }));
+      if (await page.evaluate(() => document.querySelector('#opening-home')?.hidden === false)) seen.push('Home');
       if (now.card) seen.push(`card: ${now.card}`);
       if (now.job) seen.push(`job: ${now.job}`);
       if (now.order) seen.push(`order: ${now.order}`);
@@ -198,7 +226,7 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
   /** the game has made `n` more steps, or waits behind a card (it makes none then) */
   const steps = async (n) => {
     const from = await page.evaluate(() => window.steps);
-    await page.waitForFunction(([f, n]) => window.steps >= f + n || !document.querySelector('#mission').hidden, [from, n], { timeout: 180000 });
+    await page.waitForFunction(([f, n]) => window.steps >= f + n || !document.querySelector('#mission').hidden || document.querySelector('#opening-home')?.hidden === false, [from, n], { timeout: 180000 });
   };
   /** in the car the visit starts beside (the nearest free one) */
   const getIn = () =>
@@ -247,11 +275,59 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       target: game.teamTarget ? { x: game.teamTarget.x, y: game.teamTarget.y } : null,
       kept: localStorage.getItem('haulage-opening'),
       keys: Object.keys(localStorage).sort(),
+      held: game.held,
+      // the house button: in the trial, the Home button
+      button: ((b) => ({ shown: !b.hidden && b.getClientRects().length > 0, label: b.getAttribute('aria-label'), badge: document.querySelector('#estate-free').hidden ? null : document.querySelector('#estate-free').textContent }))(document.querySelector('#btn-estate')),
     }));
+  /** Home as it is on the screen within `wait` steps of the game, or null: every part's words (null for a part that is hidden) */
+  const home = async (wait = 60) => {
+    const from = await page.evaluate(() => window.steps);
+    await page.waitForFunction(([f, w]) => document.querySelector('#opening-home')?.hidden === false || window.steps >= f + w, [from, wait], { timeout: 240000 });
+    return page.evaluate(() => {
+      const r = document.querySelector('#opening-home');
+      if (!r || r.hidden) return null;
+      const seen = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+      const t = (q) => (seen(r.querySelector(q)) ? r.querySelector(q).textContent : null);
+      const go = r.querySelector('.oh-go');
+      const skip = r.querySelector('.oh-skip');
+      return {
+        first: r.dataset.first, at: r.dataset.at, title: t('.oh-title'), sub: t('.oh-sub'), line: r.querySelector('.oh-otto').dataset.line, name: t('.oh-name'), says: t('.oh-says'), today: t('.oh-today'),
+        heading: t('.oh-h'), own: t('.oh-own'), step: t('.oh-step'), stepFor: r.querySelector('.oh-step').dataset.for, none: t('.oh-none'),
+        rows: [...r.querySelectorAll('.oh-row')].map((b) => ({ id: b.dataset.id, mark: b.dataset.mark, can: !b.disabled, what: b.querySelector('.oh-what').textContent, pay: b.querySelector('.oh-pay').textContent, who: seen(b.querySelector('.oh-who')) ? b.querySelector('.oh-who').textContent : null })),
+        go: seen(go) ? { kind: go.dataset.kind, label: go.textContent, on: !go.disabled } : null, skip: { kind: skip.dataset.kind, label: skip.textContent },
+        // what the screen holds beside its header and its footer: Otto's card and the orders, and nothing else
+        parts: [...r.querySelector('.oh-body').children].filter(seen).map((e) => e.className),
+        card: !document.querySelector('#mission').hidden, held: game.held, text: r.textContent,
+      };
+    });
+  };
+  /** a row of Home tapped, by its place in the list */
+  const tapRow = (i) => page.locator('#opening-home .oh-row').nth(i).click();
+  /** one of Home's two buttons; done once the screen is gone */
+  const homeButton = async (which) => {
+    await page.locator(`#opening-home .oh-${which}`).click();
+    await page.waitForFunction(() => document.querySelector('#opening-home').hidden);
+  };
+  /** the car (or the player on foot) stood on the home's street, `off` metres from the home, stopped; the home is read from the kept record */
+  const nearHome = (off = 0) =>
+    page.evaluate((off) => {
+      const p = JSON.parse(localStorage.getItem('haulage-opening')).places.home;
+      const [hx, hy] = game.world.proj.toLocal(p.lon, p.lat);
+      const n = game.world.roads.nearest(hx, hy, 40, 'traffic');
+      const len = game.world.roads.lines[n.line].len;
+      const s = !off ? n.s : n.s > off + 5 ? n.s - off : Math.min(len, n.s + off);
+      const [x, y] = game.world.roads.point(n.line, s);
+      Object.assign(game.car ?? game.me, { x, y, vx: 0, vy: 0 });
+      return Math.round(Math.hypot(x - hx, y - hy));
+    }, off);
+  /** the opening's board as it is kept in the browser */
+  const board = () => page.evaluate(() => JSON.parse(localStorage.getItem('haulage-opening')).board ?? null);
+  /** the lines under the task that are up now */
+  const toasts = () => page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent));
   /** the card that is up within `wait` steps of the game, or null */
   const card = async (wait = 60) => {
     const from = await page.evaluate(() => window.steps);
-    await page.waitForFunction(([f, w]) => !document.querySelector('#mission').hidden || window.steps >= f + w, [from, wait], { timeout: 240000 });
+    await page.waitForFunction(([f, w]) => !document.querySelector('#mission').hidden || window.steps >= f + w || document.querySelector('#opening-home')?.hidden === false, [from, wait], { timeout: 240000 });
     return page.evaluate(() =>
       document.querySelector('#mission').hidden ? null : {
         kicker: document.querySelector('#mission-kicker').textContent, title: document.querySelector('#mission-title').textContent, text: document.querySelector('#mission-text').textContent,
@@ -301,7 +377,7 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       const real = (k) => (JSON.parse(localStorage.getItem('haulage-opening')).places[k].made ? 'made up' : 'on the map');
       return { 'home → lawyer': way('home', 'lawyer'), 'lawyer → bank': way('lawyer', 'bank'), 'bank → home': way('bank', 'home'), 'home → customer': way('home', 'customer'), 'customer → pump': way('customer', 'pump'), bank: real('bank'), pump: real('pump') };
     });
-  return { ctx, page, landed, steps, getIn, stand, state, card, yes, no, carry, tally, seconds, counts, ways, films, skipFilm, deliveredMoment, sinceDelivered, quietFor };
+  return { ctx, page, landed, steps, getIn, stand, state, card, yes, no, carry, tally, seconds, counts, ways, films, skipFilm, deliveredMoment, sinceDelivered, quietFor, home, tapRow, homeButton, nearHome, board, toasts, art };
 }
 
 /**
@@ -309,7 +385,7 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
  * Otto's offer answered as `answers` says. It prints the active seconds and what would have been counted.
  * `shots`: a directory for the phone's pictures.
  */
-async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
+async function pass(lang, tries, { viewport, shots, answers = ['yes'], how = 'drive', secs = 8 } = {}) {
   const W = WORDS[lang];
   const v = await visit(tries, { lang, viewport });
   await v.steps(3);
@@ -438,7 +514,7 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
       c = await v.card();
       assert.deepEqual({ kicker: c.kicker, text: c.text, yes: c.yes, no: c.no }, { kicker: 'Otto', text: W.afterYes, yes: 'OK', no: null }, `${lang}: after a yes, a button that answers his question, and no sum`);
       await v.yes();
-      await ending(v, lang, { cashAtYes, shots });
+      await ending(v, lang, { cashAtYes, shots, how, secs, viewport });
     }
   }
   s = await v.state();
@@ -466,13 +542,12 @@ async function pass(lang, tries, { viewport, shots, answers = ['yes'] } = {}) {
 
 /**
  * The end of the opening after a yes, from Otto's "the rent stops" card answered: the player's own delivery
- * with its delivered moment, the way home, Otto's closing card there, his share paid once, "done", and the
- * time after it in which nothing starts by itself. `cashAtYes`: the cash before the yes. `reload`: the page is
- * loaded again while the closing card is up. `secs`: how long the quiet after it is watched (game seconds).
+ * with its delivered moment, the way home, the first visit to Home there, his share paid once, "done".
+ * `cashAtYes`: the cash before the yes. `reload`: the page is loaded again while Home is up. `how`: Home is
+ * closed with "Drive" (one order for Otto, one for the player: the player's is then on board) or with "Just
+ * drive" (`just`: then the time after it is watched for `secs` game seconds, in which nothing starts by itself).
  */
-async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, counted = null, arrive = true } = {}) {
-  /** a card's words with plain spaces (on the closing card a sum and its unit are held together) */
-  const plain = (t) => t.replace(/\u00a0/g, ' ');
+async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, counted = null, how = 'drive', viewport = null } = {}) {
   const W = WORDS[lang];
   await v.steps(4);
   let s = await v.state();
@@ -508,90 +583,525 @@ async function ending(v, lang, { cashAtYes, shots, reload = false, secs = 8, cou
   assert.equal(await v.card(40), null, `${lang}: no card on the way home`);
   assert.equal(s.stage, 'back');
   await v.stand('home');
-  let c = await v.card(400);
-  const earned = JSON.parse((await v.state()).kept).earned;
-  // no number parts from its unit at the end of a line: "930 / $." at 320 px in German
-  assert.ok(!/\d [$m]|\$ \d/.test(c.text), `${lang}: sums and distances hold together: ${c.text}`);
-  c.text = plain(c.text);
-  const Wp = { report: plain(W.report), earned: (n) => plain(W.earned(n)) };
-  const [report, mine, ...open] = [c.text.slice(0, Wp.report.length), c.text.slice(Wp.report.length + 1, Wp.report.length + 1 + Wp.earned(earned).length), c.text.slice(Wp.report.length + Wp.earned(earned).length + 2)];
-  console.log(`  ${lang}: the card at home: ${c.kicker} / ${c.title} / ${c.text} / [${c.yes}]`);
-  assert.deepEqual({ kicker: c.kicker, title: c.title, no: c.no }, { kicker: 'Otto', title: W.company, no: null }, `${lang}: Otto's closing card`);
-  assert.equal(report, Wp.report, `${lang}: what Otto's delivery brought, beside the rent`);
-  assert.equal(mine, Wp.earned(earned), `${lang}: what the player's own deliveries brought`);
-  assert.ok(earned >= m.paid && earned < 1000, `${lang}: summed as paid: ${earned}`);
-  const listed = W.open.test(open[0]);
-  assert.ok(listed || open[0] === W.none, `${lang}: the open jobs, or where deliveries are found: "${open[0]}"`);
-  assert.equal(c.yes, listed ? W.next : c.yes, `${lang}: one button that leads to the next`);
-  s = await v.state();
-  assert.equal(s.cash, cashAtYes + m.paid, `${lang}: nothing is paid while the card is read`);
+  const r = await firstVisit(v, lang, { cash: cashAtYes + m.paid, reload, how, secs, counted, shots, viewport });
+  return { paid: m.paid, ...r };
+}
+
+/** a line's words with plain spaces (in Home a sum or a distance and its unit are held together) */
+const plain = (t) => (t ?? '').replace(/\u00a0/g, ' ');
+/** a picture of Home for the builder of its look, where HOME_SHOT names a directory */
+async function homeShot(v, name) {
+  if (!process.env.HOME_SHOT) return;
+  await v.page.screenshot({ path: path.join(process.env.HOME_SHOT, name) });
+  console.log(`  ${path.join(process.env.HOME_SHOT, name)}`);
+}
+
+/**
+ * The first visit to Home, from the car stopped at the home in the stage `back`: Home and no card, Otto's card
+ * with his delivery as the example and five orders, nothing paid while it is open (`cash`: the cash before it),
+ * also over a page loaded again (`reload`); then closed with "Drive" after one row tapped for Otto and one for
+ * the player, or with "Just drive" (`how: 'just'`). His share is paid once, "done" is counted once.
+ */
+async function firstVisit(v, lang, { cash, reload = false, how = 'drive', secs = 8, counted = null, shots = null, viewport = null } = {}) {
+  const W = WORDS[lang];
+  let h = await v.home(400);
+  assert.ok(h, `${lang}: stopping at the home opens Home`);
+  assert.equal(h.card, false, `${lang}: and no card`);
+  let s = await v.state();
+  const earned = JSON.parse(s.kept).earned;
+  console.log(`  ${lang}: Home: ${h.title} / ${h.sub} · ${h.name}: ${plain(h.says)} / ${plain(h.today)} · ${h.heading} / ${plain(h.own)} / ${h.step} · ${h.rows.map((r) => `${plain(r.what)} ${plain(r.pay)}`).join(', ')} · [${h.go?.label}${h.go?.on ? '' : ' (off)'}] [${h.skip.label}]`);
+  // no number parts from its unit at the end of a line
+  for (const t of [h.says, h.today, h.own, ...h.rows.flatMap((r) => [r.what, r.pay])]) assert.ok(!/\d [$m]|\$ \d/.test(t), `${lang}: sums and distances hold together: ${t}`);
+  assert.deepEqual({ first: h.first, at: h.at, title: h.title, sub: h.sub, name: h.name, line: h.line }, { first: 'true', at: 'home', title: W.home, sub: W.homeSub, name: 'Otto', line: 'first' }, `${lang}: the first visit, at home`);
+  assert.equal(plain(h.says), W.ottoFirst, `${lang}: Otto's delivery as the example, done: $96 against $72 rent`);
+  assert.ok(plain(h.says).includes(W.money(96)) && plain(h.says).includes(W.money(72)));
+  assert.equal(plain(h.today), W.today(1, W.money(96)), `${lang}: his day: one delivery`);
+  assert.equal(h.heading, W.orders(5, 5), `${lang}: five orders, all open`);
+  assert.equal(plain(h.own), plain(W.earned(earned)), `${lang}: what the player's own deliveries brought`);
+  assert.equal(h.step, W.pickOtto, `${lang}: the first tap is for Otto`);
+  assert.deepEqual(h.parts, ['oh-otto', 'oh-h', 'oh-own', 'oh-step', 'oh-rows'], `${lang}: two things only: Otto's card and the orders`);
+  assert.equal(h.rows.length, 5, `${lang}: five rows`);
+  for (const row of h.rows) {
+    assert.deepEqual({ mark: row.mark, can: row.can, who: row.who }, { mark: '', can: true, who: null });
+    assert.match(plain(row.what), /^\d+ m$/, `${lang}: a row's distance: ${row.what}`);
+    assert.ok(Number(row.pay.replace(/\D/g, '')) >= 120, `${lang}: a row's pay is worth the rent given up: ${row.pay}`);
+  }
+  assert.ok(!W.jobs.some((j) => h.text.includes(j)), `${lang}: no station's job is named: ${h.text}`);
+  assert.deepEqual(h.go, { kind: 'drive', label: W.drive, on: false }, `${lang}: "Drive" waits for a row`);
+  assert.deepEqual(h.skip, { kind: 'just', label: W.just });
+  assert.equal(h.held, true, `${lang}: the game waits behind Home`);
+  assert.equal(s.cash, cash, `${lang}: nothing is paid while Home is open`);
   assert.equal(s.stage, 'back');
-  assert.ok(!(await v.counts()).includes('opening:done'), `${lang}: not counted done before the card is closed`);
+  assert.equal(JSON.parse(s.kept).brought, undefined);
+  assert.ok(!(await v.counts()).includes('opening:done'), `${lang}: not counted done before Home is closed`);
+  const list = await v.board();
+  assert.deepEqual({ day: list.day, demand: list.demand, n: list.orders.length, at: [...new Set(list.orders.map((o) => o.at))], out: list.out ?? null }, { day: 1, demand: 5, n: 5, at: ['open'], out: null }, `${lang}: the list is kept as it is made`);
   if (shots) {
     await v.page.screenshot({ path: path.join(shots, 'opening-home.png') });
     console.log(`  ${path.join(shots, 'opening-home.png')}`);
   }
+  await homeShot(v, `home-first-${lang}-${viewport?.width ?? 'desktop'}.png`);
   if (reload) {
+    // a row marked, which is not kept
+    await v.tapRow(2);
     counted?.push(...(await v.counts()));
     await v.page.reload();
     await v.landed();
-    const again = await v.card(400);
+    const again = await v.home(400);
     s = await v.state();
-    const head = `${W.report} ${W.earned(earned)}`;
-    console.log(`  a page loaded again with that card up: stage ${s.stage}, cash ${s.cash}; the card again: ${again?.kicker} / ${again?.text}`);
+    console.log(`  a page loaded again with Home up: stage ${s.stage}, cash ${s.cash}; Home again with ${again?.rows.length} rows, marks: ${again?.rows.map((r) => r.mark || '-').join('')}`);
     assert.equal(s.stage, 'back');
-    assert.equal(s.cash, cashAtYes + m.paid, 'nothing was paid before the reload, and nothing by it');
-    assert.equal(plain(again?.text ?? '').slice(0, head.length), plain(head), 'the same card, with what the deliveries brought before the reload');
+    assert.equal(s.cash, cash, 'nothing was paid before the reload, and nothing by it');
+    assert.deepEqual(await v.board(), list, 'the same five orders, places and pay');
+    assert.deepEqual(again.rows.map((r) => [r.id, r.what, r.pay, r.mark]), h.rows.map((r) => [r.id, r.what, r.pay, '']), 'and the same rows, none marked');
+    assert.equal(plain(again.own), plain(W.earned(earned)), 'with what the deliveries brought before the reload');
   }
-  await v.yes();
+  if (how === 'just') await v.homeButton('skip');
+  else {
+    const share = (row) => W.money(Math.round(Number(row.pay.replace(/\D/g, '')) * 0.6));
+    await v.tapRow(0);
+    h = await v.home();
+    assert.deepEqual({ mark: h.rows[0].mark, who: plain(h.rows[0].who) }, { mark: 'otto', who: W.forOtto(share(h.rows[0])) }, `${lang}: the first row tapped is Otto's, with 60% of its pay for the player`);
+    assert.equal(h.step, W.pickYou);
+    assert.deepEqual(h.go, { kind: 'send', label: W.sendOtto, on: true });
+    await v.tapRow(1);
+    h = await v.home();
+    assert.deepEqual({ mark: h.rows[1].mark, who: h.rows[1].who }, { mark: 'you', who: W.you }, `${lang}: the second is the player's`);
+    assert.equal(h.step, null);
+    assert.deepEqual(h.go, { kind: 'drive', label: W.drive, on: true });
+    await homeShot(v, `home-marked-${lang}-${viewport?.width ?? 'desktop'}.png`);
+    // a marked row tapped again: the mark goes
+    await v.tapRow(1);
+    h = await v.home();
+    assert.equal(h.rows[1].mark, '', `${lang}: a marked row tapped loses its mark`);
+    await v.tapRow(1);
+    assert.deepEqual(await v.board(), list, `${lang}: nothing is written by a tap`);
+    assert.equal((await v.state()).cash, cash);
+    await v.homeButton('go');
+  }
   await v.page.waitForFunction(() => opening.stage() === 'done');
-  const trip = await v.page.evaluate((w) => [...document.querySelectorAll('#toasts .toast')].some((t) => t.textContent === w), W.ottoTrip);
+  const seen = await v.page.evaluate((w) => ({ trip: [...document.querySelectorAll('#toasts .toast')].some((t) => t.textContent === w), card: !document.querySelector('#mission').hidden, home: !document.querySelector('#opening-home').hidden }), W.ottoTrip);
   if (shots) {
     await v.page.screenshot({ path: path.join(shots, 'opening-otto-report.png') });
     console.log(`  ${path.join(shots, 'opening-otto-report.png')}`);
   }
   await v.steps(3);
   s = await v.state();
-  console.log(`  ${lang}: closed: stage ${s.stage}, cash ${s.cash} (+${s.cash - cashAtYes - m.paid}); "${W.ottoTrip}" on the screen: ${trip}; the way now: ${s.guide ? `"${s.job}"` : 'none'}`);
+  console.log(`  ${lang}: closed with "${how === 'just' ? W.just : W.drive}": stage ${s.stage}, cash ${s.cash} (+${s.cash - cash}); "${W.ottoTrip}" on the screen: ${seen.trip}, a card or Home over it: ${seen.card || seen.home}; the Home button: ${JSON.stringify(s.button)}; on board: ${s.order ?? s.onBoard ?? 'nothing'}`);
   assert.equal(s.stage, 'done', `${lang}: the opening is done at home`);
   assert.equal(s.running, false);
   assert.equal(s.lawOff, false, `${lang}: the law is back`);
   assert.equal(s.target, null);
-  assert.equal(s.cash, cashAtYes + m.paid + 96, `${lang}: Otto's share is paid there, once`);
-  assert.equal(trip, true, `${lang}: and said as a delivery`);
+  assert.equal(s.cash, cash + 96, `${lang}: Otto's share is paid there, once`);
+  assert.deepEqual(seen, { trip: true, card: false, home: false }, `${lang}: and said as a delivery, on the street, with nothing over it`);
   assert.equal(JSON.parse(s.kept).brought, true);
+  assert.equal((await v.counts()).filter((w) => w === 'opening:done').length, 1, `${lang}: "opening done" once`);
   assert.equal(await v.page.evaluate(() => game.cars.every((c) => c.dent === 1)), true, 'knocks are harm');
-  if (listed) {
-    assert.ok(s.guide, `${lang}: the button leads to the nearest station: ${JSON.stringify(await v.page.evaluate(() => ({ next: opening.next && { at: opening.next.at, name: opening.next.name, sameWorld: opening.next.world === game.world }, job: game.job?.kind ?? null, order: game.order?.id ?? null, pos: game.pos(), speed: game.speed(), run: game.run.over, target: !!game.teamTarget })))}`);
-    assert.ok(W.jobs.some((j) => s.job?.startsWith(j)), `${lang}: by the game's own name for its job: ${s.job}`);
-  } else assert.equal(s.guide, null);
-  // nothing starts by itself afterwards: no job, no order, no card, no film
-  const q = await v.quietFor(secs);
-  console.log(`  ${lang}: ${q.secs} game seconds after it, standing at home: ${q.seen.join('; ') || 'no card, no job, no order'}`);
-  assert.deepEqual(q.seen, [], `${lang}: nothing unasked after the closing card`);
-  // the square is loaded afresh around the player meanwhile: the way is kept where the station lies in the new one
-  s = await v.state();
-  console.log(`  ${lang}: the way after that time: ${s.guide ? `"${s.job}"` : 'none (the station lies outside the square loaded since)'}`);
-  if (s.guide) assert.ok(W.jobs.some((j) => s.job?.startsWith(j)), `${lang}: still by the job's name: ${s.job}`);
-  // the button's way kept: the car stood where it leads, stopped. The station's own card asks there
-  if (arrive && s.guide) {
-    const at = await v.page.evaluate(() => {
-      const g = game.guide;
-      Object.assign(game.car ?? game.me, { x: g.x, y: g.y, vx: 0, vy: 0 });
-      // (the car was put from place to place and never rolled: the game asks only a player who has driven)
-      game.moved = true;
-      return { x: Math.round(g.x), y: Math.round(g.y) };
-    });
-    const j = await v.card(900);
-    console.log(`  ${lang}: stood where the way led (${at.x}, ${at.y}): ${j ? `${j.kicker} / ${j.title} / ${j.text} / [${j.yes}] [${j.no}]` : 'no card'}`);
-    assert.ok(j && W.jobs.includes(j.title), `${lang}: the station the button led to asks with its own job card: ${JSON.stringify(j)}`);
-    assert.equal(await v.page.evaluate(() => game.guide), null, `${lang}: and the way ends there`);
-    await v.no();
+  assert.deepEqual(s.button, { shown: true, label: W.home, badge: null }, `${lang}: the house button is the Home button, with no badge`);
+  const now = await v.board();
+  if (how === 'just') {
+    assert.deepEqual(now, list, `${lang}: "Just drive" gives nothing out`);
+    assert.equal(s.order ?? s.onBoard, null, `${lang}: no order on board`);
+    assert.equal(s.guide, null);
+    // nothing starts by itself afterwards: no job, no order, no card, no film, and Home does not come up again
+    const q = await v.quietFor(secs);
+    console.log(`  ${lang}: ${q.secs} game seconds after it, standing at home: ${q.seen.join('; ') || 'no card, no job, no order, no Home'}`);
+    assert.deepEqual(q.seen, [], `${lang}: nothing unasked after "Just drive"`);
+    assert.equal((await v.state()).cash, cash + 96, `${lang}: and nothing more is paid`);
+  } else {
+    assert.deepEqual(now.orders.map((o) => o.at), ['otto', 'mine', 'open', 'open', 'open'], `${lang}: one for Otto, one for the player`);
+    assert.deepEqual({ id: now.out?.id, day: now.ottoDay }, { id: list.orders[0].id, day: 1 }, `${lang}: Otto is out on his`);
+    assert.equal(s.order ?? s.onBoard, list.orders[1].id, `${lang}: the player's order is on board`);
+    await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.aDelivery, { timeout: 180000 });
   }
-  return { paid: m.paid, earned };
+  return { earned, list };
+}
+
+/**
+ * The loop after the first visit was closed with "Drive" (English, a desktop): Otto's order and the player's
+ * are out. `end.list`: the day's list as it was made. `counted`: the counts of the pages so far.
+ */
+async function loop(v, lang, end, counted) {
+  const W = WORDS[lang];
+  const [his, mine] = end.list.orders;
+  const share = (o) => Math.round(o.pay * 0.6);
+  const left = () => v.page.evaluate(() => opening.record.board.out?.left ?? null);
+  /** Home opened with the button */
+  const open = async () => {
+    await v.page.locator('#btn-estate').click();
+    const h = await v.home(400);
+    assert.ok(h, 'the Home button opens Home');
+    return h;
+  };
+  let s = await v.state();
+  const cash0 = s.cash;
+  const t0 = await v.page.evaluate(() => window.gameS);
+  const left0 = await left();
+  console.log(`  Otto is out: ${left0.toFixed(1)} s of his 45 left`);
+  assert.ok(left0 <= 45 && left0 > 35, `his delivery takes 45 s of the game's time: ${left0}`);
+
+  // while Home holds the game, his clock stands (and the game makes no step)
+  let h = await open();
+  assert.deepEqual({ at: h.at, line: h.line, says: h.says }, { at: 'home', line: 'out', says: W.ottoOut }, 'at home, Otto out');
+  assert.deepEqual(h.rows.map((r) => [r.mark, r.can, r.who]), [['out', false, 'Otto'], ['you', false, W.you], ['', true, null], ['', true, null], ['', true, null]], 'his row says Otto, the player’s own says so, and neither answers');
+  const held = { left: await left(), s: await v.page.evaluate(() => window.gameS) };
+  await v.page.waitForTimeout(2500);
+  const after = { left: await left(), s: await v.page.evaluate(() => window.gameS) };
+  console.log(`  2.5 s with Home open: his clock ${held.left.toFixed(2)} → ${after.left.toFixed(2)}, the game's time ${held.s.toFixed(2)} → ${after.s.toFixed(2)}`);
+  assert.deepEqual(after, held, 'the game and his clock stand while Home is open');
+  await v.homeButton('skip');
+  assert.equal((await v.state()).cash, cash0, 'nothing to report yet: nothing paid');
+
+  // the player's order, driven: the game's own "Delivered", with nothing of the opening over it
+  await v.carry(mine.id);
+  const m = await v.deliveredMoment(W.delivered);
+  console.log(`  the player's order delivered: line "${m.toast}", paid ${m.paid}; a card over it: ${m.card}; Home over it: ${await v.page.evaluate(() => !document.querySelector('#opening-home').hidden)}`);
+  assert.ok(m.toast && !m.card && m.hud === 'visible', 'the game’s own "Delivered" shows');
+  assert.equal(await v.page.evaluate(() => !document.querySelector('#opening-home').hidden), false, 'and Home is not over it');
+  let b = await v.board();
+  assert.deepEqual(b.own, { n: 1, sum: m.paid }, 'what the game paid is the player’s own result');
+  assert.equal(b.orders[1].at, 'done');
+
+  // Otto's clock runs out: nothing is shown or paid on the road; the badge shows 1
+  await v.page.waitForFunction(() => !opening.record.board.out, null, { timeout: 600000 });
+  const took = (await v.page.evaluate(() => window.gameS)) - t0 + (45 - left0);
+  await v.steps(3);
+  s = await v.state();
+  b = await v.board();
+  console.log(`  Otto's delivery was done after ${took.toFixed(1)} s of the game's time; cash ${s.cash} (${cash0} + ${m.paid}); the Home button: ${JSON.stringify(s.button)}; lines up: ${(await v.toasts()).join(' | ') || 'none'}`);
+  assert.ok(took >= 44.5 && took <= 47, `45 s of the game's time: ${took}`);
+  assert.deepEqual(b.owed, { n: 1, sum: share(his) }, 'his share is owed, once');
+  assert.equal(s.cash, cash0 + m.paid, 'and not paid on the road');
+  assert.ok(!(await v.toasts()).some((t) => t.includes('Otto')), 'no line says so on the road');
+  assert.deepEqual(s.button, { shown: true, label: W.home, badge: '1' }, 'the Home button’s badge shows 1');
+  assert.equal(await v.home(10), null, 'Home does not come up away from the home');
+
+  // home again: Home opens by itself, with both results on the same two cards
+  await v.nearHome(0);
+  h = await v.home(400);
+  assert.ok(h, 'stopping at the home opens Home by itself');
+  console.log(`  home again: ${h.name}: ${h.says} / ${h.today} · ${h.heading} / ${h.own} / ${h.step}`);
+  assert.deepEqual({ first: h.first, at: h.at, line: h.line, says: h.says, today: h.today, heading: h.heading, own: h.own, n: h.rows.length },
+    { first: 'false', at: 'home', line: 'back', says: W.ottoBack(W.money(share(his))), today: W.today(1, W.money(share(his))), heading: W.orders(3, 5), own: W.own(W.money(m.paid)), n: 3 });
+  assert.deepEqual(h.parts, ['oh-otto', 'oh-h', 'oh-own', 'oh-step', 'oh-rows']);
+  assert.equal((await v.state()).cash, cash0 + m.paid, 'nothing is paid while Home is open');
+  await homeShot(v, 'home-again-en-desktop.png');
+
+  // a page loaded again with Home open: it is closed, nothing was paid, his report is kept
+  counted.push(...(await v.counts()));
+  await v.page.reload();
+  await v.landed();
+  await v.steps(6);
+  s = await v.state();
+  const from = await v.nearHome(0).catch(() => null);
+  console.log(`  a page loaded again with Home open: cash ${s.cash}; the Home button ${JSON.stringify(s.button)}; Home up: ${(await v.home(10)) !== null}`);
+  assert.equal(s.cash, cash0 + m.paid, 'nothing paid by the reload');
+  assert.equal(s.button.badge, '1', 'his report is kept');
+  assert.equal(from, 0, 'the home is in this square');
+  assert.equal(await v.home(20), null, 'standing at the home after the reload, Home does not come up by itself');
+  assert.equal(await v.page.evaluate(() => game.run.over), true, 'the visit after the opening begins in open play, not with a run of three');
+  h = await open();
+  assert.deepEqual({ line: h.line, own: h.own, heading: h.heading }, { line: 'back', own: W.own(W.money(m.paid)), heading: W.orders(3, 5) }, 'the same result after the reload');
+  await v.homeButton('skip');
+  await v.steps(2);
+  s = await v.state();
+  const paid = await v.toasts();
+  console.log(`  closed with "Just drive": cash ${s.cash} (+${s.cash - cash0 - m.paid}); lines up: ${paid.join(' | ')}; the badge: ${s.button.badge}`);
+  assert.equal(s.cash, cash0 + m.paid + share(his), 'Otto’s share is paid as Home is closed at home');
+  assert.ok(paid.includes(W.ottoPaid(W.money(share(his)))), 'and said as a delivery after the screen is gone');
+  assert.equal(s.button.badge, null);
+  assert.deepEqual((await v.board()).owed, { n: 0, sum: 0 });
+  // and once: over another page loaded again, and another closing of Home
+  counted.push(...(await v.counts()));
+  await v.page.reload();
+  await v.landed();
+  await v.steps(6);
+  await v.nearHome(0);
+  h = await open();
+  assert.deepEqual({ line: h.line, says: h.says, own: h.own, today: h.today }, { line: 'ready', says: W.ottoReady, own: null, today: W.today(1, W.money(share(his))) }, 'nothing more to report');
+  await v.homeButton('skip');
+  await v.steps(2);
+  assert.equal((await v.state()).cash, cash0 + m.paid + share(his), 'paid once, over a page loaded again');
+  const cash1 = cash0 + m.paid + share(his);
+
+  // standing there it does not open again; nor after 30 m; after 60 m away and back it does
+  assert.equal(await v.home(40), null, 'closed while standing there: it stays closed');
+  let d = await v.nearHome(30);
+  await v.steps(5);
+  await v.nearHome(0);
+  assert.equal(await v.home(40), null, `${d} m away and back: not yet`);
+  d = await v.nearHome(60);
+  await v.steps(5);
+  await v.nearHome(0);
+  assert.ok(await v.home(400), `${d} m away and back: Home opens by itself`);
+  console.log(`  closed while standing at the home: stays closed; 30 m away and back: closed; ${d} m away and back: open`);
+  await v.homeButton('skip');
+
+  // the button away from the home: the same two cards to read, and the way home
+  d = await v.nearHome(200);
+  await v.steps(5);
+  h = await open();
+  console.log(`  ${d} m from the home, the button: ${h.name}: ${h.says} · ${h.heading} · rows that answer: ${h.rows.filter((r) => r.can).length} of ${h.rows.length} · [${h.go?.label}] [${h.skip.label}]`);
+  assert.ok(d > 40, `away from the home: ${d} m`);
+  assert.deepEqual({ at: h.at, line: h.line, step: h.step, n: h.rows.length, can: h.rows.some((r) => r.can), go: h.go, skip: h.skip },
+    { at: 'away', line: 'ready', step: null, n: 3, can: false, go: { kind: 'way', label: W.wayHome, on: true }, skip: { kind: 'back', label: W.backToDriving } });
+  assert.deepEqual(h.parts, ['oh-otto', 'oh-h', 'oh-rows'], 'the same two cards');
+  await v.page.evaluate(() => document.querySelector('#opening-home .oh-row').click());
+  assert.ok((await v.home()).rows.every((r) => r.mark === ''), 'the rows do not answer');
+  await homeShot(v, 'home-away-en-desktop.png');
+  const keptAway = (await v.state()).kept;
+  await v.homeButton('go');
+  await v.steps(4);
+  s = await v.state();
+  const homeAt = await v.page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('haulage-opening')).places.home;
+    const [x, y] = game.world.proj.toLocal(p.lon, p.lat);
+    return { x, y };
+  });
+  console.log(`  "Show the way home": the task "${s.job}"; cash ${s.cash}`);
+  assert.deepEqual(s.guide, homeAt, 'the way leads home');
+  assert.ok(s.job?.startsWith(W.home), `the task names Home: ${s.job}`);
+  assert.equal(s.cash, cash1, 'nothing is paid away from home');
+  assert.deepEqual({ ...JSON.parse(s.kept), s: 0 }, { ...JSON.parse(keptAway), s: 0 }, 'and nothing is written by it');
+  await v.nearHome(0);
+  h = await v.home(400);
+  assert.ok(h && h.at === 'home', 'led home and stopped there: Home opens by itself');
+  assert.equal((await v.state()).guide, null, 'and the way ends');
+
+  // a lost order: the player's alone, its clock run out by hand
+  await v.tapRow(0);
+  await v.tapRow(1);
+  await v.tapRow(0);
+  h = await v.home();
+  assert.deepEqual(h.rows.map((r) => r.mark), ['', 'you', ''], 'Otto’s mark taken off again: the player’s alone');
+  assert.deepEqual(h.go, { kind: 'drive', label: W.drive, on: true });
+  const lost = h.rows[1].id;
+  await v.homeButton('go');
+  await v.page.waitForFunction((id) => game.job?.order === id, lost, { timeout: 180000 });
+  assert.equal((await v.board()).out, undefined, 'Otto was given none');
+  await v.page.evaluate(() => void (game.job.left = 0.01));
+  await v.page.waitForFunction((id) => JSON.parse(localStorage.getItem('haulage-opening')).board.orders.find((o) => o.id === id).at === 'open' && !game.order && !game.job, lost, { timeout: 180000 });
+  await v.steps(10);
+  s = await v.state();
+  console.log(`  the player's order, too late: open again; cash ${s.cash}; on board: ${s.order ?? s.onBoard ?? 'nothing'}`);
+  assert.equal(s.cash, cash1, 'nothing was paid for it');
+  assert.equal(s.order ?? s.onBoard, null, 'and it is not begun again by itself');
+  assert.deepEqual((await v.board()).own, { n: 0, sum: 0 });
+
+  // a page loaded again with the player's order on board and Otto out
+  h = await open();
+  assert.equal(h.rows.length, 3, 'the lost order is in the list again');
+  await v.tapRow(0);
+  await v.tapRow(1);
+  const [ottos, players] = h.rows.map((r) => r.id);
+  await v.homeButton('go');
+  await v.page.waitForFunction((id) => game.job?.order === id, players, { timeout: 180000 });
+  // (his clock is written every five seconds of the game's time)
+  await v.page.waitForFunction(() => (JSON.parse(localStorage.getItem('haulage-opening')).board.out?.left ?? 45) < 45, null, { timeout: 180000 });
+  b = await v.board();
+  const written = b.out.left;
+  assert.equal(b.orders.find((o) => o.id === players).at, 'mine');
+  counted.push(...(await v.counts()));
+  await v.page.reload();
+  await v.landed();
+  await v.steps(4);
+  s = await v.state();
+  const live = await v.page.evaluate(() => ({ left: opening.record.board.out?.left ?? null, at: opening.record.board.orders.map((o) => o.at) }));
+  console.log(`  a page loaded again with the player's order on board and Otto out: on board now: ${s.order ?? s.onBoard ?? 'nothing'}; the list: ${live.at.join(', ')}; his clock: written at ${written.toFixed(1)} s, now ${live.left?.toFixed(1)} s; cash ${s.cash}`);
+  assert.equal(s.order ?? s.onBoard, null, 'the game keeps no order over a reload');
+  assert.ok(!live.at.includes('mine') && live.at.filter((a) => a === 'open').length === 2, 'the player’s order is open again');
+  assert.ok(live.left !== null && live.left <= written && live.left > written - 8, `his clock goes on from where it was written: ${written} → ${live.left}`);
+  assert.equal(s.cash, cash1, 'nothing paid, nothing lost');
+  // (the rest of his 45 s is not waited for a second time: his clock is set near its end by hand)
+  await v.page.evaluate(() => void (opening.record.board.out.left = 0.3));
+  await v.page.waitForFunction(() => !opening.record.board.out, null, { timeout: 180000 });
+  await v.steps(3);
+  s = await v.state();
+  assert.equal(s.button.badge, '1');
+  assert.equal(s.cash, cash1);
+  const owedNow = (await v.board()).owed.sum;
+  assert.equal(owedNow, share(end.list.orders.find((o) => o.id === ottos)));
+
+  // the days: all of a list delivered (set by hand in the record) makes the next one order longer, up to ten
+  const finish = () => v.page.evaluate(() => {
+    const b = opening.record.board;
+    b.orders = b.orders.map((o) => ({ ...o, at: 'done', by: o.by ?? 'me' }));
+    delete b.out;
+    localStorage.setItem('haulage-opening', JSON.stringify(opening.record));
+  });
+  const days = [];
+  let cash = cash1;
+  for (let day = 2; day <= 8; day++) {
+    await finish();
+    await v.nearHome(0);
+    h = await open();
+    b = await v.board();
+    const was = Math.min(10, day + 3);
+    const now = Math.min(10, day + 4);
+    days.push(h.rows.length);
+    console.log(`  day ${b.day}: ${h.rows.length} rows; ${h.name}: ${h.says} · ${h.heading}`);
+    assert.deepEqual({ day: b.day, demand: b.demand, rows: h.rows.length, heading: h.heading, line: h.line, says: h.says },
+      { day, demand: now, rows: now, heading: W.orders(now, now), line: was === 10 ? 'limit' : 'newDay', says: was === 10 ? W.limit : W.newDay(was, now) });
+    assert.ok(b.orders.every((o) => o.pay >= 120 && o.at === 'open'), 'each worth the rent given up');
+    if (day === 2) await homeShot(v, 'home-day2-en-desktop.png');
+    if (day === 7) await homeShot(v, 'home-ten-en-desktop.png');
+    await v.homeButton('skip');
+    await v.steps(2);
+    if (day === 2) {
+      cash += owedNow;
+      assert.equal((await v.state()).cash, cash, 'what Otto was owed from the day before is paid as this visit closes');
+    }
+  }
+  assert.deepEqual(days, [6, 7, 8, 9, 10, 10, 10], 'five, then one more for each day completed, up to ten and no further');
+  // an unfinished list stays: opened again, the same day
+  h = await open();
+  assert.deepEqual({ rows: h.rows.length, line: h.line, day: (await v.board()).day }, { rows: 10, line: 'ready', day: 8 }, 'an unfinished list does not refill');
+  await v.homeButton('skip');
+  await v.steps(2);
+  s = await v.state();
+  assert.equal(s.cash, cash, 'and nothing was paid for the days set by hand');
+  assert.equal(s.order ?? s.onBoard, null);
+  counted.push(...(await v.counts()));
+  assert.equal(counted.filter((w) => w === 'opening:done').length, 1, '"opening done" once over all of it');
+  assert.deepEqual([...new Set(counted.filter((w) => /^(opening|otto):/.test(w)).map((w) => w.split(':')[1]))].filter((w) => !['begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'offered', 'no', 'again', 'yes2'].includes(w) && !w.startsWith('home-')), [], 'Home counts nothing new');
+}
+
+/** A fresh browser put at the way home (the stage `back`) by its kept record, and the page loaded again: it starts at the home. */
+async function atWayHome(lang, viewport) {
+  const v = await visit(['haulage', 'nochristmas'], { lang, viewport });
+  await v.steps(3);
+  await v.page.evaluate(() => {
+    Object.assign(opening.record, { stage: 'back', debt: false, rent: true, free: true, otto: true, earned: 330 });
+    localStorage.setItem('haulage-opening', JSON.stringify(opening.record));
+  });
+  await v.page.reload();
+  await v.landed();
+  return v;
+}
+
+/** HOME_ONLY: the first visit and the loop, from a record set at the way home (English, a desktop). */
+async function homeAlone() {
+  console.log('Home alone, from a record set at the way home: the first visit (a page loaded again with it up), closed with “Drive”');
+  let v = await atWayHome('en');
+  const counted = [];
+  const cash = (await v.state()).cash;
+  const end = await firstVisit(v, 'en', { cash, reload: true, counted });
+  console.log('The loop after it');
+  await loop(v, 'en', end, counted);
+  await v.ctx.close();
+  console.log('And closed with “Just drive”');
+  v = await atWayHome('en');
+  await firstVisit(v, 'en', { cash: (await v.state()).cash, how: 'just', secs: 60 });
+  await v.ctx.close();
+}
+
+/**
+ * Home on a phone, from a record set at the way home: with the first visit's five orders and with a day of
+ * ten (the days set by hand). Measured: nothing wider than the screen, the page does not scroll, every button
+ * and row at least 44 px, the header and both footer buttons in view, only the body scrolls.
+ */
+async function homeOnPhone(lang, viewport) {
+  const W = WORDS[lang];
+  const v = await atWayHome(lang, viewport);
+  const measure = () => v.page.evaluate(() => {
+    const r = document.querySelector('#opening-home');
+    const box = (e) => e.getBoundingClientRect();
+    const inView = (e) => { const b = box(e); return b.top >= -0.5 && b.bottom <= innerHeight + 0.5 && b.left >= -0.5 && b.right <= innerWidth + 0.5; };
+    const body = r.querySelector('.oh-body');
+    /** inside the body's own window: not scrolled out of it */
+    const shown = (e) => { const b = box(e); const w = box(body); return b.top >= w.top - 0.5 && b.bottom <= w.bottom + 0.5; };
+    const rows = [...r.querySelectorAll('.oh-row')];
+    const targets = [...rows, r.querySelector('.oh-go'), r.querySelector('.oh-skip'), r.querySelector('.oh-x')].filter((e) => e && !e.hidden).map(box);
+    return {
+      card: Math.round(box(r.querySelector('.oh')).height), head: Math.round(box(r.querySelector('.oh-head')).height), otto: Math.round(box(r.querySelector('.oh-otto')).height),
+      row: rows.length ? Math.round(box(rows[0]).height) : 0, foot: Math.round(box(r.querySelector('.oh-foot')).height),
+      wide: Math.max(document.documentElement.scrollWidth, ...[...r.querySelectorAll('*')].map((e) => Math.ceil(box(e).right))) - innerWidth,
+      pageScrolls: document.documentElement.scrollHeight > innerHeight + 1,
+      small: targets.filter((b) => b.height < 43.5 || b.width < 43.5).length,
+      headIn: inView(r.querySelector('.oh-head')), ottoIn: shown(r.querySelector('.oh-otto')), goIn: inView(r.querySelector('.oh-go')), skipIn: inView(r.querySelector('.oh-skip')),
+      rows: rows.length, rowsIn: rows.filter(shown).length, bodyScrolls: body.scrollHeight > body.clientHeight + 1, over: Math.max(0, body.scrollHeight - body.clientHeight),
+      // a sum or a distance that broke from its unit: a text node laid out on more lines than one
+      broken: [...r.querySelectorAll('.oh-what, .oh-pay')].filter((e) => e.getClientRects().length > 1).length,
+    };
+  });
+  const check = async (what, m) => {
+    console.log(`  ${lang}, ${viewport.width} × ${viewport.height}, ${what}: the card ${m.card} px high (header ${m.head}, Otto's card ${m.otto}, a row ${m.row}, footer ${m.foot}); ${m.rowsIn} of ${m.rows} rows in view without scrolling; the body scrolls: ${m.bodyScrolls}${m.bodyScrolls ? ` (${m.over} px more)` : ''}`);
+    assert.ok(m.wide <= 0, `${lang}, ${viewport.width} px, ${what}: nothing is wider than the screen: ${m.wide}`);
+    assert.equal(m.pageScrolls, false, `${lang}, ${viewport.width} px, ${what}: the page itself does not scroll`);
+    assert.equal(m.small, 0, `${lang}, ${viewport.width} px, ${what}: every button and row is at least 44 px`);
+    assert.deepEqual({ head: m.headIn, go: m.goIn, skip: m.skipIn }, { head: true, go: true, skip: true }, `${lang}, ${viewport.width} px, ${what}: the header and both footer buttons are in view`);
+    assert.equal(m.broken, 0, `${lang}, ${viewport.width} px, ${what}: no sum or distance breaks from its unit`);
+  };
+  let h = await v.home(400);
+  assert.ok(h, `${lang}: Home on the phone`);
+  assert.equal(plain(h.says), W.ottoFirst);
+  await check('the first visit, five orders', await measure());
+  await homeShot(v, `home-first-${lang}-${viewport.width}.png`);
+  await v.tapRow(0);
+  await v.tapRow(1);
+  await check('two rows marked', await measure());
+  await homeShot(v, `home-marked-${lang}-${viewport.width}.png`);
+  await v.tapRow(1);
+  await v.tapRow(0);
+  await v.homeButton('skip');
+  await v.page.waitForFunction(() => opening.stage() === 'done');
+  await v.steps(3);
+  // the Home button among the corner buttons: in view, at least 44 px wide, and not over the cash
+  const button = await v.page.evaluate(() => {
+    const b = document.querySelector('#btn-estate').getBoundingClientRect();
+    const c = document.querySelector('#cash').getBoundingClientRect();
+    return { w: Math.round(b.width), h: Math.round(b.height), inView: b.left >= 0 && b.right <= innerWidth && b.top >= 0, overCash: b.right > c.left && c.right > b.left && b.bottom > c.top && c.bottom > b.top };
+  });
+  console.log(`  ${lang}, ${viewport.width} px: the Home button ${button.w} × ${button.h} px, in view: ${button.inView}, over the cash: ${button.overCash}`);
+  assert.deepEqual({ inView: button.inView, overCash: button.overCash }, { inView: true, overCash: false });
+  await homeShot(v, `home-button-${lang}-${viewport.width}.png`);
+  // a day of ten: the days completed by hand
+  await v.page.evaluate(() => {
+    const b = opening.record.board;
+    b.demand = 9;
+    b.orders = b.orders.map((o) => ({ ...o, at: 'done', by: 'me' }));
+    localStorage.setItem('haulage-opening', JSON.stringify(opening.record));
+  });
+  await v.page.locator('#btn-estate').click();
+  h = await v.home(400);
+  assert.ok(h, `${lang}: the Home button opens Home on the phone`);
+  assert.equal(h.rows.length, 10, `${lang}: ten rows`);
+  await check('a day of ten', await measure());
+  await homeShot(v, `home-ten-${lang}-${viewport.width}.png`);
+  await v.homeButton('skip');
+  await v.ctx.close();
+}
+
+/** With the switch off (a visit without `haulage`): nothing of Home exists, and the house button is today's. */
+async function switchOff(v) {
+  const off = await v.page.evaluate(() => {
+    const b = document.querySelector('#btn-estate');
+    return { home: !!document.querySelector('#opening-home'), body: document.body.classList.contains('haulage'), label: b.getAttribute('aria-label'), mark: b.dataset.home ?? null, kept: localStorage.getItem('haulage-opening'), ui: typeof window.opening };
+  });
+  await v.page.evaluate(() => document.querySelector('#btn-estate').click());
+  await v.page.waitForTimeout(300);
+  const menu = await v.page.evaluate(() => ({ estate: !document.querySelector('#pane-estate')?.hidden, home: !!document.querySelector('#opening-home') }));
+  console.log(`  with the switch off: Home on the page: ${off.home}; the house button "${off.label}"; its tap opens the Real estate tab: ${menu.estate}; requests for home-art: ${v.art.length}`);
+  assert.deepEqual(off, { home: false, body: false, label: off.label, mark: null, kept: null, ui: 'undefined' }, 'no Home, no class on the body, no key');
+  assert.notEqual(off.label, 'Home');
+  assert.deepEqual(menu, { estate: true, home: false }, 'the house button opens the Real estate tab, as today');
+  assert.deepEqual(v.art, [], 'no file of home-art is asked for');
+  await v.page.locator('#btn-menu-close').click();
 }
 
 try {
+  // HOME_ONLY=1: Home alone, from a record set at the way home, and the switch-off check
+  if (process.env.HOME_ONLY) {
+    await homeAlone();
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const lang of process.env.HOME_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await homeOnPhone(lang, viewport);
+    const off = await visit(['nochristmas']);
+    await off.steps(6);
+    await switchOff(off);
+    await off.ctx.close();
+    assert.deepEqual(errors, [], 'no error on the page');
+    console.log('OK (Home alone)');
+    process.exit(0);
+  }
   // PHONE_ONLY=1 with PHONE_SHOT: the phone's pass alone, for a quick look at the pictures
   if (process.env.PHONE_ONLY && process.env.PHONE_SHOT) {
     for (const lang of process.env.PHONE_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined, answers: ['no', 'yes'] });
@@ -868,14 +1378,18 @@ try {
   console.log(`  the card: ${c.kicker} / ${c.text} / [${c.yes}]`);
   assert.deepEqual(c, { kicker: 'Otto', title: WORDS.en.company, text: WORDS.en.afterYes, yes: 'OK', no: null, later: false });
   await v.yes();
-  console.log('After the yes: the player’s own delivery, the way home, Otto’s closing card (a page loaded again with it up)');
-  const end = await ending(v, 'en', { cashAtYes: paidBeforeYes, reload: true, secs: 60, counted, arrive: false });
-  counted.push(...(await v.counts()));
+  console.log('After the yes: the player’s own delivery, the way home, the first visit to Home (a page loaded again with it up), closed with “Drive”');
+  const end = await ending(v, 'en', { cashAtYes: paidBeforeYes, reload: true, counted });
+  // (the counts of this page are added to `counted` by `loop`, before its first page loaded again)
   const after = await v.tally();
+  console.log('The loop after it: Otto drives while the player drives, home again, the button, reloads, a lost order, the days');
+  await loop(v, 'en', end, counted);
 
   console.log('After the opening: a dented van at the pump is asked the price');
   await v.page.evaluate(() => {
-    if (!game.car) game.seat(game.cars.filter((c) => c.kind === 'van' && !c.gone)[0]);
+    // (the pages loaded again after the opening start beside a sedan: a van is stood there)
+    const [px, py] = game.pos();
+    if (game.car?.kind !== 'van') game.seat(game.cars.filter((c) => c.kind === 'van' && !c.gone && c.driver === 'none')[0] ?? game.place('van', px, py, 0));
     game.car.hp = 60;
     game.cash = Math.max(game.cash, 100);
   });
@@ -918,7 +1432,8 @@ try {
   const quiet = await v.page.evaluate(() => ({ savings: document.querySelector('#savings').hidden, movein: document.querySelector('#movein').hidden }));
   assert.deepEqual(quiet, { savings: true, movein: true }, 'no first-flat meter and no move-in clock after the opening');
   assert.deepEqual(counted.filter((w) => /^(chapter|story):/.test(w)), [], 'no chapter of today’s story');
-  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0 }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0, brought: true, earned: end.earned });
+  assert.deepEqual({ ...JSON.parse(s.kept), places: null, s: 0, board: null }, { v: 1, stage: 'done', places: null, debt: false, rent: true, free: true, asks: 1, otto: true, s: 0, brought: true, earned: end.earned, board: null });
+  assert.deepEqual(s.keys.filter((k) => k.includes('haulage') || k.includes('opening')), ['haulage-opening'], 'Home keeps what it keeps in the opening’s one key');
   const cashAtEnd = s.cash;
 
   console.log('The next visit of that browser, the switch still on: no tour, no opening');
@@ -929,6 +1444,16 @@ try {
   assert.equal(s.running, false);
   console.log(`  cash ${s.cash} (${cashAtEnd} before the page was loaded again)`);
   assert.equal(s.cash, cashAtEnd, 'Otto’s share is not paid again');
+  // where a visit starts after "done" (the opening no longer owns the place): measured here, written into docs/opening-build.md
+  const start = await v.page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('haulage-opening')).places.home;
+    const [x, y] = game.world.proj.toLocal(p.lon, p.lat);
+    const [px, py] = game.pos();
+    return { fromHome: Math.round(Math.hypot(x - px, y - py)), inside: Math.max(Math.abs(x), Math.abs(y)) <= game.world.half };
+  });
+  console.log(`  this visit starts ${start.fromHome} m from the home (the home inside the square: ${start.inside}); the Home button: ${JSON.stringify(s.button)}; Home up by itself: ${(await v.home(10)) !== null}`);
+  assert.equal(await v.home(10), null, 'Home does not come up unasked as a visit starts');
+  assert.equal(await v.page.evaluate(() => game.run.over), true, 'the visit begins in open play, not with a run of three: Home’s loop goes on');
   assert.equal(s.tourCount, null, 'no tour card');
   assert.deepEqual((await v.counts()).filter((w) => /^(tour|journey|opening):/.test(w)), []);
   await v.ctx.close();
@@ -944,8 +1469,8 @@ try {
   assert.ok(s.job?.startsWith(WORDS.en.goal));
   await v.ctx.close();
 
-  console.log('A whole play from a fresh browser, no page loaded again: Otto answered yes');
-  await pass('en', ['haulage', 'nochristmas']);
+  console.log('A whole play from a fresh browser, no page loaded again: Otto answered yes, and the first visit to Home is closed with “Just drive”');
+  await pass('en', ['haulage', 'nochristmas'], { how: 'just', secs: 60 });
   console.log('A whole play from a fresh browser: Otto answered no, then yes');
   await pass('en', ['haulage', 'nochristmas'], { answers: ['no', 'yes'] });
   console.log('In German and in Portuguese: each card once, a no and then a yes');
@@ -960,6 +1485,7 @@ try {
   console.log(`  the tour's card: "${s.tourCount}" / "${s.coach}"; counted: ${(await v.counts()).filter((w) => w.startsWith('tour:')).join(', ')}`);
   assert.equal(off1.ui, 'undefined', 'no opening is made');
   assert.equal(off1.pump, 'undefined', 'nor a pump’s screen');
+  await switchOff(v);
   assert.ok(s.tourCount, 'the tour’s first card, with its heading');
   assert.equal(s.skip, true);
   assert.ok((await v.counts()).includes('tour:1'), 'tour 1 is counted as today');
@@ -988,6 +1514,8 @@ try {
     console.log('On a narrow phone (320 px wide)');
     for (const lang of ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 320, height: 568 }, answers: ['yes'] });
   }
+  console.log('Home on two phones, from a record set at the way home: 320 × 568 and 390 × 844, in three languages, with five orders and with ten');
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const lang of ['en', 'de', 'pt']) await homeOnPhone(lang, viewport);
   assert.deepEqual(errors, [], 'no error on the page');
   console.log('OK');
 } finally {

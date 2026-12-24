@@ -480,6 +480,77 @@ and the missing second line are covered by unit tests and by the check's reading
 picture); the square swapped in while the card is read, the other way asked for on the map, the police's card
 after 60 m and the walk on foot are unit tests only (`tests/opening.test.ts`), not played in a browser.
 
+### The first visit to Home, and the loop after it (24 December)
+
+The owner drove the preview on 24 December: "This is after the split run. Really good gameplay until there. Now
+we need to either do the next run (already possible) or look into the Homebase see Otto s card and address tasks
+... starting with maybe the one we already delegated we could use that as a set up example." To the proposal
+built here he said: "Yes do it accordingly, in the trial the menu, dialogue hand t had the new design yet. Check
+if there s already something available that fits." Earlier, on Otto's work: "Otto can make an amount of
+deliveries per day. One alone is worth the rent but more is in question how many. I would introduce it as first
+only few available demand rises. Until one driver is not enough. I d start with five and max ten he can do".
+
+**What he said yes to, and what a player gets behind the switch** (the plan: [`docs/opening-home.md`](docs/opening-home.md)):
+
+- **The card at home is now the first visit to Home.** Stopping at the home after the split run opens a screen
+  with two things only: Otto's card and the list of orders. His card shows the delivery already given to him
+  as the example, done: "Mine is delivered: $96 for you. The rent was $72. Which one do I take next?" The list
+  shows five orders, each with its distance and its pay. No station's job is named any more.
+- **One for Otto, one for you, then drive.** Two guided taps ("Tap one for Otto", "Now tap one for yourself"),
+  then "Drive": Otto's order is his, yours is on board at once, as an order of the game's own.
+- **Home again shows the result on the same two cards**: "Delivered. $102 for you. Which one next?", "You
+  delivered: +$330", "Orders today · 3 of 5 open". Otto's share is paid as the screen is closed at home, and
+  said on the street after it ("Otto delivered: +$102").
+- **"Just drive"** closes Home without giving anything out. On the first visit it still ends the opening and
+  pays the $96.
+- **The house button is the Home button** in the trial, from the first visit on. Its badge shows 1 while Otto
+  has a delivery to report. Away from the home it shows the same two cards to read, and "Show the way home".
+- **The look is not built.** The screen is plain, with fixed class names; the paintings and the approved look
+  of 23 December ("Yes that s good let s go with this. Menu looks good too") are the next piece of work
+  (Part B of the plan). The dialogue cards are as they were.
+
+**Rules of the trial, built so that the loop can be played. None is a decision for the live game:**
+
+1. One shared list that the player and Otto both draw from. The opening's own two deliveries are the example
+   and are not among the first five.
+2. Otto drives while the player drives: one order at a time, 45 seconds of the game's own time (an estimate;
+   nobody measured a real drive), unseen on the road. He is paid when Home is closed at home, never on the
+   road. His share is 60% of the order's pay (`staff.ts`, `WAGE`), and every order pays at least $120, so that
+   one alone is worth the $72 rent.
+3. A day is one list, not a calendar day. When all of it is delivered, the next visit at home begins the next
+   day with one order more: five, six, up to ten, and no further. An unfinished list stays as long as it takes.
+4. The player's order can be lost (too late, put down) and is then open again. Any car carries it.
+5. Home opens by itself when the player stops at the home after having been 40 m away, and not over a job, an
+   order or a run.
+6. **New, found while building:** a visit by a browser that finished the opening, the switch still on, now
+   begins in open play. Before, it began with a run of three, as any visit without the tour does (and with the
+   Christmas run until 26 December), and Home did not open at the home during it.
+7. A browser that finished the opening before today (the owner's, on the preview) gets the Home button and its
+   first five orders when it opens Home at the home; `?try=haulage,again` plays the opening afresh.
+
+**Measured**, on the dev server and the stand-in map, the car put from place to place and never driven
+(`tools/opening-test.mjs`, the whole script, and `tests/opening.test.ts`): the first visit showed Otto's line
+with $96 and $72 and five rows of $170 to $200 (770 to 850 m) in one play, $120 to $170 in another; nothing was
+paid while it was open, also over a page loaded again, which showed the same five orders; "Drive" paid $96
+once and counted "opening done" once; Otto's delivery was done after 45.1 s of the game's time and stood still
+for the 2.5 s Home was held open; nothing was shown or paid on the road and the badge read 1; home again paid
+his $102 once, also over two pages loaded again; 30 m away and back did not open Home, 60 m did; all five
+delivered (set by hand in the record) gave 6, 7, 8, 9, 10, 10, 10 rows; "Just drive" on the first visit paid
+$96, gave nothing out, and for 60 game seconds nothing started. On phones (the screen as built, plain): at
+320 × 568 the card is 556 px high and three of five rows are in view before any tap (four once two are marked),
+the rest scroll, and both buttons stay in view; at 390 × 844 all five are in view; with ten orders nine of ten.
+With the switch off: no Home on the page, the house button opens the Real estate tab, no painting is asked for.
+
+**Not checked:** nobody drove it, so whether 45 s suits a real delivery and the way home is not known; no real
+map and no real phone (the phone numbers above are a desktop browser at those sizes; in German and Portuguese
+Otto's first line takes a row more, still three of five in view); the whole plays on phones (`PHONE_SHOT`) and
+`tools/pump-test.mjs` were not run after this change; thin streets that
+yield fewer than five orders, the square swapped in while Home is open, and a friend's run with the switch on
+are unit tests only. The words are drafts the owner has not read
+([the lines page](docs/opening-lines.md#the-first-visit-to-home-and-the-loop-after-it)); German and Portuguese
+were not read by a native speaker. **Open for the owner:** the ten questions at the end of the plan, above all
+whether a day is one list or a real day, and how long Otto should take.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

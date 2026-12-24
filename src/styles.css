@@ -1331,3 +1331,36 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 @media (max-width: 350px) {
   #hud #cash.debt { font-size: 14px; }
 }
+
+/* Home, the screen of the haulage opening's trial (`openingHome.ts`, `?try=haulage`): the element exists only in
+   the trial. Only what the screen needs to stand: the layout, the one scrolling part, targets of 44 px. The
+   approved look (docs/opening-home.md, Part B) is not built here. Every rule starts with #opening-home. */
+#opening-home { padding: 6px; }
+#opening-home .oh { box-sizing: border-box; width: min(460px, 100%); max-height: calc(100dvh - 12px); display: flex; flex-direction: column; overflow: hidden; background: #151e29; color: #fff; border: 1px solid #ffffff32; border-radius: 18px; outline: none; }
+#opening-home .oh-head { flex: none; display: grid; grid-template-columns: 1fr 44px; align-items: center; padding: 6px 6px 6px 14px; background: #101d2d; }
+#opening-home .oh-title { grid-column: 1; margin: 0; font-size: 23px; line-height: 1.1; font-weight: 800; }
+#opening-home .oh-sub { grid-column: 1; font-size: 12px; font-weight: 600; }
+#opening-home .oh-x { grid-column: 2; grid-row: 1 / span 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 24px; cursor: pointer; }
+#opening-home .oh-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+#opening-home .oh-otto { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 8px; border-radius: 12px; background: #213747; border: 1px solid #36505e; }
+#opening-home .oh-face { grid-row: 1 / span 3; width: 0; }
+#opening-home .oh-name { grid-column: 2; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; color: #70e1e6; }
+#opening-home .oh-says { grid-column: 2; margin: 2px 0 0; font-size: 14px; line-height: 1.2; font-weight: 500; }
+#opening-home .oh-today { grid-column: 2; margin-top: 4px; font-size: 12px; color: #becbd5; }
+#opening-home .oh-h { margin: 14px 3px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #b9c9d4; }
+#opening-home .oh-own, #opening-home .oh-step, #opening-home .oh-none { margin: 4px 3px; font-size: 14px; line-height: 1.2; }
+#opening-home .oh-own { color: #79e3ab; }
+#opening-home .oh-step { font-weight: 700; }
+#opening-home .oh-rows { display: grid; gap: 5px; }
+#opening-home .oh-rows[hidden], #opening-home [hidden] { display: none; }
+#opening-home .oh-row { box-sizing: border-box; width: 100%; min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 5px 8px; border: 2px solid transparent; border-radius: 12px; background: #252f3b; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+#opening-home .oh-row:disabled { cursor: default; opacity: 0.75; }
+#opening-home .oh-row[data-mark='otto'], #opening-home .oh-row[data-mark='you'] { border-color: #6f96a6; background: #1b3444; }
+#opening-home .oh-pay { margin-left: auto; }
+#opening-home .oh-who { flex-basis: 100%; font-style: normal; font-size: 12px; color: #becbd5; }
+#opening-home .oh-foot { flex: none; display: grid; gap: 6px; padding: 8px; border-top: 1px solid #ffffff15; }
+#opening-home .oh-go, #opening-home .oh-skip { box-sizing: border-box; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: 12px; font: inherit; font-weight: 800; cursor: pointer; }
+#opening-home .oh-go { border: 0; background: #ffd400; color: #1b2028; }
+#opening-home .oh-go:disabled { opacity: 0.45; cursor: default; }
+#opening-home .oh-skip { border: 1px solid #ffffff20; background: #313d4b; color: inherit; }
+#opening-home button:focus-visible { outline: 3px solid #2bd4e0; outline-offset: -3px; }

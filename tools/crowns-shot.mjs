@@ -17,9 +17,9 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline' } }));
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => { localStorage.clear(); for (const [k, v] of Object.entries({ '3da-mode': 'jobs', '3da-coached': '1', '3da-pointsnote': '1', '3da-rentnotes': '9' })) localStorage.setItem(k, v); });
-  await page.goto(`${base}?try=${TRIES}&n=${Math.random()}#${AT}`);
+  await page.goto(`${base}?try=classic,${TRIES}&n=${Math.random()}#${AT}`);
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 240000 });
   for (let i = 0; i < 40 && !(await page.evaluate(() => game.landed)); i++) await page.waitForTimeout(2000);
   // the spot within 300 m of the player with the most trees within 14 m (found the same way in every run)

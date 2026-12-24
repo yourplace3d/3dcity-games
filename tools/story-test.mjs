@@ -64,12 +64,12 @@ try {
       };
     });
   const reload = async (place = 'Nuremberg') => {
-    await page.goto(`${base}?n=${Math.random()}#${place}`);
+    await page.goto(`${base}?try=classic&n=${Math.random()}#${place}`);
     await playing();
   };
 
   console.log('A new player: chapters 1 to 3 on the first visit');
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('3da-mode', 'jobs');

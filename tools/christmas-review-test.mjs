@@ -66,9 +66,9 @@ try {
   if (on('firs')) {
     console.log('The firs in the snow: a shader program of their own, with their own line');
     const page = await newPage();
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await seed(page, quiet);
-    await page.goto(`${base}?try=christmas&n=${Math.random()}${NUREMBERG}`);
+    await page.goto(`${base}?try=classic,christmas&n=${Math.random()}${NUREMBERG}`);
     await playing(page);
     await landed(page);
     await page.waitForTimeout(3000);
@@ -103,9 +103,9 @@ try {
   if (on('late-wish')) {
     console.log('A Christmas wish opened when its run cannot begin: the visit as usual');
     const page = await newPage();
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await seed(page, quiet);
-    await page.goto(`${base}?xmas=Anna&from=Adam&try=nochristmas&n=${Math.random()}${NUREMBERG}`);
+    await page.goto(`${base}?xmas=Anna&from=Adam&try=classic,nochristmas&n=${Math.random()}${NUREMBERG}`);
     await playing(page);
     await page.waitForTimeout(1500);
     const r = await page.evaluate(() => ({ line: document.querySelector('#arrive-line').textContent, address: location.search, run: !game.run.over, xmas: game.xmas, load: !!game.load }));
@@ -125,9 +125,9 @@ try {
   if (on('guess')) {
     console.log('Where am I? at Christmas: no snow while the city is guessed, and its parks white once its name is out');
     const page = await newPage();
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await seed(page, quiet);
-    await page.goto(`${base}?try=christmas&g=${round}`);
+    await page.goto(`${base}?try=classic,christmas&g=${round}`);
     await playing(page);
     await landed(page);
     assert.deepEqual(await page.evaluate(() => [game.world.model.overlay.snow, !!game.snowfall?.points.visible]), [false, false], 'no snow while guessed');
@@ -140,9 +140,9 @@ try {
 
     console.log('A round left unguessed, then Nuremberg: its parks white');
     const page2 = await newPage();
-    await page2.goto(base);
+    await page2.goto(`${base}?try=classic`);
     await seed(page2, quiet);
-    await page2.goto(`${base}?try=christmas&g=${round}`);
+    await page2.goto(`${base}?try=classic,christmas&g=${round}`);
     await playing(page2);
     await page2.locator('#btn-menu').click();
     await page2.locator('#btn-city').click();
@@ -161,9 +161,9 @@ try {
     // clip: "ever wanted to see snowfall in Rio?" Copacabana, on Avenida Atlântica by the beach
     console.log('Rio at Christmas: the Christmas run, and snow as everywhere');
     const page = await newPage();
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await seed(page, quiet);
-    await page.goto(`${base}?try=christmas&n=${Math.random()}#-22.97110,-43.18220`);
+    await page.goto(`${base}?try=classic,christmas&n=${Math.random()}#-22.97110,-43.18220`);
     await playing(page);
     await landed(page);
     const r = await page.evaluate(() => ({ run: !!game.xmas, ground: game.world.model.overlay.snow, flakes: !!game.snowfall?.points.visible }));
@@ -175,9 +175,9 @@ try {
   if (on('wish-count')) {
     console.log('A Christmas wish counted as made, without an address and with one');
     const page = await newPage({ counting: true });
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await seed(page, quiet);
-    await page.goto(`${base}?wish=christmas&try=christmas&n=${Math.random()}${NUREMBERG}`);
+    await page.goto(`${base}?wish=christmas&try=classic,christmas&n=${Math.random()}${NUREMBERG}`);
     await playing(page);
     await page.waitForTimeout(1500);
     const made = async (address) => {
@@ -199,11 +199,11 @@ try {
   if (on('next-square')) {
     console.log('The next square in: the trees at homes stand in its metres at once');
     const page = await newPage();
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     // a tree kept from before, 60 m north of the start
     const tree = { lat: 49.4521 + 60 / 111320, lon: 11.0767 };
     await seed(page, { ...quiet, '3da-xmas': JSON.stringify({ trees: [{ ...tree, until: '2999-01-06' }] }) });
-    await page.goto(`${base}?try=christmas&n=${Math.random()}${NUREMBERG}`);
+    await page.goto(`${base}?try=classic,christmas&n=${Math.random()}${NUREMBERG}`);
     await playing(page);
     await landed(page);
     assert.equal(await page.evaluate(() => game.treeMeshes.length), 1, 'the tree stands');

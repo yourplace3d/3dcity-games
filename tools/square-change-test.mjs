@@ -220,7 +220,7 @@ for (const place of places) {
   // never write to the live online save or the play counts
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this check' } }));
   // the windows trial on, so that the windows are compared as well
-  await page.goto(`${base}?check=1&try=windows${process.env.TRY ? `,${process.env.TRY}` : ''}#${c.lat},${c.lon}`);
+  await page.goto(`${base}?check=1&try=classic,windows${process.env.TRY ? `,${process.env.TRY}` : ''}#${c.lat},${c.lon}`);
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 180000 });
   await page.evaluate(() => {
     window.game.render = false;

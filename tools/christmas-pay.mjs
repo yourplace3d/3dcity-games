@@ -51,12 +51,12 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     // Never write test saves or counts to the live service.
     await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await page.evaluate((s) => {
       localStorage.clear();
       for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
     }, seed);
-    await page.goto(`${base}?try=christmas,nosnow&n=${Math.random()}#${place.hash}`);
+    await page.goto(`${base}?try=classic,christmas,nosnow&n=${Math.random()}#${place.hash}`);
     await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 240000 });
     const runs = await page.evaluate(
       ([SPOTS, JOB_MAX]) => {

@@ -13,7 +13,7 @@ async function one(spec) {
   page.on('pageerror', (e) => errors.push(e.message));
   const res = { name };
   try {
-    await page.goto('http://127.0.0.1:4173/#' + at);
+    await page.goto('http://127.0.0.1:4173/?try=classic#' + at);
     await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.getElementById('thin').hidden || document.getElementById('status').textContent, null, { timeout: 90000 });
     res.status = await page.evaluate(() => document.getElementById('status').textContent);
     if (res.status) return res;

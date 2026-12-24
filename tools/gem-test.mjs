@@ -101,7 +101,7 @@ try {
   const { packHomes } = await server.ssrLoadModule('/src/game/homes.ts');
   const today = new Date();
   const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate((s) => {
     localStorage.clear();
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
@@ -118,7 +118,7 @@ try {
     // nothing new happens at the home today: its card would hold the game
     '3da-events': JSON.stringify({ v: 1, open: [], last: ymd, first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] }),
   });
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await page.waitForFunction(() => (window.game?.world && window.garage && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });
   assert.equal(await page.locator('body').getAttribute('data-screen'), 'play', await page.locator('#status').textContent());
   await page.waitForFunction(() => garage.spots.length > 0, null, { timeout: 120000 });

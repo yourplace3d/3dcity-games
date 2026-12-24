@@ -75,12 +75,12 @@ try {
     // Nuremberg, Berlin, New York and Rio de Janeiro among the places played
     '3da-trophies': JSON.stringify({ v: 1, got: Object.fromEntries(before.map((id, i) => [id, DAY + (i % 3)])), places: ['49.45,11.08', '52.52,13.40', '40.71,-74.01', '-22.91,-43.20', '48.14,11.58'] }),
   };
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate((s) => {
     localStorage.clear();
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
   }, seed);
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await playing();
 
   console.log('What fits is earned at once, in one line');
@@ -175,7 +175,7 @@ try {
   console.log('Where am I?: the right city at once is "At first sight"; the city alone was earned before');
   const { packGuess } = await server.ssrLoadModule('/src/guess.ts');
   const code = packGuess({ name: 'Test', points: 500, seconds: 125, wrong: 0, round: { city: 'Berlin', at: { lat: 52.52, lon: 13.405 }, options: ['Berlin', 'Hamburg', 'Paris', 'London'] } });
-  await page.goto(`${base}?g=${code}`, { timeout: 60000 });
+  await page.goto(`${base}?try=classic&g=${code}`, { timeout: 60000 });
   await playing();
   await page.locator('#btn-guess').click();
   await page.getByRole('button', { name: 'Berlin', exact: true }).click();
@@ -201,7 +201,7 @@ try {
     // keep the rent of before 1 December (24 %, `old`); without it they were new homes at 10 %, $348 for the six
   ].map((h) => ({ ...h, paid: 583, old: true }));
   const sofar = ['car', 'delivery', 'run', 'home', 'bank', 'homes5', 'towns2', 'deliveries100'];
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(
     (s) => {
       localStorage.clear();
@@ -220,7 +220,7 @@ try {
       '3da-trophies': JSON.stringify({ v: 1, got: Object.fromEntries(sofar.map((id) => [id, DAY])), places: ['49.45,11.08', '52.52,13.40', '48.14,11.58'] }),
     },
   );
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await playing();
   // the first look at what the player has, a second in
   await page.waitForFunction(() => window.game?.clock > 2, null, { timeout: 120000 });

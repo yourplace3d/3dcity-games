@@ -17,7 +17,7 @@ const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, devi
 await ctx.addInitScript(() => { try { localStorage.setItem('3da-coached', '1'); } catch { /* private window */ } });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
-await page.goto(BASE + '#' + place);
+await page.goto(BASE + '?try=classic#' + place);
 await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 90000 });
 await page.evaluate(() => {
   // a clock we turn by hand: animation frames and timers only move when a frame is filmed

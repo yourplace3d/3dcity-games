@@ -14,7 +14,7 @@ const page = await browser.newPage({ viewport: { width: Number((process.env.VIEW
 page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
 // the one-time line on how to get away from the police would show over a filmed chase
 await page.addInitScript(() => { try { localStorage.setItem('3da-heat-told', '1'); } catch { /* private window */ } });
-await page.goto(BASE + '#' + place);
+await page.goto(BASE + '?try=classic#' + place);
 await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 90000 });
 await page.evaluate((caption) => {
   // a clock we turn by hand: animation frames and timers only move when a frame is filmed

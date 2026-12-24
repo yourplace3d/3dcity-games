@@ -50,7 +50,8 @@ async function visit(tries, viewport = { width: 1180, height: 820 }) {
   // nothing is counted or saved
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'offline' } }));
   await fakeMap(page);
-  await page.goto(`${base}?try=${['nochristmas', ...tries].join(',')}`);
+  // `classic`: the game as it was before the haulage opening, in which the pumps repair only with `pump` beside it
+  await page.goto(`${base}?try=${['classic', 'nochristmas', ...tries].join(',')}`);
   await page.waitForTimeout(1000);
   await page.locator('#start .places button').first().click();
   await page.locator('#btn-anyway').click({ timeout: 30000 });

@@ -25,7 +25,7 @@ for (const size of sizes) {
   // a turned view chosen on a computer, and brought here by saving online
   await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('3da-turnview', '1'); } });
   const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${size.name}-${n}.png`, timeout: 120000 });
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.waitForTimeout(1000);
   await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })));
   await page.locator('#start .places button').first().tap();

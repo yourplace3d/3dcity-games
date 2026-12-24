@@ -84,12 +84,12 @@ try {
     '3da-story': JSON.stringify({ v: 1, open: 9, opened: '', last: ymd, first: ymd, kinds: ['supply', 'rush', 'clean'], said: ['regulars'], inbox: [], pending: [], turn: 0, sofar: [], offered: { 'find-car': ymd }, played: {}, done: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { day: '2026-11-01', silent: true }])) }),
     '3da-events': JSON.stringify({ v: 1, open: [], last: ymd, first: 'before', renovated: {}, disputed: {}, settled: 1, lower: {}, moved: {}, glad: [] }),
   };
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate((s) => {
     localStorage.clear();
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
   }, seed);
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await playing();
   const there = await page.evaluate(() => ({ garages: game.world.garages.length, real: game.world.garages.filter((g) => !g.invented).length, marks: game.world.marks.length, over: game.run.over, apart: Math.min(...game.world.garages.flatMap((a, i) => game.world.garages.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)))) }));
   console.log(`  ${there.garages} garages in this part of town, ${there.real} of them on the map`);
@@ -342,7 +342,7 @@ try {
   assert.equal(await page.evaluate(() => !document.querySelector('#forsale').hidden && document.querySelector('#forsale > b').textContent), 'For sale', 'the building’s panel stays up');
 
   console.log('The page loaded again: the cars are still there');
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await playing();
   await page.evaluate(() => {
     const [px, py] = game.pos();
@@ -389,7 +389,7 @@ try {
   assert.equal(await page.evaluate(() => game.car.kind), second.kind);
 
   console.log('Munich: a garage of its own to buy, with no car in it');
-  await page.goto(`${base}?n=${Math.random()}#Munich`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Munich`);
   await playing();
   await page.evaluate(() => {
     const [px, py] = game.pos();
@@ -425,7 +425,7 @@ try {
   assert.equal(p.lines[0], 'Your cars here: 1 of 3 spots taken. Each costs $100 a day.');
 
   console.log('A police car is not sold, only given up; a bus is sold once it has new paint');
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     // nothing to pay the day's fee with on arrival: it is paid at the garage, further down
     localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 0, delivered: 40 }));
@@ -435,7 +435,7 @@ try {
       JSON.stringify({ v: 1, next: 3, cars: [{ id: 1, kind: 'police', colour: '#c8362e', lat: 49.4521, lon: 11.0767, at: 1 }, { id: 2, kind: 'bus', colour: '#8a8f96', lat: 49.4521, lon: 11.0767, at: 2 }] }),
     );
   });
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await playing();
   await page.evaluate(() => {
     const [px, py] = game.pos();

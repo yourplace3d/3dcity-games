@@ -29,7 +29,7 @@ const shot = async (n) => {
 };
 try {
   const base = server.resolvedUrls.local[0];
-  await page.goto(base + '?first5&try=afterrun,nochristmas,radio#Nuremberg');
+  await page.goto(base + '?first5&try=classic,afterrun,nochristmas,radio#Nuremberg');
   await page.waitForFunction(
     () => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#btn-anyway')?.offsetParent,
   );

@@ -21,7 +21,7 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline' } }));
-    await page.goto(`${base}?check=1${process.env.TRY ? `&try=${process.env.TRY}` : ''}#${at}`);
+    await page.goto(`${base}?check=1&try=classic${process.env.TRY ? `,${process.env.TRY}` : ''}#${at}`);
     await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 180000 });
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${OUT}/${name}-play.png` });

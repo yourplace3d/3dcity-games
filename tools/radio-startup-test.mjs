@@ -28,7 +28,7 @@ try {
     }
     return route.fulfill({ status: 503 });
   });
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(`${server.resolvedUrls.local[0]}?try=classic`);
   await page.waitForSelector('#cloud-link', { state: 'attached' });
   assert.ok(requested, 'Expected a saved-game lookup');
   await page.waitForSelector('#radio-bar .tuner', { state: 'attached' });

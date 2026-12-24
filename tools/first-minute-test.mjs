@@ -47,7 +47,7 @@ try {
   });
   const open = async (setup, coachedBefore = false) => {
     // a plain run or a Christmas run, whatever the day
-    const url = `${base}?try=${setup.xmas ? 'christmas' : 'nochristmas'}`;
+    const url = `${base}?try=classic,${setup.xmas ? 'christmas' : 'nochristmas'}`;
     const ctx = await browser.newContext({ viewport: setup.viewport, hasTouch: setup.touch, isMobile: setup.touch, locale: setup.lang === 'de' ? 'de-DE' : 'en-US' });
     const page = await ctx.newPage();
     page.setDefaultTimeout(180000);

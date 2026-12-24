@@ -22,10 +22,10 @@ try {
   await fakeMap(page);
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
   const base = server.resolvedUrls.local[0];
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   // the tour done and open jobs: nothing on the screen but the game
   await page.evaluate(() => { localStorage.setItem('3da-coached', '1'); localStorage.setItem('3da-mode', 'jobs'); });
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.locator('#start .places button').first().click();
   await page.locator('#btn-anyway').click({ timeout: 30000 });
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 120000 });

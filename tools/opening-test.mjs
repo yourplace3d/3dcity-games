@@ -1,4 +1,5 @@
-// The haulage opening (a trial behind `?try=haulage`, src/openingUi.ts), in a browser on the stand-in map
+// The haulage opening (the game's opening since 24 December 2026; until then a trial behind `?try=haulage`,
+// src/openingUi.ts, src/openingTrial.ts), in a browser on the stand-in map
 // (tools/stand-in-map.mjs), on the dev server, from a fresh browser to "done": the start, the lawyer, the bank
 // with the minus on the cash and the change into the van, the drive home, Otto at the gate with today's rent,
 // his one delivery and the customer's line, the breakdown, the pump's free repair, Otto's offer with a no (a
@@ -138,6 +139,14 @@ const WORDS = {
 };
 const LOCALE = { en: 'en-GB', de: 'de-DE', pt: 'pt-BR' };
 
+/**
+ * NO_WORD=1 plays everything with no word in the address at all, as the live game is opened: `haulage` (which
+ * changes nothing any more) and `nochristmas` (with the opening on, no run is a Christmas run by the day alone)
+ * are left out. The visits that look at the game as it was keep their word, `classic`, which turns the opening off.
+ */
+const NO_WORD = !!process.env.NO_WORD;
+const wordsOf = (tries) => (NO_WORD && !tries.includes('classic') ? tries.filter((w) => w !== 'haulage' && w !== 'nochristmas') : tries);
+
 /** A visit by a fresh browser with these words after `try=`: the game on the stand-in map, landed. */
 async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'en', query = '', noArt = false } = {}) {
   const ctx = await browser.newContext({ viewport, locale: LOCALE[lang], ...(viewport.width < 500 ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}) });
@@ -238,7 +247,9 @@ async function visit(tries, { viewport = { width: 1180, height: 820 }, lang = 'e
       await page.waitForTimeout(400);
     }
   };
-  await page.goto(`${base}?try=${tries.join(',')}${query}`);
+  const words = wordsOf(tries);
+  const asked = [...(words.length ? [`try=${words.join(',')}`] : []), ...(query ? [query.replace(/^&/, '')] : [])].join('&');
+  await page.goto(`${base}${asked ? `?${asked}` : ''}`);
   await page.waitForTimeout(1000);
   if (!query) await page.locator('#start .places button').first().click();
   await landed();
@@ -1618,7 +1629,7 @@ try {
   if (process.env.HOME_ONLY) {
     await homeAlone();
     for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const lang of process.env.HOME_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await homeOnPhone(lang, viewport);
-    const off = await visit(['nochristmas']);
+    const off = await visit(['classic', 'nochristmas']);
     await off.steps(6);
     await switchOff(off);
     await off.ctx.close();
@@ -1631,7 +1642,7 @@ try {
   // switch-off comparison, and a visit without paintings
   if (process.env.LOOK_ONLY) {
     for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) for (const lang of process.env.LOOK_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await homeOnPhone(lang, viewport);
-    const off = await visit(['nochristmas']);
+    const off = await visit(['classic', 'nochristmas']);
     await off.steps(6);
     await switchOff(off);
     await off.ctx.close();
@@ -1645,7 +1656,7 @@ try {
     for (const lang of process.env.PHONE_ONLY === 'en' ? ['en'] : ['en', 'de', 'pt']) await pass(lang, ['haulage', 'nochristmas'], { viewport: { width: 390, height: 844 }, shots: lang === 'en' ? process.env.PHONE_SHOT : undefined, answers: ['no', 'yes'] });
     process.exit(0);
   }
-  console.log('A fresh browser with ?try=haulage,nochristmas: the start');
+  console.log(NO_WORD ? 'A fresh browser with no word in the address: the start' : 'A fresh browser with ?try=haulage,nochristmas: the start');
   let v = await visit(['haulage', 'nochristmas']);
   await v.steps(4);
   let s = await v.state();
@@ -2015,7 +2026,7 @@ try {
   console.log('The free repair over pages loaded again: with its card up, and after its button');
   await repairOverReload();
 
-  console.log('With ?try=haulage alone, until 26 December: the opening, not the Christmas run');
+  console.log(`With ${NO_WORD ? 'no word' : '?try=haulage alone'}, until 26 December: the opening, not the Christmas run`);
   v = await visit(['haulage']);
   await v.steps(4);
   s = await v.state();
@@ -2034,8 +2045,8 @@ try {
   await pass('de', ['haulage', 'nochristmas'], { answers: ['no', 'yes'] });
   await pass('pt', ['haulage', 'nochristmas'], { answers: ['no', 'yes'] });
 
-  console.log('Without ?try=haulage: today’s first visit');
-  v = await visit(['nochristmas']);
+  console.log('With ?try=classic: the first visit as it was before the opening');
+  v = await visit(['classic', 'nochristmas']);
   await v.steps(6);
   s = await v.state();
   const off1 = await v.page.evaluate(() => ({ ui: typeof window.opening, pump: typeof window.pump }));

@@ -20,14 +20,14 @@ try {
   await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline for this test' } }));
   await fakeMap(page);
   const shot = (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${n}.png` });
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('3da-coached', '1');
     localStorage.setItem('3da-reno', JSON.stringify({ stage: 'done' }));
     localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 9000, delivered: 40 }));
   });
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.locator('#start .places button').first().click();
   await page.locator('#btn-anyway').click({ timeout: 30000 });
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 90000 });

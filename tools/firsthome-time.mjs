@@ -171,11 +171,11 @@ async function timePlace(place) {
   const steps = [];
   try {
     // a new player: nothing kept
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await page.evaluate(() => localStorage.clear());
     // a plain run of three, as the steps below are timed for: from 1 to 26 December a visit begins with the
     // Christmas run instead (`christmas.ts`)
-    await page.goto(`${base}?try=nochristmas&n=${Math.random()}#${place.hash}`);
+    await page.goto(`${base}?try=classic,nochristmas&n=${Math.random()}#${place.hash}`);
     // the picture off from the start: the view coming down over the town is drawn in game time
     await page.waitForFunction(() => !!window.game, null, { timeout: 180000 });
     await page.evaluate(() => (game.render = false));

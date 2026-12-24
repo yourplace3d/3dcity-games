@@ -40,7 +40,8 @@ export default async function garage({ browser, base, out, sizes }) {
     await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this check' } }));
     const shot = (name) => page.screenshot({ path: `${out}/${size.name}-${name}.png` });
     try {
-      await page.goto(`${base}?check=1#Hamburg`);
+      // (`try=classic`: the game as it was; with the haulage opening a player from before is first asked by a card)
+      await page.goto(`${base}?check=1&try=classic#Hamburg`);
       await page.waitForFunction(() => window.game?.world && window.garage && document.body.dataset.screen === 'play' && garage.spots.length > 0, null, { timeout: 120000 });
       // the opening view from above comes down in seconds of the game, which runs slowly here: wait for it, but not for ever
       await page.waitForFunction(() => game.descent <= 0 && !game.rising, null, { timeout: 150000 }).catch(() => undefined);

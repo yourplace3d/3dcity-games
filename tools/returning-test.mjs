@@ -1,8 +1,12 @@
 // Players from before the haulage opening, in a browser on the stand-in map, with Codex's five old saves
 // (tests/fixtures/returning/, decoded localStorage entries, seeded once before the first script).
-//   node tools/returning-test.mjs             the start screen as it is without the trial, and the save's readers
-//   TRIAL=1 node tools/returning-test.mjs     that with ?try=haulage, and the cards: every save at 320 x 568 and
+//   node tools/returning-test.mjs             the start screen of the game as it was (?try=classic: the opening
+//                                             off), and the save's readers
+//   TRIAL=1 node tools/returning-test.mjs     that with the opening, and the cards: every save at 320 x 568 and
 //                                             390 x 844 in English, German and Portuguese, clicked through
+//   TRIAL=1 WORD= node tools/returning-test.mjs   the same with no word in the address (`?try=` and nothing
+//                                             after it), as the live game is opened. Without WORD the trial's old
+//                                             word `haulage` is in the address, which changes nothing any more.
 // SHOTS=directory keeps pictures; CHROME=path another browser; ONLY=start,cards,links,play,bring,feedback,again,fresh runs some parts.
 // Nothing here is a physical phone: Chromium with touch, a drawn map, and Supabase answered with 503.
 import assert from 'node:assert/strict';
@@ -12,10 +16,13 @@ import { createServer } from 'vite';
 import { fakeMap } from './stand-in-map.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { CHROME, SHOTS, TRIAL, ONLY } = process.env;
+const { CHROME, SHOTS, TRIAL, ONLY, WORD } = process.env;
 const part = (name) => !ONLY || ONLY.split(',').includes(name);
-// the word alone, on any day: with the trial on, a Christmas run comes from a link only (`asksChristmas`)
-const PLAIN = 'haulage';
+// the word alone, on any day: with the opening on, a Christmas run comes from a link only (`asksChristmas`).
+// The opening is on with no word (since 24 December 2026): `WORD=` leaves the old word out
+const PLAIN = WORD ?? 'haulage';
+// the game as it was before the opening: only a preview and the dev server read this word
+const CLASSIC = '?try=classic';
 const XMAS = new Date(2026, 11, 24, 15);
 const SAVES = ['poor', 'rich', 'mid-story', 'story-done', 'seen-only'];
 const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 844 }];
@@ -42,7 +49,7 @@ try {
   const base = server.resolvedUrls.local[0];
   const saves = Object.fromEntries(await Promise.all(SAVES.map(async (n) => [n, JSON.parse(await readFile(new URL(`../tests/fixtures/returning/${n}.json`, import.meta.url)))])));
   /** A phone with this save in it, at this address. `null` for a fresh browser. */
-  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : '', lang = 'en', viewport = SIZES[1], extra = {}, day = null } = {}) {
+  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : CLASSIC, lang = 'en', viewport = SIZES[1], extra = {}, day = null } = {}) {
     const data = { ...(save ? saves[save] : {}), ...extra };
     const localStorage = Object.entries(data).map(([name, v]) => ({ name, value: typeof v === 'string' ? v : JSON.stringify(v) }));
     const context = await browser.newContext({
@@ -131,8 +138,8 @@ try {
     const buttons = await page.locator('button:visible').allInnerTexts();
     console.log(name, buttons.map(s => s.split('\n')[0]).join(' | '));
     if (TRIAL !== '1') {
-      await noCard(page, 'no card without the switch');
-      assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('haulage'))), [], 'no key without the switch');
+      await noCard(page, 'no card with the opening off');
+      assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('haulage'))), [], 'no key with the opening off');
     }
     await shot(page, `start-${name}`);
     await done();
@@ -619,7 +626,8 @@ try {
         await page.evaluate(() => { const b = document.querySelector('#returning .opt'); b.click(); b.click(); });
         await page.waitForFunction(() => window.opening?.running());
         await playing(page);
-        assert.match(page.url(), /try=haulage#49\.45379,11\.07449$/, 'where the old game was played last');
+        // (with no word after it the game's tidied address has `?try` alone)
+        assert.match(page.url(), new RegExp(`try=?${PLAIN}#49\\.45379,11\\.07449$`), 'where the old game was played last');
         let now = await store(page);
         let e = essence(now);
         assert.deepEqual([e.homes, e.cars, e.bank, e.code, e.owner], [[], [], 0, null, null], 'from zero, saving off, nobody\'s homes');

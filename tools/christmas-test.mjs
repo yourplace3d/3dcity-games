@@ -122,9 +122,9 @@ try {
   // ---------------------------------------------------------------- a player with no home here
   console.log('A player with no home in Nuremberg: the visit begins with a Christmas run, the tree on the car beside them');
   let page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { ...quiet, 'drive-it-3d': JSON.stringify({ cash: 120, delivered: 5 }) });
-  await page.goto(`${base}?try=christmas&n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic,christmas&n=${Math.random()}#Nuremberg`);
   await playing(page);
   assert.equal(await page.locator('body').getAttribute('data-screen'), 'play', await page.locator('#status').textContent());
   const where = await page.evaluate(() => game.xmas?.where);
@@ -254,12 +254,12 @@ try {
 
   console.log('A friend opens the link: the same run, the tree on their roof too');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { '3da-coached': '1' });
   // (`?try=christmas`, as everywhere in this test: out of season a friend's Christmas run is a plain one, below)
   const friends = link.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base);
   assert.ok(friends.includes('?c='), friends);
-  await page.goto(friends.replace('?c=', '?try=christmas&c='));
+  await page.goto(friends.replace('?c=', '?try=classic,christmas&c='));
   await playing(page);
   const theirs = await page.evaluate(() => game.xmas);
   assert.equal(theirs.where, '');
@@ -276,9 +276,9 @@ try {
 
   console.log('The same link out of season (?try=nochristmas): a run of three from the same places, no tree');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { '3da-coached': '1' });
-  await page.goto(friends.replace('?c=', '?try=nochristmas&c='));
+  await page.goto(friends.replace('?c=', '?try=classic,nochristmas&c='));
   await playing(page);
   assert.equal(await page.evaluate(() => game.xmas), null);
   assert.deepEqual(await page.evaluate(() => game.set.legs.map((l) => l.gift ?? null)), [null, null, null], 'plain deliveries');
@@ -302,10 +302,10 @@ try {
   // ---------------------------------------------------------------- a Christmas wish, opened
   console.log('Anna opens the wish: a tree on the car beside her, to a family where Adam is');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { '3da-coached': '1', '3da-mode': 'jobs' });
   // `try=christmas`: the wish works on any day the test is run
-  await page.goto(wish.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base).replace('?', '?try=christmas&'));
+  await page.goto(wish.replace(/^https?:\/\/[^/]+\/(?:3dcity-games\/)?/, base).replace('?', '?try=classic,christmas&'));
   await playing(page);
   assert.equal(await page.locator('#arrive-line').textContent(), 'Merry Christmas, Anna! Adam sent you a tree: it’s on the car beside you');
   const annas = await page.evaluate(() => game.xmas);
@@ -324,9 +324,9 @@ try {
   await page.close();
   console.log('A wish with an address: put down a little way off, and the tree goes to that home');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { '3da-coached': '1' });
-  await page.goto(`${base}?xmas=Anna&from=Adam&home=1&try=christmas#${lot.lat.toFixed(5)},${lot.lon.toFixed(5)}`);
+  await page.goto(`${base}?xmas=Anna&from=Adam&home=1&try=classic,christmas#${lot.lat.toFixed(5)},${lot.lon.toFixed(5)}`);
   await playing(page);
   assert.deepEqual(await page.evaluate(() => game.xmas), { where: 'your home', onCar: true });
   // put down a little way off, as a party's guest is: the tree's way home by road as long as a run's first delivery
@@ -345,9 +345,9 @@ try {
   // "Write the address first" (live on 8 December); now it starts the friend where the player is once there is a place
   console.log('The wish card from the game’s address: no address needed once a place is played; none yet, and it says so');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { '3da-coached': '1' });
-  await page.goto(`${base}?wish=christmas&try=christmas#49.45570,11.07340`);
+  await page.goto(`${base}?wish=christmas&try=classic,christmas#49.45570,11.07340`);
   await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
   await playing(page);
   await page.locator('#maker-name').fill('Anna');
@@ -358,9 +358,9 @@ try {
   assert.match(await page.locator('#maker-link').inputValue(), /\?xmas=Anna&from=Ben#49\.45\d{3},11\.07\d{3}$/);
   await page.close();
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { '3da-coached': '1' });
-  await page.goto(`${base}?wish=christmas&try=christmas`);
+  await page.goto(`${base}?wish=christmas&try=classic,christmas`);
   await page.waitForFunction(() => !document.querySelector('#maker').hidden && document.querySelector('#maker-form').dataset.kind === 'xmas');
   await page.locator('#maker-name').fill('Anna');
   await page.locator('#btn-maker-make').click();
@@ -374,9 +374,9 @@ try {
   // is offered after it, as after a run of three
   console.log('A first visit ever: the Christmas run pays as a run of three does, and the first flat comes after it');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => localStorage.clear());
-  await page.goto(`${base}?try=christmas&n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic,christmas&n=${Math.random()}#Nuremberg`);
   await playing(page);
   // the tour's cards are read, not played: skipped, as in tools/story-test.mjs
   await page.locator('#coach-skip').click({ timeout: 60000 }).catch(() => undefined);
@@ -423,10 +423,10 @@ try {
   // ---------------------------------------------------------------- a player with a flat here
   console.log('A player with a flat in Nuremberg, who plays open jobs: the visit begins with Christmas, to their own flat');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { ...quiet, '3da-mode': 'jobs' });
   const place = '#49.45210,11.07670';
-  await page.goto(`${base}?n=${Math.random()}${place}`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}${place}`);
   await playing(page);
   // a building of flats on a named street, a few hundred metres off, as the map has it: the player's flat
   const flat = await page.evaluate(() => {
@@ -446,7 +446,7 @@ try {
     // a tree brought last time, at the flat
     '3da-xmas': JSON.stringify({ trees: [{ lat: flat.lat, lon: flat.lon, until: '2999-01-06' }] }),
   });
-  await page.goto(`${base}?try=christmas&n=${Math.random()}${place}`);
+  await page.goto(`${base}?try=classic,christmas&n=${Math.random()}${place}`);
   await playing(page);
   const mine = await page.evaluate(() => game.xmas?.where);
   console.log('  to', mine);
@@ -477,9 +477,9 @@ try {
   // ---------------------------------------------------------------- not Christmas
   console.log('Out of season (?try=nochristmas): a run of three packages, as always');
   page = await newPage();
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await seed(page, { ...quiet });
-  await page.goto(`${base}?try=nochristmas&n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic,nochristmas&n=${Math.random()}#Nuremberg`);
   await playing(page);
   assert.equal(await page.evaluate(() => game.xmas), null);
   assert.equal(await page.locator('#arrive-line').textContent(), 'Three deliveries make a run');

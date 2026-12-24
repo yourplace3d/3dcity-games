@@ -106,21 +106,24 @@ export function sorted(get: Read): Returning {
 }
 
 /**
+ * The Christmas run is asked for in the address itself (`?try=christmas`). With the haulage opening's trial on, a run
+ * begins as a Christmas run only from a link: this one, a friend's wish or a friend's run. "The old players don t Play
+ * Christmas runs anymore ... New players only via Christmas links", the owner, 24 December 2026.
+ */
+export const asksChristmas = (search: string): boolean => (new URLSearchParams(search).get('try') ?? '').split(',').includes('christmas');
+
+/**
  * Whether this address has a start of its own, so that the card waits for the next plain visit: a friend's run, a
  * party, a city to guess, an invitation or a wish, the card that makes one, the films. A place after the `#` is
  * plain: every reload of a game being played has one.
  */
 export function ownStart(search: string): boolean {
   const q = new URLSearchParams(search);
-  return ['c', 'p', 'g', 'bday', 'xmas', 'party', 'wish', 'invite', 'einladen', 'films'].some((k) => q.has(k));
+  return ['c', 'p', 'g', 'bday', 'xmas', 'party', 'wish', 'invite', 'einladen', 'films'].some((k) => q.has(k)) || asksChristmas(search);
 }
 
-/**
- * The first card is due: someone from before who has not answered it. Not in the days of the Christmas run
- * (`xmas`, `christmasOn`), which begins every plain visit until then ("Until 26 Th we leave Christmas runs first",
- * the owner, 24 December 2026): those visits are as today, and the card comes at the first one after.
- */
-export const cardDue = (r: Returning, xmas = false): boolean => !xmas && r.kind !== 'new' && !r.choice;
+/** The first card is due: someone from before who has not answered it. */
+export const cardDue = (r: Returning): boolean => r.kind !== 'new' && !r.choice;
 /** The opening may take the place about to be loaded: a newcomer's, or one of someone who chose the story. */
 export const inStory = (r: Returning): boolean => r.kind === 'new' || r.choice === 'story' || r.choice === 'bring' || r.choice === 'fresh';
 /** Someone from before, whatever they answered: today's story of twelve chapters is over for them. */

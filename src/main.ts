@@ -39,9 +39,8 @@ import { GarageUi } from './garageUi';
 import { PumpUi } from './pumpUi';
 import { PUMP_TRIAL } from './pumpTrial';
 import { OPENING_TRIAL } from './openingTrial';
-import { askDue, cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
+import { askDue, asksChristmas, cardDue, fromBefore, inStory, ownStart, reminds } from './game/returning';
 import { el, feedbackCard, firstCard, noticeCard, remindRow, secondCard } from './returningUi';
-import { christmasOn } from './game/christmas';
 import { canStartFresh, changeGame, other } from './gameSlots';
 import { sendFeedback } from './feedback';
 import { FEEDBACK_S, loadRecord } from './game/opening';
@@ -144,7 +143,7 @@ const tutoring = (): boolean => step >= 0 || !!opening?.running();
 // Players from before the haulage opening (`game/returning.ts`, `returningUi.ts`), with that trial's switch only:
 // for them the story of twelve chapters is over ("the old chapters are just gone", the owner, 24 December 2026)
 const chaptersGone = (): boolean => {
-  // (until they were asked, the game is as today: links and the Christmas run hold the card back)
+  // (until they were asked, the game is as today: a link with a start of its own holds the card back)
   const who = returning();
   return !!who && fromBefore(who) && !!who.choice;
 };
@@ -261,7 +260,7 @@ function askHow(dt: number): void {
  */
 function startRun(sent: Course | null = null): void {
   if (!game) return;
-  const laid = !sent && !secret ? xmas?.course() ?? null : null;
+  const laid = !sent && !secret && !xmasByLink ? xmas?.course() ?? null : null;
   // a friend's Christmas run is one at Christmas only: out of season its legs are plain deliveries from the same
   // places, as a page from before reads them. Until 9 December 2026 it was a Christmas run on any day: a tree on the
   // car, the sleigh and the Christmas trophy in March
@@ -274,6 +273,8 @@ function runToast(): string {
   return game?.xmas?.where ? T.xmasRunToast(game.xmas.where, !!game.xmas.onCar) : T.newRunToast(RUN_JOBS);
 }
 
+/** the haulage opening's trial: no run is a Christmas run by the day alone, only from a link that says so (`asksChristmas`) */
+const xmasByLink = OPENING_TRIAL.on && !asksChristmas(location.search);
 /** the visit has begun with its Christmas run (only the first place of a visit does) */
 let xmasStarted = false;
 /** the run a Christmas wish from a link began, until it ends: counted when it is finished */
@@ -1117,10 +1118,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // invitation, a Christmas wish or a sample: those keep their own start. From the drive home on, beside the van
     // (nor for a player from before who has not chosen the story: `game/returning.ts`)
     const who = returning();
-    const opens = !!opening?.wanted({ other: !!who && !inStory(who), guess: dropping || !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite, demo: companyDemo || afterRun, baked: !!BAKED });
+    const opens = !!opening?.wanted({ other: !!who && !inStory(who), guess: dropping || !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite || (asksChristmas(location.search) && !xmasStarted), demo: companyDemo || afterRun, baked: !!BAKED });
     await game.start(at, afterRun || (opens && opening!.inVan()) ? 'van' : 'sedan');
     // its places are laid out now, before the visit's way of playing is chosen: where the streets yield none
-    // (a thin map) the visit is today's, with its Christmas run or its run of three
+    // (a thin map) the visit is today's, with its run of three
     const opened = opens && opening!.lay();
     // a browser that finished the opening, the switch still on: the visit is Home's (`openingUi.ts`, the loop
     // after the opening) and begins in open play, as the opening's own does. A run of three, which a visit
@@ -1138,7 +1139,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !opened && !homeVisit && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !opened && !homeVisit && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && (!xmasByLink || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -3345,8 +3346,7 @@ const savingTrial = ((): boolean => {
 // brings a game from another device, once that game is here
 const askNow = (): Promise<'plain' | 'story'> | null => {
   const who = returning();
-  const xmasDays = christmasOn(new Date(), (new URLSearchParams(location.search).get('try') ?? '').split(','));
-  return !BAKED && who && cardDue(who, xmasDays) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
+  return !BAKED && who && cardDue(who) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
 };
 // first, a change of games that could not be made: said once, and the game goes on as it is
 const unchanged = gamesChanged() === 'failed' ? noticeCard(T.returning.notKept) : gamesChanged() === 'stuck' ? noticeCard(T.returning.halfway) : null;

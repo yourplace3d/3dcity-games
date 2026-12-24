@@ -571,9 +571,12 @@ multiplayer repository. Everything here is behind `?try=haulage`, on a preview a
   card once, on a plain visit: after a link to a place it waits in front of the game; a friend's run, a party, an
   invitation and a city to guess go first, and the card comes on the next plain visit. Who opened the game but never
   played gets one way into the story, not two choices.
-- **Until 26 December the Christmas run comes first** (the owner, 24 December: "Until 26 Th we leave Christmas runs
-  first"). Those visits are as today, old story and all, and the card comes at the first plain visit after. To see it
-  earlier: `?try=haulage,nochristmas`.
+- **Christmas runs come from Christmas links only** while the switch is on (the owner, 24 December, in place of an
+  answer of an hour before: "The old players don t Play Christmas runs anymore and get the decision for playing as is
+  or new story. New players only via Christmas links play still the Christmas runs first ... all else can begin now with
+  the new tutorial"). A friend's wish (`?xmas=`), a friend's Christmas run and `?try=christmas` play as before, for
+  whoever opens them; the opening, or the card, comes at the next plain visit. That someone from before still gets the
+  run of a link is this session's reading. Without the switch nothing changed.
 - **"Carry on as before"** leaves the game as it is today, without the Story tab. From then on a button under the start
   screen's first text and a line in the menu lead to the second card.
 - **"Bring my game"** keeps everything the player owns. Their own amount is back as Otto starts to speak, and the

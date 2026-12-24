@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FEEDBACK_LIVE, sendFeedback, staged } from '../src/feedback';
 import { askDue, cardDue, evidence, inStory, KEY, ownStart, readReturning, reminds, sorted, type Choice, type Returning } from '../src/game/returning';
-import { christmasOn } from '../src/game/christmas';
 import { fresh, KEY as OPENING_KEY } from '../src/game/opening';
 import poor from './fixtures/returning/poor.json';
 import rich from './fixtures/returning/rich.json';
@@ -65,20 +64,9 @@ describe('players from before the haulage opening', () => {
     for (const c of ['story', 'bring', 'fresh'] as const) expect([cardDue(at(c)), inStory(at(c)), reminds(at(c))], c).toEqual([false, true, false]);
     expect([cardDue(at(undefined, 'new')), inStory(at(undefined, 'new')), reminds(at(undefined, 'new'))]).toEqual([false, true, false]);
   });
-  it('waits for the Christmas run’s days to be over, whoever it is for', () => {
-    // by the player's own clock; the word in the address stands for the day
-    const due = (r: Returning, day: Date, ...tries: string[]): boolean => cardDue(r, christmasOn(day, tries));
-    for (const kind of ['played', 'seen'] as const) {
-      expect(due(at(undefined, kind), new Date(2026, 11, 24))).toBe(false);
-      expect(due(at(undefined, kind), new Date(2026, 11, 26, 23, 59))).toBe(false);
-      expect(due(at(undefined, kind), new Date(2026, 11, 27))).toBe(true);
-      expect(due(at(undefined, kind), new Date(2026, 11, 24), 'haulage', 'nochristmas')).toBe(true);
-    }
-    expect(due(at('asis'), new Date(2026, 11, 27))).toBe(false);
-  });
   it('waits for a plain visit', () => {
-    for (const q of ['?c=x', '?p=x', '?g=x', '?bday=Ann', '?xmas=Ann&home', '?party=x', '?wish=christmas', '?invite=party', '?einladen', '?films']) expect(ownStart(q), q).toBe(true);
-    for (const q of ['', '?try=haulage', '?try=haulage,again', '?utm_source=x']) expect(ownStart(q), q).toBe(false);
+    for (const q of ['?c=x', '?p=x', '?g=x', '?bday=Ann', '?xmas=Ann&home', '?party=x', '?wish=christmas', '?invite=party', '?einladen', '?films', '?try=haulage,christmas']) expect(ownStart(q), q).toBe(true);
+    for (const q of ['', '?try=haulage', '?try=haulage,nochristmas', '?try=haulage,again', '?utm_source=x']) expect(ownStart(q), q).toBe(false);
   });
 });
 

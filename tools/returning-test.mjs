@@ -14,8 +14,9 @@ import { fakeMap } from './stand-in-map.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { CHROME, SHOTS, TRIAL, ONLY } = process.env;
 const part = (name) => !ONLY || ONLY.split(',').includes(name);
-// whatever the day: until 26 December the Christmas run comes first and holds the card back (`christmasOn`)
-const PLAIN = 'haulage,nochristmas';
+// the word alone, on any day: with the trial on, a Christmas run comes from a link only (`asksChristmas`)
+const PLAIN = 'haulage';
+const XMAS = new Date(2026, 11, 24, 15);
 const SAVES = ['poor', 'rich', 'mid-story', 'story-done', 'seen-only'];
 const SIZES = [{ width: 320, height: 568 }, { width: 390, height: 844 }];
 const LOCALE = { en: 'en-US', de: 'de-DE', pt: 'pt-BR' };
@@ -41,7 +42,7 @@ try {
   const base = server.resolvedUrls.local[0];
   const saves = Object.fromEntries(await Promise.all(SAVES.map(async (n) => [n, JSON.parse(await readFile(new URL(`../tests/fixtures/returning/${n}.json`, import.meta.url)))])));
   /** A phone with this save in it, at this address. `null` for a fresh browser. */
-  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : '', lang = 'en', viewport = SIZES[1], extra = {} } = {}) {
+  async function open(save, { query = TRIAL === '1' ? `?try=${PLAIN}` : '', lang = 'en', viewport = SIZES[1], extra = {}, day = null } = {}) {
     const data = { ...(save ? saves[save] : {}), ...extra };
     const localStorage = Object.entries(data).map(([name, v]) => ({ name, value: typeof v === 'string' ? v : JSON.stringify(v) }));
     const context = await browser.newContext({
@@ -49,6 +50,7 @@ try {
       storageState: { cookies: [], origins: [{ origin: new URL(base).origin, localStorage }] },
     });
     const page = await context.newPage();
+    if (day) await page.clock.setSystemTime(day);
     page.setDefaultTimeout(60000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -235,24 +237,36 @@ try {
     };
     const HERE = '#49.45379,11.07449';
     await each([
-      // until 26 December the Christmas run comes first ("Until 26 Th we leave Christmas runs first", the owner): every
-      // such visit is as today, old chapters and all, and the card comes at the first one after
-      ...['poor', 'mid-story', 'seen-only'].map((save) => async () => {
-        const { page, done } = await open(save, { query: `?try=haulage,christmas${HERE}` });
+      // in December too, players from before get the card at once and no Christmas run after it ("The old players don t
+      // Play Christmas runs anymore", the owner, 24 December); the clock is set so that this holds on any day it runs
+      ...['run', 'jobs'].map((mode) => async () => {
+        const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${HERE}`, day: XMAS, extra: { '3da-mode': mode } });
+        await tap(page, WORDS.en.asBefore);
         await playing(page);
-        await noCard(page, `${save}: no card over the Christmas run`);
-        assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() })), { xmas: true, opening: false }, save);
-        assert.deepEqual(await kept(page), { v: 1, kind: save === 'seen-only' ? 'seen' : 'played' }, `${save}: known, and not asked yet`);
-        await page.evaluate(() => document.querySelector('#btn-menu').click());
-        assert.equal(await page.locator('#pane-game .rt-remind').isVisible(), false, `${save}: no reminder of a card not seen`);
-        if (save === 'mid-story') assert.equal(await page.locator('#tab-story').isVisible(), true, 'the old story as today');
-        await page.goto(`${base}?try=haulage,christmas`);
-        await page.locator('#places [data-first]').waitFor({ state: 'attached' });
-        await noCard(page, `${save}: nor over the start screen`);
-        await page.goto(`${base}?try=${PLAIN}`);
-        await card(page);
+        assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, run: !game.run.over, opening: !!window.opening?.running() })), { xmas: false, run: mode === 'run', opening: false }, `${mode}: as before, without the tree`);
         await done();
       }),
+      // a newcomer in December begins with the opening
+      async () => {
+        const { page, done } = await open(null, { query: `?try=${PLAIN}${HERE}`, day: XMAS });
+        await playing(page);
+        assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() })), { xmas: false, opening: true });
+        await done();
+      },
+      // a Christmas link has its run first, whoever opens it; the next plain visit is the opening's, or the card's
+      ...[null, 'poor'].flatMap((save) => ['&xmas=Anna&from=Adam', ',christmas'].map((link) => async () => {
+        const { page, done } = await open(save, { query: `?try=${PLAIN}${link}${HERE}`, day: XMAS });
+        await playing(page);
+        await noCard(page, `${save}${link}: the link first`);
+        assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() })), { xmas: true, opening: false }, `${save}${link}`);
+        await page.goto(`${base}?try=${PLAIN}&n=1${HERE}`);
+        if (save) await card(page);
+        else {
+          await playing(page);
+          assert.equal(await page.evaluate(() => !!window.opening?.running()), true, 'then the opening');
+        }
+        await done();
+      })),
       // a place in the address waits for the answer
       async () => {
         const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${HERE}` });
@@ -263,12 +277,12 @@ try {
         assert.deepEqual(await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() })), { xmas: false, opening: false });
         await done();
       },
-      // who answered before Christmas has its run as today, and the reminder leads to the story all the same
+      // who answered already plays on at Christmas as on any day, and the reminder leads to the story
       async () => {
-        const { page, done } = await open('mid-story', { query: `?try=haulage,christmas${HERE}`, extra: { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' } } });
+        const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${HERE}`, day: XMAS, extra: { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' } } });
         await playing(page);
         const s = await page.evaluate(() => ({ xmas: !!game.xmas, opening: !!window.opening?.running() }));
-        assert.deepEqual(s, { xmas: true, opening: false }, 'the Christmas run, as today');
+        assert.deepEqual(s, { xmas: false, opening: false }, 'no Christmas run');
         // the menu's line, and no Story tab: the old chapters are gone
         await page.evaluate(() => document.querySelector('#btn-menu').click());
         await page.locator('#pane-game .rt-remind').waitFor();
@@ -317,7 +331,7 @@ try {
         await done();
       },
     ], (job) => job(), 2);
-    console.log('play: as before with its Christmas run, and into the story from the menu, the address, the last place and a city');
+    console.log('play: as before without a Christmas run, Christmas links with theirs, and into the story from the menu, the address, the last place and a city');
   }
   // the whole opening over a save with something in it: nothing of the player's is taken, moved or left behind
   if (TRIAL === '1' && part('bring')) {
@@ -504,7 +518,7 @@ try {
         await page.evaluate(() => { const b = document.querySelector('#returning .opt'); b.click(); b.click(); });
         await page.waitForFunction(() => window.opening?.running());
         await playing(page);
-        assert.match(page.url(), /try=haulage(,|%2C)nochristmas#49\.45379,11\.07449$/, 'where the old game was played last');
+        assert.match(page.url(), /try=haulage#49\.45379,11\.07449$/, 'where the old game was played last');
         let now = await store(page);
         let e = essence(now);
         assert.deepEqual([e.homes, e.cars, e.bank, e.code, e.owner], [[], [], 0, null, null], 'from zero, saving off, nobody\'s homes');

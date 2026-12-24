@@ -721,6 +721,11 @@ with maybe the one we already delegated we could use that as a set up example." 
 the trial the menu, dialogue hand t had the new design yet. Check if there s already something available that
 fits." **All of it is rules of the trial; none is a decision for the live game.**
 
+(Later on 24 December, on the owner's answers: Otto's time is a drive of the order's distance and goes on while
+the page is closed, the free repair waits for its button, Home has a cash row and shows Otto off for the day.
+All of it is in [`opening-home.md`](opening-home.md#after-the-owners-answers-24-december-later); where this page
+says 45 s, "repaired on arrival" or "Got it" for the pump man, that page is right.)
+
 Built as the plan has it: the record's one new field `board`, no new stage; the first visit in `back` with
 nothing paid until a button closes it; two guided taps; "Drive", "Send Otto", "Just drive"; Otto's clock of
 45 s that stands while the game is held; payment as Home is closed at home, with the toast after the screen is

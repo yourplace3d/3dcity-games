@@ -107,7 +107,7 @@ New constants in `opening.ts`, all numbers of the plan and none the owner's exce
 | `DEMAND_MAX` | 10 | "max ten he can do" |
 | `OTTO_DAY_MAX` | 10 | the same sentence: what Otto can drive in a day |
 | `ORDER_KM` | 0.4 to 0.9 | `orderPay` gives $120 to $200, so Otto's share is $72 to $120: never under the rent ("One alone is worth the rent") |
-| `OTTO_TRIP_S` | 45 | active seconds one delivery takes Otto. An estimate: a player's own delivery of that length and the way home took about 60 to 90 s on the stand-in map; nobody measured a real drive |
+| `OTTO_ROAD`, `OTTO_KMH`, `OTTO_LOAD_S` | 1.35, 30, 30 | what one delivery takes Otto, by the order's distance (`ottoTripS`): 160 to 322 s. Until 24 December `OTTO_TRIP_S`, 45 s for every order. A guess of the session's; see [the owner's answers](#after-the-owners-answers-24-december-later) |
 | `HOME_NEAR_M` | 30 | this near the home, Home hands out orders |
 | `HOME_AWAY_M` | 40 | this far away, Home is armed to open by itself again |
 
@@ -173,7 +173,8 @@ section#opening-home.over            (appended to <body> on first use; hidden wh
     footer.oh-foot        button.oh-go (yellow) · button.oh-skip
 ```
 
-No cash row, no vehicle rows, no people list, no places: two cards. Escape and P answer as `button.oh-skip`.
+No vehicle rows, no people list, no places: two cards. (Since the owner's answer of 24 December one plain
+cash row, `p.oh-cash`, stands between Otto's card and the list: [below](#after-the-owners-answers-24-december-later).) Escape and P answer as `button.oh-skip`.
 `×` is the same as `button.oh-skip`.
 
 **Otto's card.** His name, his line and one line of the day's tally.
@@ -235,10 +236,12 @@ their job cards, as after the closing card today. The list stays as it is for th
 ### A5. One for Otto, one for the player; "Otto drives while you drive"
 
 - **One shared list.** An order is `open`, or it is the player's (`mine`), or Otto's (`otto`), or `done`.
-- **Otto's order.** At "Drive" or "Send Otto" the order becomes `otto` and `out = { id, left: OTTO_TRIP_S }`.
-  `left` runs down with the game's own clock while the trial is on and a game is being played, in any square
-  and in any car or on foot. It does not run while the game is held (a card, Home, the pause menu) or the page
-  is closed. It is written with the record every 5 s (`KEEP_S`) and when it ends.
+- **Otto's order.** At "Drive" or "Send Otto" the order becomes `otto` and `out = { id, left: ottoTripS(km) }`
+  (until 24 December 45 s for every order). `left` runs down with the game's own clock while the trial is on
+  and a game is being played, in any square and in any car or on foot. It does not run while the game is held
+  in a page in sight (a card, Home, the pause menu). While the page is closed or out of sight it goes on by
+  the wall clock (since the owner's answer of 24 December; until then it stood). It is written with the record
+  every 5 s (`KEEP_S`), as the page goes, and when it ends.
 - **His delivery completes** when `left` reaches zero: the order is `done` by Otto, and `owed` grows by his
   share. Nothing is shown on the road and nothing is paid then: no toast, no sound, no van of his on the map.
   The Home button's badge shows 1 (A7).
@@ -438,7 +441,7 @@ before calling it done.
 | Otto at the gate, both cards | `gate` | `yard` | `otto` 56 | Got it; Take the job |
 | The customer | `customer` | plain band | `van-uncle` | Got it |
 | The van breaks down | `breakdown` | plain band | `van-damaged`; the box as an instruction from the game, label "Your uncle's van" with "➜" | Got it |
-| The pump man after the free repair | `pump` | `pump-damaged`, 92 px, label in `#ffcb98` | none | Got it |
+| The free repair (since 24 December asked for before it, not said after it) | `free` | `pump-damaged`, 92 px | none; two fact rows: the van's condition with its bar, the price struck out | Repair for free, yellow |
 | The paid repair (`PumpUi`, trial on) | `pump` | `pump-damaged` | none | Repair · $40, yellow; Not now, second |
 | A refused repair | none: it is a toast and stays one | | | |
 | Otto's offer, and his line after a yes or a no there | `offer` | `pump-repaired`, 92 px | `otto` 76 | Take one, Otto, yellow; I'll drive myself, second |
@@ -467,6 +470,9 @@ At 320 × 568 and at 390 px wide, touch, in English, German and Portuguese:
   card about 100, five rows 285, footer about 110, which is some 30 px more than 556. Measure it.)
 - A sum or a distance never breaks from its unit. One yellow button a screen.
 - The Home button keeps its place among the corner buttons and does not cover the cash or the map at 320 px.
+
+Measured after the owner's answers of 24 December (the free repair's card, and Home with its cash row):
+[below](#after-the-owners-answers-24-december-later).
 
 Pictures go to the scratchpad's `home-shots/`; look at each. Phone pictures for the pull request through
 `PHONE_SHOT` as today.
@@ -552,7 +558,9 @@ Checked and left to the owner (the open questions above, with what the reviews a
   with the car stood at the door by hand; what a real drive leaves is not measured), and "You delivered" on
   Home repeats the game's sum while Otto's share is reckoned from the row's.
 - **6 and 7, the free repair.** The card now shows the price struck out. It still has no bar for the van's
-  condition and no cash row, and the van is still repaired as it stops, not at a button.
+  condition and no cash row, and the van is still repaired as it stops, not at a button. (Later the same day
+  the bar and the button were built on the owner's answer; the cash row on that card was not:
+  [below](#after-the-owners-answers-24-december-later).)
 - **Otto's example** names $96 and no order's pay beside it; the rows now show both parts.
 - **An order row has no painting**: none of the nine approved paintings is a parcel or a door.
 - **The German and Portuguese nouns** ("Lieferungen heute", "Entregas de hoje") are a choice between two
@@ -591,8 +599,10 @@ It answers `**/*.supabase.co/**` with 503 itself, as now. New, in the play that 
 5. "Drive": the screen is gone; cash rose by 96 once; the toast "Otto delivered: +$96" is on the street with no
    card over it; "opening done" is in the console's list once; the stage is `done`; an order named "The
    delivery" is on board; the Home button is in view with no badge.
-6. Otto's clock: after `OTTO_TRIP_S` of the game's time his order is done, nothing was paid, no toast came, and
-   the badge shows 1. While a card is up the clock stands.
+6. Otto's clock: after his order's time (`ottoTripS`) of the game's time his order is done, nothing was paid,
+   no toast came, and the badge shows 1. While a card is up the clock stands. (Since 24 December the check
+   reads that his clock runs with the game's time, then moves it to its last seconds by hand: it does not wait
+   his minutes out. It also loads the page again as if closed for a minute and for twelve days.)
 7. The player's order delivered: the game's "Delivered +$X" shows; nothing of the opening covers it.
 8. Stopping at the home again opens Home by itself: Otto's line names his share; "You delivered: +$X" names
    what the game paid; "3 of 5 open". Closing it pays Otto's share once, with the toast after.
@@ -618,6 +628,111 @@ It answers `**/*.supabase.co/**` with 503 itself, as now. New, in the play that 
 
 The whole script takes about 25 minutes; while it runs, leave the files on disk alone.
 
+## After the owner's answers (24 December, later)
+
+Five answers of the owner on 24 December 2026, each to a question put to him, and what was built on them the
+same day behind `?try=haulage`. **Each is a rule of the trial. None is a decision for the live game**, and the
+numbers in them are this session's guesses. With the switch off nothing of it is read, written, shown or made.
+
+**1. The free repair waits for its button.** Asked whether it should wait for a "Repair for free" button and
+show the van's condition as his drawing has it, the owner: "Do we have enough space especially on phones if
+not leave it". It was measured, it fits, and it is built:
+
+- The van stays at a third until the card's one yellow button is tapped. The card is the study's: the label
+  "At the pump", the title "Repair", the pump man's line, a row "Your uncle's van · ⅓ left" with a red bar at
+  33%, a row "Price" with $40 struck out and "On the house" in green, and "Repair for free". Its header is the
+  painting of the damaged van at the pump (`pump-damaged`): the van is not whole yet.
+- `PumpUi` asks its host before a free repair (`PumpHost.freeAsk`) and hands it the repair to run at the
+  button; `OpeningUi.askRepair` shows the card. The made-up pump (a square with no pump on a road) goes through
+  the same card. Counted as before and once: `pump: free`, `opening: repaired`. Nothing is written until the
+  button, so a page loaded again with the card up finds the van still to be repaired and shows the card again
+  at the pump; a page loaded after the button gets no second one. Otto's offer follows with no card between
+  (the pump man's "Got it" card after the repair is gone: his line is now read before it).
+- Measured in a touch browser on the dev server and the stand-in map, in English, German and Portuguese: at
+  320 × 568 the card is 308 × 321 px, from 124 px to 444 px of the 568; at 390 × 844 it is 378 × 321 px. In
+  all six it is whole in view, neither the card nor the page scrolls, nothing is wider than the screen, no
+  text is cut, each fact stands on one line, the bar is 90 of 274 px, and the button is 274 × 44 px (344 × 44
+  at 390). The study's own card is 379 px high at 320 × 568.
+- Not built from the drawing: its "Cash" row on this card. The question named the bar, the price and the
+  button; the cash is in view above the card.
+
+**2. A cash row on Home.** Asked whether Home should show the player's cash, which it covers at the top of the
+screen, the owner: "I guess so i m not sure what you mean". One plain row under Otto's card, "Cash" and the sum
+in whole dollars as the game's own cash shows it (`p.oh-cash`). On the first visit it is the cash before Otto's
+share, which is paid as Home is closed.
+
+- So that the row costs the list none of its rows on the shortest phone, Home is set a little closer on a
+  screen up to 600 px high (a rule in `src/styles.css` under `#opening-home`): the body's top 5 px, the row
+  30 px high, list rows 46 px high (44 is the least a finger needs) and 4 px apart.
+- Measured at 320 × 568 on the first visit with five orders: the card 556 px, header 68, Otto's card 103 (120
+  in Portuguese), the cash row 30, a row 46, the footer 109. **Three of five rows are in view, as before the
+  row**, with 23 px to spare in English and 6 px in German and Portuguese; with two rows marked, three in view
+  with 20, 4 and 4 px to spare. Both buttons, Otto's whole card and the cash row are in view; nothing is wider
+  than the screen. With Otto out (one button) five of five are in view. At 390 × 844 five of five, the row 36 px.
+
+**3. How long Otto is out.** The owner: "I think we should make it longer maybe, more realtime. So in the
+mechanics it is first almost a question if you use him cause there s not so many tasks yet. The real advantage
+shows in the build and when more tasks are available". His delivery took 45 s of play whatever the order. Now
+it is a drive of the order's distance: out and back along roads, taken as the straight distance × 1.35
+(`OTTO_ROAD`), at 30 km/h (`OTTO_KMH`), and 30 s of loading (`OTTO_LOAD_S`); `ottoTripS(km)` in
+`src/game/opening.ts`. **The three numbers are this session's guess. Nobody measured a drive.**
+
+| The order, from the home | By road, out and back | Otto is out for |
+| --- | --- | --- |
+| 0.4 km (the nearest a list has) | 1.08 km | 160 s (2 min 40 s) |
+| 0.6 km | 1.62 km | 224 s (3 min 44 s) |
+| 0.9 km (the farthest of the band) | 2.43 km | 322 s (5 min 22 s) |
+| 1.2 km (the widened band, thin streets) | 3.24 km | 419 s (about 7 min) |
+
+Home says how long he is still out, in whole minutes rounded up: on his line ("I'm on the road with one. Back
+in about 4 min.") and on the row he is out on ("Otto · back in about 4 min") in place of his bare name. What
+follows from the answer and is not built: with five orders and one at a time, a list that Otto drives alone
+takes him some 13 to 27 minutes, so on the first days the player often comes home before him.
+
+**4. His trip goes on while the game is closed.** Asked "Let his trip go on while the game is closed, paid when
+you come back", the owner: "Yes". (The reason given to him: most visits are under five minutes, so a visit
+shorter than his order would pay his rent for nothing. To that too: "Yes".) This replaces the rule that his
+clock stood across a closed page.
+
+- `storeRecord` puts the wall clock's moment with his clock each time the record is written while he is out
+  (`board.out.at`, ms). A page that loads takes the time since then off his delivery (`ottoAway`); at its end
+  the order is done by him and owed, once. **It is still paid only at Home**, as Home is closed at the home,
+  and once: a page loaded again, any number of times, pays nothing and owes nothing twice.
+- The page out of sight (another tab, another app, the phone locked) counts as closed: the moment is written
+  as it goes (`pagehide`, `visibilitychange`), and the time between is taken off as it is seen again
+  (`OpeningUi.away`). The game's own clock does not run then.
+- **Chosen by this session, to be said:** in a page that is open and in sight his clock is still the game's
+  own, and it stands while a card, Home or the pause menu holds the game. That is seconds in most plays, and
+  what Home says of him does not change while the player reads it. A player who leaves Home open and in sight
+  for ten minutes finds him no further.
+- Guards: a clock set back counts nothing and gives nothing back (never negative); one set far forward ends
+  his one delivery and no more (he drives one at a time, so never more than his trip); a record from before
+  this rule has no moment and counts nothing; a moment that cannot be read is dropped.
+- Known and left: if the browser is ended without telling the page (a crash, the battery), the moment is the
+  last writing's, at most five seconds of play old, or older by the time a card or Home was up. That time
+  then counts for him.
+
+**5. Otto off for the day.** The owner: "when all his task s are done he can be seen back in the menu
+feierabend für haute" (he means "Feierabend für heute"). On Home, when he is not out and nothing of today's
+list is left that he can take (every order is delivered or taken, or his ten of a day are reached), his card
+says "Done for today." / "Feierabend für heute." / "Por hoje, encerrei." (`otto.line` is `off`). Where he still
+has a delivery to report it stands first: "Delivered: $102 for you. Done for today." It never shows while an
+order is open for him, on the first visit, or on the visit that turns the day (which says the next day's
+line). In play it is seen when the last order of the list is the player's own and still on board, or when the
+player's own was the last and is delivered away from the home.
+
+**Not wanted.** Asked whether Otto should be given the shortest order by default, the owner: "No". The player
+picks his order by tapping, as built.
+
+**Otto's share and the staff book's day.** `staff.ts` lets all drivers together bring $600 on a calendar day
+(`DAY_MAX`). The trial does not use the staff book, so the limit does not touch him; a unit test now holds
+that: three lists in one sitting (5, 6 and 7 orders, eighteen deliveries) pay every one of his shares whole,
+more than twice $600.
+
+**The owner's to say:** the three numbers of his drive; whether his clock should also run while a card or Home
+is up; whether the free repair's card should have the drawing's cash row; the new words (drafts in
+[`opening-lines.md`](opening-lines.md), not read by him, German and Portuguese not by a native speaker).
+
 ## Trial rules invented for this plan (not decisions)
 
 1. The loop begins only after a yes to Otto, at the first visit to Home, and the opening is counted done there
@@ -629,14 +744,16 @@ The whole script takes about 25 minutes; while it runs, leave the files on disk 
 4. Demand rises by one with every completed list, from five to ten. (With days that end only when complete,
    every day is one "on which all of them were delivered".)
 5. One order for Otto and one for the player at a visit; Otto drives one at a time.
-6. Otto's delivery takes 45 s of the game's own time, wherever the player is; it stands still while the game
-   is held or closed. He is not shown on the road.
+6. Otto's delivery takes the time of a drive of its distance (160 to 322 s; until 24 December 45 s), of the
+   game's own time, wherever the player is; it stands still while the game is held in a page in sight, and
+   goes on by the wall clock while the page is closed or out of sight (until 24 December it stood then too).
+   He is not shown on the road.
 7. His delivery is paid when Home is closed at home, never on the road and never while a card or Home covers
    the cash. Away from home Home can be read, not used.
 8. Otto's share is 60% of the order's pay by distance (`orderPay`, `WAGE`); orders are 0.4 to 0.9 km from the
    home, so each pays him at least the rent given up.
 9. Otto drives at most ten on a day. Today's cap on what all drivers bring in a day (`DAY_MAX`, $600 in
-   `staff.ts`) is not applied to him: ten shares can come to more.
+   `staff.ts`) is not applied to him: ten shares can come to more. (Held by a unit test since 24 December.)
 10. The player's order from the list can be lost (late, put down, wrecked) and is then open again; it is not
     begun again by itself. After a page loaded again it is open again.
 11. Any car carries the player's order. Fines and harm are as in any play.
@@ -651,6 +768,12 @@ The whole script takes about 25 minutes; while it runs, leave the files on disk 
     of those three people exists.
 18. (Part B) The breakdown's card is labelled "Your uncle's van"; the Home button's green edge lasts until Home
     is next opened and is not kept over a page loaded again.
+19. (After the owner's answers) The numbers of Otto's drive: roads 1.35 times the straight distance, 30 km/h,
+    30 s of loading. Home names his time left in whole minutes, rounded up.
+20. (After the owner's answers) A page out of sight counts as closed for his trip; in a page in sight a card
+    or Home still holds his clock.
+21. (After the owner's answers) Otto is off for the day also where his ten are reached with orders open, and
+    where the last order is the player's own on board; what he has to report is said before it.
 
 ## Open questions for the owner (none blocks; the default is built)
 
@@ -660,13 +783,18 @@ The whole script takes about 25 minutes; while it runs, leave the files on disk 
 2. **May Otto be given more than one order at a time?** Default: one for him, one for you, as in the split.
    With five to ten orders a day that is three to five runs a day.
 3. **How long does Otto take?** Default: 45 s of play for each delivery, an estimate. Shorter and he always
-   waits at home; longer and the player comes home to "on the road".
+   waits at home; longer and the player comes home to "on the road". **Answered 24 December:** "I think we
+   should make it longer maybe, more realtime. So in the mechanics it is first almost a question if you use him
+   cause there s not so many tasks yet. The real advantage shows in the build and when more tasks are
+   available". Built: [above](#after-the-owners-answers-24-december-later). The numbers are still a guess.
 4. **Do the two deliveries of the opening count among the first five?** Default: no, five new ones.
 5. **Should the Home button appear at the first parking at home**, as in the study, with Otto's gate line in
    it? Default: it appears after the first visit to Home, when Home has something in it.
 6. **Should the free repair wait for a button**, as the study draws it ("Repair for free")? Default: the van
-   is repaired as it stops, as built, and the card says so afterwards.
-7. **Cash in Home?** The study shows a cash row. Default: left out; "two things only".
+   is repaired as it stops, as built, and the card says so afterwards. **Answered 24 December:** "Do we have
+   enough space especially on phones if not leave it". It fits; built.
+7. **Cash in Home?** The study shows a cash row. Default: left out; "two things only". **Answered 24
+   December:** "I guess so i m not sure what you mean". Built: one plain row.
 8. **The pay shown and the pay given.** A row shows the pay by distance; the game adds for time left over and
    an undented van, as for every delivery. Default: unchanged (already open in `opening-build.md`).
 9. **The lawyer, the bank and the customer have no portrait.** Default: the yard and the uncle's van.

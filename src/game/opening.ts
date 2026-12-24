@@ -159,8 +159,13 @@ export function loadRecord(): OpeningRecord {
   }
 }
 
-export function storeRecord(r: OpeningRecord): void {
+/**
+ * Write the record. While Otto is out, the moment of the writing is put with his clock (`out.at`, `now`: the
+ * wall clock in ms), in the record given too: from it is worked out how long the game was closed (`ottoAway`).
+ */
+export function storeRecord(r: OpeningRecord, now: number = Date.now()): void {
   try {
+    if (r.board?.out && Number.isFinite(now)) r.board = { ...r.board, out: { ...r.board.out, at: now } };
     localStorage.setItem(KEY, JSON.stringify(r));
   } catch {
     /* nothing kept in this browser: the opening begins again on the next visit */
@@ -385,6 +390,8 @@ export function dropFor(world: PlacesWorld, at: { x: number; y: number }, rnd: (
 // (`docs/opening-home.md`, "Trial rules invented for this plan"): one shared list both draw from; Otto drives
 // while the player drives and is paid as Home is closed at home; a day is one list, not a calendar day, and
 // each completed list makes the next one order longer, five to ten; the times, distances and limits below.
+// Otto's share of an order is `share(pay)` and nothing caps it: today's limit on what all drivers bring in a
+// day (`DAY_MAX` in `staff.ts`, $600) belongs to the staff book, which the trial does not use.
 
 /** orders in the first day's list: "I d start with five" */
 export const DEMAND_START = 5;
@@ -402,10 +409,31 @@ const ORDER_KM_WIDE = 1.2;
 /** no two orders of a list lie nearer each other than this (m) */
 const ORDER_APART_M = 80;
 /**
- * active seconds one delivery takes Otto. AN ESTIMATE of the plan: nobody measured a real drive of that length.
- * It runs with the game's own clock and stands while the game is held or the page is closed
+ * HOW LONG A DELIVERY TAKES OTTO. Until 24 December 2026 it was 45 s of play, whatever the order. The owner that
+ * day: "I think we should make it longer maybe, more realtime. So in the mechanics it is first almost a question
+ * if you use him cause there s not so many tasks yet. The real advantage shows in the build and when more tasks
+ * are available". So his time now depends on the order's distance, like a real drive: out and back along roads
+ * at a town's pace, plus the loading.
+ *
+ * THE THREE NUMBERS ARE THIS SESSION'S GUESS FOR THE TRIAL, not the owner's and not measured on any drive:
+ * the way by road is taken as the straight distance times `OTTO_ROAD`, his pace as `OTTO_KMH`, the loading and
+ * unloading as `OTTO_LOAD_S`. With orders 0.4 to 0.9 km from the home (`ORDER_KM`) a delivery takes him 160 to
+ * 322 s (2 min 40 s to 5 min 22 s); the widened band's 1.2 km takes 419 s (just under 7 min).
+ *
+ * In a page in sight it runs with the game's own clock and stands while the game is held (a card, Home, the
+ * pause menu); while the page is closed or out of sight it goes on by the wall clock (`ottoAway`). Nothing is
+ * paid until Home is closed at the home. A rule of the trial, not a decision.
  */
-export const OTTO_TRIP_S = 45;
+/** a way by road for each metre as the crow flies: this session's guess for the trial */
+export const OTTO_ROAD = 1.35;
+/** Otto's pace on the road (km/h): this session's guess for the trial */
+export const OTTO_KMH = 30;
+/** loading at the yard and unloading at the door, together (s): this session's guess for the trial */
+export const OTTO_LOAD_S = 30;
+/** Active seconds a delivery `km` from the home (as the crow flies) takes Otto: there and back by road, and the loading. */
+export const ottoTripS = (km: number): number => Math.round(((Math.max(0, km) * 2 * OTTO_ROAD) / OTTO_KMH) * 3600 + OTTO_LOAD_S);
+/** The whole minutes Home names for so many seconds left of his delivery: rounded up, and never under one ("about 1 min"). */
+export const minutesLeft = (seconds: number): number => Math.max(1, Math.ceil(seconds / 60));
 /** this near the home (m), Home hands out orders and settles; farther off it can only be read */
 export const HOME_NEAR_M = 30;
 /** this far from the home (m), Home is armed to open by itself again when the player stops there */
@@ -433,8 +461,11 @@ export interface Board {
   /** orders asked for in this day's list, `DEMAND_START` to `DEMAND_MAX` (thin streets may yield fewer) */
   demand: number;
   orders: BoardOrder[];
-  /** Otto is out on this order; active seconds left */
-  out?: { id: string; left: number };
+  /**
+   * Otto is out on this order; seconds left, of `ottoTripS` of its distance. `at`: the wall clock (ms) as the
+   * record was last written with him out, put there by `storeRecord`; a record from before 24 December has none
+   */
+  out?: { id: string; left: number; at?: number };
   /** Otto's finished deliveries not yet paid at Home */
   owed: { n: number; sum: number };
   /** the player's deliveries from the list since Home was last closed at home */
@@ -486,12 +517,13 @@ export function readBoard(raw: unknown): Board | null {
   }
   // Otto is out on exactly the order that is his, or on none
   const his = orders.filter((o) => o.at === 'otto');
-  const out = b.out as { id?: unknown; left?: unknown } | undefined;
+  const out = b.out as { id?: unknown; left?: unknown; at?: unknown } | undefined;
   if (his.length > 1) return null;
   if (his.length === 1) {
     const left = out && typeof out === 'object' ? count(out.left) : null;
     if (!out || out.id !== his[0].id || left === null) return null;
-    return { day: Math.floor(day), demand: Math.floor(demand), orders, out: { id: his[0].id, left: Math.min(left, OTTO_TRIP_S) }, owed, own, ottoDay: Math.floor(ottoDay), ottoSum };
+    const at = count(out.at);
+    return { day: Math.floor(day), demand: Math.floor(demand), orders, out: { id: his[0].id, left: Math.min(left, ottoTripS(his[0].km)), ...(at === null ? {} : { at }) }, owed, own, ottoDay: Math.floor(ottoDay), ottoSum };
   }
   if (out != null) return null;
   return { day: Math.floor(day), demand: Math.floor(demand), orders, owed, own, ottoDay: Math.floor(ottoDay), ottoSum };
@@ -542,18 +574,40 @@ export function assign(b: Board, ottoId: string | null, myId: string | null): Bo
   if ((ottoId === null && myId === null) || !open(ottoId) || !open(myId) || (ottoId !== null && ottoId === myId)) return b;
   if (ottoId !== null && !ottoFree(b)) return b;
   if (myId !== null && b.orders.some((o) => o.at === 'mine')) return b;
+  const his = b.orders.find((o) => o.id === ottoId);
   return {
     ...b,
     orders: b.orders.map((o) => (o.id === ottoId ? { ...o, at: 'otto' as const } : o.id === myId ? { ...o, at: 'mine' as const } : o)),
-    ...(ottoId !== null ? { out: { id: ottoId, left: OTTO_TRIP_S }, ottoDay: b.ottoDay + 1 } : {}),
+    // (his time is the order's own: a real drive there and back, `ottoTripS`)
+    ...(his ? { out: { id: his.id, left: ottoTripS(his.km) }, ottoDay: b.ottoDay + 1 } : {}),
   };
 }
 
-/** `dt` active seconds on: Otto's delivery runs down; at zero it is done by him and its share is owed, once. Nothing is paid here. */
+/**
+ * Otto's trip goes on while the game is closed. The owner, 24 December 2026, asked "Let his trip go on while
+ * the game is closed, paid when you come back": "Yes". (Most visits are under five minutes, so with a clock
+ * that stood across a closed page a visit shorter than his order would have paid his rent for nothing.) A rule
+ * of the trial.
+ *
+ * `now`: the wall clock (ms). The time since the record was last written with him out (`out.at`) is taken off
+ * his delivery; at its end it is done by him and owed, once, as in `ottoTick`, and paid at Home as ever. A
+ * clock set back counts nothing (never negative), and one set far forward no more than what was left of his
+ * one delivery. A record without the moment (one from before this rule) counts nothing. The moment is then
+ * `now`, so that the same time away is not counted twice.
+ */
+export function ottoAway(b: Board, now: number): Board {
+  if (!b.out) return b;
+  const at = b.out.at;
+  const away = at === undefined || !Number.isFinite(now) ? 0 : (now - at) / 1000;
+  const on = away > 0 ? ottoTick(b, Math.min(away, b.out.left)) : b;
+  return on.out && Number.isFinite(now) ? { ...on, out: { ...on.out, at: now } } : on;
+}
+
+/** `dt` seconds on: Otto's delivery runs down; at zero it is done by him and its share is owed, once. Nothing is paid here. */
 export function ottoTick(b: Board, dt: number): Board {
   if (!b.out || !(dt > 0)) return b;
   const left = b.out.left - dt;
-  if (left > 0) return { ...b, out: { id: b.out.id, left } };
+  if (left > 0) return { ...b, out: { ...b.out, left } };
   const { out, ...rest } = b;
   const o = b.orders.find((x) => x.id === out.id && x.at === 'otto');
   if (!o) return rest;
@@ -638,12 +692,14 @@ export interface HomeView {
   /** opened at the home: orders are handed out and Otto is paid as it closes. Else it can only be read */
   atHome: boolean;
   /**
-   * Otto's line: `first` (his example, with `sum` and `rent`), `back` (he reports `sum`), `out`, `ready`,
+   * Otto's line: `first` (his example, with `sum` and `rent`), `back` (he reports `sum`), `out`, `ready`, `off`
+   * (off for the day: nothing of the list is left for him; with `sum` where he still has one to report),
    * `away` (he is back, the player is not), `newDay` (all `done` delivered, `next` today), `full` (all `done`
    * delivered and the list stays as long: it is at its longest). `sum`: what he has to report, also on the visit
-   * that turns the day (until the reviews of 24 December that visit showed no figure of his at all)
+   * that turns the day (until the reviews of 24 December that visit showed no figure of his at all). `left`: the
+   * active seconds left of the delivery he is out on, 0 where he is not out: Home says so in minutes
    */
-  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full'; sum: number; rent: number; done: number; next: number };
+  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full' | 'off'; sum: number; rent: number; done: number; next: number; left: number };
   /**
    * his tally of the day: deliveries finished and what they brought the player; null on a day with none yet.
    * On the first day his delivery of the opening is one of them, on every visit: until the reviews of 24
@@ -660,8 +716,8 @@ export interface HomeView {
    * something else is on board (a station's job, a run); null where nothing can be tapped
    */
   step: 'otto' | 'you' | 'busy' | null;
-  /** the rows: every order not yet delivered. `keeps`: what Otto keeps of it, `share` the player's */
-  rows: Array<{ id: string; km: number; pay: number; share: number; keeps: number; mark: 'otto' | 'you' | 'out' | null; can: boolean }>;
+  /** the rows: every order not yet delivered. `keeps`: what Otto keeps of it, `share` the player's; `left`: on the row he is out on, the active seconds left */
+  rows: Array<{ id: string; km: number; pay: number; share: number; keeps: number; mark: 'otto' | 'you' | 'out' | null; can: boolean; left?: number }>;
   /** the yellow button: `drive`, `send` (Otto alone), `way` (the way home), or none; `on`: it can be pressed */
   go: { kind: 'drive' | 'send' | 'way'; on: boolean } | null;
   /** the second button: `just` drive, or `back` to driving */
@@ -680,11 +736,17 @@ export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { ott
   const his = b.orders.filter((o) => o.at === 'done' && o.by === 'otto').length;
   // his delivery of the opening is the first of his first day
   const eg = b.day === 1 && r.otto ? { n: 1, sum: OTTO_BRINGS } : { n: 0, sum: 0 };
+  const someOpen = left.some((o) => o.at === 'open');
+  // Otto is off for the day: he is not out, and nothing of today's list is left that he can take (every order
+  // is delivered or taken, or his ten are reached). The owner, 24 December 2026: "when all his task s are done
+  // he can be seen back in the menu feierabend für haute" ("Feierabend für heute"). Never while an order is
+  // still open for him. A rule of the trial
+  const off = b.orders.length > 0 && !b.out && !(someOpen && b.ottoDay < OTTO_DAY_MAX);
   const line: HomeView['otto']['line'] = first && r.otto ? 'first'
     : atHome && turned !== null ? (turned >= DEMAND_MAX ? 'full' : 'newDay')
-    : b.owed.n > 0 ? (atHome ? 'back' : 'away')
-    : b.out ? 'out' : 'ready';
-  const someOpen = left.some((o) => o.at === 'open');
+    // (what he still has to report comes first, with it where he is done: `sum`)
+    : b.owed.n > 0 ? (atHome ? (off ? 'off' : 'back') : 'away')
+    : b.out ? 'out' : off ? 'off' : 'ready';
   const forMe = meFree(b, busy);
   // a row answers where somebody can take it (a marked one always: its mark comes off)
   const tappable = atHome && someOpen && (ottoFree(b) || forMe);
@@ -693,11 +755,12 @@ export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { ott
     // (an order the player has on board is theirs already: it says so and does not answer)
     mark: o.at === 'otto' ? 'out' as const : o.at === 'mine' || picks.me === o.id ? 'you' as const : picks.otto === o.id ? 'otto' as const : null,
     can: tappable && o.at === 'open',
+    ...(o.at === 'otto' && b.out ? { left: b.out.left } : {}),
   }));
   const step = tappable ? stepOf(b, picks, busy) : null;
   return {
     first, atHome,
-    otto: { line, sum: line === 'first' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand },
+    otto: { line, sum: line === 'first' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand, left: b.out?.left ?? 0 },
     today: his + eg.n > 0 ? { n: his + eg.n, sum: b.ottoSum + eg.sum } : null,
     open: left.filter((o) => o.at === 'open').length, of: b.orders.length,
     own: first ? ((r.earned ?? 0) > 0 ? { kind: 'earned', sum: r.earned! } : null) : b.own.n > 0 ? { kind: 'own', sum: b.own.sum } : null,

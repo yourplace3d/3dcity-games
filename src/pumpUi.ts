@@ -23,6 +23,9 @@
  *
  * The story's first repair costs nothing: the host says when it is due (`free`) and is told that it was had
  * (`freeUsed`); without them every repair is paid. The haulage opening's trial (`openingUi.ts`) is that host.
+ * It also asks before that repair (`freeAsk`): the car stays as it is until the button on the host's own card
+ * is tapped, as the approved study of that card draws it. A host without `freeAsk` gets the repair as the car
+ * stops, as before.
  */
 import type { Car } from './game/cars';
 import type { Game } from './game/game';
@@ -52,6 +55,12 @@ export interface PumpHost {
   free?: () => boolean;
   /** and it has been had. True where the host says so itself (the pump man's line in the opening): no line from here then */
   freeUsed?: () => boolean | void;
+  /**
+   * The host asks before the free repair, on a card of its own with one button, and calls `repair` as it is
+   * tapped: true where it does. The car is not touched until then. Without it, or where it answers false, the
+   * car is repaired as it stops.
+   */
+  freeAsk?: (repair: () => void) => boolean;
 }
 
 export class PumpUi {
@@ -125,10 +134,14 @@ export class PumpUi {
     this.asked = car;
     const price = money(PUMP_PRICE);
     if (does === 'free') {
-      if (!this.mend(car)) return;
-      const said = host.freeUsed?.() === true;
-      countPump('free');
-      if (!said) host.toast(T.pumpFree, 'good', 6000);
+      const repair = (): void => {
+        // (a card of the host's may have held the game meanwhile: the car is the one it was asked for, if it is still driven)
+        if (game.car !== car || !this.mend(car)) return;
+        const said = host.freeUsed?.() === true;
+        countPump('free');
+        if (!said) host.toast(T.pumpFree, 'good', 6000);
+      };
+      if (!host.freeAsk?.(repair)) repair();
     } else if (does === 'short') {
       countPump(job ? 'short-job' : 'short');
       host.toast(T.pumpShort(price, money(Math.max(0, Math.floor(this.budget())))), 'bad', 7000);

@@ -4,6 +4,57 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## The haulage opening: the owner's five answers (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. Five answers of the owner, quoted with what was built in the [devlog](DEVLOG.md) ("The owner's
+five answers") and with every measurement in
+[`docs/opening-home.md`](docs/opening-home.md#after-the-owners-answers-24-december-later). **Every rule is a rule
+of the trial, not a decision.** With the switch off nothing changes: every new path starts from
+`OPENING_TRIAL.on`, `#opening-home` or `#mission[data-opening]`.
+
+- **`src/game/opening.ts`**: `OTTO_TRIP_S` is gone; `OTTO_ROAD` 1.35, `OTTO_KMH` 30, `OTTO_LOAD_S` 30 and
+  `ottoTripS(km)` (0.4 km: 160 s, 0.9 km: 322 s, 1.2 km: 419 s), a guess of this session's; `minutesLeft`;
+  `Board.out.at` (the wall clock in ms as the record was last written with him out), put there by
+  `storeRecord(r, now)`, which now also sets it in the record handed in; `ottoAway(b, now)` takes the time
+  since off his delivery (nothing for a clock set back or a record without the moment, at most what is left);
+  `readBoard` keeps a readable `at` and caps `left` at the order's own time; `HomeView.otto.left`, rows' `left`,
+  and the line `off`.
+- **`src/openingUi.ts`**: `askRepair(repair)` shows the free repair's card and runs `repair` at its button;
+  `repaired()` no longer queues the pump man's card; the made-up pump goes through `askRepair`; `caughtUp()` at
+  the constructor and `away(gone)` for the page out of sight; `HomeShown.cash`; `OpeningFact` is
+  `{ label, struck?, now, bar? }` and `look(which, facts[])`.
+- **`src/pumpUi.ts`**: `PumpHost.freeAsk?(repair)`: a host that returns true gets the repair to run later; the
+  repair runs only for the car it was asked for. Without it, as before.
+- **`src/main.ts`**: `freeAsk` wired to the opening; `openingLook` builds `div#opening-fact` (a `p` a fact, a
+  bar after it where there is one), made the first time a card has facts; `pagehide`, `pageshow` (from the
+  back-forward cache) and `visibilitychange` call `opening?.away`.
+- **`src/openingHome.ts`, `src/styles.css`**: `p.oh-cash`; the look `free` uses `pump-damaged`; the facts'
+  rules; one block for screens up to 600 px high under `#opening-home`, which is what keeps three rows in view
+  at 320 × 568 with the cash row (rows 46 px, 4 px apart).
+- **Words** (all three languages, drafts in `docs/opening-lines.md`): `openingOttoOut(min)` (was a plain
+  line), `openingOutRow(min)`, `openingRepair`, `openingRepairFree`, `openingThirdLeft`, `openingCash`,
+  `openingOttoOff`.
+- **Tests**: `tests/opening.test.ts` fixes the wall clock (`NOW`, `vi.useFakeTimers({ toFake: ['Date'] })`) and
+  moves it where a test is about time away; new groups for the trip's time, the staff book's `DAY_MAX` (three
+  lists in one sitting pay Otto in full), the cash row, the trip while closed, and off for the day;
+  `tests/pump.test.ts` for `freeAsk`. Run against the code before, the new tests fail.
+- **`tools/opening-test.mjs`** no longer waits Otto's time out: it reads that his clock runs with the game's
+  time, then sets `opening.record.board.out.left` to its last seconds. It loads the page as if closed for a
+  minute and for twelve days by moving `out.at` back in an init script (key `test-away`), since the page
+  writes the true moment as it goes. New: `repairOverReload()`, the facts of the free card, the cash row, and at
+  least three rows in view at 320 × 568.
+
+**Tested:** `npx tsc --noEmit`, `npx vitest run` (1,365), `npm run build`, `tools/opening-test.mjs` whole,
+`tools/pump-test.mjs`, `TRIAL=1 tools/returning-test.mjs`: all pass, on the dev server and the stand-in map.
+In that run: an order 745 m away took Otto 271 s; a minute closed took his clock from 215.7 to 155.2 s.
+
+**Open:** nobody drove it. The page out of sight (`visibilitychange`) is unit-tested, not tried in a browser.
+A browser ended without `pagehide` counts the time since the last writing, which can include time a card was
+up. Otto's line `off` was not looked at on a 320 px screen (it is shorter than his other lines). The free
+repair's card has no cash row though the drawing has one. The owner's to say: the three numbers, the clock
+behind a card, that cash row, the words.
+
 ## The haulage opening: Home after three reviews (24 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and

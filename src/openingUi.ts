@@ -53,8 +53,9 @@
  *   is closed, by either button, and the trial's own rules (no fines, the menu, the banner) end there; Otto's
  *   share is paid there, once (`brought`, written with `done` in one go);
  * - THE LOOP AFTER IT (stage `done`, the record's `board`), all of it rules of the trial and none a decision:
- *   one shared list; Otto drives one order at a time, `OTTO_TRIP_S` of the game's own time, unseen, and is paid
- *   as Home is closed at home; the player's order is the game's own (`Game.startOrder`) and can be lost, then
+ *   one shared list; Otto drives one order at a time, unseen, for as long as a real drive of its distance
+ *   takes (`ottoTripS`, minutes of the game's own time; Home says how many are left), and is paid as Home is
+ *   closed at home; the player's order is the game's own (`Game.startOrder`) and can be lost, then
  *   it is open again; a day is one list, and a completed list makes the next one order longer, five to ten;
  *   Home opens by itself when the player stops at the home after having been `HOME_AWAY_M` away, and from the
  *   house button (`homeButton`), which is the Home button in the trial; away from home it can only be read;
@@ -71,7 +72,14 @@
  * - at the bank, as the van is handed over, the film "The Keys" is offered once (`films.ts`, which decides
  *   whether it plays; the opening goes on whatever becomes of it);
  * - while it runs the menu offers no run of three, and no level banner and no driving-skill row is shown;
- * - where the map has no pump in reach, the repair is done at a made-up spot by the opening itself;
+ * - THE FREE REPAIR WAITS FOR ITS BUTTON (`askRepair`): at the pump the van stays as it is until "Repair for
+ *   free" is tapped on a card that shows its condition as a bar and the price struck out, as the approved study
+ *   draws it. Until 24 December the van was repaired as it stopped and a card said so after. Asked whether it
+ *   should wait for the button and show the bar, the owner said that day: "Do we have enough space especially
+ *   on phones if not leave it". It was measured and fits (`docs/opening-home.md`), so it is built; the free
+ *   repair itself, and that it is the first one, is his ("The first repair is free as part of the story");
+ * - where the map has no pump in reach, the repair is done at a made-up spot by the opening itself, behind the
+ *   same card;
  * - the amounts (`DEBT`, `OTTO_RENT`, `OTTO_BRINGS`, `DELIVERY_PAY`, `LIMP_HP`).
  *
  * The stages: `lawyer`, `bank`, `home` and `gate` (Otto's two cards), then `delivery` (an order of the game's
@@ -84,7 +92,7 @@ import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
-  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoTick, OTTO_RENT,
+  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
@@ -130,23 +138,28 @@ export interface OpeningHost {
    * The card just shown is one of the opening's, and this is its painting (`OpeningLook`). The look only
    * (`styles.css`, `body.haulage #mission[data-opening]`): nothing of the game hangs on it.
    */
-  look?: (which: OpeningLook, fact?: OpeningFact) => void;
+  look?: (which: OpeningLook, facts?: OpeningFact[]) => void;
 }
 
-/** One fact under a card's line, as the study draws it at the pump: a label, a sum struck out, and what holds in its place. */
+/**
+ * One fact under a card's line, as the study draws them at the pump: a label and what holds for it; `struck`: a
+ * sum struck out before it (the price of the free repair); `bar`: a condition bar under the row, 0 to 100 (the van's).
+ */
 export interface OpeningFact {
   label: string;
-  struck: string;
+  struck?: string;
   now: string;
+  bar?: number;
 }
 
 /**
  * Which painted look a card of the opening's gets (the plan's B3, `docs/opening-home.md`): the approved study
  * `Home.html` (the owner, 23 December 2026: "Yes that s good let s go with this. Menu looks good too"). `offer`
  * is Otto at the pump, `otto` the same question asked again away from it. `pump` is the pump with the van in
- * need of repair (the paid repair's card, asked before the repair), `free` the pump with the van whole (the
- * pump man's line, said after the free repair), `repair` the plain band (a paid repair for a car that is not
- * the van: until the reviews of 24 December every car got the uncle's van).
+ * need of repair (the paid repair's card, asked before the repair), `free` the same painting for the free
+ * repair's card, which is asked before the repair too since 24 December (until then it was said after it, over
+ * the van whole), `repair` the plain band (a paid repair for a car that is not the van: until the reviews of
+ * 24 December every car got the uncle's van).
  */
 export type OpeningLook = 'lawyer' | 'bank' | 'gate' | 'customer' | 'breakdown' | 'pump' | 'free' | 'repair' | 'offer' | 'otto';
 /** Otto's offer is painted at the pump this near its spot, in metres; farther off it gets the plain band */
@@ -163,6 +176,11 @@ export interface HomeShown {
   sub: string;
   /** Otto's card: his name, which line it is, the line, and the day's tally ('' for none) */
   otto: { name: string; line: HomeView['otto']['line']; says: string; today: string };
+  /**
+   * the player's cash now, a plain row as the approved study draws it: Home covers the money at the top of the
+   * screen. The owner, 24 December 2026, asked whether Home should show it: "I guess so i m not sure what you mean"
+   */
+  cash: { label: string; sum: string };
   /** "Orders today · 3 of 5 open" */
   heading: string;
   /** the player's own result, '' for none */
@@ -254,7 +272,7 @@ export class OpeningUi {
   private noted = false;
   private keep = KEEP_S;
   /** lines waiting to be said, one card after another: the customer's, the breakdown, the pump man's */
-  private readonly lines: Array<{ kicker: string; text: string; look: OpeningLook; fact?: OpeningFact }> = [];
+  private readonly lines: Array<{ kicker: string; text: string; look: OpeningLook }> = [];
   /** what the opening last set as the way (`Game.teamTarget` or `Game.guide`) */
   private led: { x: number; y: number } | null = null;
   /** after a no: the player drives a delivery, and Otto asks again at its end. Not kept: a page loaded again asks at once */
@@ -288,6 +306,9 @@ export class OpeningUi {
     if (!host.trial.on) return;
     if (host.trial.again) clearRecord();
     this.record = loadRecord();
+    // Otto's trip went on while the game was closed (`ottoAway`): the time since the record was last written
+    // is taken off his delivery. Nothing is paid here: he reports at Home
+    this.caughtUp();
     const { game } = host;
     game.ticks.push((dt) => this.tick(dt));
     // a station's job card waits while the opening runs (the later stages lead by `guide`, where packages lie again)
@@ -452,8 +473,36 @@ export class OpeningUi {
   }
 
   /**
-   * And it was had: knocks are harm from here on, and the pump man's line is said, then Otto's offer. True
-   * where it was the opening's (the pump then says nothing of its own).
+   * The free repair is asked for on a card of the opening's own, and `repair` does it as the card's one button
+   * is tapped: the pump's own screen asks here before it repairs for nothing (`pumpUi.ts`, `freeAsk`), and so
+   * does the opening at a made-up pump. False where no free repair is due: nothing is shown then.
+   *
+   * The card is the approved study's "First repair": "At the pump" over "Repair", the pump man's line, the
+   * van's condition as a bar, the price struck out with "On the house", and one yellow button, "Repair for
+   * free". Nothing is changed or written until that button: a page loaded again with the card up comes back
+   * to a van still in need of repair on the way to the pump, and the card again; after the button the record
+   * says so at once (`repaired`), so the repair is neither lost nor had twice.
+   */
+  askRepair(repair: () => void): boolean {
+    if (!this.repairDue()) return false;
+    const { host } = this;
+    const hp = host.game.car?.hp ?? LIMP_HP;
+    this.asking = true;
+    host.coach(null);
+    host.card(T.openingRepair, T.openingPumpSays, T.openingRepairFree, '', () => {
+      this.asking = false;
+      repair();
+    }, T.openingAtPump);
+    host.look?.('free', [
+      { label: T.openingVan, now: hp <= LIMP_HP ? T.openingThirdLeft : `${Math.round(hp)} / 100`, bar: Math.max(0, Math.min(100, hp)) },
+      { label: T.openingPrice, struck: whole(money(PUMP_PRICE)), now: T.openingOnHouse },
+    ]);
+    return true;
+  }
+
+  /**
+   * And it was had: knocks are harm from here on, and Otto's offer follows. True where it was the opening's
+   * (the pump then says nothing of its own: its man's line was on the card with the button).
    */
   repaired(): boolean {
     if (!this.repairDue()) return false;
@@ -463,8 +512,6 @@ export class OpeningUi {
     if (!this.atPump) countOpening('pump');
     this.atPump = true;
     countOpening('repaired');
-    // (said after the repair: the pump with the van whole, and what the repair costs from now on, struck out)
-    this.lines.push({ kicker: T.thePump, text: T.openingPumpSays, look: 'free', fact: { label: T.openingPrice, struck: whole(money(PUMP_PRICE)), now: T.openingOnHouse } });
     this.go('offer');
     return true;
   }
@@ -614,7 +661,7 @@ export class OpeningUi {
       return;
     }
     const line = this.lines.shift();
-    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined, line.look, line.fact);
+    if (line) return this.say(line.kicker, line.text, T.gotIt, () => undefined, line.look);
     if (stage === 'gate') return this.gate();
     if (stage === 'delivery') {
       // too late or put down, and after a page loaded again: it begins again from where the player is
@@ -636,9 +683,13 @@ export class OpeningUi {
         this.atPump = true;
         countOpening('pump');
       }
-      if (made && van && arrived(d, game.speed(), false) && makeWhole(van)) {
-        countPump('free');
-        this.repaired();
+      // (behind the same card and button as at a pump of the map: nothing is repaired before it is tapped)
+      if (made && van && arrived(d, game.speed(), false) && van.hp < 100) {
+        this.askRepair(() => {
+          if (!makeWhole(van)) return;
+          countPump('free');
+          this.repaired();
+        });
       }
       return;
     }
@@ -736,7 +787,8 @@ export class OpeningUi {
       if (this.policeM >= POLICE_AFTER_M) this.policeM = null;
     }
     // Otto drives while the player drives: his delivery runs with the game's own clock, wherever the player
-    // is, and stands while the game is held. Nothing is shown or paid on the road: he reports at home
+    // is, and stands while a card or Home holds the game in an open page. While the page is closed or out of
+    // sight it goes on (`away`, `ottoAway`). Nothing is shown or paid on the road: he reports at home
     if (r.board?.out) {
       r.board = ottoTick(r.board, dt);
       this.keep -= dt;
@@ -817,6 +869,32 @@ export class OpeningUi {
     this.showHome();
   }
 
+  /** The time the page was closed or out of sight is taken off Otto's delivery (`ottoAway`), and the record written. */
+  private caughtUp(): void {
+    const r = this.record;
+    if (r.stage !== 'done' || !r.board?.out) return;
+    r.board = ottoAway(r.board, Date.now());
+    storeRecord(r);
+  }
+
+  /**
+   * The page goes out of sight or is closed (`gone`), or is seen again. Otto's trip goes on meanwhile (the
+   * owner, 24 December 2026, to "Let his trip go on while the game is closed, paid when you come back": "Yes"):
+   * as it goes the moment is written with his clock, and as it is seen again the time between is taken off his
+   * delivery. In a page that is open and in sight his clock is the game's own and stands while a card or Home
+   * holds the game: that is seconds, and what Home says of him does not change under the player's eyes.
+   */
+  away(gone: boolean): void {
+    if (!this.host.trial.on || !this.plain || this.failed) return;
+    const r = this.record;
+    if (r.stage !== 'done' || !r.board?.out) return;
+    if (gone) storeRecord(r);
+    else {
+      this.caughtUp();
+      this.showHome();
+    }
+  }
+
   /** Home as it stands now, written out for the screen. */
   private showHome(): void {
     const h = this.homeOpen;
@@ -824,13 +902,17 @@ export class OpeningUi {
     const v = homeView(this.record, h.atHome, h.picks, h.turned, h.busy);
     const sum = (n: number): string => whole(money(n));
     const o = v.otto;
-    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? T.openingOttoOut
+    // (while he is out Home says how long he still is, in minutes of play: his line and his row)
+    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? T.openingOttoOut(minutesLeft(o.left))
       : o.line === 'away' ? T.openingOttoAway : o.line === 'ready' ? T.openingOttoReady
+      // off for the day, after what he may still have to report
+      : o.line === 'off' ? (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + T.openingOttoOff
       // the visit that turns the day: what he still has to report first, then the day
       : (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + (o.line === 'newDay' ? T.openingOttoNewDay(o.done, o.next) : T.openingOttoFull(o.done));
     this.host.home({
       first: v.first, atHome: v.atHome, title: T.openingHome, sub: T.openingHomeSub,
       otto: { name: 'Otto', line: o.line, says, today: v.today ? T.openingOttoToday(v.today.n, sum(v.today.sum)) : '' },
+      cash: { label: T.openingCash, sum: sum(Math.floor(this.host.game.cash)) },
       heading: T.openingOrders(v.open, v.of),
       own: !v.own ? '' : v.own.kind === 'earned' ? T.openingYouEarned(sum(v.own.sum)) : T.openingOwn(sum(v.own.sum)),
       step: { who: v.step ?? '', text: v.step === 'otto' ? T.openingPickOtto : v.step === 'you' ? T.openingPickYou : v.step === 'busy' ? T.openingPickBusy : '' },
@@ -838,7 +920,7 @@ export class OpeningUi {
       rows: v.rows.map((row) => ({
         id: row.id, what: T.openingOrderRow(whole(metres(row.km * 1000))), pay: sum(row.pay), mark: row.mark ?? '', can: row.can,
         // (both parts of the order's pay, so that the two sums of the row add up)
-        who: row.mark === 'otto' ? T.openingForOtto(sum(row.share), sum(row.keeps)) : row.mark === 'you' ? T.openingForYou : row.mark === 'out' ? 'Otto' : '',
+        who: row.mark === 'otto' ? T.openingForOtto(sum(row.share), sum(row.keeps)) : row.mark === 'you' ? T.openingForYou : row.mark === 'out' ? T.openingOutRow(minutesLeft(row.left ?? 0)) : '',
       })),
       go: v.go && { kind: v.go.kind, on: v.go.on, label: v.go.kind === 'way' ? T.openingWayHome : v.go.kind === 'send' ? T.openingSendOtto : T.openingDrive },
       skip: { kind: v.skip, label: v.skip === 'just' ? T.openingJustDrive : T.openingBackToDriving },
@@ -1113,7 +1195,7 @@ export class OpeningUi {
     return p[[...PLACES].sort((a, b) => far(b) - far(a))[0]];
   }
 
-  private say(speaker: string, text: string, yes: string, then: () => void, look: OpeningLook, fact?: OpeningFact): void {
+  private say(speaker: string, text: string, yes: string, then: () => void, look: OpeningLook): void {
     this.asking = true;
     this.host.coach(null);
     const [title, kicker] = this.heads(speaker, look);
@@ -1121,7 +1203,7 @@ export class OpeningUi {
       this.asking = false;
       then();
     }, kicker);
-    this.host.look?.(look, fact);
+    this.host.look?.(look);
   }
 
   /**

@@ -1322,8 +1322,9 @@ export const en = {
   openingHomeSub: 'Yard & haulage office',
   openingOttoFirst: (sum: string, rent: string) => `Mine is delivered: ${sum} for you. The rent was ${rent}. Which one do I take next?`,
   openingOttoBack: (sum: string) => `Delivered. ${sum} for you. Which one next?`,
-  openingOttoOut: "I'm on the road with one. Back soon.",
+  openingOttoOut: (min: number) => `I'm on the road with one. Back in about ${min}\u00a0min.`,
   openingOttoReady: 'Ready. Which one is mine?',
+  openingOttoOff: 'Done for today.',
   openingOttoAway: "I'm back. Come home and I'll report.",
   openingOttoNewDay: (done: number, next: number) => `All ${done} delivered. Word gets around: ${next} orders today.`,
   openingOttoFull: (n: number) => `All ${n} delivered. ${n} again today.`,
@@ -1347,6 +1348,13 @@ export const en = {
   openingAtPump: 'At the pump',
   openingPrice: 'Price',
   openingOnHouse: 'On the house',
+  // after the owner's answers of 24 December (`docs/opening-lines.md`), drafts too; the owner has not read these:
+  // the free repair's card with its button, the cash row on Home, and how long Otto is still out
+  openingRepair: 'Repair',
+  openingRepairFree: 'Repair for free',
+  openingThirdLeft: '⅓ left',
+  openingCash: 'Cash',
+  openingOutRow: (min: number) => `Otto · back in about ${min}\u00a0min`,
   openingOttoAfterNo: 'All right. The offer stands.',
   openingOttoAgain: 'Two again. Shall I take one this time?',
   /** a kept car, as its line in the garage names it */

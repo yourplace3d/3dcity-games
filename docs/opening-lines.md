@@ -81,7 +81,10 @@ distance keep their number and unit on one line.
 | Home · under the title | Yard & haulage office | Hof & Spedition | Pátio e transportadora |
 | Home · Otto, the first visit | Mine is delivered: $96 for you. The rent was $72. Which one do I take next? | Meine ist ausgeliefert: 96 $ für dich. Die Miete waren 72 $. Welche fahre ich als Nächste? | A minha já foi entregue: US$ 96 para você. O aluguel era US$ 72. Qual eu faço agora? |
 | Home · Otto reports a delivery | Delivered. $96 for you. Which one next? | Ausgeliefert. 96 $ für dich. Welche als Nächste? | Entregue. US$ 96 para você. Qual agora? |
-| Home · Otto is out | I'm on the road with one. Back soon. | Ich bin mit einer unterwegs. Bin bald zurück. | Estou na rua com uma. Volto logo. |
+| Home · Otto is out | I'm on the road with one. Back in about 4 min. | Ich bin mit einer unterwegs. In etwa 4 Min. zurück. | Estou na rua com uma. Volto em uns 4 min. |
+| Home · the row Otto is out on | Otto · back in about 4 min | Otto · in etwa 4 Min. zurück | Otto · volta em uns 4 min |
+| Home · the cash row | Cash | Bargeld | Dinheiro |
+| Home · Otto is off for the day | Done for today. | Feierabend für heute. | Por hoje, encerrei. |
 | Home · Otto is free | Ready. Which one is mine? | Bereit. Welche ist meine? | Pronto. Qual é a minha? |
 | Home · Otto is back, the player is not | I'm back. Come home and I'll report. | Ich bin zurück. Komm nach Hause, dann berichte ich. | Já voltei. Venha para casa que eu conto. |
 | Home · a day completed | All 5 delivered. Word gets around: 6 orders today. | Alle 5 ausgeliefert. Das spricht sich herum: heute sind es 6. | Todas as 5 entregues. A notícia corre: hoje são 6. |
@@ -106,6 +109,9 @@ distance keep their number and unit on one line.
 | Otto's offer at the pump, the label | At the pump | An der Tankstelle | No posto |
 | The free repair, the price | Price | Preis | Preço |
 | The free repair, in place of the price | On the house | Aufs Haus | Por conta da casa |
+| The free repair, the title | Repair | Reparatur | Conserto |
+| The free repair, the van's condition | ⅓ left | ⅓ übrig | Resta ⅓ |
+| The free repair, the button | Repair for free | Kostenlos reparieren | Consertar grátis |
 
 **After the reviews of 24 December** (drafts as the rest; not read by the owner, German and Portuguese not by a
 native speaker): the row "Home · ten a day" became "Home · a day of ten completed", which no longer says what
@@ -115,6 +121,28 @@ label of Otto's offer at the pump, and the two words of the free repair's price)
 list was headed with a masculine noun ("Aufträge heute", "Pedidos de hoje") while every line that picks from
 it is feminine ("Tippe eine für Otto an", "Toque em uma para o Otto"): the heading, the line of a completed
 day and "no orders" now say "Lieferungen" and "Entregas", as the rows do. English is unchanged there.
+
+**After the owner's answers of 24 December** (drafts as the rest: he has not read these words, and German and
+Portuguese were not read by a native speaker). Three things were built that day, in the trial only:
+
+- *The free repair waits for its button.* Asked whether it should wait for a "Repair for free" button and show
+  the van's condition bar as his approved drawing has them, the owner said: "Do we have enough space especially
+  on phones if not leave it". It fits, so the card is the drawing's: the label "At the pump" (the row of Otto's
+  offer) over the new title, the pump man's line (row "5 · The pump, the free repair", unchanged, now read before
+  the repair and not after it), the van's row (the label is the row "4 · The van breaks down, the label") with
+  the new "⅓ left", the price struck out with "On the house", and the new button. The three new words are the
+  drawing's own.
+- *A cash row on Home.* Asked whether Home should show the cash, which it covers at the top of the screen, he
+  said: "I guess so i m not sure what you mean". One new word, the drawing's.
+- *How long Otto is out.* He said: "I think we should make it longer maybe, more realtime. So in the mechanics it
+  is first almost a question if you use him cause there s not so many tasks yet. The real advantage shows in the
+  build and when more tasks are available". His delivery now takes minutes, so "Back soon." became a number of
+  minutes, and the row he is out on says the same in place of his bare name. The 4 is an example: whole minutes
+  of play, rounded up. On the screen the number and its unit stay on one line.
+- *Otto off for the day.* The owner: "when all his task s are done he can be seen back in the menu feierabend für
+  haute" (he means "Feierabend für heute"). The German line is his; English and Portuguese are this session's
+  drafts in the same plain tone. Where he still has a delivery to report, the row "Home · a day completed, Otto still
+  has one to report" stands before it.
 
 ## The painted look (Part B)
 

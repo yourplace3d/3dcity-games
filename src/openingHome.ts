@@ -1,6 +1,7 @@
 /**
  * Home, the screen of the haulage opening's trial (`openingUi.ts`, the plan `docs/opening-home.md`): two cards
- * only, Otto's and the list of the day's orders. Made in JavaScript the first time it is shown, and it is shown
+ * only, Otto's and the list of the day's orders, and between them one plain row with the player's cash (since
+ * 24 December 2026). Made in JavaScript the first time it is shown, and it is shown
  * only with the switch `?try=haulage` on: with the switch off the page holds nothing of it.
  *
  * It renders what it is given (`HomeShown`) and reports taps (`HomeAct`). It holds no rule and keeps nothing.
@@ -13,6 +14,7 @@
  *       header.oh-head     h1.oh-title · small.oh-sub · button.oh-x
  *       div.oh-body        (the only part that scrolls)
  *         div.oh-otto      [data-line]   i.oh-face · label.oh-name · p.oh-says · small.oh-today
+ *         p.oh-cash        span (the label) · b (the player's cash now)
  *         h2.oh-h
  *         p.oh-own
  *         p.oh-step        [data-for="otto|you"]
@@ -64,6 +66,10 @@ export function homeScreen(): (shown: HomeShown | null, act?: (a: HomeAct) => vo
     part('label', 'oh-name', otto);
     part('p', 'oh-says', otto);
     part('small', 'oh-today', otto);
+    // the player's cash, a plain row as the approved study draws it: Home covers the money at the top of the screen
+    const cash = part('p', 'oh-cash', body);
+    part('span', '', cash);
+    part('b', '', cash);
     part('h2', 'oh-h', body);
     part('p', 'oh-own', body);
     part('p', 'oh-step', body);
@@ -108,6 +114,8 @@ export function homeScreen(): (shown: HomeShown | null, act?: (a: HomeAct) => vo
     put('.oh-name', shown.otto.name);
     put('.oh-says', shown.otto.says);
     put('.oh-today', shown.otto.today);
+    q('.oh-cash span').textContent = shown.cash.label;
+    q('.oh-cash b').textContent = shown.cash.sum;
     put('.oh-h', shown.heading);
     put('.oh-own', shown.own);
     put('.oh-step', shown.step.text).dataset.for = shown.step.who;

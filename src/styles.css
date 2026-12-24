@@ -1355,6 +1355,9 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 #opening-home .oh-name { grid-column: 2; font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: 1.4px; color: #70e1e6; }
 #opening-home .oh-says { grid-column: 2; margin: 2px 0 0; font-size: 14px; line-height: 1.2; font-weight: 500; }
 #opening-home .oh-today { grid-column: 2; margin-top: 4px; font-size: 12px; line-height: 1.22; color: #becbd5; }
+/* the player's cash, one plain row as the study draws it (Home covers the money at the top of the screen) */
+#opening-home .oh-cash { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 0; padding: 7px 12px; border-radius: 11px; background: #101822; color: #becbd5; font-size: 14px; line-height: 1.2; }
+#opening-home .oh-cash b { font-size: 18px; color: #79e3ab; white-space: nowrap; }
 #opening-home .oh-h { margin: 14px 3px 4px; font-size: 11px; font-weight: 850; letter-spacing: 1.4px; text-transform: uppercase; color: #b9c9d4; }
 #opening-home .oh-own, #opening-home .oh-step, #opening-home .oh-none { margin: 4px 3px; font-size: 14px; line-height: 1.2; }
 #opening-home .oh-own { color: #79e3ab; font-weight: 600; }
@@ -1382,6 +1385,18 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 #opening-home .oh-go:disabled { opacity: 0.45; cursor: default; }
 #opening-home .oh-skip { border: 1px solid #ffffff20; background: #313d4b; color: inherit; }
 #opening-home button:focus-visible { outline: 3px solid #2bd4e0; outline-offset: -3px; }
+/* A short phone (320 × 568): the cash row took the room of a row of the list, and three of five were in view
+   before it. So there the cash row, the heading and the lines above the list stand closer, and a row nobody has
+   yet is 46 px high (a marked one keeps its van and its 52 px): three of five are in view again. Measured in
+   the three languages; every target is still at least 44 px. */
+@media (max-height: 600px) {
+  #opening-home .oh-body { padding-top: 5px; }
+  #opening-home .oh-cash { margin-top: 5px; padding: 4px 12px; }
+  #opening-home .oh-h { margin-top: 8px; }
+  #opening-home .oh-own, #opening-home .oh-step, #opening-home .oh-none { margin: 3px; }
+  #opening-home .oh-rows { gap: 4px; }
+  #opening-home .oh-row { min-height: 46px; }
+}
 
 /* The painted look of the haulage opening's own cards (`?try=haulage`; the plan's Part B, docs/opening-home.md).
    EVERY RULE STARTS WITH body.haulage, a class `main.ts` sets only with the switch on, and the cards' rules with
@@ -1394,8 +1409,9 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 body.haulage #mission[data-opening] { --band: 68px; --art: none; --art-w: 183px; --art-at: 50% 64%; --face: none; --face-w: 56px; --face-h: 56px; background: #07142583; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 body.haulage #mission[data-opening='lawyer'], body.haulage #mission[data-opening='gate'] { --art: url('./home-art/yard.webp'); }
 body.haulage #mission[data-opening='pump'], body.haulage #mission[data-opening='free'], body.haulage #mission[data-opening='offer'] { --band: 92px; --art-w: 197px; --art-at: 50% 66%; }
-body.haulage #mission[data-opening='pump'] { --art: url('./home-art/pump-damaged.webp'); }
-body.haulage #mission[data-opening='offer'], body.haulage #mission[data-opening='free'] { --art: url('./home-art/pump-repaired.webp'); }
+/* (the free repair is asked for before it is done, since 24 December: the van in need of repair, as the paid one) */
+body.haulage #mission[data-opening='pump'], body.haulage #mission[data-opening='free'] { --art: url('./home-art/pump-damaged.webp'); }
+body.haulage #mission[data-opening='offer'] { --art: url('./home-art/pump-repaired.webp'); }
 body.haulage #mission[data-opening='gate'] { --face: url('./home-art/otto.webp'); }
 body.haulage #mission[data-opening='offer'], body.haulage #mission[data-opening='otto'] { --face: url('./home-art/otto.webp'); --face-w: 76px; --face-h: 76px; }
 body.haulage #mission[data-opening='bank'], body.haulage #mission[data-opening='customer'] { --face: url('./home-art/van-uncle.webp'); --face-w: 53px; --face-h: 42px; }
@@ -1421,10 +1437,18 @@ body.haulage #mission[data-opening='lawyer'] #mission-text::before, body.haulage
    Otto's offer there has his name as its title, as large as Home's */
 body.haulage #mission[data-opening='pump'] .card h2, body.haulage #mission[data-opening='free'] .card h2 { max-width: min(47%, 150px); overflow-wrap: break-word; }
 body.haulage #mission[data-opening='offer'] .card h2 { font-size: 23px; letter-spacing: -0.6px; }
-/* one fact under the line (the free repair): a label, the price struck out, and what holds in its place */
-body.haulage #mission[data-opening] #opening-fact { display: flex; align-items: baseline; gap: 6px; margin: 12px 16px 0; padding: 10px 0 0; border-top: 1px solid #ffffff15; font-size: 14px; line-height: 1.2; color: #becbd5; }
-body.haulage #mission[data-opening] #opening-fact s { margin-left: auto; white-space: nowrap; }
-body.haulage #mission[data-opening] #opening-fact b { font-weight: 800; color: #79e3ab; white-space: nowrap; }
+/* the facts under the line (the free repair), a row each as the study's: a label and what holds for it; the van's
+   condition with its bar under the row; the price struck out and what holds in its place */
+body.haulage #mission[data-opening] #opening-fact { margin: 12px 16px 0; }
+body.haulage #mission[data-opening] #opening-fact[hidden], body.haulage #mission[data-opening] #opening-fact [hidden] { display: none; }
+body.haulage #mission[data-opening] #opening-fact p { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 10px 0; border-top: 1px solid #ffffff20; font-size: 14px; line-height: 1.2; color: #bcc8d1; }
+body.haulage #mission[data-opening] #opening-fact p:last-child { padding-bottom: 0; }
+body.haulage #mission[data-opening] #opening-fact span { margin-right: auto; }
+body.haulage #mission[data-opening] #opening-fact s { white-space: nowrap; }
+body.haulage #mission[data-opening] #opening-fact b { font-weight: 800; color: #f4f1ea; white-space: nowrap; }
+body.haulage #mission[data-opening] #opening-fact s:not([hidden]) + b { color: #79e3ab; }
+body.haulage #mission[data-opening] #opening-fact .bar { display: block; height: 6px; margin-bottom: 10px; border-radius: 4px; overflow: hidden; background: #374451; }
+body.haulage #mission[data-opening] #opening-fact .bar i { display: block; height: 100%; background: #ff5a4d; }
 body.haulage #mission[data-opening='breakdown'] #mission-text { margin: 10px 9px 0; padding: 8px; border: 2px solid #6f96a6; border-radius: 12px; background: #1b3444; }
 body.haulage #mission[data-opening] .card .row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0; padding: 14px 16px 16px; }
 body.haulage #mission[data-opening] .card .row button { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 6px 10px; border: 1px solid #ffffff20; border-radius: 12px; background: #313d4b; color: #f4f1ea; font-size: 14px; font-weight: 700; }

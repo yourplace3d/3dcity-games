@@ -401,6 +401,52 @@ describe('the repair at a pump, on screen', () => {
     expect(counted).toEqual(['free']);
   });
 
+  // The haulage opening's trial asks before its free repair, on a card with one button ("Repair for free"), as
+  // the approved study draws it: the car is not touched until that button. Until 24 December 2026 the pump
+  // repaired as the car stopped. A rule of the trial.
+  it('a host that asks before the free repair: the car stays as it is until the host’s button, and is repaired and counted once', () => {
+    let due = true;
+    let repair: (() => void) | null = null;
+    const freeUsed = vi.fn(() => ((due = false), true));
+    const { ui, game, car, cards, toasts } = screen({ cash: 0, host: { free: () => due, freeUsed, freeAsk: (r) => ((repair = r), true) } });
+    ui.tick(1);
+    ui.tick(1);
+    ui.tick(1);
+    // asked once, and nothing done yet
+    expect(repair).not.toBeNull();
+    expect([car.hp, game.cash]).toEqual([60, 0]);
+    expect(freeUsed).not.toHaveBeenCalled();
+    expect(counted).toEqual([]);
+    expect(cards).toHaveLength(0);
+    repair!();
+    expect([car.hp, game.cash]).toEqual([100, 0]);
+    expect(freeUsed).toHaveBeenCalledOnce();
+    expect(counted).toEqual(['free']);
+    expect(toasts).toEqual([]);
+    // a second tap of the button does nothing more
+    repair!();
+    expect(freeUsed).toHaveBeenCalledOnce();
+    expect(counted).toEqual(['free']);
+  });
+
+  it('asked for one car, the button repairs no other; a host that does not ask gets the repair as the car stops', () => {
+    let repair: (() => void) | null = null;
+    const a = screen({ cash: 0, host: { free: () => true, freeAsk: (r) => ((repair = r), true) } });
+    a.ui.tick(1);
+    a.ui.tick(1);
+    const other = { hp: 40, kind: 'sedan' } as Car;
+    a.game.car = other;
+    repair!();
+    expect([a.car.hp, other.hp]).toEqual([60, 40]);
+    expect(counted).toEqual([]);
+    let due = true;
+    const b = screen({ cash: 0, host: { free: () => due, freeUsed: () => void (due = false), freeAsk: () => false } });
+    b.ui.tick(1);
+    b.ui.tick(1);
+    expect(b.car.hp).toBe(100);
+    expect(counted).toEqual(['free']);
+  });
+
   it('a host that says the free repair itself (the opening’s pump man) gets no line from the pump', () => {
     let due = true;
     const { ui, car, toasts } = screen({ cash: 0, host: { free: () => due, freeUsed: () => ((due = false), true) } });

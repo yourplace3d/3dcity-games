@@ -924,6 +924,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           trial: { on: true, jobs: PUMP_TRIAL.jobs },
           free: () => !!opening?.repairDue(),
           freeUsed: () => opening?.repaired(),
+          // (the opening's free repair waits for the button on its own card, `OpeningUi.askRepair`)
+          freeAsk: (repair) => !!opening?.askRepair(repair),
           toast,
           // with the haulage opening's trial on, the pump's own card (the paid repair) is painted as the opening's
           // pump is; with `?try=pump` alone it is the card it was
@@ -1426,21 +1428,36 @@ function closeMission(yes: boolean | null): void {
  * card: `pump`). Called by the trial's own hosts only, right after `missionCard`, which takes the mark off again
  * as the next card opens. The look only (`styles.css`, `body.haulage #mission[data-opening]`).
  */
-function openingLook(which: string, fact?: OpeningFact): void {
+function openingLook(which: string, facts?: OpeningFact[]): void {
   if (!OPENING_TRIAL.on) return;
   $('mission').dataset.opening = which;
-  // one fact under the line (the free repair: the price struck out, "On the house"). The element is made the
-  // first time a card has one, so with the switch off the page never holds it; a card without one hides it
-  let row = document.getElementById('opening-fact');
-  if (!row && fact) {
-    row = document.createElement('p');
-    row.id = 'opening-fact';
-    row.append(document.createElement('span'), document.createElement('s'), document.createElement('b'));
-    $('mission-text').after(row);
+  // the facts under the line (the free repair: the van's condition with its bar, the price struck out and "On
+  // the house"), a row each. The element is made the first time a card has any, so with the switch off the
+  // page never holds it; a card without one hides it
+  let box = document.getElementById('opening-fact');
+  if (!box && facts?.length) {
+    box = document.createElement('div');
+    box.id = 'opening-fact';
+    $('mission-text').after(box);
   }
-  if (!row) return;
-  row.hidden = !fact;
-  if (fact) [fact.label, fact.struck, fact.now].forEach((t, i) => (row!.children[i].textContent = t));
+  if (!box) return;
+  box.hidden = !facts?.length;
+  box.replaceChildren(...(facts ?? []).flatMap((f) => {
+    const row = document.createElement('p');
+    const [label, struck, now] = [document.createElement('span'), document.createElement('s'), document.createElement('b')];
+    label.textContent = f.label;
+    struck.textContent = f.struck ?? '';
+    struck.hidden = !f.struck;
+    now.textContent = f.now;
+    row.append(label, struck, now);
+    if (f.bar === undefined) return [row];
+    const bar = document.createElement('i');
+    bar.className = 'bar';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.append(document.createElement('i'));
+    (bar.firstChild as HTMLElement).style.width = `${f.bar}%`;
+    return [row, bar];
+  }));
 }
 $('btn-mission-yes').addEventListener('click', () => closeMission(true));
 $('btn-mission-no').addEventListener('click', () => closeMission(false));
@@ -3383,6 +3400,10 @@ addEventListener('keydown', (e) => {
 });
 $('btn-anyway').addEventListener('click', begin);
 addEventListener('pagehide', () => save());
+// the haulage opening's trial: Otto's trip goes on while the page is closed or out of sight (`OpeningUi.away`)
+addEventListener('pagehide', () => opening?.away(true));
+addEventListener('pageshow', (e) => e.persisted && opening?.away(false));
+document.addEventListener('visibilitychange', () => opening?.away(document.hidden));
 
 // saving online, for a player who enters a name; without one none of it contacts anyone.
 // It opens with the first home bought (or for a player already saving); a link to a saved game works

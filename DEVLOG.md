@@ -737,6 +737,45 @@ the opening played to its end from "Start fresh". Nobody has played any of it.
 skips the start screen (not drawn, not built); what becomes of things tied to the old chapters (the company opens at
 chapter 11), which a player in the middle of the old story can no longer reach.
 
+### The owner's five answers (24 December, later)
+
+Five questions were put to the owner on 24 December, and what he answered is built behind `?try=haulage`, on
+`claude/haulage-opening`, committed and not pushed. **All of it is rules of the trial; none is a decision for the
+live game.** Measurements and reasons: [`docs/opening-home.md`](docs/opening-home.md#after-the-owners-answers-24-december-later).
+
+1. **The free repair waits for its button.** The owner: "Do we have enough space especially on phones if not leave
+   it". It fits, so the drawing's card is built: the van stays at a third until "Repair for free" is tapped; the card
+   shows the van's condition as a bar, the price struck out and "On the house". Measured at 320 × 568 and 390 × 844
+   in English, German and Portuguese: the card is 321 px high, whole in view, nothing scrolls, nothing is cut, the
+   button 44 px high. A page loaded again with the card up neither loses nor doubles the repair.
+2. **A cash row on Home.** The owner: "I guess so i m not sure what you mean". One plain row under Otto's card. At
+   320 × 568 three of five orders are still in view, as before, with both buttons; Home is set a little closer on
+   screens up to 600 px high to make the room.
+3. **Otto is out for longer.** The owner: "I think we should make it longer maybe, more realtime. So in the mechanics
+   it is first almost a question if you use him cause there s not so many tasks yet. The real advantage shows in the
+   build and when more tasks are available". His delivery took 45 s; now it is a drive of the order's distance: out
+   and back by road (the straight distance × 1.35) at 30 km/h and 30 s of loading, which is 2 min 40 s for the
+   nearest order of a list and 5 min 22 s for the farthest. The three numbers are a guess of the session's. Home
+   says how many minutes he is still out.
+4. **His trip goes on while the game is closed.** Asked "Let his trip go on while the game is closed, paid when you
+   come back", the owner: "Yes". The time the page was closed or out of sight is taken off his delivery; it is still
+   paid only at Home, once. A clock set back counts nothing; one set far forward ends his one delivery and no more.
+   Chosen by the session: in a page in sight a card or Home still holds his clock.
+5. **Otto off for the day.** The owner: "when all his task s are done he can be seen back in the menu feierabend für
+   haute". When he is not out and nothing of today's list is left for him, his card on Home says "Feierabend für
+   heute." ("Done for today." / "Por hoje, encerrei.", drafts), never while an order is open for him.
+
+Not wanted: giving Otto the shortest order by default. Asked, the owner: "No".
+
+**Checked:** `npx tsc --noEmit`; `npx vitest run` (1,365 tests in 104 files; the new ones fail on the code before);
+`npm run build`; `tools/opening-test.mjs` whole, `tools/pump-test.mjs` and `TRIAL=1 tools/returning-test.mjs`, all on
+the dev server and the stand-in map. **Not checked:** a real phone, Safari, a drive by a person (so whether three to
+five minutes suit is not known), the page going out of sight in a real browser (that path is covered by unit tests
+with a faked clock; the browser check covers the page loaded again), a native reader of German or Portuguese.
+
+**Open for the owner:** the three numbers of Otto's drive; whether his clock should also run while a card or Home is
+up; whether the free repair's card should carry the drawing's cash row; the new words.
+
 ## 23 December 2026 · Repair at every pump · Trial on a preview, not live
 
 The owner, asked whether the pump repairs once in the story or always: “Every pump as a rule write a handoff”.

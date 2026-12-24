@@ -3,14 +3,14 @@ import type { Game } from '../src/game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, choose, dayOver, DEBT, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_MAX, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, KEY, LIMP_HP, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_KM, ORDER_LIST, ORDER_MORE, ottoFree,
-  ottoAfter, ottoTick, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_RENT, OTTO_TRIP_S, pickPlaces, PLACES, readBoard, readRecord, settle, share, STAGES, stepOf, storeRecord, tap,
+  ottoAfter, ottoTick, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, pickPlaces, PLACES, readBoard, readRecord, settle, share, STAGES, stepOf, storeRecord, tap,
   type Board, type BoardOrder, type Cand, type OpeningRecord, type PlacesWorld,
 } from '../src/game/opening';
 import { orderPay } from '../src/game/depot';
-import { WAGE } from '../src/game/staff';
+import { DAY_MAX, WAGE } from '../src/game/staff';
 import { RoadNet } from '../src/game/roads';
 import { openingTrial } from '../src/openingTrial';
-import { OFFER_AT_PUMP_M, OpeningUi, type HomeAct, type HomeShown, type OpeningHost } from '../src/openingUi';
+import { OFFER_AT_PUMP_M, OpeningUi, type HomeAct, type HomeShown, type OpeningFact, type OpeningHost } from '../src/openingUi';
 import { OPENING } from '../src/linkCount';
 import { money as moneyOf } from '../src/i18n';
 import { en } from '../src/lang/en';
@@ -27,6 +27,10 @@ vi.mock('../src/i18n', async (original) => {
 
 /** every word that would be counted, as "kind:word" */
 const counted: string[] = [];
+/** longer than any delivery takes Otto: the farthest an order can lie (the widened band, 1.2 km) */
+const TRIP_MAX = ottoTripS(1.2);
+/** the wall clock of these tests (ms): it stands, and moves only where a test moves it (`vi.setSystemTime`) */
+const NOW = Date.UTC(2026, 11, 24, 12);
 vi.mock('../src/linkCount', async (original) => ({
   ...(await original<typeof import('../src/linkCount')>()),
   countOpening: (stage: string) => void counted.push(`opening:${stage}`),
@@ -54,9 +58,12 @@ beforeEach(() => {
   counted.length = 0;
   store = storage();
   vi.stubGlobal('localStorage', store);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -283,6 +290,8 @@ function screen(over: { trial?: OpeningHost['trial']; before?: boolean; cash?: n
     home: null as HomeShown | null, act: null as ((a: HomeAct) => void) | null, homes: 0,
     /** the painting each card of the opening's was given, in the order of the cards */
     looks: [] as string[],
+    /** and the facts under its line, null for a card with none */
+    facts: [] as Array<OpeningFact[] | null>,
   };
   const ui = new OpeningUi({
     game: game as unknown as Game,
@@ -304,7 +313,10 @@ function screen(over: { trial?: OpeningHost['trial']; before?: boolean; cash?: n
       said.home = shown;
       said.act = shown ? act ?? null : null;
     },
-    look: (which) => void said.looks.push(which),
+    look: (which, facts) => {
+      said.looks.push(which);
+      said.facts.push(facts ?? null);
+    },
   });
   const visit = { guess: false, sent: false, party: false, invite: false, demo: false, baked: false };
   /** in the car the visit starts beside */
@@ -801,11 +813,13 @@ function atOffer(over: Parameters<typeof screen>[0] = {}) {
   stand('pump');
   game.pump = true;
   ui.tick(0.1);
-  game.car!.hp = 100;
-  expect(ui.repaired()).toBe(true);
-  game.pump = false;
-  ui.tick(0.1);
+  // the free repair is asked for on its card and had as its one button is tapped (the pump's own screen repairs, `pumpUi.ts`)
+  expect(ui.askRepair(() => {
+    game.car!.hp = 100;
+    expect(ui.repaired()).toBe(true);
+  })).toBe(true);
   cards[0].answer(true);
+  game.pump = false;
   ui.tick(0.1);
   cards.shift();
   counted.length = 0;
@@ -943,15 +957,20 @@ describe('the one delivery', () => {
 
 describe('harm', () => {
   it('no knock becomes harm to the car driven until the free repair is had; after it knocks are harm', () => {
-    const { ui, game, stand } = atBreakdown();
+    const { ui, game, cards, stand } = atBreakdown();
     ui.tick(0.1);
     expect(game.car!.dent).toBe(0);
     expect(game.lawOff).toBe(true);
     stand('pump');
     game.pump = true;
     ui.tick(0.1);
-    game.car!.hp = 100;
-    ui.repaired();
+    // (asked for on its card: until the button no knock becomes harm yet)
+    ui.askRepair(() => {
+      game.car!.hp = 100;
+      ui.repaired();
+    });
+    expect(game.car!.dent).toBe(0);
+    cards[cards.length - 1].answer(true);
     expect(game.car!.dent).toBe(1);
     ui.tick(0.1);
     expect(game.cars.every((c) => c.dent === 1)).toBe(true);
@@ -1001,13 +1020,18 @@ describe('the pump', () => {
     expect(game.guide).toBeNull();
   });
 
-  it('the free repair is due only on the way to the pump, and once', () => {
+  // The owner, 24 December 2026, asked whether the free repair should wait for a "Repair for free" button and show
+  // the van's condition bar as his approved drawing has them: "Do we have enough space especially on phones if
+  // not leave it". It fits (measured, docs/opening-home.md), so it is built. Until then the van was repaired as
+  // it stopped and a card said so after.
+  it('the free repair is due only on the way to the pump, and once; the van stays as it is until “Repair for free” is tapped', () => {
     const d = atDelivery();
     expect(d.ui.repairDue()).toBe(false);
     expect(d.ui.repaired()).toBe(false);
+    expect(d.ui.askRepair(() => undefined)).toBe(false);
     store = storage();
     vi.stubGlobal('localStorage', store);
-    const { ui, game, cards, stand, record } = atBreakdown();
+    const { ui, game, cards, said, stand, record } = atBreakdown();
     expect(ui.repairDue()).toBe(true);
     // the arrival is counted as the pump is reached, the repair when it is had
     stand('pump');
@@ -1035,23 +1059,97 @@ describe('the pump', () => {
     expect(counted).toEqual(['opening:pump']);
     // the opening itself repairs nothing at a pump of the map: the pump's screen does (`pumpUi.ts`)
     expect(game.car!.hp).toBe(LIMP_HP);
-    game.car!.hp = 100;
-    expect(ui.repaired()).toBe(true);
+    // the pump's screen asks the opening before it repairs: a card as the approved study draws it, one button
+    let mended = 0;
+    const repair = () => {
+      mended++;
+      game.car!.hp = 100;
+      ui.repaired();
+    };
+    expect(ui.askRepair(repair)).toBe(true);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ kicker: 'At the pump', title: 'Repair', text: 'For your uncle\'s van? This one is on the house.', yes: 'Repair for free', no: '' });
+    expect(said.looks.at(-1)).toBe('free');
+    // the van's condition as a bar, and the price struck out with what holds in its place
+    expect(said.facts.at(-1)).toEqual([{ label: "Your uncle's van", now: '⅓ left', bar: LIMP_HP }, { label: 'Price', struck: '$40', now: 'On the house' }]);
+    // nothing is repaired, counted or written until the button
+    ui.tick(1);
+    ui.tick(1);
+    expect([mended, game.car!.hp, game.car!.dent]).toEqual([0, LIMP_HP, 0]);
+    expect(record()).toMatchObject({ stage: 'pump', free: false });
+    expect(counted).toEqual(['opening:pump']);
+    expect(cards).toHaveLength(1);
+    cards[0].answer(true);
+    expect([mended, game.car!.hp, game.car!.dent]).toEqual([1, 100, 1]);
     expect(counted).toEqual(['opening:pump', 'opening:repaired']);
     expect(record()).toMatchObject({ stage: 'offer', free: true });
+    // once: no second free repair is due, asked for or had
     expect(ui.repairDue()).toBe(false);
+    expect(ui.askRepair(repair)).toBe(false);
     expect(ui.repaired()).toBe(false);
+    expect(mended).toBe(1);
     // (the delivery paid 150 in these tests; the repair took nothing)
     expect(game.cash).toBe(50 + OTTO_RENT + 150);
     ui.tick(0.1);
     expect(game.car!.hp).toBe(100);
-    expect(cards[0]).toMatchObject({ kicker: 'The pump', text: 'For your uncle\'s van? This one is on the house.', yes: 'Got it', no: '' });
+    // Otto's offer follows it, with no further card of the pump man's between
+    expect(cards).toHaveLength(2);
+    expect(cards[1]).toMatchObject({ kicker: 'At the pump', title: 'Otto' });
     expect(game.teamTarget).toBeNull();
     expect(game.guide).toBeNull();
     expect(game.rings.filter((r) => r.on)).toEqual([]);
   });
 
-  it('a made-up pump: the opening repairs on arrival, counted as the pump’s free repair', () => {
+  it('a page loaded again with the free repair’s card up, and one loaded after its button: the repair is neither lost nor had twice', () => {
+    const first = atBreakdown();
+    first.stand('pump');
+    first.game.pump = true;
+    first.ui.tick(0.1);
+    first.ui.tick(0.1);
+    const repair = (s: typeof first) => () => {
+      s.game.car!.hp = 100;
+      s.ui.repaired();
+    };
+    expect(first.ui.askRepair(repair(first))).toBe(true);
+    const kept = first.record();
+    expect(kept).toMatchObject({ stage: 'pump', free: false });
+    // the page is loaded again with the card up: the van is still to be repaired, and the card comes again at the pump
+    const again = () => {
+      const next = screen({ cash: first.game.cash });
+      expect(next.ui.wanted(next.visit)).toBe(true);
+      expect(next.ui.begin()).toBe(true);
+      next.game.seat(next.game.place('van', 2, 4, 0));
+      return next;
+    };
+    counted.length = 0;
+    const second = again();
+    second.ui.tick(0.1);
+    expect(second.cards).toHaveLength(0);
+    expect(second.game.car!.hp).toBe(LIMP_HP);
+    expect(second.ui.repairDue()).toBe(true);
+    second.stand('pump');
+    second.game.pump = true;
+    second.ui.tick(0.1);
+    expect(second.ui.askRepair(repair(second))).toBe(true);
+    expect(second.cards[0].yes).toBe('Repair for free');
+    second.cards[0].answer(true);
+    expect(second.game.car!.hp).toBe(100);
+    expect(second.record()).toMatchObject({ stage: 'offer', free: true });
+    expect(counted.filter((w) => w === 'opening:repaired')).toHaveLength(1);
+    // and a page loaded after the button: the repair was had, none is due again; Otto asks at once
+    const third = again();
+    third.game.car!.hp = 60;
+    third.game.pump = true;
+    expect(third.ui.repairDue()).toBe(false);
+    expect(third.ui.askRepair(repair(third))).toBe(false);
+    third.ui.tick(0.1);
+    expect(third.game.car!.hp).toBe(60);
+    expect(third.cards).toHaveLength(1);
+    expect(third.cards[0]).toMatchObject({ kicker: 'Otto', text: 'Two deliveries are waiting. I could take one with my van. What do you say?' });
+    expect(counted.filter((w) => w === 'opening:repaired')).toHaveLength(1);
+  });
+
+  it('a made-up pump: the opening repairs there itself, behind the same card and button, counted as the pump’s free repair', () => {
     const s = atBreakdown({ world: town({ services: [] }) });
     const { ui, game, cards, stand, record } = s;
     expect(record().places!.pump.made).toBe(true);
@@ -1076,11 +1174,20 @@ describe('the pump', () => {
     game.seat(van);
     stand('pump');
     ui.tick(0.1);
+    // the card with its one button, and nothing repaired before it is tapped
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ title: 'Repair', text: 'For your uncle\'s van? This one is on the house.', yes: 'Repair for free', no: '' });
+    ui.tick(1);
+    expect(game.car!.hp).toBe(LIMP_HP);
+    expect(record()).toMatchObject({ stage: 'pump', free: false });
+    expect(counted).toEqual(['opening:pump']);
+    cards[0].answer(true);
     expect(game.car!.hp).toBe(100);
     expect(counted).toEqual(['opening:pump', 'pump:free', 'opening:repaired']);
     expect(record()).toMatchObject({ stage: 'offer', free: true });
     ui.tick(0.1);
-    expect(cards[0].text).toBe('For your uncle\'s van? This one is on the house.');
+    expect(cards).toHaveLength(2);
+    expect(cards[1].title).toBe('Otto');
   });
 });
 
@@ -1360,7 +1467,7 @@ describe('Otto’s offer', () => {
     // (the kept record reads the player's order as open: the game keeps no order over a page loaded again)
     const kept = JSON.parse(store.kept.get(KEY)!).board as Board;
     expect(kept.orders.map((o) => o.at)).toEqual(['otto', 'open', 'mine', 'open', 'open']);
-    expect(kept.out).toEqual({ id: board.orders[0].id, left: OTTO_TRIP_S });
+    expect(kept.out).toEqual({ at: NOW, id: board.orders[0].id, left: ottoTripS(board.orders[0].km) });
     expect(kept.ottoDay).toBe(1);
     expect(game.orders).toHaveLength(orders + 1);
     const [px, py] = game.pos();
@@ -1424,7 +1531,7 @@ describe('Otto’s offer', () => {
     said.act!({ kind: 'tap', id: said.home!.rows[0].id });
     said.act!({ kind: 'go' });
     expect(game.order).toBeNull();
-    ui.tick(OTTO_TRIP_S + 1);
+    ui.tick(TRIP_MAX + 1);
     const owed = record().board!.owed;
     expect(owed.n).toBe(1);
     const cash = game.cash;
@@ -1730,7 +1837,8 @@ describe('a page loaded again, later on', () => {
     first.ui.tick(0.1);
     first.take();
     first.ui.tick(20);
-    expect(JSON.parse(store.kept.get(KEY)!).board.out.left).toBeCloseTo(OTTO_TRIP_S - 20.1, 6);
+    const whole = ottoTripS(first.record().board!.orders[0].km);
+    expect(JSON.parse(store.kept.get(KEY)!).board.out.left).toBeCloseTo(whole - 20.1, 6);
     // the page is loaded again with the player's order on board and Otto out
     const next = screen({ cash });
     expect(next.ui.wanted(next.visit)).toBe(false);
@@ -1738,7 +1846,7 @@ describe('a page loaded again, later on', () => {
     expect(next.game.orders).toHaveLength(0);
     expect(next.record().board!.orders.slice(0, 2).map((o) => o.at)).toEqual(['otto', 'open']);
     expect(next.record().board!.own).toEqual({ n: 0, sum: 0 });
-    next.ui.tick(OTTO_TRIP_S - 22);
+    next.ui.tick(whole - 22);
     expect(next.record().board!.out).toBeDefined();
     expect(next.ui.homeButton()).toEqual({ show: true, badge: 0 });
     next.ui.tick(3);
@@ -1962,7 +2070,15 @@ describe("Otto's delivery after a yes is worth more than the rent given up", () 
       expect(t.openingHomeSub).toBe(row('Home · under the title'));
       expect(t.openingOttoFirst(money(OTTO_BRINGS, l), money(OTTO_RENT, l))).toBe(row('Home · Otto, the first visit'));
       expect(t.openingOttoBack(money(96, l))).toBe(row('Home · Otto reports a delivery'));
-      expect(t.openingOttoOut).toBe(row('Home · Otto is out'));
+      // (how long he is still out: the page writes a plain space between the number and its unit)
+      expect(t.openingOttoOut(4).replace(/\u00a0/g, ' ')).toBe(row('Home · Otto is out'));
+      expect(t.openingOutRow(4).replace(/\u00a0/g, ' ')).toBe(row('Home · the row Otto is out on'));
+      // the owner's answers of 24 December: the free repair's card, the cash row
+      expect(t.openingRepair).toBe(row('The free repair, the title'));
+      expect(t.openingRepairFree).toBe(row('The free repair, the button'));
+      expect(t.openingThirdLeft).toBe(row("The free repair, the van's condition"));
+      expect(t.openingCash).toBe(row('Home · the cash row'));
+      expect(t.openingOttoOff).toBe(row('Home · Otto is off for the day'));
       expect(t.openingOttoReady).toBe(row('Home · Otto is free'));
       expect(t.openingOttoAway).toBe(row('Home · Otto is back, the player is not'));
       expect(t.openingOttoNewDay(5, 6)).toBe(row('Home · a day completed'));
@@ -2046,7 +2162,9 @@ describe('Home: the rules of the list', () => {
     const r = { ...done(), board: b };
     storeRecord(r);
     expect([...store.kept.keys()]).toEqual([KEY]);
-    expect(loadRecord()).toEqual(r);
+    // (with Otto out, the moment of the writing goes with his clock)
+    expect(loadRecord()).toEqual({ ...r, board: { ...b, out: { ...b.out, at: NOW } } });
+    expect(b.out).toEqual({ id: `${ORDER_LIST}1-1`, left: ottoTripS(0.6) });
     // an order of the player's is open again after a page loaded again: the game keeps none
     const mine = assign(board(), `${ORDER_LIST}1-1`, `${ORDER_LIST}1-2`);
     expect(mine.orders[1].at).toBe('mine');
@@ -2065,7 +2183,7 @@ describe('Home: the rules of the list', () => {
       expect(readRecord(JSON.stringify({ ...rest, board: bad }))).toEqual(rest);
     }
     // a clock that reads longer than a delivery takes is a delivery's time at most
-    expect(readBoard({ ...b, out: { id: `${ORDER_LIST}1-1`, left: 9999 } })!.out!.left).toBe(OTTO_TRIP_S);
+    expect(readBoard({ ...b, out: { id: `${ORDER_LIST}1-1`, left: 9999 } })!.out!.left).toBe(ottoTripS(0.6));
     // and a record kept before the board existed has none
     expect(readRecord(JSON.stringify(rest)).board).toBeUndefined();
   });
@@ -2075,7 +2193,7 @@ describe('Home: the rules of the list', () => {
     const [a1, a2, a3] = b.orders.map((o) => o.id);
     const both = assign(b, a1, a2);
     expect(both.orders.map((o) => o.at)).toEqual(['otto', 'mine', 'open', 'open', 'open']);
-    expect(both.out).toEqual({ id: a1, left: OTTO_TRIP_S });
+    expect(both.out).toEqual({ id: a1, left: ottoTripS(0.6) });
     expect(both.ottoDay).toBe(1);
     expect(ottoFree(both)).toBe(false);
     // Otto alone, the player alone
@@ -2100,10 +2218,10 @@ describe('Home: the rules of the list', () => {
   it('Otto’s delivery runs down with the time given it, finishes once and is owed once; nothing runs without one', () => {
     const b = assign(board({ orders: [order(1, { pay: 200 }), order(2)] }), `${ORDER_LIST}1-1`, null);
     let t = ottoTick(b, 20);
-    expect(t.out).toEqual({ id: `${ORDER_LIST}1-1`, left: OTTO_TRIP_S - 20 });
+    expect(t.out).toEqual({ id: `${ORDER_LIST}1-1`, left: ottoTripS(0.6) - 20 });
     expect(t.owed).toEqual({ n: 0, sum: 0 });
     expect(ottoTick(b, 0)).toBe(b);
-    t = ottoTick(t, OTTO_TRIP_S - 20);
+    t = ottoTick(t, ottoTripS(0.6) - 20);
     expect(t.out).toBeUndefined();
     expect('out' in t).toBe(false);
     expect(t.orders[0]).toMatchObject({ at: 'done', by: 'otto' });
@@ -2112,7 +2230,7 @@ describe('Home: the rules of the list', () => {
     expect(ottoTick(t, 500)).toBe(t);
     expect(ottoFree(t)).toBe(true);
     // a second one adds to what is owed
-    t = ottoTick(assign(t, `${ORDER_LIST}1-2`, null), 100);
+    t = ottoTick(assign(t, `${ORDER_LIST}1-2`, null), TRIP_MAX);
     expect(t.owed).toEqual({ n: 2, sum: 216 });
     expect(t.ottoDay).toBe(2);
     expect(dayOver(t)).toBe(true);
@@ -2204,7 +2322,7 @@ describe('Home: the rules of the list', () => {
     // the order the player has on board says so and does not answer
     expect(homeView({ ...done(), board: assign(board(), null, `${ORDER_LIST}1-2`) }, true).rows[1]).toMatchObject({ mark: 'you', can: false });
 
-    const back = { ...done(), board: mineDelivered(assign(ottoTick(out.board, OTTO_TRIP_S), null, `${ORDER_LIST}1-2`), `${ORDER_LIST}1-2`, 214) };
+    const back = { ...done(), board: mineDelivered(assign(ottoTick(out.board, TRIP_MAX), null, `${ORDER_LIST}1-2`), `${ORDER_LIST}1-2`, 214) };
     const b = homeView(back, true);
     expect(b).toMatchObject({ today: { n: 2, sum: 192 }, open: 3, of: 5, own: { kind: 'own', sum: 214 }, step: 'otto' });
     expect(b.otto).toMatchObject({ line: 'back', sum: 96 });
@@ -2255,7 +2373,7 @@ describe('Home: the loop after the opening', () => {
     ui.tick(0.1);
     take();
     // his clock is the game's own
-    ui.tick(OTTO_TRIP_S - 2);
+    ui.tick(ottoTripS(his.km) - 2);
     expect(record().board!.out).toBeDefined();
     expect(ui.homeButton()).toEqual({ show: true, badge: 0 });
     ui.tick(2);
@@ -2378,7 +2496,7 @@ describe('Home: the loop after the opening', () => {
       store.kept.set(KEY, JSON.stringify({ ...r, board: { ...r.board!, out: undefined, orders: r.board!.orders.map((o) => ({ ...o, at: 'done', by: 'me' })) } }));
     };
     // unfinished: the same list, nothing refilled
-    ui.tick(OTTO_TRIP_S + 1);
+    ui.tick(TRIP_MAX + 1);
     // (a page loaded again: the player's order, still on board, is open again)
     const visit = (s: ReturnType<typeof screen>) => {
       expect(s.ui.wanted(s.visit)).toBe(false);
@@ -2506,7 +2624,7 @@ describe('Home: the loop after the opening', () => {
     said.act!({ kind: 'skip' });
     expect(game.orders).toHaveLength(orders);
     // Otto is back: he can be sent again, the player still has theirs
-    ui.tick(OTTO_TRIP_S);
+    ui.tick(TRIP_MAX);
     const cash = game.cash;
     ui.tapHome();
     expect(said.home!.step).toEqual({ who: 'otto', text: 'Tap one for Otto' });
@@ -2518,7 +2636,7 @@ describe('Home: the loop after the opening', () => {
     expect(said.home!.go).toEqual({ kind: 'send', label: 'Send Otto', on: true });
     said.act!({ kind: 'go' });
     expect(said.home).toBeNull();
-    expect(record().board!.out).toEqual({ id: third, left: OTTO_TRIP_S });
+    expect(record().board!.out).toEqual({ at: NOW, id: third, left: ottoTripS(record().board!.orders.find((o) => o.id === third)!.km) });
     expect(game.cash).toBe(cash + share(his.pay));
     // the order on board is the one it was, with the clock it had: not begun again
     expect(game.orders).toHaveLength(orders);
@@ -2555,7 +2673,7 @@ describe('Home: the loop after the opening', () => {
       expect(g.job).toBe(job);
       expect(s.record().board!.orders.map((o) => o.at)).toEqual(['otto', 'open', 'open', 'open', 'open']);
       // with nothing marked, the yellow button is Otto's and cannot be pressed
-      s.ui.tick(OTTO_TRIP_S);
+      s.ui.tick(TRIP_MAX);
       s.ui.tapHome();
       expect(s.said.home!.go).toEqual({ kind: 'send', label: 'Send Otto', on: false });
     }
@@ -2606,7 +2724,7 @@ describe('Home: the loop after the opening', () => {
 
   it('the visit that completes a day still shows what Otto has to report; his day counts his delivery of the opening on every visit of the first day', () => {
     const { ui, said, record, his } = driving();
-    ui.tick(OTTO_TRIP_S);
+    ui.tick(TRIP_MAX);
     const r = record();
     store.kept.set(KEY, JSON.stringify({ ...r, board: { ...r.board!, orders: r.board!.orders.map((o) => (o.at === 'done' ? o : { ...o, at: 'done', by: 'me' })) } }));
     const s = screen();
@@ -2627,5 +2745,433 @@ describe('Home: the loop after the opening', () => {
     } finally {
       sums.german = false;
     }
+  });
+});
+
+/**
+ * The owner's answers of 24 December 2026 to three open points, built in the trial only. Every number and rule
+ * here is the trial's, not a decision for the live game.
+ */
+describe('Otto’s time for a delivery is a real drive’s, by the order’s distance', () => {
+  const order = (n: number, over: Partial<BoardOrder> = {}): BoardOrder => ({ id: `${ORDER_LIST}1-${n}`, drop: { lon: 0.1 * n, lat: 0.2 }, km: 0.6, pay: 160, at: 'open', ...over });
+  const done = (r: OpeningRecord = fresh()): OpeningRecord => ({ ...r, stage: 'done', otto: true, brought: true, visited: true });
+
+  // "I think we should make it longer maybe, more realtime. So in the mechanics it is first almost a question if
+  // you use him cause there s not so many tasks yet. The real advantage shows in the build and when more tasks
+  // are available". Until then every delivery took him 45 s of play.
+  it('out and back along roads at a town’s pace, and the loading: minutes, not 45 seconds', () => {
+    // the three numbers are this session's guess for the trial
+    expect([OTTO_ROAD, OTTO_KMH, OTTO_LOAD_S]).toEqual([1.35, 30, 30]);
+    // 0.4 km: 1.08 km by road at 30 km/h is 129.6 s, and 30 s of loading
+    expect(ottoTripS(0.4)).toBe(160);
+    expect(ottoTripS(0.6)).toBe(224);
+    expect(ottoTripS(0.9)).toBe(322);
+    // the widened band's farthest order
+    expect(ottoTripS(1.2)).toBe(419);
+    // every order of a list takes him between 2 min 40 s and 5 min 22 s, and a farther one longer
+    const [near, far] = ORDER_KM.map(ottoTripS);
+    expect([near, far]).toEqual([160, 322]);
+    for (let km = ORDER_KM[0]; km < ORDER_KM[1]; km += 0.05) expect(ottoTripS(km + 0.05)).toBeGreaterThan(ottoTripS(km));
+    expect(ottoTripS(0)).toBe(OTTO_LOAD_S);
+  });
+
+  it('the order given to him sets his clock; a kept clock is never longer than that order takes', () => {
+    const b = { ...firstBoard([order(1, { km: 0.4, pay: 120 }), order(2, { km: 0.9, pay: 200 })]) };
+    expect(assign(b, `${ORDER_LIST}1-1`, null).out).toEqual({ id: `${ORDER_LIST}1-1`, left: 160 });
+    const far = assign(b, `${ORDER_LIST}1-2`, null);
+    expect(far.out).toEqual({ id: `${ORDER_LIST}1-2`, left: 322 });
+    // 45 s on he is still out; he is done only when the whole drive is
+    expect(ottoTick(far, 45).out).toEqual({ id: `${ORDER_LIST}1-2`, left: 277 });
+    expect(ottoTick(far, 321).owed).toEqual({ n: 0, sum: 0 });
+    expect(ottoTick(far, 322).owed).toEqual({ n: 1, sum: share(200) });
+    expect(readBoard({ ...far, out: { id: `${ORDER_LIST}1-2`, left: 9999 } })!.out!.left).toBe(322);
+    expect(readBoard({ ...far, out: { id: `${ORDER_LIST}1-2`, left: 100.5 } })!.out!.left).toBe(100.5);
+  });
+
+  it('Home says how many minutes he is still out, on his line and on his row, in three languages', () => {
+    expect([1, 59, 60, 61, 160, 322].map(minutesLeft)).toEqual([1, 1, 1, 2, 3, 6]);
+    expect(minutesLeft(0)).toBe(1);
+    const out = { ...done(), board: assign(firstBoard([order(1, { km: 0.9, pay: 200 }), order(2)]), `${ORDER_LIST}1-1`, null) };
+    const v = homeView(out, true);
+    expect(v.otto).toMatchObject({ line: 'out', left: 322 });
+    expect(v.rows[0]).toMatchObject({ mark: 'out', left: 322 });
+    expect('left' in v.rows[1]).toBe(false);
+    expect(homeView({ ...out, board: ottoTick(out.board, 200) }, true).rows[0].left).toBe(122);
+    // he is not out: nothing left
+    expect(homeView(done(), true).otto.left).toBe(0);
+    expect(en.openingOttoOut(3)).toBe("I'm on the road with one. Back in about 3\u00a0min.");
+    expect(de.openingOttoOut(3)).toBe('Ich bin mit einer unterwegs. In etwa 3\u00a0Min. zurück.');
+    expect(pt.openingOttoOut(3)).toBe('Estou na rua com uma. Volto em uns 3\u00a0min.');
+    expect([en, de, pt].map((t) => t.openingOutRow(6))).toEqual(['Otto · back in about 6\u00a0min', 'Otto · in etwa 6\u00a0Min. zurück', 'Otto · volta em uns 6\u00a0min']);
+  });
+
+  it('on the screen: sent with “Send Otto”, Home read again says the minutes left, and they run down with the game’s clock alone', () => {
+    const { ui, game, said, record } = atHome();
+    said.act!({ kind: 'tap', id: said.home!.rows[0].id });
+    said.act!({ kind: 'go' });
+    const his = record().board!.orders[0];
+    const whole = ottoTripS(his.km);
+    expect(whole).toBeGreaterThanOrEqual(160);
+    expect(record().board!.out).toEqual({ at: NOW, id: his.id, left: whole });
+    ui.tapHome();
+    expect(said.home!.otto).toMatchObject({ line: 'out', says: `I'm on the road with one. Back in about ${minutesLeft(whole)}\u00a0min.` });
+    expect(said.home!.rows[0]).toMatchObject({ mark: 'out', can: false, who: `Otto · back in about ${minutesLeft(whole)}\u00a0min` });
+    said.act!({ kind: 'skip' });
+    // 45 s on he is still out (he was back by then until this change), and nothing is owed or paid
+    const cash = game.cash;
+    ui.tick(45);
+    expect(record().board!.out!.left).toBeCloseTo(whole - 45, 6);
+    expect(record().board!.owed).toEqual({ n: 0, sum: 0 });
+    expect(ui.homeButton()).toEqual({ show: true, badge: 0 });
+    // a minute and a bit before he is back
+    ui.tick(whole - 45 - 61);
+    ui.tapHome();
+    expect(said.home!.otto.says).toBe("I'm on the road with one. Back in about 2\u00a0min.");
+    // while Home holds the game no step is made (`Game.update` makes none while `held`); and a step that does
+    // come with Home up moves nothing of his
+    expect(game.held).toBe(true);
+    const left = record().board!.out!.left;
+    ui.tick(500);
+    expect(record().board!.out!.left).toBe(left);
+    said.act!({ kind: 'skip' });
+    // a page loaded again at the same moment: the clock is as it was written
+    const next = screen({ cash });
+    expect(next.ui.wanted(next.visit)).toBe(false);
+    expect(next.record().board!.out!.left).toBe(left);
+    next.ui.tick(0.1);
+    next.ui.tick(left - 0.2);
+    expect(next.record().board!.out!.left).toBeCloseTo(0.1, 6);
+    next.ui.tick(0.2);
+    expect(next.record().board!.out).toBeUndefined();
+    expect(next.record().board!.owed).toEqual({ n: 1, sum: share(his.pay) });
+    // and still paid only at Home: nothing on the road
+    expect(next.game.cash).toBe(cash);
+    expect(next.ui.homeButton()).toEqual({ show: true, badge: 1 });
+    next.ui.tapHome();
+    next.said.act!({ kind: 'skip' });
+    expect(next.game.cash).toBe(cash + share(his.pay));
+  });
+});
+
+describe('Otto’s share is not cut by the drivers’ limit for a day', () => {
+  // `staff.ts` lets all drivers together bring $600 on a calendar day (`DAY_MAX`). The trial keeps its own
+  // record and does not use the staff book: a day of the trial is one list, and three lists can be played in
+  // one sitting. He is paid in full for all of them.
+  it('three lists in one sitting, every order driven by Otto: each share is paid whole, far beyond $600', () => {
+    expect(DAY_MAX).toBe(600);
+    const list = (day: number, n: number): BoardOrder[] => Array.from({ length: n }, (_, i) => {
+      // near and far orders, as a list has them: $120 to $200
+      const km = [0.4, 0.55, 0.7, 0.9][i % 4];
+      return { id: `${ORDER_LIST}${day}-${i + 1}`, drop: { lon: 0.01 * i, lat: 0.2 }, km, pay: orderPay(km), at: 'open' as const };
+    });
+    let r: OpeningRecord = { ...fresh(), stage: 'done', otto: true, brought: true, visited: true, board: firstBoard(list(1, DEMAND_START)) };
+    let paid = 0;
+    let due = 0;
+    const days: number[] = [];
+    for (let day = 1; day <= 3; day++) {
+      days.push(r.board!.orders.length);
+      for (const o of r.board!.orders) {
+        // sent at Home, driven for as long as the order takes, reported and paid at Home
+        r = { ...r, board: assign(r.board!, o.id, null) };
+        expect(r.board!.out).toEqual({ id: o.id, left: ottoTripS(o.km) });
+        r = { ...r, board: ottoTick(r.board!, ottoTripS(o.km)) };
+        const s = settle(r);
+        expect(s.pay).toBe(share(o.pay));
+        paid += s.pay;
+        due += share(o.pay);
+        r = s.record;
+      }
+      expect(dayOver(r.board!)).toBe(true);
+      r = { ...r, board: nextDay(r.board!, list(day + 1, demandAfter(r.board!.demand))) };
+    }
+    expect(days).toEqual([5, 6, 7]);
+    // eighteen deliveries, each at 60% of its pay: nothing was held back at $600
+    expect(paid).toBe(due);
+    expect(paid).toBeGreaterThan(DAY_MAX * 2);
+    // the first list alone stays under the staff book's day; with the second it is passed, and nothing is held back
+    expect(list(1, 5).reduce((n, o) => n + share(o.pay), 0)).toBeLessThan(DAY_MAX);
+    expect([...list(1, 5), ...list(2, 6)].reduce((n, o) => n + share(o.pay), 0)).toBeGreaterThan(DAY_MAX);
+  });
+
+  it('on the screen: three lists closed at Home in one sitting pay every one of his shares', () => {
+    const { ui, game, said, record } = atHome();
+    said.act!({ kind: 'skip' });
+    let paid = 0;
+    let due = 0;
+    for (let day = 1; day <= 3; day++) {
+      const n = record().board!.orders.length;
+      expect(n).toBe(DEMAND_START + day - 1);
+      for (let i = 0; i < n; i++) {
+        ui.tapHome();
+        const row = said.home!.rows[0];
+        const pay = record().board!.orders.find((o) => o.id === row.id)!.pay;
+        const before = game.cash;
+        said.act!({ kind: 'tap', id: row.id });
+        said.act!({ kind: 'go' });
+        // (what he had to report from the order before is paid as this visit closes)
+        paid += game.cash - before;
+        due += share(pay);
+        ui.tick(TRIP_MAX);
+      }
+      // the visit that turns the day pays the last one of it
+      const before = game.cash;
+      ui.tapHome();
+      said.act!({ kind: 'skip' });
+      paid += game.cash - before;
+    }
+    expect(record().board!.day).toBe(4);
+    expect(paid).toBe(due);
+    expect(paid).toBeGreaterThan(DAY_MAX);
+  });
+});
+
+describe('the cash row on Home', () => {
+  // The owner, 24 December 2026, asked whether Home should show the cash it covers at the top of the screen:
+  // "I guess so i m not sure what you mean". One plain row, as the approved study draws it.
+  it('shows the player’s cash now: before Otto’s share on the first visit, with it on the next, in three languages', () => {
+    const { ui, game, said } = atHome();
+    const cash = game.cash;
+    expect(said.home!.cash).toEqual({ label: 'Cash', sum: `$${cash}` });
+    said.act!({ kind: 'skip' });
+    expect(game.cash).toBe(cash + OTTO_BRINGS);
+    ui.tapHome();
+    expect(said.home!.cash).toEqual({ label: 'Cash', sum: `$${cash + OTTO_BRINGS}` });
+    // a sum with cents in it is shown in whole dollars, as the cash at the top is
+    game.cash += 0.6;
+    said.act!({ kind: 'skip' });
+    ui.tapHome();
+    expect(said.home!.cash.sum).toBe(`$${cash + OTTO_BRINGS}`);
+    expect([en.openingCash, de.openingCash, pt.openingCash]).toEqual(['Cash', 'Bargeld', 'Dinheiro']);
+  });
+});
+
+describe('Otto’s trip goes on while the game is closed', () => {
+  // The owner, 24 December 2026, asked "Let his trip go on while the game is closed, paid when you come back":
+  // "Yes". Until then his clock stood across a closed page. A rule of the trial.
+  const order = (n: number, over: Partial<BoardOrder> = {}): BoardOrder => ({ id: `${ORDER_LIST}1-${n}`, drop: { lon: 0.1 * n, lat: 0.2 }, km: 0.6, pay: 160, at: 'open', ...over });
+  const out = (at?: number): Board => {
+    const b = assign(firstBoard([order(1), order(2)]), `${ORDER_LIST}1-1`, null);
+    return at === undefined ? b : { ...b, out: { ...b.out!, at } };
+  };
+
+  it('the rule: the time since the record was written is taken off his delivery; done once at its end; never negative, never more than his trip', () => {
+    const whole = ottoTripS(0.6);
+    expect(whole).toBe(224);
+    // a minute away
+    expect(ottoAway(out(NOW), NOW + 60000).out).toEqual({ id: `${ORDER_LIST}1-1`, left: whole - 60, at: NOW + 60000 });
+    // the same moment read twice counts once
+    const once = ottoAway(out(NOW), NOW + 60000);
+    expect(ottoAway(once, NOW + 60000)).toEqual(once);
+    // away for longer than his delivery: done by him and owed once, nothing more
+    for (const away of [whole * 1000, 3600000, 365 * 86400000, Number.MAX_SAFE_INTEGER - NOW]) {
+      const back = ottoAway(out(NOW), NOW + away);
+      expect(back.out).toBeUndefined();
+      expect(back.owed).toEqual({ n: 1, sum: share(160) });
+      expect(back.orders.map((o) => o.at)).toEqual(['done', 'open']);
+      expect(ottoAway(back, NOW + away + 3600000)).toEqual(back);
+    }
+    // a clock set back: nothing is counted and nothing given back, and the time is counted from the new moment
+    const setBack = ottoAway(out(NOW), NOW - 86400000);
+    expect(setBack.out).toEqual({ id: `${ORDER_LIST}1-1`, left: whole, at: NOW - 86400000 });
+    expect(ottoAway(setBack, NOW - 86400000 + 10000).out!.left).toBe(whole - 10);
+    // a record from before this rule has no moment: nothing counted, and counted from now on
+    expect(ottoAway(out(), NOW + 3600000).out).toEqual({ id: `${ORDER_LIST}1-1`, left: whole, at: NOW + 3600000 });
+    // no clock that can be read, and nobody out: as it was
+    expect(ottoAway(out(NOW), NaN)).toEqual(out(NOW));
+    const none = firstBoard([order(1)]);
+    expect(ottoAway(none, NOW + 1e9)).toBe(none);
+    // the moment is kept with the record; one that cannot be read is dropped and counts nothing
+    expect(readBoard(JSON.parse(JSON.stringify(out(NOW))))!.out).toEqual({ id: `${ORDER_LIST}1-1`, left: whole, at: NOW });
+    for (const bad of [-1, 'x', null, Infinity]) expect(readBoard({ ...out(), out: { id: `${ORDER_LIST}1-1`, left: 100, at: bad } })!.out).toEqual({ id: `${ORDER_LIST}1-1`, left: 100 });
+  });
+
+  /** Otto sent out from the first visit to Home, the player on the road with nothing on board */
+  const sent = () => {
+    const s = atHome();
+    s.said.act!({ kind: 'tap', id: s.said.home!.rows[0].id });
+    s.said.act!({ kind: 'go' });
+    const his = s.record().board!.orders[0];
+    return { ...s, his, whole: ottoTripS(his.km) };
+  };
+  const again = (cash: number) => {
+    const next = screen({ cash });
+    expect(next.ui.wanted(next.visit)).toBe(false);
+    return next;
+  };
+
+  it('a page closed for a minute: a minute of his delivery is gone as it is loaded again; nothing is paid or owed yet', () => {
+    const { ui, game, record, his, whole } = sent();
+    ui.tick(10);
+    expect(record().board!.out).toEqual({ id: his.id, left: whole - 10, at: NOW });
+    const cash = game.cash;
+    vi.setSystemTime(NOW + 60000);
+    const next = again(cash);
+    expect(next.record().board!.out).toEqual({ id: his.id, left: whole - 70, at: NOW + 60000 });
+    expect(next.record().board!.owed).toEqual({ n: 0, sum: 0 });
+    expect(next.game.cash).toBe(cash);
+    // from there his clock is the game's own again
+    next.ui.tick(20);
+    expect(next.record().board!.out!.left).toBeCloseTo(whole - 90, 6);
+    // and Home says the minutes left after the time away
+    next.ui.tapHome();
+    expect(next.said.home!.otto.says).toBe(`I'm on the road with one. Back in about ${minutesLeft(whole - 90)}\u00a0min.`);
+  });
+
+  it('a page closed for longer than his delivery: he is back, owed once and paid once at Home, also over more pages loaded', () => {
+    const { game, his } = sent();
+    const cash = game.cash;
+    vi.setSystemTime(NOW + 3600000);
+    const next = again(cash);
+    expect(next.record().board!.out).toBeUndefined();
+    expect(next.record().board!.owed).toEqual({ n: 1, sum: share(his.pay) });
+    expect(next.record().board!.orders[0]).toMatchObject({ at: 'done', by: 'otto' });
+    // nothing is paid at the loading, and nothing on the road: the Home button's badge says he is back
+    expect(next.game.cash).toBe(cash);
+    expect(next.ui.homeButton()).toEqual({ show: true, badge: 1 });
+    // loaded again a day later, before Home was seen: still owed once
+    vi.setSystemTime(NOW + 86400000);
+    const third = again(cash);
+    expect(third.record().board!.owed).toEqual({ n: 1, sum: share(his.pay) });
+    expect(third.game.cash).toBe(cash);
+    third.ui.tapHome();
+    expect(third.said.home!.otto).toMatchObject({ line: 'back', says: `Delivered. $${share(his.pay)} for you. Which one next?` });
+    third.said.act!({ kind: 'skip' });
+    expect(third.game.cash).toBe(cash + share(his.pay));
+    // and after it was paid: no page loaded later pays it again
+    vi.setSystemTime(NOW + 2 * 86400000);
+    const fourth = again(cash + share(his.pay));
+    expect(fourth.record().board!.owed).toEqual({ n: 0, sum: 0 });
+    fourth.ui.tapHome();
+    fourth.said.act!({ kind: 'skip' });
+    expect(fourth.game.cash).toBe(cash + share(his.pay));
+  });
+
+  it('a clock set back while the page was closed takes nothing from him and gives him nothing; one set a year on ends his one delivery and no more', () => {
+    const a = sent();
+    a.ui.tick(10);
+    vi.setSystemTime(NOW - 7 * 86400000);
+    const back = again(a.game.cash);
+    expect(back.record().board!.out).toEqual({ id: a.his.id, left: a.whole - 10, at: NOW - 7 * 86400000 });
+    vi.setSystemTime(NOW + 365 * 86400000);
+    const on = again(a.game.cash);
+    expect(on.record().board!.out).toBeUndefined();
+    expect(on.record().board!.owed).toEqual({ n: 1, sum: share(a.his.pay) });
+    expect(on.record().board!.orders.filter((o) => o.at === 'done')).toHaveLength(1);
+  });
+
+  it('the page out of sight and seen again without loading: the time between counts the same; in a page in sight a card or Home still holds his clock', () => {
+    const { ui, game, said, record, his, whole } = sent();
+    ui.tick(10);
+    // out of sight: the moment is written
+    vi.setSystemTime(NOW + 5000);
+    ui.away(true);
+    expect(record().board!.out).toEqual({ id: his.id, left: whole - 10, at: NOW + 5000 });
+    vi.setSystemTime(NOW + 65000);
+    ui.away(false);
+    expect(record().board!.out).toEqual({ id: his.id, left: whole - 70, at: NOW + 65000 });
+    // seen again a second time with no going between: nothing more
+    ui.away(false);
+    expect(record().board!.out!.left).toBe(whole - 70);
+    // in sight, Home up for five minutes of the wall clock: his clock stands (the game is held)
+    ui.tapHome();
+    expect(game.held).toBe(true);
+    vi.setSystemTime(NOW + 365000);
+    ui.tick(300);
+    said.act!({ kind: 'skip' });
+    // (his clock is written every five seconds of the game's time)
+    ui.tick(5);
+    expect(record().board!.out!.left).toBeCloseTo(whole - 75, 6);
+    // gone with Home up until he is done: Home, seen again, says so, and pays as it is closed at home
+    const cash = game.cash;
+    ui.tapHome();
+    ui.away(true);
+    vi.setSystemTime(NOW + 3600000);
+    ui.away(false);
+    expect(record().board!.out).toBeUndefined();
+    expect(said.home!.otto.line).toBe('back');
+    said.act!({ kind: 'skip' });
+    expect(game.cash).toBe(cash + share(his.pay));
+  });
+
+  it('with the switch off nothing of it is read, written or counted', () => {
+    const { game } = sent();
+    const kept = store.kept.get(KEY);
+    vi.setSystemTime(NOW + 3600000);
+    const off = screen({ cash: game.cash, trial: { on: false, again: false } });
+    off.ui.away(true);
+    off.ui.away(false);
+    off.ui.tick(100);
+    expect(store.kept.get(KEY)).toBe(kept);
+  });
+});
+
+describe('Otto is off for the day once nothing of today’s list is left for him', () => {
+  // The owner, 24 December 2026: "when all his task s are done he can be seen back in the menu feierabend für
+  // haute" (he means "Feierabend für heute"). A rule of the trial; the words are drafts.
+  const order = (n: number, over: Partial<BoardOrder> = {}): BoardOrder => ({ id: `${ORDER_LIST}1-${n}`, drop: { lon: 0.1 * n, lat: 0.2 }, km: 0.6, pay: 160, at: 'open', ...over });
+  const done = (b: Board): OpeningRecord => ({ ...fresh(), stage: 'done', otto: true, brought: true, visited: true, board: b });
+  const by = (who: 'otto' | 'me') => ({ at: 'done' as const, by: who });
+
+  it('the rule: not while an order is open for him or he is out; with the last one the player’s, or his ten reached, he is off', () => {
+    const b = firstBoard([order(1, by('otto')), order(2, by('otto')), order(3, { at: 'mine' })]);
+    // every order delivered or taken, he is not out, nothing to report: off, at home and away from it
+    expect(homeView(done(b), true).otto.line).toBe('off');
+    expect(homeView(done(b), false).otto.line).toBe('off');
+    // one still open for him: not off
+    const open = firstBoard([order(1, by('otto')), order(2), order(3, { at: 'mine' })]);
+    expect(homeView(done(open), true).otto.line).toBe('ready');
+    // he is out on the last one: out, not off
+    const last = assign(firstBoard([order(1, by('otto')), order(2)]), `${ORDER_LIST}1-2`, null);
+    expect(homeView(done(last), true).otto.line).toBe('out');
+    // back from it with the player's still on board: he reports, and is off (the sum is with it)
+    const back = ottoTick({ ...last, orders: [...last.orders, order(3, { at: 'mine' })] }, TRIP_MAX);
+    expect(homeView(done(back), true).otto).toMatchObject({ line: 'off', sum: share(160) });
+    // (away from home he asks the player home first, as ever)
+    expect(homeView(done(back), false).otto.line).toBe('away');
+    // his ten of a day reached while orders are open: off, and no row is his
+    const ten = { ...firstBoard([order(1), order(2)]), ottoDay: OTTO_DAY_MAX };
+    expect(homeView(done(ten), true).otto.line).toBe('off');
+    expect(homeView(done({ ...ten, ottoDay: OTTO_DAY_MAX - 1 }), true).otto.line).toBe('ready');
+    // the first visit, and the visit that turns the day, keep their own lines; a browser without a list is not off
+    expect(homeView({ ...done(b), visited: false }, true).otto.line).toBe('first');
+    expect(homeView(done(b), true, { otto: null, me: null }, 5).otto.line).toBe('newDay');
+    expect(homeView(done(firstBoard([])), true).otto.line).toBe('ready');
+  });
+
+  it('on the screen: Otto has delivered all but the player’s own, which is on board: Home shows him off for the day, in three languages', () => {
+    const { ui, game, said, record, take } = atHome();
+    // the player takes one, Otto one after the other all the rest
+    const rows = said.home!.rows.map((r) => r.id);
+    said.act!({ kind: 'tap', id: rows[0] });
+    said.act!({ kind: 'tap', id: rows[1] });
+    said.act!({ kind: 'go' });
+    ui.tick(0.1);
+    take();
+    expect(game.order?.id).toBe(rows[1]);
+    for (let i = 2; i <= rows.length; i++) {
+      ui.tick(TRIP_MAX);
+      ui.tapHome();
+      // while one is open for him he is never off
+      if (i < rows.length) {
+        expect(said.home!.otto.line).toBe('back');
+        expect(said.home!.otto.says).not.toContain('Done for today');
+        said.act!({ kind: 'tap', id: rows[i] });
+        said.act!({ kind: 'go' });
+      }
+    }
+    // the last of his is done; the player's own is still on board. He reports it and is off
+    const last = record().board!.orders.find((o) => o.id === rows[rows.length - 1])!;
+    expect((JSON.parse(store.kept.get(KEY)!) as OpeningRecord).board!.orders.map((o) => o.at).sort()).toEqual(['done', 'done', 'done', 'done', 'mine']);
+    expect(said.home!.otto).toMatchObject({ line: 'off', says: `Delivered: $${share(last.pay)} for you. Done for today.` });
+    expect(said.home!.rows.map((r) => [r.mark, r.can])).toEqual([['you', false]]);
+    const cash = game.cash;
+    said.act!({ kind: 'skip' });
+    expect(game.cash).toBe(cash + share(last.pay));
+    // read again: paid, nothing to report, off
+    ui.tapHome();
+    expect(said.home!.otto).toMatchObject({ line: 'off', says: 'Done for today.' });
+    said.act!({ kind: 'skip' });
+    expect(game.cash).toBe(cash + share(last.pay));
+    expect([en.openingOttoOff, de.openingOttoOff, pt.openingOttoOff]).toEqual(['Done for today.', 'Feierabend für heute.', 'Por hoje, encerrei.']);
   });
 });

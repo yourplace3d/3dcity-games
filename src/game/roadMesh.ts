@@ -3,7 +3,7 @@
  * close as the game's camera its pixels show; the ribbons keep kerbs and lane dashes sharp.
  */
 
-import { addSurface } from './surfaceDetail';
+import { addSurface, RELIEF } from './surfaceDetail';
 import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Pt } from '../geo/polygon';
@@ -12,11 +12,7 @@ import type { RoadLine, RoadNet } from './roads';
 import { deckWidth, overWaterRuns } from './river';
 import { PORTAL_M } from './tunnels';
 
-/**
- * Seen from straight above a hill looks flat. The light is made to treat every slope as this many
- * times steeper than it is, so the side of a hill away from the sun is clearly darker.
- */
-export const RELIEF = 3.2;
+export { RELIEF };
 
 /** Give a mesh's surface the leaning normals that make its slopes show (y is up). */
 export function showRelief(geo: BufferGeometry): void {

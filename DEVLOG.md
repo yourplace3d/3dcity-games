@@ -715,8 +715,13 @@ multiplayer repository. Everything here is behind `?try=haulage`, on a preview a
   screen's first text and a line in the menu lead to the second card.
 - **"Bring my game"** keeps everything the player owns. Their own amount is back as Otto starts to speak, and the
   "Bank $…" line is away while the minus shows. Otto pays what fits under $1,000,000 and says the sum that arrived.
-- **How it was** is asked on a card, at most once a page and three times in all. **There is no mailbox yet:** the
-  table is not applied, the preview says so on the card, and a text is never shown as sent.
+- **How it was** is asked on a card, at most once a page and three times in all. The table is on the
+  server since 24 December; a preview sends nothing, says so on the card, and never shows a text as sent.
+- **A link straight to a place** never shows the start screen, so one line over the game says "The new story: play it",
+  once a page load, for who carried on as before. The house button, or a click on the line, opens the second card.
+- **The company of chapter 11 takes nobody on any more**, for everyone who has answered the card and for newcomers: no
+  first driver, no new depot, no new property team. Who has a driver, a depot or a team keeps them and can end them
+  under **Company**; that page is away once nothing of it is left. Taxi rides the player drives stay.
 - **"Start fresh"** puts the old game aside in this browser and begins at zero. A line in the menu switches between
   the two. The code of the online save and the homes' ownership go with their game, and nothing is asked of the server.
 
@@ -733,9 +738,16 @@ second tab, and in a preview's build, where the live game's entries came out as 
 **Not checked:** a real phone and its keyboard, Safari, a screen reader, a native reader of German or Portuguese, and
 the opening played to its end from "Start fresh". Nobody has played any of it.
 
-**Open for the owner:** applying the feedback table; going live; a reminder over the game when a link with a place
-skips the start screen (not drawn, not built); what becomes of things tied to the old chapters (the company opens at
-chapter 11), which a player in the middle of the old story can no longer reach.
+**The owner's answers, 24 December.** Asked whether this should go live, whether the feedback table should be applied
+once Codex's findings on it were fixed, whether a link straight to a place should bring the reminder too, and what should
+happen to the company that opens at chapter 11: "1-3 yes 4 it had no sense yet so i d say it s gone for good. We will not
+continue building it will we?" That what players already have of the company stays theirs, and that taxi rides stay, is
+this session's reading. Going live still has its steps: each merge, the counts' database change and the deploy.
+
+**The feedback table** ([`feedback.sql`](docs/supabase/feedback.sql), migration `feedback`) was applied on 24 December
+after Codex's findings: the 200 a day hold under simultaneous sends (40 at once with 10 places left on a local Postgres:
+10 taken, 30 "full"), blank and invisible text is refused, oversized text is refused unread. A browser can send and
+cannot read. Nothing has been sent to it from the game yet.
 
 ### The owner's five answers (24 December, later)
 

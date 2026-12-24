@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FEEDBACK_LIVE, sendFeedback, staged } from '../src/feedback';
-import { askDue, cardDue, evidence, inStory, KEY, ownStart, readReturning, reminds, sorted, type Choice, type Returning } from '../src/game/returning';
+import { sendFeedback, staged } from '../src/feedback';
+import { askDue, cardDue, companyGone, evidence, inStory, KEY, ownStart, readReturning, reminds, sorted, type Choice, type Returning } from '../src/game/returning';
 import { fresh, KEY as OPENING_KEY } from '../src/game/opening';
 import poor from './fixtures/returning/poor.json';
 import rich from './fixtures/returning/rich.json';
@@ -96,16 +96,45 @@ describe('when a player from before is asked how the new beginning was', () => {
     for (const choice of ['story', 'bring', 'fresh'] as const) expect(askDue(r({ choice }), later)).toBe('visit');
   });
 
-  it('a text goes nowhere while there is no mailbox, and is never said to be sent', async () => {
+  it('a text goes nowhere from a preview or the dev server, and is never said to be sent', async () => {
     const asked = vi.fn();
     vi.stubGlobal('fetch', asked);
     vi.stubGlobal('location', { search: '?try=haulage' });
-    expect(FEEDBACK_LIVE).toBe(false);
     expect(await sendFeedback('It was good', 'bring')).toBe('closed');
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_PREVIEW', 'pr-151');
+    expect(await sendFeedback('It was good', 'bring')).toBe('closed');
+    vi.unstubAllEnvs();
     expect(asked).not.toHaveBeenCalled();
     // the words that show a server's answers count with the trial's switch only
     expect(staged('?try=haulage,fbsent', false)).toBeNull();
     expect([staged('?try=haulage,fbsent', true), staged('?try=haulage,fbfull', true), staged('?try=haulage,fbfailed', true), staged('?try=haulage', true)]).toEqual(['sent', 'full', 'failed', null]);
     vi.unstubAllGlobals();
+  });
+
+  it("the live game sends the text as the server's function takes it, and says what the server said", async () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_PREVIEW', '');
+    vi.stubGlobal('location', { search: '' });
+    vi.stubGlobal('localStorage', { getItem: () => null });
+    let answer = new Response('"ok"', { status: 200 });
+    const asked = vi.fn(async (_url: string, _o: { body: string }) => answer);
+    vi.stubGlobal('fetch', asked);
+    expect(await sendFeedback('Gut 🚚', 'bring')).toBe('sent');
+    expect(asked.mock.calls[0][0]).toMatch(/\/rpc\/feedback_put$/);
+    expect(JSON.parse(asked.mock.calls[0][1].body)).toEqual({ topic: 'opening-back', choice: 'riches', lang: 'en', body: 'Gut 🚚' });
+    for (const [text, status, said] of [['"full"', 200, 'full'], ['"no"', 200, 'failed'], ['{}', 503, 'failed']] as const) {
+      answer = new Response(text, { status });
+      expect(await sendFeedback('Again', 'fresh')).toBe(said);
+    }
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('the company takes nobody on any more, but for who has not been asked yet, and with the switch off', () => {
+    expect(companyGone(null)).toBe(false);
+    expect(companyGone(at())).toBe(false);
+    for (const choice of ['asis', 'later', 'story', 'bring', 'fresh'] as const) expect(companyGone(at(choice)), choice).toBe(true);
+    expect(companyGone({ v: 1, kind: 'new' })).toBe(true);
   });
 });

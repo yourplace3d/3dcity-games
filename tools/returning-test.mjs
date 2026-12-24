@@ -333,6 +333,107 @@ try {
     ], (job) => job(), 2);
     console.log('play: as before without a Christmas run, Christmas links with theirs, and into the story from the menu, the address, the last place and a city');
   }
+  // straight to a place by its link: the start screen and its reminder are never seen, so one line says it over the game
+  if (TRIAL === '1' && part('over')) {
+    const HERE = '#49.45379,11.07449';
+    const playing = async (page) => {
+      await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.querySelector('#thin').hidden, null, { timeout: 120000 });
+      if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
+      await page.waitForFunction(() => document.body.dataset.screen === 'play');
+    };
+    // (its trophies had already, as two new ones waiting behind the line cut its time short: here a frame can take a second)
+    const asis = { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' }, '3da-trophies': { v: 1, got: { delivery: 20800, home: 20800 }, places: [] } };
+    /** Every line that comes up from now on, written down as it is added. */
+    const lines = (page) => page.evaluate(() => {
+      window.said = [];
+      new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => window.said.push(n.textContent)))).observe(document.querySelector('#toasts'), { childList: true });
+    });
+    /** A finger on the house button: at once, as a tap by name would wait for its pulse to stand still. */
+    const house = async (page) => {
+      const b = await page.locator('#btn-estate').boundingBox();
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    const line = (page, lang = 'en') => page.locator('#toasts .toast', { hasText: WORDS[lang].remind });
+    await each([
+      ...SIZES.flatMap((viewport) => Object.keys(LOCALE).map((lang) => async () => {
+        const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${HERE}`, viewport, lang, extra: { ...asis, '3da-mode': 'jobs' } });
+        await playing(page);
+        await line(page, lang).waitFor();
+        const b = await line(page, lang).boundingBox();
+        assert.ok(b.x >= 0 && b.x + b.width <= viewport.width, `${lang} ${viewport.width}: ${JSON.stringify(b)}`);
+        // (a picture can take longer than the line stays: where one is asked for, the tap is left out)
+        if (SHOTS) {
+          await shot(page, `over-${viewport.width}-${lang}`);
+          return done();
+        }
+        // on a touch screen the lines take no taps: the house button leads where the line does
+        await house(page);
+        assert.equal((await card(page)).title, WORDS[lang].how);
+        assert.equal(await page.evaluate(() => game.held), true, 'the game waits');
+        await tap(page, WORDS[lang].notNow);
+        await noCard(page, 'back in the game');
+        assert.deepEqual(await page.evaluate(() => [game.held, document.body.dataset.screen, document.querySelector('#pause').hidden]), [false, 'play', true]);
+        await done();
+      })),
+      // into the story from it
+      async () => {
+        const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${HERE}`, extra: { ...asis, '3da-mode': 'jobs' } });
+        await playing(page);
+        await line(page).waitFor();
+        await house(page);
+        await tap(page, WORDS.en.bring);
+        await page.waitForFunction(() => window.opening?.running(), null, { timeout: 120000 });
+        await playing(page);
+        assert.equal(await page.evaluate(() => game.held), false, 'the game is not left standing');
+        await done();
+      },
+      // not where it was just asked, not for a friend's wish, not for who is in the story, not after the start screen
+      ...[
+        ['asked now', HERE, {}, (page) => tap(page, WORDS.en.asBefore)],
+        ['a wish', `&xmas=Anna&from=Ben${HERE}`, asis],
+        ['the start screen', '', asis, (page) => page.locator('#places [data-first]').tap()],
+      ].map(([why, q, extra, first]) => async () => {
+        const { page, done } = await open('mid-story', { query: `?try=${PLAIN}${q}`, day: XMAS, extra: { ...extra, '3da-mode': 'jobs' } });
+        await lines(page);
+        await first?.(page);
+        await playing(page);
+        await page.waitForTimeout(12000);
+        assert.equal((await page.evaluate(() => window.said)).includes(WORDS.en.remind), false, why);
+        await done();
+      }),
+    ], (job) => job(), 2);
+    console.log('over: the line for a link to a place, in three languages at two sizes, and where it stays away');
+  }
+
+  // the company of chapter 11 takes nobody on any more; a driver at work goes on, and can be called back
+  if (TRIAL === '1' && part('company')) {
+    const { page, done } = await open('story-done', { query: `?try=${PLAIN}#49.45379,11.07449`, extra: { 'haulage-returning': { v: 1, kind: 'played', choice: 'asis' }, '3da-mode': 'jobs' } });
+    await page.waitForFunction(() => window.game?.world || !document.querySelector('#thin').hidden, null, { timeout: 120000 });
+    if (await page.locator('#btn-anyway').isVisible()) await page.locator('#btn-anyway').click();
+    await page.waitForFunction(() => document.body.dataset.screen === 'play' && window.garage);
+    // (the save's driver is no tenant of its homes as the game names them, and is let go: one who is takes a real route)
+    await page.waitForFunction(() => homes.staffPeople().length > 0 && garage.kept().length === 3);
+    await page.evaluate(() => {
+      const who = garage.free()[0], route = garage.routes()[0], car = garage.kept()[0];
+      garage.keepStaff({ ...garage.drivers(), hires: [{ car: car.id, home: who.home, name: who.name, tenancy: who.tenancy, route, since: '2026-12-20' }] });
+    });
+    await page.waitForTimeout(4000);
+    const open2 = () => page.evaluate(() => { document.querySelector('#btn-menu').click(); });
+    const state = () => page.evaluate(() => ({ chapter: story.reached(11), hires: garage.drivers().hires.length, choices: garage.kept().flatMap((c) => garage.choices(c)).length, cars: garage.kept().length }));
+    assert.deepEqual(await state(), { chapter: true, hires: 1, choices: 0, cars: 3 }, 'the driver is still at work, and no car can be given to another');
+    await open2();
+    await page.locator('#business .biz-open').click();
+    assert.equal(await page.locator('#business .biz-assign').count(), 0, 'nobody to take on');
+    assert.deepEqual(await page.locator('#business .biz-nav button').allInnerTexts(), ['Fleet'], 'no depot and no property team to begin');
+    await shot(page, 'company');
+    await page.locator('#business .biz-car .biz-back').click();
+    assert.deepEqual(await state(), { chapter: true, hires: 0, choices: 0, cars: 3 }, 'called back: the car is there');
+    await page.evaluate(() => { document.querySelector('#tab-game').click(); });
+    await page.locator('#business .fare-start').waitFor();
+    assert.equal(await page.locator('#business .biz-open').count(), 0, 'with nothing left of it the company is away');
+    await done();
+    console.log('company: closed for new drivers, the one at work stays until called back');
+  }
   // the whole opening over a save with something in it: nothing of the player's is taken, moved or left behind
   if (TRIAL === '1' && part('bring')) {
     const OWN = ['3da-homes', '3da-garage', '3da-staff', '3da-trophies', '3da-bank', '3da-owner', '3da-story', '3da-coached'];
@@ -655,9 +756,9 @@ try {
   // the feedback card: at each later visit until something was said, on a phone and with its keyboard up
   if (TRIAL === '1' && (part('feedback') || part('again'))) {
     const FB = {
-      en: { knew: 'You knew the game before', send: 'Send', closed: 'Preview: there is no mailbox yet.', notSent: 'Not sent:', kept: 'Stored without your name', thanks: 'Thank you.', direct: 'Direct feedback on Discord', discord: 'Tell us on Discord', game: 'Back to the game', full: 'The box is full for today.', failed: 'That did not go through.', staged: 'Preview: this only shows the card.' },
-      de: { knew: 'Du kanntest das Spiel schon', send: 'Senden', closed: 'Vorschau: Es gibt noch kein Postfach.', notSent: 'Nicht gesendet:', kept: 'Wird ohne deinen Namen', thanks: 'Danke.', direct: 'Direktes Feedback auf Discord', discord: 'Auf Discord schreiben', game: 'Zurück zum Spiel', full: 'Für heute ist das Postfach voll.', failed: 'Das kam nicht an.', staged: 'Vorschau: Das zeigt nur die Karte.' },
-      pt: { knew: 'Você já conhecia o jogo', send: 'Enviar', closed: 'Prévia: ainda não há caixa de mensagens.', notSent: 'Não enviado:', kept: 'Fica guardado sem seu nome', thanks: 'Obrigado.', direct: 'Feedback direto no Discord', discord: 'Contar no Discord', game: 'Voltar pro jogo', full: 'A caixa está cheia por hoje.', failed: 'Não chegou.', staged: 'Prévia: isto só mostra o cartão.' },
+      en: { knew: 'You knew the game before', send: 'Send', closed: 'Preview: nothing you write here', notSent: 'Not sent:', kept: 'Stored without your name', thanks: 'Thank you.', direct: 'Direct feedback on Discord', discord: 'Tell us on Discord', game: 'Back to the game', full: 'The box is full for today.', failed: 'That did not go through.', staged: 'Preview: this only shows the card.' },
+      de: { knew: 'Du kanntest das Spiel schon', send: 'Senden', closed: 'Vorschau: Was du hier schreibst', notSent: 'Nicht gesendet:', kept: 'Wird ohne deinen Namen', thanks: 'Danke.', direct: 'Direktes Feedback auf Discord', discord: 'Auf Discord schreiben', game: 'Zurück zum Spiel', full: 'Für heute ist das Postfach voll.', failed: 'Das kam nicht an.', staged: 'Vorschau: Das zeigt nur die Karte.' },
+      pt: { knew: 'Você já conhecia o jogo', send: 'Enviar', closed: 'Prévia: nada do que você escrever', notSent: 'Não enviado:', kept: 'Fica guardado sem seu nome', thanks: 'Obrigado.', direct: 'Feedback direto no Discord', discord: 'Contar no Discord', game: 'Voltar pro jogo', full: 'A caixa está cheia por hoje.', failed: 'Não chegou.', staged: 'Prévia: isto só mostra o cartão.' },
     };
     const long = 'The van and Otto at the gate were a good start. '.repeat(8);
     /** back in a game whose story is over, the card up */

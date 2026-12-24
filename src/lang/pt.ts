@@ -497,8 +497,8 @@ export const pt: Texts = {
     game: 'Voltar pro jogo',
     full: 'A caixa está cheia por hoje. Seu texto continua aqui, e no Discord também dá.',
     failed: 'Não chegou. No Discord também dá.',
-    closed: 'Prévia: ainda não há caixa de mensagens. Nada do que você escrever aqui é enviado ou guardado.',
-    notSent: 'Não enviado: esta prévia ainda não tem caixa de mensagens. Seu texto continua aqui.',
+    closed: 'Prévia: nada do que você escrever aqui é enviado ou guardado.',
+    notSent: 'Não enviado: uma prévia não envia nada. Seu texto continua aqui.',
     staged: 'Prévia: isto só mostra o cartão. Nada é enviado nem guardado.',
   },
   arrival: {

@@ -485,8 +485,8 @@ export const de: Texts = {
     game: 'Zurück zum Spiel',
     full: 'Für heute ist das Postfach voll. Dein Text steht noch hier, und Discord geht auch.',
     failed: 'Das kam nicht an. Discord geht auch.',
-    closed: 'Vorschau: Es gibt noch kein Postfach. Was du hier schreibst, wird weder gesendet noch gespeichert.',
-    notSent: 'Nicht gesendet: Diese Vorschau hat noch kein Postfach. Dein Text steht noch hier.',
+    closed: 'Vorschau: Was du hier schreibst, wird weder gesendet noch gespeichert.',
+    notSent: 'Nicht gesendet: Eine Vorschau sendet nichts. Dein Text steht noch hier.',
     staged: 'Vorschau: Das zeigt nur die Karte. Nichts wird gesendet oder gespeichert.',
   },
   arrival: {

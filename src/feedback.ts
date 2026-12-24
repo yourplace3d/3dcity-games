@@ -1,8 +1,7 @@
 /**
  * A few words from a player to the owner, typed in the game after the haulage opening (`returningUi.ts`). The table
- * and its function are proposed only (`docs/supabase/feedback.sql` on the plan's branch): nothing of them is on the
- * server, so nothing is sent, and the card says so. `FEEDBACK_LIVE` turns true once the owner had them applied; a
- * preview still sends nothing then (`cloud.ts`, `WRITES`).
+ * and its function are on the server since 24 December 2026 (`docs/supabase/feedback.sql`, applied on the owner's word:
+ * "1-3 yes"). A preview and the dev server send nothing, and the card says so there (also `cloud.ts`, `WRITES`).
  *
  * To look at the answers a server would give, on a preview or the dev server: a further word in the address,
  * `?try=haulage,fbsent`, `fbfull` or `fbfailed`. Nothing is sent then either, and the cards say that too.
@@ -13,7 +12,6 @@ import { lang } from './i18n';
 import { OPENING_TRIAL } from './openingTrial';
 import { isPreview } from './preview';
 
-export const FEEDBACK_LIVE = false;
 /** the owner, 24 December 2026: "300 else discord can be added at the end something more to say?" */
 export const FEEDBACK_MAX = 300;
 /** the least the server takes */
@@ -30,7 +28,7 @@ export function staged(search: string, trial = OPENING_TRIAL.on): Sent | null {
 }
 
 /** Whether what is written here reaches anyone. */
-export const mailbox = (): boolean => FEEDBACK_LIVE && !isPreview();
+export const mailbox = (): boolean => !isPreview() && !import.meta.env.DEV;
 
 /** The server's choice word: who brought their game kept their riches. */
 const WORD: Partial<Record<Choice, string>> = { fresh: 'fresh', bring: 'riches' };

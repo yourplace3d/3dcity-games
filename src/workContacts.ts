@@ -14,6 +14,8 @@ interface Host {
   garage: GarageUi;
   depot: DepotUi;
   ready: () => boolean;
+  /** the company takes nobody on any more (`companyGone`, `game/returning.ts`) */
+  closed?: () => boolean;
   changed?: () => void;
   record?: (text: string) => void;
 }
@@ -175,12 +177,12 @@ export class WorkContacts {
     if (employee) {
       const p = this.history.find(employee)!;
       const net = p.receipt;
-      const home = !depot.depot().depot && homes.mine().homes.find(h => homeKey(h) === employee.home);
+      const home = !this.host.closed?.() && !depot.depot().depot && homes.mine().homes.find(h => homeKey(h) === employee.home);
       return {
         kind: 'employee', key: 'paid:' + p.id,
         sender: employee.name, summary: T.shiftPaid + ' · +' + money(net),
         from: employee.name + ' · ' + garage.routeName(employee.route), title: T.shiftPaid + ' · +' + money(net),
-        body: T.droppedOff + (p.taxi === 1 && !this.manager() ? ' ' + T.shiftGoal(MANAGER_TRIPS - 1) : '') +
+        body: T.droppedOff + (p.taxi === 1 && !this.manager() && !this.host.closed?.() ? ' ' + T.shiftGoal(MANAGER_TRIPS - 1) : '') +
           (home ? '\n' + T.depotLead(homes.nameOf(home, 'acc')) : ''),
         yes: home ? T.depotMake : T.gotIt,
         valid: () => local() && p.receipt === net && this.current(employee) &&
@@ -230,6 +232,8 @@ export class WorkContacts {
       if (proposal) return proposal;
     }
 
+    // a lift for a tenant is the way to the first driver: with the company closed it would lead nowhere
+    if (first && this.host.closed?.()) return;
     if (first) {
       // Let the player meet the future driver before chapter 11 as well, once
       // the first repair is behind them. No fare is proven until drop-off.

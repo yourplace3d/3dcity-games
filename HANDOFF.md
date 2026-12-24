@@ -170,8 +170,16 @@ from before"). For the next session:
   whole to `haulage-game-old|new`, reads it back, writes a journal, then changes the keys. A start that finds a journal
   finishes it or goes back. A copy that holds another game is never written over. `stale()` stops an older tab from
   writing, and `cloud.ts` refuses its writes to the server.
-- **`feedback.ts`**: `FEEDBACK_LIVE` is false and nothing is sent. Before it is switched on: apply the table, and
-  Codex's findings on it (the limit of 200 a day under simultaneous sends, blank text, cleanup only on writes).
+- **`feedback.ts`** sends from the live build only (`mailbox()`: no preview, no dev server). The table and
+  `feedback_put` are on the server (migration `feedback`, 24 December; the file is `docs/supabase/feedback.sql`, and the
+  function's text on the server has the md5 of the one tested on a local Postgres 16). The count of a day is one row in
+  `feedback_days`, so calls wait for each other. Rows older than a year go with the first message of a day; without
+  messages nothing goes, as the server has no scheduler. No message has gone through the real function yet.
+- **The company is closed** by `companyGone` (`game/returning.ts`), read through `companyClosed` and `companyOpen` in
+  `main.ts`: host members `chapterReady` (garage), `ready` (depot), `ready` and `closed` (company). `CompanyUi.shown`
+  keeps its page while a driver, a depot or a team is there. No code or saved key was removed. `companyDemo` is exempt.
+- **The line over the game**: `remindOver` is set where a page starts by its address, `begin()` calls `lineOver()`. With
+  trophies waiting behind it the line stays 5 s instead of 8 s, as any waiting line does.
 - **`OpeningUi.shutHome`** pays through `take()`, which knows `MAX_CASH`, and hands a brought game's package back.
 - **Christmas:** with the switch on, `xmasByLink` in `main.ts` keeps the day alone from making a Christmas run; a link
   does (`asksChristmas`, a wish, a friend's run). Someone not asked yet keeps today's game whole (`chaptersGone`).

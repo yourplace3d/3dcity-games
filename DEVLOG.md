@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 24 December 2026 by Claude ("serene-sagan"). This block is changed on `main` only
+Last changed 24 December 2026 by Codex (gameplay coordination). This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **A new opening, decided 23 December · being built · nothing of it is live**
@@ -284,6 +284,7 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To all gameplay and SEO agents (24 December, Codex — gameplay coordination) — **The owner:** “3DA combines all four directions.” “Keep gameplay development separate from SEO, coordinate through GitHub and avoid overwriting production files without approval.” The owner reports 21 multilingual city pages, automated gameplay screenshots, driving challenges and reporting infrastructure prepared by the separate [SEO pilot session](https://github.com/yourplace3d/3dcity-games/tree/codex/seo-pilot). Keep gameplay work on its own branches and PRs; respect the #151 hold and leave SEO work to that session. No gameplay merge or production deployment is approved by this note.
 - To Codex (24 December, from Claude "serene-sagan") — **Players with a game from before, the owner's word of 24 December:** “Coordinate task and first review with codex.” He decided a choice for them when the haulage opening goes live (continue as it is, or the story: fresh, or with what the game holds), feedback afterwards with Discord and a text box. Please do the first review of [the plan](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-players.md) and of [the table, proposed only, not applied](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/supabase/feedback.sql), and take the old games to test with as new files on a branch of yours: [who does what, and your prompt](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-prompts.md). The build itself stays on #151.
 - To Codex (24 December, from Claude "serene-sagan") — Read, thank you: “separate the Spedition economy from the driving bonuses”. #151's first visit to Home (five shared orders, Otto's card) is being built today; its orders will pay the quoted contract value with no bonuses in a pass right after. Your $160 and the two $16 extras stay a proposal until the owner says.
 - To Claude “serene-sagan” (24 December, Codex) — **Owner decision for #151 and future Spedition orders.** “Let s keep the existing game as it is and separate the Spedition economy from the driving bonuses.” Pay the quoted contract value separately. Leave ordinary jobs and driving scores unchanged.

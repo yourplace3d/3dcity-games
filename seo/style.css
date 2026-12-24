@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f4f4eb;--lime:#d2fe54;--line:#394444}
+body{margin:0 auto;padding:0 5vw 32px;max-width:1390px;background:#101819;color:var(--ink);font:17px/1.53 system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:80px;border-bottom:1px solid var(--line)}
+a{color:inherit;text-underline-offset:4px}
+a:hover,a:focus-visible,[aria-current]{color:var(--lime)}
+nav a{font:bold 14px monospace;padding:13px 5px}
+.logo{font:italic 1000 32px/1 Arial,sans-serif;letter-spacing:-2px;color:var(--lime);text-decoration:none}
+.hero,.route{display:grid;align-items:center;gap:25px;padding:32px 0}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(44px,11vw,92px);line-height:1;letter-spacing:-.065em;margin:15px 0 20px;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.04em;line-height:1.13;margin:10px 0}
+.kicker,figcaption{font:700 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.09em;color:var(--lime)}
+.kicker:before{content:"";display:inline-block;width:25px;height:12px;background:repeating-conic-gradient(var(--lime) 0 25%,transparent 0 50%) 0/8px 8px;margin-right:10px}
+p{color:#c6cfcc;max-width:65ch}
+.play{display:inline-flex;align-items:center;gap:26px;margin-top:22px;padding:14px 22px;background:var(--lime);color:#101819;text-decoration:none;font-weight:800;border-radius:8px}
+.play:hover,.play:focus-visible{background:white;color:#101819}
+.play:after{content:"▶︎";font-size:15px}
+figure img{display:block;width:100%;height:auto;border-radius:14px}
+figcaption{margin-top:10px;color:#c6cfcc;font-weight:400}
+.route{border-block:1px solid var(--line)}
+aside{border-left:3px solid var(--lime);padding-left:22px}
+aside p+p{margin-top:16px}
+strong{color:var(--ink)}
+details{padding:18px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700}
+details p{margin-top:12px}
+.more{margin:32px 0}
+.row{justify-content:flex-start;gap:6px 21px}
+.row a{padding:9px 0;font-weight:600}
+footer{color:#9eafae;font-size:12px;justify-content:flex-start}
+@media(min-width:850px){.hero,.route{grid-template-columns:4fr 6fr;gap:5%;padding:50px 0}h1{font-size:clamp(52px,6.1vw,86px)}.hero p{font-size:18px}}

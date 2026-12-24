@@ -41,6 +41,8 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+      - name: Build and verify reviewed city guides
+        run: node seo/build.mjs --release && node seo/check.mjs
 
       # Works with either login: one made for the game's folder only (it starts in public_html/3da), or
       # the site's main login (it starts above public_html). It finds which, and uploads only into the
@@ -104,7 +106,7 @@ jobs:
           set -o pipefail
           dir=${DIR#./}
           cd dist
-          files=$( (find . -type f ! -name index.html | sort; echo ./index.html) | sed 's#^\./##')
+          files=$( (find . -type f ! -path ./index.html ! -path ./sitemap.xml | sort; echo ./sitemap.xml; echo ./index.html) | sed 's#^\./##')
           for f in $files; do
             echo "up: $f"
             curl -sS --ssl-reqd --connect-timeout 20 --max-time 300 --retry 3 --retry-all-errors \

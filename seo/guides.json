@@ -1,0 +1,163 @@
+{
+  "Berlin": {
+    "en": [
+      "Berlin",
+      "Spree island loop",
+      "In Mitte, the Spree splits around an island. On the big map, find the two narrow blue channels west of Alexanderplatz. A bridge across one channel only gets you halfway across the river.",
+      "Reach the island from the east, cross the second channel and return by a different bridge. Count your crossings. Can you finish with exactly four?",
+      "Trace the water first. A turn along the island can look like an exit until you see the next strip of blue."
+    ],
+    "de": [
+      "Berlin",
+      "Runde über die Spreeinsel",
+      "In Mitte teilt sich die Spree. Such auf der großen Karte westlich vom Alexanderplatz die beiden schmalen Wasserarme. Nach der ersten Brücke bist du erst auf der Spreeinsel.",
+      "Fahr von Osten auf die Insel und weiter ans andere Ufer. Nimm auf dem Rückweg eine andere Brücke. Schaffst du die Runde mit genau vier Überquerungen?",
+      "Folge auf der Karte erst dem Wasser. Manche Abzweigung führt nur am Ufer entlang und gar nicht von der Insel herunter."
+    ],
+    "pt-br": [
+      "Berlim",
+      "Volta pela ilha do Spree",
+      "Em Mitte, o rio Spree se divide em dois braços. Abra o mapa e procure as duas faixas azuis a oeste da Alexanderplatz. A primeira ponte só leva até a ilha.",
+      "Entre na ilha pelo leste, atravesse o outro braço do rio e volte por uma ponte diferente. Consegue fechar a volta com exatamente quatro travessias?",
+      "Siga o contorno da água no mapa. Uma avenida à beira do rio pode parecer uma saída até você perceber que continua na ilha."
+    ]
+  },
+  "Hamburg": {
+    "en": [
+      "Hamburg",
+      "The short side of the lake",
+      "Look north of the town hall for the Binnenalster. Its straight southern edge is Jungfernstieg. The narrow road crossing at the far end separates this lake from the much larger Außenalster.",
+      "Start on the south shore and circle the smaller lake. Cross at the narrow neck and get back to Jungfernstieg without retracing a street.",
+      "If the water suddenly opens out on your right as you head north, you have gone beyond the short crossing."
+    ],
+    "de": [
+      "Hamburg",
+      "Einmal um die Binnenalster",
+      "Nördlich vom Rathaus liegt die Binnenalster. Am geraden Südufer verläuft der Jungfernstieg. Gegenüber trennen die Brücken an der Engstelle die kleine Binnenalster von der viel größeren Außenalster.",
+      "Starte am Südufer, umrunde die Binnenalster und nimm an der Engstelle die Brücke. Komm zum Jungfernstieg zurück, ohne eine Straße zweimal zu fahren.",
+      "Wenn sich auf der Fahrt nach Norden rechts eine breite Wasserfläche öffnet, hast du die Abzweigung zur kurzen Runde verpasst."
+    ],
+    "pt-br": [
+      "Hamburgo",
+      "A volta do lago menor",
+      "Ao norte da prefeitura fica o lago Binnenalster. A margem reta ao sul acompanha a Jungfernstieg. Na outra ponta, as pontes separam esse lago do Außenalster, bem maior.",
+      "Saia da margem sul, contorne o lago menor e cruze a parte estreita. Volte à Jungfernstieg sem repetir nenhuma rua.",
+      "Se você estiver indo para o norte e a água se alargar à direita, passou da entrada da ponte."
+    ]
+  },
+  "Dresden": {
+    "en": [
+      "Dresden",
+      "Two banks of the Elbe",
+      "Start in the Altstadt. The broad bend north of the old town is the Elbe. Across it, the Neustadt streets fan out from the north end of Augustusbrücke. Use that fan to orient yourself on the map.",
+      "Find a road bridge to the Neustadt, follow the bend for two junctions and return to the Altstadt by a second bridge. Stay on roads the whole way.",
+      "Pick your return crossing before leaving the old town. A riverside path can run under a bridge without joining it."
+    ],
+    "de": [
+      "Dresden",
+      "Zwei Ufer der Elbe",
+      "Los geht’s in der Altstadt. Nördlich davon macht die Elbe einen weiten Bogen. Am anderen Ufer laufen die Straßen der Neustadt am Kopf der Augustusbrücke fächerförmig zusammen. Daran erkennst du auf der Karte die Richtung.",
+      "Finde eine Straßenbrücke in die Neustadt, folge dem Elbbogen zwei Kreuzungen weit und fahr über eine zweite Brücke zurück in die Altstadt. Bleib dabei auf der Straße.",
+      "Such dir die Rückfahrt schon vor dem Start aus. Ein Uferweg kann unter einer Brücke durchgehen, ohne dass du auf sie kommst."
+    ],
+    "pt-br": [
+      "Dresden",
+      "As duas margens do Elba",
+      "A largada é na Altstadt, o centro histórico. Ao norte, o rio Elba faz uma curva larga. Na outra margem, as ruas da Neustadt formam um leque na cabeceira da ponte Augustusbrücke. Use esse desenho para se orientar.",
+      "Ache uma ponte para carros até a Neustadt, acompanhe a curva por dois cruzamentos e volte ao centro por outra ponte. Fique na rua o tempo todo.",
+      "Escolha a ponte de volta antes de sair. Um caminho à beira do rio pode passar por baixo da ponte sem dar acesso a ela."
+    ]
+  },
+  "Munich": {
+    "en": [
+      "Munich",
+      "Find the old town ring",
+      "Marienplatz sits inside a rough oval of wider streets called the Altstadtring. Short alleys around the square change direction often. Zoom out until you can distinguish the ring from the straighter streets outside it.",
+      "Leave the centre heading east. Reach the ring before the Isar, follow it past three side streets and find a different way back towards Marienplatz.",
+      "Use the river as your limit. If you reach a bridge over the Isar, turn back towards the tightly packed blocks."
+    ],
+    "de": [
+      "München",
+      "Auf den Altstadtring",
+      "Rund um den Marienplatz wechseln die kurzen Gassen oft die Richtung. Weiter außen bilden breitere Straßen ein Oval, den Altstadtring. Zoom heraus, bis du ihn von den geraderen Straßen außerhalb unterscheiden kannst.",
+      "Fahr aus der Mitte nach Osten. Erreiche vor der Isar den Ring, folge ihm an drei Seitenstraßen vorbei und such einen anderen Rückweg Richtung Marienplatz.",
+      "Die Isar markiert deine Grenze. An einer Isarbrücke bist du schon zu weit draußen. Dreh zu den dicht bebauten Häuserblöcken ab."
+    ],
+    "pt-br": [
+      "Munique",
+      "À procura do anel viário",
+      "As ruelas perto da Marienplatz mudam de direção a toda hora. Mais longe da praça, vias largas formam o anel oval da cidade antiga, o Altstadtring. Afaste o mapa até distinguir esse contorno das ruas retas ao redor.",
+      "Saia do centro rumo ao leste. Chegue ao anel antes do rio Isar, passe por três ruas laterais e ache outro caminho de volta em direção à Marienplatz.",
+      "Use o Isar como limite. Se chegar a uma ponte sobre o rio, volte na direção dos quarteirões mais compactos."
+    ]
+  },
+  "London": {
+    "en": [
+      "London",
+      "The Whitehall fork",
+      "At the south side of Trafalgar Square several roads meet at an angle. Whitehall runs south towards Parliament. Northumberland Avenue heads diagonally down towards the Thames. Both can look like the way to the river.",
+      "Choose Whitehall and keep the Thames to your left. Reach the approach to Westminster Bridge without touching the riverside road first.",
+      "Check the angle after the first junction. If the water comes straight towards you, loop back to the square and take the more southerly exit."
+    ],
+    "de": [
+      "London",
+      "Die Abzweigung nach Whitehall",
+      "Am Südrand des Trafalgar Square treffen mehrere Straßen schräg aufeinander. Whitehall führt nach Süden zum Parlament, die Northumberland Avenue schräg zur Themse. Beide sehen zunächst wie der Weg zum Fluss aus.",
+      "Nimm Whitehall und halte die Themse links von dir. Erreiche die Zufahrt zur Westminster Bridge, ohne vorher auf die Uferstraße zu kommen.",
+      "Prüfe nach der ersten Kreuzung deine Richtung. Fährst du direkt aufs Wasser zu, dreh eine Runde zurück zum Platz und nimm die südlichere Ausfahrt."
+    ],
+    "pt-br": [
+      "Londres",
+      "A saída para Whitehall",
+      "Ao sul da Trafalgar Square, várias ruas se encontram em ângulos fechados. Whitehall segue para o sul até o Parlamento. A Northumberland Avenue corta na diagonal até o Tâmisa. As duas parecem levar ao rio.",
+      "Pegue Whitehall e mantenha o Tâmisa à esquerda. Chegue ao acesso da ponte de Westminster sem passar antes pela avenida à beira do rio.",
+      "Confira a direção após o primeiro cruzamento. Se a água estiver bem à frente, volte à praça e escolha a saída mais ao sul."
+    ]
+  },
+  "São Paulo": {
+    "en": [
+      "São Paulo",
+      "Over the Anhangabaú valley",
+      "From Praça da Sé, look northwest towards the long open strip of the Vale do Anhangabaú. Viaduto do Chá links the older centre to the streets around the Municipal Theatre. On a flat map the decks and lower roads can look connected.",
+      "Approach Viaduto do Chá from the Sé side, cross the valley at street level and turn into the first block beyond it. Try again if you end up down in the valley.",
+      "Follow the continuous line of the deck on the map. A crossing line underneath is a poor place to plan a turn."
+    ],
+    "de": [
+      "São Paulo",
+      "Über das Anhangabaú-Tal",
+      "Nordwestlich der Praça da Sé liegt die lange freie Fläche des Vale do Anhangabaú. Der Viaduto do Chá verbindet die alte Mitte mit dem Viertel am Stadttheater. Auf der Karte wirken Brücke und Straßen darunter wie eine Kreuzung.",
+      "Fahr von der Sé auf den Viaduto do Chá, bleib oben und bieg im ersten Häuserblock hinter dem Tal ab. Landest du unten im Tal, versuch es noch einmal.",
+      "Verfolge die durchgehende Linie der Brücke. Wo eine Straße darunter verläuft, kannst du meist nicht abbiegen."
+    ],
+    "pt-br": [
+      "São Paulo",
+      "Por cima do Anhangabaú",
+      "Saindo da Praça da Sé, procure a faixa comprida do Vale do Anhangabaú a noroeste. O Viaduto do Chá liga o Centro Velho à região do Theatro Municipal. No mapa, as pistas de baixo parecem cruzar o viaduto no mesmo nível.",
+      "Venha pelo lado da Sé, atravesse o Viaduto do Chá por cima e vire no primeiro quarteirão depois do vale. Caiu lá embaixo? Volte e tente de novo.",
+      "Siga o traço contínuo do viaduto no mapa. Onde a pista de baixo cruza esse traço, não conte com uma conversão."
+    ]
+  },
+  "Rio de Janeiro": {
+    "en": [
+      "Rio de Janeiro",
+      "From Centro to the bay",
+      "You start in Centro, west of Guanabara Bay. Find the long diagonal of Avenida Presidente Vargas and the tighter grid between it and the waterfront. The airport sits farther south on land that juts out into the bay.",
+      "Head east through the grid until you can see the bay. Follow the shoreline south for two blocks and turn inland before the airport approaches. Return on a different street.",
+      "Check the map before taking a ramp. A wide curve near the water can carry you past your intended turn."
+    ],
+    "de": [
+      "Rio de Janeiro",
+      "Vom Centro zur Bucht",
+      "Du startest im Centro, westlich der Guanabara-Bucht. Such die lange Diagonale der Avenida Presidente Vargas und das enge Straßennetz zwischen ihr und dem Ufer. Im Süden ragt das Flughafengelände in die Bucht.",
+      "Fahr nach Osten, bis du die Bucht siehst. Folge dem Ufer zwei Häuserblöcke nach Süden und bieg vor den Flughafenzufahrten ins Stadtinnere ab. Nimm eine andere Straße zurück.",
+      "Schau vor einer Auffahrt auf die Karte. Eine weite Kurve am Wasser kann dich schnell an der geplanten Abzweigung vorbeiführen."
+    ],
+    "pt-br": [
+      "Rio de Janeiro",
+      "Do Centro até a baía",
+      "Você começa no Centro, a oeste da Baía de Guanabara. Procure a diagonal comprida da Avenida Presidente Vargas e as ruas mais próximas umas das outras entre a avenida e a orla. Ao sul, o aeroporto Santos Dumont avança sobre a baía.",
+      "Siga para leste até avistar a baía. Acompanhe a orla por dois quarteirões rumo ao sul e vire para dentro do Centro antes dos acessos ao aeroporto. Volte por outra rua.",
+      "Confira o mapa antes de pegar uma alça. Uma curva longa perto da água pode levar você além da entrada que queria pegar."
+    ]
+  }
+}

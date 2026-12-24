@@ -5,9 +5,9 @@
 
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
-// then: a change of games asked for just before ("Start fresh" and the menu's way back, the haulage opening's trial only)
+// then: a change of games asked for just before ("Start fresh" and the menu's way back, with the haulage opening)
 import { changed as gamesChanged } from './slotsStart';
-// then: whether this player was here before the haulage opening (its trial only), before anything writes to the store
+// then: whether this player was here before the haulage opening (where it is on), before anything writes to the store
 import { gameReplaced, note as noteReturning, returning } from './returningStart';
 import { FilmCues } from './filmCues';
 import { filmPlayer } from './films';
@@ -107,8 +107,8 @@ const status = $('status');
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-// the haulage opening's trial (`?try=haulage`): the painted look of its cards, of Home and of the Home button
-// hangs on this one class (`styles.css`, every such rule starts with `body.haulage`). Never set with the switch off
+// the haulage opening: the painted look of its cards, of Home and of the Home button hangs on this one class
+// (`styles.css`, every such rule starts with `body.haulage`). Never set with the opening off (`openingTrial.ts`)
 if (OPENING_TRIAL.on) document.body.classList.add('haulage');
 addEventListener(
   'pointerdown',
@@ -136,8 +136,10 @@ let doorbell: DoorbellUi | null = null;
 /** Christmas: the run of three is the tree, the presents and Santa's sled, to a home (`christmasUi.ts`) */
 let xmas: ChristmasUi | null = null;
 /**
- * The haulage opening (`openingUi.ts`): a trial behind `?try=haulage`, on a preview and the dev server only.
- * Null with the switch off, so every `opening?.…` below is false or undefined then and the game is as it was.
+ * The haulage opening (`openingUi.ts`): the game's opening since 24 December 2026, on with no word in the address
+ * (`openingTrial.ts`). Null with the switch off (`?try=classic` on a preview or the dev server, and a build with
+ * its map beside the page), so every `opening?.…` below is false or undefined then and the game is as it was.
+ * "The trial" and "the switch" in the comments below are this opening and whether it is on.
  */
 let opening: OpeningUi | null = null;
 /** The first visit's tour is on, or the haulage opening's trial runs in its place: the same things keep quiet. */
@@ -941,7 +943,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
-      // the repair at a pump: a trial behind `?try=pump`, on a preview and the dev server only (`pumpTrial.ts`).
+      // the repair at a pump (`pumpTrial.ts`): on with the haulage opening, in the live game too; a job on board
+      // allows none there (`jobs` is a test word's, read on a preview and the dev server only).
       // With the switch off nothing is made. Quiet as the garage is; its own gates are in `pumpUi.ts`, and a
       // job on board is one of them, so `blocked` here is the screen alone, not `offersBlocked`
       // The haulage opening's trial switches the pumps on too: its fifth drive ends at one, where the first repair
@@ -3487,7 +3490,7 @@ const code = BAKED ? null : new URLSearchParams(location.search).get('c');
 const sentRun = code ? readChallenge(code) : null;
 if (!BAKED) cameByVideo(new URLSearchParams(location.search));
 if (!BAKED) countVisit(new URLSearchParams(location.search));
-// the haulage opening's trial: a browser that finished it is here again (nothing is sent from a preview)
+// the haulage opening: a browser that finished it is here again (nothing is sent from a preview)
 if (!BAKED && OPENING_TRIAL.on) countOpeningBack();
 if (sentRun) countOpened(sentRun.course.start);
 // a friend's party: not counted, as the owner asked (23 November): "we do not reward or count the actual played links yet"

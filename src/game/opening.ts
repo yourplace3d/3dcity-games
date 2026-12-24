@@ -1,6 +1,8 @@
 /**
- * The haulage opening: its rules, with no screen in them. A trial behind `?try=haulage` (`openingTrial.ts`), on
- * a preview and the dev server only; the screen is `openingUi.ts`, the plan `docs/opening-build.md`.
+ * The haulage opening: its rules, with no screen in them. Built as a trial behind `?try=haulage`; the game's
+ * opening since 24 December 2026, on with no word in the address (`openingTrial.ts`; `?try=classic` on a preview
+ * or the dev server turns it off). The screen is `openingUi.ts`, the plan `docs/opening-build.md`. Where this
+ * file and its neighbours say "the trial" and "the switch", they mean the opening and whether it is on.
  *
  * The owner, 23 December 2026: the player inherits an uncle's small haulage company ("Just use the word
  * uncle"): a flat, an old delivery van, a tenant, Otto. Five drives: to the lawyer, to the bank, the van home,

@@ -1,6 +1,7 @@
 /**
- * The haulage opening, on screen: a new first few minutes, as a trial behind a switch (`openingTrial.ts`:
- * `?try=haulage` on a preview or the dev server), not live. With the switch off this does nothing at all: it
+ * The haulage opening, on screen: the game's first few minutes. Built as a trial behind `?try=haulage`; since
+ * 24 December 2026 it is on with no word in the address (`openingTrial.ts`), and `?try=classic` on a preview or
+ * the dev server turns it off. Not live until the owner deploys it. With the switch off this does nothing at all: it
  * pushes no tick, wraps nothing, and reads and writes nothing. The rules are in `game/opening.ts`, the plan in
  * `docs/opening-build.md`, the lines in `docs/opening-lines.md`.
  *

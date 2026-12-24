@@ -1,6 +1,7 @@
 /**
- * The repair at a pump, on screen. A trial behind a switch (`pumpTrial.ts`: `?try=pump` on a preview or the
- * dev server), not live; with the switch off this does nothing at all.
+ * The repair at a pump, on screen. Built as a trial behind `?try=pump`; since 24 December 2026 it is on with the
+ * haulage opening, with no word in the address (`pumpTrial.ts`; `?try=classic` on a preview or the dev server
+ * turns both off). Not live until the owner deploys it. With the switch off this does nothing at all.
  *
  * The owner, 23 December 2026: "Every pump as a rule write a handoff"; "Sorry that was wrong pumps do not
  * repair for free i just meant every pump can do the job"; "repair costs 40"; "Short of cash it is

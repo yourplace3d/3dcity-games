@@ -106,7 +106,7 @@ describe('when a player from before is asked how the new beginning was', () => {
     expect(await sendFeedback('It was good', 'bring')).toBe('closed');
     vi.unstubAllEnvs();
     expect(asked).not.toHaveBeenCalled();
-    // the words that show a server's answers count with the trial's switch only
+    // the words that show a server's answers count with the opening on, in a build that reads test words
     expect(staged('?try=haulage,fbsent', false)).toBeNull();
     expect([staged('?try=haulage,fbsent', true), staged('?try=haulage,fbfull', true), staged('?try=haulage,fbfailed', true), staged('?try=haulage', true)]).toEqual(['sent', 'full', 'failed', null]);
     vi.unstubAllGlobals();

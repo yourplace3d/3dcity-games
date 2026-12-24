@@ -3,13 +3,14 @@
  * and its function are on the server since 24 December 2026 (`docs/supabase/feedback.sql`, applied on the owner's word:
  * "1-3 yes"). A preview and the dev server send nothing, and the card says so there (also `cloud.ts`, `WRITES`).
  *
- * To look at the answers a server would give, on a preview or the dev server: a further word in the address,
- * `?try=haulage,fbsent`, `fbfull` or `fbfailed`. Nothing is sent then either, and the cards say that too.
+ * To look at the answers a server would give, on a preview or the dev server: a word in the address, `?try=fbsent`,
+ * `fbfull` or `fbfailed`. Nothing is sent then either, and the cards say that too. The live game does not read these
+ * words (`testWords`): there an answer shown is the server's own.
  */
 import { call } from './cloud';
 import type { Choice } from './game/returning';
 import { lang } from './i18n';
-import { OPENING_TRIAL } from './openingTrial';
+import { OPENING_TRIAL, testWords, tries } from './openingTrial';
 import { isPreview } from './preview';
 
 /** the owner, 24 December 2026: "300 else discord can be added at the end something more to say?" */
@@ -20,10 +21,10 @@ export const FEEDBACK_MIN = 3;
 /** `sent`: the server has it. `full`: enough for today. `failed`: refused or not reached. `closed`: no mailbox here. */
 export type Sent = 'sent' | 'full' | 'failed' | 'closed';
 
-/** The answer the address asks to be shown, or null. */
-export function staged(search: string, trial = OPENING_TRIAL.on): Sent | null {
-  if (!trial) return null;
-  const words = (new URLSearchParams(search).get('try') ?? '').split(',');
+/** The answer the address asks to be shown, or null. `read`: the opening is on, in a build that reads test words. */
+export function staged(search: string, read = OPENING_TRIAL.on && testWords()): Sent | null {
+  if (!read) return null;
+  const words = tries(search);
   return words.includes('fbsent') ? 'sent' : words.includes('fbfull') ? 'full' : words.includes('fbfailed') ? 'failed' : null;
 }
 

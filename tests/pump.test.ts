@@ -42,24 +42,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the switch of the trial', () => {
-  it('is on with ?try=pump, on a preview or the dev server only', () => {
-    expect(pumpTrial('?try=pump', true)).toEqual({ on: true, jobs: false });
+describe('the switch of the repair', () => {
+  it('is on with no word in the address, as the haulage opening is: live, on a preview, on the dev server', () => {
+    expect(pumpTrial('', false)).toEqual({ on: true, jobs: false });
+    expect(pumpTrial('', true)).toEqual({ on: true, jobs: false });
+    expect(pumpTrial('?try=company', true)).toEqual({ on: true, jobs: false });
+    // the old word is still taken
     expect(pumpTrial('?try=round,pump', true)).toEqual({ on: true, jobs: false });
-    expect(pumpTrial('?try=pump', false)).toEqual({ on: false, jobs: false });
-    expect(pumpTrial('?try=pump,pumpjob', false)).toEqual({ on: false, jobs: false });
   });
 
-  it('is off without the word, and for a word that only looks like it', () => {
-    expect(pumpTrial('', true)).toEqual({ on: false, jobs: false });
-    expect(pumpTrial('?try=company', true)).toEqual({ on: false, jobs: false });
-    expect(pumpTrial('?try=pumps', true)).toEqual({ on: false, jobs: false });
-    expect(pumpTrial('?pump', true)).toEqual({ on: false, jobs: false });
+  it('is off in a build with its map shipped beside the page', () => {
+    expect(pumpTrial('', false, true)).toEqual({ on: false, jobs: false });
+    expect(pumpTrial('?try=pumpjob', false, true)).toEqual({ on: false, jobs: false });
   });
 
-  it('allows a repair during a job with a second word, which alone does nothing', () => {
+  it('is turned off with the opening by ?try=classic on a preview or the dev server; with pump beside it, it is the repair alone', () => {
+    expect(pumpTrial('?try=classic', true)).toEqual({ on: false, jobs: false });
+    expect(pumpTrial('?try=classic,pumps', true)).toEqual({ on: false, jobs: false });
+    expect(pumpTrial('?try=classic,pump', true)).toEqual({ on: true, jobs: false });
+    // the live game reads no word
+    expect(pumpTrial('?try=classic', false)).toEqual({ on: true, jobs: false });
+  });
+
+  it('allows a repair during a job with pumpjob, on a preview or the dev server only, and never with the repair off', () => {
     expect(pumpTrial('?try=pump,pumpjob', true)).toEqual({ on: true, jobs: true });
-    expect(pumpTrial('?try=pumpjob', true)).toEqual({ on: false, jobs: false });
+    expect(pumpTrial('?try=pumpjob', true)).toEqual({ on: true, jobs: true });
+    expect(pumpTrial('?try=classic,pump,pumpjob', true)).toEqual({ on: true, jobs: true });
+    expect(pumpTrial('?try=classic,pumpjob', true)).toEqual({ on: false, jobs: false });
+    expect(pumpTrial('?try=pump,pumpjob', false)).toEqual({ on: true, jobs: false });
+    expect(pumpTrial('?try=pumpjob', false)).toEqual({ on: true, jobs: false });
   });
 });
 

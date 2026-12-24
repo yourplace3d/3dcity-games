@@ -1,7 +1,9 @@
 /**
  * Who is here, decided as the page opens (`game/returning.ts`): imported right after `devEarly.ts` and before
  * anything of the game, as the game writes its own keys as soon as a visit is counted or a place starts, and a
- * newcomer would then look like someone from before. With the trial's switch off nothing is read or written. After
+ * newcomer would then look like someone from before. With the opening off (`openingTrial.ts`: `?try=classic` on a
+ * preview, a build with its map beside the page) nothing is read or written. In the live game every browser is
+ * sorted at its first visit after the release, and `?try=again` is not read there: no address clears a record. After
  * `slotsStart.ts`: a change of games is made first, and this record is the one of the game that is played now.
  */
 import { clearRecord } from './game/opening';

@@ -1,17 +1,18 @@
 /**
  * Which of two games this page plays (`gameSlots.ts`), settled before anything reads the store: imported right
- * after `devEarly.ts` and before `returningStart.ts`. A move cut off half-way is ended with or without the trial's
- * switch in the address, on the builds that have the trial at all; the live game reads and writes nothing here.
+ * after `devEarly.ts` and before `returningStart.ts`. In every build, the live game too, since the haulage opening is
+ * the game's opening (24 December 2026): "Start fresh" writes down what is wanted and loads the page again, and here
+ * is where it is done. A move cut off half-way is ended with or without the opening (`?try=classic` on a preview).
+ * A browser in which no game was ever put aside reads two keys here and writes nothing.
  */
 import { guard, lastPlace, putAside, settle, SLOT, slotNow, type Outcome } from './gameSlots';
 import { OPENING_TRIAL } from './openingTrial';
-import { isPreview } from './preview';
 
 let outcome: Outcome = 'none';
 /** What became of a change of games as this page started. */
 export const changed = (): Outcome => outcome;
 
-if ((isPreview() || import.meta.env.DEV) && typeof localStorage !== 'undefined') {
+if (typeof localStorage !== 'undefined') {
   try {
     outcome = settle(localStorage);
     if (outcome === 'done') {

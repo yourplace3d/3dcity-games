@@ -96,24 +96,39 @@ function dice(seed = 7): () => number {
   return () => ((s = (s * 16807) % 2147483647), s / 2147483647);
 }
 
-describe('the switch of the trial', () => {
-  it('is on with ?try=haulage, on a preview or the dev server only', () => {
+describe('the switch of the opening', () => {
+  it('is on with no word in the address: in the live game, on a preview and on the dev server', () => {
+    expect(openingTrial('', false)).toEqual({ on: true, again: false });
+    expect(openingTrial('', true)).toEqual({ on: true, again: false });
+    expect(openingTrial('?try=nochristmas', true)).toEqual({ on: true, again: false });
+    expect(openingTrial('?c=abc#49.45,11.07', false)).toEqual({ on: true, again: false });
+  });
+
+  it('is off in a build with its map shipped beside the page, whatever the address says', () => {
+    expect(openingTrial('', false, true)).toEqual({ on: false, again: false });
+    expect(openingTrial('?try=haulage,again', true, true)).toEqual({ on: false, again: false });
+  });
+
+  it('is turned off by ?try=classic on a preview or the dev server, and by nothing in the live game', () => {
+    expect(openingTrial('?try=classic', true)).toEqual({ on: false, again: false });
+    expect(openingTrial('?try=nochristmas,classic', true)).toEqual({ on: false, again: false });
+    expect(openingTrial('?try=classic,haulage,again', true)).toEqual({ on: false, again: false });
+    expect(openingTrial('?try=classic', false)).toEqual({ on: true, again: false });
+    // a word that only looks like it
+    expect(openingTrial('?try=classics', true)).toEqual({ on: true, again: false });
+    expect(openingTrial('?classic', true)).toEqual({ on: true, again: false });
+  });
+
+  it('takes the trial’s old word, which changes nothing any more', () => {
     expect(openingTrial('?try=haulage', true)).toEqual({ on: true, again: false });
-    expect(openingTrial('?try=nochristmas,haulage', true)).toEqual({ on: true, again: false });
-    expect(openingTrial('?try=haulage', false)).toEqual({ on: false, again: false });
-    expect(openingTrial('?try=haulage,again', false)).toEqual({ on: false, again: false });
+    expect(openingTrial('?try=haulage', false)).toEqual({ on: true, again: false });
   });
 
-  it('is off without the word, for another trial’s word, and for a word that only looks like it', () => {
-    expect(openingTrial('', true)).toEqual({ on: false, again: false });
-    expect(openingTrial('?try=pump', true)).toEqual({ on: false, again: false });
-    expect(openingTrial('?try=haulages', true)).toEqual({ on: false, again: false });
-    expect(openingTrial('?haulage', true)).toEqual({ on: false, again: false });
-  });
-
-  it('begins again with a second word, which alone does nothing', () => {
+  it('begins again with ?try=again on a preview or the dev server; the live game never reads the word', () => {
     expect(openingTrial('?try=haulage,again', true)).toEqual({ on: true, again: true });
-    expect(openingTrial('?try=again', true)).toEqual({ on: false, again: false });
+    expect(openingTrial('?try=again', true)).toEqual({ on: true, again: true });
+    expect(openingTrial('?try=haulage,again', false)).toEqual({ on: true, again: false });
+    expect(openingTrial('?try=again', false)).toEqual({ on: true, again: false });
   });
 });
 

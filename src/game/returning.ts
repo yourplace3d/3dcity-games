@@ -1,7 +1,7 @@
 /**
  * Players from before the haulage opening: who is one, what they answered, and when they are asked how it was.
- * Rules only, no screen: the cards are `returningUi.ts`. A trial with the opening's own switch, `?try=haulage`
- * (`openingTrial.ts`); without it nothing here is read or written.
+ * Rules only, no screen: the cards are `returningUi.ts`. On with the opening itself (`openingTrial.ts`: with no word
+ * in the address since 24 December 2026); with the opening off nothing here is read or written.
  *
  * The owner, 24 December 2026: "Choice tree like this, not a first time seen player or with save game existing
  * before date of release. Either continue play as is or learn about the story (enter story mode restart fresh or

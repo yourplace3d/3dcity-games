@@ -2,8 +2,8 @@
  * Repairs, without a screen: the one the player's own garage does for nothing (`garageUi.ts`), and the one
  * every pump sells (`pumpUi.ts`; the owner, 23 December 2026: "Every pump as a rule", "pumps do not repair
  * for free i just meant every pump can do the job", "repair costs 40", "Short of cash it is refused", "The
- * first repair is free as part of the story"). The pump's repair is a trial behind a switch
- * (`pumpTrial.ts`), not live. Notes: `docs/pump-repair.md`.
+ * first repair is free as part of the story"). The pump's repair comes with the haulage opening
+ * (`pumpTrial.ts`: on with no word in the address since 24 December 2026). Notes: `docs/pump-repair.md`.
  */
 
 /** what a repair at a pump costs, whatever is broken (the owner, 23 December 2026: "repair costs 40") */

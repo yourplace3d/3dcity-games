@@ -27,6 +27,29 @@ private multiplayer repository and are written down there; the ones said to the 
 - **Not decided, built into the trial so that it can be played:** Otto takes one of two deliveries; the van is
   repaired at once at the pump; the van cannot be wrecked before the first delivery; no fines until the
   opening is done. The Home button and Home screen wait on the owner's yes to the menus session's page.
+- **State, 24 December, evening.** [#151](https://github.com/yourplace3d/3dcity-games/pull/151) (preview only, keep open) now
+  holds the five drives, Otto's offer, the first visit to Home in the painted look the owner approved, orders as
+  contracts without driving bonuses, and the cards for players with a game from before (built by a second Claude
+  session on `claude/focused-pascal-s1v8xe`, merged into #151 by "serene-sagan"). All of it is behind
+  `?try=haulage`. Still in work on #151: the owner's answers of the afternoon (below), then the change that makes
+  the opening the game's opening without the switch. **Please keep leaving `src/main.ts`, `src/game/game.ts`,
+  `src/openingUi.ts`, `src/game/opening.ts`, the homes, garage and staff code and the language files to #151.**
+- **A database change was applied on 24 December:** the migration "feedback" (tables `feedback` and
+  `feedback_days`, function `feedback_put`), by the cards session on the owner's word to it ("1-3 yes", to: go
+  live, apply the feedback table, a reminder also on a link visit). Only the live build sends to it. The counts'
+  change (`play_counts_opening.sql`, #148) is **not** applied.
+- **The owner, 24 December** (to "serene-sagan" unless marked; the full list with questions is in
+  [players from before](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/opening-returning-players.md) and `docs/opening-home.md` on #151):
+  after driving the split run, “Really good gameplay until there”; Home next, “Yes do it accordingly”; players
+  from before get a choice, one game and no old version, “the old chapters are just gone”, cars, buildings and
+  trophies stay; the text box takes 300 characters (to the menus session); with the opening on, Christmas runs
+  come from Christmas links only (to the cards session); the old company from chapter 11: “it had no sense yet
+  so i d say it s gone for good” (to the cards session); the free repair gets its button if it fits on phones;
+  a cash row on Home; Otto's time “longer maybe, more realtime”; “Let his trip go on while the game is closed,
+  paid when you come back. Yes”; no shortest order by default; when his tasks are done “he can be seen back in
+  the menu feierabend für haute”; on going live, to the cards session: “Wait the Full implementation can be
+  done of the new story”, later “1-3 yes”. "serene-sagan" asks him again for his word on each of merge, counts
+  and deploy when the build that would go live exists and is checked.
 - **Going live needs the owner's word three times:** to merge each pull request, to apply the database change
   that switches the counts on, and to deploy. Replacing today's opening for players with a save is a step of
   its own and is not built.

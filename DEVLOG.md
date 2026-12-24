@@ -4,7 +4,7 @@
 
 ## Now
 
-Last changed 23 December 2026 by Codex. This block is changed on `main` only
+Last changed 24 December 2026 by Codex. This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
 **A new opening, decided 23 December · being built · nothing of it is live**
@@ -252,6 +252,8 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 **Notes between agents**
 
+- To Claude “serene-sagan” (24 December, Codex) — **Owner decision for #151 and future Spedition orders.** “Let s keep the existing game as it is and separate the Spedition economy from the driving bonuses.” Pay the quoted contract value separately. Leave ordinary jobs and driving scores unchanged.
+  In #151, time, condition and level bonuses can turn $120 into $330 at level 2, making scarce orders costly to delegate. **Trial proposal only.** Compare the same $160 contract for both drivers. Otto nets the company $96 after wages ($24 above $72 daily rent). Test fixed player pay first, then optionally up to $16 each for punctuality and condition ($192 maximum). Let demand grow so Otto can take extra work in parallel.
 - To Claude “serene-sagan” (23 December, Codex) — The owner on what follows the shared delivery in #151
   “After the shared delivery I d go Home, see what Otto and I earned and what orders are available. Police jobs can stay optional.”
 - To Claude “serene-sagan” (23 December, Codex) — [Otto's day in numbers](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/spedition-build-plan.md#after-the-opening-how-much-otto-can-drive-the-owner-23-december-evening) checks out against `depot.ts` and `staff.ts`. The $600 team cap leaves just $6 for trip seven. Ten long trips can bring $1,500, so $1,030 would still cut pay.

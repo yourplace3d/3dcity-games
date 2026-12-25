@@ -283,6 +283,8 @@ part of the boxes the arrow keeps clear of. With the switch on and the opening b
   and one in `estateButton()`, both behind `opening?.homeButton()`. The tappable toast's rule on touch stays.
 - **The ring** is empty (no home points in the trial). **The badge** `#estate-free` shows 1 while Otto has a
   delivery to report (`owed.n > 0`), else nothing. The label is "Home".
+  (Since 25 December the number is `ottoToReport`, the task box and the pause menu say so too, and the button
+  is painted again as the page is seen again: [below](#otto-is-back-with-something-to-report-25-december).)
 - Part B swaps the house for `home.svg`'s path and sets the badge's colour, scoped to the trial.
 
 **Home also opens by itself** when the player stops at the home (`arrived`: within 12 m, slower than 1.2 m/s)
@@ -732,6 +734,56 @@ more than twice $600.
 **The owner's to say:** the three numbers of his drive; whether his clock should also run while a card or Home
 is up; whether the free repair's card should have the drawing's cash row; the new words (drafts in
 [`opening-lines.md`](opening-lines.md), not read by him, German and Portuguese not by a native speaker).
+
+## Otto is back with something to report (25 December)
+
+**The owner, 25 December 2026,** after playing the preview on an iPad in German, Otto's first delivery of the list
+done: "At this point the game told me Otto is back from the first delivery but to me it seems nothing s going on."
+Proposed to him: a task line, a button in the pause menu, and the Home button's badge whenever Otto has something
+to report. He answered: "Yes build the task box, menu button and badge". **Rules of the trial. Not agreed and not
+built: any way to leave the opening's five drives early.**
+
+**Why the badge was missing.** The rule was right: `owed` is written at the moment his delivery ends, by the
+game's clock (`ottoTick`) and by the wall clock (`ottoAway`) alike. The painting was not. The game puts the pause
+menu up by itself when the page goes out of sight (`main.ts`, `visibilitychange`), Otto's delivery goes on
+meanwhile, and the Home button was painted only in a running frame (`estateButton` in `frame`, which returns
+early while the menu is up). So a player who left the page with Otto out and came back after his delivery saw the
+menu, "You are doing open jobs.", and a Home button without a number, until the menu was closed. Played again in
+a test browser (1024 × 768, touch, German): `owed` 1, the menu up, no number. Now the button and the menu's first
+row are painted again as the page is seen again (`seenAgain`, `pauseTop`).
+
+**One rule for the three** (`game/opening.ts`): `ottoToReport(record)` is the number of his finished deliveries
+not yet paid at Home, exactly what `settle` pays (`owed.n`, and his delivery of the opening where an older
+build's record finished the opening without it); `ottoReports` is "more than none"; `reportShown(record, { idle,
+atHome, homeOpen })` gives the badge's number and whether the line leads (`lead`).
+
+- **The badge** is the number, on the road and at home, also where the home's street is not among the loaded ones.
+- **The task box** (`OpeningUi.reportLine`, asked in `paint` after every other task): "Drive home: Otto has news"
+  and the straight distance to the home, while `lead`: nothing of the player's own is on (no job, order, fare to
+  pick up again, party, car looked for, run of three, shared job's way, door someone rang at), the player is
+  farther than `HOME_NEAR_M` from the home, and Home is not up. A job begun has the box until it ends; then the
+  line is back. While the way home is shown ("Show the way home", "Drive home", or after the player's own
+  delivery of the list) the line is the same words with the way's own distance by road, where it said "Home".
+- **The pause menu** (`pauseTop` in `main.ts`): the same line in place of "You are doing open jobs.", and
+  `#btn-home-way` "Drive home" as the first button of the row, yellow as "Continue" is. It closes the menu and
+  calls `OpeningUi.wayHome()`: the way leads home as "Show the way home" does, a way asked for before gives way
+  to it, and Home opens by itself as the player stops there. The other buttons are untouched.
+- **Nothing is forced:** no card, the game is not held, no way is set before the button, and free play (taxi, a
+  run of three, the stations' jobs) is as it was.
+- **It ends** as Home is closed at the home (`settle`). Home read on the road does not end it.
+- **Never** during the opening's five drives (the last drive home has its own task, "Otto is waiting"), on a
+  visit that is not a plain one, or with the switch off.
+
+**Measured** (the stand-in map, a test browser): at 320 × 568 the task line is on two lines in a box 180 px wide
+in English, German and Portuguese and lies over nothing; "Drive home" / "Nach Hause" / "Para casa" is 42 px high
+in the menu, as "Continue" is. Portuguese says "Vá para casa: Otto tem novidades", without "Dirija" and without the article that the
+opening's last task has: with either the line took three lines at 320 px.
+
+**Open, for the owner.** (a) Until the button is tapped, the yellow arrow and the little map lead to the nearest
+package as in free play, while the task names the home with its own distance: two numbers on one screen. The way
+could lead home by itself while the line shows; not asked for, not built. (b) Where a company's row is shown the
+menu has three yellow buttons ("Drive home", "Continue", "Pick up a passenger"). (c) Standing at the home as Otto
+comes back, only the badge says so: Home does not open by itself and there is no "drive home" there.
 
 ## Trial rules invented for this plan (not decisions)
 

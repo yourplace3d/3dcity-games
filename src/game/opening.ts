@@ -660,6 +660,33 @@ export function settle(r: OpeningRecord): { record: OpeningRecord; pay: number }
   };
 }
 
+/**
+ * OTTO IS BACK WITH SOMETHING TO REPORT: how many of his deliveries are finished and not yet paid at Home. The
+ * owner, 25 December 2026, after his first delivery of the list was done: "At this point the game told me Otto is
+ * back from the first delivery but to me it seems nothing s going on"; and to the proposal of a task line, a
+ * button in the pause menu and the Home button's badge: "Yes build the task box, menu button and badge".
+ *
+ * It is exactly what `settle` pays as Home is closed at the home: his finished orders of the list (`owed`, written
+ * at the moment his delivery ends, by the game's clock in `ottoTick` and by the wall clock in `ottoAway`), and his
+ * delivery of the opening where a record finished the opening without it being paid (an older build's). Nothing
+ * before the opening is done: its last drive home has its own task ("Otto is waiting").
+ */
+export const ottoToReport = (r: OpeningRecord): number => (r.stage !== 'done' ? 0 : (r.board?.owed.n ?? 0) + (r.otto && !r.brought ? 1 : 0));
+/** Whether he has anything to report: the one question the task line, the pause menu's button and the Home button's badge ask. */
+export const ottoReports = (r: OpeningRecord): boolean => ottoToReport(r) > 0;
+
+/**
+ * What of it is shown where, as plain data. `badge`: the number on the Home button, on the road and at home
+ * alike. `lead`: the task line "Drive home: Otto has news" and the pause menu's line and button "Drive home",
+ * which ask for nothing and hold nothing: only while the player has nothing of their own on (`idle`: no job, no
+ * order, no run of three, nothing else the game leads to), is away from the home (`atHome`: within
+ * `HOME_NEAR_M`), and Home is not up (`homeOpen`). A job begun takes the line away for as long as it lasts.
+ */
+export function reportShown(r: OpeningRecord, at: { idle: boolean; atHome: boolean; homeOpen: boolean }): { badge: number; lead: boolean } {
+  const badge = ottoToReport(r);
+  return { badge, lead: badge > 0 && at.idle && !at.atHome && !at.homeOpen };
+}
+
 /** Every order of the day's list is delivered, whoever drove it (a list of none is no day made). */
 export const dayOver = (b: Board): boolean => b.orders.length > 0 && b.orders.every((o) => o.at === 'done');
 

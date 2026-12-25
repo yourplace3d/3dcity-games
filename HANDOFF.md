@@ -4,6 +4,29 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Otto is back with something to report: task, menu button, badge (25 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (#151), one commit on `7112fa6a`. The owner's words,
+what a player gets and what is open: the [devlog](DEVLOG.md) (25 December); the rule and the measurements:
+[`docs/opening-home.md`](docs/opening-home.md#otto-is-back-with-something-to-report-25-december).
+
+- **The missing badge was a painting fault, not a rule's.** `owed` was right in every path. `estateButton()` runs in
+  `frame()` only, which returns early while the pause menu is up; the menu comes up by itself on `visibilitychange`
+  (hidden); `OpeningUi.away(false)` then ends Otto's delivery by the wall clock behind it. `seenAgain()` in `main.ts`
+  now paints the button and the menu's first row (`pauseTop()`, cut out of `setPause`) as the page is seen again.
+  Anything else that changes while the menu is up would have the same fault; nothing else does today.
+- **`game/opening.ts`**: `ottoToReport`, `ottoReports`, `reportShown` (pure). **`openingUi.ts`**: `report()` (private),
+  `reportLine(far)`, `wayHome()`; `homeButton().badge` and the `next` branch of `taskLine` ask `report()`.
+  No new field in the record. `wayHome` sets `game.guide` itself, so that a way asked for before does not end it in
+  `leadNext` (Home's own "Show the way home" still gives way to such a way: left as it was).
+- **`main.ts` `paint`**: `reportTask` is asked only where no job, order, find, bell, story or opening task shows.
+- **Tests**: seven in `tests/opening.test.ts` ("Otto is back with something to report"); `tools/opening-test.mjs`
+  in `loop()` (the task, an order over it, the menu, the button, after the report, the page out of sight and seen
+  again with the menu up: this one fails on the code before) and in `homeOnPhone()` (three languages, two phones).
+  One older expectation changed: with the way home shown and Otto to report, the task is the new line, not "Home".
+- **Open**: the arrow and the little map still lead to the nearest package while the line names the home; three
+  yellow buttons in the menu where a company's row shows; nothing but the badge at the home itself. All in the devlog.
+
 ## The story in the online save (24 December 2026, not live, not merged)
 
 By session_01SDAhzFBkrgi2JKocvzjGZP, on `56a3bd31`. `STORY` (`gameSlots.ts`) names the two keys; `ours()` in `cloud.ts`

@@ -1296,6 +1296,9 @@ export const de: Texts = {
   openingOttoAfterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?',
   // the end at home, drafted after the owner's drive of 23 December (`docs/opening-lines.md`)
   openingBackHome: 'Fahr nach Hause: Otto wartet',
+  // after the opening, while Otto is back with something to report (25 December 2026; drafts): the task, and the pause menu's button
+  openingOttoNews: 'Fahr nach Hause: Otto berichtet',
+  openingGoHome: 'Nach Hause',
   openingYouEarned: (sum) => `Deine eigenen Lieferungen haben ${sum} gebracht.`,
   openingOttoPaid: (sum) => `Otto hat geliefert: +${sum}`,
   // the first visit to Home and the loop after it, drafted 24 December (`docs/opening-home.md`); the owner has not read these

@@ -93,7 +93,7 @@ import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
-  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT,
+  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT, reportShown,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
@@ -459,8 +459,9 @@ export class OpeningUi {
 
   /** The task in sight on the way to a place; `far`: how far it is, as the game writes it. */
   taskLine(far: string): string | null {
-    // "Show the way home" was pressed in Home
-    if (this.next) return T.openingHome + far;
+    // "Show the way home" was pressed in Home, or "Drive home" in the pause menu: where Otto is back with
+    // something to report, the line says why (`reportLine`)
+    if (this.next) return (this.report().lead ? T.openingOttoNews : T.openingHome) + far;
     if (!this.running() || !this.laid) return null;
     // a delivery was just made: the box says so for the beat, and the next thing after it
     if (this.beat > 0 && this.justPaid > 0) return `${T.delivered}  +${money(this.justPaid)}`;
@@ -750,7 +751,52 @@ export class OpeningUi {
   homeButton(): { show: boolean; badge: number } | null {
     if (!this.host.trial.on || this.failed || !this.plain || !begun(this.record)) return null;
     const r = this.record;
-    return { show: r.stage === 'done' && !!this.homeAt(), badge: r.board?.owed.n ?? 0 };
+    return { show: r.stage === 'done' && !!this.homeAt(), badge: this.report().badge };
+  }
+
+  /**
+   * Otto is back with something to report (`reportShown` in `game/opening.ts`, with the owner's words of 25
+   * December 2026): the Home button's number, and whether the task line and the pause menu lead home. Nothing of
+   * it where Home is not this visit's (the switch off, a visit that is not a plain one, the opening not done, the
+   * home's street not among the loaded ones).
+   */
+  private report(): { badge: number; lead: boolean; d: number } {
+    const none = { badge: 0, lead: false, d: 0 };
+    if (!this.host.trial.on || this.failed || !this.plain || this.record.stage !== 'done') return none;
+    const home = this.homeAt();
+    // (the home's street is not among the loaded ones: the number is kept, and nothing leads there)
+    if (!home) return { ...none, badge: reportShown(this.record, { idle: false, atHome: false, homeOpen: false }).badge };
+    const { game } = this.host;
+    const [px, py] = game.pos();
+    const d = Math.hypot(home.x - px, home.y - py);
+    // (nothing of the player's own on, and nothing else the game leads to: a door someone rang at, a fare to
+    // pick up again, a way of a shared job)
+    const idle = this.idle() && !game.bell && !game.retryFare && !game.teamTarget;
+    return { ...reportShown(this.record, { idle, atHome: d <= HOME_NEAR_M, homeOpen: !!this.homeOpen }), d };
+  }
+
+  /**
+   * The task "Drive home: Otto has news", for the task box and the pause menu's first line, or null. `far`
+   * writes a distance as the game does; it is the straight line to the home (while the way home is shown the
+   * task box has the way's own, by road: `taskLine`). It asks for nothing: no card, the game is not held, and a
+   * job the player begins has its own task in the box until it ends.
+   */
+  reportLine(far: (metres: number) => string): string | null {
+    const r = this.report();
+    return r.lead ? T.openingOttoNews + far(r.d) : null;
+  }
+
+  /**
+   * "Drive home" in the pause menu: the way leads home, as "Show the way home" in Home does, and Home opens by
+   * itself as the player stops there. A way asked for before (a bank's, on the big map) gives way to it.
+   */
+  wayHome(): void {
+    if (!this.report().lead) return;
+    const home = this.homeAt()!;
+    const { game } = this.host;
+    game.guide = home;
+    this.next = { at: home };
+    this.armed = true;
   }
 
   /**

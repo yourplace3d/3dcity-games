@@ -152,3 +152,22 @@ in the first table: the label over the breakdown's line, which is the game's wor
 had no label until now. The wording is that of the study of Home the owner approved on 23 December 2026 ("Yes
 that s good let s go with this. Menu looks good too"), where it names the van's row; he did not read it as
 this card's label. Nothing else a player reads changed with the look.
+
+## After the opening: Otto is back with something to report
+
+**Two lines, added 25 December 2026. Drafts: the owner agreed to the German task as it was proposed to him
+("Fahr nach Hause: Otto berichtet") and to a button "Nach Hause"; he has not read the English and Portuguese, and
+the Portuguese was not read by a native speaker.** The owner, 25 December 2026: "At this point the game told me
+Otto is back from the first delivery but to me it seems nothing s going on." And to the proposal of a task line,
+a button in the pause menu and the Home button's badge: "Yes build the task box, menu button and badge".
+
+| Where | English | Deutsch | Português |
+|---|---|---|---|
+| The task box and the pause menu's first line, while Otto has a delivery to report and the player has nothing of their own on; a distance follows | Drive home: Otto has news | Fahr nach Hause: Otto berichtet | Vá para casa: Otto tem novidades |
+| The pause menu's first button then | Drive home | Nach Hause | Para casa |
+
+English says "has news" and not "reports": "Otto reports" reads like a headline cut short. It is this session's
+choice; "Drive home: Otto reports" is the closer one, should the owner prefer it.
+Portuguese says "Vá para casa: Otto tem novidades", without "Dirija" and without the article the opening's last
+task has ("Dirija para casa: o Otto está esperando"): with either, the line with its distance took three lines in
+the task box of a phone 320 px wide; as it is, two, as in English and German.

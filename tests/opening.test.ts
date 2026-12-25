@@ -3,7 +3,7 @@ import type { Game } from '../src/game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, choose, clearRecord, dayOver, DEBT, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_MAX, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, KEY, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_KM, ORDER_LIST, ORDER_MORE, ottoFree,
-  ottoAfter, ottoTick, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, pickPlaces, PLACES, readBoard, readRecord, settle, share, STAGES, stepOf, storeRecord, tap,
+  ottoAfter, ottoReports, ottoTick, ottoToReport, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, pickPlaces, PLACES, readBoard, readRecord, reportShown, settle, share, STAGES, stepOf, storeRecord, tap,
   type Board, type BoardOrder, type Cand, type OpeningRecord, type PlacesWorld,
 } from '../src/game/opening';
 import { orderPay } from '../src/game/depot';
@@ -1598,7 +1598,9 @@ describe('Otto’s offer', () => {
     expect(game.held).toBe(false);
     ui.tick(0.1);
     expect(game.guide).toEqual(home);
-    expect(ui.taskLine(' · 200 m')).toBe('Home · 200 m');
+    // (Otto has something to report here, so the task says why the way leads home; with nothing to report it
+    // says "Home", as below. Until 25 December 2026 it said "Home" here too)
+    expect(ui.taskLine(' · 200 m')).toBe('Drive home: Otto has news · 200 m');
     expect(game.cash).toBe(cash);
     expect(game.toasts).toHaveLength(toasts);
     expect(record().board!.owed).toEqual(owed);
@@ -3452,5 +3454,205 @@ describe('Otto is off for the day once nothing of today’s list is left for him
     said.act!({ kind: 'skip' });
     expect(game.cash).toBe(cash + share(last.pay));
     expect([en.openingOttoOff, de.openingOttoOff, pt.openingOttoOff]).toEqual(['Done for today.', 'Feierabend für heute.', 'Por hoje, encerrei.']);
+  });
+});
+
+describe('Otto is back with something to report: the task, the menu and the badge', () => {
+  // The owner, 25 December 2026, with Otto's first delivery of the list done: "At this point the game told me
+  // Otto is back from the first delivery but to me it seems nothing s going on." And to the proposal of a task
+  // line, a button in the pause menu and the Home button's badge: "Yes build the task box, menu button and badge".
+  const order = (n: number, over: Partial<BoardOrder> = {}): BoardOrder => ({ id: `${ORDER_LIST}1-${n}`, drop: { lon: 0.1 * n, lat: 0.2 }, km: 0.6, pay: 160, at: 'open', ...over });
+  const done = (board?: Board, over: Partial<OpeningRecord> = {}): OpeningRecord => ({ ...fresh(), stage: 'done', otto: true, brought: true, visited: true, ...(board ? { board } : {}), ...over });
+  const out = (): Board => assign(firstBoard([order(1), order(2)]), `${ORDER_LIST}1-1`, null);
+  const far = (m: number): string => ` · ${Math.round(m)} m`;
+  /** Otto sent out from the first visit to Home, the player at the home with nothing on board */
+  const sent = () => {
+    const s = atHome();
+    const home = { ...s.ui.places()!.home };
+    s.said.act!({ kind: 'tap', id: s.said.home!.rows[0].id });
+    s.said.act!({ kind: 'go' });
+    const his = s.record().board!.orders[0];
+    /** the player `off` metres from the home, at `v` m/s (the opening's places are no longer the screen's once it is done) */
+    const stand = (_: 'home', off = 0, v = 0) => {
+      Object.assign(s.game.car ?? s.game.me, { x: home.x + off, y: home.y });
+      s.game.v = v;
+    };
+    return { ...s, stand, home, his, whole: ottoTripS(his.km) };
+  };
+
+  it('the rule: he reports from the moment his delivery ends, by the game’s clock or the wall clock, until Home is closed at the home', () => {
+    // out: nothing yet
+    expect(ottoToReport(done(out()))).toBe(0);
+    expect(ottoReports(done(out()))).toBe(false);
+    // done by the game's clock
+    const ticked = done(ottoTick(out(), TRIP_MAX));
+    expect(ticked.board!.out).toBeUndefined();
+    expect(ottoToReport(ticked)).toBe(1);
+    expect(ottoReports(ticked)).toBe(true);
+    // done by the wall clock, while the page was closed
+    const b = out();
+    const away = done(ottoAway({ ...b, out: { ...b.out!, at: NOW } }, NOW + 3600000));
+    expect(away.board!.out).toBeUndefined();
+    expect(ottoReports(away)).toBe(true);
+    // kept and read again: still
+    expect(ottoReports(readRecord(JSON.stringify(away)))).toBe(true);
+    // two finished before a visit: two
+    expect(ottoToReport(done({ ...out(), owed: { n: 2, sum: 192 } }))).toBe(2);
+    // Home closed at the home: reported
+    expect(ottoReports(settle(ticked).record)).toBe(false);
+    // it is what `settle` pays, also for a record that finished the opening before his first share was paid
+    const old = done(undefined, { brought: false });
+    expect(ottoToReport(old)).toBe(1);
+    expect(settle(old).pay).toBe(OTTO_BRINGS);
+    expect(ottoReports(settle(old).record)).toBe(false);
+    expect(ottoReports(done(undefined, { otto: false, brought: false }))).toBe(false);
+    // never during the opening's five drives: its last drive home has its own task
+    for (const stage of STAGES.filter((x) => x !== 'done')) expect(ottoToReport({ ...ticked, stage })).toBe(0);
+  });
+
+  it('what is shown: the badge wherever he reports; the line only with nothing of the player’s own on, away from the home, Home not up', () => {
+    const r = done(ottoTick(out(), TRIP_MAX));
+    expect(reportShown(r, { idle: true, atHome: false, homeOpen: false })).toEqual({ badge: 1, lead: true });
+    // a job or an order of the player's own wins: its task has the box
+    expect(reportShown(r, { idle: false, atHome: false, homeOpen: false })).toEqual({ badge: 1, lead: false });
+    expect(reportShown(r, { idle: true, atHome: true, homeOpen: false })).toEqual({ badge: 1, lead: false });
+    expect(reportShown(r, { idle: true, atHome: false, homeOpen: true })).toEqual({ badge: 1, lead: false });
+    expect(reportShown(done(out()), { idle: true, atHome: false, homeOpen: false })).toEqual({ badge: 0, lead: false });
+    expect(reportShown(settle(r).record, { idle: true, atHome: false, homeOpen: false })).toEqual({ badge: 0, lead: false });
+  });
+
+  it('on the screen: his delivery ends on the road; the task says so with the distance; a job of the player’s takes the box and gives it back; Home at the home ends it', () => {
+    const { ui, game, said, record, stand, home, his, whole } = sent();
+    stand('home', 200);
+    ui.tick(1);
+    // he is out: nothing
+    expect(ui.homeButton()).toEqual({ show: true, badge: 0 });
+    expect(ui.reportLine(far)).toBeNull();
+    ui.tick(whole);
+    expect(record().board!.owed).toEqual({ n: 1, sum: share(his.pay) });
+    expect(ui.homeButton()).toEqual({ show: true, badge: 1 });
+    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
+    // nothing was forced: no card, no Home, the game not held, no way set, nothing paid
+    expect(said.home).toBeNull();
+    expect(game.held).toBe(false);
+    expect(game.guide).toBeNull();
+    const cash = game.cash;
+    // the player takes a job: its task has the box; after it the line is back
+    game.job = { left: 60, clock0: 60 };
+    ui.tick(0.1);
+    expect(ui.reportLine(far)).toBeNull();
+    expect(ui.homeButton()!.badge).toBe(1);
+    game.job = null;
+    ui.tick(0.1);
+    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
+    // an order (a fare), a door someone rang at: the same
+    game.order = { id: 'fare', pick: { lon: 0, lat: 0 }, drop: { lon: 0, lat: 0 }, pay: 10 } as typeof game.order;
+    expect(ui.reportLine(far)).toBeNull();
+    game.order = null;
+    (game as unknown as { bell: unknown }).bell = { lon: 0, lat: 0 };
+    expect(ui.reportLine(far)).toBeNull();
+    (game as unknown as { bell: unknown }).bell = null;
+    // "Drive home" in the pause menu: the way leads home, and the task box says why, with the way's distance
+    ui.wayHome();
+    expect(game.guide).toMatchObject({ x: home.x, y: home.y });
+    expect(ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
+    ui.tick(0.1);
+    expect(game.guide).not.toBeNull();
+    // home: Home opens by itself and reports; while it is up no line; closed there, all three are gone
+    stand('home');
+    ui.tick(0.1);
+    expect(said.home!.otto).toMatchObject({ line: 'back' });
+    expect(ui.reportLine(far)).toBeNull();
+    expect(game.guide).toBeNull();
+    said.act!({ kind: 'skip' });
+    expect(game.cash).toBe(cash + share(his.pay));
+    expect(ui.homeButton()).toEqual({ show: true, badge: 0 });
+    stand('home', 200);
+    ui.tick(0.1);
+    expect(ui.reportLine(far)).toBeNull();
+    expect(ui.taskLine('')).toBeNull();
+    ui.wayHome();
+    expect(game.guide).toBeNull();
+  });
+
+  it('Home read on the road does not end it; standing at the home there is no “drive home”', () => {
+    const { ui, said, stand, whole } = sent();
+    stand('home', 200);
+    ui.tick(whole + 1);
+    ui.tapHome();
+    expect(said.home!.otto).toMatchObject({ line: 'away', says: en.openingOttoAway });
+    expect(ui.reportLine(far)).toBeNull();
+    said.act!({ kind: 'skip' });
+    expect(ui.homeButton()!.badge).toBe(1);
+    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
+    // "Show the way home" there: the task names the reason, not only "Home"
+    ui.tapHome();
+    said.act!({ kind: 'go' });
+    expect(ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
+    stand('home', HOME_NEAR_M - 1, 5);
+    expect(ui.reportLine(far)).toBeNull();
+    expect(ui.homeButton()!.badge).toBe(1);
+  });
+
+  it('the wall clock: he ended his delivery while the page was closed, or out of sight: badge and line at once', () => {
+    const a = sent();
+    vi.setSystemTime(NOW + 3600000);
+    const next = screen({ cash: a.game.cash });
+    expect(next.ui.wanted(next.visit)).toBe(false);
+    expect(next.ui.homeButton()).toEqual({ show: true, badge: 1 });
+    const home = readRecord(store.kept.get(KEY) ?? null).places!.home;
+    const [hx, hy] = next.world.proj.toLocal(home.lon, home.lat);
+    Object.assign(next.game.me, { x: hx + 300, y: hy });
+    expect(next.ui.reportLine(far)).toBe('Drive home: Otto has news · 300 m');
+    // out of sight and seen again, no page loaded
+    vi.setSystemTime(NOW);
+    store.kept.clear();
+    const b = sent();
+    b.stand('home', 200);
+    b.ui.tick(1);
+    b.ui.away(true);
+    expect(b.ui.reportLine(far)).toBeNull();
+    vi.setSystemTime(NOW + 3600000);
+    b.ui.away(false);
+    expect(b.ui.homeButton()).toEqual({ show: true, badge: 1 });
+    expect(b.ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
+  });
+
+  it('not during the opening’s drives, not on a visit that is not a plain one, not with the switch off', () => {
+    // the last drive home of the opening: its own task, and no badge
+    const w = onWayHome();
+    store.kept.clear();
+    expect(w.ui.reportLine(far)).toBeNull();
+    expect(w.ui.taskLine('')).toBe(en.openingBackHome);
+    w.ui.wayHome();
+    expect(w.ui.taskLine('')).toBe(en.openingBackHome);
+    // he reports, and the next visit is a friend's run, or the switch is off
+    const a = sent();
+    a.stand('home', 200);
+    a.ui.tick(a.whole + 1);
+    expect(a.ui.reportLine(far)).not.toBeNull();
+    const run = screen({ cash: a.game.cash });
+    run.ui.wanted({ ...run.visit, sent: true });
+    Object.assign(run.game.me, { x: 400, y: 400 });
+    expect(run.ui.homeButton()).toBeNull();
+    expect(run.ui.reportLine(far)).toBeNull();
+    run.ui.wayHome();
+    expect(run.game.guide).toBeNull();
+    const off = screen({ cash: a.game.cash, trial: { on: false, again: false } });
+    off.ui.wanted(off.visit);
+    Object.assign(off.game.me, { x: 400, y: 400 });
+    expect(off.ui.homeButton()).toBeNull();
+    expect(off.ui.reportLine(far)).toBeNull();
+    off.ui.wayHome();
+    expect(off.game.guide).toBeNull();
+  });
+
+  it('the words, in three languages, and in the page of lines', () => {
+    expect([en.openingOttoNews, de.openingOttoNews, pt.openingOttoNews]).toEqual(['Drive home: Otto has news', 'Fahr nach Hause: Otto berichtet', 'Vá para casa: Otto tem novidades']);
+    expect([en.openingGoHome, de.openingGoHome, pt.openingGoHome]).toEqual(['Drive home', 'Nach Hause', 'Para casa']);
+    for (const l of [en, de, pt]) {
+      expect(linesPage).toContain(l.openingOttoNews);
+      expect(linesPage).toContain(`| ${l.openingGoHome} |`);
+    }
   });
 });

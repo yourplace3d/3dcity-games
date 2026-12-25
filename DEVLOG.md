@@ -323,6 +323,54 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 25 December 2026 · Otto is back with something to report: the task, the menu's button, the badge · Built on #151, not merged, not live
+
+**The owner, 25 December 2026,** after playing the preview on an iPad, in German, with Otto's first delivery of the
+list done: “At this point the game told me Otto is back from the first delivery but to me it seems nothing s going
+on.” Three things were proposed to him, and he answered: “Yes build the task box, menu button and badge”.
+**Not agreed and not built:** any way to leave the opening's five drives early.
+
+**Problem.** Once Otto had delivered, only his card said so, and only if the Home button was tapped: no task, and a
+pause menu that said "You are doing open jobs." On his screenshot the Home button had no number either. That was a
+fault: the game puts the pause menu up by itself when the page goes out of sight, Otto's delivery goes on meanwhile
+by the wall clock, and the button was painted only in a running frame. Seen again, with the menu still up, it showed
+no number until the menu was closed. Played again in a browser 1024 × 768 with touch: his share owed, the menu up,
+no number; the same after the change shows 1.
+
+**Built** (rules of the trial, as all of Home):
+
+1. **The task box** says "Drive home: Otto has news" with the distance, while he has a delivery to report, the
+   player has nothing of their own on, is not at the home, and Home is not up. A job, an order, a fare, a run of three
+   or a door someone rang at has the box for as long as it lasts; afterwards the line is back.
+2. **The pause menu's** first line says the same, and "Drive home" is its first button, yellow. It closes the menu
+   and shows the way home, as "Show the way home" in Home does. The other buttons are as they were.
+3. **The Home button's number** is asked from the same rule as the two, and is painted as the page is seen again.
+
+Nothing is forced: no card, the game is not held, no way is set until the button is tapped, free play is as it was.
+After Home has reported at the home all three are gone. Not during the opening's five drives, not on a visit that
+is not a plain one, not with `?try=classic`.
+
+**Words** (drafts, in [`docs/opening-lines.md`](docs/opening-lines.md)): the German task is the one he agreed to,
+"Fahr nach Hause: Otto berichtet", the button "Nach Hause". English "Drive home: Otto has news" / "Drive home";
+Portuguese "Vá para casa: Otto tem novidades" / "Para casa". He has not read the English and Portuguese.
+
+**Open, for the owner.** (a) Until the button is tapped the yellow arrow and the little map still lead to the nearest
+package, as in free play, while the task names the home with its own distance: two different numbers on one screen.
+The way could lead home by itself while the line shows; that was not asked for and is not built. (b) The menu now
+has three yellow buttons where a company's row is shown ("Drive home", "Continue", "Pick up a passenger"); left as
+it is, see the pictures. (c) Standing at the home when Otto comes back, only the number says so.
+
+**Checked** (the stand-in map, a test browser, the dev server): `npx tsc --noEmit`; `npx vitest run` (1,408 tests in
+106 files pass; seven are new, in `tests/opening.test.ts`); `npm run build`; `NO_WORD=1 node tools/opening-test.mjs`
+(OK; new in it: the task with a distance, an order over it, the menu's line and first button, the tap, after the
+report, the page out of sight and seen again with the menu up, and the line and the button at 320 × 568 and
+390 × 844 in three languages, two lines at most); `node tools/pump-test.mjs`, `TRIAL=1 WORD= node
+tools/returning-test.mjs`, `node tools/first-minute-test.mjs` (each ended without a failure). The out-of-sight
+case was played on the code before (no number with the menu up) and after (1).
+**Not checked:** nobody drove it; no real iPad or phone, no real map (the stand-in map, a test browser); the page
+out of sight is made by hand in the check (the event is sent, the clock moved an hour); the Portuguese by a native
+speaker; a second page of the same browser open beside it.
+
 ## 24 December 2026 · The story travels with a game saved online · Built, agreed by the owner, not live
 
 **The owner, 24 December 2026,** asked whether the opening's progress should travel with the online save before going

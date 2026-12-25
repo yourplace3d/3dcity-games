@@ -771,6 +771,16 @@ opening before Home existed gets its first list at the home, with Otto "Ready" a
 **Not checked:** see the devlog's entry. In short: nobody drove it; no real map or phone; thin streets, a
 square swapped in while Home is open and a friend's run are unit tests only.
 
+**Added 25 December 2026: Otto is back with something to report.** After the owner's play on an iPad ("At this
+point the game told me Otto is back from the first delivery but to me it seems nothing s going on"; "Yes build
+the task box, menu button and badge"), the loop says so in three places while he has a delivery to report: the
+task box ("Drive home: Otto has news" and a distance, only with nothing of the player's own on), the pause menu
+(the same line, and "Drive home" as its first button, which shows the way home), and the Home button's number,
+which is now also painted as the page is seen again with the menu up. One pure rule for the three
+(`ottoToReport`, `reportShown` in `game/opening.ts`); `OpeningUi.reportLine` and `wayHome`; `pauseTop` and
+`seenAgain` in `main.ts`. Nothing is forced and free play is as it was. The rule, the cause of the missing
+number and what is open: [`opening-home.md`](opening-home.md#otto-is-back-with-something-to-report-25-december).
+
 ### As built: the opening becomes the game's opening
 
 Added 24 December 2026. **Built on `claude/haulage-opening`; not merged, not live.**

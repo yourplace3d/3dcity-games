@@ -2341,7 +2341,10 @@ function paint(h: Hud): void {
   const fare=game?.order?.fare;
   // the haulage opening's trial: where its drive leads
   const openingTask = h.target?.kind === 'guide' && !h.job && !h.find ? opening?.taskLine(far(toGoal)) ?? null : null;
-  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !game?.order;
+  // after the opening, Otto is back with something to report (`openingUi.ts`, `reportLine`): the task says so
+  // while nothing else is the task. A job or an order the player begins has the box until it ends
+  const reportTask = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !game?.order ? opening?.reportLine(far) ?? null : null;
+  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !reportTask && !game?.order;
   if ($('job').hidden !== hideJob) {
     $('job').hidden = hideJob;
     invalidateBoxes();
@@ -2380,6 +2383,10 @@ function paint(h: Hud): void {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'story';
     put('job', storyTask);
+  } else if (reportTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'story';
+    put('job', reportTask);
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
@@ -2951,7 +2958,16 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   paintReminder();
   $('business').hidden=!!secret || !!rival || !company || tutoring() || !!BAKED;
   if (!$('business').hidden) company?.menu($('business'), companyDemo || vanDemo);
+  pauseTop();
+}
+/**
+ * The first tab's line and its first row of buttons, as the game stands now. Asked as the menu opens, and again
+ * as the page is seen again with the menu up: the menu comes up by itself when the page goes out of sight, and
+ * Otto's delivery goes on meanwhile (`openingUi.ts`, `away`).
+ */
+function pauseTop(): void {
   const jobs = !!game?.run.over;
+  $('btn-home-way').hidden = true;
   // (while the haulage opening's trial runs there is no run of three to switch to: a run took its arrow and its task away)
   $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare || !!opening?.running();
   if (secret) {
@@ -2968,9 +2984,17 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
     $('btn-switch').textContent = T.stopLooking;
     return;
   }
-  $('pause-line').textContent = jobs ? T.pauseJobs : rival ? T.pauseRival(rival.name) : T.pauseRun;
   $('btn-switch').textContent = jobs ? T.startRun : T.doJobs;
+  // after the opening, Otto is back with something to report (the owner, 25 December 2026: "Yes build the task
+  // box, menu button and badge"): the line says so and "Drive home" is the first button. The others are as ever
+  const report = opening?.reportLine((m) => ` · ${fmtM(m)}`) ?? null;
+  $('btn-home-way').hidden = !report;
+  $('pause-line').textContent = report ?? (jobs ? T.pauseJobs : rival ? T.pauseRival(rival.name) : T.pauseRun);
 }
+$('btn-home-way').addEventListener('click', () => {
+  setPause(false);
+  opening?.wayHome();
+});
 $('btn-menu').addEventListener('click', () => {
   $('btn-menu').blur();
   setPause(true);
@@ -3438,8 +3462,20 @@ $('btn-anyway').addEventListener('click', begin);
 addEventListener('pagehide', () => save());
 // the haulage opening's trial: Otto's trip goes on while the page is closed or out of sight (`OpeningUi.away`)
 addEventListener('pagehide', () => opening?.away(true));
-addEventListener('pageshow', (e) => e.persisted && opening?.away(false));
-document.addEventListener('visibilitychange', () => opening?.away(document.hidden));
+/**
+ * The page is seen again. What Otto finished meanwhile is on the Home button and in the menu at once: the menu
+ * came up by itself as the page went out of sight, and neither is painted again while the game waits behind it.
+ * Until 25 December 2026 the button showed no number until the menu was closed (the owner on his iPad that day:
+ * "At this point the game told me Otto is back from the first delivery but to me it seems nothing s going on").
+ */
+function seenAgain(): void {
+  opening?.away(false);
+  if (!game?.world || !playing) return;
+  estateButton();
+  if (menuOpen && !$('pane-game').hidden) pauseTop();
+}
+addEventListener('pageshow', (e) => e.persisted && seenAgain());
+document.addEventListener('visibilitychange', () => (document.hidden ? opening?.away(true) : seenAgain()));
 
 // saving online, for a player who enters a name; without one none of it contacts anyone.
 // It opens with the first home bought (or for a player already saving); a link to a saved game works

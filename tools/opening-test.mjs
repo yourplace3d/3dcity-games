@@ -91,6 +91,7 @@ const WORDS = {
     offer: 'Two deliveries are waiting. I could take one with my van. What do you say?', yes: 'Take one, Otto', no: "I'll drive myself",
     afterYes: 'Good. I drive for you now, so the rent stops. Fair?', afterNo: 'All right. The offer stands.', again: 'Two again. Shall I take one this time?',
     minus: '−$750', rent: '$72',
+    ottoNews: 'Drive home: Otto has news', goHome: 'Drive home',
     delivered: 'Delivered', backHome: 'Drive home: Otto is waiting', earned: (n) => `Your own deliveries brought $${n}.`,
     money: (n) => `$${n}`, home: 'Home', homeSub: 'Yard & haulage office', ottoFirst: 'Mine is delivered: $96 for you. The rent was $72. Which one do I take next?',
     today: (n, sum) => `Today: ${n} ${n === 1 ? 'delivery' : 'deliveries'} · ${sum} for you`, orders: (open, of) => `Orders today · ${open} of ${of} open`,
@@ -112,6 +113,7 @@ const WORDS = {
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
     afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
     minus: '−750 $', rent: '72 $',
+    ottoNews: 'Fahr nach Hause: Otto berichtet', goHome: 'Nach Hause',
     delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
     money: (n) => `${n} $`, home: 'Zuhause', homeSub: 'Hof & Spedition', ottoFirst: 'Meine ist ausgeliefert: 96 $ für dich. Die Miete waren 72 $. Welche fahre ich als Nächste?',
     today: (n, sum) => `Heute: ${n} ${n === 1 ? 'Lieferung' : 'Lieferungen'} · ${sum} für dich`, orders: (open, of) => `Lieferungen heute · ${open} von ${of} offen`,
@@ -130,6 +132,7 @@ const WORDS = {
     offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
     afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
     minus: '−US$\u00a0750', rent: 'US$\u00a072',
+    ottoNews: 'Vá para casa: Otto tem novidades', goHome: 'Para casa',
     delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
     money: (n) => `US$ ${n}`, home: 'Casa', homeSub: 'Pátio e transportadora', ottoFirst: 'A minha já foi entregue: US$ 96 para você. O aluguel era US$ 72. Qual eu faço agora?',
     today: (n, sum) => `Hoje: ${n} ${n === 1 ? 'entrega' : 'entregas'} · ${sum} para você`, orders: (open, of) => `Entregas de hoje · ${open} de ${of} em aberto`,
@@ -878,6 +881,25 @@ async function firstVisit(v, lang, { cash, reload = false, how = 'drive', secs =
  * The loop after the first visit was closed with "Drive" (English, a desktop): Otto's order and the player's
  * are out. `end.list`: the day's list as it was made. `counted`: the counts of the pages so far.
  */
+/** the pause menu's first tab as it is on the screen: its line, its first row's buttons that show, and "Drive home" */
+const menuTop = (v) => v.page.evaluate(() => {
+  const row = [...document.querySelectorAll('#pane-game > .row button')].filter((b) => !b.hidden && b.getClientRects().length > 0);
+  const w = document.querySelector('#btn-home-way');
+  const shown = !w.hidden && w.getClientRects().length > 0;
+  return {
+    up: !document.querySelector('#pause').hidden, line: document.querySelector('#pause-line').textContent, row: row.map((b) => b.id),
+    way: shown ? { text: w.textContent, back: getComputedStyle(w).backgroundColor, asContinue: getComputedStyle(w).backgroundColor === getComputedStyle(document.querySelector('#btn-continue')).backgroundColor } : null,
+  };
+});
+/** the home of the kept record, in the loaded square */
+const homeSpot = (v) => v.page.evaluate(() => {
+  const p = JSON.parse(localStorage.getItem('haulage-opening')).places.home;
+  const [x, y] = game.world.proj.toLocal(p.lon, p.lat);
+  return { x, y };
+});
+/** a task line that ends in a distance, as the game writes one */
+const FAR = / · [\d.,]+\s?(m|km)$/;
+
 async function loop(v, lang, end, counted) {
   const W = WORDS[lang];
   const [his, mine] = end.list.orders;
@@ -978,6 +1000,50 @@ async function loop(v, lang, end, counted) {
   assert.deepEqual(s.button, { shown: true, label: W.home, badge: '1' }, 'the Home button’s badge shows 1');
   assert.equal(await v.home(10), null, 'Home does not come up away from the home');
 
+  // OTTO IS BACK WITH SOMETHING TO REPORT (the owner, 25 December 2026: "At this point the game told me Otto is
+  // back from the first delivery but to me it seems nothing s going on"; "Yes build the task box, menu button and
+  // badge"). The way already leads home here (the player's own delivery was just made): the task says why
+  assert.ok(s.job?.startsWith(W.ottoNews) && FAR.test(s.job), `the task box says Otto has news, with a distance: ${s.job}`);
+  // an order of the player's own on board: its task has the box, the menu offers no way home, the badge stays
+  await v.page.evaluate(() => {
+    const [px, py] = game.pos();
+    const at = game.world.proj.toLngLat(px, py);
+    game.startOrder({ id: 'test-order', pick: at, drop: game.world.proj.toLngLat(px + 150, py), pay: 50, fixed: true, say: '' });
+  });
+  await v.steps(6);
+  s = await v.state();
+  await v.page.locator('#btn-menu').click();
+  let top = await menuTop(v);
+  console.log(`  with an order on board: the task "${s.job}"; the badge ${s.button.badge}; the menu: "${top.line}" [${top.row.join('] [')}]`);
+  assert.ok(s.job && !s.job.includes(W.ottoNews), `the order's task shows: ${s.job}`);
+  assert.equal(s.button.badge, '1', 'the badge stays');
+  assert.deepEqual({ up: top.up, way: top.way, news: top.line.includes(W.ottoNews) }, { up: true, way: null, news: false }, 'the menu offers no way home over an order');
+  await v.page.locator('#btn-continue').click();
+  // the order is put down: the line is back, with the straight distance; no way was set, nothing came up
+  await v.page.evaluate(() => game.endOrder());
+  await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.ottoNews, { timeout: 180000 });
+  s = await v.state();
+  assert.ok(FAR.test(s.job), `the line is back after the order, with a distance: ${s.job}`);
+  assert.equal(s.guide, null, 'no way is set by itself');
+  assert.equal(s.held, false, 'and the game is not held');
+  assert.equal(await v.home(6), null, 'nothing comes up');
+  // the pause menu: the same line, and "Drive home" first, yellow as "Continue" is; the other buttons as ever
+  await v.page.locator('#btn-menu').click();
+  top = await menuTop(v);
+  console.log(`  nothing on board: the task "${s.job}"; the menu: "${top.line}" [${top.row.join('] [')}]; "${top.way?.text}" on ${top.way?.back}`);
+  assert.ok(top.up && top.line.startsWith(W.ottoNews) && FAR.test(top.line), `the menu's line says the same: ${top.line}`);
+  assert.deepEqual(top.row, ['btn-home-way', 'btn-continue', 'btn-switch', 'btn-city'], '"Drive home" is the first button, before the three of every day');
+  assert.deepEqual({ text: top.way.text, asContinue: top.way.asContinue }, { text: W.goHome, asContinue: true }, 'and it is yellow as "Continue" is');
+  await homeShot(v, 'guide-menu-en-desktop.png');
+  await v.page.locator('#btn-home-way').click();
+  await v.page.waitForFunction(() => document.querySelector('#pause').hidden);
+  await v.steps(4);
+  s = await v.state();
+  assert.deepEqual(s.guide, await homeSpot(v), 'tapped: the menu is closed and the way leads home');
+  assert.ok(s.job?.startsWith(W.ottoNews) && FAR.test(s.job), `and the task still says why: ${s.job}`);
+  assert.equal(s.cash, cash0 + m.paid, 'nothing is paid by any of it');
+  await homeShot(v, 'guide-task-en-desktop.png');
+
   // home again: Home opens by itself, with both results on the same two cards
   await v.nearHome(0);
   h = await v.home(400);
@@ -1019,6 +1085,19 @@ async function loop(v, lang, end, counted) {
   assert.ok(paid.includes(W.ottoPaid(W.money(share(his)))), 'and said as a delivery after the screen is gone');
   assert.equal(s.button.badge, null);
   assert.deepEqual((await v.board()).owed, { n: 0, sum: 0 });
+  // Home has reported: away from the home again, the line, the menu's button and the badge are gone
+  await v.nearHome(200);
+  await v.steps(6);
+  s = await v.state();
+  await v.page.locator('#btn-menu').click();
+  {
+    const top = await menuTop(v);
+    console.log(`  after the report, 200 m from the home: the task ${JSON.stringify(s.job)}; the badge ${s.button.badge}; the menu: "${top.line}" [${top.row.join('] [')}]`);
+    assert.equal(s.job, null, 'no task line once Home has reported');
+    assert.equal(s.button.badge, null);
+    assert.deepEqual({ way: top.way, row: top.row, news: top.line.includes(W.ottoNews) }, { way: null, row: ['btn-continue', 'btn-switch', 'btn-city'], news: false }, 'and the menu is as ever');
+  }
+  await v.page.locator('#btn-continue').click();
   // and once: over another page loaded again, and another closing of Home
   counted.push(...(await v.counts()));
   await v.page.reload();
@@ -1146,6 +1225,44 @@ async function loop(v, lang, end, counted) {
   assert.ok(live.left !== null && live.left <= minute.first, 'and his clock goes on from there');
   assert.equal(s.cash, cash1, 'nothing paid, nothing lost');
   assert.equal((await v.board()).owed.n, 0, 'and nothing owed yet');
+  // THE PAGE OUT OF SIGHT, AND SEEN AGAIN (no page loaded): the menu comes up by itself as the page goes, and the
+  // game waits behind it; Otto ends his delivery meanwhile, by the wall clock. Seen again, the Home button has its
+  // number and the menu its line and button at once. (Until 25 December the button was painted in a running
+  // frame only: it showed no number until the menu was closed, which is what the owner saw on his iPad)
+  await v.nearHome(200);
+  await v.steps(6);
+  const gone = await v.page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { get: () => window.testHidden === true, configurable: true });
+    window.testHidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    return { menu: !document.querySelector('#pause').hidden, badge: document.querySelector('#estate-free').hidden ? null : document.querySelector('#estate-free').textContent, out: !!opening.record.board.out };
+  });
+  assert.deepEqual(gone, { menu: true, badge: null, out: true }, 'out of sight: the menu is up, Otto is still out');
+  const back = await v.page.evaluate(() => {
+    // an hour later by the wall clock
+    const real = Date.now;
+    Date.now = () => real.call(Date) + 3600000;
+    window.testHidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    Date.now = real;
+    delete document.hidden;
+    return { out: !!opening.record.board.out, owed: opening.record.board.owed.n, badge: document.querySelector('#estate-free').hidden ? null : document.querySelector('#estate-free').textContent };
+  });
+  {
+    const top = await menuTop(v);
+    console.log(`  the page out of sight for an hour with Otto out, and seen again: Otto out: ${back.out}; owed ${back.owed}; the Home button's badge at once: ${back.badge}; the menu: "${top.line}" [${top.row.join('] [')}]`);
+    assert.deepEqual(back, { out: false, owed: 1, badge: '1' }, 'seen again: he is back, and the badge shows 1 with the menu still up');
+    assert.ok(top.up && top.line.startsWith(W.ottoNews) && FAR.test(top.line), `the menu that came up by itself says so: ${top.line}`);
+    assert.equal(top.row[0], 'btn-home-way', 'with "Drive home" first');
+    await homeShot(v, 'guide-seen-again-en-desktop.png');
+    await v.page.locator('#btn-home-way').click();
+    await v.page.waitForFunction(() => document.querySelector('#pause').hidden);
+    await v.steps(4);
+    s = await v.state();
+    assert.deepEqual(s.guide, await homeSpot(v), 'tapped: the way leads home');
+    assert.ok(s.job?.startsWith(W.ottoNews) && FAR.test(s.job), `and the task box says why: ${s.job}`);
+    assert.equal(s.cash, cash1, 'nothing paid on the road');
+  }
   // closed for twelve days: he ends his one delivery, and no more than that. Nothing is paid at the loading
   const days12 = await closedFor(12 * 86400000);
   s = await v.state();
@@ -1547,6 +1664,51 @@ async function homeOnPhone(lang, viewport) {
   });
   assert.deepEqual(badge, { shown: true, text: '1', back: 'rgb(255, 212, 0)', ink: 'rgb(28, 31, 36)' }, `${lang}: the Home button's badge`);
   await v.steps(3);
+  // Otto has something to report (set by hand), 200 m from the home with nothing on board: the task line fits the
+  // phone, the menu has its line and "Drive home" first, and tapping it leads home
+  await v.page.evaluate(() => void (opening.record.board.owed = { n: 1, sum: 96 }));
+  await v.nearHome(200);
+  await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.ottoNews, { timeout: 180000 });
+  const task = await v.page.evaluate(() => {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const seen = (q) => { const e = document.querySelector(q); return !!e && !e.hidden && e.getClientRects().length > 0; };
+    const j = box('#job');
+    const r = document.createRange();
+    r.selectNodeContents(document.querySelector('#job'));
+    const lines = new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size;
+    const over = ['#hud .stats', '#btn-estate', '#btn-menu', '#btn-radio', '#minimap'].filter((q) => seen(q)).filter((q) => { const a = box(q); return a.right > j.left && j.right > a.left && a.bottom > j.top && j.bottom > a.top; });
+    return { text: document.querySelector('#job').textContent, box: [Math.round(j.left), Math.round(j.top), Math.round(j.width), Math.round(j.height)], lines, over, inView: j.left >= -0.5 && j.right <= innerWidth + 0.5 && j.top >= -0.5, wide: document.documentElement.scrollWidth - innerWidth, cut: document.querySelector('#job').scrollWidth > document.querySelector('#job').clientWidth + 1 };
+  });
+  console.log(`  ${lang}, ${viewport.width} × ${viewport.height}, Otto has news: the task "${task.text}" in a box ${task.box[2]} × ${task.box[3]} px at ${task.box[0]}, ${task.box[1]}, on ${task.lines} line(s); over: ${task.over.join(', ') || 'nothing'}`);
+  assert.ok(task.text.startsWith(W.ottoNews) && FAR.test(task.text), `${lang}: the task line with its distance: ${task.text}`);
+  assert.deepEqual({ inView: task.inView, over: task.over, wide: task.wide, cut: task.cut }, { inView: true, over: [], wide: 0, cut: false }, `${lang}, ${viewport.width} px: the task line fits the phone and lies over nothing`);
+  assert.ok(task.lines <= 2, `${lang}, ${viewport.width} px: the task line on two lines at most: ${task.lines}`);
+  await homeShot(v, `guide-task-${lang}-${viewport.width}.png`);
+  await v.page.locator('#btn-menu').click();
+  const top = await menuTop(v);
+  const fits = await v.page.evaluate(() => {
+    const b = document.querySelector('#btn-home-way').getBoundingClientRect();
+    const c = document.querySelector('#pause > .card').getBoundingClientRect();
+    return { in: b.left >= c.left && b.right <= c.right + 0.5 && b.right <= innerWidth, h: Math.round(b.height), w: Math.round(b.width), lines: document.querySelector('#btn-home-way').getClientRects().length, wide: document.documentElement.scrollWidth - innerWidth };
+  });
+  console.log(`  ${lang}, ${viewport.width} px, the menu: "${top.line}" [${top.row.join('] [')}]; "${top.way?.text}" ${fits.w} × ${fits.h} px`);
+  assert.ok(top.line.startsWith(W.ottoNews) && FAR.test(top.line), `${lang}: the menu's line: ${top.line}`);
+  assert.equal(top.row[0], 'btn-home-way', `${lang}: "Drive home" is the first button`);
+  assert.deepEqual({ text: top.way.text, asContinue: top.way.asContinue, in: fits.in, wide: fits.wide }, { text: W.goHome, asContinue: true, in: true, wide: 0 }, `${lang}, ${viewport.width} px: the button, yellow, inside the menu`);
+  await homeShot(v, `guide-menu-${lang}-${viewport.width}.png`);
+  await v.page.locator('#btn-home-way').click();
+  await v.page.waitForFunction(() => document.querySelector('#pause').hidden);
+  await v.steps(4);
+  assert.deepEqual((await v.state()).guide, await homeSpot(v), `${lang}: tapped, the way leads home`);
+  // home: Home opens by itself and reports; closed there, the line, the button's number and the way are gone
+  await v.nearHome(0);
+  assert.ok(await v.home(400), `${lang}: led home, Home opens by itself`);
+  await v.homeButton('skip');
+  await v.steps(3);
+  {
+    const s = await v.state();
+    assert.deepEqual({ job: s.job, badge: s.button.badge, guide: s.guide }, { job: null, badge: null, guide: null }, `${lang}: after the report nothing of it is left`);
+  }
   await cardsOnPhone(v, lang, viewport);
   await v.ctx.close();
 }

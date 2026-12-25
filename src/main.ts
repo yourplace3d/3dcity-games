@@ -43,7 +43,7 @@ import { askDue, asksChristmas, cardDue, companyGone, fromBefore, inStory, ownSt
 import { el, feedbackCard, firstCard, noticeCard, remindRow, secondCard } from './returningUi';
 import { canStartFresh, changeGame, other } from './gameSlots';
 import { sendFeedback } from './feedback';
-import { FEEDBACK_S, loadRecord } from './game/opening';
+import { afterOpening, FEEDBACK_S, loadRecord } from './game/opening';
 import { OpeningUi, openingPage, type OpeningFact } from './openingUi';
 import { homeScreen } from './openingHome';
 import { HomesUi, icon as homeSign } from './homesUi';
@@ -1001,7 +1001,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           hold: cover,
           home: homeShown,
           // "Drive a taxi" on Otto's card in Home: a fare begins as by the company's own "Pick up a passenger"
-          taxi: () => company?.drive(),
+          taxi: () => !!company?.drive(),
           look: openingLook,
           ...openingPage(),
         });
@@ -2827,8 +2827,9 @@ function frame(now: number): void {
   company?.team?.paint(!localJobs || screenBusy() || tutoring(),teamPointer);
   document.body.classList.toggle('team-lift', company?.team?.drive.active?.trip.task === 'lift');
   // (with the haulage opening's trial begun, no invitation to a first flat: the player inherited one; `storyQuiet`)
+  // (the street's "Taxi" button is also there for who finished the haulage opening's trial: `taxiOpen`)
   street.paint(game, dt, screenBusy() || tutoring() || !!secret, !!homes?.homeInvite && !opening?.begun(),
-    localJobs && passengerCar(game.car), localJobs);
+    (localJobs || taxiOpen()) && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
     game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);
@@ -3231,6 +3232,20 @@ $('btn-estate').addEventListener('click', () => {
   else if (opening?.homeButton()) opening.tapHome();
   else setPause(true, 'estate');
 });
+/**
+ * The street's "Taxi" button for a newcomer who finished the haulage opening's trial. `storyQuiet` is true for
+ * them for good (no chapter, no word about a first flat), and until 25 December that hid the button too: the
+ * only way to a fare was Otto's one offer at Home and "Next ride" on a result. Regular work stays within reach
+ * after the opening, and Otto's line sends the player to it. Only the
+ * button: the suggestion after a delivery and the jobs' introductions stay as quiet as they were.
+ */
+function taxiOpen(): boolean {
+  return !BAKED && !!company && afterOpening(!!opening?.begun(), !!opening?.running(), guestQuiet());
+}
+/** A city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
+function guestQuiet(): boolean {
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
+}
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
   // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
@@ -3238,7 +3253,7 @@ function storyQuiet(): boolean {
   // with that switch on, in a browser that began or finished it: the player inherited a flat, and today's
   // story would ask them to save for a first one. A trial rule: what follows the opening is the owner's. Who had a
   // game before it keeps what is not a chapter: the doorbell, the company, the jobs' introductions; `chaptersGone`)
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party) || !!opening?.running() || (!!opening?.begun() && !chaptersGone());
+  return guestQuiet() || !!opening?.running() || (!!opening?.begun() && !chaptersGone());
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */

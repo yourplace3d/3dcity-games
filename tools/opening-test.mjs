@@ -90,7 +90,7 @@ const WORDS = {
     toPump: 'To the pump', pump: 'The pump', aDelivery: 'The delivery', pumpSays: "For your uncle's van? This one is on the house.",
     comeHome: "Two deliveries are waiting. Come home, we'll split them.", give: 'Two deliveries are waiting. Give me one, you drive the other.', giveBtn: 'Give Otto one', no: "I'll drive myself",
     given: 'Good. I drive for you now, so the rent stops.', afterNo: 'All right. The offer stands.', again: 'Two again. Give me one this time?',
-    taxi: (min) => `I need about ${min} more min. Drive a taxi meanwhile.`, taxiBtn: 'Drive a taxi',
+    taxi: "Boss, let me take care of business. You've got more important things to do.", taxiBtn: 'Drive a taxi', noFare: 'No connected route here. Try another street.',
     minus: '−$750', rent: '$72',
     ottoNews: 'Drive home: Otto has news', goHome: 'Drive home',
     delivered: 'Delivered', backHome: 'Drive home: Otto is waiting', earned: (n) => `Your own deliveries brought $${n}.`,
@@ -113,7 +113,7 @@ const WORDS = {
     toPump: 'Zur Tankstelle', pump: 'Die Tankstelle', aDelivery: 'Die Lieferung', pumpSays: 'Für den Transporter deines Onkels? Das geht aufs Haus.',
     comeHome: 'Zwei Lieferungen warten. Komm nach Hause, wir teilen sie auf.', give: 'Zwei Lieferungen warten. Gib mir eine, die andere fährst du.', giveBtn: 'Otto eine geben', no: 'Ich fahre selbst',
     given: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg.', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Gibst du mir diesmal eine?',
-    taxi: (min) => `Ich brauche noch etwa ${min} Min. Fahr solange Taxi.`, taxiBtn: 'Taxi fahren',
+    taxi: 'Chef, lass mich das Geschäft machen. Du hast Wichtigeres zu tun.', taxiBtn: 'Taxi fahren', noFare: 'Hier fehlt eine Verbindung. Fahr eine Straße weiter.',
     minus: '−750 $', rent: '72 $',
     ottoNews: 'Fahr nach Hause: Otto berichtet', goHome: 'Nach Hause', ottoAway: 'Ich bin zurück. Komm nach Hause, dann berichte ich.',
     delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
@@ -133,7 +133,7 @@ const WORDS = {
     toPump: 'Ao posto', pump: 'O posto', aDelivery: 'A entrega', pumpSays: 'Para a van do seu tio? Essa é por conta da casa.',
     comeHome: 'Há duas entregas esperando. Venha para casa, vamos dividir.', give: 'Há duas entregas esperando. Me dê uma, a outra é sua.', giveBtn: 'Dar uma ao Otto', no: 'Eu mesmo dirijo',
     given: 'Ótimo. Agora dirijo para você, então o aluguel acaba.', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Me dá uma desta vez?',
-    taxi: (min) => `Preciso de mais uns ${min} min. Dirija um táxi enquanto isso.`, taxiBtn: 'Dirigir táxi',
+    taxi: 'Chefe, deixa o negócio comigo. Você tem coisas mais importantes a fazer.', taxiBtn: 'Dirigir táxi', noFare: 'Sem trajeto aqui. Tente outra rua.',
     minus: '−US$\u00a0750', rent: 'US$\u00a072',
     ottoNews: 'Vá para casa: Otto tem novidades', goHome: 'Para casa', ottoAway: 'Já voltei. Venha para casa que eu conto.',
     delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
@@ -1847,13 +1847,29 @@ async function fourPoints(lang, viewport) {
   await v.page.locator('#btn-estate').click();
   h = await v.home(400);
   const mins = Math.max(1, Math.ceil((await left()) / 60));
-  assert.deepEqual({ line: h.line, says: plain(h.says), act: h.act, ask: h.ask }, { line: 'out', says: W.taxi(mins), act: 'taxi', ask: W.taxiBtn }, `${at}: Otto out, the first time: his line about the taxi and its button`);
+  assert.deepEqual({ line: h.line, says: plain(h.says), act: h.act, ask: h.ask }, { line: 'out', says: W.taxi, act: 'taxi', ask: W.taxiBtn }, `${at}: Otto out, the first time: his line about the taxi and its button`);
   assert.ok(h.bar >= 24 && h.bar <= 27 && h.barBox[0] > 60 && Math.abs(h.barBox[1] / h.barBox[0] - h.bar / 100) < 0.02, `${at}: the bar shows a quarter of his trip: ${h.bar}%, ${h.barBox.join(' of ')} px`);
-  assert.equal(JSON.parse((await v.state()).kept).taxi, true, `${at}: the record keeps that it was shown`);
+  assert.equal(JSON.parse((await v.state()).kept).taxi, undefined, `${at}: shown is not used up: the record keeps nothing yet`);
   m = await fits();
   console.log(`  ${at}: Otto out: "${plain(h.says)}" [${h.ask}] on ${m.saysLines} lines, the bar ${h.barBox[1]} of ${h.barBox[0]} px (${h.bar}%); his card ${m.otto} px high; wider than the screen by ${m.wide}`);
   assert.deepEqual({ wide: m.wide <= 0, small: m.small, broken: m.broken }, { wide: true, small: 0, broken: 0 }, `${at}: it fits the width, every button 44 px`);
-  await homeShot(v, `v4-bar-taxi-${lang}-${viewport.width}.png`);
+  await homeShot(v, `v5-bar-taxi-${lang}-${viewport.width}.png`);
+  // no passenger to be found (for the moment of the tap no spot of the map is free to stop at, so the game's
+  // own search for a fare comes back empty): Home closes, the game says so itself, and the offer is kept
+  await v.page.evaluate(() => {
+    const free = game.world.free;
+    game.world.free = () => false;
+    document.querySelector('#opening-home .oh-ask').click();
+    game.world.free = free;
+  });
+  await v.page.waitForFunction(() => document.querySelector('#opening-home').hidden);
+  const none = await v.page.evaluate(() => ({ order: game.order?.id ?? null, lines: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent), kept: JSON.parse(localStorage.getItem('haulage-opening')).taxi ?? null }));
+  console.log(`  ${at}: "${W.taxiBtn}" with no passenger to be found: the order on is ${none.order}; lines: ${none.lines.join(' | ') || 'none'}; kept: ${none.kept}`);
+  assert.deepEqual({ order: none.order, said: none.lines.includes(W.noFare), kept: none.kept }, { order: null, said: true, kept: null }, `${at}: no fare: none begins, the game says so in its own words, the offer is not used up`);
+  await v.steps(6);
+  await v.page.locator('#btn-estate').click();
+  h = await v.home(400);
+  assert.deepEqual({ says: plain(h.says), act: h.act, ask: h.ask }, { says: W.taxi, act: 'taxi', ask: W.taxiBtn }, `${at}: the next visit makes the offer again`);
   const before = await v.state();
   await v.page.locator('#opening-home .oh-ask').click();
   await v.page.waitForFunction(() => document.querySelector('#opening-home').hidden);
@@ -1862,14 +1878,33 @@ async function fourPoints(lang, viewport) {
   console.log(`  ${at}: "${W.taxiBtn}": Home closed; the order on is ${fare.order} (a fare: ${fare.fare}); the task "${fare.job}"; lines: ${fare.lines.join(' | ') || 'none'}`);
   assert.deepEqual({ order: fare.order, fare: fare.fare }, { order: 'ride', fare: true }, `${at}: a fare begins, as by the game's own "Pick up a passenger"`);
   assert.equal((await v.state()).cash, before.cash, `${at}: and nothing is paid by it`);
+  assert.equal(JSON.parse((await v.state()).kept).taxi, true, `${at}: a fare began: now the record keeps that the offer is used up`);
   // the fare is put down by hand; Home read again: his usual line, no button, the bar still
   await v.page.evaluate(() => game.endOrder());
   await v.steps(6);
   await v.page.locator('#btn-estate').click();
   h = await v.home(400);
   assert.deepEqual({ line: h.line, act: h.act, ask: h.ask, says: plain(h.says), bar: h.bar !== null }, { line: 'out', act: '', ask: null, says: W.ottoOut ? W.ottoOut(Math.max(1, Math.ceil((await left()) / 60))) : plain(h.says), bar: true }, `${at}: the second time: his usual line, the bar, and no button`);
-  assert.notEqual(plain(h.says), W.taxi(Math.max(1, Math.ceil((await left()) / 60))), `${at}: not the taxi's line a second time`);
+  assert.notEqual(plain(h.says), W.taxi, `${at}: not the taxi's line a second time`);
   await v.homeButton('skip');
+  // regular work after the opening, for a newcomer (nothing kept from before): standing still in the van, the
+  // street's own "Taxi" button is there (until 25 December it never was for them), and the menu offers a run
+  const work = async () => {
+    for (let i = 0; i < 40; i++) {
+      await v.steps(10);
+      if (await v.page.evaluate(() => !document.querySelector('#street-taxi').hidden && document.querySelector('#street-taxi').getClientRects().length > 0)) break;
+    }
+    return v.page.evaluate(() => ({
+      who: JSON.parse(localStorage.getItem('haulage-returning') ?? 'null')?.kind ?? null, car: game.car?.kind ?? null, open: game.run.over,
+      taxi: !document.querySelector('#street-taxi').hidden && document.querySelector('#street-taxi').getClientRects().length > 0,
+      packages: game.pickups.length, kinds: [...new Set(game.pickups.map((m) => m.kind ?? 'plain'))].sort().join(','),
+      waits: ['plain', 'supply', 'clean'].filter((k) => game.offerWait?.(k)).join(','),
+    }));
+  };
+  let w = await work();
+  console.log(`  ${at}: after the opening, Otto out, nothing on (${w.who}, in the ${w.car}): the street's Taxi button ${w.taxi ? 'is there' : 'is NOT there'}; ${w.packages} packages and jobs laid out (${w.kinds}); held back: ${w.waits || 'none'}`);
+  assert.deepEqual({ who: w.who, open: w.open, taxi: w.taxi }, { who: 'new', open: true, taxi: true }, `${at}: a newcomer after the opening has the street's Taxi button`);
+  assert.ok(w.packages > 0, `${at}: and packages or jobs are laid out`);
   // 5. the ring at the home while the way leads there, and none otherwise
   await v.nearHome(60);
   await v.steps(6);
@@ -1889,6 +1924,9 @@ async function fourPoints(lang, viewport) {
     return { ring: r ? { x: Math.round(r.at.x), y: Math.round(r.at.y) } : null, home: { x: Math.round(x), y: Math.round(y) }, guide: !!game.guide };
   });
   assert.deepEqual({ ring: ring.ring, guide: ring.guide }, { ring: ring.home, guide: true }, `${at}: "${wayHome}": the way leads home, with a ring there`);
+  w = await work();
+  console.log(`  ${at}: while the way leads home: the street's Taxi button ${w.taxi ? 'is there' : 'is NOT there'}; ${w.packages} packages and jobs laid out; held back: ${w.waits || 'none'}`);
+  assert.equal(w.taxi, true, `${at}: the Taxi button is there while the way leads home too`);
   // (a picture with the ring in it: 13 m off, just outside where stopping is arriving)
   await v.nearHome(13);
   await v.steps(20);

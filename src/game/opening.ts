@@ -127,7 +127,7 @@ export interface OpeningRecord {
   /** a list that is judged for the benchmark is finished and not yet paid for whole (`benchDue`, `benchPaid`) */
   benchDue?: true;
   /**
-   * Otto's line "Drive a taxi meanwhile" was shown at Home, once a game (`taxiDue`). A field of its own because
+   * Otto's line about the taxi was used up at Home, once a game (`taxiDue`, `taxiSpent`). A field of its own because
    * "once" cannot be read off anything else the record holds. Absent before; absent in a record kept before it existed
    */
   taxi?: true;
@@ -724,12 +724,26 @@ export function ottoPart(b: Board | undefined): number {
 }
 
 /**
- * Otto's line "I need a few more minutes. Drive a taxi meanwhile." with its button is due: Home shows him out
- * (`line`), the player has nothing on board (`idle`), and it was not shown in this game yet (the record's
- * `taxi`). An offer, once a game (the owner, 25 December 2026: "Then a text box. Try taxi in the meantime to
- * earn money."); nothing of the taxi's pay or rules hangs on it. A rule of the trial.
+ * Otto's line "Boss, let me take care of business. You've got more important things to do." with its button
+ * "Drive a taxi" is due: Home shows him out (`line`), the player has nothing on board (`idle`), and the offer
+ * was not used up in this game yet (the record's `taxi`, `taxiSpent`). An offer, once a game; nothing of the
+ * taxi's pay or rules hangs on it, and it says nothing of the sums.
  */
 export const taxiDue = (r: OpeningRecord, line: HomeView['otto']['line'], idle: boolean): boolean => !r.taxi && r.stage === 'done' && line === 'out' && idle;
+
+/**
+ * Whether the visit that showed the taxi's line used the offer up, by how Home was closed: by its button
+ * (`tapped`) only if a fare really began (`started`: the game finds none in an empty town, and says so in its own
+ * words); by any other button it is used up, the player read it and chose something else. Until 25 December it
+ * was used up the moment it was shown, so a tap that found no passenger lost it for good.
+ */
+export const taxiSpent = (tapped: boolean, started: boolean): boolean => !tapped || started;
+
+/**
+ * The opening is behind the player (`begun`, not `running`) and nothing of a friend's or a guessed city is on
+ * (`guest`): the street's "Taxi" button is theirs, as it is everyone's in the game without the opening.
+ */
+export const afterOpening = (begun: boolean, running: boolean, guest: boolean): boolean => begun && !running && !guest;
 
 /**
  * OTTO IS BACK WITH SOMETHING TO REPORT: how many of his deliveries are finished and not yet paid at Home. The

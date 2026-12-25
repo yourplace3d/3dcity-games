@@ -87,7 +87,7 @@ distance keep their number and unit on one line.
 | Home · Otto reports a delivery | Delivered. $96 for you. Which one next? | Ausgeliefert. 96 $ für dich. Welche als Nächste? | Entregue. US$ 96 para você. Qual agora? |
 | Home · Otto is out | I'm on the road with one. Back in about 4 min. | Ich bin mit einer unterwegs. In etwa 4 Min. zurück. | Estou na rua com uma. Volto em uns 4 min. |
 | Home · the row Otto is out on | Otto · back in about 4 min | Otto · in etwa 4 Min. zurück | Otto · volta em uns 4 min |
-| Home · Otto is out, the taxi (once a game) | I need about 4 more min. Drive a taxi meanwhile. | Ich brauche noch etwa 4 Min. Fahr solange Taxi. | Preciso de mais uns 4 min. Dirija um táxi enquanto isso. |
+| Home · Otto is out, the taxi (once a game) | Boss, let me take care of business. You've got more important things to do. | Chef, lass mich das Geschäft machen. Du hast Wichtigeres zu tun. | Chefe, deixa o negócio comigo. Você tem coisas mais importantes a fazer. |
 | Home · the taxi's button on Otto's card | Drive a taxi | Taxi fahren | Dirigir táxi |
 | Home · the cash row | Cash | Bargeld | Dinheiro |
 | Home · Otto is off for the day | Done for today. | Feierabend für heute. | Por hoje, encerrei. |

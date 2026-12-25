@@ -180,20 +180,22 @@ export class CompanyUi {
     return !!(g.teamTarget || g.find || g.bell || g.party || g.job || g.order || g.retryFare || g.recovering || g.heat || g.held);
   }
 
-  drive(quoted?: Fare) {
+  /** A fare begins; false, with the reason said, when none can (something else is on, or no passenger is to be found). */
+  drive(quoted?: Fare): boolean {
     const { game, leave, toast } = this.host;
     if (this.busy() || !game.run.over) {
       toast(T.rideBusy);
-      return;
+      return false;
     }
     const ride = quoted ?? fareAt(game.world, game.pos(), game.delivered);
     leave();
     if (!ride) {
       toast(T.emptyTown);
-      return;
+      return false;
     }
     const { passenger, destination, pick, drop, pay } = ride;
     game.startOrder({ id: 'ride', fare: { passenger, destination, tenant: ride.tenant }, pick, drop, pay, say: passenger + ' · ' + destination });
+    return true;
   }
 
   /** Whether the menu leads to the company: once it is closed, only while the player still has something of it. */

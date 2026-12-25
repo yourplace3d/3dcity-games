@@ -1295,7 +1295,7 @@ export const de: Texts = {
   openingOttoGiveAgain: 'Wieder zwei. Gibst du mir diesmal eine?',
   openingOttoGiven: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg.',
   openingGiveOtto: 'Otto eine geben',
-  openingOttoTaxi: (min: number) => `Ich brauche noch etwa ${min}\u00a0Min. Fahr solange Taxi.`,
+  openingOttoTaxi: 'Chef, lass mich das Geschäft machen. Du hast Wichtigeres zu tun.',
   openingTaxi: 'Taxi fahren',
   openingOttoNo: 'Ich fahre selbst',
   // the end at home, drafted after the owner's drive of 23 December (`docs/opening-lines.md`)

@@ -98,7 +98,7 @@ import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, noCue, ottoAfter, ottoAway, ottoTick, OTTO_RENT, REPORT_SAY_S, reportShown, reportStep, type ReportCue,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
-  homeStage, offerView, taxiDue,
+  homeStage, offerView, taxiDue, taxiSpent,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
 import { makeWhole, PUMP_M, PUMP_PRICE } from './game/repair';
@@ -141,9 +141,10 @@ export interface OpeningHost {
   home: (shown: HomeShown | null, act?: (a: HomeAct) => void) => void;
   /**
    * "Drive a taxi" on Otto's card: the game's own way to a fare, as its "Pick up a passenger" button begins one
-   * (`CompanyUi.drive`). Absent: the button is not offered.
+   * (`CompanyUi.drive`), which answers whether a fare began (none in an empty town: the game says so itself).
+   * Absent: the button is not offered.
    */
-  taxi?: () => void;
+  taxi?: () => boolean;
   /**
    * The card just shown is one of the opening's, and this is its painting (`OpeningLook`). The look only
    * (`styles.css`, `body.haulage #mission[data-opening]`): nothing of the game hangs on it.
@@ -994,12 +995,9 @@ export class OpeningUi {
     // 24 December "Drive" began an order over it and dropped it without a word
     const mine = r.board.orders.some((o) => o.at === 'mine');
     this.homeOpen = { atHome, picks: { otto: null, me: null }, turned, busy: !mine && !this.idle() };
-    // the first time Home shows Otto out with nothing on the player's board: his line about the taxi, once a game
-    if (host.taxi && taxiDue(r, homeView(r, atHome, this.homeOpen.picks, turned, this.homeOpen.busy).otto.line, this.idle())) {
-      this.homeOpen.taxi = true;
-      r.taxi = true;
-      storeRecord(r);
-    }
+    // Home shows Otto out with nothing on the player's board: his line about the taxi, once a game. The record
+    // keeps it as Home closes (`shutHome`, `taxiSpent`), not here: a tap that finds no passenger leaves the offer
+    if (host.taxi && taxiDue(r, homeView(r, atHome, this.homeOpen.picks, turned, this.homeOpen.busy).otto.line, this.idle())) this.homeOpen.taxi = true;
     this.ledWay = false;
     this.asking = true;
     host.coach(null);
@@ -1082,7 +1080,7 @@ export class OpeningUi {
     const sum = (n: number): string => whole(money(n));
     const o = v.otto;
     // (while he is out Home says how long he still is, in minutes of play: his line and his row)
-    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? (taxi ? T.openingOttoTaxi : T.openingOttoOut)(minutesLeft(o.left))
+    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? taxi ? T.openingOttoTaxi : T.openingOttoOut(minutesLeft(o.left))
       : o.line === 'away' ? T.openingOttoAway : o.line === 'ready' ? T.openingOttoReady
       // off for the day, after what he may still have to report
       : o.line === 'off' ? (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + T.openingOttoOff
@@ -1158,13 +1156,16 @@ export class OpeningUi {
     this.armed = false;
     host.home(null);
     host.hold(false);
+    // the taxi's line was on his card and Home is closed by another button: the offer is used up (`taxiSpent`)
+    if (h.taxi && taxiSpent(how === 'taxi', false)) r.taxi = true;
     if (!h.atHome) {
       const home = this.homeAt();
       if (how === 'way' && home) {
         this.next = { at: home };
         this.armed = true;
       }
-      if (how === 'taxi') host.taxi?.();
+      if (r.taxi && h.taxi) storeRecord(r);
+      if (how === 'taxi') this.askTaxi();
       return;
     }
     const first = r.stage !== 'done';
@@ -1203,7 +1204,19 @@ export class OpeningUi {
       game.startOrder({ id: mine.id, pick: game.world.proj.toLngLat(px, py), drop: mine.drop, pay: mine.pay, fixed: true, say: '' });
     }
     // "Drive a taxi" on Otto's card: Home is closed as by its second button, then the game's own way to a fare
-    if (how === 'taxi') host.taxi?.();
+    if (how === 'taxi') this.askTaxi();
+  }
+
+  /**
+   * The game is asked for a fare. Only one that began uses the offer up (`taxiSpent`): with no passenger to be
+   * found the game says so in its own words ("No connected route here. Try another street."), and his line is there at the
+   * next visit.
+   */
+  private askTaxi(): void {
+    const started = !!this.host.taxi?.();
+    if (!taxiSpent(true, started)) return;
+    this.record.taxi = true;
+    storeRecord(this.record);
   }
 
   /** "Show the way home": the way leads to the home until the player is there, has a job, or asks for another way. */

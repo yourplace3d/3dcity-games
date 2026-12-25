@@ -231,3 +231,50 @@ $770 against $480 alone. Two drivers at five a day use up a list of ten.
 2. The first change after that: Otto takes three orders at once. Home only.
 3. Slots, the second driver, the manager and company levels as one design, together with the ecosystem session,
    once the game has run a while.
+
+## After the owner's second drive on the iPad: Home is where the business happens · 25 December 2026
+
+He played #151's preview (head `7a8065cb`) with his own long game and sent screenshots. His words:
+
+- On Otto's offer at the pump: "Should this be shown directly at the gas station, i thought we established these
+  actions should take place in the home s/business menu. When the card shows now first go back to talk to Otto
+  it give s the perfect real to show the slot and build up system of the home s menu?"
+- On Home's list: "Should one here get explained you can give up to 3 tasks? Over the day he can do 5 for you.
+  So come back once he s done. Maybe this is one card deep down and first you d select Otto between the empty
+  slots cards. Maybe as well a fixed step like in the intro."
+- On the two marked orders: "it s not easy to distinguish and maybe for first don t have that option anyways?"
+- On the wait for Otto: "maybe after returning your tour you check home on Otto and you can see a progress bar
+  in home menu? Then a text box. Try taxi in the meantime to earn money. Arrow takes you to taxi tutorial? Quick
+  one as is pretty much selfexplaining"
+- On being led home: "I like it also that there s no ring" and then "Good but then maybe the ring of home was
+  missing?"
+- On one order for Otto per visit: "again only one mission can be selected for Otto ... but this way also looks
+  good"
+- On the friends' doorbell he got (from a flat of his old game): "for this an apartment needs to be owned
+  already. So after tax mission there s the first apartment tutorial to buy one. We almost had that established
+  in the old version. Showing where cheap apartments are ... telling drive there and buying one. After that the
+  apartment missions can start and we get towards our second employee. The circle is almost done for making it
+  self proficient"
+- On the trigger: "So the apartment task will only pop up when a certain price is reached? That could lead a way
+  into starting the first apartment buying tutorial. As well as the second one which is then turn it into a
+  business or buy a business?"
+- To the plan below: "Ok write it into the shared notes and keep going"
+
+**The plan (the session's, agreed by "keep going"; numbers in it are not decided):**
+
+| Stage | What | When |
+|---|---|---|
+| 1 | Otto's first offer at home, not at the pump (the opening gets a sixth drive, pump to home); the first Home visit as one fixed step (tap Otto, then drive; no choosing, no "just drive" button); a progress bar on Otto's card and his once-only hint to drive taxi while he is out; a ring at home whenever the way leads there; Otto's row and the player's row easier to tell apart | In work on #151, before the release |
+| 2 | Release of #151: merge, the counts SQL, deploy | On his word for each |
+| 3 | Otto's own card one level down, with three places; five a day; his lines for both limits ("Drei Adressen kann ich mir merken", "Zwei schaffe ich heute noch"); counts for the batches | First change after the release |
+| 4 | The first flat: offered in Home by a line of Otto's once the cash reaches the cheapest flat nearby plus a reserve (an estimate: about $1,500, the sum the bench counts watch); cheap flats marked, the way there, the old game's buying tutorial reused; then the flat missions (the friends' doorbell) | After stage 3 |
+| 5 | A business: the same pattern at a higher sum, turning a flat into one first, buying one (the gas station, which he decided can be bought later) after; the second employee out of a tenant; slots, manager, company levels | After stage 4, one design with the ecosystem session |
+
+**Rules the session proposed with it:** an offer appears once the money is there and blocks nothing; no empty
+staff slots are shown before slots are designed; Home's layout is settled once (Otto's card, room for later
+people) before stage 3, with the menus session; the money calculation (how long taxi and deliveries take to a
+flat's price, what a slot may cost: the card `ECO-REWARDS`) is done before stage 4 is built; if the longer
+opening loses players before the first Home visit, it is shortened again.
+
+**Open:** whether the uncle's inherited flat counts as an owned flat for the old game's flat missions (being
+checked); which of "turn a flat into a business" and "buy a business" comes first, and their sums.

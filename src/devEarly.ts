@@ -22,6 +22,45 @@ export const CLOUD_KEYS = ['3da-save-code', '3da-save-name', '3da-save-at', '3da
 export const TRIAL_KEYS = 'dev-trial-keys';
 const trialKey = (k: string): boolean => k.startsWith('haulage-');
 
+/**
+ * In a state that says so: how far the game's story is (`STORY_KEYS`: the haulage opening's record and the first
+ * card's answer, as `gameSlots.ts` names a game's story) is replaced by the state's own, or by nothing. A saved
+ * state and a report carry the story since 25 December 2026: until then both left it out, so that a report of a
+ * game said nothing of its opening, and a state loaded kept the story of whatever game was there before. What
+ * else the trial keeps under `haulage-` (a game put aside, the switch between games) is not a state's.
+ */
+export const STORY_MARK = 'dev-story-keys';
+export const STORY_KEYS = ['haulage-opening', 'haulage-returning'];
+const storyKey = (k: string): boolean => STORY_KEYS.includes(k);
+
+type Store = Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>;
+
+/**
+ * The keys of the game in a store, for a state or a report. `withCloud`: one's own game, whole, with the keys
+ * of saving online and all the trial remembers (`TRIAL_KEYS`). Else without the keys of saving online, and with
+ * the game's story (`STORY_MARK`).
+ */
+export function stateKeys(store: Store, withCloud: boolean): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i);
+    if (k && (withCloud ? gameKey(k) || trialKey(k) : (gameKey(k) && !CLOUD_KEYS.includes(k)) || storyKey(k))) out[k] = store.getItem(k) ?? '';
+  }
+  // one's own game goes back with what the haulage opening's trial knew of it, a game put aside too
+  out[withCloud ? TRIAL_KEYS : STORY_MARK] = '1';
+  return out;
+}
+
+/** A state's keys are put in place of the game's in a store (see `TRIAL_KEYS`, `STORY_MARK`). */
+export function applyState(store: Store, keys: Record<string, string>): void {
+  const mine = (k: string): boolean => gameKey(k) || (TRIAL_KEYS in keys && trialKey(k)) || (STORY_MARK in keys && storyKey(k));
+  for (let i = store.length - 1; i >= 0; i--) {
+    const k = store.key(i);
+    if (k && mine(k)) store.removeItem(k);
+  }
+  for (const [k, v] of Object.entries(keys)) if (mine(k) && typeof v === 'string') store.setItem(k, v);
+}
+
 /** The game's own keys, as saving online gathers them. */
 export const gameKey = (k: string): boolean => k.startsWith('3da-') || k === 'drive-it-3d';
 
@@ -41,12 +80,7 @@ try {
   const raw = sessionStorage.getItem(DEV_APPLY);
   if (raw) {
     sessionStorage.removeItem(DEV_APPLY);
-    const keys = JSON.parse(raw) as Record<string, string>;
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const k = localStorage.key(i);
-      if (k && (gameKey(k) || (TRIAL_KEYS in keys && trialKey(k)))) localStorage.removeItem(k);
-    }
-    for (const [k, v] of Object.entries(keys)) if ((gameKey(k) || (TRIAL_KEYS in keys && trialKey(k))) && typeof v === 'string') localStorage.setItem(k, v);
+    applyState(localStorage, JSON.parse(raw) as Record<string, string>);
   }
 } catch {
   /* a private window: the game starts as it is */

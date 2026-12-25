@@ -22,7 +22,7 @@ import { LEVELS } from './game/skill';
 import { dayOf, packHomes, rentFor, type Home, type Lot } from './game/homes';
 import { homeKey } from './game/events';
 import { CITY_LIST } from './places';
-import { CLOUD_KEYS, DEV_APPLY, gameKey, TRIAL_KEYS } from './devEarly';
+import { DEV_APPLY, stateKeys, STORY_MARK, TRIAL_KEYS } from './devEarly';
 import { OPENING_TRIAL } from './openingTrial';
 import { previewName } from './preview';
 import { notSent } from './linkCount';
@@ -66,16 +66,7 @@ const game = (): Game | null => win.game ?? null;
 
 // ------------------------------------------------------------------ the browser's store
 
-function gameKeys(withCloud: boolean): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && (withCloud ? gameKey(k) || k.startsWith('haulage-') : gameKey(k) && !CLOUD_KEYS.includes(k))) out[k] = localStorage.getItem(k) ?? '';
-  }
-  // one's own game goes back with what the haulage opening's trial knew of it, a game put aside too
-  if (withCloud) out[TRIAL_KEYS] = '1';
-  return out;
-}
+const gameKeys = (withCloud: boolean): Record<string, string> => stateKeys(localStorage, withCloud);
 
 const readJson = <T>(key: string, none: T): T => {
   try {
@@ -599,7 +590,7 @@ function statesTab(): void {
   const states = savedStates();
   if (!states.length) panel.append(el('div', { className: 'dev-hint', textContent: 'None yet. A saved state keeps the whole game and where you stand.' }));
   for (const s of states) {
-    panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: s.name }), el('small', { textContent: `${new Date(s.when).toLocaleString()} · ${s.place}` }), el('div', { className: 'dev-acts' }, btn('Load', () => restart(s.place, s.keys)), btn('✕', () => {
+    panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: s.name }), el('small', { textContent: `${new Date(s.when).toLocaleString()} · ${s.place}` }), el('div', { className: 'dev-acts' }, btn('Load', () => restart(s.place, TRIAL_KEYS in s.keys ? s.keys : { ...s.keys, [STORY_MARK]: '1' })), btn('✕', () => {
       storeStates(savedStates().filter((x) => x.name !== s.name));
       refresh();
     }, { title: 'Delete' }))));

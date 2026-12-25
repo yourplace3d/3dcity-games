@@ -300,3 +300,36 @@ shape below: "Ok add it to the notes and keep going".
 - It answers the wish for capacity, not the pay of one order. The session's view: Otto's money comes in while
   the player drives street jobs and costs the player no time, so more drivers multiply it; Home should show what
   the company earned today beside what the player earned driving.
+
+### The first day and the way to the first upgrade, step by step · the owner, 25 December 2026 (after playing stage 1)
+
+His words: "The second time i ve been home i still could only add one job for Otto that moment would be good if
+you could make the step explanation Otto takes three for the rest for the day. Then there s one left for the
+player i counted four altogether before. So that would give the feeling that you have done everything. When
+those are done home will not be used as mission goal and only when coming back the player sees one job on the
+list again. Meaning self drive or Otto if Otto s back it explains about his maximum drives and says after so
+many he will only be able to do tomorrow. Beside you have an upgrade achievable through buying your first flat
+or business. Flat may have been already as the mission in between (when going back home stops as an proactive
+mission) then with enough money flat is offered if not enough moneyy is there yet reminder is sent do taxi or
+pick up job at home. Flat can be bought. Look home flat means first tenant. Tenant possible new employee.
+Mission short taxi or one of the open missions. Then tenant can t pay rent. Therefore meet at home with tenant
+Otto says position open for receptionist. She can be hired. Otto s first slot upgrade he s that euphoric you can
+do it immediately and has jobs open (think7 and four at once was next) so you ll have five jobs in the menu".
+
+And, decided: **"This is not negotiable you will hire her"**: hiring the receptionist is a fixed step of the
+story, with no choice.
+
+As the session read it:
+
+1. First visit: two orders, one for Otto, one for the player (built, stage 1).
+2. Second visit: four orders; Otto explains he takes three for the rest of the day, one is left for the player.
+3. After those the way no longer leads home. A player who comes back finds one more order, for themselves or for
+   Otto; given to Otto, he says it is his last for today (his five: one, three, one).
+4. The flat is the mission in between: offered with enough money, else a reminder to drive taxi or take an order
+   at home.
+5. Flat bought: the first tenant; a short mission (taxi or an open order).
+6. The tenant cannot pay the rent; a meeting at home; Otto says a receptionist's position is open; she is hired
+   (fixed, see above). The old game's tenant who lost her job can be reused up to the outcome.
+7. Otto's first upgrade at once: four at a time, seven a day; five orders in the menu.
+
+Steps 4 to 7 wait on what a flat costs in money or points (Codex's review, the owner's decision).

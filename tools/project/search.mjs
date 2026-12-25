@@ -18,11 +18,13 @@ const agentRef = /^(claude|codex)\//i;
 // A shared paragraph on dozens of old branches should not drown out today's Now.
 function* paragraphs(repo, branch) {
   const seen = new Set();
+  const head = branch && repo.rows.find(r => r.kind === 'branch' && r.branch === branch);
   for (const doc of repo.docs) {
     if (branch && !doc.branches.includes(branch)) continue;
     const source = branch ?? doc.branches[0];
     const path = doc.path.split('/').map(encodeURIComponent).join('/');
-    const base = 'https://github.com/' + repo.name + '/blob/' + doc.sha + '/' + path;
+    const sha = head?.sha ?? doc.sha;
+    const base = 'https://github.com/' + repo.name + '/blob/' + sha + '/' + path;
     const lines = doc.body.split(/\r?\n/);
     const headings = [];
     let start = 0;
@@ -40,7 +42,7 @@ function* paragraphs(repo, branch) {
           const card = /^now\//i.test(path);
           const live = current && /^DEVLOG\.md$/i.test(path) && headings[1] === 'Now' && /^\*\*Live\*\*/i.test(body);
           yield { kind: live ? 'live' : card ? 'card' : 'doc', branch: source,
-            sha: doc.sha, title, body, current, url: base + '#L' + (start + 1) };
+            sha, title, body, current, url: base + '#L' + (start + 1) };
         }
       }
       if (heading) {

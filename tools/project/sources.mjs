@@ -35,6 +35,8 @@ async function pages(path, filter, api = gh) {
 // Keep private names out of this public checkout and follow repository renames.
 const companions = [1501260798, 1460346711];
 
+export const sameRepo = (a, b) => a.toLowerCase() === b.toLowerCase();
+
 export function selectRepos(visible, extras) {
   const result = new Map();
   for (const repo of visible) {
@@ -42,7 +44,8 @@ export function selectRepos(visible, extras) {
     const team = org.toLowerCase() === 'yourplace3d';
     const project = companions.includes(repo.id) || (team ? /^3d(a($|-)|city|[-]city$)/i.test(name)
       : /^Adam2kg$/i.test(org) && /^3da-/i.test(name));
-    if (team || project || extras.includes(repo.name)) result.set(repo.name, { ...repo, indexed: project || extras.includes(repo.name) });
+    const indexed = project || extras.some(name => sameRepo(name, repo.name));
+    if (team || indexed) result.set(repo.name.toLowerCase(), { ...repo, indexed });
   }
   return [...result.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -65,18 +68,26 @@ export async function discover(extras, api = gh) {
   const filter = '(.owner.login=="Adam2kg" and (.name|startswith("3da-")))';
   const companionsFilter = companions.map(id => '.id==' + id).join(' or ');
   visible.push(...await listing('user/repos', 'select(' + filter + ' or ' + companionsFilter + ') | ' + fields));
-  const requested = !extras.length && (notices.length || errors.length) ? ['yourplace3d/3dcity-games'] : extras;
-  for (const name of requested) {
+  const limited = notices.length > 0 || errors.length > 0;
+  const requested = [];
+  for (const name of limited ? [...extras, 'yourplace3d/3dcity-games'] : extras) {
+    if (requested.some(n => sameRepo(n, name))) continue;
     if (!/^[\w.-]+\/[\w.-]+$/.test(name) || name.split('/').some(s => /^\.+$/.test(s)))
       throw Error('Expected owner/repository');
-    if (visible.some(r => r.name === name)) continue;
+    let repo = visible.find(r => sameRepo(r.name, name));
     try {
-      visible.push(JSON.parse(await api('repos/' + name, '--jq', fields)));
+      if (!repo) {
+        repo = JSON.parse(await api('repos/' + name, '--jq', fields));
+        if (!sameRepo(repo.name, name)) throw Error('GitHub returned ' + repo.name);
+        visible.push(repo);
+      }
+      requested.push(repo.name);
     } catch (error) {
+      requested.push(name);
       errors.push(name + ': ' + error.message);
     }
   }
-  return { projects: selectRepos(visible, requested), notices, errors };
+  return { projects: selectRepos(visible, requested), requested, limited, notices, errors };
 }
 
 // Each connection has its own cursor. Fetch review bodies as well as inline comments.

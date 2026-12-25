@@ -187,3 +187,47 @@ After a review by Codex that the owner pasted to it (he has decided nothing on i
 withdrew two of its three gates, home points as a price and a driving level as a gate. Its proposal now, at
 `475cc04`: three drives of the kind to qualify, then buy; every enterprise costs a third more than the last
 one bought, whatever its level. Not his decision.
+
+## The haulage company's own growth: Otto's orders, staff, slots · the owner, 25 December 2026
+
+After playing #151's preview (the opening, the first visit to Home, Otto back from his delivery), the owner to
+"serene-sagan":
+
+> "Ok i checked Otto now is shown again that leads to the question where should you be able to do the task? And
+> how many are in. I d say you can Otto give only three tasks at once at the beginning. Then you develop to his
+> five per day. The tasks open should be selectable to play self as well but only one after each other so you
+> need as well to come back to select it. When the business is running how many employees? Two plus one
+> secretary or manager who will later on allow to upgrade to 8 tasks a day each driver? Needs calculation maybe
+> and an upgrade system within the business. Can be bought by money maybe exactly the slots for employees first
+> lvl enterprise it s three will be more added the higher lvl the enterprise?"
+
+To the order proposed in answer (below) he said: **"Do as you suggested"**.
+
+**What #151 does today.** Orders are handed out at Home only. Per visit one order for Otto and one for the
+player, so the player already comes back to pick the next. The list has five orders at first, one more for each
+list finished, ten at most.
+
+**Read from his words (his, to be built later):** Otto takes three orders at once at first, five a day later;
+the player's own orders one at a time, picked at Home; a level-one company has three staff slots: two drivers
+and a secretary or manager; the manager later allows eight orders a day for each driver; slots are bought with
+money; a higher company level adds slots.
+
+**Proposed by the session, not decided:** Home stays the one place where orders are handed out, and handing
+them out from the road is what the manager brings; the list has to grow with the manager's upgrade (two drivers
+at eight a day are 16 orders, the list stops at ten); a second driver's slot at $1,500 (the sum the counts
+`belowcash` / `cashonly` / `cashandskill` watch for) and the manager at about $4,000. Open: whether a driver
+costs a wage (Otto costs his $72 rent).
+
+**The estimate given to him** (from #151's values, not measured): an order pays $120 to $200; driven by Otto
+60% comes to the company, about $96 on average; one trip takes him about 3 to 5 minutes. Three orders for Otto
+are about 12 minutes and about $290; the player drives about three in that time, about $480; together about
+$770 against $480 alone. Two drivers at five a day use up a list of ten.
+
+**The order agreed ("Do as you suggested"):**
+
+1. #151 goes live as built, with the way-home guidance of 25 December (task box, "Home" button in the menu, the
+   Home button's badge). Each of merge, counts and deploy still needs his word. The counts then show how many
+   players finish a list and reach $1,500.
+2. The first change after that: Otto takes three orders at once. Home only.
+3. Slots, the second driver, the manager and company levels as one design, together with the ecosystem session,
+   once the game has run a while.

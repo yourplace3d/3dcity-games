@@ -618,8 +618,8 @@ export function countOtto(what: 'shown' | 'no' | 'yes'): void {
  * A driving level reached (`game/skill.ts`), kind "skill": "level2" to "level6", and "level7plus" for level 7
  * and every level after it. The number in the word is the one the player reads on the banner ("Level 2"); the
  * game's own count of levels begins at 0, so its level 1 is "level2". Each word once a browser, sent as the
- * level is reached while playing. No backfill: a level a browser holds already is never counted, and where one
- * bank of points passes two levels only the level reached is. Not part of the opening: counted for every player
+ * level is reached while playing. No backfill: a level a browser holds already is never counted. Where one
+ * bank of points passes two levels, each level passed is counted (`levelsPassed`). Not part of the opening: counted for every player
  * of the live game. The owner, 24 December 2026, asked whether three more counts go in with the opening's
  * database change: "Yes add the three counts with the opening" (the other two: a finished list and "40m").
  * The database drops the kind until `docs/supabase/play_counts_opening.sql` is applied.

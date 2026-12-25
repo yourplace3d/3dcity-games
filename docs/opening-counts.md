@@ -43,9 +43,9 @@ price, no place.
 | | `back-sameday` | a browser that finished the opening has the game in sight again on the same day (its own calendar day), 30 minutes or more after it last had: the page opened again, or a tab left open looked at again. The "before" for Otto's later batches (the owner, 25 December 2026: "count on supabase on dates"); 30 minutes is the builder's choice | once a day for each browser |
 | | `list5`, `list6`, `list7`, `list8`, `list9`, `list10` | a day's list of orders at Home is finished (its last order delivered, by the player or by Otto, also while the page was closed), with how many orders it had | every time |
 | | `belowcash`, `cashonly`, `cashandskill` | the first day's list of five is finished **and paid for**: cash under $1,500; $1,500 or more at driving level 1; $1,500 or more at level 2 or higher. An opening that sent `belowcash` sends `cashonly` or `cashandskill` once more, at the first later list finished and paid for with $1,500 or more. **$1,500 and level 2 are benchmarks for research only: they fix no price and no rule of the business tree** | one word for each new opening, two at most |
-| `otto` | `offered` | his card shown for the first time in a browser | once a browser |
-| | `again` | each later showing | every time |
-| | `no` | he is turned down | every time |
+| `otto` | `offered` | his offer shown for the first time in a browser. Since 25 December 2026 that is at home, as Home opens with it after the drive from the pump; until then it was a card at the pump right after the repair. So what lies between `opening` · `repaired` and `otto` · `offered` now includes a drive | once a browser |
+| | `again` | each later showing (since 25 December 2026 at home too: after a no the way leads home again; also a page loaded again with the offer up) | every time |
+| | `no` | he is turned down (since 25 December 2026: "I'll drive myself" on the first visit to Home, or its ×) | every time |
 | | `yes1`, `yes2`, `yes3plus` | the yes, with the showing it came on | once a browser |
 | `duration` | `40m` | forty minutes of active play on a page, beside `touched`, `1m`, `5m` and `20m` and counted as they are | once a page |
 | `skill` | `level2`, `level3`, `level4`, `level5`, `level6`, `level7plus` | a driving level reached while playing, with the number the player reads on the banner ("Level 2"); `level7plus` is level 7 and every level after it | once a browser, each word |

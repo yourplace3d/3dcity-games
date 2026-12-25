@@ -20,10 +20,14 @@ nothing and he asks again; the first repair at the pump is free.
 | 4 · The van breaks down | The van is done for today. Get it to the pump. | Der Transporter macht es heute nicht mehr. Bring ihn zur Tankstelle. | A van não aguenta mais hoje. Leve-a ao posto. |
 | 4 · The van breaks down, the label | Your uncle's van | Onkels Transporter | A van do seu tio |
 | 5 · The pump, the free repair | For your uncle's van? This one is on the house. | Für den Transporter deines Onkels? Das geht aufs Haus. | Para a van do seu tio? Essa é por conta da casa. |
-| 5 · Otto's offer | Two deliveries are waiting. I could take one with my van. What do you say? | Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du? | Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha? |
-| Yes | Take one, Otto | Fahr eine, Otto | Faça uma, Otto |
+| 5 · Otto at the pump | Two deliveries are waiting. Come home, we'll split them. | Zwei Lieferungen warten. Komm nach Hause, wir teilen sie auf. | Há duas entregas esperando. Venha para casa, vamos dividir. |
+| 6 · Otto's offer, at home | Two deliveries are waiting. Give me one, you drive the other. | Zwei Lieferungen warten. Gib mir eine, die andere fährst du. | Há duas entregas esperando. Me dê uma, a outra é sua. |
+| Otto's offer, the button on his card | Give Otto one | Otto eine geben | Dar uma ao Otto |
+| Given one | Good. I drive for you now, so the rent stops. | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. | Ótimo. Agora dirijo para você, então o aluguel acaba. |
+| 5 · Otto's offer (the card at the pump: not shown since 25 December, the offer is made at home) | Two deliveries are waiting. I could take one with my van. What do you say? | Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du? | Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha? |
+| Yes (not shown since 25 December) | Take one, Otto | Fahr eine, Otto | Faça uma, Otto |
 | No | I'll drive myself | Ich fahre selbst | Eu mesmo dirijo |
-| After a yes | Good. I drive for you now, so the rent stops. Fair? | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung? | Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado? |
+| After a yes (not shown since 25 December) | Good. I drive for you now, so the rent stops. Fair? | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung? | Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado? |
 | After the shared delivery, the task | Drive home: Otto is waiting | Fahr nach Hause: Otto wartet | Dirija para casa: o Otto está esperando |
 | Home · Otto reports (not shown since the first visit to Home, 24 December) | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha já foi entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
 | Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen Lieferungen haben 330 $ gebracht. | As suas entregas renderam US$ 330. |
@@ -32,7 +36,7 @@ nothing and he asks again; the first repair at the pump is free.
 | Home · the button (not shown since the first visit to Home, 24 December) | Show me the way | Zeig mir den Weg | Me mostre o caminho |
 | Home · as Otto's share is paid | Otto delivered: +$96 | Otto hat geliefert: +96 $ | Otto entregou: +US$ 96 |
 | After a no | All right. The offer stands. | In Ordnung. Das Angebot steht. | Tudo bem. A oferta continua de pé. |
-| Otto asks again | Two again. Shall I take one this time? | Wieder zwei. Soll ich diesmal eine fahren? | Duas de novo. Faço uma desta vez? |
+| Otto asks again | Two again. Give me one this time? | Wieder zwei. Gibst du mir diesmal eine? | Duas de novo. Me dá uma desta vez? |
 | The company's name, none saved | Your haulage company | Deine Spedition | Sua transportadora |
 
 Decided by the owner on this draft, 23 December: "No debt hint at the bank, rent by the day", and then, told
@@ -83,6 +87,8 @@ distance keep their number and unit on one line.
 | Home · Otto reports a delivery | Delivered. $96 for you. Which one next? | Ausgeliefert. 96 $ für dich. Welche als Nächste? | Entregue. US$ 96 para você. Qual agora? |
 | Home · Otto is out | I'm on the road with one. Back in about 4 min. | Ich bin mit einer unterwegs. In etwa 4 Min. zurück. | Estou na rua com uma. Volto em uns 4 min. |
 | Home · the row Otto is out on | Otto · back in about 4 min | Otto · in etwa 4 Min. zurück | Otto · volta em uns 4 min |
+| Home · Otto is out, the taxi (once a game) | I need about 4 more min. Drive a taxi meanwhile. | Ich brauche noch etwa 4 Min. Fahr solange Taxi. | Preciso de mais uns 4 min. Dirija um táxi enquanto isso. |
+| Home · the taxi's button on Otto's card | Drive a taxi | Taxi fahren | Dirigir táxi |
 | Home · the cash row | Cash | Bargeld | Dinheiro |
 | Home · Otto is off for the day | Done for today. | Feierabend für heute. | Por hoje, encerrei. |
 | Home · Otto is free | Ready. Which one is mine? | Bereit. Welche ist meine? | Pronto. Qual é a minha? |
@@ -99,8 +105,8 @@ distance keep their number and unit on one line.
 | Home · the first tap | Tap one for Otto | Tippe eine für Otto an | Toque em uma para o Otto |
 | Home · the second tap | Now tap one for yourself | Jetzt eine für dich | Agora uma para você |
 | Home · a job of another kind is on board | You have a job on board: finish it first | Du hast einen Auftrag an Bord: fahr erst den zu Ende | Você tem um serviço a bordo: termine-o primeiro |
-| Home · a row for Otto | Otto · $96 for you, $64 for him | Otto · 96 $ für dich, 64 $ für ihn | Otto · US$ 96 para você, US$ 64 para ele |
-| Home · a row for the player | You | Du | Você |
+| Home · a row for Otto | Otto drives · $96 for you, $64 for him | Otto fährt · 96 $ für dich, 64 $ für ihn | Otto leva · US$ 96 para você, US$ 64 para ele |
+| Home · a row for the player | You drive | Du fährst | Você leva |
 | Home · the yellow button | Drive | Losfahren | Dirigir |
 | Home · the yellow button, Otto alone | Send Otto | Otto losschicken | Mandar o Otto |
 | Home · the second button | Just drive | Einfach fahren | Só dirigir |
@@ -152,6 +158,20 @@ in the first table: the label over the breakdown's line, which is the game's wor
 had no label until now. The wording is that of the study of Home the owner approved on 23 December 2026 ("Yes
 that s good let s go with this. Menu looks good too"), where it names the van's row; he did not read it as
 this card's label. Nothing else a player reads changed with the look.
+
+## The offer at home, the bar and the taxi (25 December)
+
+**Drafts, added 25 December 2026; the owner has read none of them as written (he saw a German sketch: "Zwei
+Lieferungen warten. Komm nach Hause, wir teilen sie auf.", "Gib mir eine.", "Ich brauche noch ein paar Minuten.
+Fahr solange Taxi.", "Taxi fahren"). German and Portuguese not read by a native speaker.** The lines are in the
+tables above: "5 · Otto at the pump", "6 · Otto's offer, at home", its button, "Given one", "Otto asks again",
+the two rows ("Otto drives · …", "You drive") and the two of the taxi.
+
+- The no on the first visit is the old card's "I'll drive myself". "I'll drive both myself" was considered and
+  dropped: after a no the player drives one, and Otto asks again with "Two again".
+- "After a no" is now a line on the road, as "Otto: All right. The offer stands."
+- The taxi line names the minutes his row names, in place of "a few minutes".
+- Portuguese rows say "leva" ("Otto leva", "Você leva"): "dirige" is what the yellow button says.
 
 ## After the opening: Otto is back with something to report
 

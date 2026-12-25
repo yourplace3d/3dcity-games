@@ -28,10 +28,13 @@
  * - the home is the spot the visit starts at: no home, tenant or garage record is made, saves stay as they are;
  * - Otto's ask at the gate has one button; the delivery cannot be lost: too late or put down, it begins again
  *   from where the player is;
+ * - Otto's offer is made at home, in Home, as one fixed step (since 25 December 2026; until then a card at the
+ *   pump): at the pump he says one line, the way leads home (a sixth drive), and there one tap on his card
+ *   gives him one of two orders (`openOffer`; the owner's words there);
  * - Otto takes one of two deliveries and the player drives the other; his is not shown on the road, and he is
  *   hired nowhere: his yes is a flag in the opening's record and a line. After a yes his rent stops (his line
  *   says so); what his delivery brings (`OTTO_BRINGS`) is paid as he reports at home, once (`brought`);
- * - after a no the player drives one delivery, and Otto asks again at its end, whatever its outcome;
+ * - after a no the player drives one delivery, and Otto asks again at home after it, whatever its outcome;
  * - the delivery the player drives after a yes cannot be lost either: too late or put down, it begins again;
  * - after a delivery of the opening's the next card waits a beat (`FEEDBACK_S`), so that the game's own
  *   "Delivered +$X" is seen: the line at the top, the sum at the ring, the sound and the cash's blink. For that
@@ -95,6 +98,7 @@ import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, noCue, ottoAfter, ottoAway, ottoTick, OTTO_RENT, REPORT_SAY_S, reportShown, reportStep, type ReportCue,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
+  homeStage, offerView, taxiDue,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
 import { makeWhole, PUMP_M, PUMP_PRICE } from './game/repair';
@@ -136,6 +140,11 @@ export interface OpeningHost {
   /** Home is shown as given and reports what is tapped (`openingHome.ts`); null takes it away */
   home: (shown: HomeShown | null, act?: (a: HomeAct) => void) => void;
   /**
+   * "Drive a taxi" on Otto's card: the game's own way to a fare, as its "Pick up a passenger" button begins one
+   * (`CompanyUi.drive`). Absent: the button is not offered.
+   */
+  taxi?: () => void;
+  /**
    * The card just shown is one of the opening's, and this is its painting (`OpeningLook`). The look only
    * (`styles.css`, `body.haulage #mission[data-opening]`): nothing of the game hangs on it.
    */
@@ -163,8 +172,6 @@ export interface OpeningFact {
  * 24 December every car got the uncle's van).
  */
 export type OpeningLook = 'lawyer' | 'bank' | 'gate' | 'customer' | 'breakdown' | 'pump' | 'free' | 'repair' | 'offer' | 'otto';
-/** Otto's offer is painted at the pump this near its spot, in metres; farther off it gets the plain band */
-export const OFFER_AT_PUMP_M = 60;
 
 /**
  * Home as the screen gets it: every word written out, and the facts beside them as plain values for the
@@ -172,11 +179,19 @@ export const OFFER_AT_PUMP_M = 60;
  */
 export interface HomeShown {
   first: boolean;
+  /** the first visit, Otto's offer: one fixed step, two orders and nothing to choose among them (`offerView`) */
+  offer: boolean;
   atHome: boolean;
   title: string;
   sub: string;
   /** Otto's card: his name, which line it is, the line, and the day's tally ('' for none) */
-  otto: { name: string; line: HomeView['otto']['line']; says: string; today: string };
+  otto: {
+    name: string; line: HomeView['otto']['line'] | 'offer' | 'again' | 'given'; says: string; today: string;
+    /** while he is out: how much of his delivery is behind him, 0 to 1, as a bar; null for none */
+    bar: number | null;
+    /** the one button on his card, or null: `give` (the first visit: he gets one of the two), `taxi` (once a game, while he is out) */
+    act: { kind: 'give' | 'taxi'; label: string } | null;
+  };
   /**
    * the player's cash now, a plain row as the approved study draws it: Home covers the money at the top of the
    * screen. The owner, 24 December 2026, asked whether Home should show it: "I guess so i m not sure what you mean"
@@ -192,10 +207,11 @@ export interface HomeShown {
   none: string;
   rows: Array<{ id: string; what: string; pay: string; who: string; mark: 'otto' | 'you' | 'out' | ''; can: boolean }>;
   go: { kind: 'drive' | 'send' | 'way'; label: string; on: boolean } | null;
-  skip: { kind: 'just' | 'back'; label: string };
+  /** `self`: on the first visit, "I'll drive myself" (the no to Otto's offer; also ×, Escape and P) */
+  skip: { kind: 'just' | 'back' | 'self'; label: string };
 }
-/** What Home reports: a row tapped, the yellow button, the second button (also ×, Escape and P). */
-export type HomeAct = { kind: 'tap'; id: string } | { kind: 'go' } | { kind: 'skip' };
+/** What Home reports: a row tapped, the button on Otto's card, the yellow button, the second button (also ×, Escape and P). */
+export type HomeAct = { kind: 'tap'; id: string } | { kind: 'otto' } | { kind: 'go' } | { kind: 'skip' };
 
 /** What the opening puts on the page itself: the first seconds' line in the tour's box, the line under the cash, and the cash's blink. */
 export function openingPage(): Pick<OpeningHost, 'coach' | 'caption' | 'paid'> {
@@ -291,13 +307,21 @@ export class OpeningUi {
   /** "Show the way home" was pressed: the way leads to the home, where it lies in the loaded square. Not kept */
   private next: { at: { x: number; y: number } } | null = null;
   /** Otto has something to report: where the beat before the way leads home stands (`reportStep`). Not kept */
+  /** the ring at the home while the way leads there after the opening (`after`) */
+  private homeRing: { remove: () => void; at: { x: number; y: number } } | null = null;
   private cue: ReportCue = noCue();
   /** the way was set home for his report since the player was last free: not set again over a way the player asks for. Not kept */
   private ledWay = false;
   /** this visit's place is a plain one (no city to guess, friend's run, party, invitation, demo or baked place): Home is for it */
   private plain = false;
   /** Home is up: whether it was opened at the home, the rows marked, and how many orders the day completed as it opened had */
-  private homeOpen: { atHome: boolean; picks: Picks; turned: number | null; busy: boolean } | null = null;
+  private homeOpen: {
+    atHome: boolean; picks: Picks; turned: number | null; busy: boolean;
+    /** the first visit, Otto's offer: whether he was given one, and where the player's own goes */
+    offer?: { given: boolean; drop: LngLat; km: number };
+    /** Otto's line about the taxi is on his card in this visit (`taxiDue`) */
+    taxi?: boolean;
+  } | null = null;
   /** the player's order of the list was just delivered: the way leads home once nothing is on board. Not kept */
   private homeward = false;
   /** the player has been `HOME_AWAY_M` from the home since Home was last closed: stopping there opens it. Not kept */
@@ -437,7 +461,7 @@ export class OpeningUi {
   /** The line under the place's name as the visit starts. */
   arriveLine(): string {
     const s = this.record.stage;
-    return s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : s === 'back' ? T.openingBackHome : this.company();
+    return s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : s === 'back' || s === 'offer' ? T.openingBackHome : this.company();
   }
 
   /** The company's name: the player's, or a plain one where no name is kept. */
@@ -470,7 +494,8 @@ export class OpeningUi {
     // a delivery was just made: the box says so for the beat, and the next thing after it
     if (this.beat > 0 && this.justPaid > 0) return `${T.delivered}  +${money(this.justPaid)}`;
     const s = this.record.stage;
-    const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump : s === 'back' ? T.openingBackHome : null;
+    const line = s === 'lawyer' ? T.openingGoal : s === 'bank' ? T.openingToBank : s === 'home' ? T.openingToHome : s === 'pump' ? T.openingToPump
+      : s === 'back' || (s === 'offer' && !this.driving) ? T.openingBackHome : null;
     return line && line + far;
   }
 
@@ -519,6 +544,8 @@ export class OpeningUi {
     if (!this.atPump) countOpening('pump');
     this.atPump = true;
     countOpening('repaired');
+    // Otto's one line at the pump, no choice: his offer is made at home, in Home (the owner, 25 December 2026)
+    this.lines.push({ kicker: 'Otto', text: T.openingOttoComeHome, look: 'offer' });
     this.go('offer');
     return true;
   }
@@ -622,7 +649,9 @@ export class OpeningUi {
     // (the van alone: another car the player took is neither broken down nor repaired for the uncle's van)
     if (stage === 'pump' && !r.free && van && van.hp > LIMP_HP) van.hp = LIMP_HP;
     const [px, py] = game.pos();
-    const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : stage === 'home' || stage === 'gate' || stage === 'back' ? spots.home : stage === 'pump' ? spots.pump : null;
+    // (a delivery driven alone after a no to Otto ended, or was lost: the way leads home again, where he asks again)
+    if (this.driving && !game.order && !game.job) this.driving = false;
+    const to = stage === 'lawyer' ? spots.lawyer : stage === 'bank' ? spots.bank : homeStage(stage, this.driving) ? spots.home : stage === 'pump' ? spots.pump : null;
     // the way there, as a shared job leads (`teamDrive.ts`): no package is laid out or offered meanwhile, and
     // the square is held. Put back each step: a new place and a new square drop it. At a pump of the map the
     // last metres are led by `guide` instead: a shared job's way keeps the pump's own screen quiet
@@ -675,7 +704,7 @@ export class OpeningUi {
       if (!game.order && !game.job) this.deliver(ORDER, r.places!.customer);
       return;
     }
-    if (stage === 'offer') return this.offer();
+    if (stage === 'offer' && this.driving) return;
     if (stage === 'shared') {
       // as the first one: too late or put down, and after a page loaded again, it begins again from where the player is
       if (!game.order && !game.job) this.deliver(ORDER_MORE, this.further());
@@ -721,8 +750,11 @@ export class OpeningUi {
       countOpeningHomeTime(r.s);
       this.ownCarHome(spots.home);
       this.go('gate');
+    } else if (stage === 'offer') {
+      // home from the pump, in the van or not: Otto's offer, in Home
+      this.openOffer();
     } else if (stage === 'back') {
-      // home again, in the van or not: the first visit to Home
+      // home again, in the van or not: the first visit to Home with the day's list
       this.openHome();
     }
   }
@@ -871,7 +903,7 @@ export class OpeningUi {
     const { host } = this;
     const { game } = host;
     const r = this.record;
-    if (!host.trial.on || !this.plain || this.failed || r.stage !== 'done') return;
+    if (!host.trial.on || !this.plain || this.failed || r.stage !== 'done') return this.noRing();
     if (this.homeOpen) return;
     if (this.policeM !== null) {
       this.policeM += game.speed() * dt;
@@ -911,6 +943,11 @@ export class OpeningUi {
     }
     this.reportBeat(dt, home);
     this.leadNext(home, d);
+    // a ring at the home whenever the way leads there (the owner, 25 December 2026: "maybe the ring of home was
+    // missing?"), and none otherwise
+    const ringed = !!this.next && Math.max(Math.abs(home.x), Math.abs(home.y)) <= game.world.half;
+    if (this.homeRing && (!ringed || this.homeRing.at !== home)) this.noRing();
+    if (ringed && !this.homeRing) this.homeRing = { ...game.ring(RING.home, home.x, home.y), at: home };
     if (!game.landed) return;
     // coming home shows the result: stopped at the home with nothing on, once for each time away
     if (this.armed && this.idle() && arrived(d, game.speed(), this.asking || host.blocked())) this.openHome();
@@ -957,6 +994,12 @@ export class OpeningUi {
     // 24 December "Drive" began an order over it and dropped it without a word
     const mine = r.board.orders.some((o) => o.at === 'mine');
     this.homeOpen = { atHome, picks: { otto: null, me: null }, turned, busy: !mine && !this.idle() };
+    // the first time Home shows Otto out with nothing on the player's board: his line about the taxi, once a game
+    if (host.taxi && taxiDue(r, homeView(r, atHome, this.homeOpen.picks, turned, this.homeOpen.busy).otto.line, this.idle())) {
+      this.homeOpen.taxi = true;
+      r.taxi = true;
+      storeRecord(r);
+    }
     this.ledWay = false;
     this.asking = true;
     host.coach(null);
@@ -1032,19 +1075,27 @@ export class OpeningUi {
   private showHome(): void {
     const h = this.homeOpen;
     if (!h) return;
+    if (h.offer) return this.showOffer(h.offer);
     const v = homeView(this.record, h.atHome, h.picks, h.turned, h.busy);
+    // Otto's line about the taxi, once a game (`taxiDue`, `openHome`), for as long as this visit shows him out
+    const taxi = !!h.taxi && v.otto.line === 'out';
     const sum = (n: number): string => whole(money(n));
     const o = v.otto;
     // (while he is out Home says how long he still is, in minutes of play: his line and his row)
-    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? T.openingOttoOut(minutesLeft(o.left))
+    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? (taxi ? T.openingOttoTaxi : T.openingOttoOut)(minutesLeft(o.left))
       : o.line === 'away' ? T.openingOttoAway : o.line === 'ready' ? T.openingOttoReady
       // off for the day, after what he may still have to report
       : o.line === 'off' ? (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + T.openingOttoOff
       // the visit that turns the day: what he still has to report first, then the day
       : (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + (o.line === 'newDay' ? T.openingOttoNewDay(o.done, o.next) : T.openingOttoFull(o.done));
     this.host.home({
-      first: v.first, atHome: v.atHome, title: T.openingHome, sub: T.openingHomeSub,
-      otto: { name: 'Otto', line: o.line, says, today: v.today ? T.openingOttoToday(v.today.n, sum(v.today.sum)) : '' },
+      first: v.first, offer: false, atHome: v.atHome, title: T.openingHome, sub: T.openingHomeSub,
+      otto: {
+        name: 'Otto', line: o.line, says, today: v.today ? T.openingOttoToday(v.today.n, sum(v.today.sum)) : '',
+        // (the bar of the delivery he is out on: the owner, 25 December 2026, "you can see a progress bar in home menu?")
+        bar: o.left > 0 ? o.part : null,
+        act: taxi ? { kind: 'taxi', label: T.openingTaxi } : null,
+      },
       cash: { label: T.openingCash, sum: sum(Math.floor(this.host.game.cash)) },
       heading: T.openingOrders(v.open, v.of),
       own: !v.own ? '' : v.own.kind === 'earned' ? T.openingYouEarned(sum(v.own.sum)) : T.openingOwn(sum(v.own.sum)),
@@ -1064,6 +1115,21 @@ export class OpeningUi {
   private homeAct(a: HomeAct): void {
     const h = this.homeOpen;
     if (!h) return;
+    if (a.kind === 'otto') {
+      // the button on Otto's card: on the first visit he is given one of the two, later it is the taxi's
+      if (h.offer) {
+        if (h.offer.given) return;
+        h.offer.given = true;
+        return this.showHome();
+      }
+      if (h.taxi) this.shutHome('taxi');
+      return;
+    }
+    if (h.offer) {
+      if (a.kind === 'skip') this.shutOffer(false);
+      else if (a.kind === 'go' && h.offer.given) this.shutOffer(true);
+      return;
+    }
     if (a.kind === 'tap') {
       if (!h.atHome || !this.record.board) return;
       h.picks = tap(this.record.board, h.picks, a.id, h.busy);
@@ -1081,7 +1147,7 @@ export class OpeningUi {
    * where they stand. The sum is said after the screen is gone, so that it is seen arriving on the street.
    * Away from home nothing is paid or given out; the yellow button there leads home.
    */
-  private shutHome(how: 'go' | 'skip' | 'way'): void {
+  private shutHome(how: 'go' | 'skip' | 'way' | 'taxi'): void {
     const { host } = this;
     const { game } = host;
     const r = this.record;
@@ -1098,6 +1164,7 @@ export class OpeningUi {
         this.next = { at: home };
         this.armed = true;
       }
+      if (how === 'taxi') host.taxi?.();
       return;
     }
     const first = r.stage !== 'done';
@@ -1135,6 +1202,8 @@ export class OpeningUi {
       const [px, py] = game.pos();
       game.startOrder({ id: mine.id, pick: game.world.proj.toLngLat(px, py), drop: mine.drop, pay: mine.pay, fixed: true, say: '' });
     }
+    // "Drive a taxi" on Otto's card: Home is closed as by its second button, then the game's own way to a fare
+    if (how === 'taxi') host.taxi?.();
   }
 
   /** "Show the way home": the way leads to the home until the player is there, has a job, or asks for another way. */
@@ -1153,7 +1222,14 @@ export class OpeningUi {
     game.guide = n.at;
   }
 
+  /** The ring at the home on the way there after the opening is taken away. */
+  private noRing(): void {
+    this.homeRing?.remove();
+    this.homeRing = null;
+  }
+
   private endNext(): void {
+    this.noRing();
     const n = this.next;
     if (!n) return;
     this.next = null;
@@ -1280,42 +1356,78 @@ export class OpeningUi {
   }
 
   /**
-   * Otto's offer: two deliveries wait, he would take one. After a yes the player drives the other, and the
-   * opening ends at home after it. A no costs nothing: the player drives one themselves, and he asks again at
-   * its end.
+   * Otto's offer, at home and in Home, as one fixed step (`offerView`; the owner, 25 December 2026: "i thought
+   * we established these actions should take place in the home s/business menu"). Until then it was a card at
+   * the pump with two buttons. Two orders: one tap on his card gives him one and the player the other; "Drive"
+   * is the yes, "I'll drive myself" (also ×, Escape and P) the no. Counted as the card was: shown, yes, no.
+   * Nothing is written until one of the two buttons: a page loaded again asks again, and counts it shown again.
    */
-  private offer(): void {
+  private openOffer(): void {
+    const { host } = this;
+    const { game } = host;
+    if (this.homeOpen) return;
+    const drop = this.further();
+    const [px, py] = game.pos();
+    const [dx, dy] = game.world.proj.toLocal(drop.lon, drop.lat);
+    countOtto('shown');
+    this.homeOpen = { atHome: true, picks: { otto: null, me: null }, turned: null, busy: false, offer: { given: false, drop, km: Math.hypot(dx - px, dy - py) / 1000 } };
+    this.asking = true;
+    host.coach(null);
+    host.hold(true);
+    this.showHome();
+  }
+
+  /** Otto's offer as it stands, written out for the screen. */
+  private showOffer(o: { given: boolean; km: number }): void {
+    const r = this.record;
+    const v = offerView(r, o.given, o.km);
+    const sum = (n: number): string => whole(money(n));
+    this.host.home({
+      first: true, offer: true, atHome: true, title: T.openingHome, sub: T.openingHomeSub,
+      otto: {
+        name: 'Otto', line: v.line, today: '', bar: null,
+        // (given one, he says what it means: his rent stops; nothing is written before "Drive")
+        says: v.line === 'given' ? T.openingOttoGiven : v.line === 'again' ? T.openingOttoGiveAgain : T.openingOttoGive,
+        act: v.give ? { kind: 'give', label: T.openingGiveOtto } : null,
+      },
+      cash: { label: T.openingCash, sum: sum(Math.floor(this.host.game.cash)) },
+      heading: T.openingOrders(v.rows.filter((row) => !row.mark).length, v.rows.length),
+      own: (r.earned ?? 0) > 0 ? T.openingYouEarned(sum(r.earned!)) : '',
+      step: { who: '', text: '' },
+      none: '',
+      rows: v.rows.map((row) => ({
+        id: row.id, what: T.openingOrderRow(whole(metres(row.km * 1000))), pay: sum(row.pay), mark: row.mark ?? '', can: false,
+        who: row.mark === 'otto' ? T.openingForOtto(sum(row.share), sum(row.keeps)) : row.mark === 'you' ? T.openingForYou : '',
+      })),
+      go: { kind: 'drive', label: T.openingDrive, on: v.go },
+      skip: { kind: 'self', label: T.openingOttoNo },
+    }, (a) => this.homeAct(a));
+  }
+
+  /**
+   * Otto's offer is answered and Home closes. A yes ("Drive", after he was given one): he drives one and his
+   * rent stops (`ottoAfter`; nothing is paid here: his delivery is reported and paid at home, `shutHome`). A no:
+   * nothing but the count of his asks changes, he says so in one line on the road, and he asks again at home
+   * after the delivery. Either way the player's own of the two begins from where they stand.
+   */
+  private shutOffer(yes: boolean): void {
     const { host } = this;
     const { game } = host;
     const r = this.record;
-    if (this.driving) {
-      if (game.order || game.job) return;
-      this.driving = false;
+    const o = this.homeOpen?.offer;
+    if (!o) return;
+    this.homeOpen = null;
+    this.asking = false;
+    host.home(null);
+    host.hold(false);
+    countOtto(yes ? 'yes' : 'no');
+    Object.assign(r, ottoAfter(r, yes));
+    storeRecord(r);
+    if (!yes) {
+      this.driving = true;
+      game.onToast(`Otto: ${T.openingOttoAfterNo}`, 'info');
     }
-    countOtto('shown');
-    this.asking = true;
-    host.coach(null);
-    // the look only: at the pump its painting, away from it (he asks again where a delivery ended) the plain band
-    const look: OpeningLook = this.byPump() ? 'offer' : 'otto';
-    const [title, kicker] = this.heads('Otto', look);
-    host.card(title, r.asks > 0 ? T.openingOttoAgain : T.openingOttoOffer, T.openingOttoYes, T.openingOttoNo, (yes) => {
-      this.asking = false;
-      countOtto(yes ? 'yes' : 'no');
-      Object.assign(r, ottoAfter(r, yes));
-      if (!yes) {
-        storeRecord(r);
-        this.say('Otto', T.openingOttoAfterNo, T.gotIt, () => {
-          this.driving = true;
-          this.deliver(ORDER_MORE, this.further());
-        }, look);
-        return;
-      }
-      // he takes one and the rent stops; nothing is paid here: his delivery is reported and paid at home (`close`)
-      // (his line ends in a question: the button answers it)
-      storeRecord(r);
-      this.say('Otto', T.openingOttoAfterYes, T.garageOfferOk, () => this.deliver(ORDER_MORE, this.further()), look);
-    }, kicker);
-    host.look?.(look);
+    this.deliver(ORDER_MORE, o.drop);
   }
 
   /** Where the delivery the player drives of Otto's two goes: a road spot some way off, else the farthest of the opening's places. */
@@ -1348,14 +1460,6 @@ export class OpeningUi {
    */
   private heads(speaker: string, look: OpeningLook): [string, string] {
     return look === 'offer' ? [speaker, T.openingAtPump] : [this.company(), speaker];
-  }
-
-  /** The player stands by the opening's pump (`OFFER_AT_PUMP_M`): for the look of Otto's offer alone. */
-  private byPump(): boolean {
-    if (!this.laid || !this.record.places) return false;
-    const pump = this.local().pump;
-    const [x, y] = this.host.game.pos();
-    return Math.hypot(pump.x - x, pump.y - y) <= OFFER_AT_PUMP_M;
   }
 
   private go(stage: Stage): void {

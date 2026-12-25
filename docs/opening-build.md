@@ -24,7 +24,9 @@ All of 23 December 2026. Quote these; invent no more.
 
 - The player inherits an uncle's small haulage company: a flat, an old delivery van, a tenant, Otto. "Just use
   the word uncle." The company takes the player's name; with none, "Your haulage company".
-- Five drives: to the lawyer, to the bank, the van home, one delivery, to the pump.
+- Five drives: to the lawyer, to the bank, the van home, one delivery, to the pump. (In the trial since 25
+  December a sixth, pump to home, where Otto's offer is made:
+  [opening-home.md](opening-home.md#the-owners-four-points-of-25-december-the-offer-at-home-the-bar-the-taxi-the-ring).)
 - The player's own car: "It is when needed at the house no explanation game magic".
 - The loan is a gag. At the bank the cash shows a minus; the bank explains it in one phrase ("Explain it at the
   bank with a sentence … One phrase is ok though"). Otto at the gate says his saved-up rent settles it: "Yes as

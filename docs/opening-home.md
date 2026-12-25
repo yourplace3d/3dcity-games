@@ -822,6 +822,88 @@ not run while the game is held or the pause menu is up.
 after it, on a desktop and on both phones in three languages; the line's box at 320 px is 176 px wide, on two
 lines in English and three in German and Portuguese, over nothing; the task's distance and the arrow's are the same.
 
+## The owner's four points of 25 December: the offer at home, the bar, the taxi, the ring
+
+**The owner, 25 December 2026,** having played the preview on an iPad:
+
+- On Otto's card at the pump ("Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren."):
+  "Should this be shown directly at the gas station, i thought we established these actions should take place in
+  the home s/business menu. When the card shows now first go back to talk to Otto it give s the perfect real to
+  show the slot and build up system of the home s menu?"
+- On the Home list with two marked orders: "on the last pic there s as well to selectable options. But it s not
+  easy to distinguish and maybe for first don t have that option anyways?"
+- "maybe after returning your tour you check home on Otto and you can see a progress bar in home menu? Then a
+  text box. Try taxi in the meantime to earn money."
+- Led home after his own order, at "Zuhause · 20 m": "I like it also that there s no ring" and later "Good but
+  then maybe the ring of home was missing?"
+
+Proposed to him and answered with "Sounds good"; the details below are the builder's. **All of it is the trial's,
+none a decision for the live game.**
+
+### 1. At the pump: one line, then the sixth drive
+
+`repaired()` puts one line of Otto's in the queue (`openingOttoComeHome`, the pump's painting, one button) and
+goes to the stage `offer`, as before. The stage `offer` now leads home (`homeStage` in `game/opening.ts`): the
+way as a shared job's, the ring, and the task "Drive home: Otto is waiting" (the words of the last drive home).
+A page loaded again in that stage does not say the line again; the task says where to go. The card at the pump
+with its two buttons, its two answer cards and the card "Two again" where a delivery ended are gone, with their
+words (`openingOttoOffer`, `openingOttoYes`, `openingOttoAfterYes`, `openingOttoAgain`).
+
+### 2. The first visit: one fixed step
+
+Stopped at the home in the stage `offer`, Home opens with `offerView` (pure): two rows, `can: false`; Otto's card
+with `act: give`; "Drive" off; the second button `self`. `HomeAct` has a fourth kind, `otto` (the button on his
+card). The tap sets `given` in the open screen and writes nothing. "Drive" is the yes (`ottoAfter(r, true)`: his
+rent stops, the stage is `shared`, counted `yes`); the second button, ×, Escape and P are the no (`asks + 1`,
+counted `no`, his line as a toast, `driving`). Either way the player's own of the two (`opening-more`, $120)
+begins from where they stand, to the place Home showed. After a no the delivery ends (or is lost), the way leads
+home again, and the offer is shown again with "Two again. Give me one this time?" (counted `again`).
+
+- Otto's order is the first row, $160: the order whose 60% is the $96 his delivery brings at home
+  (`OTTO_FIRST_PAY`). Its distance is the player's times 160/120: made up, as his delivery is.
+- × is a no because it is the screen's second button everywhere in Home. The alternative (× closes and decides
+  nothing) would leave a player at home with nothing on and nothing said.
+- The visit after the player's own delivery (stage `back`) is unchanged: Otto's delivery as the example, the
+  day's five orders, choosing. It was "the first visit" until now and is still `first` in `homeView` (it is
+  the first with the list; `visited` is set as it closes, and `done` is counted there).
+- **Players from before** (a record kept in the stage `offer`, which until now showed the card at once): the way
+  leads home and they meet the step there. A record in `shared` or later never sees it.
+
+### 3. The bar and the taxi
+
+`ottoPart` (pure): 1 − what is left of his delivery over the whole trip of its order, so it follows the game's
+clock in sight and the wall clock out of sight. `HomeView.otto.part`; on the screen `div.oh-bar` with
+`role="progressbar"`, shown whenever he is out.
+
+`taxiDue` (pure): Home shows him out (the line `out`, so not while he has something to report), nothing is on
+the player's board, and the record has no `taxi`. Asked as Home opens; the record is written then, so it is once
+a game. His line is "I need about N more min. Drive a taxi meanwhile." (N as on his row) and his card's button is
+"Drive a taxi": Home closes as by its second button (what he is owed is paid at home), then `host.taxi`, which
+is `CompanyUi.drive()`: the same call as the company's "Pick up a passenger" and the board's "Next fare". It
+starts a fare at once; nothing pulses. Taxi pay and rules are untouched.
+
+- **A new field in the record**, `taxi?: true`: "once a game" cannot be read off anything else it holds.
+- In today's game the taxi company comes with the old story's chapter 11. Otto's button begins a fare without
+  it. Whether a player of the opening should have the taxi at all is the owner's to say.
+
+### 4. The ring
+
+In `after()`: a ring at the home (`RING.home`, as the opening's own) exactly while `next` is set, which is every
+way home after the opening: Otto's report after its beat, the player's own order delivered, "Drive home" in the
+menu, "Show the way home" in Home. Taken away as the way ends (arrived, a job begun, another way asked for).
+Only inside the loaded square, as every ring of the opening.
+
+### Measured (stand-in map, headless Chromium, `FOUR_ONLY=1 node tools/opening-test.mjs`)
+
+| | 320 × 568 | 390 × 844 |
+|---|---|---|
+| The first visit, all of it in view without scrolling | en, de, pt | en, de, pt |
+| Otto's card there | 126 px (136 in English: his line on 3 lines) | 126 px |
+| Otto's card while he is out, with the bar and the taxi button | 152 px | 152 px |
+| The bar at a quarter of his trip | 53 to 55 of 211 px | 70 of 281 px |
+
+Not checked: an iPad, a real city, a screen reader, how the yellow outline's pulse feels.
+
 ## Trial rules invented for this plan (not decisions)
 
 1. The loop begins only after a yes to Otto, at the first visit to Home, and the opening is counted done there

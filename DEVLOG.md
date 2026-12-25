@@ -323,6 +323,54 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 25 December 2026 · Otto's offer moves home, the first visit is one step, a bar and a taxi line, a ring at home · Built on #151, not merged, not live
+
+The owner played the preview on an iPad on 25 December and said:
+
+- On Otto's card at the pump ("Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren."):
+  "Should this be shown directly at the gas station, i thought we established these actions should take place in
+  the home s/business menu. When the card shows now first go back to talk to Otto it give s the perfect real to
+  show the slot and build up system of the home s menu?"
+- On the Home list with two marked orders: "on the last pic there s as well to selectable options. But it s not
+  easy to distinguish and maybe for first don t have that option anyways?"
+- "maybe after returning your tour you check home on Otto and you can see a progress bar in home menu? Then a
+  text box. Try taxi in the meantime to earn money."
+- Led home after his own order, at "Zuhause · 20 m": "I like it also that there s no ring" and later "Good but
+  then maybe the ring of home was missing?"
+
+He answered the proposals below with "Sounds good". The details are the builder's, and all of it is a trial.
+
+- **At the pump Otto says one line and asks nothing**: "Two deliveries are waiting. Come home, we'll split
+  them." The way and the task ("Drive home: Otto is waiting") lead home with a ring. The opening has a sixth
+  drive, pump to home.
+- **The first visit to Home is one fixed step.** Two orders ($160 and $120) that answer no tap. Otto's card is
+  outlined in yellow and says "Two deliveries are waiting. Give me one, you drive the other." with one button,
+  "Give Otto one". One tap: his row says "Otto drives · $96 for you, $64 for him", the other "You drive", and
+  he says "Good. I drive for you now, so the rent stops." Then "Drive". "Just drive" is not offered there.
+- **The no stays**: a small second button, "I'll drive myself" (× does the same). Nothing changes but the count
+  of his asks; he says "All right. The offer stands." in one line on the road, the player drives one, the way
+  leads home again and he asks again there. Counted as before: `otto` · `offered`, `again`, `no`, `yes1`…
+- **From the second visit on choosing is as built**, and the rows are told apart: the player's has the yellow
+  edge and "You drive", Otto's his blue-green and "Otto drives · …".
+- **While Otto is out his card has a bar** of his trip. The first time Home is opened with him out and nothing
+  on the player's board he says "I need about 4 more min. Drive a taxi meanwhile." with a button "Drive a
+  taxi": it closes Home and begins a fare as the company's own "Pick up a passenger" does. Once a game.
+- **A ring at the home whenever the way leads there after the opening** (Otto's report, the player's own order
+  delivered, "Drive home", "Show the way home"), and none otherwise.
+- **Counts**: no word changed. `opening` · `pump`, `repaired` and `done` are sent at the same moments as
+  before; `done` comes one drive later in a play. `otto` · `offered` and `again` are now sent as Home shows his
+  offer at home, not at the pump: time and players lost between the repair and the offer now include the drive
+  home ([opening-counts.md](docs/opening-counts.md)).
+- **Trial rules made up here, not decisions**: which of the two orders is Otto's (the $160 one); the distance on
+  his row (made up from its pay: his delivery of the opening is a sum, not a drive); × counting as a no; the
+  taxi button beginning a fare for a player who has no taxi company in today's game; one new field in the
+  opening's record (`taxi`, for "once a game").
+- **Open**: the words are drafts (German and Portuguese not read by a native speaker). Not built, as agreed:
+  Otto taking three orders, empty staff slots, the way to a first flat.
+- Measured on the stand-in map in a headless browser, 320 × 568 and 390 × 844, in all three languages: the first
+  visit fits whole without scrolling, every button 44 px. Not checked on an iPad, nor on a real city.
+  [How it is built](docs/opening-home.md#the-owners-four-points-of-25-december-the-offer-at-home-the-bar-the-taxi-the-ring).
+
 ## 25 December 2026 · A count for coming back on the same day · Built on #151, not merged, not live; the database change is proposed, not applied
 
 The owner, 25 December, on Otto's later batches bringing a player back within the day: "Is that a real problem?

@@ -566,7 +566,11 @@ try {
         const stage = await page.evaluate(() => opening.stage());
         if (stage === 'done') break;
         assert.ok(Date.now() < until, `${save}: the opening came to its end (at ${stage})`);
-        if (await page.locator('#opening-home').isVisible()) {
+        if (await page.locator('#opening-home[data-offer="true"]').isVisible()) {
+          // home from the pump (since 25 December 2026): Otto's offer in Home. One tap gives him one, then "Drive"
+          if (await page.locator('#opening-home .oh-ask').isVisible()) await page.locator('#opening-home .oh-ask').tap();
+          await page.locator('#opening-home .oh-go').tap();
+        } else if (await page.locator('#opening-home').isVisible()) {
           // home after the split run: Home closes the opening, and Otto pays as it is left
           atHome = await page.evaluate(() => ({ cash: game.cash, special: !!game.special, held: game.held }));
           await shot(page, `home-${save}`);
@@ -592,7 +596,7 @@ try {
             if (!game.car && ride) game.seat(ride);
             if (!game.car) return 0;
             const door = game.job?.order ? game.world.proj.toLocal(game.job.to.at.lon, game.job.to.at.lat) : null;
-            const at = door ? { x: door[0], y: door[1] } : { lawyer: p.lawyer, bank: p.bank, home: p.home, pump: p.pump, back: p.home }[stage];
+            const at = door ? { x: door[0], y: door[1] } : { lawyer: p.lawyer, bank: p.bank, home: p.home, pump: p.pump, offer: p.home, back: p.home }[stage];
             if (at) {
               const n = game.world.roads.nearest(at.x, at.y, 40, 'traffic');
               const [x, y] = game.world.roads.point(n.line, n.s);

@@ -9,18 +9,21 @@
  * THE MARKUP IS FIXED for the builder of the look (Part B of the plan); the approved look itself is not built
  * here, only what the screen needs to stand (`styles.css`, every rule under `#opening-home`):
  *
- *   section#opening-home.over  [data-first] [data-at="home|away"]
+ *   section#opening-home.over  [data-first] [data-offer] [data-at="home|away"]
  *     article.oh  (role dialog)
  *       header.oh-head     h1.oh-title · small.oh-sub · button.oh-x
  *       div.oh-body        (the only part that scrolls)
- *         div.oh-otto      [data-line]   i.oh-face · label.oh-name · p.oh-says · small.oh-today
+ *         div.oh-otto      [data-line] [data-act="give|taxi|"]
+ *                          i.oh-face · label.oh-name · p.oh-says · div.oh-bar > i · small.oh-today · button.oh-ask
+ *                          (the bar and the button since 25 December 2026: his delivery's progress while he is
+ *                          out, and the card's one button: "Give Otto one" on the first visit, "Drive a taxi")
  *         p.oh-cash        span (the label) · b (the player's cash now)
  *         h2.oh-h
  *         p.oh-own
  *         p.oh-step        [data-for="otto|you"]
  *         p.oh-none
  *         button.oh-row × n  [data-id] [data-mark="otto|you|out|"]   span.oh-what · b.oh-pay · em.oh-who
- *       footer.oh-foot     button.oh-go [data-kind="drive|send|way"] · button.oh-skip [data-kind="just|back"]
+ *       footer.oh-foot     button.oh-go [data-kind="drive|send|way"] · button.oh-skip [data-kind="just|back|self"]
  *
  * A part with nothing to say is `hidden`, never left out, so that its place in the order is fixed.
  */
@@ -65,7 +68,15 @@ export function homeScreen(): (shown: HomeShown | null, act?: (a: HomeAct) => vo
     part('i', 'oh-face', otto).setAttribute('aria-hidden', 'true');
     part('label', 'oh-name', otto);
     part('p', 'oh-says', otto);
+    const bar = part('div', 'oh-bar', otto);
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    part('i', '', bar);
     part('small', 'oh-today', otto);
+    const ask = part('button', 'oh-ask', otto);
+    ask.type = 'button';
+    ask.addEventListener('click', () => report?.({ kind: 'otto' }));
     // the player's cash, a plain row as the approved study draws it: Home covers the money at the top of the screen
     const cash = part('p', 'oh-cash', body);
     part('span', '', cash);
@@ -106,6 +117,7 @@ export function homeScreen(): (shown: HomeShown | null, act?: (a: HomeAct) => vo
     const was = root!.hidden;
     report = act ?? null;
     root!.dataset.first = String(shown.first);
+    root!.dataset.offer = String(shown.offer);
     root!.dataset.at = shown.atHome ? 'home' : 'away';
     put('.oh-title', shown.title);
     put('.oh-sub', shown.sub);
@@ -114,6 +126,13 @@ export function homeScreen(): (shown: HomeShown | null, act?: (a: HomeAct) => vo
     put('.oh-name', shown.otto.name);
     put('.oh-says', shown.otto.says);
     put('.oh-today', shown.otto.today);
+    const bar = q('.oh-bar');
+    const pc = Math.round(Math.max(0, Math.min(1, shown.otto.bar ?? 0)) * 100);
+    bar.hidden = shown.otto.bar === null;
+    bar.setAttribute('aria-valuenow', String(pc));
+    q('.oh-bar i').style.width = `${pc}%`;
+    q('.oh-otto').dataset.act = shown.otto.act?.kind ?? '';
+    put('.oh-ask', shown.otto.act?.label ?? '');
     q('.oh-cash span').textContent = shown.cash.label;
     q('.oh-cash b').textContent = shown.cash.sum;
     put('.oh-h', shown.heading);

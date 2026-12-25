@@ -4,6 +4,34 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Otto's offer at home, the first visit as one step, the bar, the taxi, the ring (25 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (#151), on `7a8065cb`. The owner's words and
+what a player gets: the [devlog](DEVLOG.md) (25 December); how it is built, the choices and the measurements:
+[`docs/opening-home.md`](docs/opening-home.md#the-owners-four-points-of-25-december-the-offer-at-home-the-bar-the-taxi-the-ring).
+
+- **Rules** (`src/game/opening.ts`, pure): `offerView`, `OTTO_FIRST_PAY`, `homeStage`, `ottoPart`, `taxiDue`;
+  `HomeView.otto.part`; the record's `taxi`.
+- **Screen** (`src/openingUi.ts`): `repaired()` queues Otto's line; `openOffer`, `showOffer`, `shutOffer` in place
+  of `offer()`; `homeAct` knows `otto`; `shutHome('taxi')`; `homeRing` in `after()`. `OFFER_AT_PUMP_M` and
+  `byPump()` are gone with the card that needed them. `src/openingHome.ts`: `div.oh-bar`, `button.oh-ask`,
+  `data-offer`, `data-act`. `src/main.ts`: the host's `taxi` is `company?.drive()`.
+- **The stage `offer` now means**: repaired, on the way home or at home with the offer, or (in memory,
+  `driving`) on a delivery driven alone after a no. `driving` is not kept: a page loaded again during that
+  delivery has no order and is led home.
+- **Tests**: `tests/opening.test.ts`: the helpers `atPumpLine`, `atOffer` (Home up with the offer), `atShared`
+  (one tap, "Drive"); `onWayHome` stands at the customer before the delivery ends, since it now begins at the
+  home; the describes "Otto's offer" and "Home while Otto is out: …". `tools/opening-test.mjs`: `pumpLine`,
+  `offerAtHome`, `offerYes`, `offerNo`, and `fourPoints` (the two phones, three languages; alone with
+  `FOUR_ONLY=1`, about two minutes each). `tools/returning-test.mjs` plays the opening with a game brought
+  along: its loop now stands the car at the home in the stage `offer` and answers the offer in Home (one tap,
+  "Drive").
+- **Also here, its own commit**: the Developer console's reports and saved states carry the story's two keys
+  (`stateKeys`, `applyState` in `src/devEarly.ts`, `tests/devState.test.ts`).
+- **Open**: an iPad and a real city were not played. The uncle's flat is not a home of the old game (`3da-homes`):
+  the friends' doorbell needs a bought home there and the old story's chapter 6, so a new player of the opening
+  never gets it; a player who brings an old game that owns a flat does.
+
 ## Otto is back with something to report: task, menu button, badge (25 December 2026, not live, not merged)
 
 By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (#151), one commit on `7112fa6a`. The owner's words,

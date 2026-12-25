@@ -1362,6 +1362,15 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 #opening-home .oh-name { grid-column: 2; font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: 1.4px; color: #70e1e6; }
 #opening-home .oh-says { grid-column: 2; margin: 2px 0 0; font-size: 14px; line-height: 1.2; font-weight: 500; }
 #opening-home .oh-today { grid-column: 2; margin-top: 4px; font-size: 12px; line-height: 1.22; color: #becbd5; }
+/* since 25 December 2026: the bar of the delivery Otto is out on, and his card's one button (the first visit's
+   "Give Otto one", on a card outlined in the button's yellow; later, once, "Drive a taxi") */
+#opening-home .oh-bar { grid-column: 2; height: 8px; margin-top: 6px; border-radius: 4px; background: #101822; overflow: hidden; }
+#opening-home .oh-bar i { display: block; height: 100%; border-radius: 4px; background: #70e1e6; }
+#opening-home .oh-ask { grid-column: 1 / -1; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 8px; padding: 6px 10px; border: 1px solid #70e1e6; border-radius: 12px; background: #1b3444; color: inherit; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+#opening-home .oh-otto[data-act='give'] { border: 2px solid #ffd400; padding: 7px; animation: oh-ask 1.6s ease-in-out infinite; }
+#opening-home .oh-otto[data-act='give'] .oh-ask { border: 0; background: #ffd400; color: #1b2028; box-shadow: inset 0 -3px #e9aa00; }
+@keyframes oh-ask { 50% { box-shadow: 0 0 0 4px #ffd40040; } }
+@media (prefers-reduced-motion: reduce) { #opening-home .oh-otto[data-act='give'] { animation: none; } }
 /* the player's cash, one plain row as the study draws it (Home covers the money at the top of the screen) */
 #opening-home .oh-cash { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 0; padding: 7px 12px; border-radius: 11px; background: #101822; color: #becbd5; font-size: 14px; line-height: 1.2; }
 #opening-home .oh-cash b { font-size: 18px; color: #79e3ab; white-space: nowrap; }
@@ -1380,6 +1389,15 @@ body.team-lift :is(#btn-action, #btn-brake), #hud:has(.team-sheet) :is(#street, 
 /* (a row nobody can take now is dimmed; one that is given out keeps its full strength and its van, as the study's "Two vans") */
 #opening-home .oh-row[data-mark='']:disabled { opacity: 0.75; }
 #opening-home .oh-row[data-mark='otto'], #opening-home .oh-row[data-mark='you'] { border-color: #6f96a6; background: #1b3444; }
+/* the player's own row is told from Otto's (the owner, 25 December 2026: "it s not easy to distinguish"): the
+   yellow of the button that drives it against his card's blue-green, with "You drive" against "Otto drives" */
+#opening-home .oh-row[data-mark='you'] { border-color: #ffd400; background: #33301c; }
+#opening-home .oh-row[data-mark='you'] .oh-who { color: #ffe57a; font-weight: 700; }
+#opening-home .oh-row[data-mark='otto'] { border-color: #70e1e6; }
+#opening-home .oh-row[data-mark='otto'] .oh-who { color: #a8ecef; font-weight: 700; }
+/* the first visit: the rows are read, not tapped (Otto's card gives them out), and the no is the small button */
+#opening-home[data-offer='true'] .oh-row:disabled { opacity: 1; }
+#opening-home .oh-skip[data-kind='self'] { min-height: 44px; border-color: transparent; background: none; color: #becbd5; font-weight: 600; text-decoration: underline; }
 #opening-home .oh-what { grid-column: 1; grid-row: 1; white-space: nowrap; }
 #opening-home .oh-pay { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
 #opening-home .oh-who { grid-column: 1; grid-row: 2; font-style: normal; font-size: 12px; line-height: 1.22; font-weight: 450; color: #becbd5; }

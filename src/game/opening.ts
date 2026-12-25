@@ -126,6 +126,11 @@ export interface OpeningRecord {
   bench?: 'below' | 'done';
   /** a list that is judged for the benchmark is finished and not yet paid for whole (`benchDue`, `benchPaid`) */
   benchDue?: true;
+  /**
+   * Otto's line "Drive a taxi meanwhile" was shown at Home, once a game (`taxiDue`). A field of its own because
+   * "once" cannot be read off anything else the record holds. Absent before; absent in a record kept before it existed
+   */
+  taxi?: true;
 }
 
 export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, asks: 0, otto: false, s: 0 });
@@ -159,6 +164,7 @@ export function readRecord(raw: string | null): OpeningRecord {
       // (anything else there, as in a record kept before the benchmark was counted: nothing sent yet)
       ...(r.bench === 'below' || r.bench === 'done' ? { bench: r.bench } : {}),
       ...(r.benchDue === true ? { benchDue: true } : {}),
+      ...(r.taxi === true ? { taxi: true } : {}),
     };
   } catch {
     return fresh();
@@ -220,6 +226,49 @@ export function debtText(r: OpeningRecord, _cash: number, money: (n: number) => 
 export function ottoAfter(r: OpeningRecord, yes: boolean): OpeningRecord {
   return yes ? { ...r, otto: true, stage: 'shared' } : { ...r, asks: r.asks + 1 };
 }
+
+/**
+ * What the delivery Otto takes after a yes pays ($): the order whose share for the player is `OTTO_BRINGS`
+ * (`share`, 60%). Shown on his row of the first visit to Home; nothing else hangs on it.
+ */
+export const OTTO_FIRST_PAY = 160;
+
+/**
+ * Otto's offer is made at home, in Home, as one fixed step (the owner, 25 December 2026, on his card at the
+ * pump: "i thought we established these actions should take place in the home s/business menu"; and on choosing
+ * among marked rows: "maybe for first don t have that option anyways?"). Two orders and nothing to choose among
+ * them: `given` is the one tap on Otto's card, which gives him the first and the player the second. `km`: how
+ * far the player's own goes; Otto's is as much farther as it pays more (his delivery of the opening is a flag
+ * and a sum, not a drive: the distance of his row is made up from the pay).
+ *
+ * `line`: Otto asks (`offer`; `again` after a no), or has one and says what it means (`given`: the rent stops).
+ * `give`: his card's button is there. `go`: "Drive" can be pressed. A rule of the trial.
+ */
+export interface OfferView {
+  line: 'offer' | 'again' | 'given';
+  give: boolean;
+  go: boolean;
+  rows: Array<{ id: 'otto' | 'you'; km: number; pay: number; share: number; keeps: number; mark: 'otto' | 'you' | null }>;
+}
+export function offerView(r: OpeningRecord, given: boolean, km: number): OfferView {
+  const far = Math.max(0, km);
+  return {
+    line: given ? 'given' : r.asks > 0 ? 'again' : 'offer',
+    give: !given,
+    go: given,
+    rows: [
+      { id: 'otto', km: (far * OTTO_FIRST_PAY) / DELIVERY_PAY, pay: OTTO_FIRST_PAY, share: share(OTTO_FIRST_PAY), keeps: OTTO_FIRST_PAY - share(OTTO_FIRST_PAY), mark: given ? 'otto' : null },
+      { id: 'you', km: far, pay: DELIVERY_PAY, share: DELIVERY_PAY, keeps: 0, mark: given ? 'you' : null },
+    ],
+  };
+}
+
+/**
+ * Whether the way leads home in a stage of the opening: home with the van, to the gate, to Otto's offer (from
+ * the pump, and again after a delivery driven alone; not while that delivery is on: `alone`), and back after
+ * the player's own of the two.
+ */
+export const homeStage = (stage: Stage, alone = false): boolean => stage === 'home' || stage === 'gate' || stage === 'back' || (stage === 'offer' && !alone);
 
 /** Whether a place `metres` away is reached: stopped near it, with nothing else on the screen. */
 export const arrived = (metres: number, speed: number, blocked: boolean): boolean => !blocked && metres <= ARRIVE_M && speed < ARRIVE_SPEED;
@@ -661,6 +710,28 @@ export function settle(r: OpeningRecord): { record: OpeningRecord; pay: number }
 }
 
 /**
+ * How much of the delivery he is out on Otto has behind him, 0 to 1 (0 where he is not out): what is left of it
+ * against the whole trip of its order (`ottoTripS`). For the bar on his card in Home (the owner, 25 December
+ * 2026: "you can see a progress bar in home menu?"). His clock is the game's while the page is in sight and
+ * the wall clock while it is not (`ottoAway`), and the bar follows both.
+ */
+export function ottoPart(b: Board | undefined): number {
+  if (!b?.out) return 0;
+  const o = b.orders.find((x) => x.id === b.out!.id);
+  const whole = o ? ottoTripS(o.km) : 0;
+  if (!(whole > 0)) return 0;
+  return Math.max(0, Math.min(1, 1 - b.out.left / whole));
+}
+
+/**
+ * Otto's line "I need a few more minutes. Drive a taxi meanwhile." with its button is due: Home shows him out
+ * (`line`), the player has nothing on board (`idle`), and it was not shown in this game yet (the record's
+ * `taxi`). An offer, once a game (the owner, 25 December 2026: "Then a text box. Try taxi in the meantime to
+ * earn money."); nothing of the taxi's pay or rules hangs on it. A rule of the trial.
+ */
+export const taxiDue = (r: OpeningRecord, line: HomeView['otto']['line'], idle: boolean): boolean => !r.taxi && r.stage === 'done' && line === 'out' && idle;
+
+/**
  * OTTO IS BACK WITH SOMETHING TO REPORT: how many of his deliveries are finished and not yet paid at Home. The
  * owner, 25 December 2026, after his first delivery of the list was done: "At this point the game told me Otto is
  * back from the first delivery but to me it seems nothing s going on"; and to the proposal of a task line, a
@@ -812,9 +883,10 @@ export interface HomeView {
    * `away` (he is back, the player is not), `newDay` (all `done` delivered, `next` today), `full` (all `done`
    * delivered and the list stays as long: it is at its longest). `sum`: what he has to report, also on the visit
    * that turns the day (until the reviews of 24 December that visit showed no figure of his at all). `left`: the
-   * active seconds left of the delivery he is out on, 0 where he is not out: Home says so in minutes
+   * active seconds left of the delivery he is out on, 0 where he is not out: Home says so in minutes. `part`:
+   * how much of that delivery is behind him, 0 to 1 (`ottoPart`): the bar on his card
    */
-  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full' | 'off'; sum: number; rent: number; done: number; next: number; left: number };
+  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full' | 'off'; sum: number; rent: number; done: number; next: number; left: number; part: number };
   /**
    * his tally of the day: deliveries finished and what they brought the player; null on a day with none yet.
    * On the first day his delivery of the opening is one of them, on every visit: until the reviews of 24
@@ -875,7 +947,7 @@ export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { ott
   const step = tappable ? stepOf(b, picks, busy) : null;
   return {
     first, atHome,
-    otto: { line, sum: line === 'first' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand, left: b.out?.left ?? 0 },
+    otto: { line, sum: line === 'first' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand, left: b.out?.left ?? 0, part: ottoPart(b) },
     today: his + eg.n > 0 ? { n: his + eg.n, sum: b.ottoSum + eg.sum } : null,
     open: left.filter((o) => o.at === 'open').length, of: b.orders.length,
     own: first ? ((r.earned ?? 0) > 0 ? { kind: 'earned', sum: r.earned! } : null) : b.own.n > 0 ? { kind: 'own', sum: b.own.sum } : null,

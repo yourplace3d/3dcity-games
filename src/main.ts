@@ -1000,6 +1000,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           // Home, the trial's own screen (`openingHome.ts`): the game waits behind it as behind a card
           hold: cover,
           home: homeShown,
+          // "Drive a taxi" on Otto's card in Home: a fare begins as by the company's own "Pick up a passenger"
+          taxi: () => company?.drive(),
           look: openingLook,
           ...openingPage(),
         });

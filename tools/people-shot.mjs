@@ -15,9 +15,9 @@ try {
   await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline' } }));
   const base = server.resolvedUrls.local[0];
   await fakeMap(page);
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('3da-mode', 'jobs'); localStorage.setItem('3da-coached', '1'); });
-  await page.goto(`${base}?n=${Math.random()}#${CITY}`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#${CITY}`);
   await page.locator('#btn-anyway').click({ timeout: 60000 });
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 90000 });
   console.log('screen', await page.evaluate(() => [document.body.dataset.screen, document.querySelector('#status')?.textContent]));

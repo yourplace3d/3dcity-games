@@ -8,7 +8,7 @@ const browser = await chromium.launch({ ...(process.env.HTTPS_PROXY ? { proxy: {
 for (const place of process.argv.slice(2)) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
-  await page.goto(BASE + '#' + place);
+  await page.goto(BASE + '?try=classic#' + place);
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 60000 });
   await page.click('#btn-menu');
   console.log(place, JSON.stringify(await page.evaluate(async () => {

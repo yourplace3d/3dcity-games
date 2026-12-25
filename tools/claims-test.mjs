@@ -84,12 +84,12 @@ try {
     '3da-events': JSON.stringify({ v: 1, open: [], last: ymd, first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] }),
   });
   const load = async (s) => {
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await page.evaluate((s) => {
       localStorage.clear();
       for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
     }, s);
-    await page.goto(`${base}?try=nochristmas&n=${Math.random()}`);
+    await page.goto(`${base}?try=classic,nochristmas&n=${Math.random()}`);
     await page.locator('#start .places button').first().click();
     await page.locator('#btn-anyway').click({ timeout: 30000 });
     await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play' && window.homes?.world === window.game.world, null, { timeout: 90000 });

@@ -4,6 +4,721 @@ Written 12 November 2026 for a Claude Code session running on the owner's Mac. E
 knew that isn't obvious from the code is here. Read `README.md` first for what the game is and where the code
 lives.
 
+## Otto's offer at home, the first visit as one step, the bar, the taxi, the ring (25 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (#151), on `7a8065cb`. The owner's words and
+what a player gets: the [devlog](DEVLOG.md) (25 December); how it is built, the choices and the measurements:
+[`docs/opening-home.md`](docs/opening-home.md#the-owners-four-points-of-25-december-the-offer-at-home-the-bar-the-taxi-the-ring).
+
+- **Rules** (`src/game/opening.ts`, pure): `offerView`, `OTTO_FIRST_PAY`, `homeStage`, `ottoPart`, `taxiDue`;
+  `HomeView.otto.part`; the record's `taxi`.
+- **Screen** (`src/openingUi.ts`): `repaired()` queues Otto's line; `openOffer`, `showOffer`, `shutOffer` in place
+  of `offer()`; `homeAct` knows `otto`; `shutHome('taxi')`; `homeRing` in `after()`. `OFFER_AT_PUMP_M` and
+  `byPump()` are gone with the card that needed them. `src/openingHome.ts`: `div.oh-bar`, `button.oh-ask`,
+  `data-offer`, `data-act`. `src/main.ts`: the host's `taxi` is `company?.drive()`.
+- **The stage `offer` now means**: repaired, on the way home or at home with the offer, or (in memory,
+  `driving`) on a delivery driven alone after a no. `driving` is not kept: a page loaded again during that
+  delivery has no order and is led home.
+- **Tests**: `tests/opening.test.ts`: the helpers `atPumpLine`, `atOffer` (Home up with the offer), `atShared`
+  (one tap, "Drive"); `onWayHome` stands at the customer before the delivery ends, since it now begins at the
+  home; the describes "Otto's offer" and "Home while Otto is out: …". `tools/opening-test.mjs`: `pumpLine`,
+  `offerAtHome`, `offerYes`, `offerNo`, and `fourPoints` (the two phones, three languages; alone with
+  `FOUR_ONLY=1`, about two minutes each). `tools/returning-test.mjs` plays the opening with a game brought
+  along: its loop now stands the car at the home in the stage `offer` and answers the offer in Home (one tap,
+  "Drive").
+- **Also here, its own commit**: the Developer console's reports and saved states carry the story's two keys
+  (`stateKeys`, `applyState` in `src/devEarly.ts`, `tests/devState.test.ts`).
+- **Open**: an iPad and a real city were not played. The uncle's flat is not a home of the old game (`3da-homes`):
+  the friends' doorbell needs a bought home there and the old story's chapter 6, so a new player of the opening
+  never gets it; a player who brings an old game that owns a flat does.
+
+## Otto is back with something to report: task, menu button, badge (25 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (#151), one commit on `7112fa6a`. The owner's words,
+what a player gets and what is open: the [devlog](DEVLOG.md) (25 December); the rule and the measurements:
+[`docs/opening-home.md`](docs/opening-home.md#otto-is-back-with-something-to-report-25-december).
+
+- **The missing badge was a painting fault, not a rule's.** `owed` was right in every path. `estateButton()` runs in
+  `frame()` only, which returns early while the pause menu is up; the menu comes up by itself on `visibilitychange`
+  (hidden); `OpeningUi.away(false)` then ends Otto's delivery by the wall clock behind it. `seenAgain()` in `main.ts`
+  now paints the button and the menu's first row (`pauseTop()`, cut out of `setPause`) as the page is seen again.
+  Anything else that changes while the menu is up would have the same fault; nothing else does today.
+- **`game/opening.ts`**: `ottoToReport`, `ottoReports`, `reportShown` (pure). **`openingUi.ts`**: `report()` (private),
+  `reportLine(far)`, `wayHome()`; `homeButton().badge` and the `next` branch of `taskLine` ask `report()`.
+  No new field in the record. `wayHome` sets `game.guide` itself, so that a way asked for before does not end it in
+  `leadNext` (Home's own "Show the way home" still gives way to such a way: left as it was).
+- **`main.ts` `paint`**: `reportTask` is asked only where no job, order, find, bell, story or opening task shows.
+- **Tests**: nine in `tests/opening.test.ts` ("Otto is back with something to report"); `tools/opening-test.mjs`
+  in `loop()` (the task, an order over it, the menu, the button, after the report, the page out of sight and seen
+  again with the menu up: this one fails on the code before) and in `homeOnPhone()` (three languages, two phones).
+  One older expectation changed: with the way home shown and Otto to report, the task is the new line, not "Home".
+- **Later the same day: the beat** (the owner: "Arrow could lead home after some time let s say a few seconds…").
+  `reportStep` (pure; `REPORT_BEAT_S` 6, `REPORT_SAY_S` 4: this session's numbers) and `ReportCue` in
+  `game/opening.ts`; `OpeningUi.reportBeat` (called in `after`, before `leadNext`), `asked()`, `reportMenu()`;
+  `cue` and `ledWay` are memory only. `reportLine` now needs `cue.led`; the menu asks `reportMenu`. `skip` is
+  `!!this.next`, so a way home already shown counts as asked. Otto's line is `game.onToast('Otto: ' +
+  T.openingOttoAway, 'info', 6000)`: no new word. `tools/opening-test.mjs`: `beat()` and `beatNow()`.
+  The open point "arrow and task disagree" is closed by it.
+- **Open**: three
+  yellow buttons in the menu where a company's row shows; nothing but the badge at the home itself. All in the devlog.
+
+## The story in the online save (24 December 2026, not live, not merged)
+
+By session_01SDAhzFBkrgi2JKocvzjGZP, on `56a3bd31`. `STORY` (`gameSlots.ts`) names the two keys; `ours()` in `cloud.ts`
+lets them into `gather` and `apply`. `apply` replaces them with the copy's; a copy with neither (an older build) leaves
+them for the same save code and drops them for another, so `gameReplaced` in `returningStart.ts` is gone. `sameAsHere`
+does not count a key the copy lacks. "Only when the device has none" was weighed and left: a story begun on one device
+and finished on the other has to arrive finished, as its cash does. Known: on a second device that already had the code,
+the card can stand for up to 2.5 seconds until the newer copy is read and the page starts again.
+Also played once by hand-written script, not kept: a build as the live game is (no preview, no dev server). `classic`,
+`again` and `fbsent` do nothing there; the card, "Carry on as before", "Start fresh" (old game kept) work, and a
+newcomer gets no card and the opening's places laid out; its drives were not played in that build. All parts of `returning-test` pass with `TRIAL=1 WORD=`; run at most two at a time on four cores, five at
+once ran into the time limits.
+
+## The haulage opening is the game's opening: the switch (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, in the worktree `/home/user/3dcity-live` (branch `local/live-switch`, cut
+from `claude/haulage-opening` at `f8fe9f55`), four commits, not pushed. What a player gets and what waits for the
+owner is in the [devlog](DEVLOG.md) ("The haulage opening becomes the game's opening"); the table of words and
+the differences between a preview and the live game are in
+[`docs/opening-build.md`](docs/opening-build.md#as-built-the-opening-becomes-the-games-opening). The owner, 24
+December: "1-3 yes" (to "1. Should this go live? …"); "Wait the Full implementation can be done of the new
+story". **Merge, the counts' SQL and the deploy each still need his word.**
+
+- **`src/openingTrial.ts`**: `openingTrial(search, words, baked)`: on unless `baked` or, where `words`, the
+  address has `classic`; `again` only where `words`. `testWords()` is "a preview or the dev server"; `tries()`
+  reads the words; `CLASSIC`. `OPENING_TRIAL` is still read once as the module loads, and is off where there is
+  no `location` (the unit tests, which is why the rest of the suite did not move). **"The trial" and "the
+  switch" in comments all over `src/` now mean the opening and whether it is on**; only the headers were reworded.
+- **`src/pumpTrial.ts`**: on wherever the opening is, or with `pump` where words are read (so `classic,pump` is
+  the repair alone); `jobs` only from `pumpjob` where words are read. `main.ts` is unchanged there
+  (`PUMP_TRIAL.on || OPENING_TRIAL.on`).
+- **`src/slotsStart.ts`**: no longer behind `isPreview() || DEV`. This was the one thing that would have been
+  broken live: `changeGame` writes `haulage-switch` and reloads, and nothing would have settled it. `guard()` is
+  therefore installed in every live page with the opening on: it wraps `setItem` and `removeItem` of
+  `Storage.prototype` (the dev server's branch; a preview has its own store object) and reads two keys before each
+  write of a game key.
+- **`src/feedback.ts`**: `staged()` reads `fbsent`, `fbfull`, `fbfailed` only where `testWords()`. `mailbox()`
+  was already "live only".
+- **Looked at and left:** `src/linkCount.ts` (`quiet()` and `pageOnly()` were already right: the live game sends
+  and keeps `3da-counted`, `3da-opening-day`, `3da-otto-asks`; a preview keeps a list); `src/returningStart.ts`
+  (only its `again` could clear a record, and that is never true live); `src/devConsole.ts` (the "Players from
+  before" states now show wherever the console is on, the live game with `?dev` too; they strip the cloud keys
+  as every state does); `main.ts` (`xmasByLink`, `storyRows`, `storyWasDone`, the body class, `countOpeningBack`
+  all hang on `OPENING_TRIAL.on`, which is false in a `BAKED` build now, so `!BAKED` beside it is belt and braces).
+- **Counts:** `listDone(was, now)` in `game/opening.ts`; `OpeningUi.listCounted(was)` after each of the three
+  places that can deliver a list's last order (the player's delivery event, `ottoTick` in `tick`, `ottoAway` in
+  `caughtUp`), each of which writes the record first, so a reload does not count again. `OPENING_LIST`,
+  `listWord`, `countOpeningList` and the fifth threshold (2,400 s, `40m`) in `linkCount.ts`. The SQL has the new
+  words and is otherwise untouched; `tests/playCounts.test.ts` takes `40m` out again before comparing with the
+  live function.
+- **A level reached** (added after, one commit; the owner, 24 December: "Yes add the three counts with the
+  opening"): kind `skill`, `SKILL`, `levelWord(level)` and `countLevel(level)` at the end of `linkCount.ts`,
+  called first thing in `levelUp()` in `main.ts`, before the line that keeps the banner away while the opening
+  runs (the opening's drives earn points, so a level can be reached there unseen; it is counted). `levelUp` of
+  `game/skill.ts` is 0-based and the banner shows one more: the word has the banner's number. Once a browser
+  through `firstTime('skill:…', pageOnly())`, so `3da-counted` in the live game and nothing kept on a preview or
+  the dev server; not in a `BAKED` build (`!BAKED`, as `run` and the time). Only the level reached is counted
+  where one bank passes two, since counting those between would count levels held before. The SQL has a fourth
+  kind and its line; the test takes it out with the others. Unit tests only: no browser check was run for it.
+- **Where an opening stands after its first list** (added after, one commit; the owner, 24 December, to the
+  ecosystem session: "Yes approved, pass it to the builder"): kind `opening`, `belowcash`, `cashonly`,
+  `cashandskill` (`OPENING_BENCH`, `BENCH_CASH` 1,500, `BENCH_LEVEL` 2: benchmarks for research only, no price
+  and no rule). The rule is `benchWord(cash, level, state)` in `linkCount.ts`; `countOpeningBench` sends its word
+  and returns the state. The state is in the opening's record, not in `3da-counted`: `bench` (`below`, `done`)
+  and `benchDue`, read in `readRecord` (absent in an older record: nothing sent), so "Start fresh" counts anew
+  and it travels with the online save (`cloud.ts` carries the record's text whole; no change there).
+  **The moment:** `listCounted` marks the list as one to judge (`benchDue(r, day, n)` in `game/opening.ts`: day
+  1 with five orders, or any later list after `belowcash`), and `OpeningUi.benchCounted()` sends once it is paid
+  for whole (`benchPaid`: nothing owed to the player by Otto): at the player's own last delivery where nothing
+  is owed, else in `shutHome` at the home right after `settle` and `take`. Why `benchDue` is kept and not worked
+  out: Home turns the day as it OPENS and pays as it CLOSES, so at the paying the board is already the next
+  day's, and a page loaded again between the two would lose which list was finished. The level is
+  `game.payLevel()` (the level shown, from 1). Not judged, and `done` at once: a first list of fewer than five,
+  and an older record whose first completion is on a later day. A record that completed day 1 before this
+  build and was not yet turned is not judged either (it goes `done` at its second list); no live record can be
+  in that state, the opening is not live. Tests: the rule and the SQL in `tests/playCounts.test.ts`; the moments
+  (player last, player last with Otto owed, Otto last on the road and while closed, never twice, the later list,
+  old records, the record read back) in `tests/opening.test.ts`; the save in `tests/cloud.test.ts`. No browser
+  check was run.
+- **Tests:** `tests/openingSwitch.test.ts` (new) loads the switches as a live build, a preview, the dev server
+  and a `BAKED` build would, and carries out "Start fresh" in a live build; the switch groups in
+  `tests/opening.test.ts` and `tests/pump.test.ts` were rewritten; a group for the finished list (rule and
+  screen: the player last, Otto last, Otto while closed, never twice) and two in `tests/playCounts.test.ts`.
+- **Tools:** `opening-test` (`NO_WORD=1`), `returning-test` (`WORD=`; without `TRIAL` it is `?try=classic`),
+  `pump-test` (`classic` first), `preview-check` (its Story tab scene), `preview-steps` (loads the place again
+  with `try=classic`), `preview-scenes/garage`, and 52 more that got `classic` by one rule (an address without
+  `try=` gets `?try=classic`; one with it gets the word first).
+
+**Tested:** everything the devlog entry lists, all in this worktree. `opening-test` passed whole both ways (17
+minutes each); `returning-test` with no word failed once on the check's own expectation (the game tidies `?try=`
+to `?try`) and passed after the expectation was corrected; `pump-test` passed here (it failed once the same
+evening in `/home/user/3dcity-opening`, on the code before, at "the pump's card again, at a new stop": not
+looked into). `preview-check` was run as the workflow runs it (`VITE_PREVIEW=pr-151`, a build in the
+scratchpad): both sizes reached play in 12 s, the arrow steps, the Story tab scene and the garage scene all
+reported.
+
+**`pump-test` failing about one run in seven (looked into the same night, in `/home/user/3dcity-opening`): the
+check, not the game.** It stood the car by hand on the road's middle line, sometimes into another car. Traffic
+looks 1.5 m to each side of its own way (`Game.pilot`), so a car on the middle line is ahead of no one: it was
+clipped at full speed or rammed, dented (70 to 65) and shoved off at 5 to 8 m/s, still rolling after the 40 steps
+allowed for a card (`asked` clear, at the pump, never 0.5 s under 0.5 m/s). Now `stand` puts it in its lane,
+along the road, once no car is on the spot and none is coming up that lane within 32 m; 13 runs of 13 passed
+after (4 of 37 failed before). `pumpUi.ts` is unchanged. A player who stops astride the middle line is clipped
+the same way, at any place: a rule of the traffic, left as it is.
+
+**Open:**
+
+- **The two `haulage-` records do not travel in an online save** (`game/returning.ts` has said from the start
+  that they should before the opening is live). On a second device: the card for players from before comes
+  again; a player who played the opening on the first device gets it again from the lawyer, because
+  `3da-opening-day` (which does travel, live) sorts them as `new` and there is no record; Home's day and list
+  are per device. Nothing is lost or paid twice within one device. A fix is a change to saves: the owner's.
+  Using `3da-opening-day` as "done" was considered and left: that key stays with the device when games are
+  changed ("Start fresh"), so it would switch the story off for the wrong game.
+- "Start fresh" with a game saved online has never run against the server.
+- The live build was never opened in a browser by a check: there is no way to stand a live build on a local
+  address without `quiet()` and the real hosts. The unit tests stand in for it.
+- 49 tools carry `classic` unrun (`company-test`, `first-minute-test` and `christmas-test` were run); the seven that play a built `dist` need it built as a preview.
+- The developer console's scenarios are games from before: on a build with the opening they meet the card.
+  Use `?try=classic&dev` on a preview for them.
+
+## The haulage opening: the owner's five answers (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. Five answers of the owner, quoted with what was built in the [devlog](DEVLOG.md) ("The owner's
+five answers") and with every measurement in
+[`docs/opening-home.md`](docs/opening-home.md#after-the-owners-answers-24-december-later). **Every rule is a rule
+of the trial, not a decision.** With the switch off nothing changes: every new path starts from
+`OPENING_TRIAL.on`, `#opening-home` or `#mission[data-opening]`.
+
+- **`src/game/opening.ts`**: `OTTO_TRIP_S` is gone; `OTTO_ROAD` 1.35, `OTTO_KMH` 30, `OTTO_LOAD_S` 30 and
+  `ottoTripS(km)` (0.4 km: 160 s, 0.9 km: 322 s, 1.2 km: 419 s), a guess of this session's; `minutesLeft`;
+  `Board.out.at` (the wall clock in ms as the record was last written with him out), put there by
+  `storeRecord(r, now)`, which now also sets it in the record handed in; `ottoAway(b, now)` takes the time
+  since off his delivery (nothing for a clock set back or a record without the moment, at most what is left);
+  `readBoard` keeps a readable `at` and caps `left` at the order's own time; `HomeView.otto.left`, rows' `left`,
+  and the line `off`.
+- **`src/openingUi.ts`**: `askRepair(repair)` shows the free repair's card and runs `repair` at its button;
+  `repaired()` no longer queues the pump man's card; the made-up pump goes through `askRepair`; `caughtUp()` at
+  the constructor and `away(gone)` for the page out of sight; `HomeShown.cash`; `OpeningFact` is
+  `{ label, struck?, now, bar? }` and `look(which, facts[])`.
+- **`src/pumpUi.ts`**: `PumpHost.freeAsk?(repair)`: a host that returns true gets the repair to run later; the
+  repair runs only for the car it was asked for. Without it, as before.
+- **`src/main.ts`**: `freeAsk` wired to the opening; `openingLook` builds `div#opening-fact` (a `p` a fact, a
+  bar after it where there is one), made the first time a card has facts; `pagehide`, `pageshow` (from the
+  back-forward cache) and `visibilitychange` call `opening?.away`.
+- **`src/openingHome.ts`, `src/styles.css`**: `p.oh-cash`; the look `free` uses `pump-damaged`; the facts'
+  rules; one block for screens up to 600 px high under `#opening-home`, which is what keeps three rows in view
+  at 320 × 568 with the cash row (rows 46 px, 4 px apart).
+- **Words** (all three languages, drafts in `docs/opening-lines.md`): `openingOttoOut(min)` (was a plain
+  line), `openingOutRow(min)`, `openingRepair`, `openingRepairFree`, `openingThirdLeft`, `openingCash`,
+  `openingOttoOff`.
+- **Tests**: `tests/opening.test.ts` fixes the wall clock (`NOW`, `vi.useFakeTimers({ toFake: ['Date'] })`) and
+  moves it where a test is about time away; new groups for the trip's time, the staff book's `DAY_MAX` (three
+  lists in one sitting pay Otto in full), the cash row, the trip while closed, and off for the day;
+  `tests/pump.test.ts` for `freeAsk`. Run against the code before, the new tests fail.
+- **`tools/opening-test.mjs`** no longer waits Otto's time out: it reads that his clock runs with the game's
+  time, then sets `opening.record.board.out.left` to its last seconds. It loads the page as if closed for a
+  minute and for twelve days by moving `out.at` back in an init script (key `test-away`), since the page
+  writes the true moment as it goes. New: `repairOverReload()`, the facts of the free card, the cash row, and at
+  least three rows in view at 320 × 568.
+
+**Tested:** `npx tsc --noEmit`, `npx vitest run` (1,365), `npm run build`, `tools/opening-test.mjs` whole,
+`tools/pump-test.mjs`, `TRIAL=1 tools/returning-test.mjs`: all pass, on the dev server and the stand-in map.
+In that run: an order 745 m away took Otto 271 s; a minute closed took his clock from 215.7 to 155.2 s.
+
+**Open:** nobody drove it. The page out of sight (`visibilitychange`) is unit-tested, not tried in a browser.
+A browser ended without `pagehide` counts the time since the last writing, which can include time a card was
+up. Otto's line `off` was not looked at on a 320 px screen (it is shorter than his other lines). The free
+repair's card has no cash row though the drawing has one. The owner's to say: the three numbers, the clock
+behind a card, that cash row, the words.
+
+## The haulage opening: Home after three reviews (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. Three reviewers' findings on Part A and Part B (the two entries below), checked and fixed. What a
+player gets is in the [devlog](DEVLOG.md) ("After three reviews of Home"); finding by finding it is in
+[`docs/opening-home.md`](docs/opening-home.md#after-three-reviews-24-december). The owner, 24 December: "Yes do
+it accordingly, in the trial the menu, dialogue hand t had the new design yet. Check if there s already
+something available that fits." **Every rule is a rule of the trial, not a decision.**
+
+- **`src/game/opening.ts`**: `OpeningRecord.visited` (set by `settle`, read back only as written); `meFree`;
+  `stepOf`, `tap` and `homeView` take `busy`; `HomeView.step` can be `'busy'`, `otto.line` `'full'` (was
+  `'limit'`), rows carry `keeps`; `open` counts orders nobody has; `today` counts the opening's delivery on
+  day 1; `settle` pays `OTTO_BRINGS` only where `otto` is true.
+- **`src/openingUi.ts`**: `homeOpen.busy` (set in `openHome` from `idle()`); `shutHome` starts only the order
+  given out now; `lay()` deletes `board` with new places; `openHome` makes the first list wherever it is first
+  read; `after()` arms Home while `visited` is unset and sets `next` after the player's delivery (`homeward`);
+  `heads()` gives a card's title and label ("At the pump" / "Otto" for the look `offer`); looks `free` and
+  `repair`; `OpeningFact` and `look(which, fact)`.
+- **`src/main.ts`**: `openingLook(which, fact)` makes `p#opening-fact` after `#mission-text` the first time a
+  card has a fact (never with the switch off) and `missionCard` hides it; the pump's card is `pump` for a van
+  and `repair` for any other car; `HomesUi` gets `inherited: () => !!opening?.begun()`.
+- **`src/homesUi.ts`**: one new optional host member, `inherited`, asked before the word and the card about a
+  first flat. Undefined or false everywhere but in the trial: with the switch off nothing changes.
+- **`src/styles.css`**: the band's title 52% wide (47% at the pump); `free`, `repair`, `#opening-fact`; only
+  unmarked rows are dimmed; the step line `busy`.
+- **Words**: `openingOttoFull` (replaces `openingOttoLimit`), `openingOttoBrought`, `openingPickBusy`,
+  `openingOrderRow`, `openingAtPump`, `openingPrice`, `openingOnHouse`; `openingForOtto` takes two sums; German
+  and Portuguese name the list "Lieferungen" / "Entregas". All in [the lines page](docs/opening-lines.md), drafts.
+- **A record kept by the build before this one** (after its first visit: `brought`, a `board`, no `visited`)
+  gets the first visit's screen once more; nothing is paid twice. That build was never pushed.
+- **`tools/opening-test.mjs`**: `look()` also measures `titleOver` (how far the title's words reach into the
+  painting at full strength) and `fact`; `painted()` asserts both for every card; the loop checks Home with the
+  order on board, the way home after the delivery, the lines under the task (no first-flat word) and Otto's
+  report on the day turned. Otto's share in German is expected with a space that does not break.
+- **Tested:** `npx tsc --noEmit`; `npx vitest run` (102 files, 1,312 tests; 94 in `tests/opening.test.ts`, six
+  new that fail on the code before); `npm run build`; `tools/opening-test.mjs` whole (23 minutes, passed, once
+  after the last change to the game's code); `tools/pump-test.mjs` (passed). Pictures in the session's
+  scratchpad only.
+- **Not done:** a real drive, a phone, Safari. Unit tests only, not played after the fix: a job or a run on
+  board, another town with the first visit open, the record older than Home, the first-flat card.
+- **A flake to know:** the script stands the player on the road for Otto's 45 s; in one run traffic knocked
+  them out there and the cash check failed ($210 gone). Two later runs passed.
+- **Open, for the owner:** the pay shown against the pay given (the plan's question 8: a row read $130, the
+  game paid +$300 and +$330 with the car stood at the door); the free repair without a button, a bar or a cash
+  row; no painting on an unmarked row; the new and changed lines.
+
+## The haulage opening: the painted look, Part B (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. Part B of [`docs/opening-home.md`](docs/opening-home.md): the approved look for the trial's cards,
+for Home and for the Home button. What a player sees and what was measured is in the [devlog](DEVLOG.md) ("The
+painted look of the opening's cards and of Home"); where the build differs from the plan is in the plan's own
+["Part B as built"](docs/opening-home.md#part-b-as-built). The owner, 23 December, on the study: "Yes that s
+good let s go with this. Menu looks good too"; 24 December: "Yes do it accordingly, in the trial the menu,
+dialogue hand t had the new design yet. Check if there s already something available that fits." **No rule of
+Part A was changed. The look is the trial's, not a decision for the live game.**
+
+- **The scope is one class and one attribute.** `main.ts` sets `haulage` on `<body>` where `OPENING_TRIAL.on`,
+  and nowhere else. A card of the opening's gets `data-opening` on `#mission` from `openingLook()`, called by
+  the trial's hosts right after `missionCard`; `missionCard` takes the attribute off as it opens any card, as
+  it does `data-contact`. Every rule of the look in `src/styles.css` starts with `body.haulage` (the cards:
+  `body.haulage #mission[data-opening]`; the button: `body.haulage #btn-estate[data-home]`) or with
+  `#opening-home`. No rule that was there before was edited, except Part A's own under `#opening-home`.
+- **Which card gets which painting** is `OpeningLook` in `src/openingUi.ts`: `lawyer`, `bank`, `gate`,
+  `customer`, `breakdown`, `pump`, `offer`, `otto`. `OpeningHost.look` is optional and is called after every
+  `host.card` of the class (`say` takes the look as its last argument; the waiting `lines` carry theirs).
+  Otto's offer is `offer` within `OFFER_AT_PUMP_M` (60 m) of the opening's pump and `otto` farther off; his
+  answer after a yes or a no keeps the look of the ask before it. The pump's own card (the paid repair) is
+  wrapped in `main.ts` where `PumpUi` is made: `pump` with this trial on, plain `missionCard` with `?try=pump`.
+- **The band** is the card's first grid rows (42% and 58% of `--band`, 68 px, 92 px at the pump): the kicker
+  sits at the bottom of the first, the title at the top of the second, clamped to two lines. The painting is
+  `.card::before`, right-aligned and masked at its left; the band's colour over it is `.card::after`. The
+  painting beside the words is `#mission-text::before`, a grid item (the words do not run under it). Paintings
+  are named by custom properties set per `data-opening` (`--art`, `--face`), so one rule draws them all.
+- **The paintings** are seven files in `src/home-art/` (copied from the artwork's folder; `ana` and `people`
+  are not used), named in the stylesheet by relative address as `contacts.webp` is, so the bundler hashes and
+  rewrites them. A browser asks for one only when an element matches, so none is fetched with the switch off.
+  A painting that does not arrive leaves `#294052` in its box.
+- **The breakdown's kicker** is `T.openingVan` (new, three languages), no longer `''`. `tests/opening.test.ts`
+  and the browser check were changed for it.
+- **The Home button**: `estateButton()` in `main.ts` puts the study's path into `.house` in its trial branch and
+  the page's own back in the other (`HOUSE_PATH` is read from the markup as the module loads). `data-new` marks
+  the button from the moment it comes into view after having been hidden on this page until Home is next shown
+  (`homeShown` wraps the screen for that). It is not kept: a page loaded later shows no green edge.
+- **Home**: `src/openingHome.ts` is unchanged. Rows are a grid now (distance, pay, van); the van is the row's
+  `::after`, by `data-mark`. The step line is led by "➜".
+- **`tools/opening-test.mjs`**: `look()` in a visit and `painted(v, what, want)` measure the card that is up;
+  every card of a play is checked with it. `homeLook`, `cardsOnPhone` (in `homeOnPhone`: the twelve cards put up
+  through `opening.host.card` and `opening.host.look`, and `pump.host.card`), `withoutPaintings`, and in
+  `switchOff` the comparison of computed styles with the look's rules taken out of the stylesheet.
+  `LOOK_ONLY=1` (or `=en`) runs the look alone (with `en` it took under ten minutes; not timed).
+- **Tested:** `npx tsc --noEmit`; `npx vitest run` (102 files, 1,306 tests); `npm run build`;
+  `tools/opening-test.mjs` whole, once, after the last change to the game's code (29 minutes, passed to its last
+  line). `tests/opening.test.ts` has 88 tests (86 before): two are new and fail on the code before (no look was
+  reported; `openingVan` did not exist), and one was changed for the breakdown's label. The built game was
+  opened once to see the hashed paintings load. Pictures are in the session's scratchpad only.
+- **Not done:** Safari; a real phone; `tools/pump-test.mjs`; the whole plays on phones (`PHONE_SHOT`); the wide
+  screen in three languages. The toasts, the task box, the pause menu and the map are not painted, as planned.
+- **Open, for the owner:** the label "Your uncle's van"; the stand-in paintings on the lawyer's, the bank's and
+  the customer's cards; and everything Part A's entry below lists.
+## The haulage opening: players from before (24 December 2026, not live, not merged)
+
+By session_01SDAhzFBkrgi2JKocvzjGZP, for pull request 151. What a player gets is in the [devlog](DEVLOG.md) ("Players
+from before"). For the next session:
+
+- **Order at page load** (`main.ts`, the first imports): `devEarly`, `slotsStart` (a change of games asked for before
+  is made here), `returningStart` (sorts the visitor). Keep them first: the game writes keys as soon as a visit counts.
+- **`game/returning.ts`** holds the rules (`sorted`, `cardDue`, `inStory`, `reminds`, `askDue`), `returningUi.ts` the
+  cards, `returningStart.ts` the one record of the page (`haulage-returning`, outside the online save).
+- **`chaptersGone()`** in `main.ts` is what replaces `storyQuiet()` for someone from before: the chapters are away, the
+  doorbell, the company and the jobs' introductions stay.
+- **`gameSlots.ts`**: a tap writes a request (`haulage-switch`) and reloads. The next start copies the current game
+  whole to `haulage-game-old|new`, reads it back, writes a journal, then changes the keys. A start that finds a journal
+  finishes it or goes back. A copy that holds another game is never written over. `stale()` stops an older tab from
+  writing, and `cloud.ts` refuses its writes to the server.
+- **`feedback.ts`** sends from the live build only (`mailbox()`: no preview, no dev server). The table and
+  `feedback_put` are on the server (migration `feedback`, 24 December; the file is `docs/supabase/feedback.sql`, and the
+  function's text on the server has the md5 of the one tested on a local Postgres 16). The count of a day is one row in
+  `feedback_days`, so calls wait for each other. Rows older than a year go with the first message of a day; without
+  messages nothing goes, as the server has no scheduler. No message has gone through the real function yet.
+- **The company is closed** by `companyGone` (`game/returning.ts`), read through `companyClosed` and `companyOpen` in
+  `main.ts`: host members `chapterReady` (garage), `ready` (depot), `ready` and `closed` (company). `CompanyUi.shown`
+  keeps its page while a driver, a depot or a team is there. No code or saved key was removed. `companyDemo` is exempt.
+- **The line over the game**: `remindOver` is set where a page starts by its address, `begin()` calls `lineOver()`. With
+  trophies waiting behind it the line stays 5 s instead of 8 s, as any waiting line does.
+- **`OpeningUi.shutHome`** pays through `take()`, which knows `MAX_CASH`, and hands a brought game's package back.
+- **Christmas:** with the switch on, `xmasByLink` in `main.ts` keeps the day alone from making a Christmas run; a link
+  does (`asksChristmas`, a wish, a friend's run). Someone not asked yet keeps today's game whole (`chaptersGone`).
+- **To try the cards:** the developer console's States tab has five old games. `?try=haulage,again` asks again;
+  `fbsent`, `fbfull` and `fbfailed` show the feedback card's other answers, marked as not sent.
+- **Checks:** `TRIAL=1 node tools/returning-test.mjs` (`ONLY=` runs parts), the same without `TRIAL`, and
+  `tools/returning-preview-test.mjs` on a preview's build.
+- **Known limits:** without `?try=haulage` in the address the way back to a game put aside is not in the menu; clearing
+  the site's data clears both games; `?first5` keeps nothing over a reload, so "Start fresh" cannot work there; both
+  games together need twice the room.
+
+## The haulage opening: the first visit to Home, Part A (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151), committed locally and
+not pushed. The plan is [`docs/opening-home.md`](docs/opening-home.md); this is its Part A (the rules and the
+screen, plain). Part B (the approved look) was built after it (the entry above). What a player gets is in the [devlog](DEVLOG.md)
+("The first visit to Home, and the loop after it"); what differs from the plan is in
+[`docs/opening-build.md`](docs/opening-build.md#as-built-the-first-visit-to-home). The owner's words for it,
+24 December: "Now we need to either do the next run (already possible) or look into the Homebase see Otto s
+card and address tasks ... starting with maybe the one we already delegated we could use that as a set up
+example." and "Yes do it accordingly, in the trial the menu, dialogue hand t had the new design yet. Check if
+there s already something available that fits." **Every rule below is a rule of the trial, not a decision.**
+
+- **`OpeningUi.close` is gone**, with `openJobs`, the station as `next`, and the strings `openingOttoReport`,
+  `openingOrdersOpen`, `openingOrdersNone`, `openingNext`. In the stage `back`, arriving at the home calls
+  `openHome()`. `shutHome()` holds what the card's button did (`settle`, `countOpening('done')`, `go('done')`,
+  `forgetLast`, the toast after the screen is gone).
+- **The record** has one new optional field, `board` (`Board` in `src/game/opening.ts`); `v` is still 1 and
+  there is no new stage. `readBoard` drops a board it cannot read in any part and leaves the rest of the
+  record; an order kept as `mine` is read as `open`. The rules are pure functions there: `share`,
+  `makeOrders`, `firstBoard`, `assign`, `ottoFree`, `ottoTick`, `mineDelivered`, `mineLost`, `settle`,
+  `dayOver`, `demandAfter`, `nextDay`, `stepOf`, `tap`, `homeView`. `opening.ts` now imports `orderPay`
+  (`depot.ts`) and `WAGE` (`staff.ts`): values only, neither store is touched.
+- **The screen** is `src/openingHome.ts` (`homeScreen()`): it makes `section#opening-home` the first time it
+  is shown and renders a `HomeShown`, which `OpeningUi.showHome` writes out in full (every word, and the facts
+  as data attributes). It decides nothing. Its file's header lists the markup; a part with nothing to say is
+  `hidden`, never left out. `src/styles.css` ends with its rules, all under `#opening-home`; the colours and
+  radii there are the study's, the paintings are not used. Escape and P answer as the second button, caught in
+  the capture phase so that the pause menu does not open behind it.
+- **`OpeningHost`** has two new members: `hold(on)` (in `main.ts` it is `cover`, which a party's end uses)
+  and `home(shown, act)`.
+- **After `done`** the tick goes to `OpeningUi.after`: Otto's clock (`ottoTick`, written every `KEEP_S` and as
+  it ends), the lost order, the way home (`next`, `leadNext`, `endNext`: now only "Show the way home"), and
+  Home opening by itself (`armed`: set once the player is `HOME_AWAY_M` from the home, cleared as Home
+  closes; not kept). All of it only in a plain visit (`plain`, set in `wanted`).
+- **`homeAt()`** asks whether a loaded street runs within 40 m of the home, not whether the home is inside
+  `world.half`. The game loads the next square around the player during their own delivery (no way is led in
+  `shared`), and the browser check found the home at 894 m in a square of 750 m each way, on loaded streets:
+  with the first test (`<= half`) Home did not open there, where the old card had. A unit test holds it.
+- **`homeVisit()`** and `main.ts`: a visit with the opening done, the switch on, begins in open play
+  (`opened || homeVisit`), and gets no Christmas run. Found with the browser check: such a visit began with a
+  run of three (`game.run.over` false), during which Home is not to open by itself.
+- **The house button**: `estateButton()` and the button's click in `main.ts` ask `opening?.homeButton()`
+  first. It returns null where the button is today's (switch off, opening not begun, a visit that is not a
+  plain one). `data-home` on `#btn-estate` marks the trial's state for Part B. The button is still 44 × 38 px
+  at 320 px (today's size); the label is its `aria-label`.
+- **The police's hold** after the first visit is its own counter now (`policeM`), no longer the way's.
+- **`tools/opening-test.mjs`**: `firstVisit`, `loop`, `homeOnPhone`, `switchOff`, `atWayHome` are new.
+  `HOME_ONLY=1` (or `=en`) plays Home alone from a record set at the way home, about 25 minutes with the three
+  languages on two phones, 20 with `en`; `HOME_SHOT=<directory>` keeps pictures. Its waits (`steps`, `card`)
+  now also end when Home is up: the game makes no step behind it.
+- **Tested:** `npx tsc --noEmit`; `npx vitest run` (102 files, 1,304 tests); `npm run build`; `tools/opening-test.mjs` whole,
+  on the dev server and the stand-in map (passed to its last line, once, after the last change to the game's code). `tests/opening.test.ts` has 86 tests (71 before): the
+  closing card's five were rewritten for Home, fifteen are new and fail on the code before (they import what
+  did not exist). Pictures of the plain screen are in the session's scratchpad only.
+- **Not done, for Part B and after:** the look; `body.haulage`; `data-opening` on `#mission`; the comparison
+  of a station's job card with and without the switch (no rule of `#mission` was touched here); the sizes of
+  the dialogue cards. The whole plays on phones (`PHONE_SHOT`) were not run after this change.
+- **Open, for the owner:** the ten questions at the end of the plan; the drafted lines; and two things the
+  plan did not foresee: Otto's line on the visit that completes a day said "All 5 delivered …" and not what he
+  brought (since the reviews, the entry at the top, it says both), and Home never opens by itself over a run of
+  three, a job or an order.
+
+## The haulage opening: the ending after two reviews (24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151). Ten findings of two
+reviewers on the ending below; what a player gets is in the [devlog](DEVLOG.md) ("After two reviews of that
+ending"), the mechanics in [`docs/opening-build.md`](docs/opening-build.md). For the next session:
+
+- **`Game.forgetLast()`** is new and public: it sets `lastFrom` to null. Only `OpeningUi.close` calls it. The
+  open-jobs rule skips the station within 30 m of `lastFrom`; `opening-more` is picked up where the player
+  stands (the opening's pump after a first yes), so the nearest pump, which the closing card names, handed
+  out nothing. After a no and a later yes the pick is the earlier drop, and the fault did not show.
+- **`next`** takes `place` and `world` from the square loaded as the card came up (`OpenJob`), not as the
+  button is tapped; `leadNext` works the spot out again whenever `game.world` differs. It also ends when
+  `game.guide` is something else (`naviTick` in `main.ts` sets it every frame while a way is asked for), and
+  it counts the metres driven (`driven`) for the police's hold (`POLICE_AFTER_M`).
+- **`mine`**: the van last driven or last placed beside the player. The respawn rule removes it when it places
+  another, and does not run in `back`. `inVan` is unchanged (a reload in `shared` or `back` starts by a van).
+- **`justPaid` and `beat`**: `taskLine` returns "Delivered  +$X" (the game's own two spaces) while the beat
+  runs. `FEEDBACK_S` is 3. The toast `openingBackHome` is no longer shown; the string is the task line.
+- **`whole()`** puts no-break spaces into the closing card's sums and distances. `money()` itself is not
+  changed (German "96 $" has an ordinary space everywhere else, as before).
+- **`openingOttoPaid`** is new in the three languages; `staffTrip` is no longer used by the opening.
+- **Tested:** `tests/opening.test.ts` (71; 7 of them fail on the code before), the whole suite (1,288),
+  `tools/opening-test.mjs` and `tools/pump-test.mjs` on the dev server and the stand-in map. The browser check
+  now stands the car where the closing card's way leads and waits for the station's job card (it sets
+  `game.moved` by hand, because a car put from place to place never rolled); it does so in the plays without a
+  reload, not in the one that loads the page again with the card up. Nobody drove it; 320 px was not looked
+  at again.
+- **Open, for the owner:** a stronger sign for a delivery made; the level row, landmark chips and trophy line
+  that share the moment of Otto's pay; "Die Miete waren 72 $" (left as written); and everything the entry
+  below lists as open.
+
+## The haulage opening ends at home: after the owner's drive (night to 24 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening` (pull request 151). The owner drove the
+preview on the evening of 23 December; his words, what two readers traced and what a player gets now are in
+the [devlog](DEVLOG.md) under the opening's entry, the mechanics in
+[`docs/opening-build.md`](docs/opening-build.md#after-the-owners-drive-the-end-at-home). A builder was cut off
+partway; a second session read its work, kept it, and fixed the one fault the browser check showed. For the
+next session:
+
+- **Stages** `shared` (the player's delivery after a yes) and `back` (the way home) lie between `offer` and
+  `done`. `ottoAfter(r, true)` gives `shared`, not `done`. `countOpening('done')`, `lawOff = false` and the
+  end of `running()` are in the closing card's answer (`OpeningUi.close`).
+- **`beat`** holds the opening's next card for `FEEDBACK_S` after a delivery. It sits after the `busy` check in
+  `tick`, so it only runs down while no card is up. `leave()` clears it.
+- **`game.ts`**: the `delivered` event carries `cash`; `offerWait` is handed the job's kind. Both are covered
+  in `tests/game.test.ts`. Nothing else in the game changed; with the switch off no `OpeningUi` exists.
+- **`next`** (the way after the closing card) is not in the record. It holds the station as a place on the
+  earth: the first build kept local metres and the square it was found in, and dropped the way when the
+  square changed. That happens every time, a moment after `done`, because `Game.maybeLoadNext` holds the
+  square only while `teamTarget` is set ("Loading the next streets..." is in the picture of Otto's report).
+  The browser check failed on it in one pass of its first whole run (the home lay near the edge there); `tests/opening.test.ts` has the case.
+- **`game.special = null`** each step while the switch is on and the opening was begun: `HomesUi.syncSpecial`
+  sets it only on changes, so it stays null. It is not restored when the trial is left; a visit without the
+  switch never runs this.
+- **The film** is a host function, so the class is tested with a counter; `films.ts` writes `3da-film-keys`
+  itself, which is what keeps `FilmCues`' `keys` (a van kept in the garage) from showing it again.
+- **Tested:** `tests/opening.test.ts` (69, 17 of them fail on the code before), `tests/game.test.ts` (40);
+  `tools/opening-test.mjs` and `tools/pump-test.mjs` on the dev server and the stand-in map. Nobody drove it.
+- **Open:** see the devlog's "Not checked" and the plan's open points: the pay shown ($120) against the pay
+  given (up to $300), the unannounced heavy load, `HomesUi`'s other cards for a carried-over save, the level
+  banner and trophies right after the closing card, and the owner's reading of the six drafted lines. The
+  Home screen is not built; the closing card stands in for it and says so in its comment.
+
+## The haulage opening: all five drives and Otto's offer, behind `?try=haulage` (23 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/haulage-opening`, on top of `claude/pump-repair`. The plan is
+[`docs/opening-build.md`](docs/opening-build.md); this is its "build A". The owner's words are quoted there and
+at the top of `src/openingUi.ts`. Build A first, as its builder left it; build B (the delivery, the pump, Otto's
+offer) follows under "Build B".
+
+- **The switch** (`src/openingTrial.ts`): `openingTrial(search, allowed)` is pure; `OPENING_TRIAL` is read once,
+  allowed on a preview or the dev server. `haulage` turns it on, `again` beside it clears the record as the
+  page opens. With it off `main.ts` makes no `OpeningUi` (`opening` stays null, and every use is `opening?.…`),
+  and an `OpeningUi` made with it off pushes no tick, wraps nothing and never touches its key.
+- **The rules** (`src/game/opening.ts`, no DOM): the record and its one key `haulage-opening` (`readRecord`
+  answers a fresh record for anything it cannot read), `inVan`, `begun`, `debtText`, `arrived` (12 m, under
+  1.2 m/s), `choose` and `pickPlaces`. `DELIVERY_PAY` and `LIMP_HP` are build B's.
+- **The places.** `pickPlaces(world, at, rnd)` takes the spot the player stands at, not a car's heading as the
+  plan wrote: the home is the nearest road spot, and "straight on from the parked car" is `onAlong` from there
+  the way `wayToFace` faces a car, which is how `Game.start` stands it. Every way is `roads.field` + `route`;
+  a spot a straight line already rules out is left aside, and at most 12 spots a place have their ways worked
+  out. Order: the bands as they are, for the map's own place and then a road spot; then the same with the
+  bands widened by half. The home may lie anywhere in the square (a visit can start near its edge); the other
+  four lie 200 m inside it. On the stand-in map the bank was made up every time (the map's own lay outside
+  350 to 900 m) and the pump was the map's.
+- **The screen** (`src/openingUi.ts`). `wanted()` is asked in `go()` before `game.start` and decides whether
+  the place is the opening's; `begin()` is called from `main.ts`'s `begin()` and lays the places out, or keeps
+  those of the record where they lie in this square. `running()` is true from `wanted()` on, so the story is
+  quiet from the first frame. The way is `game.teamTarget` with a ring, put back every step; at the gate it
+  stays on the home with no ring, so that no package is laid out between Otto's two cards. The first seconds'
+  line uses the tour's box and words through `host.coach` (`openingPage()` holds the two bits of DOM, so the
+  class is tested without one) and goes once 30 m are driven on this page. `leave()` gives everything back
+  (target, ring, `lawOff`, `dent`, the lines) and runs whenever the opening does not run here.
+- **Differing from the plan, on purpose.** The host has `coach` and `caption` and no `toast`. The minus is set
+  when the bank's card opens, so that it is seen while "hence the minus" is read; it is written to the key when
+  the card closes, so a page loaded again behind that card is at the bank without a minus. The van stands at
+  the kerb ten metres on from the car the player came in; where that is no clear spot it takes that car's
+  place. The player's car left at the bank is taken out and one stood at home when home is reached, on that
+  page only: after a reload there is none ("when needed", and build A never needs it). With more cash than the
+  debt the cash reads the debt alone (−$1,200). The driving skill's row is hidden while the line under the
+  cash shows, as the savings do on a phone: with it the box lay 4 px over the task line at 390 px.
+- **`main.ts`**: the plan's 18 changes, as listed there. `tutoring()` is the new name for "the tour is on, or
+  the opening runs". The pump's screen is made for either switch; its `quiet` still reads `step >= 0`.
+- **`game.ts`**: `lawOff`, read in `offence()` and `fine()`. A fine still moves the player beside a car (a
+  player knocked down on foot has to start somewhere) and takes nothing.
+- **The seam for build B** was `OpeningUi.afterGate()`, called when Otto's delivery card is closed: see "Build
+  B" below for what it does now.
+- **Tested.** `tests/opening.test.ts` (34): the switch, the record, the minus, arrival, `choose`, `pickPlaces`
+  on a grid of streets, the switch off (nothing reached, the key untouched), who gets it, each stage with its
+  card and counts, the rent once, a reload at each stage, another town, the lines against
+  `docs/opening-lines.md`. `tests/game.test.ts`: `lawOff`, which fails on the code before. In a browser:
+  `tools/opening-test.mjs` (`PHONE_SHOT=<dir>` keeps the two pictures).
+- **Open, and not checked.** Nobody drove it: the car was stood at each place by hand, on the stand-in map.
+  (Two points that stood here, a run started from the menu and the home reached in any car, were closed by the
+  review: see "After the review" below.) A square that changes on the
+  way was not tried in a browser (the spots are worked out again from the places on the earth). At 390 px the
+  three languages were checked for the cards' words and for the cash box keeping clear of the task; only the
+  English pictures were looked at.
+
+### After the review: three reviewers' findings (23 December 2026)
+
+Each finding was checked against the code; the list with what changed for a player is in
+[`docs/opening-build.md`](docs/opening-build.md#after-the-review). For the next session:
+
+- **`OpeningUi.lay()`** is new and is called in `go()` right after `game.start`; `begin()` calls it too and
+  then counts `begin`. `opened` (not `opens`) decides the Christmas run and open play. `failed` makes `begun()`
+  false for a visit whose place yielded no places, so the tour is not kept away there.
+- **`atBank()`** (in `lay()`, stage `home`): the van the visit started beside (within 30 m) is removed and the
+  player is seated in a van at the bank's kerb. In the browser the camera comes down on the bank.
+- **`van`** in `tick()` is the car driven where it is a van: the arrival at the home, the limp, the count
+  `pump` and a made-up pump's repair ask for it; `repairDue()` asks `game.car?.kind === 'van'`. The delivery's
+  order still starts in any car: gating it would leave a player on foot after a reload with no task line.
+- **`debtText`** ignores the cash: −$1,200 always.
+- **`linkCount.ts`, `pageOnly()`** (= `quiet()`): `firstTime(key, here)` skips the browser's list for the
+  opening's and Otto's words where nothing is sent; `3da-opening-day` and `3da-otto-asks` are not written
+  there and `countOpeningBack` returns. `tests/playCounts.test.ts` has the preview case; the live cases are as
+  they were. The first-home words still use the browser's list everywhere.
+- **`main.ts`**: `storyQuiet()` also asks `opening.begun()`; `btn-switch` is hidden and `business` uses
+  `tutoring()` while it runs; `levelUp()` returns while it runs; `paintSkill` sets `#skill`'s `display` only
+  where an `OpeningUi` exists; the order's label asks `opening.orderName(id)` and its clock `opening.held(id)`.
+  All of it is behind `opening?.`, null with the switch off.
+- **CSS**: two rules after `#opening-debt` for phones up to 440 px and up to 350 px.
+- **Tested.** `tests/opening.test.ts` (58; new: the home only in the van, the reload at the bank, `lay`, the
+  pump only in the van and only the opening's own, the debt alone, the words), `tests/playCounts.test.ts`
+  (33). `tools/opening-test.mjs` passed with `PHONE_SHOT` set, at 390 px and now at 320 px too.
+  `tools/pump-test.mjs` failed once at "left and come back: asked again" and passed when run again with
+  nothing changed; the pump's code was not touched, and the cause was not looked for.
+- **Not done, on purpose** (the owner's to say): the pump stays quiet during the delivery after a no; a
+  repeated no pays a delivery each time; the line under the cash stays. A thin map was tried in unit tests only.
+
+### Build B: the delivery, the breakdown, the pump, Otto's offer, the end
+
+Same session id, same branch, on top of build A's two commits. What is the owner's and what is a rule of the
+trial is listed at the top of `src/openingUi.ts` and in the devlog; the plan's
+["As built"](docs/opening-build.md#as-built) says where this differs from the plan and why.
+
+- **The seam is gone.** `afterGate()` sets the stage `delivery`; `rest()` is removed. `repairDue()` is true at
+  `pump` until the record's `free`; `repaired()` answers true when it was the opening's repair.
+- **The record**: `asks` (noes to Otto) replaced `driving`. `readRecord` reads an older record without it as 0.
+  `ottoAfter(r, yes)` is the whole rule of his card: a no adds one to `asks` and nothing else, a yes sets
+  `otto` and the stage `done`.
+- **`delivery`.** `tick` starts `game.startOrder({ id: 'opening', pick: where the player is, drop: the
+  customer, pay: 120, say: '' })` whenever no order and no job is on, so a reload, a job too late, caught or
+  put down all begin it again the same way. `teamTarget` is null meanwhile; the order itself keeps packages
+  away. The delivery is seen in `game.events` (`delivered`, `order: 'opening'`), which fires after
+  `main.ts`'s `onJobEnd`: `delivered()` counts, queues the customer's line and the breakdown's, and goes to
+  `pump`. Lines wait in `lines` and come one card a tick when nothing else is up. The clock: `job.left` is
+  held at `DELIVERY_HOLD` (20 s) so it never runs out. Why not the plan's 240 s: $2 a second left over made
+  the delivery pay `JOB_MAX` ($300) every time.
+- **`pump`.** Each tick: a car driven over `LIMP_HP` (33) is set to it, so a reload and another van limp too.
+  The way is `teamTarget` (as drives 1 to 3) until `PUMP_NEAR_M` (45 m), then `guide`: `teamTarget` makes
+  `Game.pausedBesideJob` true, which is one of the pump's quiet gates. `lead(team, guide)` sets one and takes
+  back what the opening set before (`led`), and `leave()` calls it with nulls. `countOpening('pump')` the first
+  time `game.pumpHere()` is true on this page. The repair itself is `PumpUi`'s (`pumpDoes` answers `free`);
+  it calls `freeUsed` → `repaired()`, which sets `free`, gives every spared car its `dent` back, counts
+  `repaired`, queues the pump man's line and goes to `offer`. `PumpUi` leaves its own toast out when
+  `freeUsed` answers true (`tests/pump.test.ts`). A made-up pump (`places.pump.made`): `teamTarget` all the
+  way, and on arrival the opening calls `makeWhole`, `countPump('free')` and `repaired()` itself.
+- **`offer`.** `offer()` shows Otto's card (`countOtto('shown')`), the first line or, with `asks > 0`, "Two
+  again…". No: `countOtto('no')`, the record through `ottoAfter`, his line, then `driving = true` (memory
+  only) and an order `opening-more` to `further()` (`dropFor`: a street spot 250 to 500 m off, 200 m inside
+  the square; else the farthest of the five places). When no order and no job is on any more, he asks again.
+  Yes: `countOtto('yes')`, `countOpening('done')`, `go('done')` (which calls `leave()`: the law and harm are
+  back), then his line about the rent, and when that card closes the same kind of order as ordinary play.
+- **Harm.** `spared` cars have `dent = 0` only while the record's `free` is false. After it, `tick` counts
+  `limp` under 35 and `wrecked` at 0 (`countOpeningHarm`, once a page). `lawOff` stays true until `done`.
+- **`game.ts`**: `takeOrder` shows the order's `say` only when it has one. Depot orders all have one.
+- **What the ordinary game does with these orders**: the depot's and the company's listeners look the id up
+  and find none; the garage's route note is silenced while the opening runs (`tutoring()`), and after `done`
+  the last delivery may be noted as a route like any other. Each delivery adds one to `game.delivered`. After
+  `done` the story's chapter 1 opened in the browser check (`chapter 1` on the list of counts).
+- **Tested.** `tests/opening.test.ts` (53): to build A's, the order and its held clock; lost three ways and
+  begun again with nothing counted; delivered once, both lines, the van at 33 and kept there; a delivery that
+  is not the opening's; harm off until the repair and counted only after it; the way to the pump switching
+  from `teamTarget` to `guide` and back; the repair due only at `pump` and once; the made-up pump; `ottoAfter`;
+  a no three ways (delivered, late, put down) with the record equal but for `asks`, and the cash equal; a yes
+  with `yes` before `done`, the law back and nothing after it; a reload at `delivery`, `pump`, `offer` (first
+  and later line) and `done`; with the switch off, nothing reached from any kept stage; the nine new lines
+  against the lines page in three languages. `tests/game.test.ts`: an order whose goods lie where the player
+  stands, with nothing to say (fails on the code before: an empty line was shown). `tests/pump.test.ts`: no
+  toast when `freeUsed` answers true. `tools/opening-test.mjs` plays the whole opening four times and on a
+  phone three times; `PHONE_SHOT=<dir>` keeps `opening-pump.png` and `opening-otto.png` as well.
+- **Open, and not checked.** Nobody drove it. The pay of the first delivery after a real drive is not known
+  (put at the door at once it was $300); the 20 s the clock holds at, the 45 m and the 250 to 500 m are
+  guesses. The breakdown's card with no speaker was read in the check but not looked at as a picture; of the
+  phone's pictures only the English pump's and Otto's were looked at. The delivery can be carried on foot, as
+  any order's goods can. A run or a party started from the menu during a stage is still not handled: at
+  `delivery` the order would simply begin again afterwards. Between the yes and the close of Otto's last card
+  a page loaded again finds the opening done and no delivery begun. Whether "Supply run", the game's own title
+  for an order's line, is the right word for the uncle's last delivery is the owner's to say. The stand-in map
+  has a pump of its own, so the made-up pump was tried in unit tests only. The time to the home is counted
+  from the record's `s`, which adds up the game's own steps: it leaves out the time a card is read, and in the
+  slow test browser it read 2 to 3 s where the page's active clock read 14 to 18. Which of the two the band
+  should use is open.
+
+## The repair at every pump: a trial behind `?try=pump` (23 December 2026, not live, not merged)
+
+By session_01SDAhzGodewHNkeJDj9BdwW, on `claude/pump-repair`, on top of the counts of the same day. The owner,
+23 December: "Every pump as a rule write a handoff"; "Sorry that was wrong pumps do not repair for free i just
+meant every pump can do the job"; "repair costs 40"; "Short of cash it is refused"; "The first repair is free
+as part of the story"; on a repair during a job: "Would not rule this out just yet." What a player sees and
+what is open with the owner: [`docs/pump-repair.md`](docs/pump-repair.md).
+
+- **The switch** (`src/pumpTrial.ts`): `pumpTrial(search, allowed)` is pure; `PUMP_TRIAL` is read once as the
+  module loads, before the address is tidied, and is allowed on a preview (`isPreview()`) or the dev server
+  only. `pump` turns it on; `pumpjob` beside it allows a repair during a job or an order and does nothing
+  alone. With it off `main.ts` makes no `PumpUi` at all, and a `PumpUi` made with it off adds no tick.
+- **The rules** (`src/game/repair.ts`): `PUMP_PRICE` 40, `PUMP_M` 14, `PUMP_STOP` 0.5 m/s held for
+  `PUMP_WAIT` 0.5 s (the garage's 1.2 m/s with no wait put the card over a car rolling at 1 m/s; the wait is
+  counted in `PumpUi.tick(dt)`, and `pumpDoes` still gets a plain `stopped`); `makeWhole(car)` sets
+  the condition to 100 and says whether it did; `pumpDoes(case)` answers nothing, offer, short or free from
+  plain values. The garage's `mend()` now calls `makeWhole` after its own conditions; its line and behaviour
+  are as before.
+- **`game.ts`.** `stationHere(kind, reach = STATION_M)`: the callers are unchanged. `nearPump()`:
+  `stationHere('fuel', PUMP_M)`, on foot too; `pumpHere()`: in a car and `nearPump()`. `offerWait`, null
+  unless the trial sets it: `Game.jobs` skips a station's job card while it answers true (one condition
+  beside `offersPaused`; with null nothing changes). `offersPaused` is split, with the same result: `order || job ||
+  pausedBesideJob`. The pump uses `pausedBesideJob` (team target, recovery, heat, a fare to retry, a search, a
+  party, the pause after an offer), so that a job can be let through by the switch. `repairedOnJob(before)`
+  takes the car's condition as it came to the pump: under `hp0 - 1` (a dent taken with the load on board) it
+  sets `Job.mended`, and at the door `mended` makes the supply run's `whole` false and `harmed` true, so the
+  event's `dented`, `onSpecialDone` and the perfect bonus follow; otherwise it sets `hp0` to 100, so nothing
+  is lost and a later dent is judged from the repaired car. It leaves a `care` job alone.
+- **The screen** (`src/pumpUi.ts`), ticked from `game.ticks` as the garage is. `quiet` is the garage's own
+  expression. `blocked` is `screenBusy()` and the team sheet, not `offersBlocked`, which would shut it during a
+  job. Money goes through `budget`/`spend` as the garage's does (`homes.budget()`, `homes.spend()`). The card
+  holds the game, so no step runs while it is up; the answer checks that the car is still the one driven and
+  that the money still reaches. `GarageUi.customerCar(car)` is the one new door into the garage.
+  `asked` is the car that had its answer, cleared when `nearPump()` is false, so getting out beside the pump
+  does not bring the card back and another car there is asked about. `handed`: on the game's `found` event
+  the screen keeps `game.car`, the story's found car just handed back (`endFind('done')` clears `game.find`
+  with the player still in it, on the road spot the pump measures from), and treats it as a customer's car
+  until the player is in no car or another. A new square makes new car objects; then the mark is gone too.
+  `game.offerWait` is set to "the pump would do something for this car once it stands" (`pumpDoes` with
+  `stopped: true`): quiet, busy, a whole car, a job on board or an answered stop all let the job card through.
+- **Trial's rules, not decisions:** the dent rule above (first built as "any repair on a job counts as
+  dented"; a review showed a repair straight after taking a job losing the fifth with no dent to wipe, hence
+  `before`), the stand of 0.5 m/s for 0.5 s, and the repair before the station's job. The owner has not said
+  that a repair during a job is allowed at all.
+- **For the story's build.** `free?: () => boolean` and `freeUsed?: () => void` on the host: nothing passes
+  them yet. Free repairs at once, without a card, and is counted `free`. It still obeys `quiet`, and the
+  opening's repair is inside the first visit (`step >= 0`), so the story has to open that gate.
+- **Left as it is:** a dented car that creeps within 14 m of a pump under 1.5 m/s and never stands gets
+  neither card until it stands or leaves; the job card for it waits on the stand. Between 14 and 35 m the
+  job card comes as before.
+- **The counts' notes** (`docs/opening-counts.md`, comments in `src/linkCount.ts`): `3da-counted`,
+  `3da-opening-day` and `3da-otto-asks` were called "never sent". No count carries them, but `cloud.ts`
+  `gather()` puts every `3da-` key outside `PRIVATE` into a named online save, and `apply()` replaces them on
+  a load, which can make a once-a-browser word count twice. Said so now; `cloud.ts` is untouched (saves stay
+  as they are). The same words about `3da-visit-day` and the first-home list at the top of `linkCount.ts`
+  are older than this branch and were left. `tests/playCounts.test.ts` gained three cases that fail when
+  the gate in `keep()` is removed, the list is written to the browser's store, or `localhost` is taken out
+  of `quiet()` (each tried by changing the line and putting it back).
+- **Tested.** `tests/pump.test.ts`, 47 tests: the switch, `pumpDoes`, the words, the screen over a stand-in
+  game (card, pay, "Not now", short, the host's purse, each gate, a job with `pumpjob`, free, the stand, out
+  and in again, the found car, the job card's wait), `pumpHere` and `nearPump` at 13.9 and 14.1 m and at the
+  symbol, the game's own `findTick` ending a search at the pump with the real screen on it, the dent rule on
+  `Game.jobs`; `tests/game.test.ts` holds that a station's job card waits on `offerWait`. With `src/` as it
+  was before the review, nine of these fail. `npx tsc --noEmit`, `npx vitest run` (98 files, 1,190 tests)
+  and `npm run build` pass. `NODE_PATH=$(npm root -g) node tools/pump-test.mjs` on the stand-in map ends in
+  OK; its figures are in the devlog's entry.
+- **Not tested.** No person drove it; no phone; no preview build (no pull request is open for the branch); no
+  real tiles. The browser check stands the car by hand, puts the job on board by hand and lays the package at
+  the pump by hand; the story's search and the exit button were not used in it. German and
+  Portuguese were not seen on a screen. The three counts were seen only through a mock in the unit tests.
+
 ## The project index (#140): verified in a cloud session and merged (22 December 2026)
 
 By session_01SDAhzJJL67smZKZxrvDnCB. The owner, 22 December: "Ok merge #140 and update Now". Merged at `5174ba7`

@@ -10,7 +10,7 @@ async function one(spec) {
   const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
   const res = { spec };
   try {
-    await page.goto('http://127.0.0.1:4173/#' + encodeURIComponent(spec));
+    await page.goto('http://127.0.0.1:4173/?try=classic#' + encodeURIComponent(spec));
     await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || !document.getElementById('thin').hidden || document.getElementById('status').textContent.trim().length > 3, null, { timeout: 120000 });
     await page.waitForTimeout(300);
     Object.assign(res, await page.evaluate(() => {

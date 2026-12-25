@@ -31,6 +31,10 @@ export default async function steps(page, { size, out, note }) {
     await press('#coach-skip');
     await press('#coach-skip');
   };
+  // the scenes are of a run of three in the game as it was before the haulage opening (`try=classic`, which a
+  // preview reads): the first picture of the check, before these steps, is the game with its opening
+  await page.goto(page.url().replace('?check=1', '?check=1&try=classic'));
+  await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 120000 });
   await skip();
   // The initial screenshot keeps the seasonal game. Boarding the Christmas car takes
   // its tree immediately, so use a normal parcel run for the two movable ring scenes.

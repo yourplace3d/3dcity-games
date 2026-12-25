@@ -28,14 +28,14 @@ try {
   let spot = PLACES[0];
   await page.route('**/photon.komoot.io/**', (route) => route.fulfill({ json: { features: [{ geometry: { coordinates: [spot.lon, spot.lat] }, properties: { name: 'Dresden', osm_key: 'place', osm_value: 'city' } }] } }));
   const base = server.resolvedUrls.local[0];
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('3da-mode', 'jobs');
     localStorage.setItem('3da-coached', '1');
   });
   for (spot of PLACES) {
-    await page.goto(`${base}?n=${Math.random()}#Dresden ${spot.name}`);
+    await page.goto(`${base}?try=classic&n=${Math.random()}#Dresden ${spot.name}`);
     await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'));
     assert.equal(await page.locator('body').getAttribute('data-screen'), 'play', await page.locator('#status').textContent());
     console.log(`Dresden, ${spot.name}`);

@@ -8,9 +8,11 @@
  * game to another device; anyone given that link has the game, so it is for the player alone.
  *
  * What is saved is what the game already keeps in this browser: cash, deliveries, the scoreboard,
- * settings, and what add-ons keep.
+ * settings, what add-ons keep, and how far the story is (`STORY`: since 24 December 2026, so that a game taken
+ * to another device goes on there and is not asked or told again; a build from before leaves those entries out).
  */
 
+import { stale, STORY } from './gameSlots';
 import { isPreview } from './preview';
 
 const API = 'https://lecaoamodyjubwuvhpcq.supabase.co/rest/v1/rpc/';
@@ -44,7 +46,7 @@ const set = (k: string, v: string | null): void => {
 };
 
 /** What a preview may not do: change a saved game on the server. */
-const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync']);
+const WRITES = new Set(['save_put', 'save_delete', 'home_claim', 'homes_sync', 'feedback_put']);
 
 /** A call the server refused or could not answer; `status` 0: it was not reached. */
 export class CallError extends Error {
@@ -56,6 +58,8 @@ export class CallError extends Error {
 /** One of the server's functions (also for `claims.ts`). */
 export async function call<T>(fn: string, args: Record<string, unknown>, leaving = false, wait = 12000): Promise<T> {
   if (WRITES.has(fn) && isPreview()) throw new Error('A preview does not save online');
+  // another tab changed games: what this page still has in hand is not the game the store's codes belong to
+  if (WRITES.has(fn) && stale()) throw new Error('Another game is played here now');
   const res = await fetch(API + fn, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
@@ -81,13 +85,16 @@ export function newCode(): string {
   return s;
 }
 
+/** What is part of a saved game, sent or taken. */
+const ours = (k: string): boolean => (k.startsWith('3da-') || k === 'drive-it-3d' || STORY.includes(k)) && k !== '3da-full-key';
+
 /** Everything the game keeps in this browser, apart from what must stay here. */
 function gather(): Record<string, string> {
   const out: Record<string, string> = {};
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)!;
-      if ((k.startsWith('3da-') || k === 'drive-it-3d') && !PRIVATE.has(k)) out[k] = localStorage.getItem(k) ?? '';
+      if (ours(k) && !PRIVATE.has(k)) out[k] = localStorage.getItem(k) ?? '';
     }
   } catch {
     /* nothing to gather */
@@ -217,12 +224,13 @@ const sameAsHere = (got: Saved): boolean => {
   const there = Object.fromEntries(Object.entries(got.data ?? {}).filter(([k]) => !PRIVATE.has(k)));
   const keys = new Set([...Object.keys(here), ...Object.keys(there)]);
   keys.delete(NAME);
+  // saved before the story was part of it: no difference to the game here
+  for (const k of STORY) if (there[k] === undefined) keys.delete(k);
   return [...keys].every((k) => here[k] === there[k]);
 };
 
 /** Put a saved game in place of this browser's, restoring it if the new copy does not fit. */
 function apply(got: Saved, code: string): boolean {
-  const ours = (k: string): boolean => (k.startsWith('3da-') || k === 'drive-it-3d') && k !== '3da-full-key';
   const before: Record<string, string> = {};
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -240,6 +248,9 @@ function apply(got: Saved, code: string): boolean {
     for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v);
   };
   const incoming = Object.fromEntries(Object.entries(got.data ?? {}).filter(([k, v]) => ours(k) && !PRIVATE.has(k) && typeof v === 'string'));
+  // The story comes with its game. A copy without it is from a build before it was saved: for the game played here
+  // the story here is still the right one; another game's player is sorted anew as the page starts again.
+  if (code === before[CODE] && !STORY.some((k) => k in incoming)) for (const k of STORY) if (k in before) incoming[k] = before[k];
   try {
     replace({ ...incoming, [CODE]: code, [NAME]: got.name, [STAMP]: got.updated_at });
   } catch {

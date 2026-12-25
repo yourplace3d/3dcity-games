@@ -66,12 +66,12 @@ try {
     '3da-events': JSON.stringify({ v: 1, open: [], last: ymd, first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] }),
   });
   const load = async (mode) => {
-    await page.goto(base);
+    await page.goto(`${base}?try=classic`);
     await page.evaluate((s) => {
       localStorage.clear();
       for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
     }, seed(mode));
-    await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+    await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
     await playing();
   };
 

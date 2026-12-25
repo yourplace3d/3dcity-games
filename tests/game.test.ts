@@ -70,6 +70,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('the law switched off (the haulage opening’s trial)', () => {
+  const law = (g: Game) => g as unknown as { offence: (points: number, text: string) => void; fine: (title: string, share: number) => void };
+
+  it('is on in any game: an offence brings heat and a fine takes money', async () => {
+    vi.spyOn(World, 'load').mockResolvedValueOnce(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    expect(g.lawOff).toBe(false);
+    g.cash = 400;
+    law(g).offence(1, 'Careful');
+    expect(g.heat).toBe(1);
+    law(g).fine('Caught', 0.25);
+    expect(g.cash).toBe(300);
+  });
+
+  it('switched off, an offence brings no heat and a fine takes nothing', async () => {
+    vi.spyOn(World, 'load').mockResolvedValueOnce(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.lawOff = true;
+    g.cash = 400;
+    const said = vi.fn();
+    g.onToast = said;
+    law(g).offence(1, 'Careful');
+    expect(g.heat).toBe(0);
+    expect(said).not.toHaveBeenCalled();
+    law(g).fine('Knocked out', 0.15);
+    expect(g.cash).toBe(400);
+    // and with the switch back, the law is as it was
+    g.lawOff = false;
+    inside(g).clock += 5;
+    law(g).offence(1, 'Careful');
+    expect(g.heat).toBe(1);
+  });
+});
+
 describe('city changes', () => {
   it('leaves an old wreck, car marker, movement and route behind when starting another city', async () => {
     vi.spyOn(World, 'load').mockResolvedValueOnce(world()).mockResolvedValueOnce(world());
@@ -122,6 +158,66 @@ describe('city changes', () => {
 
     expect(inside(g).dry).toEqual([-250, 10]);
     expect(inside(g).sinking?.shore).toEqual([-250, 10]);
+  });
+});
+
+describe('an order whose goods lie where the player stands (the haulage opening’s delivery, a trial)', () => {
+  it('is on board at the next step with no line when it has none to say, and at the door it tells who listens which order it was', async () => {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    const toasts: string[] = [];
+    g.onToast = (text) => void toasts.push(text);
+    const seen: Array<string | undefined> = [];
+    g.events.push((e) => void (e.kind === 'delivered' && seen.push(e.order)));
+    // and what it paid, for who sums it (the opening's closing card)
+    const paid: Array<number | undefined> = [];
+    g.events.push((e) => void (e.kind === 'delivered' && paid.push(e.cash)));
+    const ended: string[] = [];
+    g.onJobEnd = (o) => void ended.push(o);
+    const jobs = (g as unknown as { jobs: (dt: number) => void }).jobs;
+    const [px, py] = g.pos();
+    const before = g.cash;
+    g.startOrder({ id: 'opening', pick: { lon: px, lat: py }, drop: { lon: 200, lat: 0 }, pay: 120, say: '' });
+    jobs.call(g, 0.016);
+    expect(g.job).toMatchObject({ order: 'opening', kind: 'supply', pay: 120 });
+    expect(toasts).toEqual([]);
+    g.me.x = 200;
+    g.me.y = 0;
+    jobs.call(g, 0.016);
+    expect(g.job).toBeNull();
+    expect(g.order).toBeNull();
+    expect(seen).toEqual(['opening']);
+    expect(ended).toEqual(['delivered']);
+    expect(g.cash).toBeGreaterThanOrEqual(before + 120);
+    expect(g.delivered).toBe(1);
+    expect(paid).toEqual([g.cash - before]);
+  });
+});
+
+describe('a contract pays its quoted sum', () => {
+  // the owner, 24 December 2026: "separate the Spedition economy from the driving bonuses"
+  async function deliver(fixed: boolean, level = 1): Promise<number> {
+    vi.spyOn(World, 'load').mockResolvedValue(world());
+    const g = game();
+    await g.start({ lon: 0, lat: 0 });
+    g.payLevel = () => level;
+    const jobs = (g as unknown as { jobs: (dt: number) => void }).jobs;
+    const [px, py] = g.pos();
+    const before = g.cash;
+    g.startOrder({ id: 'opening', pick: { lon: px, lat: py }, drop: { lon: 200, lat: 0 }, pay: 120, say: '', ...(fixed ? { fixed } : {}) });
+    jobs.call(g, 0.016);
+    g.me.x = 200;
+    g.me.y = 0;
+    jobs.call(g, 0.016);
+    return g.cash - before;
+  }
+  it('with the clock nearly full, a whole car and a high level: 120, no more', async () => {
+    expect(await deliver(true)).toBe(120);
+    expect(await deliver(true, 5)).toBe(120);
+  });
+  it('an order that is no contract pays on top as before', async () => {
+    expect(await deliver(false)).toBeGreaterThan(120);
   });
 });
 
@@ -276,6 +372,34 @@ describe("a station's job on a card", () => {
     expect(g.job).toBeNull();
     answers[0](true);
     expect(g.job?.kind).toBe('rush');
+  });
+
+  it('waits while something asks it to (the pump’s repair, a trial), and asks once that is done', async () => {
+    const { g, offer, jobs } = await atStation();
+    expect(g.offerWait).toBeNull();
+    let wait = true;
+    g.offerWait = () => wait;
+    jobs();
+    jobs();
+    expect(offer).not.toHaveBeenCalled();
+    wait = false;
+    jobs();
+    expect(offer).toHaveBeenCalledOnce();
+  });
+
+  it('tells who asks it to wait which job the card would offer (the haulage opening keeps the police’s back right after it)', async () => {
+    const { g, offer, jobs } = await atStation();
+    const asked: Array<string | undefined> = [];
+    g.offerWait = (kind) => {
+      asked.push(kind);
+      return kind === 'rush';
+    };
+    jobs();
+    expect(asked).toEqual(['rush']);
+    expect(offer).not.toHaveBeenCalled();
+    g.offerWait = (kind) => kind === 'clean';
+    jobs();
+    expect(offer).toHaveBeenCalledOnce();
   });
 
   it('"Not now" holds while the player stays, and asks again once they drive off and come back', async () => {

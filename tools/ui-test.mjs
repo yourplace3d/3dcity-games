@@ -35,7 +35,7 @@ try {
   });
   await page.route('https://nominatim.openstreetmap.org/search**', (route) => route.fulfill({ json: [] }));
   console.log('Checking malformed links and repeated searches');
-  await page.goto(base + '#Bad%_link');
+  await page.goto(base + '?try=classic#Bad%_link');
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Nothing found'));
   assert.deepEqual(errors, [], 'malformed percent escapes must not stop page setup');
   await page.locator('#q').fill('Unknown town');
@@ -57,7 +57,7 @@ try {
   await page.evaluate(() => localStorage.setItem('drive-it-3d', JSON.stringify({ cash: 500, delivered: 'oops' })));
   console.log('Loading Berlin and checking controls');
   // Change the query as well: changing only a fragment does not reload this app.
-  await page.goto(base + '?ui=controls#Berlin');
+  await page.goto(base + '?ui=controls&try=classic#Berlin');
   await playing();
   assert.deepEqual(await page.evaluate(() => [game.cash, game.delivered]), [500, 0]);
   await page.keyboard.press('KeyE');
@@ -97,7 +97,7 @@ try {
   const code = packGuess({ name: 'Test', points: 900, seconds: 25, wrong: 0,
     round: { city: 'Berlin', at: { lat: 52.52, lon: 13.405 }, options: ['Berlin', 'Hamburg', 'Paris', 'London'] } });
   // leaving a loaded city takes a while where the browser draws without a graphics card (about 14 s)
-  await page.goto(base + '?g=' + code, { timeout: 60000 });
+  await page.goto(base + '?try=classic&g=' + code, { timeout: 60000 });
   await playing();
   await page.locator('#btn-guess').click();
   await page.getByRole('button', { name: 'Hamburg', exact: true }).click();

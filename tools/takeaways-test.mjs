@@ -20,7 +20,7 @@ await fakeMap(page);
 const tag = `${phone ? 'phone' : 'desk'}-${lang}`;
 const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` });
 // a plain run whatever the day: until 26 December a visit begins with the Christmas run, which lays no rings
-await page.goto(`${base}?try=nochristmas`);
+await page.goto(`${base}?try=classic,nochristmas`);
 await page.waitForTimeout(1000);
 await page.locator('#start .places button').first().click();
 await page.locator('#btn-anyway').click({ timeout: 30000 });

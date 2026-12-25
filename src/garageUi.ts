@@ -47,6 +47,7 @@ import type { World } from './game/world';
 import { metres, money, T } from './i18n';
 import { kmBetween } from './game/bank';
 import { isPreview } from './preview';
+import { makeWhole } from './game/repair';
 
 /**
  * A link to try one hidden gem at once (the owner, 30 November 2026: "Give me a playable link for each car"):
@@ -184,6 +185,11 @@ export class GarageUi {
   /** Whether the player has stopped beside a garage, with the game free for it: its panel is up. */
   here(): boolean {
     return this.spotHere() !== null;
+  }
+
+  /** Whether a car is a customer's that was not handed over: it is not repaired, here or at a pump (`pumpUi.ts`). */
+  customerCar(car: Car): boolean {
+    return this.customers.has(car);
   }
 
   /** The cars kept, for tests and add-ons. */
@@ -431,8 +437,7 @@ export class GarageUi {
   /** The repair shop: the car driven up to the player's own garage is made whole, for nothing. */
   private mend(): void {
     const car = this.host.game.car;
-    if (!car || car.hp >= 100 || !canKeep(car.kind) || this.customers.has(car)) return;
-    car.hp = 100;
+    if (!car || !canKeep(car.kind) || this.customers.has(car) || !makeWhole(car)) return;
     this.host.toast(T.garageRepaired, 'good', 5000);
   }
 

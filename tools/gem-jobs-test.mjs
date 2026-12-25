@@ -24,7 +24,7 @@ try {
   const { GEMS } = await server.ssrLoadModule('/src/game/specials.ts');
   const today = new Date();
   const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(
     (s) => {
       localStorage.clear();
@@ -44,7 +44,7 @@ try {
       '3da-events': JSON.stringify({ v: 1, open: [], last: ymd, first: 'before', renovated: {}, disputed: {}, settled: 0, lower: {}, moved: {}, glad: [] }),
     },
   );
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await page.waitForFunction(() => (window.game?.world && window.garage && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });
   await page.waitForFunction(() => garage.spots.length > 0, null, { timeout: 120000 });
 

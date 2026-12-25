@@ -252,3 +252,93 @@ describe('save reconciliation on arrival', () => {
     expect(data.get('3da-save-code')).toBe(code);
   });
 });
+
+describe('the story in a saved game', () => {
+  const STORY = { 'haulage-opening': '{"v":1,"stage":"done"}', 'haulage-returning': '{"v":1,"kind":"played","choice":"asis"}' };
+  const OTHER = 'b'.repeat(40);
+  const NEWER = '2026-11-17T10:00:00.000Z';
+  const visit = async (search: string, saved: Record<string, string>) => {
+    vi.stubGlobal('location', { search, pathname: '/', hash: '' });
+    vi.stubGlobal('history', { replaceState: vi.fn() });
+    const fetch = vi.fn().mockImplementation(async () => response({ name: 'Player', data: saved, updated_at: NEWER }));
+    vi.stubGlobal('fetch', fetch);
+    return (await import('../src/cloud')).arrive(() => true);
+  };
+  const here = () => Object.fromEntries(Object.keys(STORY).map((k) => [k, data.get(k)]));
+
+  it('is sent with the game', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(NEWER));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    for (const [k, v] of Object.entries(STORY)) data.set(k, v);
+    data.set('haulage-game-old', 'a game put aside stays here');
+    expect(await cloud.push()).toBe(true);
+    const sent = JSON.parse(fetch.mock.calls[0][1].body).data;
+    expect(sent).toMatchObject(STORY);
+    expect(sent).not.toHaveProperty('haulage-game-old');
+  });
+
+  it('carries the opening\'s record as it is written, a field this code does not know included, and takes an older one without it', async () => {
+    // (the benchmark's count is kept in the record: `bench`, `benchDue`; cloud.ts sends and takes the text whole)
+    const { readRecord } = await import('../src/game/opening');
+    const withBench = '{"v":1,"stage":"done","places":null,"s":0,"bench":"below","benchDue":true,"later":{"x":1}}';
+    const fetch = vi.fn().mockResolvedValue(response(NEWER));
+    vi.stubGlobal('fetch', fetch);
+    const cloud = await import('../src/cloud');
+    data.set('haulage-opening', withBench);
+    expect(await cloud.push()).toBe(true);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).data['haulage-opening']).toBe(withBench);
+    vi.resetModules();
+    data.clear();
+    expect(await visit(`?save=${OTHER}`, { 'drive-it-3d': '{"cash":50}', 'haulage-opening': withBench })).toBe('reload');
+    expect(data.get('haulage-opening')).toBe(withBench);
+    expect(readRecord(data.get('haulage-opening')!)).toMatchObject({ stage: 'done', bench: 'below', benchDue: true });
+    // a save from before the benchmark was counted: read as nothing sent yet
+    vi.resetModules();
+    data.clear();
+    expect(await visit(`?save=${OTHER}`, { 'drive-it-3d': '{"cash":50}', ...STORY })).toBe('reload');
+    const old = readRecord(data.get('haulage-opening')!);
+    expect(old.stage).toBe('done');
+    expect(old.bench).toBeUndefined();
+    expect(old.benchDue).toBeUndefined();
+  });
+
+  it('comes to a new device with the game, over what that device had just written of a newcomer', async () => {
+    data.clear();
+    data.set('haulage-returning', '{"v":1,"kind":"new"}');
+    expect(await visit(`?save=${OTHER}`, { 'drive-it-3d': '{"cash":50}', ...STORY })).toBe('reload');
+    expect(here()).toEqual(STORY);
+  });
+
+  it('goes on where the other device was', async () => {
+    data.set('haulage-opening', '{"v":1,"stage":"bank"}');
+    data.set('haulage-returning', '{"v":1,"kind":"new"}');
+    expect(await visit('', { 'drive-it-3d': '{"cash":50}', ...STORY })).toBe('reload');
+    expect(here()).toEqual(STORY);
+  });
+
+  it('is taken when nothing else of the game changed', async () => {
+    data.set('haulage-returning', '{"v":1,"kind":"played"}');
+    expect(await visit('', { 'drive-it-3d': data.get('drive-it-3d')!, ...STORY })).toBe('reload');
+    expect(here()).toEqual(STORY);
+  });
+
+  it('stays as it is here when the same game was saved by a build from before', async () => {
+    for (const [k, v] of Object.entries(STORY)) data.set(k, v);
+    expect(await visit('', { 'drive-it-3d': '{"cash":50}' })).toBe('reload');
+    expect(data.get('drive-it-3d')).toBe('{"cash":50}');
+    expect(here()).toEqual(STORY);
+  });
+
+  it('starts no reload for a copy of the game here that only lacks it', async () => {
+    for (const [k, v] of Object.entries(STORY)) data.set(k, v);
+    expect(await visit('', { 'drive-it-3d': data.get('drive-it-3d')! })).toBe('ok');
+    expect(here()).toEqual(STORY);
+  });
+
+  it('goes with the game it belongs to when another one is taken, so that its player is sorted anew', async () => {
+    for (const [k, v] of Object.entries(STORY)) data.set(k, v);
+    expect(await visit(`?save=${OTHER}`, { 'drive-it-3d': '{"cash":50}' })).toBe('reload');
+    expect(here()).toEqual({ 'haulage-opening': undefined, 'haulage-returning': undefined });
+  });
+});

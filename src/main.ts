@@ -5,6 +5,10 @@
 
 // first: a state the developer console asked for is put in place before anything reads the store
 import { devOn } from './devEarly';
+// then: a change of games asked for just before ("Start fresh" and the menu's way back, with the haulage opening)
+import { changed as gamesChanged } from './slotsStart';
+// then: whether this player was here before the haulage opening (where it is on), before anything writes to the store
+import { note as noteReturning, returning } from './returningStart';
 import { FilmCues } from './filmCues';
 import { filmPlayer } from './films';
 import { Guidance, message, portrait } from './arrival';
@@ -13,7 +17,7 @@ import { dragAngle, dragSpot } from './firstDrive';
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
-import { journey, cameByVideo, countCity, countMade, countOpened, countPlay, countTime, countVisit, playingAt } from './linkCount';
+import { journey, cameByVideo, countCity, countMade, countOpened, countLevel, countOpeningBack, countSameDayBack, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, saveConfirmed, savePending, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
@@ -32,6 +36,16 @@ import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
 import { GarageUi } from './garageUi';
+import { PumpUi } from './pumpUi';
+import { PUMP_TRIAL } from './pumpTrial';
+import { OPENING_TRIAL } from './openingTrial';
+import { askDue, asksChristmas, cardDue, companyGone, fromBefore, inStory, ownStart, reminds } from './game/returning';
+import { el, feedbackCard, firstCard, noticeCard, remindRow, secondCard } from './returningUi';
+import { canStartFresh, changeGame, other } from './gameSlots';
+import { sendFeedback } from './feedback';
+import { FEEDBACK_S, loadRecord } from './game/opening';
+import { OpeningUi, openingPage, type OpeningFact } from './openingUi';
+import { homeScreen } from './openingHome';
 import { HomesUi, icon as homeSign } from './homesUi';
 import { CrewUi } from './crewUi';
 import { DepotUi } from './depotUi';
@@ -93,6 +107,9 @@ const status = $('status');
 for (const [name, colour] of [['cyan', RING.plain], ['ring-fuel', RING.supply], ['ring-fire', RING.rush], ['ring-police', RING.clean], ['ring-party', RING.party], ['ring-home', RING.home]]) document.documentElement.style.setProperty(`--${name}`, colour);
 const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+// the haulage opening: the painted look of its cards, of Home and of the Home button hangs on this one class
+// (`styles.css`, every such rule starts with `body.haulage`). Never set with the opening off (`openingTrial.ts`)
+if (OPENING_TRIAL.on) document.body.classList.add('haulage');
 addEventListener(
   'pointerdown',
   (e) => {
@@ -118,6 +135,158 @@ let story: StoryUi | null = null;
 let doorbell: DoorbellUi | null = null;
 /** Christmas: the run of three is the tree, the presents and Santa's sled, to a home (`christmasUi.ts`) */
 let xmas: ChristmasUi | null = null;
+/**
+ * The haulage opening (`openingUi.ts`): the game's opening since 24 December 2026, on with no word in the address
+ * (`openingTrial.ts`). Null with the switch off (`?try=classic` on a preview or the dev server, and a build with
+ * its map beside the page), so every `opening?.…` below is false or undefined then and the game is as it was.
+ * "The trial" and "the switch" in the comments below are this opening and whether it is on.
+ */
+let opening: OpeningUi | null = null;
+/** The first visit's tour is on, or the haulage opening's trial runs in its place: the same things keep quiet. */
+const tutoring = (): boolean => step >= 0 || !!opening?.running();
+
+// Players from before the haulage opening (`game/returning.ts`, `returningUi.ts`), with that trial's switch only:
+// for them the story of twelve chapters is over ("the old chapters are just gone", the owner, 24 December 2026)
+const chaptersGone = (): boolean => {
+  // (until they were asked, the game is as today: a link with a start of its own holds the card back)
+  const who = returning();
+  return !!who && fromBefore(who) && !!who.choice;
+};
+/** The company of chapter 11 takes nobody on any more (`companyGone`); a preview's own company trial is left as it is. */
+const companyClosed = (): boolean => !companyDemo && companyGone(returning());
+/** Chapter 11's gate: the garage's driver rows and the company's offers. */
+const companyOpen = (): boolean => companyDemo || (!!story?.reached(11) && !companyClosed());
+/** The light reminder, for who carried on as before: under the start screen's first text, and on the menu's first tab. */
+const storyRows = OPENING_TRIAL.on && !BAKED ? { start: remindRow(offerStory), menu: remindRow(offerStory), games: el('button', '') } : null;
+if (storyRows) {
+  $('start').querySelector('[data-t="startIntro"]')!.after(storyRows.start);
+  $('pane-game').querySelector('.row')!.after(storyRows.menu, storyRows.games);
+  storyRows.games.type = 'button';
+  storyRows.games.id = 'btn-games';
+  storyRows.games.addEventListener('click', () => {
+    const to = other();
+    if (to && confirm(T.returning.changeAsk) && !changeGame(to)) void noticeCard(T.returning.notKept);
+  });
+}
+function paintReminder(): void {
+  if (!storyRows) return;
+  const who = returning();
+  const on = !!who && reminds(who);
+  storyRows.start.hidden = !on;
+  // not from a city to guess, nor from a run, a party or an invitation of a friend's
+  const guest = !!secret || !!rival || !!linkParty || !!linkInvite || !!game?.party;
+  storyRows.menu.hidden = !on || guest;
+  // the game put aside, where there is one: the way to it
+  const to = other();
+  storyRows.games.hidden = !to || guest;
+  if (to) storyRows.games.textContent = to === 'old' ? T.returning.toOld : T.returning.toNew;
+}
+/** The reminder was tapped: how to start the story. Who has nothing to bring goes straight in. */
+function offerStory(): void {
+  if (returning()?.kind === 'seen') return toStory('story');
+  // from the line over the game the game waits behind the card, as it does behind the menu
+  const over = playing && !menuOpen;
+  if (over) cover(true);
+  secondCard(canStartFresh(), (how) => {
+    if (over) cover(false);
+    if (how === 'fresh') void startFresh();
+    else if (how) toStory(how);
+  });
+}
+/**
+ * This page went straight to the place in its address, so the start screen and its reminder were never seen: one
+ * line over the game instead, once a page ("1-3 yes", the owner, 24 December 2026). Set as such a page starts.
+ */
+let remindOver = false;
+/** long enough to be read and tapped, as a new trophy's line */
+const REMIND_MS = 8000;
+function lineOver(): void {
+  const who = returning();
+  if (!remindOver || !who) return;
+  remindOver = false;
+  // not over a friend's run, a party, an invitation or a city to guess (those have a start of their own)
+  if (!reminds(who) || secret || rival || linkParty || linkInvite || partyShown || inviteShown) return;
+  later(T.returning.remind, 'info', REMIND_MS, () => {
+    // by then a card may have come up, or the story begun another way
+    if (playing && !screenBusy() && reminds(returning()!)) offerStory();
+  });
+}
+/**
+ * "Start fresh": the old game is put aside and one from zero begins as the page loads again, where the old one was
+ * played last (`gameSlots.ts`). Comes back only where that could not even be asked for, and says so.
+ */
+async function startFresh(): Promise<void> {
+  // what is kept with the old game is the answer it had: its reminder is there again on the way back
+  noteReturning({});
+  if (changeGame('new')) return new Promise(() => undefined);
+  await noticeCard(T.returning.notKept);
+}
+/** Into the story, where the player is, or played last; who never played anywhere picks a city, as a newcomer does. */
+function toStory(how: 'story' | 'bring'): void {
+  noteReturning({ choice: how });
+  paintReminder();
+  if (menuOpen) setPause(false);
+  if (playing) {
+    save();
+    setScreen('start');
+  }
+  const at = load().at;
+  if (at) void go(at);
+}
+/**
+ * The first card, once, over the start screen and before a place in the address starts by itself. Resolves once it
+ * is answered: `plain`, the visit goes on as it would have; `story`, the opening takes its first place.
+ */
+function askReturning(played: boolean): Promise<'plain' | 'story'> {
+  return new Promise((done) =>
+    firstCard(played, (see) => {
+      noteReturning({ choice: !see ? 'asis' : played ? 'later' : 'story' });
+      paintReminder();
+      if (!see || !played) return done(see ? 'story' : 'plain');
+      secondCard(canStartFresh(), (how) => {
+        if (how === 'fresh') return void startFresh().then(() => done('plain'));
+        if (how !== 'bring') return done('plain');
+        noteReturning({ choice: how });
+        paintReminder();
+        done('story');
+      });
+    }),
+  );
+}
+
+/** the opening was over before this page: a later visit of someone who played it */
+const storyWasDone = OPENING_TRIAL.on && loadRecord().stage === 'done';
+/** a job was done since the opening ended, on this page */
+let jobSince = false;
+/** seconds of play until how it was may be asked: the "Delivered", or the landing, is seen first */
+let askWait = FEEDBACK_S;
+let askedHow = false;
+/**
+ * How the new beginning was, for a player from before who played it: after the first job that follows it, at the next
+ * visit, and once more later while nothing was said ("Both when first time not given follow up on restart", the
+ * owner, 24 December 2026). Once a page at most, standing still, and never over a job, a run or another card.
+ */
+function askHow(dt: number): void {
+  const who = returning();
+  if (askedHow || !who || !game || opening?.stage() !== 'done') return;
+  const moment = askDue(who, { doneBefore: storyWasDone, job: jobSince });
+  if (!moment || !game.landed || (askWait -= dt) > 0) return;
+  // most visits begin with a run of three (at Christmas all do): before its first package is fetched is time enough
+  const midRun = !game.run.over && game.run.done > 0;
+  if (offersBlocked() || storyQuiet() || midRun || game.speed() > 1.2) return;
+  askedHow = true;
+  noteReturning({ asked: [...(who.asked ?? []), moment] });
+  cover(true);
+  feedbackCard({
+    send: async (text) => {
+      const said = await sendFeedback(text, returning()?.choice);
+      if (said === 'sent') noteReturning({ sent: true });
+      return said;
+    },
+    discord: () => noteReturning({ discord: true }),
+    closed: () => cover(false),
+  });
+}
 
 /**
  * A run of three: the one a friend sent; else, at Christmas, the tree, the presents and Santa's sled to a home
@@ -125,7 +294,7 @@ let xmas: ChristmasUi | null = null;
  */
 function startRun(sent: Course | null = null): void {
   if (!game) return;
-  const laid = !sent && !secret ? xmas?.course() ?? null : null;
+  const laid = !sent && !secret && !xmasByLink ? xmas?.course() ?? null : null;
   // a friend's Christmas run is one at Christmas only: out of season its legs are plain deliveries from the same
   // places, as a page from before reads them. Until 9 December 2026 it was a Christmas run on any day: a tree on the
   // car, the sleigh and the Christmas trophy in March
@@ -138,6 +307,8 @@ function runToast(): string {
   return game?.xmas?.where ? T.xmasRunToast(game.xmas.where, !!game.xmas.onCar) : T.newRunToast(RUN_JOBS);
 }
 
+/** the haulage opening's trial: no run is a Christmas run by the day alone, only from a link that says so (`asksChristmas`) */
+const xmasByLink = OPENING_TRIAL.on && !asksChristmas(location.search);
 /** the visit has begun with its Christmas run (only the first place of a visit does) */
 let xmasStarted = false;
 /** the run a Christmas wish from a link began, until it ends: counted when it is finished */
@@ -566,6 +737,7 @@ function setScreen(screen: 'start' | 'play'): void {
   $('btn-resume').hidden = !game?.world;
   homesButtons();
   if (!playing) firstLook();
+  paintReminder();
 }
 
 /** Load a place and start playing in it. `here`: the place is where the visitor is ("Where I am"), which is never counted. */
@@ -690,11 +862,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
       const p = party;
       // the depot and its orders board, in the panel of a home of the player's (`depotUi.ts`)
       const dep = new DepotUi({ game, toast,
-        ready:()=>!!garage?.drivers().hired,
+        ready:()=>!!garage?.drivers().hired && (!companyClosed() || !!depot?.depot().depot),
         owned:()=>homes?.mine().homes ?? [],
         canMove:()=>!garage?.drivers().hires.some(h=>h.route.stock) && !company?.book.freight,
         spend:price=>!!homes?.spend(price),
-        resume:()=>{if(menuOpen)setPause(false);}, quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
+        resume:()=>{if(menuOpen)setPause(false);}, quiet: () => !!secret || tutoring() || (!!rival && !game!.run.over), homeTown: () => homes?.homeTownAt() ?? null, stored: () => changed() });
       depot = dep;
       (window as unknown as { depot: DepotUi }).depot = dep;
       homes = new HomesUi({
@@ -707,7 +879,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         save: () => save(),
         place: () => placeName,
         firstHome: welcomeHome,
-        explainingFlat: () => flatTold ? 'told'
+        // (the haulage opening's trial: the player inherited a flat, so no word and no card about buying a first one)
+        inherited: () => !!opening?.begun(),
+        explainingFlat: () => opening?.running() ? 'wait' : flatTold ? 'told'
           : step === LAST_STEP && !BAKED && !storyQuiet() && !!game && !game.run.over && game.delivered <= 1 ? 'wait' : undefined,
         card: missionCard,
         openHomes: () => setPause(true, 'estate'),
@@ -735,7 +909,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         game,
         toast,
         // nor during a run a friend sent: one of the garage's jobs would throw their challenge away
-        quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
+        quiet: () => !!secret || tutoring() || (!!rival && !game!.run.over),
         stored: () => changed(),
         card: missionCard,
         blocked: offersBlocked,
@@ -759,7 +933,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         people: () => homes?.staffPeople() ?? [],
         // an order from the depot's board, driven: a line for a van (`depot.ts`)
         lineOf: (id) => dep.lineOf(id),
-        chapterReady:()=>companyDemo || !!story?.reached(11),
+        chapterReady:companyOpen,
         depotId:()=>dep.depot().depot?.home,
         depotLevel:()=>dep.depot().depot?.level??1,
         canShip:(r,amount,units)=>dep.crewShip(r,amount,units),
@@ -769,10 +943,80 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         },
       });
       (window as unknown as { garage: GarageUi }).garage = garage;
+      // the repair at a pump (`pumpTrial.ts`): on with the haulage opening, in the live game too; a job on board
+      // allows none there (`jobs` is a test word's, read on a preview and the dev server only).
+      // With the switch off nothing is made. Quiet as the garage is; its own gates are in `pumpUi.ts`, and a
+      // job on board is one of them, so `blocked` here is the screen alone, not `offersBlocked`
+      // The haulage opening's trial switches the pumps on too: its fifth drive ends at one, where the first repair
+      // is free (`free`, `freeUsed`), and after it every pump repairs at the price for as long as that switch is on
+      if (PUMP_TRIAL.on || OPENING_TRIAL.on) {
+        const g = garage;
+        (window as unknown as { pump: PumpUi }).pump = new PumpUi({
+          game,
+          trial: { on: true, jobs: PUMP_TRIAL.jobs },
+          free: () => !!opening?.repairDue(),
+          freeUsed: () => opening?.repaired(),
+          // (the opening's free repair waits for the button on its own card, `OpeningUi.askRepair`)
+          freeAsk: (repair) => !!opening?.askRepair(repair),
+          toast,
+          // with the haulage opening's trial on, the pump's own card (the paid repair) is painted as the opening's
+          // pump is; with `?try=pump` alone it is the card it was
+          card: OPENING_TRIAL.on
+            ? (...a) => {
+                missionCard(...a);
+                // (the painting is the uncle's van at the pump: any other car gets the plain band)
+                openingLook(game!.car?.kind === 'van' ? 'pump' : 'repair');
+              }
+            : missionCard,
+          quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over),
+          blocked: () => screenBusy() || !!$('team-hud').querySelector('.team-sheet'),
+          budget: () => homes?.budget() ?? game!.cash,
+          spend: (amount) => {
+            if (homes) return homes.spend(amount);
+            if (game!.cash < amount) return false;
+            game!.cash -= amount;
+            save();
+            return true;
+          },
+          customer: (car) => g.customerCar(car),
+        });
+      }
+      // the haulage opening: made after the pump's screen, whose hold on a station's job card it wraps
+      if (OPENING_TRIAL.on) {
+        opening = new OpeningUi({
+          game,
+          trial: OPENING_TRIAL,
+          card: missionCard,
+          blocked: screenBusy,
+          firstStep,
+          name: lastName,
+          touch: () => document.body.classList.contains('touch'),
+          invalidate: invalidateBoxes,
+          // "The Keys" at the van's handover (`films.ts`): its player shows it once a browser, or not at all
+          // where films are switched off; the game stands still behind it and goes on when it ends or is skipped
+          film: () => films.offer('keys'),
+          before: chaptersGone,
+          packages: () => homes?.packagesAgain(),
+          // Home, the trial's own screen (`openingHome.ts`): the game waits behind it as behind a card
+          hold: cover,
+          home: homeShown,
+          // "Drive a taxi" on Otto's card in Home: a fare begins as by the company's own "Pick up a passenger"
+          taxi: () => company?.drive(),
+          look: openingLook,
+          ...openingPage(),
+        });
+        (window as unknown as { opening: OpeningUi }).opening = opening;
+        game.events.push((e) => {
+          if (e.kind !== 'delivered' || opening?.stage() !== 'done' || jobSince) return;
+          jobSince = true;
+          askWait = FEEDBACK_S;
+        });
+        game.ticks.push(askHow);
+      }
       // the drivers' cars on their routes, paying for each trip (`crewUi.ts`)
       {
         const g = garage;
-        const crew = new CrewUi({ game, toast, welcomeCab: teamTrial(), quiet: () => !!secret || step >= 0 || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
+        const crew = new CrewUi({ game, toast, welcomeCab: teamTrial(), quiet: () => !!secret || tutoring() || (!!rival && !game!.run.over), staff: () => g.drivers(), kept: () => g.kept(), trip: (car) => g.trip(car) });
         (window as unknown as { crew: CrewUi }).crew = crew;
         company=new CompanyUi({game,garage:g,crew,depot:dep,homes,city:()=>placeName,changed,
           pickMap: chosen => {
@@ -782,7 +1026,8 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           },
           record: text => story?.record(text),
           travel:(at,name)=>{setPause(false); save(); setScreen('start'); setMode('jobs'); void go({lat:at.lat,lon:at.lon},name);},
-          ready:()=>companyDemo || !!story?.reached(11),
+          ready:companyOpen,
+          closed:companyClosed,
           available:()=>!storyQuiet() && step<0 && !!homes?.atHomeTown() && (companyDemo || !!story?.reached(11)),
           leave:()=>{setPause(false);openJobs(false);},toast});
         if(import.meta.env.VITE_PREVIEW) Object.assign(window,{company});
@@ -794,10 +1039,10 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         show: (el, ms, tap) => showEl(el, ms, document.body.classList.contains('touch') ? undefined : tap, false),
         openStory: () => setPause(true, 'story'),
         // a card, the menu, the map, the result, the tour: the messages wait
-        blocked: () => offersBlocked() || step >= 0,
+        blocked: () => offersBlocked() || tutoring(),
         introducing: () => teamTrial() || !$('street-call').hidden ||
           (!!company && !company.book.milestones.taxiShift && !!garage?.drivers().hires.some(h => h.route.fare)),
-        quiet: storyQuiet,
+        quiet: () => storyQuiet() || chaptersGone(),
         goHome,
         closeMenu: () => setPause(false),
         stored: () => changed(),
@@ -820,7 +1065,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
         cover,
         blocked: offersBlocked,
         // not while a city is guessed, a friend's run or party from a link is played, or the tour is on
-        quiet: () => storyQuiet() || step >= 0,
+        quiet: () => storyQuiet() || tutoring(),
         runOver,
         save: () => save(),
         // the note on the open jobs after a run speaks of another mission than the bell's
@@ -879,7 +1124,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           const el = $('movein');
           const savings = $('savings');
           const mine = homes?.mine();
-          const hideSavings = !mine || mine.homes.length > 0 || storyQuiet() || !!BAKED;
+          const hideSavings = !mine || mine.homes.length > 0 || storyQuiet() || !!opening?.begun() || !!BAKED;
           if (hideSavings !== savings.hidden) savings.hidden = hideSavings;
           if (!savings.hidden) {
             const price = mine?.reno?.price ?? FIXER_MIN;
@@ -891,7 +1136,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
             put('flat-label', T.arrival.flat);
             put('flat-total', fmtMoney(balance) + ' / ' + fmtMoney(price));
           }
-          if (!homes || m.end || storyQuiet()) {
+          if (!homes || m.end || storyQuiet() || opening?.begun()) {
             el.hidden = true;
             return;
           }
@@ -920,7 +1165,19 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     }
     guidance.reset();
     recovering = false;
-    await game.start(at, afterRun ? 'van' : 'sedan');
+    // the haulage opening's trial takes this place, unless it is a city to guess, a friend's run, party or
+    // invitation, a Christmas wish or a sample: those keep their own start. From the drive home on, beside the van
+    // (nor for a player from before who has not chosen the story: `game/returning.ts`)
+    const who = returning();
+    const opens = !!opening?.wanted({ other: !!who && !inStory(who), guess: dropping || !!secret, sent: !!sent, party: !!linkParty, invite: !!linkInvite || (asksChristmas(location.search) && !xmasStarted), demo: companyDemo || afterRun, baked: !!BAKED });
+    await game.start(at, afterRun || (opens && opening!.inVan()) ? 'van' : 'sedan');
+    // its places are laid out now, before the visit's way of playing is chosen: where the streets yield none
+    // (a thin map) the visit is today's, with its run of three
+    const opened = opens && opening!.lay();
+    // a browser that finished the opening, the switch still on: the visit is Home's (`openingUi.ts`, the loop
+    // after the opening) and begins in open play, as the opening's own does. A run of three, which a visit
+    // without the tour begins with, kept Home from opening at the home. A rule of the trial, not a decision
+    const homeVisit = !opened && !!opening?.homeVisit();
     chase.reset();
     // a new place: the story's visit begins again (its first seconds, its line)
     story?.arrived();
@@ -933,7 +1190,7 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     // automatically the Christmas's runs", new players too "for the time being until Christmas"). Not a city to
     // guess, nor a friend's run, party or birthday wish; a Christmas wish from a link is one, to the address in it
     const wish = linkInvite?.inv.kind === 'xmas' ? linkInvite.inv : null;
-    const xmasNow = !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && startXmas(wish?.home ? { home: at } : {});
+    const xmasNow = !opened && !homeVisit && !companyDemo && !dropping && !sent && !linkParty && (!linkInvite || !!wish) && (!xmasStarted || !!wish) && (!xmasByLink || !!wish) && startXmas(wish?.home ? { home: at } : {});
     if (wish && !xmasNow) {
       // a wish whose run cannot begin (opened after 26 December, or no home here a run can be laid out to): the
       // game as usual, under the wish's greeting, which says why no tree is on a car (`arrive`). Kept, the link
@@ -954,6 +1211,11 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
     }
     // a run a friend sent is a run, whatever the start screen is set to; a friend's party starts once the place is shown
     else if (linkParty || linkInvite) game.openPlay();
+    // the opening is the visit's first place: no run of three, and no Christmas run after it in the same visit
+    else if (opened || homeVisit) {
+      game.openPlay();
+      xmasStarted = true;
+    }
     else if (sent || mode === 'run') startRun(sent?.course ?? null);
     else game.openPlay();
     rival = sent;
@@ -1028,6 +1290,8 @@ function arrive(): void {
         : T.inviteArrive(inviteShown.name)
     : rival
     ? T.runRivalArrive(rival.name, fmtMoney(rival.score), fmtTime(rival.seconds), rival.course.legs.length)
+    : opening?.running()
+    ? opening.arriveLine()
     : game?.run.over
       ? teamTrial() && companyDemo && garage?.drivers().hires[0] ? T.teamHello(garage.drivers().hires[0].name)
       : companyDemo ? crewTrial() && garage?.routes().some(r => r.fare) ? T.crewReturn : T.companyStart : vanDemo && game.delivered === 3 && !homes?.mine().homes.length ? T.vanStart : T.openJobsArrive
@@ -1063,6 +1327,7 @@ function withoutChallenge(): string {
 function begin(): void {
   $('thin').hidden = true;
   setScreen('play');
+  lineOver();
   if (placeKnown) arrive();
   // a friend's party from the link: its card, then the party. Not the tour of the deliveries, which says
   // nothing true of a party: a new player is told how to take a car once the party starts (`runOver`)
@@ -1088,6 +1353,9 @@ function begin(): void {
     setTimeout(() => playing && secret && !game?.car && toast(document.body.classList.contains('touch') ? T.walkTouch : T.walkKeys, 'info'), guessRival ? 6200 : 3400);
     return;
   }
+  // the haulage opening's trial: its places were laid out as the place was loaded (`lay`), and it leads from
+  // here. Where none could be (a thin map), the visit is today's
+  if (opening?.running() && opening.begin()) return;
   // open jobs from the start: say where they are, once the place's name has been read
   if (game?.run.over && coached()) {
     if (companyDemo || vanDemo) return;
@@ -1101,7 +1369,9 @@ function begin(): void {
   // at Christmas the car beside them has the tree on its roof: that one
   const touch = document.body.classList.contains('touch');
   if (coached()) toast(game?.xmas?.onCar && !game.job ? (touch ? T.xmasGetInTouch : T.xmasGetInKeys) : touch ? T.walkTouch : T.walkKeys, 'info');
-  else if (step < 0) {
+  // (a browser that began the haulage opening's trial gets no tour while that switch is on: the opening does
+  // not write that the tour was had)
+  else if (step < 0 && !opening?.begun()) {
     step = 0;
     // The scene is drawn before the tutorial DOM. Arm the ring now so the
     // renderer can show it on the very frame that finishes the descent.
@@ -1120,7 +1390,7 @@ function screenBusy(): boolean {
   return !playing || menuOpen || mapOpen || welcoming || guessing || !$('result').hidden || results.pending || !$('thin').hidden;
 }
 function offersBlocked(): boolean {
-  return !!game?.offersPaused || screenBusy() || !!$('team-hud').querySelector('.team-sheet');
+  return !!game?.offersPaused || screenBusy() || !!$('team-hud').querySelector('.team-sheet') || !!opening?.running();
 }
 
 /** the card with the four names is up and the game waits behind it */
@@ -1145,6 +1415,7 @@ function welcomeHome(what: string, rent: string, worn: boolean): void {
     : T.firstHomeCanSave;
   $('btn-firsthome-save').hidden = saving || !savingOpen;
   $('firsthome-save').hidden = !savingOpen;
+  if (chaptersGone()) $('btn-firsthome-go').textContent = T.continueJobs;
   $('firsthome').hidden = false;
 }
 /** A card over the game that waits for a yes or a no (the homes' mission). */
@@ -1163,6 +1434,11 @@ function missionCard(title: string, text: string, yes: string, no: string, answe
   $('mission-title').textContent = title;
   $('work-terms').hidden = true;
   $('mission').removeAttribute('data-contact');
+  // (the haulage opening's trial paints its own cards by this attribute, `openingLook`: a card of today's game
+  // shown later in the same visit is never painted. With the switch off the attribute is never there)
+  $('mission').removeAttribute('data-opening');
+  const fact = document.getElementById('opening-fact');
+  if (fact) fact.hidden = true;
   $('mission-text').textContent = text;
   $('btn-mission-yes').textContent = yes;
   $('btn-mission-no').textContent = no;
@@ -1182,6 +1458,42 @@ function closeMission(yes: boolean | null): void {
   const answer = missionAnswer;
   missionAnswer = null;
   if (yes !== null) answer?.(yes);
+}
+/**
+ * The card just shown gets a painting of the haulage opening's trial (`openingUi.ts`, `OpeningLook`; the pump's
+ * card: `pump`). Called by the trial's own hosts only, right after `missionCard`, which takes the mark off again
+ * as the next card opens. The look only (`styles.css`, `body.haulage #mission[data-opening]`).
+ */
+function openingLook(which: string, facts?: OpeningFact[]): void {
+  if (!OPENING_TRIAL.on) return;
+  $('mission').dataset.opening = which;
+  // the facts under the line (the free repair: the van's condition with its bar, the price struck out and "On
+  // the house"), a row each. The element is made the first time a card has any, so with the switch off the
+  // page never holds it; a card without one hides it
+  let box = document.getElementById('opening-fact');
+  if (!box && facts?.length) {
+    box = document.createElement('div');
+    box.id = 'opening-fact';
+    $('mission-text').after(box);
+  }
+  if (!box) return;
+  box.hidden = !facts?.length;
+  box.replaceChildren(...(facts ?? []).flatMap((f) => {
+    const row = document.createElement('p');
+    const [label, struck, now] = [document.createElement('span'), document.createElement('s'), document.createElement('b')];
+    label.textContent = f.label;
+    struck.textContent = f.struck ?? '';
+    struck.hidden = !f.struck;
+    now.textContent = f.now;
+    row.append(label, struck, now);
+    if (f.bar === undefined) return [row];
+    const bar = document.createElement('i');
+    bar.className = 'bar';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.append(document.createElement('i'));
+    (bar.firstChild as HTMLElement).style.width = `${f.bar}%`;
+    return [row, bar];
+  }));
 }
 $('btn-mission-yes').addEventListener('click', () => closeMission(true));
 $('btn-mission-no').addEventListener('click', () => closeMission(false));
@@ -1822,7 +2134,7 @@ function showBoard(run: Score | null): void {
   }
   $('btn-newrun').hidden = !game?.world;
   // after a run, the story goes on where it is open: the way out of the result says so (not on a friend's run)
-  const storyOn = !!run && !rival && !storyQuiet() && !!story && story.open >= 1 && story.open <= BUILT;
+  const storyOn = !!run && !rival && !storyQuiet() && !chaptersGone() && !!story && story.open >= 1 && story.open <= BUILT;
   $('btn-close').textContent = document.body.dataset.screen !== 'play' ? T.close : run ? (storyOn ? T.continueStory : T.continueJobs) : T.keepDriving;
   $('btn-close').classList.toggle('primary', storyOn);
   $('next-fare').hidden=!run || !!rival || !company || !!secret || !!BAKED;
@@ -2001,7 +2313,8 @@ const testChase = !!import.meta.env.VITE_PREVIEW && query.has('first5') && query
 function paint(h: Hud): void {
   const prompt = $('recovery');
   if (!prompt.hidden && (!game?.atRecovery || game.car || game.retryFare)) prompt.hidden = true;
-  put('cash', fmtMoney(h.cash));
+  // (the haulage opening's trial shows the uncle's debt as a minus: on the screen only, `game.cash` is as it is)
+  put('cash', opening?.cashText(h.cash) ?? fmtMoney(h.cash));
   chase.paint(h.pursuit);
   testChase?.($('heat').hidden && playing && !secret && !rival && !menuOpen && !mapOpen && !welcoming && !guessing);
   const health = $('health');
@@ -2028,7 +2341,13 @@ function paint(h: Hud): void {
   const bellTask = h.target?.kind === 'bell' ? doorbell?.taskLine(far(toGoal)) ?? null : null;
   paintSkill(h);
   const fare=game?.order?.fare;
-  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !game?.order;
+  // the haulage opening's trial: where its drive leads
+  const openingTask = h.target?.kind === 'guide' && !h.job && !h.find ? opening?.taskLine(far(toGoal)) ?? null : null;
+  // after the opening, Otto is back with something to report (`openingUi.ts`, `reportLine`): the task says so
+  // while nothing else is the task, once the beat is over and his line was said (`reportBeat`; the way leads home
+  // then, so this is mostly `openingTask` above). A job or an order the player begins has the box until it ends
+  const reportTask = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !game?.order ? opening?.reportLine(far) ?? null : null;
+  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !reportTask && !game?.order;
   if ($('job').hidden !== hideJob) {
     $('job').hidden = hideJob;
     invalidateBoxes();
@@ -2037,9 +2356,9 @@ function paint(h: Hud): void {
     $('job').classList.toggle('late',!!h.job && h.job.left<10);
     $('job').dataset.kind= fare?'taxi':'supply';
     const label= fare ? h.job ? fare.destination : passengerCar(game.car) ? T.pickFare+' '+fare.passenger : T.rideCar
-      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : T.jobSupply;
+      : game.order.stock==='in' ? T.supplyLeg : game.order.stock==='out' ? T.sellLeg : opening?.orderName(game.order.id) ?? T.jobSupply;
     const title = fare && h.target && h.target.metres < 12 && passengerCar(game.car) ? T.rideStop : label;
-    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job ? fmtTime(h.job.left) : '',
+    const metrics = [fmtM(h.job?.road ?? h.job?.metres ?? toGoal), h.job && !opening?.held(game.order.id) ? fmtTime(h.job.left) : '',
       game.order.pay ? fmtMoney(game.order.pay) : ''].filter(Boolean).join(' · ');
     const job = $('job');
     if (job.textContent !== title + metrics) {
@@ -2055,6 +2374,10 @@ function paint(h: Hud): void {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'bell';
     put('job', bellTask);
+  } else if (openingTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'story';
+    put('job', openingTask);
   } else if (!h.job && h.find) {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'find';
@@ -2063,6 +2386,10 @@ function paint(h: Hud): void {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'story';
     put('job', storyTask);
+  } else if (reportTask) {
+    $('job').classList.remove('late');
+    $('job').dataset.kind = 'story';
+    put('job', reportTask);
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
@@ -2244,7 +2571,7 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
     void s.offsetWidth;
     s.classList.add('bump');
     if (e.combo > 1) pop(T.skillBanked(e.points), [near[0], near[1] + 0.12], 'big');
-    if (e.levelUp !== null) levelUp(e.levelUp);
+    if (e.levelUp !== null) levelUp(e.levelUp, e.levelFrom);
     changed();
   } else if (e.kind === 'bonus') {
     // below the car when a level comes with it, clear of the banner across the middle
@@ -2255,7 +2582,7 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
     s.classList.remove('bump');
     void s.offsetWidth;
     s.classList.add('bump');
-    if (e.levelUp !== null) levelUp(e.levelUp);
+    if (e.levelUp !== null) levelUp(e.levelUp, e.levelFrom);
     changed();
   } else if (e.kind === 'lost') {
     pop(T.skillChainLost, near, 'bad');
@@ -2268,7 +2595,11 @@ function skillSaid(e: SkillEvent, at: [number, number] | null): void {
 
 /** A new level: a banner across the middle for a few seconds, over the game but not in its way. */
 let levelT = 0;
-function levelUp(level: number): void {
+function levelUp(level: number, from?: number): void {
+  // counted as it is reached, with the number the banner shows (`countLevel`), also where the banner stays away
+  if (!BAKED) countLevel(level, from);
+  // (not while the haulage opening's trial runs: one new thing per drive, and this banner came up with Otto's ask)
+  if (opening?.running()) return;
   $('levelup-title').textContent = T.levelUpTitle;
   $('levelup-name').textContent = T.levelUpName(level + 1, T.skillLevels[rankOf(level)]);
   $('levelup-next').textContent = T.levelUpNext;
@@ -2283,6 +2614,14 @@ function levelUp(level: number): void {
 /** The total under the cash (once there is any), and the combo open. */
 function paintSkill(h: Hud): void {
   const s = h.skill;
+  // (the haulage opening's trial keeps the row away while it runs: the opening introduces no driving skill)
+  if (opening) {
+    const off = opening.running() ? 'none' : '';
+    if ($('skill').style.display !== off) {
+      $('skill').style.display = off;
+      invalidateBoxes();
+    }
+  }
   // the level and a bar to the next, the open combo shown paler on top of it
   const { level, from, next } = levelOf(s.total);
   put('skill-lv', T.skillHud(level + 1, T.skillLevels[rankOf(level)]));
@@ -2485,9 +2824,10 @@ function frame(now: number): void {
   paint(h);
   tour(h, dt);
   const localJobs = !BAKED && !!company && !storyQuiet();
-  company?.team?.paint(!localJobs || screenBusy() || step >= 0,teamPointer);
+  company?.team?.paint(!localJobs || screenBusy() || tutoring(),teamPointer);
   document.body.classList.toggle('team-lift', company?.team?.drive.active?.trip.task === 'lift');
-  street.paint(game, dt, screenBusy() || step >= 0 || !!secret, !!homes?.homeInvite,
+  // (with the haulage opening's trial begun, no invitation to a first flat: the player inherited one; `storyQuiet`)
+  street.paint(game, dt, screenBusy() || tutoring() || !!secret, !!homes?.homeInvite && !opening?.begun(),
     localJobs && passengerCar(game.car), localJobs);
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
@@ -2604,7 +2944,7 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (!on) return;
   $('tab-game').hidden = !playing;
   $('tab-estate').hidden = $('tab-trophies').hidden = !!secret;
-  $('tab-story').hidden = !story || storyQuiet();
+  $('tab-story').hidden = !story || storyQuiet() || chaptersGone();
   if (tab === 'story' && $('tab-story').hidden) tab = playing ? 'game' : 'estate';
   const tabs: Array<[MenuTab, string]> = [['game', 'game'], ['story', 'story'], ['estate', 'estate'], ['trophies', 'trophies']];
   for (const [t, id] of tabs) {
@@ -2618,10 +2958,21 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
   if (tab === 'story') story?.draw($('pane-story'), playing);
   if (tab === 'estate') drawEstate();
   if (tab !== 'game') return;
-  $('business').hidden=!!secret || !!rival || !company || step>=0 || !!BAKED;
+  paintReminder();
+  $('business').hidden=!!secret || !!rival || !company || tutoring() || !!BAKED;
   if (!$('business').hidden) company?.menu($('business'), companyDemo || vanDemo);
+  pauseTop();
+}
+/**
+ * The first tab's line and its first row of buttons, as the game stands now. Asked as the menu opens, and again
+ * as the page is seen again with the menu up: the menu comes up by itself when the page goes out of sight, and
+ * Otto's delivery goes on meanwhile (`openingUi.ts`, `away`).
+ */
+function pauseTop(): void {
   const jobs = !!game?.run.over;
-  $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare;
+  $('btn-home-way').hidden = true;
+  // (while the haulage opening's trial runs there is no run of three to switch to: a run took its arrow and its task away)
+  $('btn-switch').hidden = !!secret || !!game?.order || !!game?.retryFare || !!opening?.running();
   if (secret) {
     $('pause-line').textContent = T.pauseGuess;
     return;
@@ -2636,9 +2987,17 @@ function setPause(on: boolean, tab: MenuTab = 'game'): void {
     $('btn-switch').textContent = T.stopLooking;
     return;
   }
-  $('pause-line').textContent = jobs ? T.pauseJobs : rival ? T.pauseRival(rival.name) : T.pauseRun;
   $('btn-switch').textContent = jobs ? T.startRun : T.doJobs;
+  // after the opening, Otto is back with something to report (the owner, 25 December 2026: "Yes build the task
+  // box, menu button and badge"): the line says so and "Drive home" is the first button. The others are as ever
+  const report = opening?.reportMenu((m) => ` · ${fmtM(m)}`) ?? null;
+  $('btn-home-way').hidden = !report;
+  $('pause-line').textContent = report ?? (jobs ? T.pauseJobs : rival ? T.pauseRival(rival.name) : T.pauseRun);
 }
+$('btn-home-way').addEventListener('click', () => {
+  setPause(false);
+  opening?.wayHome();
+});
 $('btn-menu').addEventListener('click', () => {
   $('btn-menu').blur();
   setPause(true);
@@ -2731,9 +3090,48 @@ function ring(points: number): string {
 }
 
 let buttonShows = '';
+/** the house of the button as the page has it, and the Home glyph of the haulage opening's trial (`home.svg` of the approved artwork) */
+const HOUSE_PATH = $('btn-estate').querySelector('.house')!.getAttribute('d')!;
+const HOME_PATH = 'M10 22l10-10 10 10h-3v1h6v8H22v-7h-5v7h-4v-9z';
+/** the trial's Home button was hidden on this page and has not been in view since: its first showing is marked (`data-new`) */
+let homeWasHidden = false;
+const homePainted = homeScreen();
+/** Home of the haulage opening's trial is shown or taken away; the Home button is no longer new once Home was seen. */
+const homeShown: ReturnType<typeof homeScreen> = (shown, act) => {
+  if (shown) delete $('btn-estate').dataset.new;
+  homePainted(shown, act);
+};
 /** The house button: the ring fills with home points toward a house; the number is the flats they buy now. */
 function estateButton(): void {
   const b = $('btn-estate');
+  // the haulage opening's trial: the house button is the Home button once the opening was begun in this
+  // browser (`openingUi.ts`, `homeButton`): no home points, and the badge is Otto's deliveries to report
+  const home = game?.world ? opening?.homeButton() : null;
+  if (home) {
+    const shows = `home ${home.show} ${home.badge}`;
+    if (shows === buttonShows) return;
+    buttonShows = shows;
+    b.hidden = !home.show;
+    b.classList.remove('full');
+    b.dataset.home = 'true';
+    // the look (the study's Home glyph; a green edge the first time the button comes into view on this page)
+    b.querySelector('.house')!.setAttribute('d', HOME_PATH);
+    if (!home.show) homeWasHidden = true;
+    else if (homeWasHidden) {
+      homeWasHidden = false;
+      b.dataset.new = 'true';
+    }
+    b.querySelector<SVGElement>('.fill')!.style.visibility = 'hidden';
+    $('estate-free').hidden = !home.badge;
+    $('estate-free').textContent = String(home.badge);
+    b.setAttribute('aria-label', T.openingHome);
+    return;
+  }
+  if (b.dataset.home) {
+    delete b.dataset.home;
+    delete b.dataset.new;
+    b.querySelector('.house')!.setAttribute('d', HOUSE_PATH);
+  }
   const hide = !game?.world || !!secret;
   const points = homes ? homes.pointsNow() : loadPoints();
   const n = owned().homes.length;
@@ -2829,12 +3227,18 @@ $('btn-estate').addEventListener('click', () => {
   asks.length = 0;
   nudgeButton();
   if (go) go();
+  // the haulage opening's trial: the button opens Home
+  else if (opening?.homeButton()) opening.tapHome();
   else setPause(true, 'estate');
 });
 /** No story now: a city being guessed, a friend's run from a link, or a friend's party from a link while it is on. */
 function storyQuiet(): boolean {
   // (a Christmas wish whose run could not begin is only a greeting: it keeps nothing quiet)
-  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party);
+  // (nor while the haulage opening's trial runs: it sends none of the story's or the journey's words; nor,
+  // with that switch on, in a browser that began or finished it: the player inherited a flat, and today's
+  // story would ask them to save for a first one. A trial rule: what follows the opening is the owner's. Who had a
+  // game before it keeps what is not a chapter: the doorbell, the company, the jobs' introductions; `chaptersGone`)
+  return !!secret || !!rival || !!linkParty || !!linkInvite || ((!!partyShown || (!!inviteShown && !wishLate)) && !!game?.party) || !!opening?.running() || (!!opening?.begun() && !chaptersGone());
 }
 
 /** The story's way home: the town of the first home, beside it; or beside the home `to`, where a chapter happens. */
@@ -3059,6 +3463,22 @@ addEventListener('keydown', (e) => {
 });
 $('btn-anyway').addEventListener('click', begin);
 addEventListener('pagehide', () => save());
+// the haulage opening's trial: Otto's trip goes on while the page is closed or out of sight (`OpeningUi.away`)
+addEventListener('pagehide', () => opening?.away(true));
+/**
+ * The page is seen again. What Otto finished meanwhile is on the Home button and in the menu at once: the menu
+ * came up by itself as the page went out of sight, and neither is painted again while the game waits behind it.
+ * Until 25 December 2026 the button showed no number until the menu was closed (the owner on his iPad that day:
+ * "At this point the game told me Otto is back from the first delivery but to me it seems nothing s going on").
+ */
+function seenAgain(): void {
+  opening?.away(false);
+  if (!game?.world || !playing) return;
+  estateButton();
+  if (menuOpen && !$('pane-game').hidden) pauseTop();
+}
+addEventListener('pageshow', (e) => e.persisted && seenAgain());
+document.addEventListener('visibilitychange', () => (document.hidden ? opening?.away(true) : seenAgain()));
 
 // saving online, for a player who enters a name; without one none of it contacts anyone.
 // It opens with the first home bought (or for a player already saving); a link to a saved game works
@@ -3080,6 +3500,16 @@ const savingTrial = ((): boolean => {
     return true;
   }
 })();
+// a player from before the haulage opening is asked first, before a place starts (its trial only); with a link that
+// brings a game from another device, once that game is here
+const askNow = (): Promise<'plain' | 'story'> | null => {
+  const who = returning();
+  return !BAKED && who && cardDue(who) && !ownStart(location.search) ? askReturning(who.kind === 'played') : null;
+};
+// first, a change of games that could not be made: said once, and the game goes on as it is
+const unchanged = gamesChanged() === 'failed' ? noticeCard(T.returning.notKept) : gamesChanged() === 'stuck' ? noticeCard(T.returning.halfway) : null;
+const asked = new URLSearchParams(location.search).has('save') ? null : unchanged ? unchanged.then(() => askNow() ?? 'plain') : askNow();
+paintReminder();
 if (!BAKED && savingTrial) {
   // a game saved on another device comes first: it replaces what this browser has, then the page starts again
   if ((await cloudArrive((name) => confirm(T.replaceGame(name)))) === 'reload') location.reload();
@@ -3098,6 +3528,9 @@ const code = BAKED ? null : new URLSearchParams(location.search).get('c');
 const sentRun = code ? readChallenge(code) : null;
 if (!BAKED) cameByVideo(new URLSearchParams(location.search));
 if (!BAKED) countVisit(new URLSearchParams(location.search));
+// the haulage opening: a browser that finished it is here again (nothing is sent from a preview)
+if (!BAKED && OPENING_TRIAL.on) countOpeningBack();
+if (!BAKED && OPENING_TRIAL.on) countSameDayBack();
 if (sentRun) countOpened(sentRun.course.start);
 // a friend's party: not counted, as the owner asked (23 November): "we do not reward or count the actual played links yet"
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');
@@ -3127,10 +3560,22 @@ else if (sentParty) {
   linkParty = sentParty;
   void go(sentParty.home, sentParty.place || undefined);
 } else if (sentGuess) void drop(sentGuess);
-else if (fromLink) void go(fromLink);
-else if (linked) {
-  $<HTMLInputElement>('q').value = linked;
-  void search(linked);
+else {
+  const startLinked = (): boolean => {
+    if (fromLink) void go(fromLink);
+    else if (linked) {
+      $<HTMLInputElement>('q').value = linked;
+      void search(linked);
+    }
+    return !!fromLink || !!linked;
+  };
+  const answer = asked ?? askNow();
+  if (!answer) remindOver = startLinked();
+  // the story starts where the address leads, else where the player last was
+  else void answer.then((how) => {
+    const at = load().at;
+    if (!startLinked() && how === 'story' && at) void go(at);
+  });
 }
 
 // The live build drops the stream tuner entirely, including the directory endpoints.

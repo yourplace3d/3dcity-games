@@ -31,7 +31,7 @@ try {
   const story = () => page.evaluate(() => JSON.parse(localStorage.getItem('3da-story') ?? 'null'));
 
   console.log('A player who has met the three at the stations, the day after');
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('3da-mode', 'jobs');
@@ -43,7 +43,7 @@ try {
       JSON.stringify({ v: 1, open: 6, opened: day, last: day, done, first: day, kinds: ['supply', 'rush', 'clean'], said: ['regulars', 'thanks-supply', 'thanks-rush', 'thanks-clean'], inbox: [{ who: 'pump', from: 'Laura · the pump', text: "Delivered, and the load in one piece. You'll do.", day }], pending: [], turn: 0, sofar: [], offered: {}, names: { region: 'german', pump: 'Laura', flame: 'Thomas', shield: 'Sarah', neighbour: 'Stefan', friends: ['Nicole', 'Jan', 'Anna'] } }),
     );
   });
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });
   assert.equal(await page.locator('body').getAttribute('data-screen'), 'play', await page.locator('#status').textContent());
   // the test browser is slow: let the story's clock run as if a while had been played

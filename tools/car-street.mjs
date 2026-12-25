@@ -40,7 +40,7 @@ try {
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline' } }));
-      await page.goto(`${base}?check=1&try=nosnow${tag === 'before' ? ',boxcars' : ''}#${at}`);
+      await page.goto(`${base}?check=1&try=classic,nosnow${tag === 'before' ? ',boxcars' : ''}#${at}`);
       await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 240000 });
       await page.waitForTimeout(1500);
       await page.addStyleTag({ content: '.card, #sale, .sale, .tour, #tour, .toast { display: none !important; }' });

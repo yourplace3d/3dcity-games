@@ -28,7 +28,7 @@ const shot = async name => {
   await page.screenshot({path: process.env.SHOTS + '/' + name + '.png'});
 };
 try {
-  const url = process.env.PREVIEW_URL || server.resolvedUrls.local[0] + '?try=team,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449';
+  const url = process.env.PREVIEW_URL || server.resolvedUrls.local[0] + '?try=classic,team,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449';
   const visit = async () => {
     await page.goto(url);
     console.log('build',await page.evaluate(()=>document.querySelector('script[type=module][src]')?.src));

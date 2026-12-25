@@ -37,6 +37,7 @@ for (const size of sizes) {
     // never write to the live online save or the play counts
     await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this check' } }));
     const t0 = Date.now();
+    // no word in the address: a fresh browser gets the game's opening (the haulage opening, since 24 December 2026)
     await page.goto(base);
     await page.screenshot({ path: `${out}/${size.name}-start.png` });
     await page.goto(`${base}?check=1#${place}`);
@@ -69,6 +70,8 @@ for (const size of sizes) {
 // The Story tab with a chapter that happens in another town: the tenants' dispute in Paris (chapter 8),
 // opened while playing in Hamburg, in German. Shows the way there ("Hin: Paris"), the open chapter and the
 // message marked "Jetzt" that can be tapped, and where a tap on the chapter leads. Never fails the check.
+// With `try=classic`, the game as it was before the haulage opening: with that opening the chapters are gone for a
+// player from before ("the old chapters are just gone", the owner, 24 December 2026), who is first asked by a card.
 const day = new Date().toISOString().slice(0, 10);
 const now = Date.now();
 const house = { id: 'w1', lat: 48.87905, lon: 2.29452, kind: 'house', paid: 240000, street: 'Rue des Acacias', place: 'Paris', at: now - 10 * 86400000 };
@@ -100,7 +103,7 @@ for (const size of sizes) {
   page.on('pageerror', (e) => run.errors.push(e.message));
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: { message: 'Offline for this check' } }));
   try {
-    await page.goto(`${base}?check=1#Hamburg`);
+    await page.goto(`${base}?check=1&try=classic#Hamburg`);
     await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 120000 });
     await page.waitForTimeout(6000);
     await page.evaluate(() => document.querySelector('#btn-menu')?.click());

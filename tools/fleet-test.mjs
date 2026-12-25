@@ -28,7 +28,7 @@ const shot = async name => {
   await page.screenshot({path: process.env.SHOTS + '/' + name + '.png'});
 };
 try {
-  const url = server.resolvedUrls.local[0] + '?try=crew,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449';
+  const url = server.resolvedUrls.local[0] + '?try=classic,crew,nochristmas,radio,rooftrial,nosnow#49.45379,11.07449';
   const visit = async () => {
     await page.goto(url);
     await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play' ||

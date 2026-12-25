@@ -18,7 +18,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*.supabase.co/**', (r) => r.fulfill({ status: 503, json: {} }));
-  await page.goto(`${base}?check=1#${AT}`);
+  await page.goto(`${base}?check=1&try=classic#${AT}`);
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 180000 });
   await page.waitForTimeout(2500);
   const open = () => page.evaluate(() => !document.getElementById('bigmap').hidden);

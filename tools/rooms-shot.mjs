@@ -20,9 +20,9 @@ try {
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       await page.route('**/*.supabase.co/**', (route) => route.fulfill({ status: 503, json: { message: 'Offline' } }));
       await fakeMap(page);
-      await page.goto(base);
+      await page.goto(`${base}?try=classic`);
       await page.evaluate(() => { localStorage.clear(); localStorage.setItem('3da-mode', 'jobs'); localStorage.setItem('3da-coached', '1'); });
-      await page.goto(`${base}?try=${tri},nosnow&n=${Math.random()}#${CITY}`);
+      await page.goto(`${base}?try=classic,${tri},nosnow&n=${Math.random()}#${CITY}`);
       await page.locator('#btn-anyway').click({ timeout: 60000 });
       await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play', null, { timeout: 120000 });
       for (let i = 0; i < 20 && !(await page.evaluate(() => game.landed)); i++) await page.waitForTimeout(2000);

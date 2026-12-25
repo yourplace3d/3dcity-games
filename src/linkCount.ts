@@ -21,6 +21,19 @@
  * opened, its delivery made, as "bday-made", "party-opened" and so on. Not the names, the plan, what is brought,
  * the place or the link (the owner, 30 November 2026: "how many parties get thrown and wishes are sent").
  *
+ * The haulage opening and the pump (`count_play`, kinds "opening", "otto" and "pump"; the owner, 23 December 2026:
+ * "Yes build the counts in"). The game sends them wherever it sends any count, which is the live game; the
+ * database drops these three kinds, and the word "40m" of the kind "duration", until
+ * `docs/supabase/play_counts_opening.sql` is applied on the owner's word. Their words are listed and explained
+ * where they are sent, at the end of this file. With them, and dropped by the database until the same change: a
+ * driving level reached (kind "skill"; the owner, 24 December 2026: "Yes add the three counts with the opening").
+ * And three more words of the kind "opening" (`OPENING_BENCH`; the owner, 24 December 2026: "Yes approved, pass it
+ * to the builder"): where a new opening stands when its first list is finished and paid for.
+ *
+ * A preview and the dev server send nothing. There, each word that would have been counted is kept in a list
+ * in the page's memory with the active minute and second it happened at (`notSent`), and the developer console
+ * shows it as "Counts (not sent)".
+ *
  * What is sent is one word ("made", "opened" or "youtube") and that square, for example "53,10".
  * Not the link, not a name, not the street or the town. The tally is a number per day, word and
  * square. Nothing is kept in the player's browser for it, so a link opened twice is counted twice.
@@ -118,8 +131,32 @@ export function playingAt(at: Place): void {
 
 // ---------------------------------------------------------------- play
 
+/** Seconds of active play on this page: the clock `countTime` keeps (driving or walking, not paused, not on a card). */
+let active = 0;
+export const activeSeconds = (): number => active;
+
+/** A word that would have been counted, and when on the active clock. Kept in memory only, never sent. */
+export interface NotSent {
+  kind: string;
+  detail: string;
+  minute: number;
+  second: number;
+}
+const tally: NotSent[] = [];
+/** What a preview or the dev server would have counted on this page, oldest first. */
+export const notSent = (): readonly NotSent[] => tally;
+const TALLY_MOST = 500;
+
+/** In a preview or on the dev server: the word goes on the list instead of to the database. No network. */
+function keep(kind: string, detail: string): void {
+  if (!isPreview() && !import.meta.env.DEV) return;
+  const s = Math.floor(active);
+  tally.push({ kind, detail, minute: Math.floor(s / 60), second: s % 60 });
+  if (tally.length > TALLY_MOST) tally.shift();
+}
+
 function send(kind: string, detail = ''): void {
-  if (quiet()) return;
+  if (quiet()) return keep(kind, detail);
   // nothing waits for this and nothing depends on it
   void fetch(PLAY, {
     method: 'POST',
@@ -246,15 +283,17 @@ export function timeSpan(seconds: number): string {
 }
 
 /** Each threshold once per touched page, across app switches and bfcache restores.
- * Only active game frames advance this clock. No session identifier is needed. */
-export const DURATION = ['touched', '1m', '5m', '20m'] as const;
+ * Only active game frames advance this clock. No session identifier is needed.
+ * "40m" since 24 December 2026 (the owner, asked whether to add it: "If u say we need them"): a longer band beside
+ * "20m", counted the same way. The database drops it until `docs/supabase/play_counts_opening.sql` is applied. */
+export const DURATION = ['touched', '1m', '5m', '20m', '40m'] as const;
 export function countTime(
   touch = person,
   record: (kind: 'time' | 'duration', detail: string) => void = (kind, detail) => send(kind, detail),
 ): (dt: number) => void {
   let seconds = 0;
   let next = 0;
-  const thresholds = [0, 60, 300, 1200];
+  const thresholds = [0, 60, 300, 1200, 2400];
   const advance = () => {
     while (next < thresholds.length && seconds >= thresholds[next]) record('duration', DURATION[next++]);
   };
@@ -272,6 +311,7 @@ export function countTime(
   }
   return (dt) => {
     seconds += dt;
+    active = seconds;
     if (next && next < thresholds.length && seconds >= thresholds[next]) advance();
   };
 }
@@ -299,14 +339,14 @@ const COUNTED = '3da-counted';
 /** counted on this page, for a browser that keeps nothing */
 const countedHere = new Set<string>();
 
-/** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
-export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
-  if (step === 'bought' || step === 'otherflat') journey.mark('keys');
-  if (step === 'repaired') journey.mark('repair');
-  if (step === 'later') return send('firsthome', step);
-  const key = `firsthome:${step}`;
+/**
+ * Whether this is the first time in this browser for the key: it is noted in the browser's list, which no count
+ * carries. The list is a `3da-` key, so it is part of a game saved online under a name (`cloud.ts`).
+ */
+function firstTime(key: string, here = false): boolean {
   let before = countedHere.has(key);
   countedHere.add(key);
+  if (here) return !before;
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(COUNTED) ?? '[]');
     const list = Array.isArray(kept) ? kept.filter((v): v is string => typeof v === 'string') : [];
@@ -315,7 +355,15 @@ export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
   } catch {
     /* nothing kept in this browser: once for this page */
   }
-  if (!before) send('firsthome', step);
+  return !before;
+}
+
+/** A step on the way to a first home. The card's showing is "offered": a second showing is sent as "again". */
+export function countFirstHome(step: Exclude<FirstHomeStep, 'again'>): void {
+  if (step === 'bought' || step === 'otherflat') journey.mark('keys');
+  if (step === 'repaired') journey.mark('repair');
+  if (step === 'later') return send('firsthome', step);
+  if (firstTime(`firsthome:${step}`)) send('firsthome', step);
   else if (step === 'offered') send('firsthome', 'again');
 }
 
@@ -336,3 +384,331 @@ export function newJourney(report: (word: Milestone) => void) {
   return { start: () => mark('begin'), mark, delivery: () => mark(seen.has('first') ? 'second' : 'first') };
 }
 export const journey = newJourney(word => send('journey', word));
+
+// ---------------------------------------------------------------- the haulage opening, Otto and the pump
+
+/**
+ * Built on the owner's word of 23 December 2026 ("Yes build the counts in") and not switched on: the database
+ * drops the kinds "pump", "opening" and "otto" until `docs/supabase/play_counts_opening.sql` is applied, which
+ * waits for his word. A "once a browser" word sent before that is noted in the browser all the same and is not
+ * sent again: the database change belongs before the deploy. What they are for: `docs/opening-counts.md`. Counts only, as everywhere: a word and a
+ * number for the day. The word lists below are the ones the database lists (`tests/playCounts.test.ts`).
+ */
+
+/**
+ * The repair at a pump, kind "pump", each counted every time:
+ * - "shown": the card with the repair on the screen;
+ * - "free": the opening's first repair, which costs nothing; "paid": a repair paid for;
+ * - "short": refused for lack of money; "closed": the card left without a repair;
+ * - "paid-job" and "short-job": the same two during a job, should a repair be allowed there.
+ * The price is not sent: each price and its date belong in the devlog.
+ */
+export const PUMP = ['shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job'] as const;
+export type PumpWord = (typeof PUMP)[number];
+export function countPump(word: PumpWord): void {
+  send('pump', word);
+}
+
+/** The stages of the haulage opening, in order: each once a browser. */
+export const OPENING_STAGES = ['begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done'] as const;
+/** How long it took to the home, in active minutes: under 3, 3 to 5, 5 to 8, over 8. Once a browser. */
+export const OPENING_HOME_TIME = ['home-u3', 'home-3to5', 'home-5to8', 'home-over8'] as const;
+/** The van's harm: slow and smoking for the first time on this page (under 35), and wrecked. Once a page load. */
+export const OPENING_HARM = ['limp', 'wrecked'] as const;
+/** Here again after the opening was finished: on the next day, and within a week. Once a browser. */
+export const OPENING_BACK = ['back-next', 'back-week', 'back-sameday'] as const;
+/**
+ * A day's list of orders finished (Home, after the opening), with how many orders it had: 5 on the first day, one
+ * more each day up to 10. Every time a list is completed. The owner, 24 December 2026, asked whether to add it:
+ * "If u say we need them".
+ */
+export const OPENING_LIST = ['list5', 'list6', 'list7', 'list8', 'list9', 'list10'] as const;
+/**
+ * Where a new opening stands as its first day's list of five is finished and paid for: "belowcash" with cash under
+ * `BENCH_CASH`; "cashonly" with that much or more at driving level 1; "cashandskill" with that much or more at
+ * driving level `BENCH_LEVEL` or higher (the level the player reads: `skill.ts` counts from 0 and the game shows
+ * one more). One word for each new opening; an opening that sent "belowcash" sends once more, "cashonly" or
+ * "cashandskill", at the first later list it finishes and is paid for with `BENCH_CASH` or more. So two at most.
+ * The owner, 24 December 2026, asked "Do you approve the three new words, with the second sending at the first
+ * later list that ends at $1,500 or more?": "Yes approved, pass it to the builder".
+ *
+ * $1,500 AND LEVEL 2 ARE BENCHMARKS FOR RESEARCH ONLY: they fix no price and no rule of the business tree.
+ */
+export const OPENING_BENCH = ['belowcash', 'cashonly', 'cashandskill'] as const;
+/** the benchmark's cash ($) and driving level (as shown, from 1): for research only, no price and no rule */
+export const BENCH_CASH = 1500;
+export const BENCH_LEVEL = 2;
+/** Every word of the kind "opening": the six lists above, written out so that a build without a caller drops it. */
+export const OPENING = [
+  'begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done',
+  'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'back-sameday',
+  'list5', 'list6', 'list7', 'list8', 'list9', 'list10',
+  'belowcash', 'cashonly', 'cashandskill',
+] as const;
+export type OpeningStage = (typeof OPENING_STAGES)[number];
+
+/**
+ * The day the opening was finished, kept in the browser like `3da-visit-day`. No count carries it; as a `3da-`
+ * key it is part of a game saved online under a name (`cloud.ts`).
+ */
+const OPENING_DAY = '3da-opening-day';
+
+/**
+ * Where nothing is sent (a preview, the dev server, a test browser) the opening and Otto are counted for the
+ * page alone: nothing of them is read from or written to the browser, so a play there leaves no `3da-` key of
+ * the counts behind. In the live game, which sends its counts, `3da-counted`, `3da-opening-day` and
+ * `3da-otto-asks` are kept, and as `3da-` keys they are part of a game saved online (`cloud.ts`).
+ */
+const pageOnly = (): boolean => quiet();
+
+/** A stage of the opening reached, once a browser. "done" also keeps the day, for `countOpeningBack`. */
+export function countOpening(stage: OpeningStage): void {
+  if (!firstTime(`opening:${stage}`, pageOnly())) return;
+  if (stage === 'done' && !pageOnly()) {
+    try {
+      localStorage.setItem(OPENING_DAY, today());
+    } catch {
+      /* nothing kept: no return is counted for this browser */
+    }
+  }
+  send('opening', stage);
+}
+
+/** The band a time to the home falls in. What is sent is the band, never the time. */
+export function homeTimeBand(seconds: number): (typeof OPENING_HOME_TIME)[number] {
+  return seconds < 180 ? 'home-u3' : seconds < 300 ? 'home-3to5' : seconds < 480 ? 'home-5to8' : 'home-over8';
+}
+
+/**
+ * The home reached: how long it took, as a band, once a browser. The time is the active clock of this page
+ * (`activeSeconds`), so a page loaded again on the way counts only what came after: the caller may pass its own.
+ */
+export function countOpeningHomeTime(seconds = activeSeconds()): void {
+  if (firstTime('opening:home-time', pageOnly())) send('opening', homeTimeBand(seconds));
+}
+
+const harmed = new Set<string>();
+/** The van under 35 ("limp") or wrecked, once a page load. */
+export function countOpeningHarm(what: (typeof OPENING_HARM)[number]): void {
+  if (harmed.has(what)) return;
+  harmed.add(what);
+  send('opening', what);
+}
+
+/** The word for a finished list of `orders` orders, or null for a length the game never asks for (streets that yielded fewer than five). */
+export function listWord(orders: number): (typeof OPENING_LIST)[number] | null {
+  const word = `list${orders}`;
+  return (OPENING_LIST as readonly string[]).includes(word) ? (word as (typeof OPENING_LIST)[number]) : null;
+}
+
+/**
+ * A day's list of orders is finished, whoever drove its last order: counted every time, with its length. A list
+ * shorter than five (thin streets) is not counted: there is no word for it.
+ */
+export function countOpeningList(orders: number): void {
+  const word = listWord(orders);
+  if (word) send('opening', word);
+}
+
+/**
+ * What an opening has sent of the benchmark's words so far: '' nothing, 'below' "belowcash" (one more may follow),
+ * 'done' nothing more. Kept in the opening's own record (`game/opening.ts`, `bench`), never sent.
+ */
+export type BenchState = '' | 'below' | 'done';
+
+/**
+ * The benchmark's word for a list finished and paid for, and what the opening has sent after it. `cash`: the
+ * player's cash at that moment; `level`: the driving level as shown (from 1); `state`: what was sent before.
+ * Null where nothing is sent: all was sent ('done'), or "belowcash" was and the cash is still under `BENCH_CASH`.
+ * Whether the list is one that is judged at all (the first day's, or a later one) is the caller's
+ * (`benchDue` in `game/opening.ts`). For research only: no price and no rule hangs on it.
+ */
+export function benchWord(cash: number, level: number, state: BenchState): { word: (typeof OPENING_BENCH)[number] | null; state: BenchState } {
+  if (state === 'done' || !Number.isFinite(cash)) return { word: null, state };
+  if (cash < BENCH_CASH) return state === 'below' ? { word: null, state } : { word: 'belowcash', state: 'below' };
+  return { word: level >= BENCH_LEVEL ? 'cashandskill' : 'cashonly', state: 'done' };
+}
+
+/**
+ * A list that is judged was finished and is paid for: its word is sent, if it has one, and what the opening has
+ * sent after it comes back, for the caller to keep in the opening's record. The count is the word alone: not the
+ * cash, not the level, nothing that says who. In a preview and on the dev server the word goes on the list of
+ * what was not sent, as every count does there.
+ */
+export function countOpeningBench(cash: number, level: number, state: BenchState): BenchState {
+  const next = benchWord(cash, level, state);
+  if (next.word) send('opening', next.word);
+  return next.state;
+}
+
+/** Whole days from one YYYY-MM-DD to another, on this device's calendar; NaN where either is not a day. */
+function daysBetween(from: string, to: string): number {
+  const at = (day: string): number => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  };
+  return Math.round((at(to) - at(from)) / 86400000);
+}
+
+/**
+ * A browser that finished the opening is here again: "back-next" on the day after, "back-week" on any of the
+ * seven days after (so the day after counts as both), each once a browser. It undercounts: a browser that
+ * keeps nothing, or another device, is not seen. To be called as a visit begins.
+ */
+export function countOpeningBack(): void {
+  if (pageOnly()) return;
+  let done: string | null = null;
+  try {
+    done = localStorage.getItem(OPENING_DAY);
+  } catch {
+    return;
+  }
+  if (!done) return;
+  const days = daysBetween(done, today());
+  if (!(days >= 1 && days <= 7)) return;
+  if (days === 1 && firstTime('opening:back-next')) send('opening', 'back-next');
+  if (firstTime('opening:back-week')) send('opening', 'back-week');
+}
+
+/** When the page was last in sight in this browser (ms), and the day "back-sameday" was last counted. Never sent. */
+const SEEN_AT = '3da-seen-at';
+const AGAIN_DAY = '3da-again-day';
+/** A break this long makes the next look at the game a return rather than a reload or a glance elsewhere. */
+export const SAME_DAY_GAP_MS = 30 * 60 * 1000;
+
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** The page is in sight (again): counts the return where it is one, and keeps the moment. */
+function seenNow(): void {
+  try {
+    const now = Date.now();
+    const at = Number(localStorage.getItem(SEEN_AT));
+    const day = today();
+    if (
+      localStorage.getItem(OPENING_DAY) &&
+      at > 0 &&
+      now - at >= SAME_DAY_GAP_MS &&
+      localDay(at) === day &&
+      localStorage.getItem(AGAIN_DAY) !== day
+    ) {
+      localStorage.setItem(AGAIN_DAY, day);
+      send('opening', 'back-sameday');
+    }
+    localStorage.setItem(SEEN_AT, String(now));
+  } catch {
+    /* nothing kept in this browser: not counted */
+  }
+}
+
+function seenLast(): void {
+  try {
+    localStorage.setItem(SEEN_AT, String(Date.now()));
+  } catch {
+    /* not kept */
+  }
+}
+
+let watchingSameDay = false;
+
+/**
+ * "back-sameday": a browser that finished the opening has the game in sight again on the same day (its own
+ * calendar day), half an hour or more after it last had: the page opened again, or a tab left open looked at
+ * again. Once a day for each browser. It is the "before" for Otto's later batches, which are meant to bring a
+ * player back within the day (the owner, 25 December 2026). The moment the page was last in sight stays in the
+ * browser (`3da-seen-at`) and is never sent; like `3da-visit-day` it is no part of a saved game. To be called
+ * once as a visit begins.
+ */
+export function countSameDayBack(): void {
+  if (pageOnly()) return;
+  seenNow();
+  if (watchingSameDay) return;
+  watchingSameDay = true;
+  addEventListener('pagehide', seenLast);
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? seenLast() : seenNow()));
+}
+
+/**
+ * Otto's offer, kind "otto":
+ * - "offered": his card shown for the first time in this browser; "again": each later showing;
+ * - "no": each time he is turned down;
+ * - "yes1", "yes2", "yes3plus": the yes, with the showing it came on (the first, the second, a later one),
+ *   once a browser.
+ * How often the card was shown is a number kept in the browser (`3da-otto-asks`); the count carries only the
+ * word. As a `3da-` key the number is part of a game saved online under a name (`cloud.ts`).
+ */
+export const OTTO = ['offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus'] as const;
+const OTTO_ASKS = '3da-otto-asks';
+/** shown on this page, for a browser that keeps nothing */
+let ottoAsksHere = 0;
+
+function ottoAsks(): number {
+  if (pageOnly()) return ottoAsksHere;
+  try {
+    const n = Number(localStorage.getItem(OTTO_ASKS) ?? '0');
+    return Math.max(ottoAsksHere, Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
+  } catch {
+    return ottoAsksHere;
+  }
+}
+
+/** Otto's card shown, or its answer. */
+export function countOtto(what: 'shown' | 'no' | 'yes'): void {
+  if (what === 'no') return send('otto', 'no');
+  if (what === 'shown') {
+    const asks = ottoAsks() + 1;
+    ottoAsksHere = asks;
+    try {
+      if (!pageOnly()) localStorage.setItem(OTTO_ASKS, String(asks));
+    } catch {
+      /* nothing kept in this browser: counted for this page */
+    }
+    return send('otto', asks === 1 ? 'offered' : 'again');
+  }
+  if (!firstTime('otto:yes', pageOnly())) return;
+  const asks = ottoAsks();
+  send('otto', asks <= 1 ? 'yes1' : asks === 2 ? 'yes2' : 'yes3plus');
+}
+
+// ---------------------------------------------------------------- a driving level reached
+
+/**
+ * A driving level reached (`game/skill.ts`), kind "skill": "level2" to "level6", and "level7plus" for level 7
+ * and every level after it. The number in the word is the one the player reads on the banner ("Level 2"); the
+ * game's own count of levels begins at 0, so its level 1 is "level2". Each word once a browser, sent as the
+ * level is reached while playing. No backfill: a level a browser holds already is never counted. Where one
+ * bank of points passes two levels, each level passed is counted (`levelsPassed`). Not part of the opening: counted for every player
+ * of the live game. The owner, 24 December 2026, asked whether three more counts go in with the opening's
+ * database change: "Yes add the three counts with the opening" (the other two: a finished list and "40m").
+ * The database drops the kind until `docs/supabase/play_counts_opening.sql` is applied.
+ */
+export const SKILL = ['level2', 'level3', 'level4', 'level5', 'level6', 'level7plus'] as const;
+
+/**
+ * The word for a level reached, from the game's count of it (`levelUp` of `game/skill.ts`: 0 for the level the
+ * player reads as 1). Null for the first level, which nobody reaches, and for what is no level.
+ */
+export function levelWord(level: number): (typeof SKILL)[number] | null {
+  if (!Number.isInteger(level) || level < 1) return null;
+  return level >= 6 ? 'level7plus' : (`level${level + 1}` as (typeof SKILL)[number]);
+}
+
+/**
+ * A level reached, once a browser for each word. Where nothing is sent (a preview, the dev server, a test
+ * browser) it is counted for the page alone, like the opening's: nothing is read from or written to the browser.
+ */
+export function countLevel(level: number, from = level - 1): void {
+  // a jump over a level counts each level passed, not only the one landed on
+  for (const l of levelsPassed(from, level)) {
+    const word = levelWord(l);
+    if (word && firstTime(`skill:${word}`, pageOnly())) send('skill', word);
+  }
+}
+/** The levels reached on the way from `from` (held already, not counted) up to `to`. */
+export function levelsPassed(from: number, to: number): number[] {
+  if (!Number.isInteger(to) || to < 1) return [];
+  const start = Number.isInteger(from) && from >= 0 && from < to ? from : to - 1;
+  return Array.from({ length: to - start }, (_, i) => start + 1 + i);
+}

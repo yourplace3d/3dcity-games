@@ -1,0 +1,150 @@
+# The crafting tree: handoff (23 December 2026)
+
+Written by session_01SDAhzGodewHNkeJDj9BdwW for whoever takes this on next. It holds what the owner said about
+a crafting tree on 22 and 23 December, what follows from it, what the game already has, and what is open.
+**Nothing in this page is built, and only the lines under "Decided" are decisions.** The workshop trial
+(pull request #146, `?try=works`) is the one piece that exists; its engineering notes are in `HANDOFF.md`.
+
+## Changed on 23 December: delivery first, garbage later
+
+**This section is newer than everything below it and wins where they differ**, including against the lines
+under "Decided" further down about the gas station being earned and being the first step.
+What is ready to build and in what order: [the build plan](spedition-build-plan.md).
+
+After this page was written the owner exchanged the first step. As Codex reports him in the private
+multiplayer repository (pull request 28 there): the game opens with an uncle's small haulage company and an old
+delivery van, and "Garbage may be even level 3 or 4 as it s complex and needs more than one person".
+
+The owner to this session, 23 December, asked whether this page should be marked superseded: "It s not an
+error just an exchange ... delivery is easier needs no bins explanation. Follow rule complexity slowly built
+up. commit to this"
+
+So:
+
+- **The rule: complexity is built up slowly.** The first thing a player runs is the simplest one that needs
+  no explaining. Each later step adds one thing.
+- **Deliveries come first.** A haulage company with one van needs no parts, no bins and no crew.
+- **The garbage truck stays, as a later branch.** What is written below about it is not withdrawn; it is not
+  the start. It needs more than one person, which is what makes it later.
+- **The gas station comes later, and is bought.** The owner, 23 December, asked whether it is still earned
+  through a story mission and owned at a later level: "It should be able to be bought later yes." So it is
+  not part of the opening, where the pump is only where the van is repaired. On that repair he said the same
+  day: "Every pump as a rule", and then "pumps do not repair for free i just meant every pump can do the job";
+  see [the handoff](pump-repair.md). His earlier lines below
+  ("You earn the gas station through the story mission", "The station is yours") are from before the
+  exchange: that the player can own it stands; whether a story mission still has a part in it, he has not
+  said. At which level and for how much is open.
+
+**Later the same day,** the owner's answers as the population session records them in the multiplayer
+repository (pull request 28 there; known here through that session, not said to this one):
+
+- The haulage opening is confirmed, "Yes we do that", and of today's opening: "It will replace it". That is a
+  decision on the design. Nothing is built, and going live remains his word.
+- The loan is a gag: "With the first delivery after the loan was taken the minus is gone ... it s just a gag
+  at this point so it must not necessarily be accounted". No debt is kept or repaid.
+- Why the minus goes: Otto has kept the rent aside since the uncle died, and that pays off the bank. The owner
+  to this session, 23 December, asked whether Otto's saved-up rent pays off the $750 and how: "Yes as a line
+  Otto says, no sums shown". So it is one sentence of Otto's. No settlement screen, no added sums, no ledger.
+- Saying no to Otto costs nothing: "the task stays same until the offer is accepted besides that nothing it
+  is the tutorial".
+- Otto at the gate: "He does offer the delivery and starts the tutorial doesn t he?"
+- Names: "Just use the word uncle. The player s name can be taken for the name of the company".
+- The player's own car: at home when needed, "no explanation game magic".
+
+![The haulage opening: the first five drives](spedition-opening.svg)
+
+The picture is the working sequence as Codex gives it on pull request 28 of the multiplayer repository; it is
+research, and nothing in it is built.
+
+A check of the haulage opening against the live game, step by step, is in the multiplayer repository as a
+comment on pull request 19 there (23 December).
+
+![The garbage-truck branch, now a later one](crafting-tree-garbage-truck.svg)
+
+## Decided by the owner
+
+22 December:
+- "Yes we go as long as not necessary without an extra server. For now the worktree can be bound to a player
+  and the "second" currency stays with the save game."
+- A friend's help runs over link buttons: "accept the mission let know... mission done rewar let know link
+  buttons". "If not we had the fallback to npc".
+
+23 December:
+- The model is a tree like the "Soul of Eternity" crafting tree of a Terraria mod, which the owner showed:
+  "that one is pretty elaborated. We don t need that right now, but that s where we can want to go. And we
+  can build also one after the other."
+- What a branch gives: "with each branch you get (in case of soul of eternity) a skill or a certain
+  enhancement, that s what id like to have for us too. Well not skills but say we already have some unicorn
+  cars. Let s say you want to have it you get when fulfilling the full delivery chain and having these items
+  necessary to craft it."
+- The first branch (since exchanged, see above: now a later one): "You want to have the garbage truck, therefore you need the garbage company. You ll need a
+  repetitive part ( say for all trucks) fetching tires a chassis somehwere (someone selling an old car on a
+  scrap metal market something) you need part of the can lifting engine you ll need some cans you ll need at
+  least two employers, you ll need somewhere to get fuel. and then you can set up your garbe truck and then
+  you can hand off the tasks to friends or npc".
+- The start: "Maybe the first thing you ll need to have is the gas station. A mission about one is coming up
+  in story mode and every tile has one as we ruled."
+- "You earn the gas station through the story mission."
+- "The station is yours."
+
+The owner also wrote "More realism (maybe we need to push back on that )": how real the chain should be is
+open, and pushing back is invited.
+
+## How the example tree is read
+
+One item at the bottom; a handful of big branches, each a theme; each theme piece made of many ordinary items;
+every line ends at a source in the world (a boss, a chest, a merchant), so the tree is a map of things to go
+and do; stations gate where a join can be made; harder items are marked. It reuses what the game already has
+and gives it a second purpose.
+
+## The garbage-truck branch, as proposed from those words (a later branch now)
+
+1. The story mission at the pump: the player earns the gas station, and it is theirs.
+2. With the station, a garbage company can be set up in a building the player owns.
+3. Parts every truck needs, the part that repeats for later trucks: a chassis (an old vehicle, a scrap
+   market), tyres, fuel (from the player's station).
+4. Parts only this truck needs: the can-lifting gear, bins.
+5. Two employees.
+6. The truck is built at the company. The reward is the vehicle and its own kind of work.
+7. The player drives the round once, then hands it to a friend (by link) or to a driver.
+
+A next truck reuses step 3 and swaps the company and step 4.
+
+## What the game has today that this can stand on
+
+- **Special cars earned by a mission** (`src/game/specials.ts`): three won by delivering one without a dent,
+  then for sale at the garage, and three hidden gems won by a mission of their own. One gem is a rubbish
+  truck (driving level 6, never for sale): a prize for one player, with no company, crew or paid round.
+  (Corrected 23 December: this line first said there was none.) Car kinds are sedan, sport, van, police, bus,
+  tram, train (`src/game/cars.ts`).
+- **Employees** (`src/game/staff.ts`): tenants of the player's homes work as drivers on routes the player
+  has driven once.
+- **Fuel stations** (`src/game/services.ts`): places from the map that hand out supply jobs. Owning one does
+  not exist.
+- **The pump in the story** (`src/game/story.ts`, `docs/brainstorm-story.md`): a person at the fuel station
+  nearest the first home ("Mira · the pump"). The brainstorm has her saving to buy the station herself; with
+  "The station is yours" that sketch changes, for instance to her running it for the player. Not decided.
+- **The workshop trial** (`src/game/works.ts`, `src/worksUi.ts`): one building the player owns, loads fetched
+  in town, a friend by link or a driver. Its bakery and roastery are stand-ins. It is the pattern of one join.
+- The multiplayer prototypes (a separate repository) have chains of goods and fictional building roles; how
+  the tree stands next to them is not settled.
+
+## Proposed by the session, not decided
+
+- Parts are fetched, not manufactured: three or four fetch missions, no tree under each part.
+- Fuel is a gate (you need the station to build trucks), not a tank that runs empty.
+- Every part needs a source that exists on every tile, or a fallback as the workshop's stop in the street:
+  every tile has a fuel station, not every tile a scrap yard.
+- The garbage round has to be a good job to drive, or the reward is a chore.
+
+## Open
+
+- What the one thing at the bottom of the whole tree is, and which branches there are besides trucks.
+- Where tyres, the lifting gear and the bins come from.
+- Whether the garbage company is a home turned into one (as the workshop) or a building of its own kind.
+- Whether "two employees" means two homes with tenants, as drivers work today.
+- What the garbage round is as a job, and what it pays.
+- What becomes of the trial's bakery and roastery.
+- The story mission itself: which chapter, what the player does to earn the station, what Mira becomes.
+- Friends: a link cannot be held to one pay without a server (see `HANDOFF.md`).
+- The owner said more insight is to come; it had not been given when this was written.

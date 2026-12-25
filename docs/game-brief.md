@@ -4,6 +4,8 @@ Open a link, recognise a real street and make a delivery there, even in a town t
 
 **Play.** A top-down browser driving game with an optional story. Pick a place → take a car → deliver a load → spend the earnings or challenge a friend. Free driving stays available.
 
+**First minutes.** The haulage opening: the player inherits an uncle's small haulage company (a flat, an old van, a tenant, Otto) and makes five short drives. The owner decided it on 23 and 24 December 2026; it is built and goes live when he deploys it. [How it is built](opening-build.md#as-built-the-opening-becomes-the-games-opening).
+
 **Three priorities**
 
 1. **Recognise the place.** Use real streets, terrain and local details. Give places with sparse map data a usable fallback.

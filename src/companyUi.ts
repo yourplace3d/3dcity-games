@@ -38,6 +38,8 @@ interface Host {
   city: () => string;
   travel: (at: { lat: number; lon: number }, name?: string) => void;
   ready: () => boolean;
+  /** nobody new is taken on (`companyGone`, `game/returning.ts`): what is there already can be looked at and ended */
+  closed?: () => boolean;
   pickMap: (chosen: (at: [number,number]) => void) => void;
   available: () => boolean;
   leave: () => void;
@@ -194,9 +196,17 @@ export class CompanyUi {
     game.startOrder({ id: 'ride', fare: { passenger, destination, tenant: ride.tenant }, pick, drop, pay, say: passenger + ' · ' + destination });
   }
 
+  /** Whether the menu leads to the company: once it is closed, only while the player still has something of it. */
+  private shown(): boolean {
+    const { garage, depot } = this.host;
+    const staff = garage.drivers();
+    if (!this.host.closed?.()) return this.host.ready() || !!staff.hired;
+    return !!staff.hires.length || !!depot.depot().depot || !!this.book.team;
+  }
+
   menu(root: HTMLElement, demo: boolean) {
     this.checkDay();
-    const { game, ready, garage } = this.host;
+    const { game } = this.host;
     root.replaceChildren();
     if (demo) root.append(el('small', crewTrial() ? T.crewSave : T.trialHint));
     if (this.team?.drive.active) {
@@ -247,7 +257,7 @@ export class CompanyUi {
     root.append(daily);
     const city = this.book.cities.find((c) => c.name === this.host.city());
     if (city) root.append(row(T.bestCity + ' · ' + city.name, money(city.best)));
-    if (ready() || garage.drivers().hired) {
+    if (this.shown()) {
       root.append(
         button(
           T.company + '   →',
@@ -289,6 +299,7 @@ export class CompanyUi {
     const limit = teamLimit(depot.depot().depot?.level);
     const left = leftToday(staff, today(), limit);
     const again = () => this.draw(root);
+    const closed = !!this.host.closed?.();
     root.replaceChildren();
     const back = button('‹  ' + T.menu, () => document.getElementById('tab-game')!.click(), 'biz-back');
     const head = el('div', '', 'biz-title');
@@ -301,6 +312,7 @@ export class CompanyUi {
       ['staff', T.homesTeam],
     ] as const) {
       if (key !== 'home' && !staff.hired) continue;
+      if (closed && ((key === 'depot' && !depot.depot().depot) || (key === 'staff' && !this.book.team && this.view !== 'staff'))) continue;
       const b = button(label, () => {
         this.view = key;
         this.active = 0;
@@ -339,7 +351,7 @@ export class CompanyUi {
             again();
           },
         );
-        b.disabled = count < minHomes[n];
+        b.disabled = count < minHomes[n] || (closed && team !== n);
         root.append(b);
       }
       return;
@@ -372,7 +384,9 @@ export class CompanyUi {
       root.append(history);
     }
     if (!g.kept().length) root.append(el('p', T.parkHere));
-    if (!staff.hired && !g.routes().some((r) => r.fare)) {
+    // (how to take someone on: not said once nobody is)
+    if (closed) this.active = 0;
+    else if (!staff.hired && !g.routes().some((r) => r.fare)) {
       root.append(el('p', T.hireStart));
       const b = button(T.driveFare, () => this.drive(), 'fare-start');
       b.disabled = this.busy() || !game.run.over;

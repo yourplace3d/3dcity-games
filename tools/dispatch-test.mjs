@@ -27,12 +27,12 @@ await fakeMap(page);
 await page.route('**/*.supabase.co/**', r => r.fulfill({ status: 503 }));
 try {
   const base = server.resolvedUrls.local[0];
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     localStorage.setItem('3da-coached', '1');
     localStorage.setItem('3da-mode', 'jobs');
   });
-  await page.goto(base + '?try=nochristmas#Nuremberg');
+  await page.goto(base + '?try=classic,nochristmas#Nuremberg');
   await page.waitForFunction(
     () => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#btn-anyway')?.offsetParent,
   );

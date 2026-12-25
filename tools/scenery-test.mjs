@@ -22,7 +22,7 @@ try {
   });
   await page.route('**/*.supabase.co/**', r => r.fulfill({ status: 503, body: '' }));
   page.setDefaultTimeout(90000);
-  await page.goto(server.resolvedUrls.local[0] + '?fps&try=nosnow#52.435624,13.259009');
+  await page.goto(server.resolvedUrls.local[0] + '?fps&try=classic,nosnow#52.435624,13.259009');
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play');
   await page.evaluate(() => {
     const g = window.game;

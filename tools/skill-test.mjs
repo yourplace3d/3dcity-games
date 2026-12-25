@@ -15,7 +15,7 @@ const base = server.resolvedUrls.local[0];
 page.on('pageerror', (e) => console.log('ERR', e.message));
 await fakeMap(page);
 const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${lang}-${n}.png` });
-await page.goto(base);
+await page.goto(`${base}?try=classic`);
 await page.waitForTimeout(1000);
 await page.locator('#start .places button').first().click();
 await page.locator('#btn-anyway').click({ timeout: 30000 });

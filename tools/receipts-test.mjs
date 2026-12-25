@@ -25,7 +25,7 @@ try {
     const path = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     return path.startsWith(root + sep) && existsSync(path) ? r.fulfill({ path }) : r.fulfill({ status: 404, body: '' });
   });
-  await page.goto('http://127.0.0.1/?try=nochristmas');
+  await page.goto('http://127.0.0.1/?try=classic,nochristmas');
   await page.locator('#start .places button').first().click();
   await page.locator('#btn-anyway').click({ timeout: 40000 });
   await page.waitForFunction(() => window.game?.world && window.garage && window.homes?.world === game.world &&

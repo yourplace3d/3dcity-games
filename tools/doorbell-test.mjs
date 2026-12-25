@@ -107,7 +107,7 @@ const nearDoor = (m) =>
     Object.assign(game.me, { x: dx + (rx - dx) * k, y: dy + (ry - dy) * k, vx: 0, vy: 0 });
   }, [...door, m]);
 
-await page.goto(base);
+await page.goto(`${base}?try=classic`);
 await page.waitForTimeout(1000);
 await press('#start .places button');
 await page.locator('#btn-anyway').waitFor({ timeout: 30000 });

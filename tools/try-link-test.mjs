@@ -27,7 +27,7 @@ try {
   const { packHomes } = await server.ssrLoadModule('/src/game/homes.ts');
   const today = new Date();
   const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate((s) => {
     localStorage.clear();
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
@@ -47,7 +47,7 @@ try {
   const want = { round: { what: 'near', look: 'round' }, truck: { what: 'stops', look: 'truck' }, roadster: { what: 'clock', look: 'roadster' } };
   for (const [id, w] of Object.entries(want)) {
     console.log(`?try=${id}: a garage of one's own, and the mission on at once`);
-    await page.goto(`${base}?try=${id}&n=${Math.random()}#Nuremberg`);
+    await page.goto(`${base}?try=classic,${id}&n=${Math.random()}#Nuremberg`);
     await page.waitForFunction(() => (window.game?.world && window.garage && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'), null, { timeout: 120000 });
     await page.waitForFunction(() => !!game.job?.gem, null, { timeout: 120000 });
     assert.deepEqual(await page.evaluate(() => ({ what: game.job.gem.what, look: game.car?.look, mine: game.car === game.job.care, owned: garage.owned().length })), { ...w, mine: true, owned: 1 });

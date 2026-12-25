@@ -22,13 +22,13 @@ try {
   const shot = async (name) => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
   };
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('3da-mode', 'jobs');
     localStorage.setItem('3da-coached', '1');
   });
-  await page.goto(`${base}?n=${Math.random()}#Nuremberg`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#Nuremberg`);
   await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play') || document.querySelector('#status').classList.contains('error'));
   assert.equal(await page.locator('body').getAttribute('data-screen'), 'play', await page.locator('#status').textContent());
 

@@ -48,6 +48,7 @@ import { DROP, JOB_MAX, JOB_OF, jobCash, jobWorth, openPay, openSpot, RING, ring
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
 import { money, T } from '../i18n';
+import { PUMP_M } from './repair';
 import { gemClock, STOP_WAY } from './specials';
 import type { Gift } from './christmas';
 import { carLoad, footLoad, standingTree, trot, twinkle } from './christmasLoads';
@@ -173,6 +174,8 @@ export interface Job {
   light?: number;
   /** the car the package came on board in, if any: whether the load took a dent is judged on it */
   car0?: Car | null;
+  /** the car was repaired at a pump on the way, after a dent taken with the load on board (`Game.repairedOnJob`): a trial's rule, it counts as dented */
+  mended?: boolean;
   /** a party's food (`Game.party`): no pay, and the time from pickup to door is what counts */
   party?: boolean;
   /** a business's order from the depot's board (`Game.order`): its id; it pays the order's own pay */
@@ -229,6 +232,13 @@ export interface OrderRun {
   pick: LngLat;
   drop: LngLat;
   pay: number;
+  /**
+   * A contract: it pays `pay` and nothing on top, whatever the clock, the car's state and the driving level
+   * (the owner, 24 December 2026, relayed by Codex in Now: "Let s keep the existing game as it is and separate
+   * the Spedition economy from the driving bonuses"). Only the haulage trial's orders set it; every other
+   * order and job pays as before.
+   */
+  fixed?: boolean;
   /** said as the goods come on board */
   say: string;
 }
@@ -294,6 +304,8 @@ export type GameEvent =
       kind: 'delivered';
       job: JobKind;
       left: number;
+      /** what it paid into the cash ($), where it was a job's delivery */
+      cash?: number;
       special: boolean;
       /** the car the load came on board in took harm on the way */
       dented?: boolean;
@@ -569,6 +581,17 @@ export class Game {
   readonly hints: Array<() => string | null> = [];
   /** asked every step of the game, with the seconds it covers */
   readonly ticks: Array<(dt: number) => void> = [];
+  /**
+   * Asked before a station's job is offered on a card: true keeps the card back for now. Null, as in the live
+   * game, changes nothing. The pump's repair (`pumpUi.ts`, a trial) asks first at the same stop with it. `kind`:
+   * the job the card would offer (the haulage opening's trial keeps the police's back right after it).
+   */
+  offerWait: ((kind?: JobKind) => boolean) | null = null;
+  /**
+   * No heat and no fine while set: the haulage opening's trial (`openingUi.ts`), a rule built so that the trial
+   * can be played, not a decision of the owner's. False in the live game.
+   */
+  lawOff = false;
   /** while true the game stands still (an add-on has a menu open); the picture is still drawn */
   held = false;
   /** A spot an add-on sends the player to (a mission's): the arrow points there, unless a package is on board. */
@@ -689,8 +712,31 @@ export class Game {
 
   /** Priority for unsolicited missions. Doorbells can still complete their own visit. */
   get offersPaused(): boolean {
-    return !!(this.teamTarget || this.recovering || this.heat || this.retryFare || this.order || this.job || this.find || this.party ||
+    return !!(this.order || this.job || this.pausedBesideJob);
+  }
+
+  /** `offersPaused` without the job and the order: what else keeps an unasked card away (the pump's repair, `pumpUi.ts`). */
+  get pausedBesideJob(): boolean {
+    return !!(this.teamTarget || this.recovering || this.heat || this.retryFare || this.find || this.party ||
       this.clock < this.offersAfter || (this.atRecovery && !this.car));
+  }
+
+  /**
+   * The car was repaired at a pump while a job is on; `before` is its condition as it came to the pump. A
+   * rule of the trial "a repair at every pump", built so that it can be played, not a decision of the owner's
+   * (23 December 2026, on a repair during a job: "Would not rule this out just yet.").
+   *
+   * A car that took a dent since the load came on board counts as dented from then on, so a supply run's
+   * fifth on top, a package "arrived whole" and the perfect delivery are gone, whatever the car looks like at
+   * the door: without this a repair would wipe the dent the delivery is judged by (`hp0`). A car with no new
+   * dent loses nothing: the delivery is judged from the repaired car on (`hp0` 100), so a dent after the
+   * repair counts as any other.
+   */
+  repairedOnJob(before: number): void {
+    const j = this.job;
+    if (!j || j.care) return;
+    if (before < j.hp0 - 1) j.mended = true;
+    else if (!j.mended) j.hp0 = 100;
   }
 
   get canAnswerFare(): boolean {
@@ -869,6 +915,15 @@ export class Game {
   startParty(p: PartyRun): void {
     this.openPlay();
     this.party = p;
+  }
+
+  /**
+   * The place the last job was taken at is forgotten: the station there hands its package out again. For the
+   * haulage opening's trial alone (`openingUi.ts`), whose own orders begin wherever the player stands, often at
+   * a pump, and are no station's job.
+   */
+  forgetLast(): void {
+    this.lastFrom = null;
   }
 
   /** An order from the depot's board, from here: no run and no other jobs, only its goods from its place to the next. */
@@ -2395,6 +2450,8 @@ export class Game {
   // ------------------------------------------------------------------ the law
 
   private offence(points: number, text: string, wrongWayOnly = false): void {
+    // the haulage opening's trial: no heat, so no chase and no "caught"
+    if (this.lawOff) return;
     // one crash is one offence, however many things it hit
     if (this.clock < this.offenceAt) return;
     this.offenceAt = this.clock + 1.2;
@@ -2517,7 +2574,7 @@ export class Game {
 
   /** Stopped by the police or knocked out: pay up and start again a few streets away. */
   private fine(title: string, share: number): void {
-    const cost = Math.min(this.cash, Math.max(50, Math.round((this.cash * share) / 10) * 10));
+    const cost = this.lawOff ? 0 : Math.min(this.cash, Math.max(50, Math.round((this.cash * share) / 10) * 10));
     this.cash -= cost;
     if (!this.run.over) this.run.score = Math.max(0, this.run.score - cost);
     this.finedIn = this.run;
@@ -2696,13 +2753,15 @@ export class Game {
         // what comes on top: time left over, three times as much on a rush job; on a supply run a
         // fifth more for a car that took no harm. The cash is never more than a job's most; a run of
         // three counts the whole worth as its score, so that runs compare with those made before
-        const worth = jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1);
+        // a contract (`OrderRun.fixed`) pays its quoted sum and no more
+        const contract = !!this.order?.fixed;
+        const worth = contract ? j.pay : jobWorth(j.kind, j.pay, j.left, !!this.car && this.car.hp >= j.hp0 - 1 && !j.mended);
         const before = this.cash;
-        if (stock !== 'in') this.cash += jobCash(worth, this.payLevel());
+        if (stock !== 'in') this.cash += contract ? worth : jobCash(worth, this.payLevel());
         const cash = this.cash - before;
         this.delivered++;
         // a new dent on the car the load came on board in; a load moved to another car counts as dented
-        const harmed = !!j.car0 && j.car0.hp < j.hp0 - 1;
+        const harmed = !!j.mended || (!!j.car0 && j.car0.hp < j.hp0 - 1);
         const dented = harmed || (!!j.car0 && !!this.car && this.car !== j.car0);
         const r = this.run;
         // an ordinary job, from a place to a place: a route a driver can work later (`staff.ts`)
@@ -2720,7 +2779,7 @@ export class Game {
         this.arrived(x, y, stock === 'in' ? T.stockIn : `+${money(cash)}`, !r.over && r.done >= r.of);
         this.endJob(true);
         if (j.special) this.onSpecialDone(dented);
-        this.emit({ kind: 'delivered', job: j.kind, left: j.left, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? { fare: fare.destination, tenant: fare.tenant } : {}), ...(stock ? {stock} : {}) });
+        this.emit({ kind: 'delivered', job: j.kind, left: j.left, cash, special: !!j.special, dented: harmed, ...(route ? { route } : {}), ...(j.order ? { order: j.order } : {}), ...(fare ? { fare: fare.destination, tenant: fare.tenant } : {}), ...(stock ? {stock} : {}) });
         if (j.gift) this.emit({ kind: 'gift', gift: j.gift, at: j.to.at });
         // a perfect delivery: in good time and without a dent is driving skill too (the owner, 28 November:
         // "certain missions with a perfect time")
@@ -2814,7 +2873,7 @@ export class Game {
       const d = Math.hypot(x - px, y - py);
       // a station's job (the open jobs): a card first, once the player has stopped at the ring
       if (this.asks(m)) {
-        if (!this.moved || this.offersPaused) continue;
+        if (!this.moved || this.offersPaused || this.offerWait?.(m.kind)) continue;
         const atIt = d < OFFER_M || (d < 160 && this.atStationOf(m));
         if (this.declined.has(m)) {
           // asked once: again only after driving off, away from the ring and from the station
@@ -2959,7 +3018,7 @@ export class Game {
     this.routeT = 0;
     this.routePts = null;
     for (const p of this.pickups.splice(0)) this.scene.remove(p.mesh);
-    if (!o.fare) this.onToast(o.say, 'info');
+    if (!o.fare && o.say) this.onToast(o.say, 'info');
     this.onSound('pickup');
   }
 
@@ -3197,10 +3256,10 @@ export class Game {
   }
 
   /**
-   * The spot on the road beside a station of a kind, when the player is at it: within `STATION_M` of that
+   * The spot on the road beside a station of a kind, when the player is at it: within `reach` (m) of that
    * spot or of the symbol itself. Null when not at one.
    */
-  private stationHere(kind: 'fuel' | 'fire' | 'police'): PathState | null {
+  private stationHere(kind: 'fuel' | 'fire' | 'police', reach = STATION_M): PathState | null {
     const w = this.world;
     const [px, py] = this.pos();
     for (const s of w.services) {
@@ -3208,9 +3267,22 @@ export class Game {
       const n = w.roads.nearest(s.x, s.y, 150, 'traffic');
       if (!n) continue;
       const [x, y] = w.roads.point(n.line, n.s);
-      if (Math.hypot(x - px, y - py) < STATION_M || Math.hypot(s.x - px, s.y - py) < STATION_M) return { line: n.line, s: n.s, dir: 1 };
+      if (Math.hypot(x - px, y - py) < reach || Math.hypot(s.x - px, s.y - py) < reach) return { line: n.line, s: n.s, dir: 1 };
     }
     return null;
+  }
+
+  /**
+   * Whether the player is at a pump for a repair (`pumpUi.ts`): in a car, within `PUMP_M` of the road spot
+   * beside a fuel station or of its symbol. A made-up pump counts like a real one.
+   */
+  pumpHere(): boolean {
+    return !!this.car && this.nearPump();
+  }
+
+  /** The same place, in a car or on foot: getting out beside the pump is not leaving it. */
+  nearPump(): boolean {
+    return this.stationHere('fuel', PUMP_M) !== null;
   }
 
   /** Driving distances to a marker, in the square that is loaded now. */

@@ -36,7 +36,7 @@ try {
       selector + ' out of view ' + JSON.stringify(b));
   };
   const base = server.resolvedUrls.local[0];
-  await page.goto(base);
+  await page.goto(`${base}?try=classic`);
   assert.ok(await page.locator('#btn-resume').isHidden());
   await page.evaluate(() => {
     localStorage.setItem('3da-coached','1');
@@ -44,7 +44,7 @@ try {
     localStorage.setItem('3da-route','1');
     localStorage.setItem('drive-it-3d', JSON.stringify({cash:810, delivered:3}));
   });
-  await page.goto(base + '?try=nochristmas#49.45379,11.07449');
+  await page.goto(base + '?try=classic,nochristmas#49.45379,11.07449');
   await page.waitForFunction(() => window.game?.world && document.body.dataset.screen === 'play' ||
     document.querySelector('#btn-anyway')?.offsetParent);
   if (await page.locator('#btn-anyway').isVisible()) await page.tap('#btn-anyway');
@@ -116,7 +116,7 @@ try {
     returning.on('pageerror', e => errors.push(e.message));
     await returning.route('**/*.supabase.co/**', route =>
       route.fulfill({ status: 503, json: { message: 'Test offline' } }));
-    await returning.goto(base);
+    await returning.goto(`${base}?try=classic`);
     await returning.evaluate(() => {
       localStorage.setItem('3da-save-code', 'a'.repeat(40));
       localStorage.setItem('3da-save-name', 'Driver');

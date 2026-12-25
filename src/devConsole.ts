@@ -11,6 +11,8 @@
  * - **Quick start**: straight into a city, skipping the start screen and the search.
  * - **Send to Claude**: the game as it is (keys, place, what is on screen, errors) and a picture of the view, as
  *   two files for the share sheet (or downloads); a report file opened again becomes a state to load.
+ * - **Counts (not sent)**: in a preview or on the dev server, the words the live game would have counted on this
+ *   page, each with the active minute and second it happened at (`notSent` in `linkCount.ts`). Nothing is sent.
  * - **Record**: all the buttons hidden, and the camera moved smoothly from a start to an end (height, lean
  *   and which way is up), for clean clips. Keys: 1 sets the start, 2 the end, 3 plays, H hides the buttons.
  */
@@ -20,8 +22,10 @@ import { LEVELS } from './game/skill';
 import { dayOf, packHomes, rentFor, type Home, type Lot } from './game/homes';
 import { homeKey } from './game/events';
 import { CITY_LIST } from './places';
-import { CLOUD_KEYS, DEV_APPLY, gameKey } from './devEarly';
+import { DEV_APPLY, stateKeys, STORY_MARK, TRIAL_KEYS } from './devEarly';
+import { OPENING_TRIAL } from './openingTrial';
 import { previewName } from './preview';
+import { notSent } from './linkCount';
 import { drivingLevel, loadSkill } from './game/skill';
 
 const STATES = 'dev-console-states';
@@ -62,14 +66,7 @@ const game = (): Game | null => win.game ?? null;
 
 // ------------------------------------------------------------------ the browser's store
 
-function gameKeys(withCloud: boolean): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && gameKey(k) && (withCloud || !CLOUD_KEYS.includes(k))) out[k] = localStorage.getItem(k) ?? '';
-  }
-  return out;
-}
+const gameKeys = (withCloud: boolean): Record<string, string> => stateKeys(localStorage, withCloud);
 
 const readJson = <T>(key: string, none: T): T => {
   try {
@@ -100,11 +97,20 @@ function restart(place: string, keys: Record<string, string> | null, after: Afte
   if (keys) sessionStorage.setItem(DEV_APPLY, JSON.stringify(keys));
   if (after) sessionStorage.setItem(AFTER, JSON.stringify(after));
   else sessionStorage.removeItem(AFTER);
-  history.replaceState(null, '', `${location.pathname}${location.search}#${place.replace(/ /g, '_')}`);
+  history.replaceState(null, '', `${location.pathname}${location.search}${place && `#${place.replace(/ /g, '_')}`}`);
   location.reload();
 }
 
 // ------------------------------------------------------------------ ready-made scenarios
+
+/** What a player from before may come with, in Nuremberg; the same files the tests read. Everything in them is made up. */
+const BEFORE: Array<[string, string, () => Promise<{ default: object }>]> = [
+  ['Poor', '$9, one delivery, nothing owned.', () => import('../tests/fixtures/returning/poor.json')],
+  ['Rich', '$999,990 and $25,000 in the bank, two flats, a full garage.', () => import('../tests/fixtures/returning/rich.json')],
+  ['In the middle of the old story', 'Chapter 7, $475, two flats.', () => import('../tests/fixtures/returning/mid-story.json')],
+  ['The old story done', '$4,200 and $25,000 in the bank, two flats, a full garage.', () => import('../tests/fixtures/returning/story-done.json')],
+  ['Only looked', 'Was here once and played nothing: one way into the story, no second card.', () => import('../tests/fixtures/returning/seen-only.json')],
+];
 
 const today = (): string => dayOf(Date.now());
 const lang = (): Record<string, string> => {
@@ -526,7 +532,19 @@ function refresh(): void {
   else if (tab === 'send') sendTab();
   else if (tab === 'start') startTab();
   else recordTab();
+  if (tab !== 'send') countsSection();
   panel.append(el('div', { className: 'dev-say', textContent: said }));
+}
+
+/** What this page would have counted, were it the live game: a preview and the dev server send nothing. */
+function countsSection(): void {
+  const list = notSent();
+  const box = el('details', { className: 'dev-counts' }, el('summary', { textContent: `Counts (not sent): ${list.length}` }));
+  box.open = sessionStorage.getItem('dev-console-counts') === '1';
+  box.ontoggle = () => sessionStorage.setItem('dev-console-counts', box.open ? '1' : '0');
+  if (!list.length) box.append(el('div', { className: 'dev-hint', textContent: 'Nothing yet. Only a preview and the dev server keep this list; the live game counts instead.' }));
+  else box.append(el('pre', { className: 'dev-hint', textContent: list.map((c) => `${c.minute}:${String(c.second).padStart(2, '0')}  ${c.kind}${c.detail ? ` ${c.detail}` : ''}`).join('\n') }));
+  panel.append(box);
 }
 
 function statesTab(): void {
@@ -547,6 +565,17 @@ function statesTab(): void {
       restart(s.city, s.keys(), s.after ? { ...s.after, place: s.city } : null);
     }))));
   }
+  // the haulage opening's cards for players from before (`returningUi.ts`): Codex's five old saves, on the start screen
+  if (OPENING_TRIAL.on) {
+    panel.append(el('h3', { textContent: 'Players from before (the haulage opening)' }));
+    for (const [title, text, load] of BEFORE) {
+      panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: title }), el('small', { textContent: text }), el('div', { className: 'dev-acts' }, btn('Load', async () => {
+        note(`Loading ${title}…`);
+        const save = (await load()).default as Record<string, unknown>;
+        restart('', { ...Object.fromEntries(Object.entries(save).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])), ...lang(), [TRIAL_KEYS]: '1' });
+      }))));
+    }
+  }
   panel.append(el('h3', { textContent: 'Saved states' }));
   const name = el('input', { type: 'text', placeholder: 'Name, e.g. "before the last delivery"' });
   panel.append(
@@ -561,7 +590,7 @@ function statesTab(): void {
   const states = savedStates();
   if (!states.length) panel.append(el('div', { className: 'dev-hint', textContent: 'None yet. A saved state keeps the whole game and where you stand.' }));
   for (const s of states) {
-    panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: s.name }), el('small', { textContent: `${new Date(s.when).toLocaleString()} · ${s.place}` }), el('div', { className: 'dev-acts' }, btn('Load', () => restart(s.place, s.keys)), btn('✕', () => {
+    panel.append(el('div', { className: 'dev-item' }, el('b', { textContent: s.name }), el('small', { textContent: `${new Date(s.when).toLocaleString()} · ${s.place}` }), el('div', { className: 'dev-acts' }, btn('Load', () => restart(s.place, TRIAL_KEYS in s.keys ? s.keys : { ...s.keys, [STORY_MARK]: '1' })), btn('✕', () => {
       storeStates(savedStates().filter((x) => x.name !== s.name));
       refresh();
     }, { title: 'Delete' }))));

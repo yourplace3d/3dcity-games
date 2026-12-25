@@ -305,7 +305,7 @@ const mmss = (ms) => {
 async function findLots() {
   const { ctx, page } = await newPage(null);
   await page.addInitScript(seedScript, { ...common, '3da-mode': 'jobs' });
-  await page.goto(`${base}?n=${Math.random()}#${PLACE}`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#${PLACE}`);
   await page.waitForFunction(() => (window.game?.world && document.body.dataset.screen === 'play' && window.game.world.lots.length) || document.getElementById('thin')?.hidden === false, null, { timeout: 240000 });
   if (await page.evaluate(() => document.getElementById('thin')?.hidden === false)) {
     await page.click('#btn-anyway');
@@ -342,7 +342,7 @@ async function visitBefore(keys) {
   const { ctx, page } = await newPage(BEFORE);
   await page.addInitScript(seedScript, keys);
   await page.addInitScript(recorder, false);
-  await page.goto(`${base}?n=${Math.random()}#${PLACE}`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#${PLACE}`);
   await untilPlaying(page, 'the visit before');
   for (let i = 0; i < 25; i++) await page.clock.runFor(1000);
   const kept = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('3da-') || k === 'drive-it-3d').map((k) => [k, localStorage.getItem(k)])));
@@ -419,7 +419,7 @@ async function visitToday(keys) {
   const { ctx, page } = await newPage(VISIT);
   await page.addInitScript(seedScript, keys);
   await page.addInitScript(recorder, true);
-  await page.goto(`${base}?n=${Math.random()}#${PLACE}`);
+  await page.goto(`${base}?try=classic&n=${Math.random()}#${PLACE}`);
   await untilPlaying(page);
   const answers = [];
   const nudges = [];

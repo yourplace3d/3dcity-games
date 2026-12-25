@@ -43,7 +43,7 @@ try {
       done:Object.fromEntries(Array.from({length:10},(_,i)=>[i+1,{day:today}]))});
   });
   const visit = async flags => {
-    await page.goto(base+'?try='+flags+'nochristmas#49.45379,11.07449');
+    await page.goto(base+'?try=classic,'+flags+'nochristmas#49.45379,11.07449');
     console.log('build', await page.locator('script[type=module][src]').first().getAttribute('src'));
     await page.waitForFunction(()=>window.game?.world && document.body.dataset.screen==='play' ||
       document.querySelector('#btn-anyway')?.offsetParent);

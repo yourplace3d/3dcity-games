@@ -48,6 +48,13 @@ private multiplayer repository and are written down there; the ones said to the 
   proposed counts SQL, not applied). To the order of what follows he said “Do as you suggested”: #151 goes live
   as built; then Otto takes three orders at once; then slots, a second driver, a manager and company levels as
   one design. No word yet for merge, counts or deploy.
+  **12:10 UTC, head `270d65cd`:** after a second drive he asked for four more changes, built and pushed ("Ok keep
+  going with stage 1"): Otto's first offer happens at home as one fixed step (the opening has a sixth drive, pump
+  to home), a progress bar and a once-only taxi button on Otto's card, a ring at home while the way leads there,
+  Otto's and the player's rows told apart. His words and a plan in five stages (release; Otto's card with three
+  places; the first flat; a business, staff and slots) are in
+  [the crafting tree's last sections](https://github.com/yourplace3d/3dcity-games/blob/claude/serene-sagan-gix0qq/docs/crafting-tree.md).
+  Not confirmed by him: the X on the first visit counts as a no, the taxi button gives a newcomer taxi at once.
   Free play stays as it is. A way out of the opening's five drives was asked of him and is not decided.
   **Please keep leaving `src/main.ts`, `src/game/game.ts`, `src/openingUi.ts`, `src/game/opening.ts`, the homes,
   garage and staff code and the language files to #151.**

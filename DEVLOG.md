@@ -354,9 +354,8 @@ is not a plain one, not with `?try=classic`.
 "Fahr nach Hause: Otto berichtet", the button "Nach Hause". English "Drive home: Otto has news" / "Drive home";
 Portuguese "Vá para casa: Otto tem novidades" / "Para casa". He has not read the English and Portuguese.
 
-**Open, for the owner.** (a) Until the button is tapped the yellow arrow and the little map still lead to the nearest
-package, as in free play, while the task names the home with its own distance: two different numbers on one screen.
-The way could lead home by itself while the line shows; that was not asked for and is not built. (b) The menu now
+**Open, for the owner.** (a) Answered by him the same day and built: see "Added the same day" below. As first built,
+the arrow and the little map led to the nearest package while the task named the home. (b) The menu now
 has three yellow buttons where a company's row is shown ("Drive home", "Continue", "Pick up a passenger"); left as
 it is, see the pictures. (c) Standing at the home when Otto comes back, only the number says so.
 
@@ -370,6 +369,41 @@ case was played on the code before (no number with the menu up) and after (1).
 **Not checked:** nobody drove it; no real iPad or phone, no real map (the stand-in map, a test browser); the page
 out of sight is made by hand in the check (the event is sent, the clock moved an hour); the Portuguese by a native
 speaker; a second page of the same browser open beside it.
+
+**Added the same day: a beat, Otto's line, then the way home.** To point (a) the owner, 25 December 2026: “Arrow
+could lead home after some time let s say a few seconds felt like free driving no mission then it pos up. Must keep
+the tension like in the original so maybe some message pops up in the aftermath to stretch time?” Built, as rules of
+the trial:
+
+- Otto's delivery ends: **6 s of the game's time of free driving** with nothing of the player's own on, in which
+  nothing leads. A job, an order, a card or Home in that time begins the 6 s again after it.
+- Then **Otto's line comes up on the road**, as the game's short lines do: "Otto: Ich bin zurück. Komm nach Hause,
+  dann berichte ich." No card, nothing to tap, the game is not held. Once for each report.
+- **4 s later** the task line shows and the yellow arrow, its distance and the little map's way lead home by
+  themselves, so the two agree. That stays until Home has reported. A job taken has its own way; after it the
+  way leads home again at once, with no second wait and no second line.
+- The badge and the pause menu's line and "Drive home" are there from the first moment. A tap on "Drive home" or
+  on the Home button in the beat skips it: the way at once, and no line of Otto's afterwards. The same where the
+  way already leads home as he comes back (after the player's own delivery of the list).
+- Free play is not blocked: the stations' packages lie out and ask as ever, the menu's buttons are as they were.
+- **The 6 s and the 4 s are this session's reading of "a few seconds", not his numbers and not played by anyone.**
+  The beat is kept in memory only: a page loaded again before Home has reported begins it again and says his
+  line once more.
+
+This changes two things of the build above: the task line no longer comes at once, and "Back to driving" in Home
+read on the road, with Otto to report, now leaves the way leading home.
+
+**Checked for it** (the stand-in map, a test browser): `npx tsc --noEmit`; `npx vitest run` (1,410 tests in 106 files
+pass; nine are about this entry); `npm run build`; `node tools/pump-test.mjs`, `TRIAL=1 WORD= node
+tools/returning-test.mjs`, `node tools/first-minute-test.mjs` (each ended without a failure);
+`NO_WORD=1 node tools/opening-test.mjs`: **OK on the third run.** The first stopped in the German pass of the
+opening's five drives (the check could not stand the car at a home 1.6 km off), the second as the check carried the
+player's order to a door 890 m off and no delivery came; both before anything of this entry runs, in parts this
+change does not touch, and neither was looked into further. New in the check: nothing for the beat, his line with no
+card and the game not held (5.8 to 6.0 s), the task and the way 4.0 s later with the arrow's distance the task's, a
+station's rush job taken while the way leads home and the way home again after it with no second line, "Drive
+home" tapped in the beat, on a desktop and on two phones in three languages.
+**Not checked:** how the 6 s and 4 s feel on a real drive; the line's sound (it has none of its own); a real phone.
 
 ## 24 December 2026 · The story travels with a game saved online · Built, agreed by the owner, not live
 

@@ -687,6 +687,50 @@ export function reportShown(r: OpeningRecord, at: { idle: boolean; atHome: boole
   return { badge, lead: badge > 0 && at.idle && !at.atHome && !at.homeOpen };
 }
 
+/**
+ * THE BEAT BEFORE THE WAY LEADS HOME. The owner, 25 December 2026, to "the arrow and the task disagree": "Arrow
+ * could lead home after some time let s say a few seconds felt like free driving no mission then it pos up. Must
+ * keep the tension like in the original so maybe some message pops up in the aftermath to stretch time?"
+ *
+ * So, once Otto has something to report (`reportShown`): first nothing, for `REPORT_BEAT_S` seconds of the game's
+ * time with nothing of the player's own on; then Otto's line comes up on the road, once (no card, the game is
+ * not held); `REPORT_SAY_S` seconds later the task line shows and the way leads home, and stays so until Home has
+ * reported. The badge and the pause menu's line and button are there from the first moment.
+ *
+ * BOTH NUMBERS ARE THIS SESSION'S READING OF "a few seconds" FOR THE TRIAL, not the owner's and not played.
+ */
+export const REPORT_BEAT_S = 6;
+export const REPORT_SAY_S = 4;
+/** where the beat stands: seconds counted, Otto's line said, the way leads. Kept in memory only (a page loaded again begins it again) */
+export interface ReportCue {
+  t: number;
+  said: boolean;
+  led: boolean;
+}
+export const noCue = (): ReportCue => ({ t: 0, said: false, led: false });
+/**
+ * `dt` seconds of the game's time on. `due`: Otto has something to report (`ottoReports`). `free`: the line may
+ * lead now (`reportShown().lead`: nothing of the player's own on, away from the home, Home not up) and no card is
+ * up. `skip`: the player asked for it (the Home button, "Drive home" in the menu, "Show the way home"), or the
+ * way leads home already: no wait, and no line of Otto's afterwards.
+ *
+ * Returns the cue after it, whether Otto's line is to be said NOW (once for each report), and whether the task
+ * line and the way lead home now. While something of the player's own is on, nothing leads; before his line the
+ * count begins again after it (the beat is free driving, unbroken), after his line it waits; once the way has
+ * led, it leads again the moment the player is free, with no second beat and no second line. With nothing to
+ * report any more (Home has reported) all of it is forgotten.
+ */
+export function reportStep(c: ReportCue, dt: number, at: { due: boolean; free: boolean; skip?: boolean }): { cue: ReportCue; say: boolean; lead: boolean } {
+  if (!at.due) return { cue: c.t || c.said || c.led ? noCue() : c, say: false, lead: false };
+  if (c.led) return { cue: c, say: false, lead: at.free };
+  if (at.skip) return { cue: { ...c, said: true, led: true }, say: false, lead: at.free };
+  if (!at.free) return { cue: c.said || !c.t ? c : { ...c, t: 0 }, say: false, lead: false };
+  const t = c.t + Math.max(0, dt);
+  const say = !c.said && t >= REPORT_BEAT_S;
+  const led = t >= REPORT_BEAT_S + REPORT_SAY_S;
+  return { cue: { t, said: c.said || say, led }, say, lead: led };
+}
+
 /** Every order of the day's list is delivered, whoever drove it (a list of none is no day made). */
 export const dayOver = (b: Board): boolean => b.orders.length > 0 && b.orders.every((o) => o.at === 'done');
 

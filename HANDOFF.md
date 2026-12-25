@@ -20,11 +20,18 @@ what a player gets and what is open: the [devlog](DEVLOG.md) (25 December); the 
   No new field in the record. `wayHome` sets `game.guide` itself, so that a way asked for before does not end it in
   `leadNext` (Home's own "Show the way home" still gives way to such a way: left as it was).
 - **`main.ts` `paint`**: `reportTask` is asked only where no job, order, find, bell, story or opening task shows.
-- **Tests**: seven in `tests/opening.test.ts` ("Otto is back with something to report"); `tools/opening-test.mjs`
+- **Tests**: nine in `tests/opening.test.ts` ("Otto is back with something to report"); `tools/opening-test.mjs`
   in `loop()` (the task, an order over it, the menu, the button, after the report, the page out of sight and seen
   again with the menu up: this one fails on the code before) and in `homeOnPhone()` (three languages, two phones).
   One older expectation changed: with the way home shown and Otto to report, the task is the new line, not "Home".
-- **Open**: the arrow and the little map still lead to the nearest package while the line names the home; three
+- **Later the same day: the beat** (the owner: "Arrow could lead home after some time let s say a few seconds…").
+  `reportStep` (pure; `REPORT_BEAT_S` 6, `REPORT_SAY_S` 4: this session's numbers) and `ReportCue` in
+  `game/opening.ts`; `OpeningUi.reportBeat` (called in `after`, before `leadNext`), `asked()`, `reportMenu()`;
+  `cue` and `ledWay` are memory only. `reportLine` now needs `cue.led`; the menu asks `reportMenu`. `skip` is
+  `!!this.next`, so a way home already shown counts as asked. Otto's line is `game.onToast('Otto: ' +
+  T.openingOttoAway, 'info', 6000)`: no new word. `tools/opening-test.mjs`: `beat()` and `beatNow()`.
+  The open point "arrow and task disagree" is closed by it.
+- **Open**: three
   yellow buttons in the menu where a company's row shows; nothing but the badge at the home itself. All in the devlog.
 
 ## The story in the online save (24 December 2026, not live, not merged)

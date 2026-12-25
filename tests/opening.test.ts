@@ -3,7 +3,7 @@ import type { Game } from '../src/game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, choose, clearRecord, dayOver, DEBT, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_MAX, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, KEY, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, nextDay, ORDER, ORDER_KM, ORDER_LIST, ORDER_MORE, ottoFree,
-  ottoAfter, ottoReports, ottoTick, ottoToReport, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, pickPlaces, PLACES, readBoard, readRecord, reportShown, settle, share, STAGES, stepOf, storeRecord, tap,
+  ottoAfter, ottoReports, ottoTick, ottoToReport, OTTO_BRINGS, OTTO_DAY_MAX, OTTO_KMH, OTTO_LOAD_S, OTTO_RENT, OTTO_ROAD, ottoAway, ottoTripS, minutesLeft, noCue, pickPlaces, PLACES, readBoard, readRecord, REPORT_BEAT_S, REPORT_SAY_S, reportShown, reportStep, settle, share, STAGES, stepOf, storeRecord, tap,
   type Board, type BoardOrder, type Cand, type OpeningRecord, type PlacesWorld,
 } from '../src/game/opening';
 import { orderPay } from '../src/game/depot';
@@ -1584,12 +1584,14 @@ describe('Otto’s offer', () => {
     // the rows do not answer
     said.act!({ kind: 'tap', id: said.home!.rows[0].id });
     expect(said.home!.rows.map((r) => r.mark)).toEqual(['', '', '', '']);
-    // "Back to driving": nothing changed, no way
+    // "Back to driving": nothing changed. (Otto has something to report here and the player has looked at
+    // Home: since 25 December 2026 the way leads home from then on, with no wait; with nothing to report there
+    // is no way, as before)
     const before = store.kept.get(KEY);
     said.act!({ kind: 'skip' });
     ui.tick(0.1);
     expect(said.home).toBeNull();
-    expect(game.guide).toBeNull();
+    expect(game.guide).toEqual(home);
     expect(game.cash).toBe(cash);
     expect(store.kept.get(KEY)).toBe(before);
     // "Show the way home"
@@ -3521,80 +3523,218 @@ describe('Otto is back with something to report: the task, the menu and the badg
     expect(reportShown(settle(r).record, { idle: true, atHome: false, homeOpen: false })).toEqual({ badge: 0, lead: false });
   });
 
-  it('on the screen: his delivery ends on the road; the task says so with the distance; a job of the player’s takes the box and gives it back; Home at the home ends it', () => {
+  it('the beat, as a rule: free driving first, then his line once, then the way; a tap skips it; a job holds it and no second line follows', () => {
+    // The owner, 25 December 2026: "Arrow could lead home after some time let s say a few seconds felt like free
+    // driving no mission then it pos up. Must keep the tension like in the original so maybe some message pops up
+    // in the aftermath to stretch time?" The 6 s and the 4 s are this session's reading for the trial
+    expect([REPORT_BEAT_S, REPORT_SAY_S]).toEqual([6, 4]);
+    const free = { due: true, free: true };
+    /** the game's time in steps of a tenth of a second: when his line was said and when the way first led (s), or null */
+    const run = (secs: number, at: (t: number) => Parameters<typeof reportStep>[2], from = noCue()) => {
+      let cue = from;
+      const seen = { said: [] as number[], led: null as number | null, leads: 0 };
+      for (let k = 1; k <= secs * 10; k++) {
+        const r = reportStep(cue, 0.1, at(k / 10));
+        cue = r.cue;
+        if (r.say) seen.said.push(k / 10);
+        if (r.lead) seen.leads++;
+        if (r.lead && seen.led === null) seen.led = k / 10;
+      }
+      return { cue, ...seen };
+    };
+    // nothing to report: nothing, however long
+    expect(run(60, () => ({ due: false, free: true }))).toEqual({ cue: noCue(), said: [], led: null, leads: 0 });
+    // the plain case: nothing for 6 s, his line at 6 s, once; the way from 10 s on, and it stays
+    const plain = run(30, () => free);
+    expect(plain.said).toHaveLength(1);
+    expect(Math.abs(plain.said[0]! - (REPORT_BEAT_S))).toBeLessThan(0.15);
+    expect(Math.abs(plain.led! - (REPORT_BEAT_S + REPORT_SAY_S))).toBeLessThan(0.15);
+    expect(plain.leads).toBeGreaterThan(195);
+    expect(plain.cue).toMatchObject({ said: true, led: true });
+    // the game held, a card up (no step at all, or a step of no time): the beat stands
+    expect(reportStep({ t: 3, said: false, led: false }, 0, free)).toEqual({ cue: { t: 3, said: false, led: false }, say: false, lead: false });
+    // a job in the beat: the beat begins again after it, whole
+    const job = run(30, (t) => ({ due: true, free: t <= 4 || t > 12 }));
+    expect(job.said).toHaveLength(1);
+    expect(Math.abs(job.said[0]! - (12 + REPORT_BEAT_S))).toBeLessThan(0.15);
+    expect(Math.abs(job.led! - (12 + REPORT_BEAT_S + REPORT_SAY_S))).toBeLessThan(0.15);
+    // a job between his line and the way: no second line, and the rest of the wait after it
+    const late = run(40, (t) => ({ due: true, free: t <= 8 || t > 20 }));
+    expect(late.said).toHaveLength(1);
+    expect(Math.abs(late.said[0]! - (REPORT_BEAT_S))).toBeLessThan(0.15);
+    expect(Math.abs(late.led! - (20 + 2))).toBeLessThan(0.15);
+    // a job once the way has led: nothing leads during it; after it the way leads at once, with no beat and no line
+    const after = run(60, (t) => ({ due: true, free: t <= 15 || t > 40 }));
+    expect(after.said).toHaveLength(1);
+    expect(reportStep(after.cue, 0.1, { due: true, free: false })).toMatchObject({ say: false, lead: false });
+    expect(reportStep(after.cue, 0.1, free)).toMatchObject({ say: false, lead: true });
+    expect(Math.abs(after.leads - (50 + 200))).toBeLessThanOrEqual(2);
+    // a tap in the beat (the Home button, "Drive home"), or the way leading home already: at once, and no line ever
+    const tap = run(30, (t) => ({ due: true, free: true, skip: t === 3 }));
+    expect(tap).toMatchObject({ said: [], led: 3 });
+    expect(tap.leads).toBe(271);
+    // a tap while something is on: nothing leads over it, and afterwards at once
+    const busy = reportStep(noCue(), 0.1, { due: true, free: false, skip: true });
+    expect(busy).toMatchObject({ say: false, lead: false, cue: { said: true, led: true } });
+    expect(reportStep(busy.cue, 0.1, free)).toMatchObject({ say: false, lead: true });
+    // Home has reported: all of it is forgotten, and his next report has its own beat and line
+    const next = run(30, (t) => ({ due: t <= 12 || t > 15, free: true }));
+    expect(next.said).toHaveLength(2);
+    expect(Math.abs(next.said[1]! - (15 + REPORT_BEAT_S))).toBeLessThan(0.15);
+    expect(reportStep(plain.cue, 0.1, { due: false, free: true })).toEqual({ cue: noCue(), say: false, lead: false });
+  });
+
+  /** the game's time in steps of a tenth of a second */
+  const pass = (ui: OpeningUi, secs: number) => {
+    for (let k = 0; k < Math.round(secs * 10); k++) ui.tick(0.1);
+  };
+  const says = (game: { toasts: string[] }) => game.toasts.filter((t) => t.startsWith('Otto: '));
+
+  it('on the screen: his delivery ends on the road; the badge at once; nothing for 6 s; his line; 4 s later the task and the way home, which agree', () => {
     const { ui, game, said, record, stand, home, his, whole } = sent();
     stand('home', 200);
     ui.tick(1);
     // he is out: nothing
     expect(ui.homeButton()).toEqual({ show: true, badge: 0 });
-    expect(ui.reportLine(far)).toBeNull();
-    ui.tick(whole);
+    expect(ui.reportMenu(far)).toBeNull();
+    pass(ui, whole);
     expect(record().board!.owed).toEqual({ n: 1, sum: share(his.pay) });
+    // the quiet signs are there at once: the badge, and the pause menu's line
     expect(ui.homeButton()).toEqual({ show: true, badge: 1 });
-    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
-    // nothing was forced: no card, no Home, the game not held, no way set, nothing paid
+    expect(ui.reportMenu(far)).toBe('Drive home: Otto has news · 200 m');
+    // the beat: free driving, no task, no way, no line
+    pass(ui, REPORT_BEAT_S - 1.5);
+    expect(ui.reportLine(far)).toBeNull();
+    expect(ui.taskLine(' · 260 m')).toBeNull();
+    expect(game.guide).toBeNull();
+    expect(says(game)).toEqual([]);
+    // his line, on the road: no card, no Home, the game not held, and still no way
+    pass(ui, 2);
+    expect(says(game)).toEqual(["Otto: I'm back. Come home and I'll report."]);
     expect(said.home).toBeNull();
     expect(game.held).toBe(false);
     expect(game.guide).toBeNull();
-    const cash = game.cash;
-    // the player takes a job: its task has the box; after it the line is back
-    game.job = { left: 60, clock0: 60 };
-    ui.tick(0.1);
+    expect(ui.taskLine(' · 260 m')).toBeNull();
     expect(ui.reportLine(far)).toBeNull();
-    expect(ui.homeButton()!.badge).toBe(1);
-    game.job = null;
-    ui.tick(0.1);
-    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
-    // an order (a fare), a door someone rang at: the same
-    game.order = { id: 'fare', pick: { lon: 0, lat: 0 }, drop: { lon: 0, lat: 0 }, pay: 10 } as typeof game.order;
-    expect(ui.reportLine(far)).toBeNull();
-    game.order = null;
-    (game as unknown as { bell: unknown }).bell = { lon: 0, lat: 0 };
-    expect(ui.reportLine(far)).toBeNull();
-    (game as unknown as { bell: unknown }).bell = null;
-    // "Drive home" in the pause menu: the way leads home, and the task box says why, with the way's distance
-    ui.wayHome();
+    // 4 s after it: the task, and the way leads home, with the way's own distance in the task
+    pass(ui, REPORT_SAY_S);
     expect(game.guide).toMatchObject({ x: home.x, y: home.y });
     expect(ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
+    const cash = game.cash;
+    // the player takes a job: the way and the task are the job's; after it both lead home again at once, with no second line
+    game.job = { left: 60, clock0: 60 };
     ui.tick(0.1);
-    expect(game.guide).not.toBeNull();
-    // home: Home opens by itself and reports; while it is up no line; closed there, all three are gone
+    expect(game.guide).toBeNull();
+    expect(ui.taskLine(' · 260 m')).toBeNull();
+    expect(ui.reportLine(far)).toBeNull();
+    expect(ui.homeButton()!.badge).toBe(1);
+    pass(ui, 30);
+    game.job = null;
+    ui.tick(0.1);
+    expect(game.guide).toMatchObject({ x: home.x, y: home.y });
+    expect(ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
+    // an order (a fare), a door someone rang at: the same
+    game.order = { id: 'fare', pick: { lon: 0, lat: 0 }, drop: { lon: 0, lat: 0 }, pay: 10 } as typeof game.order;
+    ui.tick(0.1);
+    expect(game.guide).toBeNull();
+    game.order = null;
+    (game as unknown as { bell: unknown }).bell = { lon: 0, lat: 0 };
+    ui.tick(0.1);
+    expect(ui.reportLine(far)).toBeNull();
+    (game as unknown as { bell: unknown }).bell = null;
+    ui.tick(0.1);
+    expect(game.guide).toMatchObject({ x: home.x, y: home.y });
+    // a way the player asks for on the big map is theirs: it is not taken back, and the task still names the home
+    const bank = { x: 320, y: 156 };
+    game.guide = bank;
+    pass(ui, 3);
+    expect(game.guide).toBe(bank);
+    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
+    game.guide = null;
+    ui.wayHome();
+    expect(game.guide).toMatchObject({ x: home.x, y: home.y });
+    expect(says(game)).toHaveLength(1);
+    // home: Home opens by itself and reports; while it is up no line; closed there, all of it is gone
     stand('home');
     ui.tick(0.1);
     expect(said.home!.otto).toMatchObject({ line: 'back' });
     expect(ui.reportLine(far)).toBeNull();
+    expect(ui.reportMenu(far)).toBeNull();
     expect(game.guide).toBeNull();
     said.act!({ kind: 'skip' });
     expect(game.cash).toBe(cash + share(his.pay));
     expect(ui.homeButton()).toEqual({ show: true, badge: 0 });
     stand('home', 200);
-    ui.tick(0.1);
+    pass(ui, 30);
     expect(ui.reportLine(far)).toBeNull();
+    expect(ui.reportMenu(far)).toBeNull();
     expect(ui.taskLine('')).toBeNull();
+    expect(game.guide).toBeNull();
     ui.wayHome();
     expect(game.guide).toBeNull();
+    expect(says(game)).toHaveLength(1);
   });
 
-  it('Home read on the road does not end it; standing at the home there is no “drive home”', () => {
-    const { ui, said, stand, whole } = sent();
+  it('a tap in the beat skips it: “Drive home” in the menu, or the Home button; no line of his follows', () => {
+    // "Drive home" in the pause menu
+    const a = sent();
+    a.stand('home', 200);
+    pass(a.ui, a.whole + 2);
+    expect(a.game.guide).toBeNull();
+    a.ui.wayHome();
+    expect(a.game.guide).toMatchObject({ x: a.home.x, y: a.home.y });
+    expect(a.ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
+    pass(a.ui, 30);
+    expect(says(a.game)).toEqual([]);
+    expect(a.game.guide).toMatchObject({ x: a.home.x, y: a.home.y });
+    // the Home button: Home to read, with his line on his card; closed by either button, the way leads home
+    store.kept.clear();
+    const b = sent();
+    b.stand('home', 200);
+    pass(b.ui, b.whole + 2);
+    b.ui.tapHome();
+    expect(b.said.home!.otto).toMatchObject({ line: 'away', says: en.openingOttoAway });
+    expect(b.ui.reportLine(far)).toBeNull();
+    expect(b.ui.reportMenu(far)).toBeNull();
+    b.said.act!({ kind: 'skip' });
+    b.ui.tick(0.1);
+    expect(b.ui.homeButton()!.badge).toBe(1);
+    expect(b.game.guide).toMatchObject({ x: b.home.x, y: b.home.y });
+    expect(b.ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
+    pass(b.ui, 30);
+    expect(says(b.game)).toEqual([]);
+    // near the home there is no "drive home"; the badge stays
+    b.stand('home', HOME_NEAR_M - 1, 5);
+    expect(b.ui.reportLine(far)).toBeNull();
+    expect(b.ui.reportMenu(far)).toBeNull();
+    expect(b.ui.homeButton()!.badge).toBe(1);
+  });
+
+  it('a job on board as he comes back: nothing until it ends, then the whole beat; a card up holds it', () => {
+    const { ui, game, said, stand, home, whole } = sent();
     stand('home', 200);
-    ui.tick(whole + 1);
-    ui.tapHome();
-    expect(said.home!.otto).toMatchObject({ line: 'away', says: en.openingOttoAway });
-    expect(ui.reportLine(far)).toBeNull();
-    said.act!({ kind: 'skip' });
+    game.job = { left: 600, clock0: 600 };
+    pass(ui, whole + 30);
     expect(ui.homeButton()!.badge).toBe(1);
-    expect(ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
-    // "Show the way home" there: the task names the reason, not only "Home"
-    ui.tapHome();
-    said.act!({ kind: 'go' });
-    expect(ui.taskLine(' · 260 m')).toBe('Drive home: Otto has news · 260 m');
-    stand('home', HOME_NEAR_M - 1, 5);
-    expect(ui.reportLine(far)).toBeNull();
-    expect(ui.homeButton()!.badge).toBe(1);
+    expect(ui.reportMenu(far)).toBeNull();
+    expect(says(game)).toEqual([]);
+    expect(game.guide).toBeNull();
+    game.job = null;
+    pass(ui, REPORT_BEAT_S - 1);
+    expect(says(game)).toEqual([]);
+    // something else of the game's is up (a card): the beat waits
+    said.blocked = true;
+    pass(ui, 20);
+    expect(says(game)).toEqual([]);
+    said.blocked = false;
+    pass(ui, REPORT_BEAT_S + 0.5);
+    expect(says(game)).toHaveLength(1);
+    expect(game.guide).toBeNull();
+    pass(ui, REPORT_SAY_S);
+    expect(game.guide).toMatchObject({ x: home.x, y: home.y });
   });
 
-  it('the wall clock: he ended his delivery while the page was closed, or out of sight: badge and line at once', () => {
+  it('the wall clock: he ended his delivery while the page was closed, or out of sight: the badge and the menu at once, the beat from then', () => {
     const a = sent();
     vi.setSystemTime(NOW + 3600000);
     const next = screen({ cash: a.game.cash });
@@ -3603,7 +3743,11 @@ describe('Otto is back with something to report: the task, the menu and the badg
     const home = readRecord(store.kept.get(KEY) ?? null).places!.home;
     const [hx, hy] = next.world.proj.toLocal(home.lon, home.lat);
     Object.assign(next.game.me, { x: hx + 300, y: hy });
-    expect(next.ui.reportLine(far)).toBe('Drive home: Otto has news · 300 m');
+    expect(next.ui.reportMenu(far)).toBe('Drive home: Otto has news · 300 m');
+    expect(next.ui.reportLine(far)).toBeNull();
+    pass(next.ui, REPORT_BEAT_S + REPORT_SAY_S + 0.5);
+    expect(says(next.game)).toHaveLength(1);
+    expect(next.game.guide).toMatchObject({ x: hx, y: hy });
     // out of sight and seen again, no page loaded
     vi.setSystemTime(NOW);
     store.kept.clear();
@@ -3611,11 +3755,18 @@ describe('Otto is back with something to report: the task, the menu and the badg
     b.stand('home', 200);
     b.ui.tick(1);
     b.ui.away(true);
-    expect(b.ui.reportLine(far)).toBeNull();
+    expect(b.ui.reportMenu(far)).toBeNull();
     vi.setSystemTime(NOW + 3600000);
     b.ui.away(false);
     expect(b.ui.homeButton()).toEqual({ show: true, badge: 1 });
-    expect(b.ui.reportLine(far)).toBe('Drive home: Otto has news · 200 m');
+    expect(b.ui.reportMenu(far)).toBe('Drive home: Otto has news · 200 m');
+    // (the game waits behind the menu: no step; the beat begins as it goes on)
+    expect(b.game.guide).toBeNull();
+    pass(b.ui, REPORT_BEAT_S + 0.5);
+    expect(says(b.game)).toHaveLength(1);
+    expect(b.game.guide).toBeNull();
+    pass(b.ui, REPORT_SAY_S);
+    expect(b.game.guide).toMatchObject({ x: b.home.x, y: b.home.y });
   });
 
   it('not during the opening’s drives, not on a visit that is not a plain one, not with the switch off', () => {
@@ -3623,6 +3774,7 @@ describe('Otto is back with something to report: the task, the menu and the badg
     const w = onWayHome();
     store.kept.clear();
     expect(w.ui.reportLine(far)).toBeNull();
+    expect(w.ui.reportMenu(far)).toBeNull();
     expect(w.ui.taskLine('')).toBe(en.openingBackHome);
     w.ui.wayHome();
     expect(w.ui.taskLine('')).toBe(en.openingBackHome);
@@ -3630,12 +3782,15 @@ describe('Otto is back with something to report: the task, the menu and the badg
     const a = sent();
     a.stand('home', 200);
     a.ui.tick(a.whole + 1);
-    expect(a.ui.reportLine(far)).not.toBeNull();
+    expect(a.ui.reportMenu(far)).not.toBeNull();
     const run = screen({ cash: a.game.cash });
     run.ui.wanted({ ...run.visit, sent: true });
     Object.assign(run.game.me, { x: 400, y: 400 });
     expect(run.ui.homeButton()).toBeNull();
     expect(run.ui.reportLine(far)).toBeNull();
+    expect(run.ui.reportMenu(far)).toBeNull();
+    for (let k = 0; k < 200; k++) run.ui.tick(0.1);
+    expect(run.game.toasts.filter((t) => t.startsWith('Otto: '))).toEqual([]);
     run.ui.wayHome();
     expect(run.game.guide).toBeNull();
     const off = screen({ cash: a.game.cash, trial: { on: false, again: false } });
@@ -3643,6 +3798,9 @@ describe('Otto is back with something to report: the task, the menu and the badg
     Object.assign(off.game.me, { x: 400, y: 400 });
     expect(off.ui.homeButton()).toBeNull();
     expect(off.ui.reportLine(far)).toBeNull();
+    expect(off.ui.reportMenu(far)).toBeNull();
+    for (let k = 0; k < 200; k++) off.ui.tick(0.1);
+    expect(off.game.toasts.filter((t) => t.startsWith('Otto: '))).toEqual([]);
     off.ui.wayHome();
     expect(off.game.guide).toBeNull();
   });

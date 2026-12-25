@@ -93,7 +93,7 @@ import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
   ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
-  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, ottoAfter, ottoAway, ottoTick, OTTO_RENT, reportShown,
+  HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, noCue, ottoAfter, ottoAway, ottoTick, OTTO_RENT, REPORT_SAY_S, reportShown, reportStep, type ReportCue,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
@@ -290,6 +290,10 @@ export class OpeningUi {
   private mine: Car | null = null;
   /** "Show the way home" was pressed: the way leads to the home, where it lies in the loaded square. Not kept */
   private next: { at: { x: number; y: number } } | null = null;
+  /** Otto has something to report: where the beat before the way leads home stands (`reportStep`). Not kept */
+  private cue: ReportCue = noCue();
+  /** the way was set home for his report since the player was last free: not set again over a way the player asks for. Not kept */
+  private ledWay = false;
   /** this visit's place is a plain one (no city to guess, friend's run, party, invitation, demo or baked place): Home is for it */
   private plain = false;
   /** Home is up: whether it was opened at the home, the rows marked, and how many orders the day completed as it opened had */
@@ -783,7 +787,43 @@ export class OpeningUi {
    */
   reportLine(far: (metres: number) => string): string | null {
     const r = this.report();
+    // (not during the beat and Otto's line before it: `reportBeat`)
+    return r.lead && this.cue.led ? T.openingOttoNews + far(r.d) : null;
+  }
+
+  /** The same words for the pause menu's first line, there from the moment he is back (the beat is the road's), or null. */
+  reportMenu(far: (metres: number) => string): string | null {
+    const r = this.report();
     return r.lead ? T.openingOttoNews + far(r.d) : null;
+  }
+
+  /** The player asked about Otto's report themselves (the Home button, "Drive home"): no beat, and no line of his on the road after it. */
+  private asked(): void {
+    if (this.report().badge > 0) this.cue = { ...this.cue, said: true, led: true };
+  }
+
+  /**
+   * The beat before the way leads home for Otto's report (`reportStep` in `game/opening.ts`, with the owner's
+   * words of 25 December 2026): some seconds of free driving, then his line on the road, once, as the game says
+   * its short lines (no card, the game is not held), then the task line and the way home, which then agree. A
+   * job taken has its own way; after it the way leads home again at once.
+   */
+  private reportBeat(dt: number, home: { x: number; y: number }): void {
+    const { host } = this;
+    const { game } = host;
+    const r = this.report();
+    const step = reportStep(this.cue, dt, { due: r.badge > 0, free: r.lead && !this.asking && !host.blocked(), skip: !!this.next });
+    this.cue = step.cue;
+    if (step.say) game.onToast(`Otto: ${T.openingOttoAway}`, 'info', REPORT_SAY_S * 1000 + 2000);
+    if (!step.lead) {
+      this.ledWay = false;
+      return;
+    }
+    if (this.ledWay) return;
+    this.ledWay = true;
+    game.guide = home;
+    this.next = { at: home };
+    this.armed = true;
   }
 
   /**
@@ -794,6 +834,8 @@ export class OpeningUi {
     if (!this.report().lead) return;
     const home = this.homeAt()!;
     const { game } = this.host;
+    this.asked();
+    this.ledWay = true;
     game.guide = home;
     this.next = { at: home };
     this.armed = true;
@@ -817,6 +859,7 @@ export class OpeningUi {
   /** The Home button was tapped: Home opens, wherever the player is. */
   tapHome(): void {
     if (!this.homeButton()?.show || this.homeOpen || this.asking || this.host.blocked()) return;
+    this.asked();
     this.openHome();
   }
 
@@ -866,6 +909,7 @@ export class OpeningUi {
       this.homeward = false;
       if (d > HOME_NEAR_M) this.next = { at: home };
     }
+    this.reportBeat(dt, home);
     this.leadNext(home, d);
     if (!game.landed) return;
     // coming home shows the result: stopped at the home with nothing on, once for each time away
@@ -913,6 +957,7 @@ export class OpeningUi {
     // 24 December "Drive" began an order over it and dropped it without a word
     const mine = r.board.orders.some((o) => o.at === 'mine');
     this.homeOpen = { atHome, picks: { otto: null, me: null }, turned, busy: !mine && !this.idle() };
+    this.ledWay = false;
     this.asking = true;
     host.coach(null);
     host.hold(true);

@@ -113,7 +113,7 @@ const WORDS = {
     offer: 'Zwei Lieferungen warten. Eine könnte ich mit meinem Transporter fahren. Was meinst du?', yes: 'Fahr eine, Otto', no: 'Ich fahre selbst',
     afterYes: 'Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung?', afterNo: 'In Ordnung. Das Angebot steht.', again: 'Wieder zwei. Soll ich diesmal eine fahren?',
     minus: '−750 $', rent: '72 $',
-    ottoNews: 'Fahr nach Hause: Otto berichtet', goHome: 'Nach Hause',
+    ottoNews: 'Fahr nach Hause: Otto berichtet', goHome: 'Nach Hause', ottoAway: 'Ich bin zurück. Komm nach Hause, dann berichte ich.',
     delivered: 'Geliefert', backHome: 'Fahr nach Hause: Otto wartet', earned: (n) => `Deine eigenen Lieferungen haben ${n} $ gebracht.`,
     money: (n) => `${n} $`, home: 'Zuhause', homeSub: 'Hof & Spedition', ottoFirst: 'Meine ist ausgeliefert: 96 $ für dich. Die Miete waren 72 $. Welche fahre ich als Nächste?',
     today: (n, sum) => `Heute: ${n} ${n === 1 ? 'Lieferung' : 'Lieferungen'} · ${sum} für dich`, orders: (open, of) => `Lieferungen heute · ${open} von ${of} offen`,
@@ -132,7 +132,7 @@ const WORDS = {
     offer: 'Há duas entregas esperando. Eu poderia fazer uma com a minha van. O que acha?', yes: 'Faça uma, Otto', no: 'Eu mesmo dirijo',
     afterYes: 'Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado?', afterNo: 'Tudo bem. A oferta continua de pé.', again: 'Duas de novo. Faço uma desta vez?',
     minus: '−US$\u00a0750', rent: 'US$\u00a072',
-    ottoNews: 'Vá para casa: Otto tem novidades', goHome: 'Para casa',
+    ottoNews: 'Vá para casa: Otto tem novidades', goHome: 'Para casa', ottoAway: 'Já voltei. Venha para casa que eu conto.',
     delivered: 'Entregue', backHome: 'Dirija para casa: o Otto está esperando', earned: (n) => `As suas entregas renderam US$\u00a0${n}.`,
     money: (n) => `US$ ${n}`, home: 'Casa', homeSub: 'Pátio e transportadora', ottoFirst: 'A minha já foi entregue: US$ 96 para você. O aluguel era US$ 72. Qual eu faço agora?',
     today: (n, sum) => `Hoje: ${n} ${n === 1 ? 'entrega' : 'entregas'} · ${sum} para você`, orders: (open, of) => `Entregas de hoje · ${open} de ${of} em aberto`,
@@ -897,6 +897,65 @@ const homeSpot = (v) => v.page.evaluate(() => {
   const [x, y] = game.world.proj.toLocal(p.lon, p.lat);
   return { x, y };
 });
+/** what of Otto's report is on the road now: his line, the task, the way, the arrow's distance, and the game's time */
+const beatNow = (v) => v.page.evaluate(() => {
+  const p = JSON.parse(localStorage.getItem('haulage-opening')).places.home;
+  const [hx, hy] = game.world.proj.toLocal(p.lon, p.lat);
+  const job = document.querySelector('#job');
+  return {
+    s: window.gameS, said: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).find((t) => t.startsWith('Otto: ')) ?? null,
+    job: job.hidden ? null : job.textContent, home: !!game.guide && Math.hypot(game.guide.x - hx, game.guide.y - hy) < 1,
+    arrow: document.querySelector('#arrow').hidden ? null : document.querySelector('#arrow-m').textContent,
+    card: !document.querySelector('#mission').hidden, up: document.querySelector('#opening-home')?.hidden === false, held: game.held,
+  };
+});
+/**
+ * The beat (the owner, 25 December 2026: "Arrow could lead home after some time let s say a few seconds felt like
+ * free driving no mission then it pos up ... maybe some message pops up in the aftermath to stretch time?"),
+ * watched from now, with Otto back and nothing on board: nothing at first, then his line with no card and the
+ * game not held, then the task and the way home. Returns the game's seconds to his line and from it to the way,
+ * and what was on the screen at both moments. `shot(name)` keeps a picture of each.
+ */
+async function beat(v, W, what, shot = null) {
+  const t0 = (await beatNow(v)).s;
+  let first = await beatNow(v);
+  assert.deepEqual({ said: first.said, job: first.job, home: first.home }, { said: null, job: null, home: false }, `${what}: at first nothing: no line of his, no task, no way home`);
+  // sampled until his line is up: nothing of it before
+  let say = null;
+  for (;;) {
+    const b = await beatNow(v);
+    if (b.said) {
+      say = b;
+      break;
+    }
+    assert.deepEqual({ job: b.job, home: b.home }, { job: null, home: false }, `${what}: nothing leads before his line (${(b.s - t0).toFixed(1)} s)`);
+    assert.ok(b.s - t0 < 30, `${what}: his line comes: ${(b.s - t0).toFixed(1)} s and none`);
+    await v.page.waitForTimeout(120);
+  }
+  assert.equal(say.said, `Otto: ${W.ottoAway}`, `${what}: his line`);
+  assert.deepEqual({ card: say.card, up: say.up, held: say.held, job: say.job, home: say.home }, { card: false, up: false, held: false, job: null, home: false }, `${what}: his line is on the road: no card, no Home, the game not held, and nothing leads yet`);
+  assert.ok(say.s - t0 >= 4.5 && say.s - t0 <= 8, `${what}: his line after about 6 s of the game's time: ${(say.s - t0).toFixed(1)}`);
+  if (shot) await shot('say');
+  let led = null;
+  for (;;) {
+    const b = await beatNow(v);
+    if (b.home && b.job) {
+      led = b;
+      break;
+    }
+    assert.ok(b.s - say.s < 20, `${what}: the way comes: ${(b.s - say.s).toFixed(1)} s and none`);
+    await v.page.waitForTimeout(120);
+  }
+  assert.ok(led.s - say.s >= 3 && led.s - say.s <= 6, `${what}: the task and the way about 4 s after his line: ${(led.s - say.s).toFixed(1)}`);
+  assert.ok(led.job.startsWith(W.ottoNews) && FAR.test(led.job), `${what}: the task: ${led.job}`);
+  // the arrow and the task agree (the arrow's distance is on the screen while its goal is out of view)
+  await v.steps(3);
+  const both = await beatNow(v);
+  if (both.arrow) assert.equal(both.job.split(' · ').pop(), both.arrow, `${what}: the task's distance is the arrow's`);
+  if (shot) await shot('task');
+  console.log(`  ${what}: nothing for ${(say.s - t0).toFixed(1)} s of the game's time, then "${say.said}" (no card, the game not held), ${(led.s - say.s).toFixed(1)} s later the task "${both.job}" and the way home; the arrow: ${both.arrow || 'at its ring'}`);
+  return { say: say.s - t0, led: led.s - say.s };
+}
 /** a task line that ends in a distance, as the game writes one */
 const FAR = / · [\d.,]+\s?(m|km)$/;
 
@@ -1024,8 +1083,9 @@ async function loop(v, lang, end, counted) {
   await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.ottoNews, { timeout: 180000 });
   s = await v.state();
   assert.ok(FAR.test(s.job), `the line is back after the order, with a distance: ${s.job}`);
-  assert.equal(s.guide, null, 'no way is set by itself');
+  assert.deepEqual(s.guide, await homeSpot(v), 'and the way leads home again at once, with no second wait');
   assert.equal(s.held, false, 'and the game is not held');
+  assert.ok(!(await v.page.evaluate(() => window.saidLines)).some((t) => t.startsWith('Otto: ')), 'no line of Otto’s on the road: the way led home already as he came back');
   assert.equal(await v.home(6), null, 'nothing comes up');
   // the pause menu: the same line, and "Drive home" first, yellow as "Continue" is; the other buttons as ever
   await v.page.locator('#btn-menu').click();
@@ -1255,13 +1315,49 @@ async function loop(v, lang, end, counted) {
     assert.ok(top.up && top.line.startsWith(W.ottoNews) && FAR.test(top.line), `the menu that came up by itself says so: ${top.line}`);
     assert.equal(top.row[0], 'btn-home-way', 'with "Drive home" first');
     await homeShot(v, 'guide-seen-again-en-desktop.png');
-    await v.page.locator('#btn-home-way').click();
-    await v.page.waitForFunction(() => document.querySelector('#pause').hidden);
-    await v.steps(4);
+  }
+  // "Continue": the beat begins as the game goes on. Nothing, his line, the task and the way home
+  await v.page.locator('#btn-continue').click();
+  await v.page.waitForFunction(() => document.querySelector('#pause').hidden);
+  await beat(v, W, 'seen again and "Continue"', async (k) => homeShot(v, `beat-${k}-en-desktop.png`));
+  assert.equal((await v.state()).cash, cash1, 'nothing paid on the road');
+  {
+    // FREE PLAY IS NOT BLOCKED while the way leads home: a station's package is still there, and stopping at
+    // it asks as ever; the job taken has the task and the way; after it both lead home again, with no second line
+    const at = await v.page.evaluate(() => {
+      game.moved = true;
+      const [px, py] = game.pos();
+      const m = game.pickups.filter((q) => q.kind).map((q) => ({ q, p: game.local(q) })).sort((a, b) => Math.hypot(a.p[0] - px, a.p[1] - py) - Math.hypot(b.p[0] - px, b.p[1] - py))[0];
+      if (!m) return null;
+      Object.assign(game.car ?? game.me, { x: m.p[0], y: m.p[1], vx: 0, vy: 0 });
+      return { kind: m.q.kind, n: game.pickups.length };
+    });
+    assert.ok(at, 'a station’s package lies out while the way leads home');
+    const c = await v.card(400);
+    assert.ok(c, `stopped at a station's package (${at.kind}) with the way leading home: its card asks`);
+    await v.yes();
+    await v.page.waitForFunction(() => !!game.job, null, { timeout: 180000 });
+    await v.steps(6);
     s = await v.state();
-    assert.deepEqual(s.guide, await homeSpot(v), 'tapped: the way leads home');
-    assert.ok(s.job?.startsWith(W.ottoNews) && FAR.test(s.job), `and the task box says why: ${s.job}`);
-    assert.equal(s.cash, cash1, 'nothing paid on the road');
+    console.log(`  with the way leading home, stopped at a station's package (${at.kind}, ${at.n} lying out): the card "${c.title}"; taken: the task "${s.job}"; the way home: ${JSON.stringify(s.guide)}`);
+    assert.ok(s.job && !s.job.includes(W.ottoNews), `the job's task has the box: ${s.job}`);
+    assert.equal(s.guide, null, 'and the way is the job’s');
+    assert.equal(s.button.badge, '1');
+    // the job is put down (its clock run out by hand)
+    await v.page.evaluate(() => void (game.job.left = 0.01));
+    await v.page.waitForFunction(() => !game.job, null, { timeout: 180000 });
+    await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.ottoNews, { timeout: 180000 });
+    const t = (await beatNow(v)).s;
+    s = await v.state();
+    assert.deepEqual(s.guide, await homeSpot(v), 'after the job the way leads home again at once');
+    // and no second line of his in the next 12 s of the game's time
+    for (;;) {
+      const b = await beatNow(v);
+      assert.equal(b.said, null, 'no second line of Otto’s');
+      if (b.s - t >= 12) break;
+      await v.page.waitForTimeout(250);
+    }
+    assert.equal((await v.state()).cash, cash1, 'nothing paid on the road');
   }
   // closed for twelve days: he ends his one delivery, and no more than that. Nothing is paid at the loading
   const days12 = await closedFor(12 * 86400000);
@@ -1668,6 +1764,27 @@ async function homeOnPhone(lang, viewport) {
   // phone, the menu has its line and "Drive home" first, and tapping it leads home
   await v.page.evaluate(() => void (opening.record.board.owed = { n: 1, sum: 96 }));
   await v.nearHome(200);
+  // the beat on the phone: nothing, his line (it fits the phone), then the task and the arrow home
+  await beat(v, W, `${lang}, ${viewport.width} px`, async (k) => {
+    if (k === 'say') {
+      const t = await v.page.evaluate(() => {
+        const e = [...document.querySelectorAll('#toasts .toast')].find((q) => q.textContent.startsWith('Otto: '));
+        if (!e) return null;
+        const b = e.getBoundingClientRect();
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const seen = (q) => { const x = document.querySelector(q); return !!x && !x.hidden && x.getClientRects().length > 0; };
+        const over = ['#hud .stats', '#btn-estate', '#btn-menu', '#btn-radio', '#minimap', '#job'].filter(seen).filter((q) => { const a = document.querySelector(q).getBoundingClientRect(); return a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top; });
+        return { box: [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)], lines: new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size, inView: b.left >= -0.5 && b.right <= innerWidth + 0.5, over, wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      if (t) {
+        console.log(`  ${lang}, ${viewport.width} px, Otto's line on the road: a box ${t.box[2]} × ${t.box[3]} px at ${t.box[0]}, ${t.box[1]}, on ${t.lines} line(s); over: ${t.over.join(', ') || 'nothing'}`);
+        assert.deepEqual({ inView: t.inView, wide: t.wide, over: t.over }, { inView: true, wide: 0, over: [] }, `${lang}, ${viewport.width} px: Otto's line fits the phone and lies over nothing`);
+        assert.ok(t.lines <= 3, `${lang}, ${viewport.width} px: Otto's line on three lines at most: ${t.lines}`);
+      }
+    }
+    await homeShot(v, `beat-${k}-${lang}-${viewport.width}.png`);
+  });
   await v.page.waitForFunction((w) => !document.querySelector('#job').hidden && document.querySelector('#job').textContent.startsWith(w), W.ottoNews, { timeout: 180000 });
   const task = await v.page.evaluate(() => {
     const box = (q) => document.querySelector(q)?.getBoundingClientRect();
@@ -1708,6 +1825,32 @@ async function homeOnPhone(lang, viewport) {
   {
     const s = await v.state();
     assert.deepEqual({ job: s.job, badge: s.button.badge, guide: s.guide }, { job: null, badge: null, guide: null }, `${lang}: after the report nothing of it is left`);
+  }
+  // A TAP IN THE BEAT skips it: he is back again (set by hand), and "Drive home" in the menu is tapped at once.
+  // The way and the task at once, and no line of his in the next 12 s of the game's time
+  await v.page.evaluate(() => void (opening.record.board.owed = { n: 1, sum: 96 }));
+  await v.nearHome(200);
+  await v.steps(4);
+  {
+    const b = await beatNow(v);
+    assert.deepEqual({ said: b.said, job: b.job, home: b.home }, { said: null, job: null, home: false }, `${lang}: in the beat nothing leads`);
+    await v.page.locator('#btn-menu').click();
+    await v.page.locator('#btn-home-way').click();
+    await v.page.waitForFunction(() => document.querySelector('#pause').hidden);
+    await v.steps(4);
+    const now = await beatNow(v);
+    assert.ok(now.home && now.job?.startsWith(W.ottoNews), `${lang}: tapped in the beat: the way and the task at once: ${now.job}`);
+    for (;;) {
+      const q = await beatNow(v);
+      assert.equal(q.said, null, `${lang}: no line of Otto's after the tap`);
+      if (q.s - now.s >= 12) break;
+      await v.page.waitForTimeout(250);
+    }
+    console.log(`  ${lang}, ${viewport.width} px: "${W.goHome}" tapped ${(now.s - b.s).toFixed(1)} s into the beat: the task "${now.job}" and the way at once; no line of Otto's in the 12 s after`);
+    await v.nearHome(0);
+    assert.ok(await v.home(400), `${lang}: home again, Home opens by itself`);
+    await v.homeButton('skip');
+    await v.steps(3);
   }
   await cardsOnPhone(v, lang, viewport);
   await v.ctx.close();

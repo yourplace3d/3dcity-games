@@ -171,3 +171,16 @@ choice; "Drive home: Otto reports" is the closer one, should the owner prefer it
 Portuguese says "Vá para casa: Otto tem novidades", without "Dirija" and without the article the opening's last
 task has ("Dirija para casa: o Otto está esperando"): with either, the line with its distance took three lines in
 the task box of a phone 320 px wide; as it is, two, as in English and German.
+
+**Otto's line on the road, added later on 25 December 2026.** The owner: "Arrow could lead home after some time let
+s say a few seconds felt like free driving no mission then it pos up. Must keep the tension like in the original so
+maybe some message pops up in the aftermath to stretch time?" No new word: after six seconds of free driving the
+row "Home · Otto is back, the player is not" comes up as a line of the game's, with his name before it, and four
+seconds later the task above. The player's language decides which:
+
+| English | Deutsch | Português |
+|---|---|---|
+| Otto: I'm back. Come home and I'll report. | Otto: Ich bin zurück. Komm nach Hause, dann berichte ich. | Otto: Já voltei. Venha para casa que eu conto. |
+
+At 320 px it is on two lines in English and three in German and Portuguese, in a box 176 px wide, over nothing;
+it was not shortened.

@@ -2342,7 +2342,8 @@ function paint(h: Hud): void {
   // the haulage opening's trial: where its drive leads
   const openingTask = h.target?.kind === 'guide' && !h.job && !h.find ? opening?.taskLine(far(toGoal)) ?? null : null;
   // after the opening, Otto is back with something to report (`openingUi.ts`, `reportLine`): the task says so
-  // while nothing else is the task. A job or an order the player begins has the box until it ends
+  // while nothing else is the task, once the beat is over and his line was said (`reportBeat`; the way leads home
+  // then, so this is mostly `openingTask` above). A job or an order the player begins has the box until it ends
   const reportTask = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !game?.order ? opening?.reportLine(far) ?? null : null;
   const hideJob = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !reportTask && !game?.order;
   if ($('job').hidden !== hideJob) {
@@ -2987,7 +2988,7 @@ function pauseTop(): void {
   $('btn-switch').textContent = jobs ? T.startRun : T.doJobs;
   // after the opening, Otto is back with something to report (the owner, 25 December 2026: "Yes build the task
   // box, menu button and badge"): the line says so and "Drive home" is the first button. The others are as ever
-  const report = opening?.reportLine((m) => ` · ${fmtM(m)}`) ?? null;
+  const report = opening?.reportMenu((m) => ` · ${fmtM(m)}`) ?? null;
   $('btn-home-way').hidden = !report;
   $('pause-line').textContent = report ?? (jobs ? T.pauseJobs : rival ? T.pauseRival(rival.name) : T.pauseRun);
 }

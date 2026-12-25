@@ -758,6 +758,8 @@ build's record finished the opening without it); `ottoReports` is "more than non
 atHome, homeOpen })` gives the badge's number and whether the line leads (`lead`).
 
 - **The badge** is the number, on the road and at home, also where the home's street is not among the loaded ones.
+- (Since later that day the task line and the way come after a beat and Otto's line:
+  [below](#the-beat-before-the-way-leads-home-25-december-later). The badge and the menu are at once.)
 - **The task box** (`OpeningUi.reportLine`, asked in `paint` after every other task): "Drive home: Otto has news"
   and the straight distance to the home, while `lead`: nothing of the player's own is on (no job, order, fare to
   pick up again, party, car looked for, run of three, shared job's way, door someone rang at), the player is
@@ -768,8 +770,8 @@ atHome, homeOpen })` gives the badge's number and whether the line leads (`lead`
   `#btn-home-way` "Drive home" as the first button of the row, yellow as "Continue" is. It closes the menu and
   calls `OpeningUi.wayHome()`: the way leads home as "Show the way home" does, a way asked for before gives way
   to it, and Home opens by itself as the player stops there. The other buttons are untouched.
-- **Nothing is forced:** no card, the game is not held, no way is set before the button, and free play (taxi, a
-  run of three, the stations' jobs) is as it was.
+- **Nothing is forced:** no card, the game is not held, and free play (taxi, a run of three, the stations' jobs)
+  is as it was. (As first built no way was set before the button; since the beat the way leads home by itself.)
 - **It ends** as Home is closed at the home (`settle`). Home read on the road does not end it.
 - **Never** during the opening's five drives (the last drive home has its own task, "Otto is waiting"), on a
   visit that is not a plain one, or with the switch off.
@@ -779,11 +781,46 @@ in English, German and Portuguese and lies over nothing; "Drive home" / "Nach Ha
 in the menu, as "Continue" is. Portuguese says "Vá para casa: Otto tem novidades", without "Dirija" and without the article that the
 opening's last task has: with either the line took three lines at 320 px.
 
-**Open, for the owner.** (a) Until the button is tapped, the yellow arrow and the little map lead to the nearest
-package as in free play, while the task names the home with its own distance: two numbers on one screen. The way
-could lead home by itself while the line shows; not asked for, not built. (b) Where a company's row is shown the
+**Open, for the owner.** (a) Answered and built, see the beat below: as first built, the arrow and the little map
+led to the nearest package while the task named the home with its own distance. (b) Where a company's row is shown the
 menu has three yellow buttons ("Drive home", "Continue", "Pick up a passenger"). (c) Standing at the home as Otto
 comes back, only the badge says so: Home does not open by itself and there is no "drive home" there.
+
+### The beat before the way leads home (25 December, later)
+
+**The owner, 25 December 2026,** to open point (a) below: "Arrow could lead home after some time let s say a few
+seconds felt like free driving no mission then it pos up. Must keep the tension like in the original so maybe
+some message pops up in the aftermath to stretch time?" Built as rules of the trial; **the two numbers are this
+session's reading of "a few seconds", not his, and nobody has played them.**
+
+`reportStep(cue, dt, { due, free, skip })` in `game/opening.ts` is the rule, pure; `REPORT_BEAT_S = 6`,
+`REPORT_SAY_S = 4`. `OpeningUi.reportBeat` asks it each step of the game after the opening (`after`), so it does
+not run while the game is held or the pause menu is up.
+
+| The game's time, with nothing of the player's own on | What happens |
+|---|---|
+| Otto's delivery ends | the badge; the pause menu's line and "Drive home" (`reportMenu`). Nothing on the road |
+| 6 s later | his line as a line of the game's (`game.onToast`, 6 s on the screen): "Otto: " and `openingOttoAway`. No card, the game not held. Once for each report |
+| 4 s after his line | the task line, and the way leads home (`game.guide`, `next`): the arrow, its distance and the little map agree with the task |
+| from then until Home has reported | it stays; after a job the way leads home again at once |
+
+- **Something of the player's own on, a card or Home up, at the home** (`free` false): nothing leads. Before his
+  line the 6 s begin again afterwards (the beat is unbroken free driving); between his line and the way the
+  count waits; once the way has led there is no second beat and no second line.
+- **A tap skips it** (`skip`): "Drive home" in the menu (`wayHome`), the Home button (`tapHome`; the way leads
+  home as Home is closed on the road, by either button), or the way already leading home as he comes back
+  ("Show the way home", or the player's own delivery of the list just made). No line of his follows.
+- **A way the player asks for** on the big map after the way has led is theirs: it is not taken back (`ledWay`),
+  and the task line then names the home with the straight distance (`reportLine`).
+- **Free play is not blocked:** with `guide` set the stations' packages still lie out and their cards ask when
+  the player stops there (checked in the browser: a rush job taken with the way leading home).
+- **Kept in memory only** (`cue`, `ledWay`): no new field in the record. A page loaded again before Home has
+  reported begins the beat again and his line is said once more.
+- This open point (a) is thereby answered; (b) and (c) stand.
+
+**Measured** (the stand-in map, a test browser): his line after 5.8 to 6.0 s of the game's time and the way 4.0 s
+after it, on a desktop and on both phones in three languages; the line's box at 320 px is 176 px wide, on two
+lines in English and three in German and Portuguese, over nothing; the task's distance and the arrow's are the same.
 
 ## Trial rules invented for this plan (not decisions)
 

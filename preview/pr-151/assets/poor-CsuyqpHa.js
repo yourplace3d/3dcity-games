@@ -1,1 +1,0 @@
-var e={"3da-visit-day":`2026-12-20`,"3da-coached":`1`,"drive-it-3d":{cash:9,delivered:1,at:{lat:49.45379,lon:11.07449}}};export{e as default};

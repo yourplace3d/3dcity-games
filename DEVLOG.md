@@ -323,6 +323,25 @@ a Christmas run (`?try=nochristmas` plays without it). The first five minutes an
 
 Add a short entry at the top for each decision, trial or release. Give the date, status, player problem, evidence and next step. Link the change or test. Keep proposals separate from releases.
 
+## 25 December 2026 · A count for coming back on the same day · Built on #151, not merged, not live; the database change is proposed, not applied
+
+The owner, 25 December, on Otto's later batches bringing a player back within the day: "Is that a real problem?
+Supabase already counts based on the date", and to the builder: "I was just suggesting that we count on supabase
+on dates and so you may adapt it or implement in how you see fit if necessary".
+
+- The counts are by date, but a browser's visit is counted once a day, so a second visit on the same day could
+  not be seen. One word is added: `opening` · `back-sameday`, once a day for each browser, when a browser that
+  finished the opening has the game in sight again on its own calendar day 30 minutes or more after it last
+  had (the page opened again, or a tab left open looked at again).
+- It is the "before" for Otto's batches of three, which are not built. Counts for the batches themselves go in
+  with that change.
+- 30 minutes is the builder's choice. The moment the game was last in sight stays in the browser
+  (`3da-seen-at`) and is never sent; it is no part of a saved game.
+- The word is in `docs/supabase/play_counts_opening.sql`, which is still proposed only. Until it is applied the
+  server drops the word.
+- Checked: unit tests (the rule, the day's change, the open tab, nothing sent but the word). Not checked: a
+  browser, the server.
+
 ## 25 December 2026 · Otto is back with something to report: the task, the menu's button, the badge · Built on #151, not merged, not live
 
 **The owner, 25 December 2026,** after playing the preview on an iPad, in German, with Otto's first delivery of the

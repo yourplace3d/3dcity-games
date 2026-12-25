@@ -71,7 +71,7 @@ begin
   if count_play.kind = 'pump' and d not in ('shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job') then return; end if;
   -- the haulage opening (OPENING): a stage reached, the time to the home as a band of active minutes, the van slow or wrecked, a browser that finished it back on the next day or within a week, a day's list of orders finished with its length ('list5' to 'list10'),
   -- and where an opening stands with its first list finished and paid for ('belowcash', 'cashonly', 'cashandskill': $1,500 and driving level 2, benchmarks for research only, no price and no rule). Anything else is dropped.
-  if count_play.kind = 'opening' and d not in ('begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10', 'belowcash', 'cashonly', 'cashandskill') then return; end if;
+  if count_play.kind = 'opening' and d not in ('begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done', 'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'back-sameday', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10', 'belowcash', 'cashonly', 'cashandskill') then return; end if;
   -- Otto's offer (OTTO): his card shown for the first time or again, a no, and the yes with the showing it came
   -- on (the first, the second, a later one). Anything else is dropped.
   if count_play.kind = 'otto' and d not in ('offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus') then return; end if;

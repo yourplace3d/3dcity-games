@@ -367,6 +367,63 @@ describe('counting the haulage opening, Otto and the pump', () => {
     expect(sent.join()).not.toContain('2027');
   });
 
+  it('counts a return on the same day once a day, half an hour or more after the game was last in sight', async () => {
+    const heard: Record<string, () => void> = {};
+    const doc = { visibilityState: 'visible', addEventListener: (k: string, f: () => void) => void (heard[k] = f) };
+    vi.stubGlobal('addEventListener', (k: string, f: () => void) => void (heard[k] = f));
+    vi.stubGlobal('document', doc);
+    vi.setSystemTime(new Date(2027, 0, 10, 9, 0));
+    let c = await page();
+    c.countSameDayBack(); // the opening not finished: nothing, whatever the gap
+    vi.setSystemTime(new Date(2027, 0, 10, 10, 0));
+    c = await page();
+    c.countSameDayBack();
+    expect(sent).toEqual([]);
+    store.set('3da-opening-day', '2027-01-10');
+    vi.setSystemTime(new Date(2027, 0, 10, 10, 20)); // a reload twenty minutes on: no return
+    c = await page();
+    c.countSameDayBack();
+    expect(sent).toEqual([]);
+    vi.setSystemTime(new Date(2027, 0, 10, 10, 50)); // thirty minutes after that look
+    c = await page();
+    c.countSameDayBack();
+    expect(sent).toEqual(['opening:back-sameday']);
+    vi.setSystemTime(new Date(2027, 0, 10, 15, 0)); // a third visit that day: not again
+    c = await page();
+    c.countSameDayBack();
+    expect(sent).toEqual(['opening:back-sameday']);
+    vi.setSystemTime(new Date(2027, 0, 11, 8, 0)); // the next morning is the first visit of its day
+    c = await page();
+    c.countSameDayBack();
+    expect(sent).toEqual(['opening:back-sameday']);
+    vi.setSystemTime(new Date(2027, 0, 11, 9, 0));
+    c = await page();
+    c.countSameDayBack();
+    expect(sent).toEqual(['opening:back-sameday', 'opening:back-sameday']);
+    // a tab left open and looked at again: out of sight at 9:10 on the 12th, in sight again at 9:45
+    vi.setSystemTime(new Date(2027, 0, 12, 9, 0));
+    c = await page();
+    c.countSameDayBack();
+    vi.setSystemTime(new Date(2027, 0, 12, 9, 10));
+    doc.visibilityState = 'hidden';
+    heard.visibilitychange();
+    vi.setSystemTime(new Date(2027, 0, 12, 9, 30));
+    doc.visibilityState = 'visible';
+    heard.visibilitychange();
+    expect(sent).toHaveLength(2);
+    doc.visibilityState = 'hidden';
+    heard.visibilitychange();
+    vi.setSystemTime(new Date(2027, 0, 12, 10, 0));
+    doc.visibilityState = 'visible';
+    heard.visibilitychange();
+    expect(sent).toEqual(['opening:back-sameday', 'opening:back-sameday', 'opening:back-sameday']);
+    vi.setSystemTime(new Date(2027, 0, 11, 9, 0));
+    store.set('3da-seen-at', String(Date.now()));
+    // the moment is kept in the browser and never sent
+    expect(store.get('3da-seen-at')).toBe(String(new Date(2027, 0, 11, 9, 0).getTime()));
+    expect(fetched.mock.calls.map((x) => (x[1] as { body: string }).body).join()).not.toMatch(/2027|\d{6}/);
+  });
+
   it('counts a return on the fourth day as within a week only, and none after a week', async () => {
     store.set('3da-opening-day', '2027-01-06');
     let c = await page();

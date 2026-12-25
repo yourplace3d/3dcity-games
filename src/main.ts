@@ -17,7 +17,7 @@ import { dragAngle, dragSpot } from './firstDrive';
 import { Game, MAX_CASH, RUN_JOBS, type Course, type Hud, type JobOutcome } from './game/game';
 import { ResultDelay } from './resultDelay';
 import { beats, linkHome, packChallenge, readChallenge, type Challenge } from './challenge';
-import { journey, cameByVideo, countCity, countMade, countOpened, countLevel, countOpeningBack, countPlay, countTime, countVisit, playingAt } from './linkCount';
+import { journey, cameByVideo, countCity, countMade, countOpened, countLevel, countOpeningBack, countSameDayBack, countPlay, countTime, countVisit, playingAt } from './linkCount';
 import { arrive as cloudArrive, changed, savedName, saveConfirmed, savePending, savingOn } from './cloud';
 import { claimsOn, showsName, SHOW_NAME } from './claims';
 import { loadHomes, type Home } from './game/homes';
@@ -3528,6 +3528,7 @@ if (!BAKED) cameByVideo(new URLSearchParams(location.search));
 if (!BAKED) countVisit(new URLSearchParams(location.search));
 // the haulage opening: a browser that finished it is here again (nothing is sent from a preview)
 if (!BAKED && OPENING_TRIAL.on) countOpeningBack();
+if (!BAKED && OPENING_TRIAL.on) countSameDayBack();
 if (sentRun) countOpened(sentRun.course.start);
 // a friend's party: not counted, as the owner asked (23 November): "we do not reward or count the actual played links yet"
 const sentParty = BAKED || sentRun ? null : readParty(new URLSearchParams(location.search).get('p') ?? '');

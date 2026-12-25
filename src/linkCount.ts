@@ -416,7 +416,7 @@ export const OPENING_HOME_TIME = ['home-u3', 'home-3to5', 'home-5to8', 'home-ove
 /** The van's harm: slow and smoking for the first time on this page (under 35), and wrecked. Once a page load. */
 export const OPENING_HARM = ['limp', 'wrecked'] as const;
 /** Here again after the opening was finished: on the next day, and within a week. Once a browser. */
-export const OPENING_BACK = ['back-next', 'back-week'] as const;
+export const OPENING_BACK = ['back-next', 'back-week', 'back-sameday'] as const;
 /**
  * A day's list of orders finished (Home, after the opening), with how many orders it had: 5 on the first day, one
  * more each day up to 10. Every time a list is completed. The owner, 24 December 2026, asked whether to add it:
@@ -441,7 +441,7 @@ export const BENCH_LEVEL = 2;
 /** Every word of the kind "opening": the six lists above, written out so that a build without a caller drops it. */
 export const OPENING = [
   'begin', 'lawyer', 'bank', 'home', 'delivered', 'pump', 'repaired', 'done',
-  'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week',
+  'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'back-sameday',
   'list5', 'list6', 'list7', 'list8', 'list9', 'list10',
   'belowcash', 'cashonly', 'cashandskill',
 ] as const;
@@ -568,6 +568,66 @@ export function countOpeningBack(): void {
   if (!(days >= 1 && days <= 7)) return;
   if (days === 1 && firstTime('opening:back-next')) send('opening', 'back-next');
   if (firstTime('opening:back-week')) send('opening', 'back-week');
+}
+
+/** When the page was last in sight in this browser (ms), and the day "back-sameday" was last counted. Never sent. */
+const SEEN_AT = '3da-seen-at';
+const AGAIN_DAY = '3da-again-day';
+/** A break this long makes the next look at the game a return rather than a reload or a glance elsewhere. */
+export const SAME_DAY_GAP_MS = 30 * 60 * 1000;
+
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** The page is in sight (again): counts the return where it is one, and keeps the moment. */
+function seenNow(): void {
+  try {
+    const now = Date.now();
+    const at = Number(localStorage.getItem(SEEN_AT));
+    const day = today();
+    if (
+      localStorage.getItem(OPENING_DAY) &&
+      at > 0 &&
+      now - at >= SAME_DAY_GAP_MS &&
+      localDay(at) === day &&
+      localStorage.getItem(AGAIN_DAY) !== day
+    ) {
+      localStorage.setItem(AGAIN_DAY, day);
+      send('opening', 'back-sameday');
+    }
+    localStorage.setItem(SEEN_AT, String(now));
+  } catch {
+    /* nothing kept in this browser: not counted */
+  }
+}
+
+function seenLast(): void {
+  try {
+    localStorage.setItem(SEEN_AT, String(Date.now()));
+  } catch {
+    /* not kept */
+  }
+}
+
+let watchingSameDay = false;
+
+/**
+ * "back-sameday": a browser that finished the opening has the game in sight again on the same day (its own
+ * calendar day), half an hour or more after it last had: the page opened again, or a tab left open looked at
+ * again. Once a day for each browser. It is the "before" for Otto's later batches, which are meant to bring a
+ * player back within the day (the owner, 25 December 2026). The moment the page was last in sight stays in the
+ * browser (`3da-seen-at`) and is never sent; like `3da-visit-day` it is no part of a saved game. To be called
+ * once as a visit begins.
+ */
+export function countSameDayBack(): void {
+  if (pageOnly()) return;
+  seenNow();
+  if (watchingSameDay) return;
+  watchingSameDay = true;
+  addEventListener('pagehide', seenLast);
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? seenLast() : seenNow()));
 }
 
 /**

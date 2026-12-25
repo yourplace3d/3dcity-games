@@ -104,7 +104,9 @@ jobs:
           set -o pipefail
           dir=${DIR#./}
           cd dist
-          files=$( (find . -type f ! -name index.html | sort; echo ./index.html) | sed 's#^\./##')
+          # sitemap.xml stays as it is on the server: the live one lists the game and its city pages (22 addresses,
+          # kept on Hostinger and not in this repository), the build's lists the game alone
+          files=$( (find . -type f ! -name index.html ! -path ./sitemap.xml | sort; echo ./index.html) | sed 's#^\./##')
           for f in $files; do
             echo "up: $f"
             curl -sS --ssl-reqd --connect-timeout 20 --max-time 300 --retry 3 --retry-all-errors \

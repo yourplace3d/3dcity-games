@@ -20,6 +20,9 @@ interface Job {
 interface Options {
   worker?: boolean;
   equipment?: boolean;
+  europe?: boolean;
+  oldTown?: boolean;
+  courts?: boolean;
   input: RoofShapesInput;
   monuments: Monument[];
   tint: (e: number, n: number, spec: BuildingSpec) => BuildingTint;
@@ -126,7 +129,7 @@ export class BuildingDetail {
       cell.ids.push(i);
       while (j < source.length && source[j] < build.starts[i + 1]) j += 3;
       this.ranges[i + 1] = j;
-      if (!options || s.height > 30 || poly.holes.length || poly.outer.length > 64 ||
+      if (!options || s.height > 30 || (poly.holes.length && !options.courts) || poly.outer.length > 64 ||
           r - l > 75 || t - b > 75 || monumentAt(poly, options.monuments)) continue;
       const k = key(Math.floor(x / PATCH), Math.floor(y / PATCH));
       let patch = patches.get(k);
@@ -207,7 +210,7 @@ export class BuildingDetail {
     const result = this.queue.get(job, () => {
       const pieces = job.ids.map(i => ({ ...specs[i] }));
       return {
-        pieces, equipment: this.options!.equipment, centre: input.proj.center, sights: input.sights, samples: roofSamples(pieces, input),
+        pieces, courts: this.options!.courts, oldTown: this.options!.oldTown, europe: this.options!.europe, equipment: this.options!.equipment, centre: input.proj.center, sights: input.sights, samples: roofSamples(pieces, input),
         outlines: this.outlines.get(key(Math.floor(job.x/PATCH), Math.floor(job.y/PATCH))),
         elevations: Float32Array.from(job.ids, i => build.buildingGround[i]),
         tops: Float32Array.from(job.ids, i => build.tops[i]), min: this.model.grid.min,

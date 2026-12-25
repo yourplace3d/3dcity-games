@@ -19,6 +19,7 @@
  * triangles on both sides and by the wall below, so the roof closes exactly on its walls.
  */
 
+import { wingMesh, wingRise, type Wings } from './wingRoof';
 import { signedArea, type Polygon, type Pt } from './polygon';
 
 export type RoofShape = 'gabled' | 'hipped' | 'pyramidal';
@@ -29,6 +30,7 @@ export type RoofChoice = (typeof ROOF_CHOICES)[number];
 
 export interface RoofFrame {
   shape: RoofShape;
+  wings?: Wings;
   /** the middle of the bounding rectangle */
   cx: number;
   cy: number;
@@ -161,6 +163,7 @@ export function moveRoof(f: RoofFrame, dx: number, dy: number, s = 1): RoofFrame
 
 /** Height of the roof above the eaves at a point: 0 at the eaves, `rise` at the ridge. */
 export function roofRise(f: RoofFrame, x: number, y: number): number {
+  if (f.wings) return wingRise(f.wings, f.rise, x, y);
   const dx = x - f.cx;
   const dy = y - f.cy;
   const u = Math.abs(dx * f.ux + dy * f.uy);
@@ -254,7 +257,7 @@ export function roofMesh(rings: Pt[][], tris: number[], frame: RoofFrame, eps = 
   const first = xy.length / 2;
   // the point where a line cut an edge, by the edge and the line: two triangles on the edge get the same one
   const cuts = new Map<number, number>();
-  creases(frame).forEach(({ line: [la, lb, lc], seg }, li) => {
+  if (!frame.wings) creases(frame).forEach(({ line: [la, lb, lc], seg }, li) => {
     const d = (i: number): number => la * xy[i * 2] + lb * xy[i * 2 + 1] + lc;
     const side = (i: number): number => {
       const v = d(i);
@@ -321,8 +324,10 @@ export function roofMesh(rings: Pt[][], tris: number[], frame: RoofFrame, eps = 
   // so the two meet without a crack (and so does one whose edge runs through a corner of the outline, where
   // the outline runs straight on past a notch)
   if (xy.length / 2 > first) cur = mend(cur, xy, 0, eps);
-  const rise = new Array<number>(xy.length / 2);
-  for (let i = 0; i < rise.length; i++) rise[i] = roofRise(frame, xy[i * 2], xy[i * 2 + 1]);
+  const wings = frame.wings && wingMesh(frame.wings, frame.rise, xy, base);
+  const rise = wings?.rise ?? new Array<number>(xy.length / 2);
+  if (wings) cur = wings.tris;
+  else for (let i = 0; i < rise.length; i++) rise[i] = roofRise(frame, xy[i * 2], xy[i * 2 + 1]);
   // along each wall's top, every point the roof has on it, in order
   let k0 = 0;
   const tops = rings.map((ring) => {

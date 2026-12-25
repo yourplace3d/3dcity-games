@@ -31,7 +31,7 @@ import type { WorkOffer } from './workContacts';
 import { crewFace } from './teamUi';
 import { teamTrial, crewTrial, seedAfterRun, seedCompany } from './companyTrial';
 import { streetUi } from './streetUi';
-import { passengerCar, fareAt } from './game/taxi';
+import { passengerCar, fareAt, type Fare } from './game/taxi';
 import { markPreview } from './preview';
 import { Sound } from './sound';
 import { addonHost } from './addon';
@@ -464,11 +464,11 @@ function showMap(open: boolean): void {
   $('bigmap').hidden = !open;
   controls.enabled = playing && !open && !paused && !guessing && !welcoming;
   // a home shown from the side menu blinks on the map; the line under the place says so
-  if (!open) { bigmap.spot = null; pickingLift = undefined; }
+  if (!open) { bigmap.spot = null; pickingLift = undefined; if (lesson) { lesson = null; paintLesson(); } }
   const spot = open ? bigmap.spot : null;
   // the arrow stops pointing 40 m from the home (`HomesUi.missionTick`)
   const near = !!spot && !!game && Math.hypot(spot.x - game.pos()[0], spot.y - game.pos()[1]) < 40;
-  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : T.mapNote;
+  $('bigmap-note').textContent = spot ? (near ? T.mapNoteHomeNear : T.mapNoteHome) : taxiOpen() ? T.mapPick : T.mapNote;
   if (open) {
     $('bigmap-place').textContent = secret ? T.whereAmI : placeName;
     lineButton();
@@ -528,12 +528,19 @@ function mapTargets(): MapTarget[] {
       }
     }
   }
-  const station = (x: number, y: number, said: string) => {
+  const station = (x: number, y: number, said: string, text = '') => {
     const n = w.roads.nearest(x, y, 150, 'traffic');
     const [rx, ry] = n ? w.roads.point(n.line, n.s) : [x, y];
-    out.push({ x, y, text: '', said, go: () => wayTo(rx, ry) });
+    out.push({ x, y, text, said, go: () => wayTo(rx, ry) });
   };
-  for (const st of w.services) station(st.x, st.y, T.wayTo(st.kind));
+  const named = new Set<unknown>();
+  if (taxiOpen()) {
+    const [px, py] = game.pos();
+    for (const kind of ['fire', 'police', 'fuel'] as const) {
+      named.add(w.services.filter((s) => s.kind === kind).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py))[0]);
+    }
+  }
+  for (const st of w.services) station(st.x, st.y, T.wayTo(st.kind), named.has(st) ? T.mapMission[st.kind] : '');
   for (const b of h0.bankSpots()) out.push({ x: b.x, y: b.y, text: '', said: T.wayTo('bank'), go: () => wayTo(b.rx, b.ry) });
   for (const g of garage?.ownSpots() ?? []) {
     out.push({
@@ -1001,7 +1008,9 @@ async function go(at: LngLat, name?: string, sent: Challenge | null = null, here
           hold: cover,
           home: homeShown,
           // "Drive a taxi" on Otto's card in Home: a fare begins as by the company's own "Pick up a passenger"
-          taxi: () => !!company?.drive(),
+          taxi: () => rideOrLesson(),
+          well: () => flash(T.afterWell, true),
+          hint: () => street.tip(T.afterMore, T.afterMoreLine, () => showMap(true)),
           look: openingLook,
           ...openingPage(),
         });
@@ -2171,9 +2180,51 @@ function readWork(offer: WorkOffer) {
     terms.hidden = false;
   }
 }
-const street = streetUi($, () => homes?.readInvite(), ride => company?.drive(ride), () => story!.contacts.agent,
+const street = streetUi($, () => homes?.readInvite(), ride => void rideOrLesson(ride), () => story!.contacts.agent,
   () => company?.contacts.next(), readWork);
 const openJobs = street.suggestJobs;
+
+function rideOrLesson(ride?: Fare): boolean {
+  if (!company) return false;
+  if (!game?.world || !opening?.cabDue() || !taxiOpen() || !game.run.over || game.job || game.order || game.party || game.find || game.retryFare) return company.drive(ride);
+  const fare = ride ?? fareAt(game.world, game.pos(), game.delivered);
+  if (!fare) return company.drive();
+  showMap(true);
+  if (!mapOpen) return company.drive(fare);
+  lesson = { fare, at: 0 };
+  paintLesson();
+  return true;
+}
+let lesson: { fare: Fare; at: number } | null = null;
+function paintLesson(): void {
+  const on = !!lesson;
+  $('bigmap').classList.toggle('teaching', on);
+  $('map-lesson').hidden = !on;
+  if (!lesson || !game?.world) return;
+  const { fare, at } = lesson;
+  const [title, text] = T.taxiLesson(fare.passenger, fare.destination, fmtMoney(fare.pay))[at];
+  $('map-lesson-title').textContent = title;
+  $('map-lesson-text').textContent = text;
+  $('map-lesson-at').textContent = `${at + 1} / 3`;
+  $('map-lesson-next').textContent = at === 2 ? T.taxiLessonGo : T.taxiLessonNext;
+  const spot = at === 0 ? fare.pick : at === 1 ? fare.drop : null;
+  const [x, y] = spot ? game.world.proj.toLocal(spot.lon, spot.lat) : [0, 0];
+  bigmap.spot = spot ? { x, y } : null;
+  markTargets();
+  $('map-lesson-next').focus({ preventScroll: true });
+}
+$('map-lesson-next').addEventListener('click', () => {
+  if (!lesson) return;
+  if (lesson.at < 2) {
+    lesson.at++;
+    return paintLesson();
+  }
+  const { fare } = lesson;
+  showMap(false);
+  opening?.cabSeen();
+  company?.drive(fare);
+});
+$('map-lesson-later').addEventListener('click', () => showMap(false));
 
 function closeBoard(): void {
   game?.comeDown();
@@ -2343,11 +2394,7 @@ function paint(h: Hud): void {
   const fare=game?.order?.fare;
   // the haulage opening's trial: where its drive leads
   const openingTask = h.target?.kind === 'guide' && !h.job && !h.find ? opening?.taskLine(far(toGoal)) ?? null : null;
-  // after the opening, Otto is back with something to report (`openingUi.ts`, `reportLine`): the task says so
-  // while nothing else is the task, once the beat is over and his line was said (`reportBeat`; the way leads home
-  // then, so this is mostly `openingTask` above). A job or an order the player begins has the box until it ends
-  const reportTask = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !game?.order ? opening?.reportLine(far) ?? null : null;
-  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !reportTask && !game?.order;
+  const hideJob = !h.job && !h.find && !storyTask && !bellTask && !openingTask && !game?.order;
   if ($('job').hidden !== hideJob) {
     $('job').hidden = hideJob;
     invalidateBoxes();
@@ -2386,10 +2433,6 @@ function paint(h: Hud): void {
     $('job').classList.remove('late');
     $('job').dataset.kind = 'story';
     put('job', storyTask);
-  } else if (reportTask) {
-    $('job').classList.remove('late');
-    $('job').dataset.kind = 'story';
-    put('job', reportTask);
   } else if (h.job) {
     $('job').classList.toggle('late', (!h.job.care || (h.job.gem?.what === 'clock' && !h.job.gem.back)) && h.job.left < 10);
     $('job').dataset.kind = h.job.party ? 'party' : h.job.kind;
@@ -2820,6 +2863,7 @@ function frame(now: number): void {
     document.body.classList.toggle('song-on', song);
   }
   if (showFps) fpsReadout(dt);
+  game.chosenOnly = taxiOpen();
   const h = game.hud();
   paint(h);
   tour(h, dt);
@@ -2829,7 +2873,7 @@ function frame(now: number): void {
   // (with the haulage opening's trial begun, no invitation to a first flat: the player inherited one; `storyQuiet`)
   // (the street's "Taxi" button is also there for who finished the haulage opening's trial: `taxiOpen`)
   street.paint(game, dt, screenBusy() || tutoring() || !!secret, !!homes?.homeInvite && !opening?.begun(),
-    (localJobs || taxiOpen()) && passengerCar(game.car), localJobs);
+    (localJobs || taxiOpen()) && passengerCar(game.car), localJobs, taxiOpen());
   // the lines that wait their turn: the next one, once nothing else is being said
   waitingLines.step(Math.min(dt, 0.25), $('toasts').childElementCount > 0 || !$('arrive').hidden || !$('flash').hidden,
     game.offersPaused || results.pending || !$('result').hidden || !$('heat').hidden);
@@ -3232,13 +3276,6 @@ $('btn-estate').addEventListener('click', () => {
   else if (opening?.homeButton()) opening.tapHome();
   else setPause(true, 'estate');
 });
-/**
- * The street's "Taxi" button for a newcomer who finished the haulage opening's trial. `storyQuiet` is true for
- * them for good (no chapter, no word about a first flat), and until 25 December that hid the button too: the
- * only way to a fare was Otto's one offer at Home and "Next ride" on a result. Regular work stays within reach
- * after the opening, and Otto's line sends the player to it. Only the
- * button: the suggestion after a delivery and the jobs' introductions stay as quiet as they were.
- */
 function taxiOpen(): boolean {
   return !BAKED && !!company && afterOpening(!!opening?.begun(), !!opening?.running(), guestQuiet());
 }
@@ -3435,6 +3472,7 @@ $('btn-resume').addEventListener('click', () => setScreen('play'));
       moved = false;
       return;
     }
+    if (lesson) return;
     // a home, the depot or a garage tapped: the arrow shows the way there once the map is closed
     const p = local(e);
     if (pickingLift) {
@@ -3468,7 +3506,7 @@ $('btn-company-map').addEventListener('click',()=>{
 $('btn-map-close').addEventListener('click', () => showMap(false));
 $('btn-line').addEventListener('click', toggleRoute);
 // a tap beside the card closes it too
-$('bigmap').addEventListener('click', (e) => e.target === e.currentTarget && showMap(false));
+$('bigmap').addEventListener('click', (e) => e.target === e.currentTarget && !lesson && showMap(false));
 addEventListener('keydown', (e) => {
   // the press that opened the map was handled by the controls already
   if (!mapOpen || e.defaultPrevented || e.repeat || !['Escape', 'KeyM', 'KeyG'].includes(e.code)) return;

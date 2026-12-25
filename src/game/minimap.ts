@@ -488,14 +488,15 @@ export class Minimap {
         const [sx, sy] = at(l.x, l.y);
         if (sx < 0 || sy < 0 || sx > W || sy > W) continue;
         const half=ctx.measureText(l.text).width/2+3*dpr;
-        if(occupied.some(o=>Math.abs(sy-o.y)<15*dpr && Math.abs(sx-o.x)<half+o.half))continue;
-        occupied.push({x:sx,y:sy,half});
+        const ty=[sy+13*dpr,sy-26*dpr].find(y=>!occupied.some(o=>Math.abs(y-o.y)<15*dpr && Math.abs(sx-o.x)<half+o.half));
+        if(ty===undefined)continue;
+        occupied.push({x:sx,y:ty,half});
         if(l.text.startsWith('↑') || l.text.startsWith('↓'))dot(sx,sy,4,l.text.startsWith('↑')?'#ff8a1f':'#ffd400','#171d26');
         ctx.lineWidth = 3 * dpr;
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-        ctx.strokeText(l.text, sx, sy + 13 * dpr);
+        ctx.strokeText(l.text, sx, ty);
         ctx.fillStyle = '#fff';
-        ctx.fillText(l.text, sx, sy + 13 * dpr);
+        ctx.fillText(l.text, sx, ty);
       }
     }
     // a home picked from the side menu: a yellow ring that pulses around it

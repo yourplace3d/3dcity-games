@@ -26,8 +26,7 @@ export interface Ears {
   skid: boolean;
   /** how near the police on your tail are, 0 (none) to 1 */
   siren: number;
-  /** how near a moving train is, 0 to 1 */
-  train: number;
+  horn: number;
 }
 
 const KEY = '3da-sound';
@@ -205,9 +204,9 @@ export class Sound {
     // a wail, up and down every second and a half
     this.siren.osc.frequency.setTargetAtTime(760 + 190 * Math.sin(t * 4.2), t, 0.03);
     this.siren.gain.gain.setTargetAtTime(near > 0 ? 0.025 + 0.085 * near : 0, t, 0.15);
-    if (e && e.train > 0.3 && t - this.hornAt > 7) {
+    if (e && e.horn > 0 && t - this.hornAt > 20) {
       this.hornAt = t;
-      this.horn(0.1 + 0.2 * e.train);
+      this.horn(0.08 + 0.12 * e.horn);
     }
   }
 

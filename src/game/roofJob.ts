@@ -7,6 +7,9 @@ import { roofShapes, type RoofShapesInput } from './roofShapes';
 export interface RoofJob {
   centre: LngLat;
   equipment?: boolean;
+  europe?: boolean;
+  oldTown?: boolean;
+  courts?: boolean;
   pieces: BuildingSpec[];
   samples: RoofShapesInput['samples'];
   outlines?: Polygon[];
@@ -22,8 +25,8 @@ export interface RoofJob {
 export function constructRoofs(job: RoofJob) {
   const { centre, pieces, samples, outlines, sights, elevations, tops, min } = job;
   const proj = makeProjector(centre);
-  roofShapes(pieces, { proj, samples, outlines, sights });
-  const boxes = job.equipment ? roofEquipment(pieces, proj, sights, elevations, tops, min) : [];
+  roofShapes(pieces, { courts: job.courts, oldTown: job.oldTown, proj, samples, outlines, sights });
+  const boxes = job.equipment ? roofEquipment(pieces, proj, sights, elevations, tops, min, job.europe) : [];
   const indices: number[] = [];
   pieces.forEach((s, i) => { if (s.roof) indices.push(i); });
   if (!indices.length && !boxes.length) return null;

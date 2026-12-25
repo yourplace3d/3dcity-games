@@ -29,9 +29,11 @@
  * before (`roofsOn`).
  */
 
+import { roofFamily } from './europeRoofs';
+import { nearbyPlots, streetRoof } from './oldTown';
 import { centroid, ringBounds, signedArea, type Polygon, type Pt } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
-import { roofFrame, type RoofChoice, type RoofFrame } from '../geo/roof';
+import { boundingRectangle, roofFrame, type RoofChoice, type RoofFrame } from '../geo/roof';
 import type { RoofSquares } from '../geo/roofSquares';
 import { tileMetres, type TileFrame } from '../geo/tileMetres';
 import type { BuildingSpec } from '../scene/buildingsMesh';
@@ -117,6 +119,8 @@ export interface RoofShapeCounts {
 
 /** What `roofShapes` needs besides the buildings. */
 export interface RoofShapesInput {
+  oldTown?: boolean;
+  courts?: boolean;
   /** A snapshot of map lookups, keyed by whole outline for worker jobs. */
   samples?: Map<Polygon, RoofSample>;
   /** the square's metres */
@@ -305,6 +309,7 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
   };
   const sights = input.sights ?? [];
 
+  const neighbours = input.courts && nearbyPlots(input.outlines ?? groups.map(g => g.whole));
   // pass 1: what each building may be, and the gabled frame of the ones that may be pitched (for the rows)
   type Plan = { choice: 'flat' | 'tagged' | 'draw'; tagged?: RoofChoice; room: number; raisedTop: number };
   const plans: Plan[] = [];
@@ -326,6 +331,33 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
       continue;
     }
     const own = input.mapped ? ownShape(input.mapped, input.proj, g.whole) : input.samples?.get(g.whole)?.own;
+    if (!own && neighbours && g.height >= 6 && g.height <= 26) {
+      const poly = g.whole;
+      const area = Math.abs(signedArea(poly.outer)) * frameOf(g.tile).area;
+      const holes = poly.holes.length;
+      const points = poly.holes.reduce((n,h)=>n+h.length,poly.outer.length);
+      const rect = points <= 52 && area >= 100 && area <= 1650 && boundingRectangle(poly.outer);
+      if (rect && (holes || area > HOUSE_LARGE || area < .60 * 4 * rect.halfL * rect.halfW)) {
+        const x=(x0+x1)/2,y=(y0+y1)/2;
+        const {lat,lon}=input.proj.toLngLat(x,y);
+        const family=roofFamily(lat,lon);
+        const sq=input.mapped?.square(lon,lat) ?? input.samples?.get(poly)?.square;
+        const dense=neighbours(x,y) >= (holes ? 2 : 4);
+        const narrow=rect.halfW <= 10 || area < .85 * 4 * rect.halfL * rect.halfW;
+        if (family && dense && (holes || narrow) && (family !== 'south' || g.height <= 22)
+            && !(sq && sq.n >= 5 && sq.pitched < .35 * sq.n)) {
+          const pitch=family==='south' ? .42 : .64;
+          const rise=Math.min(5, room*.38, pitch*rect.halfW, raisedTop>.5 ? g.height-raisedTop-PASSAGE_WALL : Infinity);
+          if (rise >= .5) {
+            const f: RoofFrame={...rect, shape:'hipped', rise, wings:{footprint:poly,pitch}};
+            for (const piece of g.pieces) piece.roof=f;
+            counts.pitched++;
+            counts.hipped++;
+            continue;
+          }
+        }
+      }
+    }
     if (own) {
       if (own === 'flat' || own === 'other' || g.height > TAGGED_HIGH) {
         counts.flatTagged++;
@@ -334,7 +366,7 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
       plan.choice = 'tagged';
       plan.tagged = own;
     } else {
-      if (g.height > HOUSE_HIGH) {
+      if (g.height > (input.oldTown ? 26 : HOUSE_HIGH)) {
         counts.tall++;
         continue;
       }
@@ -355,7 +387,9 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
   }
 
   // houses in a row: walls shared with a neighbour
-  const walls = sharedWalls(groups, frames, input.outlines ?? groups.map((g) => g.whole));
+  const outlines = input.outlines ?? groups.map(g => g.whole);
+  const walls = sharedWalls(groups, frames, outlines);
+  const plots = input.oldTown ? neighbours || nearbyPlots(outlines) : undefined;
 
   groups.forEach((g, gi) => {
     const plan = plans[gi];
@@ -391,6 +425,11 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
         p = (sq.pitched + TAGS_WEIGH * p) / (sq.n + TAGS_WEIGH);
         hipped = (sq.hipped + TAGS_WEIGH * hipped) / (sq.pitched + TAGS_WEIGH);
       }
+      const street = plots && streetRoof({
+        lat, lon, area, row, height: g.height, width: 2 * frames[gi]!.halfW,
+        neighbours: plots((bx0+bx1)/2,(by0+by1)/2), red: seen?.share, square: sq,
+      });
+      if (g.height > HOUSE_HIGH && !street) { counts.tall++; return; }
       if (row) counts.rows++;
       // red roofs pitched first: a house drawn red where the satellite saw that share is pitched with p / share
       // of the chance where p is less, always where more; the others take what is left
@@ -401,12 +440,17 @@ export function roofShapes(specs: BuildingSpec[], input: RoofShapesInput): RoofS
         const red = redDraw(seed, area) < s;
         pitched = red ? u < Math.min(1, p / s) : s < 1 && u < Math.max(0, (p - s) / (1 - s));
       } else pitched = u < p;
+      if (street) {
+        pitched ||= u < street.probability;
+        if (street.south) hipped = Math.max(.56, hipped);
+      }
       if (!pitched) {
         counts.drawn++;
         return;
       }
       // a row's ridges run across its shared walls (along the street); a house alone: gabled or hipped
-      if (row) choice = w.along > w.across ? 'gabled-across' : 'gabled';
+      if (street?.front && w.along > w.across && houseDraw(seed, area, KIND_SALT) < .76) choice = 'gabled';
+      else if (row) choice = w.along > w.across ? 'gabled-across' : 'gabled';
       else choice = houseDraw(seed, area, KIND_SALT) < hipped ? 'hipped' : 'gabled';
     }
     const frame = roofFrame(g.whole, choice, plan.room);

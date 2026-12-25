@@ -75,3 +75,37 @@ test('terrain and roof finishes share the adaptive switch and use no extra textu
   updateSurfaces(100, false);
   expect(ground.uSurfaceAmount.value).toBe(1);
 });
+
+test('town detail supplies both kerb widths without changing the ribbon, discs or road network', () => {
+  function make(town: boolean) {
+    const strip = new Strip(true, town);
+    strip.add([[0,0],[4,0],[4,4]], 13.5, .07, () => 1);
+    strip.disc(4,4,6.75,.07,()=>1);
+    return strip.mesh('#abc', 4);
+  }
+  const base = make(false), trial = make(true);
+  for (const attr of ['position','normal','uv'])
+    expect(trial.geometry.attributes[attr].array).toEqual(base.geometry.attributes[attr].array);
+  expect(trial.geometry.index!.array).toEqual(base.geometry.index!.array);
+  expect(base.geometry.attributes.aStripWidth).toBeUndefined();
+  const widths = trial.geometry.attributes.aStripWidth.array;
+  expect(widths.byteLength).toBe(trial.geometry.attributes.position.count);
+  expect([...widths.slice(0,-11)].every(w => w === 27)).toBe(true);
+  expect([...widths.slice(-11)]).toEqual(Array(11).fill(0));
+  const compile = (mat: MeshStandardMaterial, enabled: boolean) => {
+    addSurface(mat, 'paving', enabled);
+    const shader = { ...ShaderLib.standard, uniforms: {} as Record<string,{value:unknown}> };
+    mat.onBeforeCompile(shader as never, null as never);
+    return shader;
+  };
+  const old = compile(base.material, false), next = compile(trial.material, true);
+  expect(old.vertexShader).not.toContain('aStripWidth');
+  expect(next.vertexShader).toContain('aStripWidth');
+  expect(next.vertexShader).toContain('nearer');
+  expect(next.fragmentShader).toContain('float inset');
+  expect(trial.material.customProgramCacheKey()).not.toBe(base.material.customProgramCacheKey());
+  expect(next.uniforms.uGrain.value).toBe(old.uniforms.uGrain.value);
+  updateSurfaces(100,true);
+  expect(next.uniforms.uSurfaceAmount.value).toBe(0);
+  updateSurfaces(100,false);
+});

@@ -44,6 +44,7 @@ import { areaCentre, riseUnder, SUBWAY_RIDES, World } from './world';
 import type { Ears, Sfx } from '../sound';
 import { passengerCar } from './taxi';
 import { anchorSun } from './shadowGrid';
+import { hornDue } from './ownChoice';
 import { DROP, JOB_MAX, JOB_OF, jobCash, jobWorth, openPay, openSpot, RING, ringAlong, type JobKind } from './services';
 import { partyClock } from './party';
 import { cargoFor, placeAt, PLACE_M, type Cargo } from './cargo';
@@ -469,6 +470,8 @@ export class Game {
   private heatTop = 0;
   job: Job | null = null;
   private pickups: Marker[] = [];
+  chosenOnly = false;
+  private trainSeen = new WeakMap<Car, number>();
   private cam = { x: 0, y: 0, h: 90 };
   /**
    * The developer console's recording mode (`src/devConsole.ts`): while set, it places the camera each frame
@@ -3334,6 +3337,10 @@ export class Game {
    * is known from here (on foot far from any street), the nearest in a straight line, as before.
    */
   private nearestPickup(): Marker | null {
+    if (this.chosenOnly && this.run.over && !this.order && !this.party && !this.retryFare) {
+      this.aim = null;
+      return null;
+    }
     const list = this.aimed();
     const was = this.aim && list.includes(this.aim.m) ? this.aim : null;
     if (was && this.clock - was.at < AIM_EVERY_S) return was.m;
@@ -4317,18 +4324,27 @@ export class Game {
     this.treesIn = null;
   }
 
+  private inPicture(x: number, y: number): boolean {
+    const h = this.world.half;
+    if (Math.abs(x) > h || Math.abs(y) > h) return false;
+    const v = new Vector3(x, this.world.groundY(x, y), -y).project(this.camera);
+    return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1;
+  }
+
   /** What can be heard around the player, for the sounds. */
   ears(): Ears {
     const c = this.car;
     const [px, py] = this.pos();
     let siren = 0;
-    let train = 0;
+    let horn = 0;
     for (const o of this.cars) {
       if (o.gone) continue;
       const d = Math.hypot(o.x - px, o.y - py);
       if (o.driver === 'cop' && this.heat > 0 && o.hp > 0) siren = Math.max(siren, 1 - d / 190);
-      // a funicular's car goes by with a hum, not a train's rumble
-      else if (o.kind === 'train' && o.look !== 'funicular' && o.speed > 3) train = Math.max(train, 1 - d / 150);
+      else if (o.kind === 'train' && o.look !== 'funicular' && o.speed > 3 && !o.under && this.inPicture(o.x, o.y)) {
+        if (hornDue(this.trainSeen.get(o), this.clock)) horn = Math.max(horn, 0.2, 1 - d / 150);
+        this.trainSeen.set(o, this.clock);
+      }
     }
     return {
       driving: !!c && c.hp > 0,
@@ -4336,7 +4352,7 @@ export class Game {
       throttle: c ? Math.min(1, Math.abs(c.controls.throttle)) : 0,
       skid: !!c && c.hp > 0 && ((c.controls.handbrake && c.speed > 7) || (c.speed > 6 && slipOf(c) > 0.3)),
       siren: Math.max(0, siren),
-      train: Math.max(0, train),
+      horn,
     };
   }
 

@@ -30,7 +30,7 @@ nothing and he asks again; the first repair at the pump is free.
 | After a yes (not shown since 25 December) | Good. I drive for you now, so the rent stops. Fair? | Gut. Ich fahre jetzt für dich, also fällt die Miete weg. In Ordnung? | Ótimo. Agora dirijo para você, então o aluguel acaba. Combinado? |
 | After the shared delivery, the task | Drive home: Otto is waiting | Fahr nach Hause: Otto wartet | Dirija para casa: o Otto está esperando |
 | Home · Otto reports (not shown since the first visit to Home, 24 December) | Mine is delivered: $96 for you today. The rent was $72. | Meine ist ausgeliefert: 96 $ für dich heute. Die Miete waren 72 $. | A minha já foi entregue: US$ 96 para você hoje. O aluguel era US$ 72. |
-| Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen Lieferungen haben 330 $ gebracht. | As suas entregas renderam US$ 330. |
+| Home · the player's own deliveries | Your own deliveries brought $330. | Deine eigenen haben 330 $ gebracht. | As suas entregas renderam US$ 330. |
 | Home · the open jobs (not shown since the first visit to Home, 24 December) | Open now: Supply run (420 m), Rush job (650 m). | Jetzt offen: Versorgungsfahrt (420 m), Eilauftrag (650 m). | Em aberto agora: Carga pesada (420 m), Serviço urgente (650 m). |
 | Home · no station near (not shown since the first visit to Home, 24 December) | New deliveries are coming in: look for the rings on the street. | Neue Lieferungen kommen rein: Achte auf die Ringe an der Straße. | Novas entregas estão chegando: procure os anéis na rua. |
 | Home · the button (not shown since the first visit to Home, 24 December) | Show me the way | Zeig mir den Weg | Me mostre o caminho |
@@ -90,6 +90,13 @@ distance keep their number and unit on one line.
 | Home · Otto is out, the taxi (once a game) | Boss, let me take care of business. You've got more important things to do. | Chef, lass mich das Geschäft machen. Du hast Wichtigeres zu tun. | Chefe, deixa o negócio comigo. Você tem coisas mais importantes a fazer. |
 | Home · the taxi's button on Otto's card | Drive a taxi | Taxi fahren | Dirigir táxi |
 | Home · the cash row | Cash | Bargeld | Dinheiro |
+| Home · Otto, the first list: three addresses | I can remember three addresses. Give me three, one is left for you. | Drei Adressen kann ich mir merken. Gib mir drei, eine bleibt für dich. | Consigo guardar três endereços. Me dê três, uma fica para você. |
+| Home · the first taps, three for Otto | Tap up to 3 for Otto | Tippe bis zu 3 für Otto an | Toque em até 3 para o Otto |
+| Home · Otto is out with three | I'm on the road with 3. Back in about 6 min. | Ich bin mit 3 unterwegs. In etwa 6 Min. zurück. | Estou na rua com 3. Volto em uns 6 min. |
+| Home · Otto has one left today | I can take one more today, the rest tomorrow. | Heute schaffe ich noch eine, den Rest morgen. | Hoje ainda levo mais uma, o resto amanhã. |
+| Home · Otto has two left today | I can take 2 more today, the rest tomorrow. | Heute schaffe ich noch 2, den Rest morgen. | Hoje ainda levo mais 2, o resto amanhã. |
+| Home · Otto is given his last of the day | That's my last one for today. More tomorrow. | Das ist meine letzte für heute. Morgen wieder. | Esta é a minha última de hoje. Amanhã tem mais. |
+| Home · Otto is given his last two of the day | Those are my last for today. More tomorrow. | Das sind meine letzten für heute. Morgen wieder. | Estas são as minhas últimas de hoje. Amanhã tem mais. |
 | Home · Otto is off for the day | Done for today. | Feierabend für heute. | Por hoje, encerrei. |
 | Home · Otto is free | Ready. Which one is mine? | Bereit. Welche ist meine? | Pronto. Qual é a minha? |
 | Home · Otto is back, the player is not | I'm back. Come home and I'll report. | Ich bin zurück. Komm nach Hause, dann berichte ich. | Já voltei. Venha para casa que eu conto. |
@@ -204,3 +211,13 @@ seconds later the task above. The player's language decides which:
 
 At 320 px it is on two lines in English and three in German and Portuguese, in a box 176 px wide, over nothing;
 it was not shortened.
+
+## After the opening (25 December 2026, evening; drafts)
+
+| Beat | English | Deutsch | Português |
+| --- | --- | --- | --- |
+| The praise | Mission accomplished. Congratulations! | Mission erfüllt. Glückwunsch! | Missão cumprida. Parabéns! |
+| The hint, its title | Want to earn more? | Mehr Geld verdienen? | Quer ganhar mais? |
+| The hint | Drive a taxi. Or tap here and pick a mission on the map: fire brigade, police, gas station. | Fahr Taxi. Oder tipp hier und such dir eine Mission auf der Karte aus: Feuerwehr, Polizei, Tankstelle. | Dirija um táxi. Ou toque aqui e escolha uma missão no mapa: bombeiros, polícia, posto. |
+| The map’s note | Tap a place: the way there is shown | Tipp auf einen Ort, dann siehst du den Weg | Toque em um lugar para ver o caminho |
+

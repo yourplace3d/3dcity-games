@@ -1,3 +1,5 @@
+import { roofFamily, roofFinish } from './europeRoofs';
+import type { LngLat } from '../geo/projection';
 import { streetGlow } from './solar';
 import { declarations, paletteUniforms, paletteTint } from './enviroPalette';
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type MeshStandardMaterial } from 'three';
@@ -107,20 +109,37 @@ const finishes = {
   `,
 };
 
+const townPaving = `
+  float inset = min(p.y, vSurface.y - p.y);
+  float aa = clamp(fwidth(inset), .035, .24);
+  float lip = smoothstep(1.63-aa, 1.63+aa, inset);
+  float seam = 1. - smoothstep(.025, .055+aa, abs(inset-1.6));
+  float toe = smoothstep(1.87-aa, 1.87+aa, inset);
+  float edge = 1. - smoothstep(.04, .36, inset);
+  vec3 stone = vec3(.76,.71,.64) * (1. - .21*edge);
+  stone = mix(stone, vec3(1.31,1.30,1.23), lip);
+  stone *= (1. - .38*seam) * (1. - .50*toe);
+  tint *= mix(vec3(1.), stone, fade * step(.5, vSurface.y));
+`;
+
 /** Chain after the game's material setup, tinting the base underneath snow and windows. */
-export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishes) {
+export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishes, town = false, centre?: LngLat, wear = false) {
+  const family = kind === 'roof' && centre ? roofFamily(centre.lat, centre.lon) : undefined;
+  const kerbs = town && kind === 'paving';
+  const asphalt = wear && kind === 'asphalt';
   const prior = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '-surface-' + kind;
+  mat.customProgramCacheKey = () => key + '-surface-' + kind + (family ? '-'+family : '') + (wear ? '-wear' : '') + (kerbs ? '-town' : '');
   mat.onBeforeCompile = (shader, renderer) => {
     prior.call(mat, shader, renderer);
     Object.assign(shader.uniforms, paletteUniforms);
     shader.uniforms.uSurfaceAmount = strength;
     shader.uniforms.uGrain = { value: grainTexture() };
-    const varyings = 'varying vec3 vSurface;\n' + (kind === 'roof' || kind === 'ground' ? 'varying vec3 vSurfaceNormal;\n' : '');
-    shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>', `
+    const varyings = (asphalt ? 'varying vec3 vWear;\n' : '') + 'varying vec3 vSurface;\n' + (kind === 'roof' || kind === 'ground' ? 'varying vec3 vSurfaceNormal;\n' : '');
+    shader.vertexShader = (asphalt ? 'attribute vec3 aWear;\n' : '') + (kerbs ? 'attribute float aStripWidth;\n' : '') + varyings + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      vSurface = ${kind === 'paving' ? 'vec3(uv.x,0.,uv.y)' : 'position'};
+      ${asphalt ? 'vWear = aWear * vec3(1./255., .25, 1./255.);' : ''}
+      vSurface = ${kerbs ? 'vec3(uv.x,.5*aStripWidth,uv.y)' : kind === 'paving' ? 'vec3(uv.x,0.,uv.y)' : 'position'};
       ${kind === 'roof' || kind === 'ground' ? 'vSurfaceNormal = normal;' : ''}
     `);
     shader.fragmentShader = declarations + varyings + `
@@ -135,6 +154,21 @@ export function addSurface(mat: MeshStandardMaterial, kind: keyof typeof finishe
         vec2 p = vSurface.xz;
         vec3 tint = vec3(1.);
         ${finishes[kind]}
+        ${roofFinish(family)}
+        ${kerbs ? townPaving : ''}
+        ${kerbs && wear ? `
+          float border = 1. - smoothstep(.08,.51,abs(inset-1.44));
+          float jointsTone = .12*border + .16*max(joints.x,joints.y);
+          tint *= mix(vec3(1.),vec3(.97,.95,.92)*(1.-jointsTone+.11*cellTone(slab)),fade*step(.5,vSurface.y));
+        ` : ''}
+        ${asphalt ? `
+          float across = min(vWear.x, 1.-vWear.x) * vWear.y;
+          float track = abs(abs(across - min(vWear.y*.25, 2.)) - .79);
+          float rubber = 1. - smoothstep(.02,.53,track);
+          float verge = 1. - smoothstep(0.,.68,across);
+          float shade = .24*verge + .125*rubber*smoothstep(4.,6.,vWear.y);
+          tint *= vec3(.995,1.005,1.03) * (1. + .24*grain(p*.62) - shade*vWear.z);
+        ` : ''}
         diffuseColor.rgb *= mix(vec3(1.), tint, uSurfaceAmount);
       }
     `);

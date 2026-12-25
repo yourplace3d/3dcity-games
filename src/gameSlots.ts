@@ -35,7 +35,7 @@ export const aside = (slot: Slot): string => `haulage-game-${slot}`;
 /** What belongs to the device or its player and not to a game: it stays where it is. */
 const DEVICE = new Set([
   '3da-lang', '3da-sound', '3da-mode', '3da-route', '3da-turnview', '3da-turnview-touch', '3da-minimap-corner', '3da-name-tags', '3da-windows',
-  '3da-rooms', '3da-name', '3da-no-saving', '3da-try-saving', '3da-full-key', '3da-counted', '3da-discord', '3da-visit-day', '3da-opening-day', '3da-seen-at', '3da-again-day',
+  '3da-rooms', '3da-name', '3da-no-saving', '3da-try-saving', '3da-full-key', '3da-counted', '3da-discord', '3da-visit-day', '3da-opening-day', '3da-seen-at', '3da-again-day', '3da-day-counted',
   '3da-otto-asks', '3da-guess-seen', '3da-dev-report',
 ]);
 /** How far a game's story is, and what its player answered on the first card: named outside `3da-`, and part of the game. */

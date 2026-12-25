@@ -118,10 +118,33 @@ export function drawnAfterRoads(obj: Object3D): void {
   });
 }
 
+export function wearWeight(l: RoadLine, net: RoadNet) {
+  const crossings = l.joins.filter(j => net.lines[j.line].drive);
+  const buffer = (width: number) => width / 2 + STEP_M;
+  const start = buffer(Math.max(l.w, ...l.ends[0].map(c => net.lines[c.line].w)));
+  const end = buffer(Math.max(l.w, ...l.ends[1].map(c => net.lines[c.line].w)));
+  let first = 0;
+  return (s: number) => {
+    let d = Math.min(s - start, l.len - s - end);
+    while (first < crossings.length && crossings[first].s < s - 45) first++;
+    for (let k = first; k < crossings.length && crossings[k].s <= s + 45; k++) {
+      const j = crossings[k];
+      d = Math.min(d, Math.abs(s - j.s) - buffer(net.lines[j.line].w));
+    }
+    return Math.max(0, Math.min(1, d / 6));
+  };
+}
+
 export class Strip {
   private readonly paving?: number[];
 
-  constructor(paved = false) {
+  private readonly widths?: number[];
+
+  private readonly wear?: number[];
+
+  constructor(paved = false, town = false, asphalt = false) {
+    if (asphalt) this.wear = [];
+    if (paved && town) this.widths = [];
     if (paved) this.paving = [];
   }
 
@@ -129,7 +152,7 @@ export class Strip {
   private readonly idx: number[] = [];
 
   /** A ribbon along `pts`, `width` wide, `lift` above the ground. */
-  add(pts: Pt[], width: number, lift: number, groundY: (x: number, y: number) => number): void {
+  add(pts: Pt[], width: number, lift: number, groundY: (x: number, y: number) => number, clear?: (s: number) => number): void {
     const p: Pt[] = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1];
@@ -153,6 +176,7 @@ export class Strip {
       const l0 = Math.hypot(n0x, n0y);
       const l1 = Math.hypot(n1x, n1y);
       along += l0;
+      const weight = clear ? Math.round(255 * clear(along)) : 0;
       if (l0 > 1e-6) {
         n0x /= l0;
         n0y /= l0;
@@ -178,7 +202,9 @@ export class Strip {
         const y = c[1] + ny * hw * m * s;
         this.pos.push(x, groundY(x, y) + lift, -y);
         // Metres along the road and across its entire width.
+        this.wear?.push(Math.round(127.5 * (1 - s)), Math.min(255, Math.round(width * 4)), weight);
         this.paving?.push(along, hw * (1 - s));
+        this.widths?.push(Math.round(width * 2));
       }
       if (i > 0) {
         const row = cols + 1;
@@ -195,6 +221,7 @@ export class Strip {
     const base = this.pos.length / 3;
     this.pos.push(x, groundY(x, y) + lift, -y);
     this.paving?.push(x, y);
+    this.widths?.push(0); this.wear?.push(0, 0, 0);
     const N = 10;
     for (let i = 0; i < N; i++) {
       const a = (i / N) * Math.PI * 2;
@@ -202,6 +229,7 @@ export class Strip {
       const py = y + Math.sin(a) * r;
       this.pos.push(px, groundY(px, py) + lift, -py);
       this.paving?.push(px, py);
+      this.widths?.push(0); this.wear?.push(0, 0, 0);
     }
     for (let i = 0; i < N; i++) this.idx.push(base, base + 1 + i, base + 1 + ((i + 1) % N));
   }
@@ -217,6 +245,8 @@ export class Strip {
   /** `layer`: ribbons with a higher number are drawn over those with a lower one. */
   mesh(colour: string, layer: number): Mesh<BufferGeometry, MeshStandardMaterial> {
     const geo = this.geometry();
+    if (this.wear) geo.setAttribute('aWear', new BufferAttribute(Uint8Array.from(this.wear), 3));
+    if (this.widths) geo.setAttribute('aStripWidth', new BufferAttribute(Uint8Array.from(this.widths), 1));
     if (this.paving) geo.setAttribute('uv', new BufferAttribute(Float32Array.from(this.paving), 2));
     geo.setAttribute('normal', new BufferAttribute(upNormals(this.pos, this.idx), 3));
     const mat = new MeshStandardMaterial({ color: colour, roughness: 0.95, metalness: 0, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false });
@@ -288,9 +318,11 @@ export async function buildRoadMeshes(
   wet: (x: number, y: number) => boolean = () => false,
   river: (x: number, y: number) => boolean = () => false,
   surfaces = false,
+  town = false,
+  wear = false,
 ): Promise<Group> {
-  const kerb = new Strip(surfaces);
-  const fill = new Strip();
+  const kerb = new Strip(surfaces, town);
+  const fill = new Strip(false, false, surfaces && wear);
   const path = new Strip();
   const paint = new Strip();
   const rails = new Strip();
@@ -384,7 +416,7 @@ export async function buildRoadMeshes(
       continue;
     }
     kerb.add(l.pts, l.w + 4, 0.07, groundY);
-    fill.add(l.pts, l.w, 0.12, groundY);
+    fill.add(l.pts, l.w, 0.12, groundY, surfaces && wear ? wearWeight(l, net) : undefined);
     // where a street stops with no street to go on to, a round end: the ground picture draws one,
     // and showed as a dark blob past the street's square end
     for (const e of [0, 1]) {
@@ -424,8 +456,8 @@ export async function buildRoadMeshes(
   const pavement = kerb.mesh(PALETTE.roadCasing, 4);
   const asphalt = fill.mesh(PALETTE.roadFill, 5);
   if (surfaces) {
-    addSurface(pavement.material, 'paving');
-    addSurface(asphalt.material, 'asphalt');
+    addSurface(pavement.material, 'paving', town, undefined, wear);
+    addSurface(asphalt.material, 'asphalt', town, undefined, wear);
   }
   // drawn in this order: a street lies over the gravel where they cross, and the rails over the street
   g.add(deck.mesh('#9a958b', 1), stairs.mesh('#d8d0c0', 1), treads.mesh('#8f8676', 2), arrows.mesh('#c9c3b4', 6), bed.mesh('#a39a8b', 1), sleepers.mesh('#6f6355', 2), path.mesh(PALETTE.path, 3), boards.mesh('#b08a5e', 3), seams.mesh('#7d5f3e', 4), pavement, asphalt, paint.mesh('#e9e6dc', 6), groove.mesh('#3a3e45', 7), rails.mesh('#c3c8d0', 8), ...shade.map((st, k) => st.mesh(SHADES[k], 6)));

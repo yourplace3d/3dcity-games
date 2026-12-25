@@ -1,3 +1,4 @@
+import { roofFamily } from './europeRoofs';
 import { pointInRing, ringBounds, signedArea } from '../geo/polygon';
 import type { Projector } from '../geo/projection';
 import { roofFrame, roofRise } from '../geo/roof';
@@ -26,23 +27,24 @@ export function roofRegion(lat: number, lon: number) {
 /** The same recipe in both render paths. No extra map requests. Boxes live
  * entirely in visual space, in metres above the same grid minimum as the roof. */
 export function roofEquipment(pieces: BuildingSpec[], proj: Projector, sights: RoofShapesInput['sights'],
-    elevations: Float32Array, tops: Float32Array, min: number) {
+    elevations: Float32Array, tops: Float32Array, min: number, europe = false) {
   const boxes: RoofBox[] = [];
   for (let i = 0; i < pieces.length && boxes.length <= BOX_LIMIT - 4; i++) {
     const s = pieces[i], poly = s.whole ?? s.poly;
-    if (s.minHeight > 0.5 || poly.holes.length || tops[i] < 4) continue;
+    if (s.roof?.wings || s.minHeight > 0.5 || poly.holes.length || tops[i] < 4) continue;
     const [l,b,r,t] = ringBounds(poly.outer);
     if (sights?.some(p => p.x > l-10 && p.x < r+10 && p.y > b-10 && p.y < t+10)) continue;
     const { lat, lon } = proj.toLngLat((l+r)/2, (b+t)/2);
     const region = roofRegion(lat, lon);
-    if (!region) continue;
+    const family = europe ? roofFamily(lat, lon) : undefined;
+    if (!region && !family) continue;
     const slope = s.roof;
-    if (slope && region !== 'central' && region !== 'paris') continue;
+    if (!family && slope && region !== 'central' && region !== 'paris') continue;
     const area = Math.abs(signedArea(poly.outer)) * tileMetres(proj, s.tile ?? '').area;
-    if (area < 60 || area > 1050) continue;
+    if (area < 60 || area > (family ? 1600 : 1050)) continue;
     const { seed } = houseSeed(s.id, poly.outer, area);
     const u = houseDraw(seed, area, 0x7d49b1);
-    if (u > (slope || region === 'paris' ? 0.65 : 0.38)) continue;
+    if (u > (family ? (slope ? .84 : .54) : slope || region === 'paris' ? 0.65 : 0.38)) continue;
     const f = slope ?? roofFrame(poly, 'gabled', tops[i]);
     if (!f || f.halfW < 3 || f.halfL < 4) continue;
     const { ux, uy, cx, cy } = f;
@@ -60,7 +62,32 @@ export function roofEquipment(pieces: BuildingSpec[], proj: Projector, sights: R
       }
       boxes.push({ x, y, elevation: base + height/2, width, height, depth, colour, yaw, pitch });
     };
-    if (slope && slope.shape !== 'pyramidal' && region === 'central' && u < 0.25) {
+    if (family) {
+      if (slope?.shape === 'pyramidal') continue;
+      const clay = family === 'south';
+      const pots = family === 'atlantic' || family === 'west';
+      const chimney = pots ? .43 : clay ? .20 : .14;
+      if ((slope || pots) && u < chimney) {
+        const a = slope?.shape === 'hipped' ? 0 : f.halfL * .46;
+        const z = eaves + (slope?.rise ?? 0);
+        box(a, 0, z-.65, 1.6, 1.92, .85, clay ? 0xe9d7bb : family === 'west' ? 0xc3b5a2 : 0x96533d);
+        box(a, 0, z+1.27, 1.84, .19, 1.08, clay ? 0xb35232 : 0x594e48);
+        if (pots) for (const da of [-.42,.42]) box(a+da, 0, z+1.46, .42, .62, .42, 0xbb623e);
+      } else {
+        const solar = !pots && u < (clay ? .68 : .47);
+        const v = slope ? (ux > 0 ? -1 : 1) * f.halfW * .55 : 0;
+        const z = slope ? eaves + roofRise(slope,cx-v*uy,cy+v*ux) : top;
+        const pitch = slope ? -Math.atan(slope.rise / slope.halfW) * Math.sign(v) : 0;
+        const pair = f.halfL >= 5 && (solar || u > .59);
+        const gap = solar ? .96 : 1.58;
+        const width = solar ? 1.84 : 1.38;
+        if (slope?.shape === 'hipped' && f.halfL - (pair ? gap : 0) - width/2 < f.halfW - Math.abs(v) + 1) continue;
+        for (const a of pair ? [-gap,gap] : [0]) {
+          box(a,v,z+.01,width,.17,2.1,solar ? 0x919ca5 : 0x4a4641,pitch);
+          box(a,v,z+.19,width-.21,.08,1.88,solar ? 0x233d57 : 0x88afc0,pitch);
+        }
+      }
+    } else if (slope && slope.shape !== 'pyramidal' && region === 'central' && u < 0.25) {
       // One glazed skylight or two dark panels. Place them on the south-facing plane.
       const v = (ux > 0 ? -1 : 1) * f.halfW * 0.52;
       const rise = roofRise(slope, cx-v*uy, cy+v*ux);

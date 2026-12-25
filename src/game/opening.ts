@@ -131,6 +131,8 @@ export interface OpeningRecord {
    * "once" cannot be read off anything else the record holds. Absent before; absent in a record kept before it existed
    */
   taxi?: true;
+  hinted?: true;
+  cab?: true;
 }
 
 export const fresh = (): OpeningRecord => ({ v: 1, stage: 'lawyer', places: null, debt: false, rent: false, free: false, asks: 0, otto: false, s: 0 });
@@ -158,13 +160,17 @@ export function readRecord(raw: string | null): OpeningRecord {
       ...(Number.isFinite(earned) && earned > 0 ? { earned } : {}),
       // a board that cannot be read is dropped alone: the list is made again at the next visit to Home
       ...(() => {
-        const board = readBoard(r.board);
+        const read = readBoard(r.board);
+        const old = !!read && (r.board as { date?: unknown }).date === undefined && read.day === 1 && r.otto === true;
+        const board = read && old ? { ...read, ottoN: read.ottoN + 1, ottoSum: read.ottoSum + OTTO_BRINGS } : read;
         return { ...(board ? { board } : {}), ...(r.visited === true ? { visited: true } : {}) };
       })(),
       // (anything else there, as in a record kept before the benchmark was counted: nothing sent yet)
       ...(r.bench === 'below' || r.bench === 'done' ? { bench: r.bench } : {}),
       ...(r.benchDue === true ? { benchDue: true } : {}),
       ...(r.taxi === true ? { taxi: true } : {}),
+      ...(r.hinted === true ? { hinted: true } : {}),
+      ...(r.cab === true ? { cab: true } : {}),
     };
   } catch {
     return fresh();
@@ -456,12 +462,12 @@ export function dropFor(world: PlacesWorld, at: { x: number; y: number }, rnd: (
 // Otto's share of an order is `share(pay)` and nothing caps it: today's limit on what all drivers bring in a
 // day (`DAY_MAX` in `staff.ts`, $600) belongs to the staff book, which the trial does not use.
 
-/** orders in the first day's list: "I d start with five" */
 export const DEMAND_START = 5;
 /** and in the longest: "max ten he can do" */
 export const DEMAND_MAX = 10;
-/** what Otto drives on one day at most: the same sentence of the owner's */
-export const OTTO_DAY_MAX = 10;
+export const OTTO_DAY = 5;
+export const OTTO_HOLD = 3;
+export const FIRST_LIST = 4;
 /**
  * how far from the home an order goes (km, as the crow flies). `orderPay` gives $120 to $200 for it, so that
  * Otto's share is $72 to $120: never under the rent given up ("One alone is worth the rent"). A number of the plan
@@ -495,6 +501,11 @@ export const OTTO_KMH = 30;
 export const OTTO_LOAD_S = 30;
 /** Active seconds a delivery `km` from the home (as the crow flies) takes Otto: there and back by road, and the loading. */
 export const ottoTripS = (km: number): number => Math.round(((Math.max(0, km) * 2 * OTTO_ROAD) / OTTO_KMH) * 3600 + OTTO_LOAD_S);
+export const BATCH_STOP_S = 60;
+export const BATCH_REAL = false;
+export const BATCH_REAL_S_PER_ORDER = 3600;
+export const batchS = (kms: number[], real: boolean = BATCH_REAL): number =>
+  !kms.length ? 0 : real ? kms.length * BATCH_REAL_S_PER_ORDER : ottoTripS(Math.max(...kms)) + (kms.length - 1) * BATCH_STOP_S;
 /** The whole minutes Home names for so many seconds left of his delivery: rounded up, and never under one ("about 1 min"). */
 export const minutesLeft = (seconds: number): number => Math.max(1, Math.ceil(seconds / 60));
 /** this near the home (m), Home hands out orders and settles; farther off it can only be read */
@@ -506,7 +517,6 @@ export const ORDER_LIST = 'opening-d';
 
 /** one order of the day's list */
 export interface BoardOrder {
-  /** 'opening-d<day>-<n>', the name given to `Game.startOrder` */
   id: string;
   /** where it goes, on the earth */
   drop: LngLat;
@@ -517,25 +527,22 @@ export interface BoardOrder {
   at: 'open' | 'mine' | 'otto' | 'done';
   /** who delivered it, once done */
   by?: 'me' | 'otto';
+  sent?: string;
+  paid?: string;
 }
 export interface Board {
-  /** 1, 2, ...: the number of the list. A day of the trial is one list, not a calendar day */
   day: number;
-  /** orders asked for in this day's list, `DEMAND_START` to `DEMAND_MAX` (thin streets may yield fewer) */
   demand: number;
   orders: BoardOrder[];
-  /**
-   * Otto is out on this order; seconds left, of `ottoTripS` of its distance. `at`: the wall clock (ms) as the
-   * record was last written with him out, put there by `storeRecord`; a record from before 24 December has none
-   */
-  out?: { id: string; left: number; at?: number };
+  out?: { ids: string[]; left: number; whole: number; at?: number };
   /** Otto's finished deliveries not yet paid at Home */
   owed: { n: number; sum: number };
   /** the player's deliveries from the list since Home was last closed at home */
   own: { n: number; sum: number };
-  /** orders given to Otto on this day */
+  date: string;
+  made: string;
   ottoDay: number;
-  /** what his finished ones brought the player on this day ($), for his card */
+  ottoN: number;
   ottoSum: number;
 }
 
@@ -547,14 +554,10 @@ const tally = (v: unknown): { n: number; sum: number } | null => {
   const sum = count(t.sum);
   return n === null || sum === null ? null : { n: Math.floor(n), sum };
 };
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-/**
- * The board a kept record holds, or null for one that cannot be read in any part (it is then made again at the
- * next visit; the rest of the record stands). An order read as the player's (`mine`) is open again: the game
- * keeps no order over a page loaded again.
- */
 export function readBoard(raw: unknown): Board | null {
-  const b = raw as Partial<Board> | null | undefined;
+  const b = raw as (Partial<Omit<Board, 'out'>> & { out?: unknown }) | null | undefined;
   if (!b || typeof b !== 'object' || !Array.isArray(b.orders)) return null;
   const day = count(b.day);
   const demand = count(b.demand);
@@ -564,6 +567,8 @@ export function readBoard(raw: unknown): Board | null {
   const ottoSum = count(b.ottoSum);
   if (day === null || day < 1 || demand === null || demand < 1 || demand > DEMAND_MAX || !owed || !own || ottoDay === null || ottoSum === null) return null;
   if (b.orders.length > DEMAND_MAX) return null;
+  const old = b.date === undefined;
+  if (!old && b.date !== '' && !isDay(b.date)) return null;
   const orders: BoardOrder[] = [];
   const ids = new Set<string>();
   for (const o of b.orders as Array<Partial<BoardOrder> | null>) {
@@ -573,34 +578,47 @@ export function readBoard(raw: unknown): Board | null {
     if (km === null || pay === null || !['open', 'mine', 'otto', 'done'].includes(o.at as string)) return null;
     if (o.at === 'done' && o.by !== 'me' && o.by !== 'otto') return null;
     ids.add(o.id);
+    const his = o.at === 'otto' || (o.at === 'done' && o.by === 'otto');
     orders.push({
       id: o.id, drop: { lon: o.drop.lon, lat: o.drop.lat }, km, pay, at: o.at === 'mine' ? 'open' : (o.at as BoardOrder['at']),
       ...(o.at === 'done' ? { by: o.by } : {}),
+      ...(his && isDay(o.sent) ? { sent: o.sent } : {}),
+      ...(o.at === 'done' && o.by === 'otto' && isDay(o.paid) ? { paid: o.paid } : {}),
     });
   }
-  // Otto is out on exactly the order that is his, or on none
   const his = orders.filter((o) => o.at === 'otto');
-  const out = b.out as { id?: unknown; left?: unknown; at?: unknown } | undefined;
-  if (his.length > 1) return null;
-  if (his.length === 1) {
-    const left = out && typeof out === 'object' ? count(out.left) : null;
-    if (!out || out.id !== his[0].id || left === null) return null;
-    const at = count(out.at);
-    return { day: Math.floor(day), demand: Math.floor(demand), orders, out: { id: his[0].id, left: Math.min(left, ottoTripS(his[0].km)), ...(at === null ? {} : { at }) }, owed, own, ottoDay: Math.floor(ottoDay), ottoSum };
-  }
-  if (out != null) return null;
-  return { day: Math.floor(day), demand: Math.floor(demand), orders, owed, own, ottoDay: Math.floor(ottoDay), ottoSum };
+  const out = b.out as { id?: unknown; ids?: unknown; left?: unknown; whole?: unknown; at?: unknown } | null | undefined;
+  const base = {
+    day: Math.floor(day), demand: Math.floor(demand), orders, owed, own,
+    date: old ? '' : (b.date as string), made: isDay(b.made) ? b.made : '',
+    ottoDay: old ? his.length : Math.floor(ottoDay),
+    ottoN: old ? orders.filter((o) => o.at === 'done' && o.by === 'otto').length : Math.floor(count(b.ottoN) ?? 0),
+    ottoSum,
+  };
+  if (!his.length) return out != null ? null : base;
+  if (!out || typeof out !== 'object') return null;
+  const left = count(out.left);
+  if (left === null) return null;
+  const at = count(out.at);
+  const sent = Array.isArray(out.ids) ? out.ids : typeof out.id === 'string' ? [out.id] : null;
+  if (!sent || sent.length !== his.length || his.length > OTTO_HOLD || !his.every((o) => sent.includes(o.id))) return null;
+  const trip = batchS(his.map((o) => o.km));
+  const most = Math.max(trip, batchS(his.map((o) => o.km), true));
+  const whole = Math.min(most, count(out.whole) ?? trip) || trip;
+  return { ...base, out: { ids: his.map((o) => o.id), left: Math.min(left, whole), whole, ...(at === null ? {} : { at }) } };
+}
+
+export function roll(b: Board, today: string): Board {
+  if (!isDay(today) || b.date === today) return b;
+  const named = b.orders.some((o) => o.at === 'otto' && !o.sent) ? b.orders.map((o) => (o.at === 'otto' && !o.sent ? { ...o, sent: today } : o)) : b.orders;
+  if (b.date === '') return { ...b, orders: named, date: today, made: b.made || today };
+  return { ...b, orders: named, date: today, made: b.made || b.date, ottoDay: 0, ottoN: 0, ottoSum: 0 };
 }
 
 /** What a delivery of Otto's brings the player ($): the 60% a driver's delivery leaves (`staff.ts`, `WAGE`). $160 gives the $96 of `OTTO_BRINGS`. */
 export const share = (pay: number): number => Math.round(pay * (1 - WAGE));
 
-/**
- * A day's list: up to `n` road spots around the home (local metres), each `ORDER_KM` away as the crow flies,
- * inside the square less `EDGE_M`, not in a tunnel, no two nearer each other than 80 m. As long as the streets
- * yield: fewer, or none, in a thin map. The pay is the depot's by distance (`orderPay`).
- */
-export function makeOrders(world: PlacesWorld, home: { x: number; y: number }, day: number, n: number, rnd: () => number = Math.random): BoardOrder[] {
+export function makeOrders(world: PlacesWorld, home: { x: number; y: number }, day: number, n: number, rnd: () => number = Math.random, from = 0): BoardOrder[] {
   const { roads } = world;
   const spots: Array<{ x: number; y: number; km: number }> = [];
   const find = (min: number, max: number): boolean => {
@@ -617,47 +635,35 @@ export function makeOrders(world: PlacesWorld, home: { x: number; y: number }, d
     return false;
   };
   for (let i = 0; i < Math.min(n, DEMAND_MAX); i++) if (!find(ORDER_KM[0], ORDER_KM[1])) find(ORDER_KM[0], ORDER_KM_WIDE);
-  return spots.map((s, i) => ({ id: `${ORDER_LIST}${day}-${i + 1}`, drop: world.proj.toLngLat(s.x, s.y), km: s.km, pay: orderPay(s.km), at: 'open' as const }));
+  return spots.map((s, i) => ({ id: `${ORDER_LIST}${day}-${from + i + 1}`, drop: world.proj.toLngLat(s.x, s.y), km: s.km, pay: orderPay(s.km), at: 'open' as const }));
 }
 
-/** The first day's board, with these orders. */
-export const firstBoard = (orders: BoardOrder[]): Board => ({ day: 1, demand: DEMAND_START, orders, owed: { n: 0, sum: 0 }, own: { n: 0, sum: 0 }, ottoDay: 0, ottoSum: 0 });
+export const firstBoard = (orders: BoardOrder[], today = '', otto = false): Board => ({
+  day: 1, demand: FIRST_LIST, orders, owed: { n: 0, sum: 0 }, own: { n: 0, sum: 0 },
+  date: today, made: today, ottoDay: otto ? 1 : 0, ottoN: otto ? 1 : 0, ottoSum: otto ? OTTO_BRINGS : 0,
+});
 
-/** Whether Otto can be given an order now: not while he is out, and not more than `OTTO_DAY_MAX` on a day. */
-export const ottoFree = (b: Board): boolean => !b.out && b.ottoDay < OTTO_DAY_MAX;
+export const firstList = (b: Board): boolean => b.day === 1 && b.demand === FIRST_LIST;
 
-/**
- * The board after "Drive" or "Send Otto": one order for Otto (or null), one for the player (or null). Anything
- * that cannot be is refused and the board comes back as it was: an order that is not open, the same order for
- * both, a second order for Otto while he is out, an eleventh for him on a day, a second for the player.
- */
-export function assign(b: Board, ottoId: string | null, myId: string | null): Board {
+export const ottoRoom = (b: Board): number => (b.out ? 0 : Math.max(0, Math.min(OTTO_HOLD, OTTO_DAY - b.ottoDay)));
+export const ottoFree = (b: Board): boolean => ottoRoom(b) > 0;
+
+export function assign(b: Board, otto: string[] | string | null, myId: string | null): Board {
   // (what is refused is refused whole: `stepOf` and `tap` never mark what cannot be, so a refusal here is a fault kept harmless)
+  const ids = otto === null ? [] : typeof otto === 'string' ? [otto] : otto;
   const open = (id: string | null): boolean => id === null || b.orders.some((o) => o.id === id && o.at === 'open');
-  if ((ottoId === null && myId === null) || !open(ottoId) || !open(myId) || (ottoId !== null && ottoId === myId)) return b;
-  if (ottoId !== null && !ottoFree(b)) return b;
+  if ((!ids.length && myId === null) || !ids.every(open) || !open(myId) || new Set(ids).size !== ids.length || (myId !== null && ids.includes(myId))) return b;
+  if (ids.length > ottoRoom(b)) return b;
   if (myId !== null && b.orders.some((o) => o.at === 'mine')) return b;
-  const his = b.orders.find((o) => o.id === ottoId);
+  const his = b.orders.filter((o) => ids.includes(o.id));
+  const whole = batchS(his.map((o) => o.km));
   return {
     ...b,
-    orders: b.orders.map((o) => (o.id === ottoId ? { ...o, at: 'otto' as const } : o.id === myId ? { ...o, at: 'mine' as const } : o)),
-    // (his time is the order's own: a real drive there and back, `ottoTripS`)
-    ...(his ? { out: { id: his.id, left: ottoTripS(his.km) }, ottoDay: b.ottoDay + 1 } : {}),
+    orders: b.orders.map((o) => (ids.includes(o.id) ? { ...o, at: 'otto' as const, ...(b.date ? { sent: b.date } : {}) } : o.id === myId ? { ...o, at: 'mine' as const } : o)),
+    ...(his.length ? { out: { ids: his.map((o) => o.id), left: whole, whole }, ottoDay: b.ottoDay + his.length } : {}),
   };
 }
 
-/**
- * Otto's trip goes on while the game is closed. The owner, 24 December 2026, asked "Let his trip go on while
- * the game is closed, paid when you come back": "Yes". (Most visits are under five minutes, so with a clock
- * that stood across a closed page a visit shorter than his order would have paid his rent for nothing.) A rule
- * of the trial.
- *
- * `now`: the wall clock (ms). The time since the record was last written with him out (`out.at`) is taken off
- * his delivery; at its end it is done by him and owed, once, as in `ottoTick`, and paid at Home as ever. A
- * clock set back counts nothing (never negative), and one set far forward no more than what was left of his
- * one delivery. A record without the moment (one from before this rule) counts nothing. The moment is then
- * `now`, so that the same time away is not counted twice.
- */
 export function ottoAway(b: Board, now: number): Board {
   if (!b.out) return b;
   const at = b.out.at;
@@ -666,19 +672,19 @@ export function ottoAway(b: Board, now: number): Board {
   return on.out && Number.isFinite(now) ? { ...on, out: { ...on.out, at: now } } : on;
 }
 
-/** `dt` seconds on: Otto's delivery runs down; at zero it is done by him and its share is owed, once. Nothing is paid here. */
 export function ottoTick(b: Board, dt: number): Board {
   if (!b.out || !(dt > 0)) return b;
   const left = b.out.left - dt;
   if (left > 0) return { ...b, out: { ...b.out, left } };
   const { out, ...rest } = b;
-  const o = b.orders.find((x) => x.id === out.id && x.at === 'otto');
-  if (!o) return rest;
-  const sum = share(o.pay);
+  const his = b.orders.filter((x) => out.ids.includes(x.id) && x.at === 'otto');
+  if (!his.length) return rest;
+  const sum = his.reduce((n, o) => n + share(o.pay), 0);
   return {
     ...rest,
-    orders: b.orders.map((x) => (x === o ? { ...x, at: 'done' as const, by: 'otto' as const } : x)),
-    owed: { n: b.owed.n + 1, sum: b.owed.sum + sum },
+    orders: b.orders.map((x) => (his.includes(x) ? { ...x, at: 'done' as const, by: 'otto' as const } : x)),
+    owed: { n: b.owed.n + his.length, sum: b.owed.sum + sum },
+    ottoN: b.ottoN + his.length,
     ottoSum: b.ottoSum + sum,
   };
 }
@@ -695,40 +701,25 @@ export function mineLost(b: Board, id: string): Board {
   return { ...b, orders: b.orders.map((o) => (o.id === id ? { ...o, at: 'open' as const } : o)) };
 }
 
-/**
- * Home is closed at home: what Otto has to report is paid, once. The record after it (`brought` and `visited`
- * set, `owed` and `own` emptied) and the sum to pay: his first delivery's share (`OTTO_BRINGS`) where it was not
- * paid yet and he was said yes to (a record of an older build can be `done` with neither), and what his
- * finished orders of the list brought.
- */
-export function settle(r: OpeningRecord): { record: OpeningRecord; pay: number } {
-  const pay = (r.brought || !r.otto ? 0 : OTTO_BRINGS) + (r.board?.owed.sum ?? 0);
+export function settle(r: OpeningRecord, today = ''): { record: OpeningRecord; pay: number; same: boolean } {
+  const b = r.board;
+  const pay = (r.brought || !r.otto ? 0 : OTTO_BRINGS) + (b?.owed.sum ?? 0);
+  const due = (o: BoardOrder): boolean => o.at === 'done' && o.by === 'otto' && !o.paid;
+  const same = !!b && b.owed.n > 0 && !!today && b.orders.some((o) => due(o) && o.sent === today);
   return {
-    pay,
-    record: { ...r, brought: true, visited: true, ...(r.board ? { board: { ...r.board, owed: { n: 0, sum: 0 }, own: { n: 0, sum: 0 } } } : {}) },
+    pay, same,
+    record: {
+      ...r, brought: true, visited: true,
+      ...(b ? { board: { ...b, orders: today ? b.orders.map((o) => (due(o) ? { ...o, paid: today } : o)) : b.orders, owed: { n: 0, sum: 0 }, own: { n: 0, sum: 0 } } } : {}),
+    },
   };
 }
 
-/**
- * How much of the delivery he is out on Otto has behind him, 0 to 1 (0 where he is not out): what is left of it
- * against the whole trip of its order (`ottoTripS`). For the bar on his card in Home (the owner, 25 December
- * 2026: "you can see a progress bar in home menu?"). His clock is the game's while the page is in sight and
- * the wall clock while it is not (`ottoAway`), and the bar follows both.
- */
 export function ottoPart(b: Board | undefined): number {
-  if (!b?.out) return 0;
-  const o = b.orders.find((x) => x.id === b.out!.id);
-  const whole = o ? ottoTripS(o.km) : 0;
-  if (!(whole > 0)) return 0;
-  return Math.max(0, Math.min(1, 1 - b.out.left / whole));
+  if (!b?.out || !(b.out.whole > 0)) return 0;
+  return Math.max(0, Math.min(1, 1 - b.out.left / b.out.whole));
 }
 
-/**
- * Otto's line "Boss, let me take care of business. You've got more important things to do." with its button
- * "Drive a taxi" is due: Home shows him out (`line`), the player has nothing on board (`idle`), and the offer
- * was not used up in this game yet (the record's `taxi`, `taxiSpent`). An offer, once a game; nothing of the
- * taxi's pay or rules hangs on it, and it says nothing of the sums.
- */
 export const taxiDue = (r: OpeningRecord, line: HomeView['otto']['line'], idle: boolean): boolean => !r.taxi && r.stage === 'done' && line === 'out' && idle;
 
 /**
@@ -816,6 +807,8 @@ export function reportStep(c: ReportCue, dt: number, at: { due: boolean; free: b
   return { cue: { t, said: c.said || say, led }, say, lead: led };
 }
 
+export const homeGoal = (r: OpeningRecord): boolean => r.stage === 'done' && !!r.board && !firstList(r.board);
+
 /** Every order of the day's list is delivered, whoever drove it (a list of none is no day made). */
 export const dayOver = (b: Board): boolean => b.orders.length > 0 && b.orders.every((o) => o.at === 'done');
 
@@ -825,19 +818,10 @@ export const dayOver = (b: Board): boolean => b.orders.length > 0 && b.orders.ev
  */
 export const listDone = (was: Board, now: Board): number | null => (!dayOver(was) && dayOver(now) ? now.orders.length : null);
 
-/**
- * THE BENCHMARK'S MOMENT (`linkCount.ts`, `OPENING_BENCH`; the owner, 24 December 2026: "Yes approved, pass it to
- * the builder"). $1,500 and driving level 2 are benchmarks for research only: no price and no rule hangs on them.
- *
- * A list of `orders` orders of day `day` was just completed (`listDone`): the record with the list marked as one
- * to judge once it is paid for (`benchDue`), or as it was. Judged are the first day's list, where it had its five
- * orders, and, for an opening that sent "belowcash", every later list until one sends the second word. An opening
- * whose first list completed is not that one (streets that yielded fewer than five, or a record kept before this
- * was counted and already past its first day) sends none of the three: `done`.
- */
-export function benchDue(r: OpeningRecord, day: number, orders: number): OpeningRecord {
+export function benchDue(r: OpeningRecord, day: number, orders: number, first = false): OpeningRecord {
   if (r.bench === 'done' || r.benchDue) return r;
   if (r.bench === 'below') return { ...r, benchDue: true };
+  if (first && orders < DEMAND_START) return r;
   return day === 1 && orders >= DEMAND_START ? { ...r, benchDue: true } : { ...r, bench: 'done' };
 }
 
@@ -849,40 +833,45 @@ export function benchDue(r: OpeningRecord, day: number, orders: number): Opening
  */
 export const benchPaid = (r: OpeningRecord): boolean => r.benchDue === true && !!r.board && r.board.owed.n === 0 && r.board.owed.sum === 0;
 
-/** The next day: one more order asked for, up to `DEMAND_MAX`; Otto's tally of the day begins again; what is owed and the player's own are carried. */
 export const demandAfter = (demand: number): number => Math.min(DEMAND_MAX, demand + 1);
-export function nextDay(b: Board, orders: BoardOrder[]): Board {
+export function nextDay(b: Board, orders: BoardOrder[], today = b.date): Board {
   const { out: _out, ...rest } = b;
-  return { ...rest, day: b.day + 1, demand: demandAfter(b.demand), orders, ottoDay: 0, ottoSum: 0 };
+  return { ...rest, day: b.day + 1, demand: demandAfter(b.demand), orders, made: today };
 }
 
-/** What is marked on the list before "Drive": nothing is written by a tap. */
+export const turns = (b: Board): boolean => dayOver(b) && !(firstList(b) && b.made === b.date);
+
+export const grows = (b: Board): boolean =>
+  firstList(b) && b.made === b.date && b.orders.length > 0 && b.orders.length < DEMAND_MAX && b.ottoDay < OTTO_DAY &&
+  !b.orders.some((o) => o.at === 'open' || o.at === 'mine');
+
+export const handOver = (was: Board, now: Board): 1 | 2 | null =>
+  !now.out || was.out ? null : was.ottoDay === 0 || (firstList(was) && !was.orders.some((o) => !!o.sent && o.sent === was.date)) ? 1 : 2;
+
 export interface Picks {
-  otto: string | null;
+  otto: string[];
   me: string | null;
 }
+export const noPicks = (): Picks => ({ otto: [], me: null });
 
 /** The player can take an order of the list: none of it is on board, and nothing else is (`busy`: a station's job, another order, a run). */
 export const meFree = (b: Board, busy = false): boolean => !busy && !b.orders.some((o) => o.at === 'mine');
 
-/**
- * Whom the next tap is for: Otto first (skipped while he is out or at his day's limit), then the player (skipped
- * while they have an order of the list on board, or anything else: `busy`); null with all marked that can be.
- * Until the reviews of 24 December an order on board was not looked at: Home said "Now tap one for yourself",
- * marked a second row "You", and "Drive" then did nothing.
- */
 export function stepOf(b: Board, p: Picks, busy = false): 'otto' | 'you' | null {
-  if (p.otto === null && ottoFree(b)) return 'otto';
+  if (!b.orders.some((o) => o.at === 'open' && !p.otto.includes(o.id) && o.id !== p.me)) return null;
+  if (p.otto.length < ottoRoom(b)) return 'otto';
   return p.me === null && meFree(b, busy) ? 'you' : null;
 }
 
-/** The marks after a tap on a row: a marked row loses its mark; an open one gets the mark of the step; any other tap changes nothing. */
 export function tap(b: Board, p: Picks, id: string, busy = false): Picks {
-  if (p.otto === id) return { ...p, otto: null };
+  if (p.otto.includes(id)) {
+    const otto = p.otto.filter((x) => x !== id);
+    return p.me === null && meFree(b, busy) ? { otto, me: id } : { ...p, otto };
+  }
   if (p.me === id) return { ...p, me: null };
   if (!b.orders.some((o) => o.id === id && o.at === 'open')) return p;
   const step = stepOf(b, p, busy);
-  return step === 'otto' ? { ...p, otto: id } : step === 'you' ? { ...p, me: id } : p;
+  return step === 'otto' ? { ...p, otto: [...p.otto, id] } : step === 'you' ? { ...p, me: id } : p;
 }
 
 /** Everything Home shows, as plain data: the screen renders it and decides nothing. */
@@ -891,16 +880,7 @@ export interface HomeView {
   first: boolean;
   /** opened at the home: orders are handed out and Otto is paid as it closes. Else it can only be read */
   atHome: boolean;
-  /**
-   * Otto's line: `first` (his example, with `sum` and `rent`), `back` (he reports `sum`), `out`, `ready`, `off`
-   * (off for the day: nothing of the list is left for him; with `sum` where he still has one to report),
-   * `away` (he is back, the player is not), `newDay` (all `done` delivered, `next` today), `full` (all `done`
-   * delivered and the list stays as long: it is at its longest). `sum`: what he has to report, also on the visit
-   * that turns the day (until the reviews of 24 December that visit showed no figure of his at all). `left`: the
-   * active seconds left of the delivery he is out on, 0 where he is not out: Home says so in minutes. `part`:
-   * how much of that delivery is behind him, 0 to 1 (`ottoPart`): the bar on his card
-   */
-  otto: { line: 'first' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full' | 'off'; sum: number; rent: number; done: number; next: number; left: number; part: number };
+  otto: { line: 'first' | 'three' | 'last' | 'back' | 'out' | 'ready' | 'away' | 'newDay' | 'full' | 'off'; sum: number; rent: number; done: number; next: number; left: number; part: number; n: number; more: number };
   /**
    * his tally of the day: deliveries finished and what they brought the player; null on a day with none yet.
    * On the first day his delivery of the opening is one of them, on every visit: until the reviews of 24
@@ -919,6 +899,7 @@ export interface HomeView {
   step: 'otto' | 'you' | 'busy' | null;
   /** the rows: every order not yet delivered. `keeps`: what Otto keeps of it, `share` the player's; `left`: on the row he is out on, the active seconds left */
   rows: Array<{ id: string; km: number; pay: number; share: number; keeps: number; mark: 'otto' | 'you' | 'out' | null; can: boolean; left?: number }>;
+  room: number;
   /** the yellow button: `drive`, `send` (Otto alone), `way` (the way home), or none; `on`: it can be pressed */
   go: { kind: 'drive' | 'send' | 'way'; on: boolean } | null;
   /** the second button: `just` drive, or `back` to driving */
@@ -930,20 +911,16 @@ export interface HomeView {
  * marked. `turned`: the demand of the day that was completed as this visit opened, or null. `busy`: the player
  * has something on board that is not an order of the list (a station's job, another order, a run of three).
  */
-export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { otto: null, me: null }, turned: number | null = null, busy = false): HomeView {
+export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = noPicks(), turned: number | null = null, busy = false): HomeView {
   const b = r.board ?? firstBoard([]);
   const first = !r.visited;
   const left = b.orders.filter((o) => o.at !== 'done');
-  const his = b.orders.filter((o) => o.at === 'done' && o.by === 'otto').length;
-  // his delivery of the opening is the first of his first day
-  const eg = b.day === 1 && r.otto ? { n: 1, sum: OTTO_BRINGS } : { n: 0, sum: 0 };
   const someOpen = left.some((o) => o.at === 'open');
-  // Otto is off for the day: he is not out, and nothing of today's list is left that he can take (every order
-  // is delivered or taken, or his ten are reached). The owner, 24 December 2026: "when all his task s are done
-  // he can be seen back in the menu feierabend für haute" ("Feierabend für heute"). Never while an order is
-  // still open for him. A rule of the trial
-  const off = b.orders.length > 0 && !b.out && !(someOpen && b.ottoDay < OTTO_DAY_MAX);
-  const line: HomeView['otto']['line'] = first && r.otto ? 'first'
+  const off = b.orders.length > 0 && !b.out && !(someOpen && b.ottoDay < OTTO_DAY);
+  const last = atHome && picks.otto.length > 0 && b.ottoDay + picks.otto.length >= OTTO_DAY;
+  const room = OTTO_DAY - b.ottoDay;
+  const line: HomeView['otto']['line'] = last ? 'last'
+    : first && r.otto ? (firstList(b) ? 'three' : 'first')
     : atHome && turned !== null ? (turned >= DEMAND_MAX ? 'full' : 'newDay')
     // (what he still has to report comes first, with it where he is done: `sum`)
     : b.owed.n > 0 ? (atHome ? (off ? 'off' : 'back') : 'away')
@@ -954,22 +931,25 @@ export function homeView(r: OpeningRecord, atHome: boolean, picks: Picks = { ott
   const rows = left.map((o) => ({
     id: o.id, km: o.km, pay: o.pay, share: share(o.pay), keeps: o.pay - share(o.pay),
     // (an order the player has on board is theirs already: it says so and does not answer)
-    mark: o.at === 'otto' ? 'out' as const : o.at === 'mine' || picks.me === o.id ? 'you' as const : picks.otto === o.id ? 'otto' as const : null,
+    mark: o.at === 'otto' ? 'out' as const : o.at === 'mine' || picks.me === o.id ? 'you' as const : picks.otto.includes(o.id) ? 'otto' as const : null,
     can: tappable && o.at === 'open',
     ...(o.at === 'otto' && b.out ? { left: b.out.left } : {}),
   }));
   const step = tappable ? stepOf(b, picks, busy) : null;
   return {
     first, atHome,
-    otto: { line, sum: line === 'first' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand, left: b.out?.left ?? 0, part: ottoPart(b) },
-    today: his + eg.n > 0 ? { n: his + eg.n, sum: b.ottoSum + eg.sum } : null,
+    otto: {
+      line, sum: line === 'first' || line === 'three' ? OTTO_BRINGS : b.owed.sum, rent: OTTO_RENT, done: turned ?? 0, next: b.demand, left: b.out?.left ?? 0, part: ottoPart(b),
+      n: b.out ? b.out.ids.length : picks.otto.length, more: !b.out && room > 0 && room < OTTO_HOLD ? room : 0,
+    },
+    today: b.ottoN > 0 ? { n: b.ottoN, sum: b.ottoSum } : null,
     open: left.filter((o) => o.at === 'open').length, of: b.orders.length,
+    room: tappable ? Math.max(0, ottoRoom(b) - picks.otto.length) : 0,
     own: first ? ((r.earned ?? 0) > 0 ? { kind: 'earned', sum: r.earned! } : null) : b.own.n > 0 ? { kind: 'own', sum: b.own.sum } : null,
-    // (with a job of another kind on board the player is told why no row is theirs)
-    step: step ?? (tappable && busy && picks.me === null && !b.orders.some((o) => o.at === 'mine') ? 'busy' : null),
+    step: tappable && busy && picks.me === null && !b.orders.some((o) => o.at === 'mine') && (step === null || picks.otto.length > 0) ? 'busy' : step,
     rows,
     go: !atHome ? { kind: 'way', on: true } : !tappable ? null
-      : picks.me !== null ? { kind: 'drive', on: true } : picks.otto !== null ? { kind: 'send', on: true }
+      : picks.me !== null ? { kind: 'drive', on: true } : picks.otto.length ? { kind: 'send', on: true }
       : forMe ? { kind: 'drive', on: false } : { kind: 'send', on: false },
     skip: atHome ? 'just' : 'back',
   };

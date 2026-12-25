@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from '../docs/supabase/play_counts_opening.sql?raw';
 import live from '../docs/supabase/play_counts_outcomes.sql?raw';
 import { ALL } from '../src/game/story';
-import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OPENING_BENCH, BENCH_CASH, BENCH_LEVEL, OTTO, SKILL, benchWord, homeTimeBand, levelWord, listWord } from '../src/linkCount';
+import { FIRST_HOME, DURATION, JOURNEY, PUMP, OPENING, OPENING_STAGES, OPENING_HOME_TIME, OPENING_HARM, OPENING_BACK, OPENING_LIST, OPENING_BENCH, OPENING_DAY_WORDS, OTTO_DAY_WORDS, BENCH_CASH, BENCH_LEVEL, OTTO, SKILL, benchWord, homeTimeBand, levelWord, listWord } from '../src/linkCount';
 import { LAST_STEP } from '../src/tourSteps';
 
 /** The words a line of count_play lists in its `not in (...)`: the line that begins with `start`. */
@@ -104,10 +104,11 @@ describe('the database knows every word the game sends (docs/supabase/play_count
   });
   it('lists every word of the pump, the haulage opening and Otto, and no other', () => {
     expect(listed("if count_play.kind = 'pump'")).toEqual([...PUMP]);
-    expect(listed("if count_play.kind = 'opening'")).toEqual([...OPENING]);
-    expect(listed("if count_play.kind = 'otto'")).toEqual([...OTTO]);
+    expect(listed("if count_play.kind = 'opening'")).toEqual([...OPENING].filter((w) => !(OPENING_DAY_WORDS as readonly string[]).includes(w)));
+    expect(listed("if count_play.kind = 'otto'")).toEqual([...OTTO].filter((w) => !(OTTO_DAY_WORDS as readonly string[]).includes(w)));
     expect([...PUMP]).toEqual(['shown', 'free', 'paid', 'short', 'closed', 'paid-job', 'short-job']);
-    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK, ...OPENING_LIST, ...OPENING_BENCH]);
+    expect([...OPENING]).toEqual([...OPENING_STAGES, ...OPENING_HOME_TIME, ...OPENING_HARM, ...OPENING_BACK, ...OPENING_LIST, ...OPENING_BENCH, ...OPENING_DAY_WORDS]);
+    expect([...OTTO].slice(-4)).toEqual([...OTTO_DAY_WORDS]);
     expect([...OPENING_LIST]).toEqual(['list5', 'list6', 'list7', 'list8', 'list9', 'list10']);
     expect([...OPENING_BENCH]).toEqual(['belowcash', 'cashonly', 'cashandskill']);
     expect(new Set(OPENING).size).toBe(OPENING.length);
@@ -548,6 +549,35 @@ describe('counting the haulage opening, Otto and the pump', () => {
     // the benchmark's word is tallied there like the others, and nothing of it is sent or kept
     expect(c.notSent().map((w) => `${w.kind}:${w.detail}`)).toContain('opening:belowcash');
     for (const v of store.values()) expect(v).not.toMatch(/minute|second|pump|opening|otto|skill/);
+  });
+
+  it('Otto\'s batches and a job while he is out are counted once a calendar day: again on the next day, and a third hand-over is none', async () => {
+    vi.stubEnv('VITE_PREVIEW', 'pr-999');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 25, 10));
+    const c = await page();
+    const words = () => c.notSent().map((w) => `${w.kind}:${w.detail}`).filter((w) => /batch|daylimit|collect|jobwhileout/.test(w));
+    c.countOttoBatch(1);
+    c.countOttoBatch(1);
+    c.countOttoBatch(2);
+    c.countOttoBatch(2);
+    c.countOttoBatch(3);
+    c.countOttoBatch(0);
+    c.countOttoDay('daylimit');
+    c.countOttoDay('daylimit');
+    c.countOttoDay('collect-sameday');
+    c.countOttoDay('collect-sameday');
+    c.countJobWhileOut();
+    c.countJobWhileOut();
+    expect(words()).toEqual(['otto:batch1', 'otto:batch2', 'otto:daylimit', 'otto:collect-sameday', 'opening:jobwhileout']);
+    vi.setSystemTime(new Date(2026, 11, 26, 0, 5));
+    c.countOttoBatch(1);
+    c.countOttoDay('daylimit');
+    c.countJobWhileOut();
+    c.countJobWhileOut();
+    expect(words().slice(5)).toEqual(['otto:batch1', 'otto:daylimit', 'opening:jobwhileout']);
+    expect(store.has('3da-day-counted')).toBe(false);
+    vi.useRealTimers();
   });
 
   it('where nothing is sent, the opening and Otto are counted for the page alone: a second play in that browser lists them again', async () => {

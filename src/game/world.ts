@@ -3,6 +3,7 @@
  * walls and the water. Squares sit on a fixed grid; the next one loads as you near the edge.
  */
 
+import { roofFamily } from './europeRoofs';
 import { addSurface, updateSurfaces } from './surfaceDetail';
 import { CanvasTexture, CircleGeometry, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { upright } from './upright';
@@ -445,6 +446,8 @@ export class World {
     const trials = (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('try') ?? '').split(',');
     const advanced = !original && !trials.includes('classic');
     const surfaces = advanced && !trials.includes('plainsurfaces');
+    const streets = surfaces && !trials.includes('plainstreets');
+    const regional = advanced && !trials.includes('plainroofs') && !!roofFamily(centre.lat, centre.lon);
     const biomes = advanced && !trials.includes('nobiomes');
     // Optional shape files are never on the path to the first playable frame.
     const mapped = advanced && !trials.includes('nobatches') && roofsOn() ? loadMapRoofs(centre, AREA_SIZE_M).catch(() => null) : null;
@@ -531,7 +534,7 @@ export class World {
     const sites = monuments.length ? shapes.map(s => monumentAt(s.whole ?? s.poly, monuments)) : [];
     model.setBuildingSpecs(sites.length ? shapes.map((s, i) => monumentProfile(s, sites[i])) : shapes);
     const layer = model.buildingLayer;
-    if (layer && surfaces) addSurface(layer.mesh.material, 'roof');
+    if (layer && surfaces) addSurface(layer.mesh.material, 'roof', false, regional ? centre : undefined);
     const protectedParts = new Set<Polygon>();
     const ground = new Map<typeof monuments[number], number[]>();
     if (layer && monuments.length) {
@@ -579,7 +582,7 @@ export class World {
     const wet: AreaFeature[] = [...data.features.areas, { kind: 'water', polys: basins.map((b) => b.poly) }];
     const water = new WaterMask(wet, data.features.lines, data.features.sea ?? [], AREA_SIZE_M, decks.map((d) => d.poly));
     const river = waterTest(bodies);
-    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river, surfaces);
+    const ribbons = await buildRoadMeshes(roads, (x, y) => surfaceY(model, x, y), breathe, (x, y) => water.at(x, y), river, surfaces, streets, streets);
     model.group.add(ribbons);
     await breathe();
     // the homes for sale are the buildings as the map has them, as before passages were cut: an
@@ -646,7 +649,8 @@ export class World {
       };
       if (mapped) void mapped.then(shapes => { input.mapped = shapes; });
       world.detail = new BuildingDetail(model, layer, mapped ? {
-        input, monuments, worker: !trials.includes('noworker'), equipment: !trials.includes('noequipment'),
+        input, monuments, worker: !trials.includes('noworker'), equipment: !trials.includes('noequipment'), europe: regional,
+        oldTown: regional, courts: regional,
         windows: withWindows ? g => styleWindows(g, famous, centre.lat, centre.lon) : undefined,
         tint: (e,n,s) => {
           // as the batched tint above: a piece cut by a passage takes the whole building's centre for both

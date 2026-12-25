@@ -34,10 +34,12 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
     age: number; ride?: Fare;
   } | null = null;
   lead.lastElementChild!.textContent = T.arrival.flat;
+  let more: { act: () => void; left: number } | null = null;
 
   function dismiss() {
     pending = null;
     work = undefined;
+    more = null;
     peek.hidden = true;
     call.hidden = true;
     delete street.dataset.call;
@@ -116,6 +118,11 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
   }
   byId('call-dismiss').onclick = dismiss;
   byId('call-take').onclick = () => {
+    if (more && !call.hidden) {
+      const { act } = more;
+      dismiss();
+      return act();
+    }
     if (work && !call.hidden) return openWork();
     const g = current, p = pending;
     if (!g || !p || call.hidden || g.held || g.bell || g.offersPaused || !g.run.over ||
@@ -180,12 +187,20 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
       lot = undefined;
       still = 0;
     },
+    tip(title: string, line: string, act: () => void) {
+      dismiss();
+      more = { act, left: 25 };
+      byId('call-title').textContent = title;
+      byId('call-line').textContent = line;
+      street.dataset.call = 'more';
+      call.hidden = false;
+    },
     suggestJobs(on: boolean) {
       helpUntil = on ? performance.now() + 16000 : 0;
       if (!on) showJobs(false);
     },
 
-    paint(game: Game, dt: number, blocked: boolean, invite: boolean, canDrive: boolean, local: boolean) {
+    paint(game: Game, dt: number, blocked: boolean, invite: boolean, canDrive: boolean, local: boolean, steady = false) {
       current = game;
       const ride = game.retryFare;
       const offer = !blocked && game.canAnswerFare && ride?.fare;
@@ -212,12 +227,17 @@ export function streetUi(byId: (id: string) => HTMLElement, read: () => void,
         if (blocked || !game.landed || open || service || !jobs.hidden) dismiss();
         else showCall(game, dt, canDrive, invite);
       }
+      if (more && !blocked) {
+        more.left -= Math.min(dt, 0.1);
+        if (more.left <= 0 || game.job || game.order || game.guide) dismiss();
+      }
       introductions(dt, local && idle && game.run.over && !invite &&
         !game.special && !open && !service && jobs.hidden, still >= 0.55);
       // Avoid swapping a stationary button for a different action under a finger.
       const ready = still >= 0.55 && !pending && call.hidden;
       const home = ready && invite && !open && !service;
-      const fare = canDrive && ready && game.run.over && !open && !service && jobs.hidden;
+      const fare = canDrive && (steady ? idle && !game.job && !game.order && !game.party && !game.find && !game.retryFare : ready) &&
+        game.run.over && !open && !service && jobs.hidden;
       const listing = ready && lot !== undefined && jobs.hidden;
       const help = ready && game.run.over && !home && !service && !open && (performance.now() < helpUntil || !jobs.hidden);
       if (!help && !jobs.hidden) showJobs(false);

@@ -95,17 +95,19 @@ import type { Car } from './game/cars';
 import { wayToFace } from './game/firstDelivery';
 import { MAX_CASH, type Game } from './game/game';
 import {
-  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, dayOver, debtText, DELIVERY_HOLD, DELIVERY_PAY, DEMAND_START, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
+  ARRIVE_M, ARRIVE_SPEED, arrived, assign, begun, benchDue, benchPaid, clearRecord, debtText, DELIVERY_HOLD, DELIVERY_PAY, FIRST_LIST, firstList, grows, handOver, homeGoal, noPicks, OTTO_DAY, roll, turns, demandAfter, dropFor, EDGE_M, FEEDBACK_S, firstBoard, fresh,
   HOME_AWAY_M, HOME_NEAR_M, homeView, inVan, LIMP_HP, listDone, loadRecord, makeOrders, mineDelivered, mineLost, minutesLeft, nextDay, ORDER, ORDER_LIST, ORDER_MORE, noCue, ottoAfter, ottoAway, ottoTick, OTTO_RENT, REPORT_SAY_S, reportShown, reportStep, type ReportCue,
   pickPlaces, PLACES, PUMP_NEAR_M, settle, storeRecord, tap, type Board, type BoardOrder, type HomeView, type OpeningRecord, type Picks, type Places, type Stage,
   homeStage, offerView, taxiDue, taxiSpent,
 } from './game/opening';
 import type { LngLat } from './geo/projection';
 import { makeWhole, PUMP_M, PUMP_PRICE } from './game/repair';
+import { calmAgain, calmBegins, calmStep, noCalm, type Calm } from './game/ownChoice';
 import { RING } from './game/services';
 import { startSpot } from './game/startSpot';
 import { metres, money, T } from './i18n';
-import { countOpening, countOpeningBench, countOpeningHarm, countOpeningHomeTime, countOpeningList, countOtto, countPump } from './linkCount';
+import { countJobWhileOut, countOpening, countOpeningBench, countOpeningHarm, countOpeningHomeTime, countOpeningList, countOtto, countOttoBatch, countOttoDay, countPump } from './linkCount';
+import { dayOf } from './game/homes';
 import type { OpeningTrial } from './openingTrial';
 
 export interface OpeningHost {
@@ -145,6 +147,8 @@ export interface OpeningHost {
    * Absent: the button is not offered.
    */
   taxi?: () => boolean;
+  hint?: () => void;
+  well?: () => void;
   /**
    * The card just shown is one of the opening's, and this is its painting (`OpeningLook`). The look only
    * (`styles.css`, `body.haulage #mission[data-opening]`): nothing of the game hangs on it.
@@ -311,8 +315,9 @@ export class OpeningUi {
   /** the ring at the home while the way leads there after the opening (`after`) */
   private homeRing: { remove: () => void; at: { x: number; y: number } } | null = null;
   private cue: ReportCue = noCue();
-  /** the way was set home for his report since the player was last free: not set again over a way the player asks for. Not kept */
-  private ledWay = false;
+  private calm: Calm = noCalm();
+  private praised = false;
+  private calmed = false;
   /** this visit's place is a plain one (no city to guess, friend's run, party, invitation, demo or baked place): Home is for it */
   private plain = false;
   /** Home is up: whether it was opened at the home, the rows marked, and how many orders the day completed as it opened had */
@@ -323,8 +328,7 @@ export class OpeningUi {
     /** Otto's line about the taxi is on his card in this visit (`taxiDue`) */
     taxi?: boolean;
   } | null = null;
-  /** the player's order of the list was just delivered: the way leads home once nothing is on board. Not kept */
-  private homeward = false;
+  private outJob: unknown = null;
   /** the player has been `HOME_AWAY_M` from the home since Home was last closed: stopping there opens it. Not kept */
   private armed = false;
   /** metres driven since the first visit to Home was closed, while the police's card is kept back; null otherwise. Not kept */
@@ -345,7 +349,7 @@ export class OpeningUi {
     const before = game.offerWait;
     // (and right after it the police's, over the first metres from the home: none comes up unasked where the
     // closing card was closed. "Police jobs can stay optional": after those metres they can be taken)
-    game.offerWait = (kind) => this.running() || (kind === 'clean' && this.policeM !== null) || !!before?.(kind);
+    game.offerWait = (kind) => this.running() || this.calm.on && this.praised || (kind === 'clean' && this.policeM !== null) || !!before?.(kind);
     // a delivery of the opening's is at the door: the game's own order, seen as any delivery is
     game.events.push((e) => {
       if (e.kind !== 'delivered' || !e.order) return;
@@ -356,8 +360,6 @@ export class OpeningUi {
         this.record.board = mineDelivered(was, e.order, e.cash ?? 0);
         storeRecord(this.record);
         this.listCounted(was);
-        // "come home, see what both earned": the way leads home from here (`after`). A rule of the trial
-        if (this.record.board !== was) this.homeward = true;
       }
     });
   }
@@ -372,7 +374,6 @@ export class OpeningUi {
     this.laid = false;
     this.failed = false;
     this.armed = false;
-    this.homeward = false;
     this.plain = this.host.trial.on && !v.other && !v.guess && !v.sent && !v.party && !v.invite && !v.demo && !v.baked;
     this.owns = this.plain && this.record.stage !== 'done';
     return this.owns;
@@ -488,8 +489,6 @@ export class OpeningUi {
 
   /** The task in sight on the way to a place; `far`: how far it is, as the game writes it. */
   taskLine(far: string): string | null {
-    // "Show the way home" was pressed in Home, or "Drive home" in the pause menu: where Otto is back with
-    // something to report, the line says why (`reportLine`)
     if (this.next) return (this.report().lead ? T.openingOttoNews : T.openingHome) + far;
     if (!this.running() || !this.laid) return null;
     // a delivery was just made: the box says so for the beat, and the next thing after it
@@ -812,19 +811,6 @@ export class OpeningUi {
     return { ...reportShown(this.record, { idle, atHome: d <= HOME_NEAR_M, homeOpen: !!this.homeOpen }), d };
   }
 
-  /**
-   * The task "Drive home: Otto has news", for the task box and the pause menu's first line, or null. `far`
-   * writes a distance as the game does; it is the straight line to the home (while the way home is shown the
-   * task box has the way's own, by road: `taskLine`). It asks for nothing: no card, the game is not held, and a
-   * job the player begins has its own task in the box until it ends.
-   */
-  reportLine(far: (metres: number) => string): string | null {
-    const r = this.report();
-    // (not during the beat and Otto's line before it: `reportBeat`)
-    return r.lead && this.cue.led ? T.openingOttoNews + far(r.d) : null;
-  }
-
-  /** The same words for the pause menu's first line, there from the moment he is back (the beat is the road's), or null. */
   reportMenu(far: (metres: number) => string): string | null {
     const r = this.report();
     return r.lead ? T.openingOttoNews + far(r.d) : null;
@@ -835,28 +821,13 @@ export class OpeningUi {
     if (this.report().badge > 0) this.cue = { ...this.cue, said: true, led: true };
   }
 
-  /**
-   * The beat before the way leads home for Otto's report (`reportStep` in `game/opening.ts`, with the owner's
-   * words of 25 December 2026): some seconds of free driving, then his line on the road, once, as the game says
-   * its short lines (no card, the game is not held), then the task line and the way home, which then agree. A
-   * job taken has its own way; after it the way leads home again at once.
-   */
-  private reportBeat(dt: number, home: { x: number; y: number }): void {
+  private reportBeat(dt: number): void {
     const { host } = this;
     const { game } = host;
     const r = this.report();
-    const step = reportStep(this.cue, dt, { due: r.badge > 0, free: r.lead && !this.asking && !host.blocked(), skip: !!this.next });
+    const step = reportStep(this.cue, dt, { due: r.badge > 0 && homeGoal(this.record), free: r.lead && !this.asking && !host.blocked(), skip: !!this.next });
     this.cue = step.cue;
     if (step.say) game.onToast(`Otto: ${T.openingOttoAway}`, 'info', REPORT_SAY_S * 1000 + 2000);
-    if (!step.lead) {
-      this.ledWay = false;
-      return;
-    }
-    if (this.ledWay) return;
-    this.ledWay = true;
-    game.guide = home;
-    this.next = { at: home };
-    this.armed = true;
   }
 
   /**
@@ -868,7 +839,6 @@ export class OpeningUi {
     const home = this.homeAt()!;
     const { game } = this.host;
     this.asked();
-    this.ledWay = true;
     game.guide = home;
     this.next = { at: home };
     this.armed = true;
@@ -881,6 +851,41 @@ export class OpeningUi {
    */
   homeVisit(): boolean {
     return this.host.trial.on && this.plain && !this.failed && this.record.stage === 'done';
+  }
+
+  private quiet(dt: number): void {
+    const { host } = this;
+    const { game } = host;
+    if (!this.calmed) {
+      this.calmed = true;
+      if (!this.calm.on && !this.record.hinted && this.record.visited) this.calm = calmAgain();
+    }
+    if (!this.calm.on || !game.landed) return;
+    const free = this.idle() && !game.bell && !game.retryFare && !game.teamTarget && !game.guide;
+    const step = calmStep(this.calm, dt, { free, shown: !this.asking && !host.blocked() });
+    this.calm = step.calm;
+    if (step.well) {
+      host.well?.();
+      game.onSound('deliver');
+    }
+    if (step.hint) host.hint?.();
+    if (!step.calm.on) this.hintOver();
+  }
+
+  private hintOver(): void {
+    this.calm = noCalm();
+    this.praised = false;
+    if (this.record.hinted) return;
+    this.record.hinted = true;
+    storeRecord(this.record);
+  }
+
+  cabDue(): boolean {
+    return this.homeVisit() && !this.record.cab;
+  }
+  cabSeen(): void {
+    this.record.cab = true;
+    storeRecord(this.record);
   }
 
   /** Nothing is on: no job, no order, no party, no car looked for, no run of three. */
@@ -910,9 +915,12 @@ export class OpeningUi {
       this.policeM += game.speed() * dt;
       if (this.policeM >= POLICE_AFTER_M) this.policeM = null;
     }
-    // Otto drives while the player drives: his delivery runs with the game's own clock, wherever the player
-    // is, and stands while a card or Home holds the game in an open page. While the page is closed or out of
-    // sight it goes on (`away`, `ottoAway`). Nothing is shown or paid on the road: he reports at home
+    this.quiet(dt);
+    const job = game.job ?? null;
+    if (job !== this.outJob) {
+      this.outJob = job;
+      if (job && r.board?.out && !String(job.order ?? '').startsWith(ORDER_LIST)) countJobWhileOut();
+    }
     if (r.board?.out) {
       const was = r.board;
       r.board = ottoTick(was, dt);
@@ -936,13 +944,7 @@ export class OpeningUi {
     // (a browser that finished the opening before Home existed has its first visit still to come: it opens
     // where such a visit starts, at the home. Until the reviews of 24 December it never came)
     if (d > HOME_AWAY_M || !r.visited) this.armed = true;
-    // the player's order of the list is delivered: the way leads home, as "Show the way home" leads. Until the
-    // reviews of 24 December nothing said so, and the game's own arrow led to a station
-    if (this.homeward && !game.job && !game.order) {
-      this.homeward = false;
-      if (d > HOME_NEAR_M) this.next = { at: home };
-    }
-    this.reportBeat(dt, home);
+    this.reportBeat(dt);
     this.leadNext(home, d);
     // a ring at the home whenever the way leads there (the owner, 25 December 2026: "maybe the ring of home was
     // missing?"), and none otherwise
@@ -972,16 +974,22 @@ export class OpeningUi {
     const make = (day: number, n: number): BoardOrder[] => makeOrders(game.world, home, day, n);
     // the first list is made around the home wherever Home is first read (a record older than Home, the button
     // tapped on the road: until the reviews of 24 December it read "0 of 0 open")
+    const today = dayOf(Date.now());
     if (!r.board) {
-      r.board = firstBoard(make(1, DEMAND_START));
+      r.board = firstBoard(make(1, FIRST_LIST), today, r.otto && !r.brought);
       storeRecord(r);
     } else if (atHome) {
-      if (dayOver(r.board)) {
-        // the day is one list: all of it delivered, the next begins, one order longer ("demand rises")
+      const was = r.board;
+      r.board = roll(r.board, today);
+      if (turns(r.board)) {
         turned = r.board.orders.length;
-        r.board = nextDay(r.board, make(r.board.day + 1, demandAfter(r.board.demand)));
-        storeRecord(r);
-      } else if (!r.board.orders.length) {
+        r.board = nextDay(r.board, make(r.board.day + 1, demandAfter(r.board.demand)), today);
+      } else if (grows(r.board)) {
+        const more = makeOrders(game.world, home, r.board.day, 1, Math.random, r.board.orders.length).filter((o) => !r.board!.orders.some((x) => x.id === o.id));
+        if (more.length) r.board = { ...r.board, orders: [...r.board.orders, ...more] };
+      }
+      if (r.board !== was) storeRecord(r);
+      if (!r.board.orders.length) {
         // these streets yielded no order last time: tried again
         const orders = make(r.board.day, r.board.demand);
         if (orders.length) {
@@ -989,16 +997,15 @@ export class OpeningUi {
           storeRecord(r);
         }
       }
-    }
+    } else r.board = roll(r.board, today);
     // something that is not an order of the list is on (a station's job, a run of three; Home does not open by
     // itself then, the button does): Otto can be sent and paid, the player takes none. Until the reviews of
     // 24 December "Drive" began an order over it and dropped it without a word
     const mine = r.board.orders.some((o) => o.at === 'mine');
-    this.homeOpen = { atHome, picks: { otto: null, me: null }, turned, busy: !mine && !this.idle() };
+    this.homeOpen = { atHome, picks: noPicks(), turned, busy: !mine && !this.idle() };
     // Home shows Otto out with nothing on the player's board: his line about the taxi, once a game. The record
     // keeps it as Home closes (`shutHome`, `taxiSpent`), not here: a tap that finds no passenger leaves the offer
     if (host.taxi && taxiDue(r, homeView(r, atHome, this.homeOpen.picks, turned, this.homeOpen.busy).otto.line, this.idle())) this.homeOpen.taxi = true;
-    this.ledWay = false;
     this.asking = true;
     host.coach(null);
     host.hold(true);
@@ -1024,9 +1031,10 @@ export class OpeningUi {
     const r = this.record;
     const n = r.board ? listDone(was, r.board) : null;
     if (n === null) return;
-    countOpeningList(n);
+    const first = firstList(r.board!);
+    if (!first) countOpeningList(n);
     // the benchmark's word waits until the list is paid for whole (`benchCounted`)
-    const due = benchDue(r, r.board!.day, n);
+    const due = benchDue(r, r.board!.day, n, first);
     if (due !== r) {
       Object.assign(r, due);
       storeRecord(r);
@@ -1080,8 +1088,11 @@ export class OpeningUi {
     const sum = (n: number): string => whole(money(n));
     const o = v.otto;
     // (while he is out Home says how long he still is, in minutes of play: his line and his row)
-    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent)) : o.line === 'back' ? T.openingOttoBack(sum(o.sum)) : o.line === 'out' ? taxi ? T.openingOttoTaxi : T.openingOttoOut(minutesLeft(o.left))
-      : o.line === 'away' ? T.openingOttoAway : o.line === 'ready' ? T.openingOttoReady
+    const says = o.line === 'first' ? T.openingOttoFirst(sum(o.sum), sum(o.rent))
+      : o.line === 'three' ? T.openingOttoThree : o.line === 'last' ? T.openingOttoLast(o.n)
+      : o.line === 'back' ? (o.more ? T.openingOttoBrought(sum(o.sum)) + ' ' + T.openingOttoMore(o.more) : T.openingOttoBack(sum(o.sum)))
+      : o.line === 'out' ? taxi ? T.openingOttoTaxi : o.n > 1 ? T.openingOttoOutN(o.n, minutesLeft(o.left)) : T.openingOttoOut(minutesLeft(o.left))
+      : o.line === 'away' ? T.openingOttoAway : o.line === 'ready' ? (o.more ? T.openingOttoMore(o.more) : T.openingOttoReady)
       // off for the day, after what he may still have to report
       : o.line === 'off' ? (o.sum > 0 ? T.openingOttoBrought(sum(o.sum)) + ' ' : '') + T.openingOttoOff
       // the visit that turns the day: what he still has to report first, then the day
@@ -1097,7 +1108,7 @@ export class OpeningUi {
       cash: { label: T.openingCash, sum: sum(Math.floor(this.host.game.cash)) },
       heading: T.openingOrders(v.open, v.of),
       own: !v.own ? '' : v.own.kind === 'earned' ? T.openingYouEarned(sum(v.own.sum)) : T.openingOwn(sum(v.own.sum)),
-      step: { who: v.step ?? '', text: v.step === 'otto' ? T.openingPickOtto : v.step === 'you' ? T.openingPickYou : v.step === 'busy' ? T.openingPickBusy : '' },
+      step: { who: v.step ?? '', text: v.step === 'otto' ? (v.room > 1 ? T.openingPickOttoN(v.room) : T.openingPickOtto) : v.step === 'you' ? T.openingPickYou : v.step === 'busy' ? T.openingPickBusy : '' },
       none: v.of ? '' : T.openingOrdersNoneToday,
       rows: v.rows.map((row) => ({
         id: row.id, what: T.openingOrderRow(whole(metres(row.km * 1000))), pay: sum(row.pay), mark: row.mark ?? '', can: row.can,
@@ -1169,8 +1180,11 @@ export class OpeningUi {
       return;
     }
     const first = r.stage !== 'done';
-    const paid = settle(r);
+    const today = dayOf(Date.now());
+    if (r.board) r.board = roll(r.board, today);
+    const paid = settle(r, today);
     Object.assign(r, paid.record);
+    if (paid.same) countOttoDay('collect-sameday');
     const got = paid.pay ? this.take(paid.pay) : 0;
     // Otto's share is in the cash: a finished list that waited for it is paid for whole
     this.benchCounted();
@@ -1179,13 +1193,20 @@ export class OpeningUi {
     let mine: BoardOrder | null = null;
     if (how === 'go' && r.board) {
       const me = h.busy || r.board.orders.some((o) => o.at === 'mine') ? null : h.picks.me;
+      const before = r.board;
       r.board = assign(r.board, h.picks.otto, me);
       mine = me === null ? null : r.board.orders.find((o) => o.id === me && o.at === 'mine') ?? null;
+      if (handOver(before, r.board)) {
+        countOttoBatch(handOver(before, r.board) ?? 0);
+        if (r.board.ottoDay >= OTTO_DAY) countOttoDay('daylimit');
+      }
     }
     if (first) {
       countOpening('done');
       // the opening is done: the law and the harm are as in any play
       this.go('done');
+      this.calm = calmBegins();
+      this.praised = true;
       // the opening's orders were no station's job: the pump one was taken at hands its package out as any other
       game.forgetLast();
       this.policeM = 0;
@@ -1383,7 +1404,7 @@ export class OpeningUi {
     const [px, py] = game.pos();
     const [dx, dy] = game.world.proj.toLocal(drop.lon, drop.lat);
     countOtto('shown');
-    this.homeOpen = { atHome: true, picks: { otto: null, me: null }, turned: null, busy: false, offer: { given: false, drop, km: Math.hypot(dx - px, dy - py) / 1000 } };
+    this.homeOpen = { atHome: true, picks: noPicks(), turned: null, busy: false, offer: { given: false, drop, km: Math.hypot(dx - px, dy - py) / 1000 } };
     this.asking = true;
     host.coach(null);
     host.hold(true);

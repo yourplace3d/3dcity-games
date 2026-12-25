@@ -435,6 +435,7 @@ export const OPENING_LIST = ['list5', 'list6', 'list7', 'list8', 'list9', 'list1
  * $1,500 AND LEVEL 2 ARE BENCHMARKS FOR RESEARCH ONLY: they fix no price and no rule of the business tree.
  */
 export const OPENING_BENCH = ['belowcash', 'cashonly', 'cashandskill'] as const;
+export const OPENING_DAY_WORDS = ['jobwhileout'] as const;
 /** the benchmark's cash ($) and driving level (as shown, from 1): for research only, no price and no rule */
 export const BENCH_CASH = 1500;
 export const BENCH_LEVEL = 2;
@@ -444,6 +445,7 @@ export const OPENING = [
   'home-u3', 'home-3to5', 'home-5to8', 'home-over8', 'limp', 'wrecked', 'back-next', 'back-week', 'back-sameday',
   'list5', 'list6', 'list7', 'list8', 'list9', 'list10',
   'belowcash', 'cashonly', 'cashandskill',
+  'jobwhileout',
 ] as const;
 export type OpeningStage = (typeof OPENING_STAGES)[number];
 
@@ -639,7 +641,37 @@ export function countSameDayBack(): void {
  * How often the card was shown is a number kept in the browser (`3da-otto-asks`); the count carries only the
  * word. As a `3da-` key the number is part of a game saved online under a name (`cloud.ts`).
  */
-export const OTTO = ['offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus'] as const;
+export const OTTO = ['offered', 'again', 'no', 'yes1', 'yes2', 'yes3plus', 'batch1', 'batch2', 'daylimit', 'collect-sameday'] as const;
+export const OTTO_DAY_WORDS = ['batch1', 'batch2', 'daylimit', 'collect-sameday'] as const;
+
+const DAY_COUNTED = '3da-day-counted';
+let dayCountedHere: { day: string; words: string[] } = { day: '', words: [] };
+function firstToday(word: string): boolean {
+  const day = today();
+  if (dayCountedHere.day !== day) dayCountedHere = { day, words: [] };
+  let before = dayCountedHere.words.includes(word);
+  if (!before) dayCountedHere.words.push(word);
+  if (pageOnly()) return !before;
+  try {
+    const kept = JSON.parse(localStorage.getItem(DAY_COUNTED) ?? 'null') as { day?: unknown; words?: unknown } | null;
+    const words = kept && kept.day === day && Array.isArray(kept.words) ? kept.words.filter((v): v is string => typeof v === 'string') : [];
+    before ||= words.includes(word);
+    if (!before) localStorage.setItem(DAY_COUNTED, JSON.stringify({ day, words: [...words, word].slice(-20) }));
+  } catch {
+  }
+  return !before;
+}
+
+export function countOttoBatch(handed: number): void {
+  const word = handed === 1 ? 'batch1' : handed === 2 ? 'batch2' : null;
+  if (word && firstToday(`otto:${word}`)) send('otto', word);
+}
+export function countOttoDay(word: 'daylimit' | 'collect-sameday'): void {
+  if (firstToday(`otto:${word}`)) send('otto', word);
+}
+export function countJobWhileOut(): void {
+  if (firstToday('opening:jobwhileout')) send('opening', 'jobwhileout');
+}
 const OTTO_ASKS = '3da-otto-asks';
 /** shown on this page, for a browser that keeps nothing */
 let ottoAsksHere = 0;

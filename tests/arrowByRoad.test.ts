@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Group } from 'three';
+import { Group, type PerspectiveCamera } from 'three';
 import { Game, type Job } from '../src/game/game';
 import type { Car } from '../src/game/cars';
 import { RoadNet } from '../src/game/roads';
@@ -187,5 +187,47 @@ describe('the arrow leads by road', () => {
     expect(inside(g).goal()).toBe(west);
     inside(g).pickups.splice(0, 1);
     expect(inside(g).goal()).toBe(east);
+  });
+});
+
+describe('after the haulage opening only what was picked leads', () => {
+  it('packages lie out, with no arrow and no way to any; a way picked on the map leads, and so does a job on board', async () => {
+    const { g } = await town(0);
+    inside(g).pickups.push(ring(200, 0));
+    expect(inside(g).goal()).toBe(inside(g).pickups[0]);
+    expect(g.hud().target).toMatchObject({ kind: 'job' });
+    g.chosenOnly = true;
+    expect(g.run.over).toBe(false);
+    expect(inside(g).goal()).toBe(inside(g).pickups[0]);
+    g.run.over = true;
+    expect(inside(g).goal()).toBeNull();
+    expect(g.navigationPoint()).toBeNull();
+    expect(g.hud().target).toBeNull();
+    expect(inside(g).pickups).toHaveLength(1);
+    g.guide = { x: 300, y: 0 };
+    expect(g.navigationPoint()).toEqual([300, 0]);
+    expect(g.hud().target).toMatchObject({ kind: 'guide' });
+    g.guide = null;
+    g.job = { to: ring(400, 0), metres: 400, left: 60, clock0: 60, pay: 100, kind: 'rush', hp0: 100, car0: null } as unknown as Job;
+    expect(g.navigationPoint()).toEqual([400, 0]);
+  });
+
+  it('a train is heard as it comes into the picture, once; one out of the picture, however near, is not', async () => {
+    const { g } = await town(0);
+    const { camera } = g as unknown as { camera: PerspectiveCamera };
+    camera.position.set(0, 60, 0);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const train = inside(g).addCar('train', 5, 5, 0);
+    Object.defineProperty(train, 'speed', { value: 10 });
+    expect(g.ears().horn).toBeGreaterThan(0);
+    for (let i = 0; i < 50; i++) expect(g.ears().horn).toBe(0);
+    const far = inside(g).addCar('train', 95, 0, 0);
+    Object.defineProperty(far, 'speed', { value: 10 });
+    const { inPicture } = g as unknown as { inPicture: (x: number, y: number) => boolean };
+    expect(inPicture.call(g, 5, 5)).toBe(true);
+    expect(inPicture.call(g, 95, 0)).toBe(false);
+    expect(g.ears().horn).toBe(0);
   });
 });

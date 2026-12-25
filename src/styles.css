@@ -148,6 +148,7 @@ body.touch .bar { height: 10px; }
 body.touch .speed { font-size: 22px; top: calc(70px + env(safe-area-inset-top)); }
 body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 
+#flash { text-align: center; }
 #flash.ride { color: #6fb1ff; font-size: clamp(24px, 6vw, 48px); }
 #thin { margin: 10px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 212, 0, 0.5); background: rgba(255, 212, 0, 0.08); }
 #thin p { font-size: 14px; margin: 0 0 8px; }
@@ -189,6 +190,14 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 #bigmap-buttons #btn-company-map[aria-pressed=true] { color:#78f3c7; border-color:#78f3c7; }
 #bigmap-buttons #btn-map-close { background: var(--yellow); color: #1a1a1a; border-color: transparent; }
 #btn-line[aria-pressed='true'] { border-color: var(--cyan); color: var(--cyan); }
+#bigmap.teaching :is(#bigmap-key, #bigmap-buttons, #bigmap-note) { display: none; }
+#map-lesson:not([hidden]) { display: grid; gap: 6px; align-content: start; min-height: 0; overflow-y: auto; }
+#map-lesson small { color: var(--dim); font-size: 13px; }
+#map-lesson b { font-size: 19px; line-height: 1.2; }
+#map-lesson p { margin: 0; font-size: 16px; line-height: 1.4; }
+#map-lesson > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 6px; }
+#map-lesson button { font: inherit; font-weight: 650; font-size: 15px; min-height: 46px; padding: 8px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+#map-lesson #map-lesson-next { background: var(--yellow); color: #1a1a1a; border-color: transparent; }
 @media (max-width: 420px) {
   #bigmap-buttons button { font-size: 14px; }
 }
@@ -196,6 +205,9 @@ body.touch #btn-menu { font-size: 22px; padding: 12px 15px; }
 @media (orientation: landscape) and (min-aspect-ratio: 5/4) {
   #bigmap-card { --side: min(calc(var(--vh) - 46px), calc(100vw - 270px), 900px); width: auto; grid-template-columns: var(--side) minmax(150px, 210px); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'map top' 'map key' 'map buttons'; }
   #bigmap-canvas { grid-area: map; }
+  #map-lesson { grid-area: key; }
+  #map-lesson > div { grid-template-columns: 1fr; }
+  #map-lesson #map-lesson-next { order: -1; }
   #bigmap-top { grid-area: top; display: grid; }
   #bigmap-key { grid-area: key; display: grid; align-content: start; }
   #bigmap-buttons:has(#btn-company-map:not([hidden])) { grid-template-columns: 1fr; }
@@ -1072,6 +1084,9 @@ body:not(.touch) #hud:has(#minimap[data-corner]:not([data-corner='bl'])) { --str
 #street[data-call="taxi"] .contact {
   background: repeating-conic-gradient(#101e2e 0 25%, #0000 0 50%) center / 12px 12px repeat-x, var(--yellow);
 }
+#street[data-call="more"] .contact { display: none; }
+#street[data-call="more"] #call-title { white-space: normal; overflow: visible; }
+#street[data-call="more"] #call-line { white-space: normal; overflow: visible; display: block; -webkit-line-clamp: none; }
 #street #work-peek {
   color: #96ffda; border-color: #7ce9bb83; max-width: 150px; overflow-wrap: anywhere;
 }

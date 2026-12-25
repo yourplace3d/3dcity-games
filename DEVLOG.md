@@ -7,7 +7,29 @@
 Last changed 24 December 2026 by Codex (gameplay coordination). This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 
-**A new opening, decided 23 December · being built · nothing of it is live**
+**The haulage opening is live since 25 December 2026, 14:16 UTC**
+
+The owner, 25 December, asked by "serene-sagan" for his word on each of the merge of #151, the counts' database
+change and the deploy: “Yes”. A second session then passed on a pause of public work; asked which holds, he said:
+“We can go live now pause was waiting on some input which arrived in the meantime”.
+
+- **Merged:** [#151](https://github.com/yourplace3d/3dcity-games/pull/151) at `270d65cd` (merge `bd66cd44`), sha
+  pinned. It contains #148.
+- **Database:** the migration `play_counts_opening` is applied (`count_play` takes the kinds pump, opening, otto,
+  skill and the word `40m`); read back, its rights unchanged. No count was sent to try it.
+- **Deployed:** "Deploy the game" run 51797778250 from `ca3f9900`, success, 68 files. Before it the workflow was
+  changed (`ca3f9900`) to leave `sitemap.xml` on the server alone: the live one lists 22 addresses (the game and
+  the city pages, kept on Hostinger), the repository's lists one. The log shows no sitemap uploaded.
+- **Checked before:** tsc, 1,426 tests, build; in a browser the opening, pump, first minute, returning players in
+  both modes, the old company and the garage panel, by "serene-sagan" and by the cards session at `270d65cd`.
+- **Not checked:** the live page itself from the building session (its network does not reach mindmacher.com;
+  being asked for), a real phone, Safari, a game saved online against the real server.
+- **In work, not live:** Otto's taxi line with the owner's hint (“Otto is calling you boss let me take care of
+  business so you can do more important stuff”) and the hint kept when no fare starts. Pay stays as it is (his
+  word in Codex's rewards handoff). Next after that: Otto's three addresses and five a day, then the first flat
+  and the receptionist (“This is not negotiable you will hire her”).
+
+**The opening as decided on 23 December (history of the build below)**
 
 The owner decided a new opening, the haulage opening: the player inherits an uncle's small haulage company
 (a flat, an old delivery van, a tenant, Otto). Five drives: the lawyer, the bank, the van home, one delivery,

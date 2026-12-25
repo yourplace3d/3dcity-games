@@ -278,3 +278,25 @@ opening loses players before the first Home visit, it is shortened again.
 
 **Open:** whether the uncle's inherited flat counts as an owned flat for the old game's flat missions (being
 checked); which of "turn a flat into a business" and "buy a business" comes first, and their sums.
+
+### The list grows by the day · the owner, 25 December 2026 (for stage 3 and the slot design)
+
+After the first figures of `ECO-REWARDS` (Codex's draft #34 in the private repository, calculated and not played:
+a street job or taxi fare about $155 to $160 a minute, an order of Home's list about $35 to $42 a minute, Otto
+alone about $24 a minute) the owner said: "Maybe size is easy to handle with a daily? Every day one job more
+available than the last time that makes you want to get the slots of Otto and additional stuff. Because you ll
+see missions on the third day which will need level up. Or jobs could grow randomly. One moment more one less
+creates the fomo and can adapt to businesses say you already have two delivery enterprises or more". To the
+shape below: "Ok add it to the notes and keep going".
+
+**The shape (the session's, not decided in its numbers):**
+
+- A base that only grows: one more order for each day played, never fewer. (#151 today: five at first, one more
+  for each list finished, ten at most.)
+- Extras at random on top, marked as for today only: the pull, without taking anything away.
+- Orders that cannot be served stay visible in Home, greyed, with what they need (a second driver, the next
+  level).
+- Each business brings its own list and its own drivers.
+- It answers the wish for capacity, not the pay of one order. The session's view: Otto's money comes in while
+  the player drives street jobs and costs the player no time, so more drivers multiply it; Home should show what
+  the company earned today beside what the player earned driving.

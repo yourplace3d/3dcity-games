@@ -39,7 +39,15 @@ private multiplayer repository and are written down there; the ones said to the 
   He played it on 25 December: “At this point the game told me Otto is back from the first delivery but to me it
   seems nothing s going on. We need to keep the free to play anything mode in.” and, to a proposal, “Yes build
   the task box, menu button and badge”: while Otto has something to report the task box says to drive home, the
-  menu gets a "Home" button first, and the Home button shows its badge. In work on #151 by "serene-sagan".
+  menu gets a "Home" button first, and the Home button shows its badge. Built and pushed (head `7a8065cb`,
+  02:45 UTC), with his next words: “Arrow could lead home after some time let s say a few seconds felt like free
+  driving no mission then it pos up. Must keep the tension like in the original so maybe some message pops up in
+  the aftermath to stretch time?” (built: 6 s of free driving, Otto's line, 4 s, then the way leads home; trial
+  values, not played by him yet) and “I was just suggesting that we count on supabase on dates and so you may
+  adapt it or implement in how you see fit if necessary” (built: one count for a return on the same day, in the
+  proposed counts SQL, not applied). To the order of what follows he said “Do as you suggested”: #151 goes live
+  as built; then Otto takes three orders at once; then slots, a second driver, a manager and company levels as
+  one design. No word yet for merge, counts or deploy.
   Free play stays as it is. A way out of the opening's five drives was asked of him and is not decided.
   **Please keep leaving `src/main.ts`, `src/game/game.ts`, `src/openingUi.ts`, `src/game/opening.ts`, the homes,
   garage and staff code and the language files to #151.**

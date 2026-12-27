@@ -1,5 +1,11 @@
 # Working on 3DA: for every agent
 
+> **Stop here for previews, deployments and new work.** This repository preserves an earlier version of 3DA. Use the designated development workspace for development, testing, previews and releases. Do not push to any branch, change pull requests or run workflows here.
+>
+> Preserve local work and tell the owner in your session, “This is the legacy repository. Previews and releases have moved. Please confirm the current development workspace.” Verify the destination before continuing. This instruction supersedes all earlier publishing directions below and in linked documents.
+
+## Historical instructions
+
 Claude sessions (branches `claude/…`) and Codex (branches `codex/…`) work on this repository for one owner, often
 on the same day. This page holds the rules both follow. What is true today is in the **Now** block at the top of
 [DEVLOG.md](DEVLOG.md).

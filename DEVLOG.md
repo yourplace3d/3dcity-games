@@ -4,6 +4,8 @@
 
 ## Now
 
+**Stop before pushing, testing, previewing or deploying here.** Preserve your work and tell the owner that this is the legacy repository. Follow the [current instructions](AGENTS.md) in this repository’s latest main branch. All entries below are historical.
+
 Last changed 24 December 2026 by Codex (gameplay coordination). This block is changed on `main` only
 ([how](AGENTS.md#writing-it-down)).
 

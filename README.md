@@ -1,5 +1,11 @@
 # 3DA
 
+> This repository preserves an earlier open-source version of 3DA. Active development continues separately.
+>
+> The existing MIT licence applies to this release.
+>
+> [Play the latest version of 3DA](https://mindmacher.com/3da/)
+
 **Drive any city.** (Working title was *Drive it 3D*.) A small top-down driving game on the real 3D map of any place on Earth:
 the streets, buildings, water and hills come from the same map squares as
 [Your Place](https://github.com/yourplace3d/3d-city).
